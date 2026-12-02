@@ -1,4 +1,5 @@
 import { apiEnabled } from '@/lib/api'
+import { AppDownloadLink } from './AppDownloadLink'
 import { ApiLogin } from './ApiAuth'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -434,6 +435,7 @@ function MockLogin() {
           </p>
         </div>
       </form>
+      <AppDownloadLink />
     </AuthLayout>
   )
 }

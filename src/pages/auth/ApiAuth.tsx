@@ -11,6 +11,7 @@ import { policyStore, usePolicy } from '@/data/security'
 import { Alert, AuthLayout, AuthTitle } from './AuthLayout'
 import { DevHint, NewPasswordForm, OtpBoxes } from './parts'
 import { detectLocation, fmtClock, otpComplete } from './flow'
+import { AppDownloadLink } from './AppDownloadLink'
 import { apiLogin, authCall, authErrorText, clearApiPending, readApiPending, routeForStep, setDemoDevice, usingDemoDevice, DEMO_DEVICE_ID, type ApiPending, type OtpInfo, type StepResult } from './apiFlow'
 import { isEmail, isPhone } from './validation'
 import { useNow } from './useNow'
@@ -214,6 +215,7 @@ export function ApiLogin() {
         </button>
         <p className="text-center text-[10px] text-slate-400">Every sign-in attempt is recorded with IP, location and device.</p>
       </form>
+      <AppDownloadLink />
     </AuthLayout>
   )
 }
