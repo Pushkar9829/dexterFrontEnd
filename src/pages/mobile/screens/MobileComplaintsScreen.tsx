@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { ApiError, apiEnabled, post } from '@/lib/api'
+import { apiEnabled } from '@/lib/api'
+import { createComplaintAsync } from '@/data/complaintsApi'
 import {
   AlertTriangle,
   QrCode,
@@ -190,8 +191,14 @@ export function MobileComplaintsScreen() {
       setIsListening(false)
     }
   }
-  const [photosChosen, setPhotosChosen] = useState(false)
-  const [videosChosen, setVideosChosen] = useState(false)
+  // Real files from the phone's camera / gallery (uploaded with the complaint in API mode)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
+  const photosChosen = !!photoFile
+  const videosChosen = !!videoFile
+  const [submitting, setSubmitting] = useState(false)
   const [selectedComplaintDetail, setSelectedComplaintDetail] = useState<MobileComplaint | null>(null)
 
   // Filter state for My Complaints list
@@ -225,15 +232,29 @@ export function MobileComplaintsScreen() {
     if (apiEnabled) {
       // API mode: the franchise raises the complaint for its own site (POST /complaints, Franchise "Raise" right);
       // routing, SLA, docket and escalation are done by the server.
-      void post<{ complaintId: string; department?: string }>('/complaints', { atmOrSite: site.atmId, category, subcategory: subcategory || category, priority: 'Medium', title: problemType.slice(0, 200), details: remark.trim() })
+      // Photo / video are uploaded first (POST /files) and attached; the new complaint goes straight into the shared
+      // complaint store, so "My Complaints" shows it without a reload.
+      if (submitting) return
+      setSubmitting(true)
+      void createComplaintAsync({
+        atmId: site.atmId,
+        category,
+        subcategory: subcategory || category,
+        priority: 'Medium',
+        title: problemType.slice(0, 200),
+        details: `${remark.trim()} (FLM: ${flmStatus})`,
+        reportingAuthority: 'Franchise representative (FR)',
+        files: [photoFile, videoFile].filter((f): f is File => !!f),
+      })
         .then((c) => {
           setRemark('')
-          setPhotosChosen(false)
-          setVideosChosen(false)
+          setPhotoFile(null)
+          setVideoFile(null)
           setActiveTab('list')
-          setSubmitMsg(`Complaint ${c.complaintId} registered${c.department ? ` and sent to the ${c.department}` : ''}.`)
+          setSubmitMsg(`Complaint ${c.id} registered${c.department ? ` and sent to the ${c.department}` : ''}.`)
         })
-        .catch((err) => alert(err instanceof ApiError ? err.message : 'Could not register the complaint.'))
+        .catch(() => undefined) // apiCall already showed the server's message
+        .finally(() => setSubmitting(false))
       return
     }
     const dept = DEPARTMENT_FOR[category] ?? 'HD Team'
@@ -300,8 +321,8 @@ export function MobileComplaintsScreen() {
     })
 
     setRemark('')
-    setPhotosChosen(false)
-    setVideosChosen(false)
+    setPhotoFile(null)
+    setVideoFile(null)
     setActiveTab('list')
     setSubmitMsg(`Complaint ${id} registered and sent to the ${dept}. The docket number is added by the backend team.`)
   }
@@ -616,9 +637,22 @@ export function MobileComplaintsScreen() {
                 <span className="text-[10px] font-bold text-slate-800 block">Upload Photo *</span>
                 <span className="text-[9px] text-slate-500 block">Without GPS Snap (No Submit)</span>
               </div>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  setPhotoFile(e.target.files?.[0] ?? null)
+                  e.target.value = ''
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setPhotosChosen(!photosChosen)}
+                aria-label={photoFile ? `Photo: ${photoFile.name} (tap to remove)` : 'Take or choose a photo'}
+                title={photoFile?.name}
+                onClick={() => (photoFile ? setPhotoFile(null) : photoInputRef.current?.click())}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${photosChosen ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
                   }`}
               >
@@ -631,9 +665,22 @@ export function MobileComplaintsScreen() {
                 <span className="text-[10px] font-bold text-slate-800 block">Upload Video</span>
                 <span className="text-[9px] text-slate-500 block">Without GPS Video</span>
               </div>
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  setVideoFile(e.target.files?.[0] ?? null)
+                  e.target.value = ''
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setVideosChosen(!videosChosen)}
+                aria-label={videoFile ? `Video: ${videoFile.name} (tap to remove)` : 'Record or choose a video'}
+                title={videoFile?.name}
+                onClick={() => (videoFile ? setVideoFile(null) : videoInputRef.current?.click())}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg ${videosChosen ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
                   }`}
               >

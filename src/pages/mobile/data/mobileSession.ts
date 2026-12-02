@@ -30,6 +30,7 @@ import {
 import { franchiseStore, useFranchises, type Franchise } from '@/data/franchises'
 import { networkStore, siteStore, useSites, type Site } from '@/data/network'
 import { mobileFrStore, useMobileFr } from '@/pages/operations/eod2/fmt'
+import { appDeviceName, appPlatform } from '@/pages/mobile/data/nativeApp'
 
 // ── roles ────────────────────────────────────────────────────────────────
 /** Roles that may preview the franchisee app with the demo franchise switch. */
@@ -147,7 +148,7 @@ export function syncFranchiseContext(user: MobileUser | null) {
 export type SignInResult = { ok: true } | { ok: false; error: string }
 const deviceMeta = () => {
   const id = browserDeviceId()
-  return { ip: mockIp(id), location: 'Not shared (mobile app)', device: 'Dexter Franchise App (web preview)' }
+  return { ip: mockIp(id), location: 'Not shared (mobile app)', device: appDeviceName() }
 }
 
 function checkAccount(identity: string): { acc: SecurityAccount } | { error: string } {
@@ -285,7 +286,7 @@ export async function mobileApiLogin(identity: string, password: string): Promis
   if (!identity.trim() || !password) return { ok: false, error: 'Enter your registered mobile / email and password.' }
   pendingChannel = 'Password'
   try {
-    const r = await api<AuthStep | AuthDone>('/auth/login', { method: 'POST', auth: false, body: { identity: identity.trim(), password, deviceId: deviceId(), deviceName: 'Dexter Franchise App (web preview)', platform: 'Web' } })
+    const r = await api<AuthStep | AuthDone>('/auth/login', { method: 'POST', auth: false, body: { identity: identity.trim(), password, deviceId: deviceId(), deviceName: appDeviceName(), platform: appPlatform } })
     return await nextStep(r)
   } catch (e) {
     return { ok: false, error: authErr(e) }
@@ -300,7 +301,7 @@ export async function mobileApiOtpStart(identity: string): Promise<ApiLoginResul
   if (!identity.trim()) return { ok: false, error: 'Enter your registered mobile number or email.' }
   pendingChannel = 'OTP'
   try {
-    const r = await api<AuthStep>('/auth/otp-login/start', { method: 'POST', auth: false, body: { identity: identity.trim(), deviceId: deviceId(), deviceName: 'Dexter Franchise App (web preview)', platform: 'Web' } })
+    const r = await api<AuthStep>('/auth/otp-login/start', { method: 'POST', auth: false, body: { identity: identity.trim(), deviceId: deviceId(), deviceName: appDeviceName(), platform: appPlatform } })
     return await nextStep(r)
   } catch (e) {
     return { ok: false, error: authErr(e) }
