@@ -34,6 +34,8 @@ import { legalIsFranchisee } from '@/data/legalApi'
 const READ_ONLY_NOTE = 'Your cheque / PVC records are kept by the Dexter Legal team — send the original (courier / hand delivery) or share it with your CRM; it appears here once the Legal team records it.'
 import { useWorkflow } from '@/data/workflow'
 import { kycUploadStore } from '../data/mobileFeeds'
+import { apiEnabled } from '@/lib/api'
+import { submitFranchiseUpload, useFranchiseUploads } from '@/data/franchiseUploads'
 import { fmtDate, fmtDateTime, useMobileUser, useMyScope } from '../data/mobileSession'
 
 const maskNo = (n?: string) => (n && n.length > 6 ? `${'•'.repeat(n.length - 4)}${n.slice(-4)}` : n || '—')
@@ -111,6 +113,9 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
   const { records: otherDocsAll } = useOtherDocRecords()
   const myOtherDocs = otherDocsAll.filter((r) => siteIds.has(r.siteId) || legalIsFranchisee())
   const kycOwn = kycUploadStore.use()
+  const { list: serverUploads } = useFranchiseUploads()
+  const serverKyc = useMemo(() => (apiEnabled ? serverUploads.filter((u) => u.kind === 'KYC') : []), [serverUploads])
+  const [kycSending, setKycSending] = useState(false)
   const wf = useWorkflow()
   const dossier = useMemo(() => (franchise ? dossierFor(franchise) : undefined), [franchise])
   const legalSites = useMemo(() => legal.sites.filter((x) => x.franchiseId === frId), [legal.sites, frId])
@@ -151,11 +156,19 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
           }]
         : [],
     )
-    const own: MobileKycDocument[] = kycOwn
-      .filter((k) => k.frId === frId)
-      .map((k) => ({ id: k.id, docType: k.docType, docNumber: k.docNumber, fileName: k.fileName, fileSizeKb: k.sizeKb, uploadedAt: fmtDateTime(k.at), status: 'Uploaded', verificationBadge: 'Uploaded by Franchise • Pending Review', notes: k.notes, isMandatory: false }))
+    // API mode: KYC documents submitted to the server (CRM verifies them in Operations › Franchise Uploads)
+    const own: MobileKycDocument[] = apiEnabled
+      ? serverKyc.map((k) => ({
+          id: k.uploadId, docType: k.docType, docNumber: k.docNumber || '—', fileName: k.file.name, fileSizeKb: Math.max(1, Math.round(k.file.size / 1024)), uploadedAt: fmtDateTime(k.uploadedAt),
+          status: k.status === 'Approved' ? 'Verified' : 'Pending Review',
+          verificationBadge: k.status === 'Approved' ? `Verified by ${k.reviewedByName ?? 'CRM'}` : k.status === 'Rejected' ? `Rejected by CRM${k.reviewRemark ? ` — ${k.reviewRemark}` : ''} • upload again` : 'Uploaded by Franchise • Pending CRM review',
+          notes: k.remarks, isMandatory: false,
+        }))
+      : kycOwn
+          .filter((k) => k.frId === frId)
+          .map((k) => ({ id: k.id, docType: k.docType, docNumber: k.docNumber, fileName: k.fileName, fileSizeKb: k.sizeKb, uploadedAt: fmtDateTime(k.at), status: 'Uploaded', verificationBadge: 'Uploaded by Franchise • Pending Review', notes: k.notes, isMandatory: false }))
     return [...own, ...fromDossier]
-  }, [dossier, franchise, kycOwn, frId])
+  }, [dossier, franchise, kycOwn, serverKyc, frId])
 
   // KYC Modal States
   const [isAddKycModalOpen, setIsAddKycModalOpen] = useState(false)
@@ -184,6 +197,23 @@ export function MobileLegalScreen({ onBackToMore }: MobileLegalScreenProps) {
     }
     const isOther = newKycType === 'Other Document'
     const finalTitle = isOther ? (newKycCustomName.trim() || 'Custom Document') : newKycType
+    if (apiEnabled) {
+      if (kycSending) return
+      setKycSending(true)
+      void submitFranchiseUpload({ kind: 'KYC', category: 'KYC', docType: finalTitle.slice(0, 60), docNumber: newKycNumber.trim().slice(0, 40), remarks: newKycNotes.trim(), file: newKycFile })
+        .then(() => {
+          setIsAddKycModalOpen(false)
+          setNewKycType(KYC_DOC_TYPES[0])
+          setNewKycCustomName('')
+          setNewKycNumber('')
+          setNewKycNotes('')
+          setNewKycFile(null)
+          notify(`"${finalTitle}" uploaded — pending CRM review.`)
+        })
+        .catch(() => undefined) // apiCall already showed the server's message
+        .finally(() => setKycSending(false))
+      return
+    }
     kycUploadStore.set((l) => [
       { id: `KYC-${Date.now().toString(36).toUpperCase()}`, frId, docType: finalTitle, docNumber: newKycNumber.trim() || '—', fileName: newKycFile.name, sizeKb: Math.max(1, Math.round(newKycFile.size / 1024)), notes: newKycNotes.trim(), at: new Date().toISOString(), by: user?.name ?? 'Franchise' },
       ...l,

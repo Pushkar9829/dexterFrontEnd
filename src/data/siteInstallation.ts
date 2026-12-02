@@ -229,6 +229,22 @@ export function mockPhoto(label: string, gps: string, tone = '#1e3f95') {
 }
 export const mockGps = () => `${(18 + Math.random() * 10).toFixed(5)}, ${(72 + Math.random() * 12).toFixed(5)}`
 
+/**
+ * The phone's real position ("lat, lng") for a site photo. Never invented in API mode: if location is off, denied
+ * or times out the photo is saved without GPS. The offline demo (no backend) keeps a simulated position.
+ */
+export function currentGps(timeoutMs = 10_000): Promise<string | undefined> {
+  const fallback = apiEnabled ? undefined : mockGps()
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(fallback)
+  return new Promise((resolve) =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`),
+      () => resolve(fallback),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
+    ),
+  )
+}
+
 /** Down-scales an image file to a small JPEG data URL so localStorage is not exhausted. */
 export function readImage(file: File, max = 360): Promise<string> {
   return new Promise((resolve, reject) => {

@@ -18,6 +18,8 @@ import { useChargebacks } from '@/data/chargeBackDisputes'
 import { useWlaStatements } from '@/data/wlaStatements'
 import { emitWorkflow } from '@/data/workflow'
 import { mobileUploadStore } from '../data/mobileFeeds'
+import { apiEnabled } from '@/lib/api'
+import { submitFranchiseUpload, useFranchiseUploads } from '@/data/franchiseUploads'
 import { fmtDateTime, useMobileUser, useMyScope } from '../data/mobileSession'
 
 type UploadRow = { id: string; category: string; siteId: string; atmId: string; fileName: string; at: string; status: string; source: string }
@@ -42,6 +44,8 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
 
   // Everything this franchise has uploaded, across modules (read from the shared stores)
   const own = mobileUploadStore.use()
+  const { list: serverUploads } = useFranchiseUploads() // API mode: this franchise's uploads from the server
+  const [sending, setSending] = useState(false)
   const legal = useLegal()
   const cbr = cbrMaster.store.use()
   const cl = clMaster.store.use()
@@ -50,7 +54,9 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
   const wla = useWlaStatements()
   const records = useMemo<UploadRow[]>(() => {
     const rows: UploadRow[] = []
-    own.filter((u) => u.frId === frId).forEach((u) => rows.push({ id: u.id, category: u.category, siteId: u.siteId, atmId: u.atmId, fileName: u.fileName, at: u.at, status: u.status, source: 'Upload Center' }))
+    if (apiEnabled)
+      serverUploads.filter((u) => u.kind === 'Upload').forEach((u) => rows.push({ id: u.uploadId, category: u.category, siteId: u.siteId, atmId: u.atmId, fileName: u.file.name, at: u.uploadedAt, status: u.status, source: 'Upload Center' }))
+    else own.filter((u) => u.frId === frId).forEach((u) => rows.push({ id: u.id, category: u.category, siteId: u.siteId, atmId: u.atmId, fileName: u.fileName, at: u.at, status: u.status, source: 'Upload Center' }))
     const legalSites = new Map(legal.sites.filter((x) => x.franchiseId === frId).map((x) => [x.id, x]))
     legal.docs.filter((d) => legalSites.has(d.siteId)).forEach((d) =>
       d.uploads.filter((u) => u.source === 'Mobile app').forEach((u) => rows.push({ id: u.id, category: `Legal · ${d.kind}`, siteId: d.siteId, atmId: legalSites.get(d.siteId)?.atmId || '—', fileName: u.file, at: u.uploadedAt, status: u.decision ?? 'Pending Verification', source: 'Legal' })),
@@ -66,7 +72,7 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
     )
     wla.filter((w) => w.frId === frId && w.channel === 'Mobile App').forEach((w) => rows.push({ id: w.id, category: 'WLA Statement', siteId: w.siteId, atmId: w.atmId, fileName: w.file.name, at: w.uploadedAt, status: w.status, source: w.id }))
     return rows.filter((r) => r.at).sort((x, y) => y.at.localeCompare(x.at))
-  }, [own, legal, cbr, cl, inst, cbs, wla, frId, atmIds, sites])
+  }, [own, serverUploads, legal, cbr, cl, inst, cbs, wla, frId, atmIds, sites])
   void siteIds
 
   const categories = [
@@ -89,6 +95,20 @@ export function MobileUploadsScreen({ onBackToMore }: MobileUploadsScreenProps) 
     }
     if (selectedFile.size > 10 * 1024 * 1024) {
       alert('Maximum file size is 10 MB.')
+      return
+    }
+    if (apiEnabled) {
+      // Server: the file is uploaded, a CRM verification task is created and the record appears in My Uploads.
+      if (sending) return
+      setSending(true)
+      void submitFranchiseUpload({ kind: 'Upload', siteId: site.siteId, category: selectedCategory, title: docTitle.trim(), remarks: remarks.trim(), file: selectedFile })
+        .then(() => {
+          setSelectedFile(null)
+          setRemarks('')
+          setTab('records')
+        })
+        .catch(() => undefined) // apiCall already showed the server's message
+        .finally(() => setSending(false))
       return
     }
     const id = `UPL-${Date.now().toString(36).toUpperCase()}`

@@ -10,8 +10,9 @@ import { useSites } from '@/data/network'
 import { mobileFrStore } from '@/pages/operations/eod2/fmt'
 import { useMobileUser, useMyScope } from '../data/mobileSession'
 import { useProjects } from '@/data/projects'
+import { apiEnabled } from '@/lib/api'
 import {
-  DOC_FIELDS, STAGES, activePhotos, addPhoto, currentStage, franchiseSubmit, installCompletion, isEditable, itemLabel, mockGps, mockPhoto, readImage, stageState, updateActivation, updateEntry, useSiteInstallations,
+  DOC_FIELDS, STAGES, activePhotos, addPhoto, currentGps, currentStage, franchiseSubmit, installCompletion, isEditable, itemLabel, mockGps, mockPhoto, readImage, stageState, updateActivation, updateEntry, useSiteInstallations,
   type ChecklistEntry, type InstallPhoto, type InstallRecord, type PhotoStage, type StageKey, type StageState,
 } from '@/data/siteInstallation'
 
@@ -286,30 +287,43 @@ function StageView({ r, stage, onBack }: { r: InstallRecord; stage: StageKey; on
   const editable = isEditable(r)
   const [err, setErr] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
-  const target = useRef<{ stage: PhotoStage; itemKey: string; replacesId?: string } | null>(null)
+  const camRef = useRef<HTMLInputElement>(null)
+  const target = useRef<{ stage: PhotoStage; itemKey: string; replacesId?: string; source: 'GPS Camera' | 'Gallery' } | null>(null)
 
+  // GPS Camera: opens the phone camera; the photo is tagged with the phone's real location.
   const gpsShot = (ps: PhotoStage, itemKey: string, replacesId?: string) => {
-    const gps = mockGps()
-    const res = addPhoto(r.id, { stage: ps, itemKey, name: `${wid('GPS')}_${itemKey}.jpg`, dataUrl: mockPhoto(itemLabel(ps, itemKey), gps), source: 'GPS Camera', gps, role: 'Franchise', replacesId })
-    setErr(res.ok ? '' : res.error)
+    if (!apiEnabled) {
+      // offline demo (no backend, no camera): a labelled placeholder with a simulated position
+      const gps = mockGps()
+      const res = addPhoto(r.id, { stage: ps, itemKey, name: `${wid('GPS')}_${itemKey}.jpg`, dataUrl: mockPhoto(itemLabel(ps, itemKey), gps), source: 'GPS Camera', gps, role: 'Franchise', replacesId })
+      setErr(res.ok ? '' : res.error)
+      return
+    }
+    target.current = { stage: ps, itemKey, replacesId, source: 'GPS Camera' }
+    camRef.current?.click()
   }
   const pickGallery = (ps: PhotoStage, itemKey: string, replacesId?: string) => {
-    target.current = { stage: ps, itemKey, replacesId }
+    target.current = { stage: ps, itemKey, replacesId, source: 'Gallery' }
     fileRef.current?.click()
   }
+  // The real file is sent with the photo (uploaded to the server in API mode); the small preview stays local.
   const onFiles = async (files: FileList | null) => {
     const t = target.current
     if (!files?.length || !t) return
+    const gps = await currentGps()
     for (const file of Array.from(files).slice(0, t.replacesId ? 1 : 10)) {
       const dataUrl = await readImage(file)
-      const res = addPhoto(r.id, { stage: t.stage, itemKey: t.itemKey, name: file.name, dataUrl, source: 'Gallery', gps: mockGps(), role: 'Franchise', replacesId: t.replacesId })
+      const name = t.source === 'GPS Camera' ? `${wid('GPS')}_${t.itemKey}.jpg` : file.name
+      const res = addPhoto(r.id, { stage: t.stage, itemKey: t.itemKey, name, dataUrl, source: t.source, gps, role: 'Franchise', replacesId: t.replacesId, file })
       if (!res.ok) {
         setErr(res.error)
         break
       }
     }
+    if (t.source === 'GPS Camera' && !gps) setErr('Photo saved without GPS — turn on Location for the app to tag site photos.')
     target.current = null
     if (fileRef.current) fileRef.current.value = ''
+    if (camRef.current) camRef.current.value = ''
   }
   const setStatus = (s: 'readiness' | 'equipment' | 'documentation', key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'franchiseRemark'>>) => {
     const res = updateEntry(r.id, s, key, next, 'Franchise')
@@ -336,6 +350,7 @@ function StageView({ r, stage, onBack }: { r: InstallRecord; stage: StageKey; on
       )}
       {err && <div className="rounded-xl bg-red-50 p-2.5 text-[11px] font-semibold text-red-700">{err}</div>}
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void onFiles(e.target.files)} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFiles(e.target.files)} />
 
       {stage === 'info' && <InfoCard r={r} />}
 

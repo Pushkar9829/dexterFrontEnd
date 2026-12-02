@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { Route } from 'react-router-dom'
 const OperationsHub = lazy(() => import('./OperationsHub'))
+const FranchiseUploads = lazy(() => import('./FranchiseUploads'))
 const CashLoadingHub = lazy(() => import('./CashLoadingHub'))
 const CashLoadingOverview = lazy(() => import('./CashLoadingOverview'))
 const CashLoadingRegister = lazy(() => import('./CashLoadingRegister'))
@@ -29,6 +30,7 @@ export const operationsRoutes = [
   <Route key="ops-hamp-report" path="/operations/hamp-report" element={<HampReport />} />,
   <Route key="ops-hamp" path="/operations/hamp" element={<HampReport />} />,
   <Route key="ops-hub" path="/operations" element={<OperationsHub />} />,
+  <Route key="ops-franchise-uploads" path="/operations/franchise-uploads" element={<FranchiseUploads />} />,
   <Route key="ops-rp-rolls" path="/operations/rp-rolls" element={<RpRollsList />} />,
   <Route key="ops-rp-rolls-entry" path="/operations/rp-rolls/entry" element={<RpRollsEntryForm />} />,
   <Route key="ops-rp-rolls-request" path="/operations/rp-rolls/request" element={<RpRollsEntryForm />} />,

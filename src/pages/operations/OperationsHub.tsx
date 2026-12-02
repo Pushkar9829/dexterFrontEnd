@@ -163,6 +163,17 @@ const OPERATION_TILES: OperationTileConfig[] = [
     actionText: 'Open ALF register',
   },
   {
+    title: 'FRANCHISE UPLOADS',
+    sub: 'Site photos, documents and KYC sent from the franchise app — verify, approve or reject.',
+    to: '/operations/franchise-uploads',
+    Icon: FileText,
+    theme: 'blue',
+    tag: 'Franchise App',
+    reportsCount: 'Verification',
+    badge: 'Verification',
+    actionText: 'Verify uploads',
+  },
+  {
     title: 'OPERATIONS AI OVERVIEW',
     sub: 'Pending CBR / EOD, open disputes, overdue tasks and AI observations (never approves).',
     to: '/operations/ai-overview',

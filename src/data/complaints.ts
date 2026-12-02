@@ -321,6 +321,8 @@ export type Complaint = {
   id: string
   receivedAt: string
   reportingAuthority: string
+  /** Who logged it (API mode): the app user for franchise complaints, the staff member otherwise. */
+  raisedBy?: string
   channel: string
   atmId: string
   component: string
@@ -954,6 +956,7 @@ export function complaintFromApi(r: ApiComplaint, prev?: Complaint): Complaint {
     id: r.complaintId,
     receivedAt: r.receivedAt,
     reportingAuthority: r.reportingAuthority,
+    raisedBy: r.raisedByName ? `${r.raisedByName}${r.raisedVia ? ` (${r.raisedVia})` : ''}` : undefined,
     channel: r.channel,
     atmId: r.atmId,
     component: r.component,

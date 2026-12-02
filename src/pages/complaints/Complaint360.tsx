@@ -260,7 +260,7 @@ export default function Complaint360() {
                 {open ? (s.breached ? `SLA breached · ${fmtDur(-s.remaining)}` : `SLA · ${fmtDur(s.remaining)} remaining`) : s.label}
               </Badge>
               <span>
-                Owner: {c.owner} · {c.department} · Docket {c.docket}
+                {c.raisedBy ? `Raised by ${c.raisedBy} · ` : ''}Owner: {c.owner} · {c.department} · Docket {c.docket}
               </span>
             </div>
           </div>
