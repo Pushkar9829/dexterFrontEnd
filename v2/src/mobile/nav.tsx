@@ -1,0 +1,129 @@
+// Screens of the v2 franchise app and how to move between them.
+// Every screen has its own URL (/mobile/<id>), so the phone's Back button and links work, and a screen's inner
+// views (a record, a form step) live in the query string (?view=…&id=…) for the same reason.
+import { createContext, lazy, useCallback, useContext, useMemo, type ComponentType, type LazyExoticComponent } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  Home, MapPin, Layers, IndianRupee, LayoutGrid, Landmark, Scale, AlertTriangle, Calculator, CalendarDays, CreditCard, RotateCcw, ArrowLeftRight,
+  Headphones, Megaphone, Bell, UploadCloud, Download, UserRound, ClipboardCheck, Wallet, FileText, ShieldCheck,
+} from 'lucide-react'
+import type { Tone } from './ui'
+
+export type ScreenId =
+  | 'home' | 'sites' | 'operations' | 'payout' | 'more'
+  | 'accounts' | 'legal' | 'complaints' | 'cbr' | 'eod' | 'chargeback' | 'failed-txns' | 'transactions'
+  | 'contact' | 'broadcasts' | 'alerts' | 'uploads' | 'downloads' | 'profile' | 'indent-confirmation' | 'cash-balance' | 'terms' | 'privacy'
+
+export type TabId = 'home' | 'sites' | 'operations' | 'payout' | 'more'
+type Ic = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>
+export type ScreenMeta = { title: string; short?: string; icon: Ic; tone: Tone; tab: TabId; keywords?: string; load: LazyExoticComponent<ComponentType> }
+
+const L = (f: () => Promise<{ default: ComponentType }>) => lazy(f)
+
+/** `tab` = which bottom tab is lit while the screen is open. Screens that are tabs themselves have tab === id. */
+export const SCREENS: Record<ScreenId, ScreenMeta> = {
+  home: { title: 'Home', icon: Home, tone: 'brand', tab: 'home', load: L(() => import('./screens/Home')) },
+  sites: { title: 'My sites', icon: MapPin, tone: 'violet', tab: 'sites', keywords: 'project site status installation', load: L(() => import('./screens/Sites')) },
+  operations: { title: 'ATM operations', short: 'Operations', icon: Layers, tone: 'teal', tab: 'operations', keywords: 'cash cbr eod indent balance', load: L(() => import('./screens/Operations')) },
+  payout: { title: 'Payout & earnings', short: 'Payout', icon: IndianRupee, tone: 'emerald', tab: 'payout', keywords: 'commission earnings tds statement', load: L(() => import('./screens/Payout')) },
+  more: { title: 'All services', short: 'More', icon: LayoutGrid, tone: 'slate', tab: 'more', load: L(() => import('./screens/More')) },
+
+  accounts: { title: 'Accounts', icon: Landmark, tone: 'brand', tab: 'more', keywords: 'bank gst sd security deposit clf ledger invoice', load: L(() => import('./screens/Accounts')) },
+  legal: { title: 'Legal documents', short: 'Legal', icon: Scale, tone: 'rose', tab: 'more', keywords: 'agreement loi affidavit kyc pvc cheque', load: L(() => import('./screens/Legal')) },
+  complaints: { title: 'Complaints', icon: AlertTriangle, tone: 'rose', tab: 'more', keywords: 'raise ticket issue docket', load: L(() => import('./screens/Complaints')) },
+  cbr: { title: 'CBR cash loading', short: 'CBR', icon: Calculator, tone: 'teal', tab: 'operations', keywords: 'cash balancing report loading', load: L(() => import('./screens/Cbr')) },
+  eod: { title: 'EOD closing', short: 'EOD', icon: CalendarDays, tone: 'sky', tab: 'operations', keywords: 'end of day closing', load: L(() => import('./screens/Eod')) },
+  chargeback: { title: 'Charge-back disputes', short: 'Charge-back', icon: CreditCard, tone: 'amber', tab: 'more', keywords: 'dispute chargeback', load: L(() => import('./screens/Chargeback')) },
+  'failed-txns': { title: 'Failed transactions', short: 'Failed txns', icon: RotateCcw, tone: 'orange', tab: 'more', keywords: 'reversal failed', load: L(() => import('./screens/FailedTxns')) },
+  transactions: { title: 'Transactions', icon: ArrowLeftRight, tone: 'indigo', tab: 'more', keywords: 'txn withdrawals', load: L(() => import('./screens/Transactions')) },
+  contact: { title: 'Help desk', icon: Headphones, tone: 'sky', tab: 'more', keywords: 'contact support call', load: L(() => import('./screens/Contact')) },
+  broadcasts: { title: 'Circulars', icon: Megaphone, tone: 'violet', tab: 'more', keywords: 'broadcast circular policy holiday', load: L(() => import('./screens/Broadcasts')) },
+  alerts: { title: 'Notifications', icon: Bell, tone: 'amber', tab: 'home', keywords: 'alerts', load: L(() => import('./screens/Alerts')) },
+  uploads: { title: 'Upload documents', short: 'Uploads', icon: UploadCloud, tone: 'sky', tab: 'more', keywords: 'photo kyc upload', load: L(() => import('./screens/Uploads')) },
+  downloads: { title: 'Downloads', icon: Download, tone: 'indigo', tab: 'more', keywords: 'statement certificate tds download', load: L(() => import('./screens/Downloads')) },
+  profile: { title: 'My profile', short: 'Profile', icon: UserRound, tone: 'brand', tab: 'home', keywords: 'account sign out logout', load: L(() => import('./screens/Profile')) },
+  'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'operations', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
+  'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'operations', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },
+  terms: { title: 'Terms of use', icon: FileText, tone: 'slate', tab: 'more', load: L(() => import('./screens/Terms')) },
+  privacy: { title: 'Privacy policy', icon: ShieldCheck, tone: 'slate', tab: 'more', load: L(() => import('./screens/Privacy')) },
+}
+
+export const TABS: TabId[] = ['home', 'sites', 'operations', 'payout', 'more']
+export const isScreen = (x: string): x is ScreenId => x in SCREENS
+
+/** Path of a screen, with optional query params. */
+export function screenPath(id: ScreenId, params?: Record<string, string | number | undefined | null>) {
+  const base = id === 'home' ? '/mobile' : `/mobile/${id}`
+  const q = new URLSearchParams()
+  Object.entries(params ?? {}).forEach(([k, v]) => v != null && v !== '' && q.set(k, String(v)))
+  const s = q.toString()
+  return s ? `${base}?${s}` : base
+}
+
+/** Screen id from the current path (unknown paths show Home). */
+export function screenOf(pathname: string): ScreenId {
+  const seg = pathname.replace(/^\/mobile\/?/, '').split('/')[0]
+  return seg && isScreen(seg) ? seg : 'home'
+}
+
+type NavApi = {
+  screen: ScreenId
+  /** Open a screen (pushes history, so Back returns here). */
+  go: (id: ScreenId, params?: Record<string, string | number | undefined | null>) => void
+  /** Back one step; leaves to Home when there is nothing to go back to inside the app. */
+  back: () => void
+  /** Read / write this screen's own query params (inner views, filters). `push` adds a history step (for inner views). */
+  params: URLSearchParams
+  setParams: (next: Record<string, string | number | undefined | null>, opts?: { push?: boolean }) => void
+}
+const Ctx = createContext<NavApi | null>(null)
+
+export function MobileNavProvider({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate()
+  const { pathname, state } = useLocation()
+  const [params, setSp] = useSearchParams()
+  const screen = screenOf(pathname)
+  const go = useCallback<NavApi['go']>((id, p) => navigate(screenPath(id, p), { state: { inApp: true } }), [navigate])
+  const back = useCallback(() => {
+    if ((state as { inApp?: boolean } | null)?.inApp) navigate(-1)
+    else navigate(screenPath(screen === 'home' ? 'home' : SCREENS[screen].tab), { replace: true })
+  }, [navigate, state, screen])
+  const setParams = useCallback<NavApi['setParams']>(
+    (next, opts) =>
+      setSp(
+        (prev) => {
+          const n = new URLSearchParams(prev)
+          Object.entries(next).forEach(([k, v]) => (v == null || v === '' ? n.delete(k) : n.set(k, String(v))))
+          return n
+        },
+        { replace: !opts?.push, state: { inApp: true } },
+      ),
+    [setSp],
+  )
+  const api = useMemo(() => ({ screen, go, back, params, setParams }), [screen, go, back, params, setParams])
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>
+}
+
+export function useMobileNav(): NavApi {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('useMobileNav must be used inside the mobile app')
+  return v
+}
+
+/**
+ * Inner view of a screen kept in the URL (?view=…), e.g. a list → record → form. Opening a view pushes a history
+ * step, so the phone's Back closes it. `close()` goes back one step.
+ */
+export function useView<V extends string>(fallback: V) {
+  const { params, setParams } = useMobileNav()
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const view = (params.get('view') as V | null) ?? fallback
+  return {
+    view,
+    id: params.get('id'),
+    open: (v: V, id?: string | number) => setParams({ view: v, id: id ?? null }, { push: true }),
+    // Opened from inside the app: step back. Opened from a link: just drop the view.
+    close: () => ((state as { inApp?: boolean } | null)?.inApp ? navigate(-1) : setParams({ view: null, id: null })),
+  }
+}

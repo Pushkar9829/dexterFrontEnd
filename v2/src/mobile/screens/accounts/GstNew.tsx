@@ -1,0 +1,110 @@
+// Raise a GST invoice (API mode, franchisee session): upload the signed invoice, POST /my/finance/gst-invoices.
+import { useState } from 'react'
+import { Send } from 'lucide-react'
+import { useToast } from '~/ds/useToast'
+import { fyOf, isoDate, rupeesToPaise, submitMyFinance, uploadMyFinanceFile } from '@/data/myFinanceApi'
+import { MActionBar, MBanner, MButton, MConfirm, MField, MFilePick, MInput, MScreen, MSelect } from '../../ui'
+import { finErr, MCheck, MOBILE_TAG, rs, todayIso, type AccountsData, type AccountsNav } from './shared'
+
+export default function GstNew({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
+  const toast = useToast()
+  const { sites } = d
+  const [g, setG] = useState({ atmId: '', month: new Date().toISOString().slice(0, 7), invoiceNumber: '', invoiceDate: todayIso(), basic: '', rate: '18', interState: false })
+  const [file, setFile] = useState<File | null>(null)
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const atm = g.atmId || sites[0]?.atmId || ''
+  const basic = rupeesToPaise(g.basic) / 100
+  const gst = (basic * Number(g.rate)) / 100
+
+  const check = () => {
+    if (!atm || !g.invoiceNumber.trim() || !rupeesToPaise(g.basic)) return setError('Select the ATM and enter the invoice number and basic amount.'), false
+    if (!file) return setError('Attach the signed GST invoice (PDF / image).'), false
+    setError('')
+    return true
+  }
+  const submit = async () => {
+    if (!file) return
+    setBusy(true)
+    try {
+      const invoiceFileId = await uploadMyFinanceFile(file, 'gst-invoice')
+      const r = await submitMyFinance('gst-invoices', {
+        atmId: atm, fYear: fyOf(`${g.month}-01`), month: g.month, invoiceNumber: g.invoiceNumber.trim(), invoiceDate: isoDate(g.invoiceDate),
+        basicAmount: rupeesToPaise(g.basic), gstRatePct: Number(g.rate), interState: g.interState, roundOff: 0, remark: `${MOBILE_TAG} raised from the franchise app`, invoiceFileId,
+      })
+      toast.success('GST invoice sent', `${r.recordId} — Dexter Finance will verify it.`)
+      setConfirm(false)
+      nav.close()
+    } catch (err) {
+      setError(finErr(err))
+      setConfirm(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!d.apiFin)
+    return (
+      <MScreen>
+        <MBanner tone="info" title="Not available here">Raising an invoice from the app needs a franchisee sign-in on the live server.</MBanner>
+      </MScreen>
+    )
+  return (
+    <MScreen>
+      <div>
+        <h2 className="text-[17px] font-bold text-slate-900">Raise a GST invoice</h2>
+        <p className="text-[13px] text-slate-500">Dexter Finance checks it before it is booked.</p>
+      </div>
+      {error ? <MBanner tone="error">{error}</MBanner> : null}
+      <MField label="ATM" required htmlFor="gn-atm">
+        <MSelect id="gn-atm" value={atm} onChange={(e) => setG({ ...g, atmId: e.target.value })}>
+          {sites.map((x) => (
+            <option key={x.atmId} value={x.atmId}>
+              {x.atmId}
+            </option>
+          ))}
+        </MSelect>
+      </MField>
+      <div className="grid grid-cols-2 gap-3">
+        <MField label="Month" required htmlFor="gn-month">
+          <MInput id="gn-month" type="month" value={g.month} onChange={(e) => setG({ ...g, month: e.target.value })} />
+        </MField>
+        <MField label="Invoice date" required htmlFor="gn-date">
+          <MInput id="gn-date" type="date" value={g.invoiceDate} onChange={(e) => setG({ ...g, invoiceDate: e.target.value })} />
+        </MField>
+      </div>
+      <MField label="Invoice number" required htmlFor="gn-no" hint="Up to 16 characters">
+        <MInput id="gn-no" maxLength={16} value={g.invoiceNumber} onChange={(e) => setG({ ...g, invoiceNumber: e.target.value })} placeholder="Invoice no." />
+      </MField>
+      <div className="grid grid-cols-2 gap-3">
+        <MField label="Basic amount (₹)" required htmlFor="gn-basic">
+          <MInput id="gn-basic" inputMode="decimal" value={g.basic} onChange={(e) => setG({ ...g, basic: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0" />
+        </MField>
+        <MField label="GST rate" htmlFor="gn-rate">
+          <MSelect id="gn-rate" value={g.rate} onChange={(e) => setG({ ...g, rate: e.target.value })}>
+            {['0', '5', '12', '18', '28'].map((r) => (
+              <option key={r} value={r}>
+                GST {r}%
+              </option>
+            ))}
+          </MSelect>
+        </MField>
+      </div>
+      <MCheck checked={g.interState} onChange={(v) => setG({ ...g, interState: v })}>
+        Inter-state supply (IGST)
+      </MCheck>
+      {basic ? <p className="px-1 text-[12px] text-slate-500">About {rs(basic + gst, true)} with GST ({rs(gst, true)} tax). Finance computes the final figure.</p> : null}
+      <MField label="Signed invoice" required>
+        <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept={ACCEPT} hint="PDF or photo" label="Attach the signed invoice" />
+      </MField>
+      <MActionBar>
+        <MButton block icon={Send} onClick={() => check() && setConfirm(true)}>
+          Submit invoice
+        </MButton>
+      </MActionBar>
+      <MConfirm open={confirm} title="Submit this GST invoice?" text={`${g.invoiceNumber.trim()} for ${atm}, basic ${rs(basic, true)} + GST ${g.rate}%.`} confirmLabel="Submit" busy={busy} onConfirm={() => void submit()} onClose={() => setConfirm(false)} />
+    </MScreen>
+  )
+}
+const ACCEPT = '.pdf,.png,.jpg,.jpeg'

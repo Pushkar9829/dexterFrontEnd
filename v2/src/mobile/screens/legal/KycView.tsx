@@ -1,0 +1,226 @@
+// KYC / bank details: verification status, primary bank account, KYC documents (add, view, remove), address.
+import { useState } from 'react'
+import { BadgeCheck, Building2, Download, FileText, Landmark, Plus, Trash2 } from 'lucide-react'
+import { submitFranchiseUpload } from '@/data/franchiseUploads'
+import { kycUploadStore } from '@/pages/mobile/data/mobileFeeds'
+import { apiEnabled } from '@/lib/api'
+import { useToast } from '~/ds/useToast'
+import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSheet } from '../../ui'
+import { DocCard } from './DocView'
+import type { KycDoc, LegalData } from './useLegalData'
+
+export const KYC_DOC_TYPES = [
+  'Aadhaar Card (Front & Back)',
+  'PAN Card',
+  'Bank Cancelled Cheque / Passbook',
+  'GSTIN Registration Certificate',
+  'Electricity / Utility Bill (Address Proof)',
+  'Shop Rent Agreement / Possession Letter',
+  'Trade License / Shop Gumasta',
+  'MSME / Udyam Certificate',
+  'Voter ID Card',
+  'Driving License',
+  'Passport Copy',
+  'Board Resolution / Authority Letter',
+  'Other Document',
+]
+const MAX_MB = 10
+
+const kycLabel = (k: KycDoc) => (k.rejected ? 'Rejected' : k.status)
+
+function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: LegalData }) {
+  const toast = useToast()
+  const [type, setType] = useState(KYC_DOC_TYPES[0])
+  const [custom, setCustom] = useState('')
+  const [num, setNum] = useState('')
+  const [notes, setNotes] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [err, setErr] = useState<Record<string, string>>({})
+  const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const isOther = type === 'Other Document'
+  const title = isOther ? custom.trim() || 'Custom Document' : type
+
+  const reset = () => (setType(KYC_DOC_TYPES[0]), setCustom(''), setNum(''), setNotes(''), setFile(null), setErr({}))
+  const check = () => {
+    const e: Record<string, string> = {}
+    if (isOther && !custom.trim()) e.custom = 'Enter the document name.'
+    if (!file) e.file = 'Attach the document file (PDF / image).'
+    else if (file.size > MAX_MB * 1024 * 1024) e.file = `The file is larger than ${MAX_MB} MB. Choose a smaller file.`
+    setErr(e)
+    if (!Object.keys(e).length) setAsk(true)
+  }
+  const done = () => {
+    setAsk(false)
+    reset()
+    onClose()
+    toast.success(`“${title}” uploaded`, 'Pending CRM review.')
+  }
+  const send = () => {
+    if (!file) return
+    if (apiEnabled) {
+      if (busy) return
+      setBusy(true)
+      void submitFranchiseUpload({ kind: 'KYC', category: 'KYC', docType: title.slice(0, 60), docNumber: num.trim().slice(0, 40), remarks: notes.trim(), file })
+        .then(done)
+        .catch(() => setAsk(false)) // apiCall already showed the server's message
+        .finally(() => setBusy(false))
+      return
+    }
+    kycUploadStore.set((l) => [
+      { id: `KYC-${Date.now().toString(36).toUpperCase()}`, frId: data.frId, docType: title, docNumber: num.trim() || '—', fileName: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), notes: notes.trim(), at: new Date().toISOString(), by: data.user?.name ?? 'Franchise' },
+      ...l,
+    ])
+    done()
+  }
+
+  return (
+    <>
+      <MSheet
+        open={open && !ask}
+        title="Add a KYC document"
+        subtitle="Upload what your franchise has available."
+        onClose={onClose}
+        footer={
+          <MButton block icon={Plus} onClick={check}>
+            Add document
+          </MButton>
+        }
+      >
+        <MField label="Document type" required htmlFor="kyc-type">
+          <MSelect id="kyc-type" value={type} onChange={(e) => setType(e.target.value)}>
+            {KYC_DOC_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </MSelect>
+        </MField>
+        {isOther ? (
+          <MField label="Document name" required error={err.custom} htmlFor="kyc-name">
+            <MInput id="kyc-name" value={custom} invalid={!!err.custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. Shop Possession Certificate" />
+          </MField>
+        ) : null}
+        <MField label="Document / ID number" htmlFor="kyc-num" hint="e.g. 12-digit Aadhaar, 10-digit PAN or registration number">
+          <MInput id="kyc-num" value={num} maxLength={40} onChange={(e) => setNum(e.target.value)} />
+        </MField>
+        <MField label="File" required error={err.file}>
+          <MFilePick file={file} onPick={(f) => (setFile(f), setErr((x) => ({ ...x, file: '' })))} onClear={() => setFile(null)} accept="application/pdf,image/*" hint={`PDF, JPG or PNG, up to ${MAX_MB} MB`} />
+        </MField>
+        <MField label="Remark" htmlFor="kyc-notes">
+          <MInput id="kyc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Self-attested copy" />
+        </MField>
+      </MSheet>
+      <MConfirm open={ask} busy={busy} title={`Upload “${title}”?`} text={`“${file?.name}” goes to your CRM for verification.`} confirmLabel="Upload" onConfirm={send} onClose={() => setAsk(false)} />
+    </>
+  )
+}
+
+function KycRecord({ doc, onClose }: { doc: KycDoc | null; onClose: () => void }) {
+  const toast = useToast()
+  const [ask, setAsk] = useState(false)
+  if (!doc) return null
+  const local = doc.status === 'Uploaded' // mock mode only: own local upload, not yet on the CRM record
+  const remove = () => {
+    kycUploadStore.set((l) => l.filter((k) => k.id !== doc.id))
+    setAsk(false)
+    onClose()
+    toast.success(`“${doc.docType}” removed`, 'You can upload it again any time.')
+  }
+  return (
+    <>
+      <MSheet
+        open={!ask}
+        title={doc.docType}
+        subtitle={doc.fileName}
+        onClose={onClose}
+        footer={
+          <MButton block variant="secondary" icon={Download} onClick={() => toast.info(`Downloading ${doc.fileName}…`)}>
+            Download
+          </MButton>
+        }
+      >
+        <div className="flex flex-wrap gap-2">
+          <MPill>{kycLabel(doc)}</MPill>
+          {doc.isMandatory ? <MPill tone="amber">Required</MPill> : null}
+        </div>
+        {doc.verificationBadge ? <MBanner tone={doc.rejected ? 'error' : doc.status === 'Verified' ? 'success' : 'info'}>{doc.verificationBadge}</MBanner> : null}
+        <MFacts items={[{ label: 'Document / ref number', value: doc.docNumber }, { label: 'Uploaded', value: doc.uploadedAt }, { label: 'File', value: doc.fileName }, { label: 'Size', value: `${doc.fileSizeKb} KB` }, doc.notes ? { label: 'Note', value: doc.notes } : null]} />
+        {local ? (
+          <MButton block variant="danger-soft" icon={Trash2} onClick={() => setAsk(true)}>
+            Remove this document
+          </MButton>
+        ) : (
+          <p className="text-[12px] text-slate-500">This document is on the CRM record. To replace it, ask your CRM manager.</p>
+        )}
+      </MSheet>
+      <MConfirm open={ask} tone="danger" title="Remove this KYC document?" text={`“${doc.docType}” (${doc.fileName}) will be removed from your KYC documents. You can upload it again later.`} confirmLabel="Remove" onConfirm={remove} onClose={() => setAsk(false)} />
+    </>
+  )
+}
+
+export default function KycView({ data }: { data: LegalData }) {
+  const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState<KycDoc | null>(null)
+  const docs = [...data.kycDocs].sort((a, b) => Number(!!b.rejected) - Number(!!a.rejected))
+  const originals = data.legalDocs.filter((d) => d.kind === 'KYC')
+  const tone = data.kycStatus === 'Verified' ? 'emerald' : data.kycStatus === 'In review' ? 'amber' : 'rose'
+  return (
+    <MScreen>
+      <MHero tone={tone} icon={BadgeCheck} eyebrow="KYC verification" title={data.kycStatus === 'In review' ? 'Under review' : data.kycStatus} subtitle={`${docs.length} document${docs.length === 1 ? '' : 's'} on record`} />
+
+      <MSection
+        title="KYC documents"
+        action={
+          <MButton size="md" variant="soft" icon={Plus} onClick={() => setAdding(true)}>
+            Add
+          </MButton>
+        }
+      >
+        {docs.length ? (
+          <MList>
+            {docs.map((k) => (
+              <MRow key={k.id} icon={FileText} tone={k.rejected ? 'rose' : 'sky'} title={k.docType} subtitle={`${k.docNumber} · ${k.uploadedAt}`} right={<MPill>{kycLabel(k)}</MPill>} onClick={() => setOpen(k)} />
+            ))}
+          </MList>
+        ) : (
+          <MCard>
+            <MEmpty icon={FileText} title="No KYC documents yet" text="Upload the documents your franchise has: Aadhaar, PAN, cancelled cheque and so on." action={<MButton icon={Plus} onClick={() => setAdding(true)}>Add first document</MButton>} />
+          </MCard>
+        )}
+      </MSection>
+
+      {originals.length ? (
+        <MSection title="KYC set from the Legal team">
+          <div className="space-y-3">
+            {originals.map((d) => (
+              <DocCard key={d.id} d={d} data={data} />
+            ))}
+          </div>
+        </MSection>
+      ) : null}
+
+      <MSection title="Primary bank account">
+        <MCard className="space-y-3 p-4">
+          <div className="flex items-center gap-2">
+            <Landmark size={17} className="text-[#1e3f95]" />
+            <span className="flex-1 text-[14px] font-bold text-slate-900">{data.bank.bankName}</span>
+            <MPill tone="emerald">Penny drop verified</MPill>
+          </div>
+          <MFacts items={[{ label: 'Account number', value: data.bank.accountNumber }, { label: 'IFSC', value: data.bank.ifsc }, { label: 'Account type', value: data.bank.accountType }, { label: 'Branch', value: data.bank.branch }, { label: 'Account holder', value: data.bank.beneficiary }]} />
+        </MCard>
+      </MSection>
+
+      <MSection title="Registered address">
+        <MCard className="space-y-3 p-4">
+          <div className="flex gap-2 text-[13px] font-semibold text-slate-800">
+            <Building2 size={17} className="shrink-0 text-[#1e3f95]" />
+            {data.address.line}
+          </div>
+          <MFacts items={[{ label: 'PIN code', value: data.address.pin }, { label: 'City', value: data.address.city }, { label: 'State', value: data.address.state }]} />
+        </MCard>
+      </MSection>
+
+      <AddKycSheet open={adding} onClose={() => setAdding(false)} data={data} />
+      <KycRecord key={open?.id} doc={open} onClose={() => setOpen(null)} />
+    </MScreen>
+  )
+}

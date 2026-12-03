@@ -5,6 +5,11 @@ import { ToastProvider } from '~/ds/ToastProvider'
 import App from './App'
 import './index.css'
 
+// Android app build (VITE_APP_SHELL=mobile): always open on the franchise app.
+if (import.meta.env.VITE_APP_SHELL === 'mobile' && !window.location.pathname.startsWith('/mobile')) {
+  window.history.replaceState(null, '', '/mobile')
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

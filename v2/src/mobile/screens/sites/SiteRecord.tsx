@@ -1,0 +1,71 @@
+// One site: status, progress, the 6 stages (tap to open), CRM executive, submit to CRM. (v1 MobileSitesScreen › sel)
+import { Calendar, ChevronRight, Mail, MapPin, Phone, UserRound } from 'lucide-react'
+import { useSites } from '@/data/network'
+import { useProjects } from '@/data/projects'
+import { STAGES, currentStage, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { MHero, MList, MRow, MScreen, MSection, TONE, cx } from '../../ui'
+import { Progress, RecordBanner, StepDot, SubmitBox, fmt, frStatus } from './shared'
+
+const stateText = (s: string) => (s === 'Correction' ? 'CRM asked for a correction' : s)
+
+export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: StageKey) => void }) {
+  const { sites } = useSites()
+  const projects = useProjects()
+  const site = sites.find((s) => s.siteId === r.siteId)
+  const loi = projects.projects.find((p) => p.siteId === r.siteId)?.loiNumber ?? ''
+  const st = frStatus(r)
+  const crmMail = `${r.crmExecutive.toLowerCase().replace(/\s+/g, '.')}@dexterindia.in`
+
+  return (
+    <MScreen>
+      <MHero tone="violet" icon={MapPin} eyebrow="Site / LOI number" title={r.siteId} subtitle={loi || undefined}>
+        <div className="mb-3 flex items-center gap-2">
+          <span className={cx('inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold', TONE[st.tone].text)}>
+            <span className={cx('h-1.5 w-1.5 rounded-full', TONE[st.tone].dot)} />
+            {st.text}
+          </span>
+        </div>
+        <Progress r={r} onDark />
+      </MHero>
+
+      <RecordBanner r={r} />
+
+      <MList>
+        <MRow icon={MapPin} tone="violet" title={site ? site.address : r.siteId} subtitle={site ? `${site.district}${site.state ? `, ${site.state}` : ''}` : undefined} />
+        <MRow icon={Calendar} tone="amber" title={`Target ${fmt(r.targetDate)}`} subtitle={`Current stage: ${currentStage(r).label}`} />
+      </MList>
+
+      <MSection title="Stages">
+        <MList>
+          {STAGES.map((s) => {
+            const ss = stageState(r, s.key)
+            return (
+              <button key={s.key} type="button" onClick={() => onStage(s.key)} className="flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2.5 text-left active:bg-slate-50">
+                <StepDot state={ss} n={s.n} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold text-slate-900">{s.label}</span>
+                  <span className={cx('mt-0.5 block text-[12px]', ss === 'Correction' ? 'font-semibold text-rose-600' : 'text-slate-500')}>{stateText(ss)}</span>
+                </span>
+                <ChevronRight size={18} className="shrink-0 text-slate-300" />
+              </button>
+            )
+          })}
+        </MList>
+      </MSection>
+
+      <MSection title="Your CRM executive">
+        <MList>
+          <MRow icon={UserRound} tone="brand" title={r.crmExecutive} subtitle="Dexter CRM" />
+          <a href="tel:01204111111" className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold text-[#1e3f95] active:bg-slate-50">
+            <Phone size={18} /> 0120-4111111
+          </a>
+          <a href={`mailto:${crmMail}`} className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold break-all text-[#1e3f95] active:bg-slate-50">
+            <Mail size={18} className="shrink-0" /> {crmMail}
+          </a>
+        </MList>
+      </MSection>
+
+      <SubmitBox r={r} />
+    </MScreen>
+  )
+}

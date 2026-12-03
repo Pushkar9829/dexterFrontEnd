@@ -1,0 +1,80 @@
+// One circular, full text, with the acknowledge action (confirmed first) when Head Office asks for it.
+import { useState } from 'react'
+import { CheckCircle2, Megaphone, Paperclip, Pin } from 'lucide-react'
+import { useToast } from '~/ds/useToast'
+import { fmtDateTime } from '@/pages/mobile/data/mobileSession'
+import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MPill, MScreen } from '../../ui'
+import type { CircularItem } from './types'
+
+export function BroadcastRead({ item, onAcknowledge, onDone }: { item: CircularItem; onAcknowledge: (id: string) => void; onDone: () => void }) {
+  const toast = useToast()
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <MScreen>
+      <MCard className="p-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <MPill tone="violet" dot={false}>
+            {item.categoryLabel}
+          </MPill>
+          {item.pinned ? (
+            <MPill tone="rose" dot={false}>
+              <Pin size={11} /> {item.priority}
+            </MPill>
+          ) : null}
+        </div>
+        <h2 className="mt-2 text-[18px] leading-snug font-bold text-slate-900">{item.title}</h2>
+        {item.subtitle ? <p className="mt-1 text-[14px] text-slate-500">{item.subtitle}</p> : null}
+        <div className="mt-4 border-t border-slate-100 pt-4 text-[15px] leading-relaxed whitespace-pre-line text-slate-700">{item.message}</div>
+        {item.attachment ? (
+          <p className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] font-semibold text-slate-700">
+            <Paperclip size={16} className="shrink-0 text-slate-400" />
+            <span className="min-w-0 flex-1 truncate">{item.attachment.name}</span>
+            <span className="text-[12px] font-normal text-slate-500">{item.attachment.size}</span>
+          </p>
+        ) : null}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <MFacts
+            items={[
+              { label: 'Date', value: item.date },
+              { label: 'From', value: item.department },
+            ]}
+          />
+        </div>
+      </MCard>
+
+      {item.acknowledged ? (
+        <MBanner tone="success" title="Acknowledged">
+          You confirmed reading this on {fmtDateTime(item.ackAt)}.
+        </MBanner>
+      ) : item.ackRequired ? (
+        <MActionBar>
+          <MButton block icon={CheckCircle2} onClick={() => setConfirm(true)}>
+            I have read this
+          </MButton>
+        </MActionBar>
+      ) : (
+        <p className="flex items-center justify-center gap-2 text-[13px] text-slate-500">
+          <Megaphone size={15} /> For your information, no reply needed.
+        </p>
+      )}
+
+      <MConfirm
+        open={confirm}
+        title="Acknowledge this circular?"
+        text={
+          <>
+            Head Office will see that you have read and understood <strong className="text-slate-800">“{item.title}”</strong>. This can’t be undone.
+          </>
+        }
+        confirmLabel="Acknowledge"
+        onClose={() => setConfirm(false)}
+        onConfirm={() => {
+          onAcknowledge(item.id)
+          setConfirm(false)
+          toast.success('Acknowledged', item.title)
+          onDone()
+        }}
+      />
+    </MScreen>
+  )
+}

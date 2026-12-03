@@ -136,10 +136,14 @@ export const classicRoutes = (
   </>
 )
 
+const MobileAppV2 = lazy(() => import('~/mobile/MobileApp'))
+
+// /mobile is the v2 franchise app; the v1 app stays reachable at /mobile-v1 for comparison.
 export const mobileRoutes = (
   <>
-    <Route path="/mobile" element={<MobileAppShell />} />
-    <Route path="/mobile/*" element={<MobileAppShell />} />
+    <Route path="/mobile" element={<MobileAppV2 />} />
+    <Route path="/mobile/*" element={<MobileAppV2 />} />
+    <Route path="/mobile-v1" element={<MobileAppShell />} />
   </>
 )
 
