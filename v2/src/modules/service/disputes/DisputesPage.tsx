@@ -300,7 +300,7 @@ function FailedList() {
             Clear
           </Button>
         ) : null}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" icon="refresh" onClick={() => ftdLoader.reload()}>
             Refresh
           </Button>
@@ -488,7 +488,7 @@ function ChargebackList() {
             Clear
           </Button>
         ) : null}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" icon="refresh" onClick={() => cbLoader.reload()}>
             Refresh
           </Button>

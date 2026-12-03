@@ -141,7 +141,7 @@ function TransferList() {
               </option>
             ))}
           </Select>
-          <span className="flex items-center gap-1.5 text-xs text-muted">
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
             Requested
             <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Request date from" />
             –

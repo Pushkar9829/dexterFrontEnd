@@ -49,7 +49,7 @@ export function FilterBar({ search, onSearch, placeholder, onReset, onDownload, 
           <SearchInput value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
         </label>
         {children}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="secondary" icon="refresh" onClick={onReset}>
             Reset
           </Button>

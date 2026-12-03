@@ -73,6 +73,15 @@ export default function AccountPage() {
             <PasswordCard />
           </div>
           <Card>
+            <CardHeader title="Browser-only data" icon="database" />
+            <div className="flex items-center justify-between gap-3 p-4">
+              <p className="text-[13px] text-ink-soft">Import items the earlier screens kept only in this browser to the server.</p>
+              <LinkButton to="/user/import-local" variant="secondary" icon="send">
+                Import
+              </LinkButton>
+            </div>
+          </Card>
+          <Card>
             <CardHeader title="Sign out" icon="logOut" />
             <div className="flex items-center justify-between gap-3 p-4">
               <p className="text-[13px] text-ink-soft">End this session on this device.</p>
@@ -146,7 +155,7 @@ function PasswordCard() {
   return (
     <Card>
       <CardHeader title="Change password" icon="key" />
-      <form className="grid gap-4 p-4 sm:grid-cols-[1fr_220px]" onSubmit={(e) => void submit(e)} noValidate>
+      <form className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_220px]" onSubmit={(e) => void submit(e)} noValidate>
         <div className="space-y-3">
           {field('current', 'Current password', current, setCurrent, 'current-password', 'Your current password')}
           {field('next', 'New password', next, setNext, 'new-password', 'A new strong password')}

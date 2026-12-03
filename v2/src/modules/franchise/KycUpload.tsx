@@ -273,7 +273,7 @@ function KycUpload() {
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={confirmed} onChange={(e) => (setConfirmed(e.target.checked), setErrors((x) => ({ ...x, confirmed: undefined })))} />
               <span className={`text-[12.5px] leading-snug ${errors.confirmed ? 'text-danger-600' : 'text-ink-soft'}`}>I certify that all uploaded identity and registration files have been cross-verified with original documents and are authentic copies.</span>
             </label>
-            <span className="flex shrink-0 items-center gap-2">
+            <span className="flex flex-wrap shrink-0 items-center gap-2">
               {busy ? <span className="text-[12px] text-muted">{busy}</span> : null}
               <Button variant="secondary" onClick={() => navigate('/kyc')} disabled={!!busy}>
                 Cancel

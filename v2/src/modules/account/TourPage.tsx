@@ -71,7 +71,7 @@ export default function TourPage() {
           <Button variant="secondary" icon="arrowLeft" disabled={i === 0} onClick={() => setI((n) => n - 1)}>
             Previous
           </Button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="ghost" onClick={() => leave('Tour skipped.')}>
               Skip tour
             </Button>

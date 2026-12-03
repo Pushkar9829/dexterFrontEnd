@@ -386,7 +386,7 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
       <Toolbar>
-        <span className="flex items-center gap-1.5 text-[13px] text-muted">
+        <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
           Claims raised
           <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: InputEv) => update({ from: e.target.value })} aria-label="From date" />
           –

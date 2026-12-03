@@ -7,7 +7,8 @@ import { Icon } from "./icons";
 
 /* ---------- Form controls ---------- */
 
-const controlBase = "w-full rounded-lg border bg-paper text-[13px] text-ink shadow-[0_1px_0_rgb(15_23_42/0.02)] outline-none transition placeholder:text-subtle disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted";
+/* `min-w-0`: a control in a flex row shrinks with the row instead of pushing it wider than the card. */
+const controlBase = "w-full min-w-0 rounded-lg border bg-paper text-[13px] text-ink shadow-[0_1px_0_rgb(15_23_42/0.02)] outline-none transition placeholder:text-subtle disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted";
 const controlTone = (invalid) => (invalid
   ? "border-danger-600/60 focus:border-danger-600 focus:ring-2 focus:ring-danger-600/15"
   : "border-line hover:border-line-strong focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20");
@@ -22,7 +23,7 @@ export function Textarea({ invalid = false, className = "", ...props }) {
 
 export function Select({ invalid = false, className = "", children, ...props }) {
   return (
-    <div className={cx("relative", className)}>
+    <div className={cx("relative min-w-0", className)}>
       <select className={cx(controlBase, controlTone(invalid), "h-8 appearance-none pr-7 pl-2.5")} aria-invalid={invalid || undefined} {...props}>
         {children}
       </select>
@@ -183,9 +184,10 @@ const alertTones = {
 export function Alert({ tone = "error", title, children, action, onDismiss, className = "" }) {
   const style = alertTones[tone] || alertTones.error;
   return (
-    <div className={cx("flex items-start gap-2 rounded-lg border px-3 py-2 text-[13px]", style.box, className)} role={tone === "error" ? "alert" : "status"}>
-      <Icon name={style.icon} size={15} className="mt-0.5" />
-      <div className="min-w-0 flex-1 break-words">
+    /* Below `sm` an action that does not fit beside the text drops under it instead of squeezing the text. */
+    <div className={cx("flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-[13px] sm:flex-nowrap", style.box, className)} role={tone === "error" ? "alert" : "status"}>
+      <Icon name={style.icon} size={15} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1 break-words max-sm:basis-48">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div className={cx("leading-5", title && "mt-0.5 opacity-90")}>{children}</div> : null}
       </div>
@@ -301,7 +303,8 @@ export function CardHeader({ title, description, action, icon, tone, className =
           {description ? <p className="truncate text-xs text-muted">{description}</p> : null}
         </div>
       </div>
-      {action ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">{action}</div> : null}
+      {/* A group passed as one <div>/<span> wraps too, so its buttons never push the card wider. */}
+      {action ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 [&>div]:flex-wrap [&>span]:flex-wrap">{action}</div> : null}
     </div>
   );
 }
@@ -321,7 +324,7 @@ export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = fal
         <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
         {meta ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-brand-50 [&_[data-tone=neutral]]:text-brand-700 [&_[data-tone=neutral]]:ring-brand-600/20">{meta}</div> : null}
       </div>
-      {actions ? <div className={cx("flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end", singleLine && "lg:min-w-0 lg:flex-1 lg:flex-nowrap")}>{actions}</div> : null}
+      {actions ? <div className={cx("flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap", singleLine && "lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:[&>div]:flex-nowrap lg:[&>span]:flex-nowrap")}>{actions}</div> : null}
     </header>
   );
 }
@@ -503,7 +506,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = "Confir
 
 export function SearchInput({ value, onChange, placeholder = "Search", className = "", ...props }) {
   return (
-    <div className={cx("relative", className)}>
+    <div className={cx("relative min-w-0", className)}>
       <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-subtle" />
       <input
         type="search"

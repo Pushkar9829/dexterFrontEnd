@@ -167,3 +167,47 @@ Every nav page was opened while signed in as each role. Pages that are blocked o
   - Open: Operations and Engineer still see "Some payout data could not be loaded" on BM cash forecast / ALF forecast. The page works, but the payout parts need a server RBAC decision.
 - Field Officer / TL: sign-in reaches the forced "Set a new password" screen (the seed sets mustChangePassword on USR-010). The menu has not been tested.
 - /activate/:token: an invalid link shows "Activation link not found".
+
+## Final gaps round: UI
+Narrow screens (375–768 px): cards no longer scroll sideways. Tables scroll inside their own wrapper; headers, filters and button rows wrap. Layouts at 1024 px and wider are unchanged.
+- **Reviewed (earlier, interrupted pass):** `ds/ui.jsx` (Card `min-w-0`, CardHeader and PageHeader wrapping, DataTable width set from the column count, at most 720px, instead of a fixed 720px), `index.css` (`overflow-wrap: break-word` on body), `shell/DeskFrame.jsx`, `franchise/FranchiseDossier.tsx`, `operations/cbr/DailyCbr.tsx`, `operations/business/*`. These were kept as they were.
+- **Shared components (`ds/ui.jsx`, `ds/kit.jsx`):**
+  - Input, Textarea, Select and SearchInput get `min-w-0`, so a control in a flex row shrinks instead of widening the card. A `min-w-*` passed in still wins.
+  - CardHeader `action` and PageHeader `actions`: a group passed as one `<div>`/`<span>` now wraps too. With `singleLine`, it still stays on one line from `lg`.
+  - Alert: below `sm`, the action drops under the text.
+  - DateRange, ImageUpload buttons: wrap. BarList label: `min-w-0`.
+- **Date-range filters now wrap:** TicketsPage, admin/shared (filter bar), finance/RegisterList, franchise ApnaApp, Applications, ExitList, TransferHistory, TransferList, legal/PvcList, CashRegister, EodHistory, EodList, RpRollsList, TxnList, hrms/Expenses.
+- **Button rows now wrap:** SiteExpenses (approve and reject), AlfForecast and BmCashForecast (search and reset), KycUpload (submit bar), Kyc (decision buttons), DlrEditor, Mailbox (sort and actions), ExpenseMaster, setup/workflow/shared toolbar, WorkflowTasks, DisputesPage (two toolbars), complaints record-panels (vendor dependency), CbRecord (evidence), TourPage, payouts Analytics (filter buttons).
+- **Grids:** label/value grids with one `1fr` column now use `minmax(0,1fr)`, so a long email or ID breaks instead of widening the card. Files: EmailTemplateForm (test-mail modal), RunRecord, PlanRecord, BroadcastRecord, TaskRecord, MailRecord, AccountPage.
+- **Tables:** payouts/SiteDetail expenses and payments tables are now in an `overflow-x-auto` wrapper. Every other hand-written `<table>` with a `min-w-[…]` already had one.
+- **Not changed:** action cells inside table rows (`flex justify-end gap-1`) keep `nowrap`, because the table scrolls. Tabs keep their own sideways scroll. Fixed-width popovers (`w-72`) fit at 375 px.
+- Checks: `npx tsc --noEmit -p tsconfig.json` clean; `npm run build` passes. Not checked in a browser this round.
+
+## Final gaps round: data
+- **Reminder recipient picker** (Master Data › Overview › Pending alerts):
+  - "Send reminder" now opens a dialog with a searchable list of active users. The list comes from `GET /users?status=Active`, which needs Users › View. By default every staff role has it, the RBAC matrix can remove it, and franchisees are blocked.
+  - The assignee is preselected when exactly one user has that name. The picked user goes to the server as `toUserId` together with the name.
+  - "Remind all High" sends `toUserId` for each assignee that matches exactly one user. Unmatched assignees are sent by name only, and the dialog says how many of each there are.
+  - Name fallback: if the list is refused (403) or there is no backend, the dialog shows a name field. The server then uses its exact-name match, which also still covers older clients.
+  - Backend (`sitemeta`): `toUserId` wins over the name. The user must exist and be Active, otherwise the whole call returns 400 (`RECIPIENT_NOT_FOUND` / `RECIPIENT_INACTIVE`) and nothing is recorded. The recipient's real name is stored as `to`, and that user gets the in-app notification.
+  - Code: `siteMeta.ts` (`useRecipients`, `uniqueByName`), `hub/RecipientPicker.tsx`.
+- **One-time import of browser-only items:** new page `/user/import-local` (`modules/account/ImportLocalPage.tsx` + `localImport.ts`). It is linked from My account (card "Browser-only data") and the user menu ("Import browser-only data").
+  - **What it does:** for each kind it lists what this browser holds, with counts (not imported / imported / already on server). "Import to server" sends each item through the existing endpoint, awaiting every call, then shows imported, skipped and failed with the reasons. Server refusals show as "Refused by the server (no permission): …".
+  - **Marks, not deletes:** imported and already-on-server items are marked in `dexter.v2.localImport.v1`. Failed items stay unmarked so they can be retried. "Clear imported local data" (with a confirmation) removes only the marked items from the browser store.
+  - **Kinds (browser store → endpoint, duplicate key):**
+    - Complaint tasks / visits / vendors / spares (`dexter.api.complaints.v1`) → `POST /ops-dash/items`, then PATCH to carry the status (task done, vendor Received, spare steps one at a time). Duplicates are matched by content per complaint: task title + owner, visit time + engineer, vendor + item, part + model. Ids `CFT-/FV-/VD-/SP-` are already server items and are not listed.
+    - Complaint remark and reminder → `PATCH /complaints/:id/notes`. Only fills values that are empty on the server; a different server value is kept.
+    - Complaint email log → **new** `POST /complaints/:id/emails/import`. The existing `POST …/emails` would send the mail again, and the browser lines have no recipients or body. The line is logged as "Not sent" (provider `browser-import`) with its original time, and nothing is sent. `importKey` is the browser id, so a repeat returns 200 `imported: false`.
+    - Complaint AI review / accept → `POST /complaints/:id/ai-review`. Skipped if the server already has the review or acceptance. The original reviewer and time are kept in the stored result.
+    - Site custom fields and hidden columns (`dexter.siteMaster.v1`) → `PUT /site-meta/columns` (Super Admin / Admin). The server list is kept and fields are added; a field is skipped when its key or label already exists. Hidden columns are merged.
+    - Site custom values → `PUT /site-meta/values/:siteId`. Only empty server fields are filled. A field the server does not have fails with a reason; import the fields first.
+    - Master Data reminders (`dexter.masterHub.v1`) → `POST /site-meta/reminders` with **new** optional `importKey` + `at`. These are recorded with their original time, **never notify**, and are skipped if the key is already stored (unique partial index). Rows loaded from the server (they have `notified`) are not listed.
+    - Master Data drafts (hub drafts + Add-site draft) → `PUT /site-meta/drafts/:key`. Skipped if you already have a server draft for that form. Account numbers are dropped.
+    - DLR2 / DLR3 rows (`dexter.reports.dlr{2,3}-detail.v1`) → `PUT /reports/dlr/:kind/:atmId` with the server rows plus the missing browser rows. Rows match by date, plus denomination for DLR3. Note that the PUT re-saves the whole sheet: server rows get new row ids, and the old ones are soft-deleted as usual.
+    - Network registrations (`dexter.networkMgmt.v1`, seed REG-2611-001/002 ignored) → `POST /netreg` as Draft, with the form and document names only. Duplicates match on tier + mobile / email (or company name). Registrations Approved or Rejected only in the browser are not imported (failed, with a reason). Activation links must be generated again.
+    - Franchise mapping / entity / staff-remap requests (`dexter.networkMgmt.v1`, `dexter.masterHub.v1` staffRequests) → `POST /franchises/:frId/requests`, Pending ones only. Decided ones are skipped (nothing to import). The server's 409 `REQUEST_PENDING` / `NO_CHANGE` counts as already on the server.
+    - Apna app (`dexter.apna_app.registrations.v1`, seed ids ignored) → `POST /apna-app`. Duplicates match on ATM ID + user ID. An S.N. clash fails with a reason.
+  - **Nothing to import:** support tickets (the old screen kept them only in page state) and the AI dashboard demo stores (still demo, no server storage). The page says so.
+  - Without a backend the page lists the data but import is disabled.
+- **Tests:** `tests/site-meta.test.ts` (14: picked user notified and stored, unknown / inactive 400 with nothing recorded, name fallback, reminder import with original time, no notification and skip on repeat). New `tests/local-import.test.ts` (2: email import logged not sent, repeat skipped, rights, 400 / 404). `tests/opsdash-mis.test.ts` still passes (32/32 across the three files). Backend typecheck is clean, and v2 tsc and `npm run build` pass.
+- **Not done:** not checked in a browser. The import cannot recover browser items that earlier API-mode visits already overwrote: `loadSiteMeta` / `loadReminders` replace the site-meta and reminder stores with the server copy. Vendor chase log lines are not carried over (no endpoint takes past log lines).

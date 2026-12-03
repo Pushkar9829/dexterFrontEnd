@@ -636,7 +636,7 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
           {recorded.length > 0 ? (
             <div className="flex flex-col items-end gap-2">
               {block ? <span className="max-w-[460px] text-right text-[12px] text-warning-700">{block}</span> : null}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="danger" icon="x" disabled={!!block} loading={busy === 'Rejected'} onClick={() => void decide('Rejected')}>
                   Reject {recorded.length}
                 </Button>

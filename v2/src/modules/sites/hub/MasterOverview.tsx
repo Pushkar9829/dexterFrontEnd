@@ -2,17 +2,18 @@
 // AI-based monitoring of completion and pendency across every FR site (§11): department-wise, AI pending tasks, AI
 // insights (§11.2 questions), employee-wise, completion prediction (estimate) and pending alerts with reminders from the
 // Task department. Figures are computed from the live Site Master; reminders live in the hub store (as in the current app).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { routeBlock, useRole } from '@/lib/rbac'
 import { COMPLETION_STEPS, LEGAL_SEQUENCE, accountStatusOf, agreementStatusOf, completionOf, pendingActivities, useSites, type Department, type Site } from '@/data/network'
 import { useFrMap } from '@/pages/masterdata/hub/hooks'
 import { currentStage, fmtDate, predictCompletion, STEP_TARGET_DAYS, useHub } from '@/pages/masterdata/hub/hubStore'
-import { loadReminders, saveStuckDays, sendReminders, useSiteMetaLoad, type SentReminder } from '../siteMeta'
+import { loadReminders, saveStuckDays, sendReminders, uniqueByName, useRecipients, useSiteMetaLoad, type Recipient, type ReminderInput, type SentReminder } from '../siteMeta'
+import { RecipientPicker } from './RecipientPicker'
 import { apiEnabled } from '@/lib/api'
 import { Bars } from '@/pages/projects/bands'
-import { Alert, Badge, Button, Card, CardHeader, Input } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Modal } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { toneOf } from '../lib'
@@ -506,17 +507,47 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
   }, [all, q, prio, dept, frName])
   const high = rows.filter((a) => a.priority === 'High')
 
-  const send = async (list: AlertRow[]) => {
-    if (sending) return
+  // Recipients: API mode lists active users (GET /users) so a real person is picked and sent as toUserId. Without a
+  // backend, or for a role that cannot list users, the typed name is sent and the server matches it exactly.
+  const recipients = useRecipients()
+  const [dialog, setDialog] = useState<{ list: AlertRow[]; pick: Recipient | null; name: string } | null>(null)
+  const open = (list: AlertRow[]) => {
     if (!list.length) return toast.info('No alerts to remind')
+    const one = list.length === 1 ? list[0] : undefined
+    setDialog({ list, pick: one ? (uniqueByName(recipients.users, one.assignedTo) ?? null) : null, name: one?.assignedTo ?? '' })
+  }
+  const base = (a: AlertRow) => ({ siteId: a.siteId, dept: a.dept, work: a.work, pendingDays: a.days })
+  /** Bulk: each alert goes to the one user named as its assignee when the list has exactly one; others are name-only. */
+  const bulkPlan = useMemo(() => {
+    if (!dialog || dialog.list.length < 2) return null
+    const items: ReminderInput[] = dialog.list.map((a) => {
+      const u = recipients.canList ? uniqueByName(recipients.users, a.assignedTo) : undefined
+      return u ? { ...base(a), to: u.name, toUserId: u.userId } : { ...base(a), to: a.assignedTo }
+    })
+    return { items, matched: items.filter((i) => i.toUserId).length }
+  }, [dialog, recipients])
+
+  const send = async () => {
+    if (sending || !dialog) return
+    const { list } = dialog
+    let items: ReminderInput[]
+    if (bulkPlan) items = bulkPlan.items
+    else if (recipients.canList) {
+      if (!dialog.pick) return toast.error('Pick who gets the reminder')
+      items = [{ ...base(list[0]), to: dialog.pick.name, toUserId: dialog.pick.userId }]
+    } else {
+      if (!dialog.name.trim()) return toast.error('Enter who gets the reminder')
+      items = [{ ...base(list[0]), to: dialog.name.trim() }]
+    }
     setSending(true)
-    const res = await sendReminders(list.map((a) => ({ to: a.assignedTo, siteId: a.siteId, dept: a.dept, work: a.work, pendingDays: a.days })))
+    const res = await sendReminders(items)
     setSending(false)
-    if (!res.ok) return toast.error('Reminders not sent', res.error)
-    const n = res.data?.count ?? list.length
+    if (!res.ok) return toast.error('Reminder not sent', res.error)
+    setDialog(null)
+    const n = res.data?.count ?? items.length
     const notified = res.data?.notified ?? 0
-    if (apiEnabled && notified < n) toast.info(notified ? `${notified} of ${n} assignees notified in-app` : 'Recorded only — no in-app notification', 'A reminder notifies only when the assigned name matches exactly one active user; the rest are recorded here.')
-    toast.success(n === 1 ? `Reminder sent to ${list[0].assignedTo} for ${list[0].siteId}` : `${n} reminders sent from the Task department`)
+    if (apiEnabled && notified < n) toast.info(notified ? `${notified} of ${n} reminders notified in-app` : 'Recorded only — no in-app notification', 'A reminder notifies the picked user, or — when no one is picked — the one active user whose name matches exactly. The rest are recorded here.')
+    toast.success(n === 1 ? `Reminder sent to ${items[0].to} for ${items[0].siteId}` : `${n} reminders sent from the Task department`)
   }
 
   const cols: Col<AlertRow>[] = [
@@ -529,7 +560,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
     { key: 'a', header: 'Age / target', render: (a) => `${a.days}d / ${a.target}d` },
     { key: 'st', header: 'Status', render: (a) => <Badge tone={toneOf(a.status)}>{a.status}</Badge> },
     { key: 'r', header: 'Last reminder', render: (a) => (a.lastReminder ? `${fmtDate(a.lastReminder)} (${a.reminders})` : '—') },
-    { key: 'x', header: 'Action', render: (a) => <Button size="sm" variant="secondary" icon="bell" disabled={sending} onClick={() => void send([a])}>Send reminder</Button> },
+    { key: 'x', header: 'Action', render: (a) => <Button size="sm" variant="secondary" icon="bell" disabled={sending} onClick={() => open([a])}>Send reminder</Button> },
   ]
 
   const remRows = useMemo(() => {
@@ -561,7 +592,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
             onSearch={setQ}
             placeholder="Site, franchise, user…"
             onDownload={() => downloadCsv('master-data-pending-alerts', ['Priority', 'Site ID', 'Franchise', 'Department', 'Pending work', 'Assigned user', 'Days', 'Target days', 'Status', 'Last reminder', 'Reminders'], rows.map((a) => [a.priority, a.siteId, frName(a.frId), a.dept, a.work, a.assignedTo, String(a.days), String(a.target), a.status, a.lastReminder?.slice(0, 10) ?? '', String(a.reminders)]))}
-            right={<Button icon="bell" loading={sending} disabled={sending} onClick={() => void send(high)}>Remind all High ({high.length})</Button>}
+            right={<Button icon="bell" loading={sending} disabled={sending} onClick={() => open(high)}>Remind all High ({high.length})</Button>}
           >
             <FilterSelect label="Priority" value={prio} onChange={setPrio} options={['High', 'Medium']} />
             <FilterSelect label="Department" value={dept} onChange={setDept} options={DEPTS} />
@@ -569,7 +600,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
         }
       />
       <h3 className="pt-2 text-[14px] font-semibold text-ink">Reminders sent ({reminders.length})</h3>
-      <p className="text-[12px] text-muted">{apiEnabled ? 'A reminder also creates an in-app notification when the assigned name matches exactly one active user. Otherwise it is recorded here only (no message is sent).' : 'Demo mode: reminders are recorded in this browser only.'}</p>
+      <p className="text-[12px] text-muted">{apiEnabled ? 'A reminder also creates an in-app notification for the picked user (or, for older reminders and roles that cannot list users, the one active user whose name matches exactly). Otherwise it is recorded here only (no message is sent).' : 'Demo mode: reminders are recorded in this browser only.'}</p>
       {remError ? <p className="text-[12px] text-danger-700">Could not load reminders: {remError}</p> : null}
       <DataTable
         rows={remRows}
@@ -578,6 +609,45 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
         empty="No reminders sent yet."
         toolbar={<TableBar search={rq} onSearch={setRq} placeholder="Site, user, work…" onDownload={() => downloadCsv('master-data-reminders', ['Sent on', 'From', 'Sent by', 'To', 'Site ID', 'Department', 'Pending work', 'Pending days'], remRows.map((r) => [r.at, r.from, r.sentBy, r.to, r.siteId, r.dept, r.work, String(r.pendingDays)]))} />}
       />
+      <Modal
+        open={!!dialog}
+        title={dialog && dialog.list.length > 1 ? `Remind ${dialog.list.length} High alerts` : 'Send reminder'}
+        description={dialog && dialog.list.length === 1 ? `${dialog.list[0].work} · ${dialog.list[0].siteId} · pending ${dialog.list[0].days} day(s) · assigned to ${dialog.list[0].assignedTo}` : undefined}
+        onClose={() => !sending && setDialog(null)}
+        dismissible={!sending}
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" disabled={sending} onClick={() => setDialog(null)}>Cancel</Button>
+            <Button icon="bell" loading={sending} disabled={!!dialog && !bulkPlan && recipients.canList && !dialog.pick} onClick={() => void send()}>
+              {bulkPlan ? `Send ${bulkPlan.items.length} reminders` : 'Send reminder'}
+            </Button>
+          </>
+        }
+      >
+        {dialog ? (
+          bulkPlan ? (
+            <div className="space-y-2 text-[13px]">
+              <p>Each reminder goes to the alert's assigned user.</p>
+              {recipients.canList ? (
+                <p className="text-muted">
+                  {bulkPlan.matched} of {bulkPlan.items.length} assignees match exactly one active user and will be notified in-app. The other {bulkPlan.items.length - bulkPlan.matched} are recorded only; use <b>Send reminder</b> on a row to pick the person yourself.
+                </p>
+              ) : (
+                <p className="text-muted">The server notifies an assignee only when the name matches exactly one active user; the rest are recorded only.</p>
+              )}
+            </div>
+          ) : recipients.loading ? (
+            <p className="text-[13px] text-muted">Loading users…</p>
+          ) : recipients.canList ? (
+            <RecipientPicker users={recipients.users} value={dialog.pick} onChange={(u) => setDialog((d) => (d ? { ...d, pick: u } : d))} />
+          ) : (
+            <Field label="Send to" hint={apiEnabled ? (recipients.error ? `Could not load users (${recipients.error}). The name is matched exactly on the server.` : 'Your role cannot list users. The reminder notifies only when this name matches exactly one active user.') : 'Demo mode: recorded in this browser only.'}>
+              <Input value={dialog.name} maxLength={100} onChange={(e: ChangeEvent<HTMLInputElement>) => setDialog((d) => (d ? { ...d, name: e.target.value } : d))} />
+            </Field>
+          )
+        ) : null}
+      </Modal>
     </div>
   )
 }

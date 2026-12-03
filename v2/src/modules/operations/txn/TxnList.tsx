@@ -153,7 +153,7 @@ export default function TxnList() {
                   <option key={b.id}>{b.id}</option>
                 ))}
               </Select>
-              <span className="flex items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-1.5">
                 <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
                 <span className="text-muted">–</span>
                 <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />

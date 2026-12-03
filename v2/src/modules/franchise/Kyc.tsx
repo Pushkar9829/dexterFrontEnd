@@ -569,7 +569,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
           <Card>
             <div className="flex flex-col gap-2 p-4">
               {!canDecide ? <p className="text-xs text-muted">Approving or asking for resubmission needs Onboarding › Approve.</p> : !allChecked ? <p className="text-xs text-muted">Tick all four checklist items to approve.</p> : null}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" className="flex-1" disabled={!canDecide} onClick={() => (setReason(''), setReasonError(''), setRejecting(true))}>
                   Request resubmission
                 </Button>

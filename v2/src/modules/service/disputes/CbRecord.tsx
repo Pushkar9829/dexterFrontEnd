@@ -734,7 +734,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
         ))}
       </div>
       <ReasonBox value={why} onChange={setWhy} placeholder="Why CRM submits on behalf of the franchise (mandatory)" />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" loading={busy} onClick={() => void submit()}>
           Submit evidence
         </Button>

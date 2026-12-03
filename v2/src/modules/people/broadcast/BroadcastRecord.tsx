@@ -161,7 +161,7 @@ function BroadcastRecordView({ id }: { id: string }) {
           <CardHeader title="History" description="Newest first (IST)" icon="history" />
           <ol className="divide-y divide-line">
             {[...(b.history ?? [])].reverse().map((h, i) => (
-              <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_1fr]">
+              <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_minmax(0,1fr)]">
                 <span className="text-[12px] text-muted tabular-nums">{fmtDateTime(h.at)}</span>
                 <span>
                   <span className="block text-[13px] font-medium text-ink">

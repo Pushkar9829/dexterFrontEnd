@@ -658,7 +658,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
                 {v.status}
               </Badge>
               {canEdit && v.status === 'Pending' ? (
-                <span className="flex gap-2">
+                <span className="flex flex-wrap gap-2">
                   <Button size="sm" variant="secondary" onClick={() => chase(v)}>
                     Chase
                   </Button>

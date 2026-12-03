@@ -408,7 +408,7 @@ function PlanRecordView({ code }: { code: string }) {
             {timeline.length ? (
               <ol className="divide-y divide-line">
                 {timeline.map((h) => (
-                  <li key={h.key} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_48px_1fr] sm:gap-3">
+                  <li key={h.key} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_48px_minmax(0,1fr)] sm:gap-3">
                     <span className="text-xs text-muted">{dateTime(h.at)}</span>
                     <span className="text-xs font-medium">v{h.version}</span>
                     <span className="text-[13px]">

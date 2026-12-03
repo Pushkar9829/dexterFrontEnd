@@ -1,5 +1,5 @@
 // Copied from MealJi Admin src/components/Shell.jsx (DeskFrame + UserMenu). Only the brand, account source and an
-// extra "My account" menu item differ.
+// extra "My account" and "Import browser-only data" menu items differ.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Icon, Logo } from "../ds/icons";
@@ -73,6 +73,15 @@ function UserMenu({ compact = false }) {
             >
               <Icon name="user" size={14} />
               My account
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              onClick={() => { setOpen(false); navigate("/user/import-local"); }}
+            >
+              <Icon name="database" size={14} />
+              Import browser-only data
             </button>
             <button
               type="button"

@@ -466,7 +466,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
 
       {testMail ? (
         <Modal open title="Test email logged" description={`${testMail.id} · ${testMail.status} · ${fmtDT(testMail.at)}`} onClose={() => setTestMail(null)} size="xl" footer={<Button onClick={() => setTestMail(null)}>Close</Button>}>
-          <dl className="grid grid-cols-[90px_1fr] gap-y-1.5 text-[12px]">
+          <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
             <dt className="font-semibold text-muted">Template</dt>
             <dd>{testMail.templateCode} · v{testMail.templateVersion}</dd>
             <dt className="font-semibold text-muted">To</dt>

@@ -58,7 +58,7 @@ export default function ExpenseMaster() {
           {heads.filter((h) => h.active).length} active of {heads.length}
         </span>
         {canEdit ? (
-          <span className="ml-auto flex gap-2">
+          <span className="ml-auto flex flex-wrap gap-2">
             <Button
               variant="ghost"
               size="sm"

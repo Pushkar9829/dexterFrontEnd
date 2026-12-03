@@ -185,7 +185,7 @@ export default function RpRollsList() {
               </option>
             ))}
           </Select>
-          <span className="flex items-center gap-1 text-[12px] text-muted">
+          <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
             Dispatched
             <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }, { replace: true }))} aria-label="Dispatch date from" />
             to

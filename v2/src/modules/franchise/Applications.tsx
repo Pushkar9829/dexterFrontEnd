@@ -164,7 +164,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
               </option>
             ))}
           </Select>
-          <span className="flex items-center gap-1.5">
+          <span className="flex flex-wrap items-center gap-1.5">
             <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Submitted from" />
             <span className="text-muted">–</span>
             <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Submitted to" />

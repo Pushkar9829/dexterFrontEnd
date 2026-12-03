@@ -227,7 +227,7 @@ export default function PvcList() {
 /** From / to date pair used by the register toolbars. */
 export function DatePair({ label, from, to, onChange }: { label: string; from: string; to: string; onChange: (from: string, to: string) => void }) {
   return (
-    <span className="flex items-center gap-1.5 text-xs text-muted">
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
       {label}
       <Input type="date" className="w-34!" value={from} max={to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value, to)} aria-label={`${label} from`} />
       <span>–</span>

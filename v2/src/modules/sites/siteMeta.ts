@@ -4,7 +4,8 @@
 // server's answer, so both apps keep reading the same shape. Without an API (local demo) the old browser-only stores
 // are used unchanged.
 import { useEffect, useRef, useState } from 'react'
-import { apiEnabled, del, get, post, put } from '@/lib/api'
+import { ApiError, apiEnabled, del, get, post, put } from '@/lib/api'
+import { fetchAll } from '@/data/bizApi'
 import { siteMasterStore, type CustomColumn } from '@/pages/masterdata/sites/siteData'
 import { addReminders, clearDraft as clearLocalDraft, getDraft as getLocalDraft, hubStore, saveDraft as saveLocalDraft, setStuckDays, type Reminder } from '@/pages/masterdata/hub/hubStore'
 import type { Department } from '@/data/network'
@@ -101,10 +102,10 @@ export async function saveStuckDays(days: number): Promise<Outcome> {
 }
 
 // ── Reminders ─────────────────────────────────────────────────────────
-/** `notified`: API mode only — true when "to" matched exactly one active user and they got an in-app notification. */
-export type SentReminder = Reminder & { notified?: boolean }
-type ApiReminder = Omit<Reminder, 'id' | 'at'> & { reminderId: string; at: string; notified?: boolean }
-const toReminder = (r: ApiReminder): SentReminder => ({ id: r.reminderId, at: iso(r.at), from: r.from, sentBy: r.sentBy, to: r.to, siteId: r.siteId, dept: r.dept, work: r.work, pendingDays: r.pendingDays, notified: !!r.notified })
+/** `notified`: API mode only — true when the recipient (picked user, or the one active user named "to") got an in-app notification. */
+export type SentReminder = Reminder & { notified?: boolean; toUserId?: string; importKey?: string }
+type ApiReminder = Omit<Reminder, 'id' | 'at'> & { reminderId: string; at: string; notified?: boolean; toUserId?: string; importKey?: string }
+const toReminder = (r: ApiReminder): SentReminder => ({ id: r.reminderId, at: iso(r.at), from: r.from, sentBy: r.sentBy, to: r.to, siteId: r.siteId, dept: r.dept, work: r.work, pendingDays: r.pendingDays, notified: !!r.notified, toUserId: r.toUserId, importKey: r.importKey })
 
 /** GET /site-meta/reminders → hubStore.reminders. */
 export async function loadReminders() {
@@ -113,16 +114,30 @@ export async function loadReminders() {
   hubStore.set((s) => ({ ...s, reminders: out.items.map(toReminder) }))
 }
 
-export type ReminderInput = { to: string; siteId: string; dept: Department; work: string; pendingDays: number }
-/** POST /site-meta/reminders (≤ 500 per call), then the list is re-read. Resolves how many were recorded and how many notified in-app. */
-export async function sendReminders(items: ReminderInput[]): Promise<Outcome<{ count: number; notified: number }>> {
-  if (!apiEnabled) return { ok: true, data: { count: addReminders(items), notified: 0 } }
+export type ReminderInput = {
+  to: string
+  siteId: string
+  dept: Department
+  work: string
+  pendingDays: number
+  /** The picked recipient (API mode). The server checks the user exists and is Active (400 otherwise) and notifies them. */
+  toUserId?: string
+  /** One-time import of a browser-only reminder (its local id): recorded only, never notifies; skipped when already stored. */
+  importKey?: string
+  /** Import only: when it was originally sent. */
+  at?: string
+}
+export type SendResult = { count: number; notified: number; skipped: string[] }
+/** POST /site-meta/reminders (≤ 500 per call), then the list is re-read. Resolves how many were recorded, notified in-app and skipped (imports). */
+export async function sendReminders(items: ReminderInput[]): Promise<Outcome<SendResult>> {
+  if (!apiEnabled) return { ok: true, data: { count: addReminders(items.map(({ to, siteId, dept, work, pendingDays }) => ({ to, siteId, dept, work, pendingDays }))), notified: 0, skipped: [] } }
   try {
-    const total = { count: 0, notified: 0 }
+    const total: SendResult = { count: 0, notified: 0, skipped: [] }
     for (let i = 0; i < items.length; i += 500) {
-      const r = await post<{ count: number; notified: number }>('/site-meta/reminders', { items: items.slice(i, i + 500) })
+      const r = await post<{ count: number; notified: number; skipped?: string[] }>('/site-meta/reminders', { items: items.slice(i, i + 500) })
       total.count += r.count
       total.notified += r.notified ?? 0
+      total.skipped.push(...(r.skipped ?? []))
     }
     await loadReminders().catch(() => undefined)
     return { ok: true, data: total }
@@ -130,6 +145,34 @@ export async function sendReminders(items: ReminderInput[]): Promise<Outcome<{ c
     await loadReminders().catch(() => undefined)
     return { ok: false, error: msg(e) }
   }
+}
+
+// ── Reminder recipients (GET /users, Users › View) ────────────────────
+export type Recipient = { userId: string; name: string; role: string; email?: string; employeeId?: string }
+/**
+ * Active users a reminder can be sent to. `canList` is false without a backend or when the server refuses the user
+ * list for this role (403): the screen then falls back to the typed name, which the server matches exactly.
+ */
+export function useRecipients() {
+  const [state, setState] = useState<{ users: Recipient[]; loading: boolean; canList: boolean; error: string | null }>({ users: [], loading: apiEnabled, canList: apiEnabled, error: null })
+  useEffect(() => {
+    if (!apiEnabled) return
+    let live = true
+    fetchAll<Recipient & { status?: string }>('/users', { status: 'Active', sort: 'name' }, 10)
+      // Franchisees can't use the staff portal, so a Master Data reminder to them would reach no one.
+      .then((xs) => live && setState({ users: xs.filter((u) => u.role !== 'Franchisee').map((u) => ({ userId: u.userId, name: u.name, role: u.role, email: u.email, employeeId: u.employeeId })), loading: false, canList: true, error: null }))
+      .catch((e: unknown) => live && setState({ users: [], loading: false, canList: false, error: e instanceof ApiError && e.status === 403 ? null : msg(e, 'Could not load users') }))
+    return () => {
+      live = false
+    }
+  }, [])
+  return state
+}
+/** The one user whose name is exactly `name` (case-insensitive), as the server's fallback does; undefined when none / several. */
+export function uniqueByName(users: Recipient[], name: string): Recipient | undefined {
+  const n = name.trim().toLowerCase()
+  const hits = users.filter((u) => u.name.trim().toLowerCase() === n)
+  return hits.length === 1 ? hits[0] : undefined
 }
 
 // ── Drafts (per user on the server) ───────────────────────────────────

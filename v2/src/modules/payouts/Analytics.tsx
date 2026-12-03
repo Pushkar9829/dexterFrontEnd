@@ -156,7 +156,7 @@ export default function Analytics() {
             </>
           ) : null}
           <FSel label="Reconciliation status" value={draft.reconStatus} onChange={set('reconStatus')} options={dv === 'Business Model' ? ['Matched', 'Pending'] : ['Matched', 'Variance', 'Pending']} />
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <Button icon="filter" onClick={() => setF(draft)}>Apply filter</Button>
             <Button variant="secondary" size="icon" icon="refresh" onClick={reset} aria-label="Reset filters" title="Reset filters" />
           </div>

@@ -288,7 +288,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     if (f.type === 'dateRange') {
       const [fk, tk] = rangeKeys(f)
       return (
-        <span key={f.key} className="flex items-center gap-1 text-xs text-muted">
+        <span key={f.key} className="flex flex-wrap items-center gap-1 text-xs text-muted">
           {f.label}
           <Input type="date" className="w-36!" aria-label={`${f.label} from`} value={values[fk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [fk]: e.target.value })} />
           –

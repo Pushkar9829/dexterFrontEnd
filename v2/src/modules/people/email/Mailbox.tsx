@@ -322,7 +322,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto flex flex-wrap items-center gap-2">
             <Select className="w-36" value={sort} onChange={(e: SelectEv) => update({ sort: e.target.value })} aria-label="Sort">
               {SORTS.map((s) => (
                 <option key={s.value} value={s.value}>

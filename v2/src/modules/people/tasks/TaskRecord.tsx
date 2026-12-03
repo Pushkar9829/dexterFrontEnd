@@ -604,7 +604,7 @@ function HistoryPanel({ t }: { t: TaskDetail }) {
       {items.length ? (
         <ol className="divide-y divide-line">
           {items.map((a, i) => (
-            <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_1fr]">
+            <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_minmax(0,1fr)]">
               <span className="text-[12px] text-muted tabular-nums">{fmtDateTime(a.at)}</span>
               <span>
                 <span className="block text-[13px] font-medium text-ink">{a.title}</span>

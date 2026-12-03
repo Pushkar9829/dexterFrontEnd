@@ -267,7 +267,7 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                 <ol className="divide-y divide-line">
                   {others.map((x) => (
                     <li key={x.mailId}>
-                      <Link to={x.folder === 'drafts' ? composeHref('draft', x.mailId) : `/email/m/${encodeURIComponent(x.mailId)}`} className="grid gap-0.5 px-4 py-2.5 hover:bg-sunken sm:grid-cols-[180px_1fr_auto] sm:gap-3">
+                      <Link to={x.folder === 'drafts' ? composeHref('draft', x.mailId) : `/email/m/${encodeURIComponent(x.mailId)}`} className="grid gap-0.5 px-4 py-2.5 hover:bg-sunken sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:gap-3">
                         <span className="truncate text-[13px] font-medium text-ink">{x.folder === 'inbox' ? x.fromName : `You → ${x.to.join(', ')}`}</span>
                         <span className="truncate text-[13px] text-ink-soft">{x.body.replace(/<[^>]+>/g, ' ').slice(0, 140)}</span>
                         <span className="text-[12px] text-muted tabular-nums">

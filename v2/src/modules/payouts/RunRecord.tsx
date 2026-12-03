@@ -492,7 +492,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
           <CardHeader title="Approval trail" icon="history" />
           <ol className="divide-y divide-line">
             {trailItems.map((t) => (
-              <li key={t.id} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_1fr] sm:gap-3">
+              <li key={t.id} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-3">
                 <span className="text-xs text-muted">{dateTime(t.at)}</span>
                 <span className="text-[13px]">
                   <span className="font-medium text-ink">{t.action}</span>
@@ -502,7 +502,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
               </li>
             ))}
             {batch.checker && !trail.some((t) => t.action === 'Approved' || t.action === 'Rejected') ? (
-              <li className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_1fr] sm:gap-3">
+              <li className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-3">
                 <span className="text-xs text-muted">—</span>
                 <span className="text-[13px]">
                   <span className="font-medium text-ink">Checked</span>

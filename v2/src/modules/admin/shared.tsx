@@ -143,7 +143,7 @@ export function ClientList<T>(p: ListProps<T>) {
           </Select>
         ))}
         {p.dateOf ? (
-          <span className="flex items-center gap-1 text-[12px] text-muted">
+          <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
             <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
             to
             <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />

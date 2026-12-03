@@ -198,7 +198,7 @@ export function BarList({ items, format = (value) => value, className = "" }) {
       {items.map((item) => (
         <li key={item.label}>
           <div className="mb-0.5 flex justify-between gap-3 text-[12px]">
-            <span className="truncate text-ink-soft">{item.label}</span>
+            <span className="min-w-0 truncate text-ink-soft">{item.label}</span>
             <span className="shrink-0 text-ink tabular-nums">{format(item.value || 0)}{item.hint ? <span className="ml-1 text-muted">{item.hint}</span> : null}</span>
           </div>
           <div className="h-1.5 rounded-full bg-sunken">
@@ -237,7 +237,7 @@ export function ImageUpload({ value, onChange, purpose = "dish", label = "Upload
       </div>
       <div className="space-y-1">
         <input ref={input} id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={pick} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" icon="image" disabled={busy} onClick={() => input.current?.click()}>{value ? "Replace" : label}</Button>
           {value ? <Button size="sm" variant="ghost" onClick={() => onChange(null)}>Remove</Button> : null}
         </div>
@@ -287,7 +287,7 @@ export function DateRange({ className = "" }) {
   const from = params.get("from") || "";
   const to = params.get("to") || "";
   return (
-    <div className={cx("flex items-center gap-1.5", className)}>
+    <div className={cx("flex flex-wrap items-center gap-1.5", className)}>
       <Input type="date" className="w-32!" value={from} max={to || undefined} onChange={(event) => update("from", event.target.value)} aria-label="From date" />
       <span className="text-muted">–</span>
       <Input type="date" className="w-32!" value={to} min={from || undefined} onChange={(event) => update("to", event.target.value)} aria-label="To date" />

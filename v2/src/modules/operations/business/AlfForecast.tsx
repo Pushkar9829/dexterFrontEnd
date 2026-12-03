@@ -189,7 +189,7 @@ export default function AlfForecast() {
         <Field label="ATM ID">
           <Input className="w-36!" value={pending.atm} placeholder="Search ATM ID" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
         </Field>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
           <Button icon="search" onClick={runSearch}>
             Search
           </Button>

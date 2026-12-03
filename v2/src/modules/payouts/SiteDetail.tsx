@@ -139,7 +139,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
           )
         ) : null}
         {tab === 'expenses' ? (
-          <table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto"><table className="w-full text-left text-[12px]">
             <thead>
               <tr>{['Head', 'Invoice', 'Vendor', 'Bill date', 'Due', 'Amount', 'Paid', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
             </thead>
@@ -158,7 +158,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : null}
         {tab === 'bills' ? (
           bills.length ? (
@@ -176,7 +176,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
           )
         ) : null}
         {tab === 'payments' ? (
-          <table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto"><table className="w-full text-left text-[12px]">
             <thead>
               <tr>{['Date', 'Type', 'Head / reference', 'Mode', 'Amount'].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
             </thead>
@@ -201,7 +201,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
               ))}
               {!pay && !expenses.some((e) => e.paid > 0) ? <tr><td colSpan={5} className="py-6 text-center text-muted">No receipts or payments.</td></tr> : null}
             </tbody>
-          </table>
+          </table></div>
         ) : null}
         {tab === 'calc' ? (
           <div className="max-w-[540px] space-y-1">

@@ -75,7 +75,7 @@ export function DlrEditor({ kind, atmId, rows, cols, onCancel, onSaved }: { kind
           Edit {kind.toUpperCase()} · {atmId}
         </span>
         <span className="text-[12px] text-muted">{draft.length} rows · Saving replaces this ATM's sheet</span>
-        <span className="flex gap-2 sm:ml-auto">
+        <span className="flex flex-wrap gap-2 sm:ml-auto">
           <Button variant="secondary" size="sm" icon="plus" onClick={add}>
             Add row
           </Button>

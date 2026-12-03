@@ -211,7 +211,7 @@ export default function WorkflowTasks() {
           <FilterSelect label="Priority" value={f.priority} onChange={sel_('priority')} options={PRIORITIES} all="All priorities" />
           <FilterSelect label="Assigned to" value={f.who} onChange={sel_('who')} options={assignees} all="Everyone" />
           <FilterSelect label="Escalation level" value={f.level} onChange={sel_('level')} options={LEVELS} all="All levels" />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button variant="secondary" icon="refresh" disabled={!filtered} onClick={reset}>
               Reset
             </Button>
