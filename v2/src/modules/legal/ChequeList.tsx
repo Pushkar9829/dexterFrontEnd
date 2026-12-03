@@ -1,0 +1,230 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { del } from '@/lib/api'
+import { fetchAll } from '@/data/bizApi'
+import { downloadCsv } from '@/lib/export'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { DatePair } from './PvcList'
+import { registerPath } from './data'
+import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type ChequeRec } from './shared'
+
+export const CHEQUE_TYPES = ['Employee', 'SMF', 'MF', 'FR', 'Party Vendor']
+export const CHEQUE_ACK = ['Acknowledged', 'Pending', 'Received', 'Rejected']
+export const CHEQUE_BASE = '/legal/fm-checks'
+const FILTERS = ['q', 'ack', 'type', 'franchise', 'bank', 'frFrom', 'frTo', 'bankFrom', 'bankTo'] as const
+
+/** Cheques report (FM checks): cheque collections per site (GET /legal/cheques). */
+export default function ChequeList() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const a = useLegalAccess()
+  const { values, page, update } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [deleting, setDeleting] = useState<ChequeRec | null>(null)
+  const list = useApi(() => fetchAll<ChequeRec>(registerPath(a.franchisee, 'cheques'), { sort: '-createdAt' }), [a.franchisee])
+  const all = list.data ?? []
+  const franchises = useMemo(() => [...new Set(all.map((r) => r.franchiseeName).filter(Boolean))].sort(), [all])
+  const banks = useMemo(() => [...new Set(all.map((r) => r.frBankName).filter(Boolean))].sort(), [all])
+  const rows = useMemo(() => {
+    const q = values.q.toLowerCase()
+    return all.filter((r) => {
+      if (values.ack && r.acknowledgement !== values.ack) return false
+      if (values.type && r.type !== values.type) return false
+      if (values.franchise && r.franchiseeName !== values.franchise) return false
+      if (values.bank && r.frBankName !== values.bank) return false
+      if (values.frFrom && (!r.frPodDate || r.frPodDate < values.frFrom)) return false
+      if (values.frTo && (!r.frPodDate || r.frPodDate > values.frTo)) return false
+      if (values.bankFrom && (!r.bankPodDate || r.bankPodDate < values.bankFrom)) return false
+      if (values.bankTo && (!r.bankPodDate || r.bankPodDate > values.bankTo)) return false
+      if (q && !`${r.chequeId} ${r.siteId} ${r.atmId} ${r.franchiseeName} ${r.mobileNumber} ${r.hitachiChequeNumber} ${r.dexterChequeNumber} ${r.frPod} ${r.podToBank} ${r.chequeEntries.map((c) => c.chequeNumber).join(' ')}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [all, values])
+  const count = (ack: string) => all.filter((r) => r.acknowledgement === ack).length
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const filtered = FILTERS.some((k) => k !== 'ack' && values[k])
+  // One update (react-router 7: two setSearchParams calls in one tick overwrite each other): empty the filters, keep the tab.
+  const clearAll = () => {
+    search.reset()
+    update(Object.fromEntries(FILTERS.map((k) => [k, k === 'ack' ? values.ack : ''])))
+  }
+  const rec = (r: ChequeRec) => `${CHEQUE_BASE}/${enc(r.chequeId)}${a.report ? '?source=report' : ''}`
+  const exportCsv = () => {
+    downloadCsv(
+      'cheques-data-records',
+      ['S.N.', 'Record', 'Site ID', 'ATM ID', 'FR name', 'Mobile number', 'Model', 'Type', 'FR bank name', 'FR POD', 'FR POD date', 'Hitachi cheque number', 'Dexter cheque number', 'POD to bank', 'Bank POD date', 'Acknowledgement', 'Cheques', 'Remark'],
+      rows.map((r, i) => [String(i + 1), r.chequeId, r.siteId, r.atmId, r.franchiseeName, r.mobileNumber, r.model, r.type, r.frBankName, r.frPod, r.frPodDate, r.hitachiChequeNumber, r.dexterChequeNumber, r.podToBank, r.bankPodDate, r.acknowledgement, String(r.chequeEntries.length), r.remark]),
+    )
+    toast.success(`Exported ${rows.length} cheque records`)
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
+        title={a.report ? 'FM cheques report' : 'Cheques (FM checks)'}
+        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'record' : 'records'}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
+            <Select className="w-36 shrink-0" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
+              <option value="">Any type</option>
+              {CHEQUE_TYPES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </Select>
+            {a.exportCsv ? (
+              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+                Export CSV
+              </Button>
+            ) : null}
+            {a.create ? (
+              <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">
+                New cheque record
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
+      <ViewOnlyNote />
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Tabs
+            inline
+            value={values.ack || 'all'}
+            onChange={(v: string) => update({ ack: v === 'all' ? '' : v })}
+            tabs={[{ value: 'all', label: 'All', count: all.length }, ...CHEQUE_ACK.map((s) => ({ value: s, label: s, count: count(s) }))]}
+          />
+          <Select className="w-44" value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+            <option value="">Any franchise</option>
+            {franchises.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </Select>
+          <Select className="w-40" value={values.bank} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ bank: e.target.value })} aria-label="FR bank">
+            <option value="">Any FR bank</option>
+            {banks.map((b) => (
+              <option key={b}>{b}</option>
+            ))}
+          </Select>
+          <DatePair label="FR POD" from={values.frFrom} to={values.frTo} onChange={(f, t) => update({ frFrom: f, frTo: t })} />
+          <DatePair label="Bank POD" from={values.bankFrom} to={values.bankTo} onChange={(f, t) => update({ bankFrom: f, bankTo: t })} />
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={pageRows}
+            rowKey={(r: ChequeRec) => r.chequeId}
+            onRowClick={(r: ChequeRec) => navigate(rec(r))}
+            minWidth={1280}
+            empty={
+              <EmptyState
+                icon={filtered || values.ack ? 'search' : 'banknote'}
+                title={filtered || values.ack ? 'No matching cheque records' : 'No cheque records yet'}
+                description={filtered ? 'Try another search or filter.' : 'Record each cheque collection with its POD details and scans.'}
+                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">New cheque record</LinkButton> : null}
+              />
+            }
+            columns={[
+              { key: 'sn', header: 'S.N.', cell: (r: ChequeRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
+              {
+                key: 'site',
+                header: 'Site',
+                cell: (r: ChequeRec) => (
+                  <span className="block">
+                    <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                      {r.siteId}
+                    </Link>
+                    <span className="text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'} · {r.chequeId}</span>
+                  </span>
+                ),
+              },
+              {
+                key: 'fr',
+                header: 'FR name',
+                cell: (r: ChequeRec) => (
+                  <span className="block max-w-[13rem]">
+                    <span className="block truncate text-ink">{r.franchiseeName || '—'}</span>
+                    <span className="text-[11px] text-muted">{[r.mobileNumber, r.model].filter(Boolean).join(' · ')}</span>
+                  </span>
+                ),
+              },
+              { key: 'type', header: 'Type', cell: (r: ChequeRec) => <Badge tone="indigo">{r.type}</Badge> },
+              { key: 'bank', header: 'FR bank', cell: (r: ChequeRec) => <span className="whitespace-nowrap">{r.frBankName || '—'}</span> },
+              {
+                key: 'frpod',
+                header: 'FR POD',
+                cell: (r: ChequeRec) => (
+                  <span className="block text-xs whitespace-nowrap">
+                    <span className="block tabular-nums">{r.frPod || '—'}</span>
+                    <span className="text-muted">{day(r.frPodDate)}</span>
+                  </span>
+                ),
+              },
+              {
+                key: 'chq',
+                header: 'Hitachi / Dexter cheque',
+                cell: (r: ChequeRec) => (
+                  <span className="block text-xs whitespace-nowrap tabular-nums">
+                    <span className="block">H {r.hitachiChequeNumber || '—'}</span>
+                    <span className="block">D {r.dexterChequeNumber || '—'}</span>
+                  </span>
+                ),
+              },
+              {
+                key: 'bpod',
+                header: 'POD to bank',
+                cell: (r: ChequeRec) => (
+                  <span className="block text-xs whitespace-nowrap">
+                    <span className="block tabular-nums">{r.podToBank || '—'}</span>
+                    <span className="text-muted">{day(r.bankPodDate)}</span>
+                  </span>
+                ),
+              },
+              { key: 'n', header: 'Cheques', align: 'right', cell: (r: ChequeRec) => <span className="tabular-nums">{r.chequeEntries.length}</span> },
+              { key: 'ack', header: 'Acknowledgement', cell: (r: ChequeRec) => <StatusPill status={r.acknowledgement} /> },
+              { key: 'rm', header: 'Remark', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate text-muted" title={r.remark}>{r.remark || '—'}</span> },
+              {
+                key: 'act',
+                header: '',
+                align: 'right',
+                cell: (r: ChequeRec) => (
+                  <span className="flex justify-end gap-1">
+                    {a.edit ? <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.chequeId}`} /> : null}
+                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={() => setDeleting(r)} /> : null}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+      <DeleteDialog
+        open={!!deleting}
+        what={deleting ? `the cheque record for ${deleting.siteId}` : 'record'}
+        onClose={() => setDeleting(null)}
+        onDelete={async (reason) => {
+          if (!deleting) return
+          await del(`/legal/cheques/${enc(deleting.chequeId)}`, { reason })
+          list.setData((d) => (d ? d.filter((x) => x.chequeId !== deleting.chequeId) : d))
+          setDeleting(null)
+          toast.success('Cheque record deleted')
+        }}
+      />
+    </div>
+  )
+}

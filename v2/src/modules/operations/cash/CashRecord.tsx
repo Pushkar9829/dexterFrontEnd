@@ -1,0 +1,404 @@
+// One CBR / cash loading record: details, documents, history and the record controls
+// (edit, verify, approve and lock, return, reject, controlled correction) with maker-checker.
+import { useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useRole } from '@/lib/rbac'
+import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
+import { CORRECTABLE, canApproveRole, canCreateRole, canVerifyRole, clBalance, type CashRecord, type CorrectableKey, type Result } from '@/data/cbr'
+import { apiEnabled } from '@/data/opsApi'
+import { Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { DropZone, MiniTable, ReasonDialog, Section, StatusPill, day, fmtSize, inr, onSelect, statusLabel, when } from '../shared'
+import type { Register } from './kinds'
+import { MAX_DOC_BYTES, makeDoc } from './docs'
+
+type Dialog = null | 'return' | 'reject' | 'correct'
+
+export default function CashRecordPage({ reg, id }: { reg: Register; id: string }) {
+  const { master } = reg
+  const m = master.meta
+  const list = master.store.use()
+  const load = master.loader.use()
+  const wf = useWorkflow()
+  const role = useRole()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [busy, setBusy] = useState(false)
+  const rec = list.find((r) => r.id === id)
+  const crumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
+
+  if (!rec && load.loading) return <Loading label={`Loading ${id}…`} />
+  if (!rec)
+    return (
+      <>
+        <PageHeader title={id} breadcrumbs={crumbs} />
+        <Card className="p-6">
+          <EmptyState icon="search" title="Record not found" description={`${id} is not in the ${m.master}.`} action={<Button variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>} />
+        </Card>
+      </>
+    )
+
+  const own = isOwnRecord(rec.trail)
+  const checker = canVerifyRole(role)
+  const approver = canApproveRole(role)
+  const pending = rec.status === 'Pending Verification' || rec.status === 'Pending Approval'
+  const canDecide = rec.status === 'Pending Verification' ? checker : approver
+  const run = async (p: Promise<Result>, ok: string) => {
+    setBusy(true)
+    const res = await p
+    setBusy(false)
+    if (!res.ok) toast.error(res.error)
+    else toast.success(ok)
+    return res.ok
+  }
+  const tasks = wf.tasks.filter((t) => t.refId === rec.id)
+  const emails = wf.emails.filter((e) => e.refId === rec.id)
+
+  return (
+    <div className="flex flex-col gap-4 pb-8">
+      <PageHeader
+        title={rec.id}
+        breadcrumbs={crumbs}
+        meta={
+          <>
+            <StatusPill status={rec.status} locked={rec.locked} />
+            <Badge tone={rec.kind === 'CBR' ? 'violet' : 'warning'}>{rec.fundingModel}</Badge>
+          </>
+        }
+        actions={
+          <>
+            {(rec.status === 'Draft' || rec.status === 'Returned for Correction') && canCreateRole(role) ? (
+              <Button size="sm" icon="edit" onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}>
+                {rec.status === 'Draft' ? 'Edit and submit' : 'Correct and resubmit'}
+              </Button>
+            ) : null}
+            {rec.status === 'Pending Verification' && checker ? (
+              <Button size="sm" icon="shield" loading={busy} onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}>
+                Verify
+              </Button>
+            ) : null}
+            {rec.status === 'Pending Approval' && approver ? (
+              <Button size="sm" icon="lock" loading={busy} onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}>
+                Approve and lock
+              </Button>
+            ) : null}
+            {pending && canDecide ? (
+              <>
+                <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>
+                  Return for correction
+                </Button>
+                <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>
+                  Reject
+                </Button>
+              </>
+            ) : null}
+            {rec.locked && approver ? (
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>
+                Controlled correction
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      {own && pending ? (
+        <Alert tone="warning" title="Maker-checker">
+          You ({actorName()}) created or submitted this record, so you cannot verify, approve, return or reject it.
+        </Alert>
+      ) : null}
+      {rec.status === 'Returned for Correction' ? <Alert tone="warning" title={`Returned by ${rec.trail.returnedBy ?? '—'}`}>{rec.trail.returnReason}</Alert> : null}
+      {rec.status === 'Rejected' ? <Alert tone="error" title={`Rejected by ${rec.trail.returnedBy ?? '—'}`}>{rec.rejectReason}</Alert> : null}
+
+      <Tabs
+        param="view"
+        tabs={[
+          { value: 'details', label: 'Details' },
+          { value: 'documents', label: 'Documents', count: rec.documents.length },
+          { value: 'history', label: 'History', count: rec.statusLog.length },
+        ]}
+      />
+      <RecordTabs reg={reg} rec={rec} tasks={tasks} emails={emails} />
+
+      {/* mounted only while open, so the reason starts empty each time */}
+      {dialog === 'return' ? (
+        <ReasonDialog
+          open
+          title={`Return ${rec.id} for correction`}
+          confirmLabel="Return for correction"
+          busy={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(reason) => void run(master.returnAsync(rec.id, reason), `${rec.id} returned for correction`).then((ok) => ok && setDialog(null))}
+        />
+      ) : null}
+      {dialog === 'reject' ? (
+        <ReasonDialog
+          open
+          title={`Reject ${rec.id}`}
+          confirmLabel="Reject"
+          danger
+          busy={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(reason) => void run(master.rejectAsync(rec.id, reason), `${rec.id} rejected`).then((ok) => ok && setDialog(null))}
+        />
+      ) : null}
+      {dialog === 'correct' ? <CorrectionModal reg={reg} rec={rec} onClose={() => setDialog(null)} /> : null}
+    </div>
+  )
+}
+
+function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecord; tasks: { id: string; title: string; status: string }[]; emails: { id: string; templateCode: string; to: string[]; subject: string }[] }) {
+  const [params] = useSearchParams()
+  const view = params.get('view') || 'details'
+  const m = reg.master.meta
+  const ack = rec.trail.acknowledgement
+  if (view === 'documents') return <Documents reg={reg} rec={rec} />
+  if (view === 'history')
+    return (
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Status and approval trail">
+          <ol className="space-y-2 px-4 py-3 text-[13px]">
+            {rec.statusLog.map((s, i) => (
+              <li key={`${s.at}-${i}`} className="flex gap-2">
+                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+                <div>
+                  <span className="font-medium text-ink">{statusLabel(s.status)}</span> <span className="text-muted">by {s.by} · {when(s.at)}</span>
+                  {s.note ? <div className="text-ink-soft">{s.note}</div> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Section>
+        <Section title="Modification log" description="Old value, new value and reason">
+          <MiniTable heads={['When', 'By', 'Field', 'Old', 'New', 'Reason']} rows={rec.trail.modifications.map((x) => [when(x.at), x.by, x.field, x.oldValue, x.newValue, x.reason])} empty="No changes after approval." />
+        </Section>
+        <Section title="Workflow tasks">
+          <MiniTable heads={['Task', 'Title', 'Status']} rows={tasks.map((t) => [t.id, t.title, t.status])} empty="No tasks yet (seeded records predate the workflow engine)." />
+        </Section>
+        <Section title="Emails">
+          <MiniTable heads={['Email', 'Template', 'To', 'Subject']} rows={emails.map((e) => [e.id, e.templateCode, e.to.join(', '), e.subject])} empty="No emails yet." />
+        </Section>
+      </div>
+    )
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Section title="Identification" description="From the site, franchise and account masters">
+        <DetailList
+          items={[
+            { label: rec.kind === 'CBR' ? 'CBR date' : 'Loading date', value: day(rec.date) },
+            { label: 'Form', value: rec.formName },
+            { label: 'Site ID', value: rec.siteId },
+            { label: 'ATM ID', value: rec.atmId },
+            { label: 'Franchise', value: `${rec.franchiseName} · ${rec.frId}` },
+            { label: 'ATM location', value: rec.atmLocation },
+            { label: 'Bank', value: rec.bank },
+            { label: 'WLA account', value: rec.wlaAccount },
+            { label: 'Settlement', value: rec.settlementExercise },
+            { label: 'Funding model', value: `${rec.fundingModel} (${rec.siteType})` },
+            { label: 'Last date', value: day(rec.lastDate) },
+            { label: 'Entry channel', value: rec.channel },
+          ]}
+        />
+      </Section>
+      <div className="flex flex-col gap-4">
+        <Section title="Cash details">
+          <DetailList
+            items={[
+              { label: m.amountLabel, value: <span className="font-medium tabular-nums">{inr(rec.amount)}</span> },
+              { label: 'Daily indent', value: inr(rec.dailyIndent) },
+              { label: 'Cash withdrawal', value: inr(rec.cashWithdrawal) },
+              rec.kind === 'Cash Loading' ? { label: 'Opening balance', value: inr(rec.openingBalance) } : null,
+              rec.kind === 'Cash Loading' ? { label: 'Balance (provisional)', value: <span title="Opening + loading − withdrawal; formula to be frozen with Finance and Operations">{inr(clBalance(rec))}</span> } : null,
+              { label: 'Remarks', value: rec.remarks || null },
+            ]}
+          />
+        </Section>
+        <Section title="Submitted, verified, approved">
+          <DetailList
+            items={[
+              { label: 'Created', value: `${rec.trail.createdBy} · ${when(rec.trail.createdAt)}` },
+              { label: 'Submitted', value: rec.trail.submittedBy ? `${rec.trail.submittedBy} · ${when(rec.trail.submittedAt)}` : null },
+              { label: 'Verified', value: rec.trail.verifiedBy ? `${rec.trail.verifiedBy} · ${when(rec.trail.verifiedAt)}` : null },
+              { label: 'Approved', value: rec.trail.approvedBy ? `${rec.trail.approvedBy} · ${when(rec.trail.approvedAt)}` : null },
+              { label: 'Returned / rejected', value: rec.trail.returnedBy ? `${rec.trail.returnedBy}: ${rec.trail.returnReason ?? ''}` : null },
+            ]}
+          />
+        </Section>
+        <Section title="Acknowledgement">
+          {ack ? (
+            <>
+              <DetailList
+                items={[
+                  { label: 'Version', value: ack.version },
+                  { label: 'Confirmed in', value: ack.lang },
+                  { label: 'Confirmed by', value: ack.by },
+                  { label: 'Time', value: when(ack.at) },
+                ]}
+              />
+              <p className="border-t border-line px-4 py-2 text-xs whitespace-pre-line text-ink-soft">{ack.text}</p>
+            </>
+          ) : (
+            <p className="px-4 py-3 text-[13px] text-muted">Not acknowledged yet. The bilingual acknowledgement is taken on submit.</p>
+          )}
+        </Section>
+      </div>
+    </div>
+  )
+}
+
+function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
+  const { master } = reg
+  const role = useRole()
+  const toast = useToast()
+  const approver = canApproveRole(role)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [fileError, setFileError] = useState('')
+  const replaceRef = useRef<HTMLInputElement>(null)
+  const [replacing, setReplacing] = useState<string | null>(null)
+  const docLocked = rec.locked && !approver
+  const editable = rec.status !== 'Rejected' && !docLocked && (rec.locked || ['Draft', 'Returned for Correction', 'Pending Verification'].includes(rec.status))
+
+  const act = async (action: 'Uploaded' | 'Replaced' | 'Deleted', doc: { docId?: string; file?: File }) => {
+    if (rec.locked && !reason.trim()) {
+      toast.error('This record is locked. Enter the reason for the change first.')
+      return
+    }
+    // 5 MB limit in both modes (makeDoc only runs when the API is on)
+    if (doc.file && doc.file.size > MAX_DOC_BYTES) {
+      const msg = `${doc.file.name} is ${fmtSize(doc.file.size)}. The limit is 5 MB.`
+      setFileError(msg)
+      toast.error(msg)
+      return
+    }
+    setFileError('')
+    setBusy(true)
+    let fileId: string | undefined
+    if (apiEnabled && doc.file) {
+      const up = await makeDoc(doc.file, `${master.kind} document`, master.kind, rec.id)
+      if (!up) return setBusy(false)
+      fileId = up.id
+    }
+    const res = await master.docActionAsync(rec.id, action, { docId: doc.docId, name: doc.file?.name, size: doc.file?.size, fileId }, reason)
+    setBusy(false)
+    if (!res.ok) toast.error(res.error)
+    else {
+      toast.success(`Document ${action.toLowerCase()}. History updated.`)
+      setReason('')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Section title="Supporting documents" description={editable ? 'Any file type, up to 5 MB' : undefined}>
+        <input
+          ref={replaceRef}
+          type="file"
+          className="sr-only"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f && replacing) void act('Replaced', { docId: replacing, file: f })
+            setReplacing(null)
+          }}
+        />
+        {editable ? (
+          <div className="grid gap-3 border-b border-line px-4 py-3 sm:grid-cols-2">
+            <div>
+              <DropZone label="Upload supporting document" hint="Drop a file here or click to choose · max 5 MB" busy={busy} onFile={(file) => void act('Uploaded', { file })} />
+              {fileError ? <p className="mt-1 text-[11px] text-danger-700">{fileError}</p> : null}
+            </div>
+            {rec.locked ? (
+              <Field label="Reason for the change" required hint="The record is approved and locked, so every document change needs a reason.">
+                <Input value={reason} onChange={onSelect(setReason)} />
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
+        <MiniTable
+          heads={['Document', 'Size', 'Uploaded by', 'When', '']}
+          empty="No documents attached."
+          rows={rec.documents.map((d) => [
+            <span key="n" className="font-medium text-ink">{d.name}</span>,
+            fmtSize(d.size),
+            d.by,
+            when(d.at),
+            editable ? (
+              <span key="a" className="flex justify-end gap-1">
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
+                  Replace
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
+                  Delete
+                </Button>
+              </span>
+            ) : null,
+          ])}
+        />
+      </Section>
+      <Section title="Document history" description="Uploads, replacements and deletions">
+        <MiniTable heads={['When', 'By', 'Action', 'Document']} rows={rec.trail.documents.map((d) => [when(d.at), d.by, d.action, d.name])} empty="No document activity." />
+      </Section>
+    </div>
+  )
+}
+
+/** Admin-only correction of an approved (locked) record: field, old value, new value and reason are logged. */
+function CorrectionModal({ reg, rec, onClose }: { reg: Register; rec: CashRecord; onClose: () => void }) {
+  const toast = useToast()
+  const fields = CORRECTABLE.filter((c) => !c.kinds || c.kinds.includes(rec.kind))
+  const [field, setField] = useState<CorrectableKey>(fields[0].key)
+  const [value, setValue] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const def = fields.find((f) => f.key === field) ?? fields[0]
+  const label = (k: CorrectableKey, l: string) => (k === 'amount' ? reg.master.meta.amountLabel : l)
+  const save = async () => {
+    setBusy(true)
+    const res = await reg.master.correctAsync(rec.id, field, value, reason)
+    setBusy(false)
+    if (!res.ok) return toast.error(res.error)
+    toast.success(`${rec.id}: correction saved`)
+    onClose()
+  }
+  return (
+    <Modal
+      open
+      title="Controlled correction"
+      description={`${rec.id} is approved and locked. The field, old value, new value and reason are logged.`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} disabled={!reason.trim() || value === ''} onClick={() => void save()}>
+            Save correction
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        <Field label="Field" required>
+          <Select value={field} onChange={onSelect((v) => (setField(v as CorrectableKey), setValue('')))}>
+            {fields.map((f) => (
+              <option key={f.key} value={f.key}>
+                {label(f.key, f.label)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Old value">
+          <Input value={String(rec[field])} disabled />
+        </Field>
+        <Field label="New value" required>
+          <Input type={def.num ? 'number' : field === 'date' || field === 'lastDate' ? 'date' : 'text'} min={def.num ? 0 : undefined} value={value} onChange={onSelect(setValue)} />
+        </Field>
+        <Field label="Reason" required>
+          <Textarea rows={3} value={reason} onChange={onSelect(setReason)} />
+        </Field>
+      </div>
+    </Modal>
+  )
+}

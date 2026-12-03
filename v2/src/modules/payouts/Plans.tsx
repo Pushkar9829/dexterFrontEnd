@@ -1,0 +1,233 @@
+// /finance/payouts/plans: payout plans (latest version per code). Same data and actions as the current Plan list:
+// search, vertical and status filters, CSV download, view, edit (new version for active plans), delete a draft.
+// Create plan opens the v2 plan wizard (PlanWizard.tsx); site-wise mapping opens PlanMapping.tsx.
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useRole } from '@/lib/rbac'
+import { downloadCsv } from '@/lib/export'
+import { planMappingStore, usePlans, VERTICALS, type PayoutPlan } from '@/data/payout'
+import { activeVersionOf, latestByCode, PLAN_STATUSES, planKey, planTotal, versionsOf, type PlanX } from '@/pages/payout/plans/model'
+import { toast } from '@/components/ui/Toast'
+import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { planActionOn } from './actions'
+import { usePendingReactivations } from './pendingReactivation'
+import { AreaTabs, PayoutDataNotice, Status, inr, labelOf, useFirstLoad, type SelectEvent } from './shared'
+
+const FILTERS = ['q', 'status', 'vertical'] as const
+
+export default function Plans() {
+  useRole()
+  const navigate = useNavigate()
+  const plans = usePlans()
+  const mappings = planMappingStore.use()
+  const pendingRx = usePendingReactivations(plans)
+  const loading = useFirstLoad()
+  const { values, page, update } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [toDelete, setToDelete] = useState<PayoutPlan | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const latest = useMemo(() => latestByCode(plans).sort((a, b) => b.code.localeCompare(a.code)), [plans])
+  const base = useMemo(() => {
+    const k = values.q.toLowerCase()
+    return latest.filter((p) => (!values.vertical || p.vertical === values.vertical) && (!k || `${p.name} ${p.code}`.toLowerCase().includes(k)))
+  }, [latest, values.q, values.vertical])
+  const rows = base.filter((p) => !values.status || p.status === values.status)
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  // Clear resets search and vertical only; the status tab stays.
+  const filtered = Boolean(values.q || values.vertical)
+  const narrowed = filtered || Boolean(values.status)
+  const activeVersions = plans.filter((p) => p.status === 'Active').length
+  const pendingMaps = mappings.filter((m) => m.status === 'Pending Approval').length
+
+  const exportCsv = () => {
+    if (!rows.length) return toast('No plans to export', 'info')
+    downloadCsv(
+      `plan-list-${new Date().toISOString().slice(0, 10)}`,
+      ['S.N.', 'Plan Name', 'Plan Code', 'Version', 'Business Vertical', 'Site Category', 'Plan Type', 'Model Type', 'Total Investment (INR)', 'Status'],
+      rows.map((p, i) => [String(i + 1), p.name, p.code, `v${p.version}`, p.vertical, p.siteCategory, p.planType, p.modelType, (planTotal(p) / 100).toFixed(2), p.status]),
+    )
+    toast(`${rows.length} plan(s) exported`)
+  }
+  const editTitle = (p: PayoutPlan) =>
+    p.status === 'Pending Approval'
+      ? 'Waiting for approval. The checker must reject it before it can be edited.'
+      : p.status === 'Draft'
+        ? 'Edit draft'
+        : `Editing creates version ${Math.max(...versionsOf(plans, p.code).map((x) => x.version)) + 1}; v${p.version} is kept`
+  const clearAll = () => {
+    search.reset()
+    update({ q: '', vertical: '' })
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <AreaTabs current="/finance/payouts/plans" />
+      <PayoutDataNotice />
+      <PageHeader
+        title="Payout plans"
+        meta={
+          <>
+            <Badge>{latest.length}</Badge>
+            <Badge tone="success">{activeVersions} active versions</Badge>
+          </>
+        }
+        singleLine
+        actions={
+          <>
+            <Button variant="ghost" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
+            </Button>
+            <LinkButton to="/finance/payouts/plans/mapping" variant="secondary" size="sm" icon="mapPin">
+              Site-wise mapping{pendingMaps ? ` · ${pendingMaps} waiting` : ''}
+            </LinkButton>
+            <LinkButton to="/finance/payouts/plans/new" size="sm" icon="plus">
+              Create plan
+            </LinkButton>
+          </>
+        }
+      />
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Tabs
+            inline
+            value={values.status || 'all'}
+            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
+            tabs={[{ value: 'all', label: 'All', count: base.length }, ...PLAN_STATUSES.map((s) => ({ value: s, label: labelOf(s), count: base.filter((p) => p.status === s).length }))]}
+          />
+          <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder="Plan name or code" aria-label="Search plans" />
+          <Select className="w-44" value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
+            <option value="">All verticals</option>
+            {VERTICALS.map((v) => (
+              <option key={v} value={v}>
+                {v === 'Business Model' ? 'Business model' : 'Franchise model'}
+              </option>
+            ))}
+          </Select>
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
+        <DataTable
+          loading={loading && !plans.length}
+          rows={pageRows}
+          rowKey={(p: PayoutPlan) => planKey(p)}
+          onRowClick={(p: PayoutPlan) => navigate(`/finance/payouts/plans/${p.code}?v=${p.version}`)}
+          minWidth={1120}
+          empty={
+            <EmptyState
+              icon={narrowed ? 'search' : 'layers'}
+              title={narrowed ? 'No plans match' : 'No payout plans yet'}
+              description={narrowed ? 'Try another search, status or vertical.' : 'Create a plan with its transaction slabs, incentives and rental / MG rules.'}
+              action={
+                filtered ? (
+                  <Button variant="secondary" size="sm" onClick={clearAll}>
+                    Clear filters
+                  </Button>
+                ) : narrowed ? null : (
+                  <LinkButton to="/finance/payouts/plans/new" size="sm" icon="plus">
+                    Create plan
+                  </LinkButton>
+                )
+              }
+            />
+          }
+          columns={[
+            {
+              key: 'name',
+              header: 'Plan',
+              cell: (p: PayoutPlan) => (
+                <span className="block">
+                  <span className="block font-medium text-ink">{p.name || <span className="text-muted">Untitled draft</span>}</span>
+                  <span className="block text-[11px] text-muted tabular-nums">
+                    {p.code} · v{p.version}
+                  </span>
+                </span>
+              ),
+            },
+            { key: 'vert', header: 'Vertical', cell: (p: PayoutPlan) => (p.vertical === 'Business Model' ? 'Business model' : 'Franchise model') },
+            { key: 'cat', header: 'Site category', cell: (p: PayoutPlan) => p.siteCategory || '—' },
+            { key: 'type', header: 'Plan type', cell: (p: PayoutPlan) => <span className="whitespace-nowrap">{p.planType}</span> },
+            { key: 'model', header: 'Model', cell: (p: PayoutPlan) => p.modelType },
+            { key: 'inv', header: 'Total investment', align: 'right', cell: (p: PayoutPlan) => <span className="tabular-nums">{inr(planTotal(p))}</span> },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (p: PayoutPlan) => {
+                const active = p.status !== 'Active' ? activeVersionOf(plans, p.code) : undefined
+                const rx = pendingRx.get(p.code)
+                return (
+                  <span className="flex flex-col items-start gap-0.5">
+                    <Status value={p.status} />
+                    {active ? <span className="text-[11px] text-success-700">v{active.version} active</span> : null}
+                    {rx ? (
+                      <Badge tone="warning" title={`v${rx.version} · requested by ${rx.requestedByName}: ${rx.reason}. Waiting for a different approver; another request is not allowed.`}>
+                        Re-activation pending{rx.version !== p.version ? ` · v${rx.version}` : ''}
+                      </Badge>
+                    ) : null}
+                  </span>
+                )
+              },
+            },
+            {
+              key: 'act',
+              header: '',
+              align: 'right',
+              cell: (p: PayoutPlan) => (
+                <span className="flex justify-end gap-1">
+                  <Button size="icon-sm" variant="ghost" disabled={p.status === 'Pending Approval'} onClick={() => navigate(`/finance/payouts/plans/${p.code}/edit`)} aria-label={`Edit ${p.code}`} title={editTitle(p)}>
+                    <Icon name="edit" size={14} />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={p.status !== 'Draft'}
+                    onClick={() => setToDelete(p)}
+                    aria-label={`Delete ${p.code}`}
+                    title={p.status === 'Draft' ? 'Delete draft' : 'Only draft plans can be deleted'}
+                  >
+                    <Icon name="trash" size={14} />
+                  </Button>
+                </span>
+              ),
+            },
+          ]}
+        />
+        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Delete draft plan?"
+        description={toDelete ? `${toDelete.code} v${toDelete.version} · ${toDelete.name || 'Untitled draft'}` : undefined}
+        confirmLabel="Delete draft"
+        busy={deleting}
+        onClose={() => setToDelete(null)}
+        onConfirm={async () => {
+          if (!toDelete || deleting) return
+          // waits for the server: the toast only when the draft is really gone, the server's message otherwise
+          setDeleting(true)
+          const r = await planActionOn(toDelete as PlanX, 'delete')
+          setDeleting(false)
+          if (!r.ok) return toast(r.error, 'error')
+          toast(`Draft ${toDelete.code} v${toDelete.version} deleted`)
+          setToDelete(null)
+        }}
+      >
+        {toDelete ? (
+          <p>
+            Only this draft version is removed.{toDelete.version > 1 ? ` Earlier versions of ${toDelete.code} stay on record.` : ''} This cannot be undone.
+          </p>
+        ) : null}
+      </ConfirmDialog>
+    </div>
+  )
+}

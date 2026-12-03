@@ -1,0 +1,353 @@
+// Security logs as filterable lists: devices, live sessions, login history, alerts and the audit log.
+// Same data (useSecurity / GET /security/*, /audit) and actions as the current screens.
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAlert } from '@/data/security'
+import { Badge, Button } from '~/ds/ui'
+import { ClientList, Facts, ReasonDialog, fmtDT, type Col } from './shared'
+import { ALERT_TONE, SEVERITY_TONE, runAlertAction, type AlertAction, type DeviceAction } from './securityActions'
+import { DeviceButtons, DeviceDialog, deviceColumns, deviceCsv, loginColumns, loginCsv, maskedImei, sessionColumns, sessionCsv, SessionDialog } from './Users'
+
+const USER = (id: string) => `/governance/users-access/${encodeURIComponent(id)}`
+const asCols = <T,>(cols: { key: string; header: React.ReactNode; cell: (r: T) => React.ReactNode; align?: 'right' }[], csv: Record<string, (r: T) => string> = {}): Col<T>[] =>
+  cols.map((c) => ({ ...c, csv: csv[c.key] }))
+
+export function DevicesPage() {
+  const sec = useSecurity()
+  const load = useSecurityLoad()
+  const policy = usePolicy()
+  const [act, setAct] = useState<{ kind: DeviceAction; d: Device } | null>(null)
+  const nameOf = (id: string) => sec.accounts.find((a) => a.id === id)?.name ?? id
+  const columns: Col<Device>[] = [
+    ...asCols<Device>(deviceColumns(nameOf), deviceCsv(nameOf)),
+
+    { key: 'act', header: '', align: 'right', cell: (d) => <DeviceButtons d={d} blockRooted={policy.blockRootedDevices} onAct={(kind) => setAct({ kind, d })} /> },
+  ]
+  return (
+    <>
+      <ClientList
+        title="Devices"
+        noun={['device', 'devices']}
+        rows={load.loading && !sec.devices.length ? null : sec.devices}
+        loading={load.loading}
+        error={load.error}
+        onRetry={load.reload}
+        rowKey={(d) => d.id}
+        columns={columns}
+        search={(d) => `${d.model} ${d.id} ${nameOf(d.accountId)} ${d.deviceIdentifier} ${maskedImei(d)}`}
+        searchPlaceholder="Model, user or identifier"
+        tabs={[
+          { value: 'all', label: 'Device registry', match: () => true },
+          { value: 'pending', label: 'Waiting for approval', match: (d) => d.status === 'Pending Approval' },
+          { value: 'rooted', label: 'Rooted', match: (d) => d.rooted },
+        ]}
+        filters={[
+          { key: 'platform', label: 'Platform', options: ['Android', 'iOS', 'Windows', 'macOS'], get: (d) => d.platform, width: 'w-36' },
+          { key: 'status', label: 'Status', options: ['Registered', 'Pending Approval', 'Deactivated', 'Rejected'], get: (d) => d.status, width: 'w-44' },
+          { key: 'att', label: 'Attestation', options: ['Passed', 'Failed', 'Not supported'], get: (d) => d.attestation, width: 'w-40' },
+        ]}
+        exportName="device-registry"
+        banner={
+          <Facts
+            items={[
+              { label: 'Device binding', value: policy.deviceBinding ? 'On' : 'Off', tone: policy.deviceBinding ? 'success' : 'neutral' },
+              { label: 'Device change needs approval', value: policy.deviceChangeNeedsApproval ? 'Yes' : 'No' },
+              { label: 'Rooted devices', value: policy.blockRootedDevices ? 'Blocked at sign-in' : 'Allowed', tone: policy.blockRootedDevices ? 'success' : 'warning' },
+            ]}
+          />
+        }
+        emptyTitle="No devices registered"
+        emptyText="Mobile app accounts work only from their registered device. Devices show up here when they first sign in."
+        minWidth={1100}
+      />
+      <DeviceDialog act={act} userName={act ? nameOf(act.d.accountId) : ''} onClose={() => setAct(null)} />
+    </>
+  )
+}
+
+export function SessionsPage() {
+  const sec = useSecurity()
+  const load = useSecurityLoad()
+  const policy = usePolicy()
+  const [target, setTarget] = useState<{ kind: 'one' | 'all'; s: ActiveSession } | null>(null)
+  const roles = useMemo(() => [...new Set(sec.sessions.map((s) => s.role))].sort(), [sec.sessions])
+  const columns: Col<ActiveSession>[] = [
+    ...asCols<ActiveSession>(sessionColumns(true), sessionCsv),
+
+    {
+      key: 'act',
+      header: '',
+      align: 'right',
+      cell: (s) =>
+        s.status === 'Terminated' ? (
+          <span className="text-[11px] text-muted">Ended</span>
+        ) : (
+          <span className="flex justify-end gap-1">
+            <Button size="sm" variant="secondary" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
+              End
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setTarget({ kind: 'all', s })}>
+              All of user
+            </Button>
+          </span>
+        ),
+    },
+  ]
+  return (
+    <>
+      <ClientList
+        title="Sessions"
+        noun={['session', 'sessions']}
+        rows={load.loading && !sec.sessions.length ? null : sec.sessions}
+        loading={load.loading}
+        error={load.error}
+        onRetry={load.reload}
+        rowKey={(s) => s.id}
+        columns={columns}
+        search={(s) => `${s.id} ${s.name} ${s.accountId} ${s.ip} ${s.location} ${s.device}`}
+        searchPlaceholder="User, session ID or IP"
+        tabs={[
+          { value: 'live', label: 'Live', match: (s) => s.status !== 'Terminated' },
+          { value: 'idle', label: 'Idle', match: (s) => s.status === 'Idle' },
+          { value: 'ended', label: 'Ended', match: (s) => s.status === 'Terminated' },
+          { value: 'all', label: 'All', match: () => true },
+        ]}
+        filters={[{ key: 'role', label: 'Role', options: roles, get: (s) => s.role, width: 'w-44' }]}
+        dateOf={(s) => s.startedAt}
+        exportName="live-sessions"
+        banner={
+          <Facts
+            items={[
+              { label: 'Idle timeout', value: `${policy.sessionIdleMinutes} min` },
+              { label: 'Second system', value: policy.secondSystem },
+              { label: 'Access token', value: `${policy.accessTokenMinutes} min` },
+              { label: 'Refresh token', value: `${policy.refreshTokenDays} days` },
+            ]}
+          />
+        }
+        emptyTitle="No sessions"
+        emptyText="One active session per user. All browser tabs on the same system share it."
+        minWidth={1100}
+      />
+      <SessionDialog target={target} onClose={() => setTarget(null)} />
+    </>
+  )
+}
+
+const LOGIN_STATUSES = ['Success', 'Failed', 'MFA Failed', 'Locked', 'Blocked']
+export function LoginHistoryPage() {
+  const sec = useSecurity()
+  const load = useSecurityLoad()
+  const users = useMemo(() => [...new Set(sec.logins.map((l) => l.name))].sort(), [sec.logins])
+  const columns = asCols<LoginEvent>(loginColumns(true), loginCsv)
+
+  return (
+    <ClientList
+      title="Login history"
+      noun={['sign-in', 'sign-ins']}
+      rows={load.loading && !sec.logins.length ? null : sec.logins}
+      loading={load.loading}
+      error={load.error}
+      onRetry={load.reload}
+      rowKey={(l) => l.id}
+      columns={columns}
+      search={(l) => `${l.name} ${l.accountId} ${l.ip} ${l.location} ${l.sessionId} ${l.device}`}
+      searchPlaceholder="User, IP, location or session"
+      tabs={[
+        { value: 'all', label: 'All', match: () => true },
+        { value: 'ok', label: 'Successful', match: (l) => l.status === 'Success' },
+        { value: 'failed', label: 'Failed', match: (l) => l.status === 'Failed' || l.status === 'MFA Failed' },
+        { value: 'blocked', label: 'Blocked or locked', match: (l) => l.status === 'Blocked' || l.status === 'Locked' },
+      ]}
+      filters={[
+        { key: 'status', label: 'Status', options: LOGIN_STATUSES, get: (l) => l.status, width: 'w-36' },
+        { key: 'user', label: 'User', options: users, get: (l) => l.name, width: 'w-44' },
+      ]}
+      dateOf={(l) => l.at}
+      exportName="login-history"
+      banner={<p className="mb-2 text-[12px] text-muted">Location comes from the device when the browser or phone allows it; otherwise from the IP address.</p>}
+      emptyTitle="No sign-ins recorded"
+      emptyText="Every sign-in attempt on the web portal and the mobile app shows up here."
+      minWidth={1100}
+    />
+  )
+}
+
+const ALERT_KINDS = ['New device', 'Unusual IP', 'Unusual location', 'Repeated failed logins', 'Multiple unauthorized attempts', 'Suspicious session', 'Unauthorized device change', 'Attempt limit exceeded', 'Second-system login']
+export function AlertsPage() {
+  const sec = useSecurity()
+  const load = useSecurityLoad()
+  const policy = usePolicy()
+  const [act, setAct] = useState<{ kind: AlertAction; a: SecurityAlert } | null>(null)
+  const accountStatus = (id: string) => sec.accounts.find((x) => x.id === id)?.status
+  const columns: Col<SecurityAlert>[] = [
+    {
+      key: 'kind',
+      header: 'Alert',
+      cell: (a) => (
+        <span className="block">
+          <span className="block font-medium text-ink">{a.kind}</span>
+          <span className="block font-mono text-[11px] text-muted">{a.id}</span>
+        </span>
+      ),
+      csv: (a) => `${a.kind} (${a.id})`,
+    },
+    { key: 'at', header: 'Raised', cell: (a) => <span className="whitespace-nowrap text-muted">{fmtDT(a.at)}</span>, csv: (a) => fmtDT(a.at) },
+    {
+      key: 'user',
+      header: 'User',
+      cell: (a) => (
+        <Link to={USER(a.accountId)} className="block hover:text-brand-700">
+          <span className="block text-ink">{a.name}</span>
+          <span className="block text-[11px] text-muted">Account {accountStatus(a.accountId)?.toLowerCase() ?? 'unknown'}</span>
+        </Link>
+      ),
+      csv: (a) => a.name,
+    },
+    { key: 'detail', header: 'Detail', cell: (a) => <span className="block max-w-[22rem] text-ink-soft">{a.detail}</span>, csv: (a) => a.detail },
+    { key: 'sev', header: 'Severity', cell: (a) => <Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge>, csv: (a) => a.severity },
+    { key: 'notified', header: 'Notified', cell: (a) => <span className="block max-w-[12rem] text-[11px] text-muted">{a.notified.join(', ')}</span>, csv: (a) => a.notified.join(', ') },
+    { key: 'st', header: 'Status', cell: (a) => <Badge tone={ALERT_TONE[a.status]} dot>{a.status}</Badge>, csv: (a) => a.status },
+    {
+      key: 'act',
+      header: '',
+      align: 'right',
+      cell: (a) => (
+        <span className="flex justify-end gap-1">
+          {a.status === 'Open' ? (
+            <Button size="sm" variant="secondary" icon="eye" onClick={() => setAct({ kind: 'ack', a })}>
+              Acknowledge
+            </Button>
+          ) : null}
+          {a.status !== 'Resolved' ? (
+            <Button size="sm" icon="check" onClick={() => setAct({ kind: 'resolve', a })}>
+              Resolve
+            </Button>
+          ) : null}
+          {accountStatus(a.accountId) !== 'Blocked' ? (
+            <Button size="sm" variant="ghost" icon="ban" onClick={() => setAct({ kind: 'block', a })}>
+              Block user
+            </Button>
+          ) : null}
+        </span>
+      ),
+    },
+  ]
+  const k = act?.kind
+  return (
+    <>
+      <ClientList
+        title="Security alerts"
+        noun={['alert', 'alerts']}
+        rows={load.loading && !sec.alerts.length ? null : sec.alerts}
+        loading={load.loading}
+        error={load.error}
+        onRetry={load.reload}
+        rowKey={(a) => a.id}
+        columns={columns}
+        search={(a) => `${a.id} ${a.kind} ${a.name} ${a.detail}`}
+        searchPlaceholder="Alert, user or detail"
+        tabs={[
+          { value: 'open', label: 'Open', match: (a) => a.status === 'Open' },
+          { value: 'ack', label: 'Acknowledged', match: (a) => a.status === 'Acknowledged' },
+          { value: 'resolved', label: 'Resolved', match: (a) => a.status === 'Resolved' },
+          { value: 'all', label: 'All', match: () => true },
+        ]}
+        filters={[
+          { key: 'kind', label: 'Kind', options: ALERT_KINDS, get: (a) => a.kind, width: 'w-48' },
+          { key: 'sev', label: 'Severity', options: ['High', 'Medium', 'Low'], get: (a) => a.severity, width: 'w-36' },
+        ]}
+        dateOf={(a) => a.at}
+        exportName="security-alerts"
+        banner={<p className="mb-2 text-[12px] text-muted">Alerts go to the affected user and to {policy.alertRecipients.join(', ') || 'nobody (set recipients in Security policy)'}.</p>}
+        emptyTitle="No alerts"
+        emptyText="New devices, unusual IPs or locations, repeated failures and suspicious sessions raise alerts here."
+        minWidth={1200}
+      />
+      <ReasonDialog
+        open={!!act}
+        title={k === 'ack' ? `Acknowledge ${act?.a.id}?` : k === 'resolve' ? `Resolve ${act?.a.id}?` : `Block ${act?.a.name}?`}
+        description={k === 'block' ? 'The account is blocked immediately and all of its sessions are ended.' : act?.a.detail}
+        confirmLabel={k === 'ack' ? 'Acknowledge' : k === 'resolve' ? 'Resolve' : 'Block account'}
+        danger={k === 'block'}
+        reasonLabel={k === 'ack' ? undefined : k === 'resolve' ? 'Resolution note' : 'Reason'}
+        onClose={() => setAct(null)}
+        onConfirm={(note) => {
+          if (act) void runAlertAction(act.kind, act.a, note)
+          setAct(null)
+        }}
+      />
+    </>
+  )
+}
+
+type AuditRow = { id: string; at: string; actor: string; action: string; target: string; detail: string; ip: string; source: 'Admin action' | 'Login event' }
+export function AuditPage() {
+  const sec = useSecurity()
+  const load = useSecurityLoad()
+  const policy = usePolicy()
+  const rows = useMemo<AuditRow[]>(() => {
+    const audit: AuditRow[] = sec.audit.map((e) => ({ id: e.id, at: e.at, actor: e.actor, action: e.action, target: e.target, detail: e.detail ?? '', ip: e.ip ?? '', source: 'Admin action' }))
+    const logins: AuditRow[] = sec.logins.map((l) => ({
+      id: l.id,
+      at: l.at,
+      actor: l.name,
+      action: `Login ${l.status === 'Success' ? 'success' : l.status.toLowerCase()}`,
+      target: l.accountId,
+      detail: [l.device, l.location, `session ${l.sessionId}`, l.reason].filter(Boolean).join(' · '),
+      ip: l.ip,
+      source: 'Login event',
+    }))
+    return [...audit, ...logins].sort((a, b) => b.at.localeCompare(a.at))
+  }, [sec.audit, sec.logins])
+  const actions = useMemo(() => [...new Set(rows.map((r) => r.action))].sort(), [rows])
+  const actors = useMemo(() => [...new Set(rows.map((r) => r.actor))].sort(), [rows])
+  const columns: Col<AuditRow>[] = [
+    { key: 'at', header: 'When', cell: (r) => <span className="whitespace-nowrap text-muted">{fmtDT(r.at)}</span>, csv: (r) => fmtDT(r.at) },
+    { key: 'actor', header: 'User', cell: (r) => <span className="font-medium text-ink">{r.actor}</span>, csv: (r) => r.actor },
+    {
+      key: 'action',
+      header: 'Action',
+      cell: (r) => (
+        <span className="block">
+          <span className="block text-ink">{r.action}</span>
+          <span className="block text-[11px] text-muted">{r.source}</span>
+        </span>
+      ),
+      csv: (r) => r.action,
+    },
+    { key: 'target', header: 'Target', cell: (r) => <span className="text-[12px] font-medium text-ink-soft">{r.target || '—'}</span>, csv: (r) => r.target },
+    { key: 'detail', header: 'Detail', cell: (r) => <span className="block max-w-[24rem] text-ink-soft">{r.detail || '—'}</span>, csv: (r) => r.detail },
+    { key: 'ip', header: 'IP', cell: (r) => <span className="font-mono text-[11px] text-muted">{r.ip || '—'}</span>, csv: (r) => r.ip },
+    { key: 'id', header: 'Event ID', cell: (r) => <span className="font-mono text-[11px] text-muted">{r.id}</span>, csv: (r) => r.id },
+  ]
+  return (
+    <ClientList
+      title="Audit log"
+      noun={['event', 'events']}
+      rows={load.loading && !rows.length ? null : rows}
+      loading={load.loading}
+      error={load.error}
+      onRetry={load.reload}
+      rowKey={(r) => `${r.source}-${r.id}`}
+      columns={columns}
+      search={(r) => `${r.actor} ${r.action} ${r.target} ${r.detail} ${r.ip} ${r.id}`}
+      searchPlaceholder="User, action, target or detail"
+      tabs={[
+        { value: 'all', label: 'All', match: () => true },
+        { value: 'admin', label: 'Admin actions', match: (r) => r.source === 'Admin action' },
+        { value: 'login', label: 'Login events', match: (r) => r.source === 'Login event' },
+      ]}
+      filters={[
+        { key: 'action', label: 'Action', options: actions, get: (r) => r.action, width: 'w-48' },
+        { key: 'actor', label: 'User', options: actors, get: (r) => r.actor, width: 'w-44' },
+      ]}
+      dateOf={(r) => r.at}
+      exportName="security-audit-trail"
+      banner={<p className="mb-2 text-[12px] text-muted">Append-only: entries cannot be edited or deleted. Kept for {policy.auditRetentionDays} days (about {Math.round(policy.auditRetentionDays / 365)} years).</p>}
+      emptyTitle="No audit events"
+      emptyText="Sign-ins, account and session actions, device, permission and policy changes are recorded here."
+      minWidth={1100}
+    />
+  )
+}

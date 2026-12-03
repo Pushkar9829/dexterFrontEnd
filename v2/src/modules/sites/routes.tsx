@@ -1,0 +1,64 @@
+// Sites & projects (v2). Same paths as the current app, so lib/rbac routeBlock (Master Data access for Finance /
+// Legal / Project roles) applies unchanged. Includes the Master Data hub pages (hub/*) and Site installation
+// (installation/*); v1 mounts them as plain routes, so these plain routes take precedence.
+import { lazy } from 'react'
+import { Navigate, Route } from 'react-router-dom'
+
+const SitesList = lazy(() => import('./SitesList'))
+const SiteCreate = lazy(() => import('./SiteCreate'))
+const SiteRecord = lazy(() => import('./SiteRecord'))
+const ProjectAuditRedirect = lazy(() => import('./SiteRecord').then((m) => ({ default: m.ProjectAuditRedirect })))
+const ProjectsList = lazy(() => import('./ProjectsList'))
+const ProjectsInsights = lazy(() => import('./ProjectsInsights'))
+const MasterOverview = lazy(() => import('./hub/MasterOverview'))
+const EngineerMapping = lazy(() => import('./hub/EngineerMapping'))
+const ManagerMapping = lazy(() => import('./hub/ManagerMapping'))
+const StaffMapping = lazy(() => import('./hub/StaffMapping'))
+const Categories = lazy(() => import('./hub/Categories'))
+const LegalTracking = lazy(() => import('./hub/LegalTracking'))
+const TisRegister = lazy(() => import('./hub/TisRegister'))
+const AccountMapping = lazy(() => import('./hub/AccountMapping'))
+const AuditLog = lazy(() => import('./hub/AuditLog'))
+const InstallationList = lazy(() => import('./installation/InstallationList'))
+const InstallationRecord = lazy(() => import('./installation/InstallationRecord'))
+
+export const routes = (
+  <>
+    <Route path="/master-data" element={<MasterOverview />} />
+    <Route path="/master-data/overview" element={<MasterOverview />} />
+    <Route path="/master-data/engineers" element={<EngineerMapping />} />
+    <Route path="/master-data/managers" element={<ManagerMapping />} />
+    <Route path="/master-data/staff" element={<StaffMapping />} />
+    <Route path="/master-data/categories" element={<Categories />} />
+    <Route path="/master-data/legal-tracking" element={<LegalTracking />} />
+    <Route path="/master-data/tis" element={<TisRegister />} />
+    <Route path="/master-data/accounts" element={<AccountMapping />} />
+    <Route path="/master-data/audit" element={<AuditLog />} />
+    <Route path="/master-data/sites" element={<SitesList />} />
+    <Route path="/master-data/sites/new" element={<SiteCreate />} />
+    <Route path="/master-data/sites/:siteId" element={<SiteRecord entry="sites" />} />
+
+    {/* The Projects hub of tiles is replaced by the list. */}
+    <Route path="/projects" element={<Navigate to="/projects/active" replace />} />
+    <Route path="/projects/ai-overview" element={<ProjectsInsights />} />
+    <Route path="/projects/active" element={<ProjectsList />} />
+    <Route path="/projects/complete" element={<ProjectsList />} />
+    <Route path="/projects/incomplete" element={<ProjectsList />} />
+    <Route path="/projects/closed" element={<ProjectsList />} />
+    <Route path="/projects/archived" element={<ProjectsList />} />
+    <Route path="/projects/other" element={<ProjectsList />} />
+    <Route path="/projects/other/closed" element={<ProjectsList />} />
+    <Route path="/projects/active/:projectId" element={<SiteRecord entry="projects" />} />
+    <Route path="/projects/archived/:projectId" element={<SiteRecord entry="projects" />} />
+    <Route path="/projects/active/:projectId/audit" element={<ProjectAuditRedirect />} />
+    <Route path="/projects/archived/:projectId/audit" element={<ProjectAuditRedirect />} />
+
+    <Route path="/projects/installation" element={<InstallationList />} />
+    <Route path="/projects/installation/new" element={<InstallationRecord />} />
+    <Route path="/projects/installation/:id" element={<InstallationRecord />} />
+    <Route path="/projects/site-readiness/site-number" element={<InstallationRecord />} />
+  </>
+)
+
+// The menu already lists Sites (/master-data/sites), Projects (/projects/active) and Site installation.
+export const nav: { path: string; label: string; icon: string; group: string; keywords?: string }[] = []

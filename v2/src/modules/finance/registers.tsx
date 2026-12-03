@@ -1,0 +1,1231 @@
+// One config per finance register: list columns, filters, CSV columns and the form. Field keys are the backend
+// `data.*` keys (money in paise, dates ISO), so nothing is converted on the way in or out. Option lists are the
+// backend's own enums (finance/*/index.ts); free-text where the backend has no list.
+import type { ReactNode } from 'react'
+import { Badge } from '~/ds/ui'
+import { STATUS, currentFy, day, fyOptions, getPath, inr, monthLabel, type FinRec } from './lib'
+import type { SiteInfo } from './lookup'
+
+export type FieldType = 'text' | 'upper' | 'textarea' | 'number' | 'money' | 'date' | 'time' | 'month' | 'select' | 'combo' | 'bool' | 'employee' | 'file' | 'files' | 'kyc'
+/** Option sources for `combo` fields (a dropdown with "Other" for values outside the list). */
+export type OptionSource = 'banks' | 'states' | 'clfBanks' | 'hpy'
+export type Field = {
+  key: string // data path ("settlementNew.bankName")
+  label: string
+  type?: FieldType
+  options?: readonly (string | number)[]
+  /** option list for `combo` */
+  source?: OptionSource
+  /** labels for select options (e.g. TDS rate 2 → "2%") */
+  optionLabel?: (o: string | number) => string
+  required?: boolean
+  /** required only in some cases (e.g. per mapping type) */
+  requiredIf?: (d: Record<string, any>) => boolean
+  hint?: string
+  half?: boolean
+  /** shown read-only (server-calculated or filled from a master) */
+  computed?: boolean
+  showIf?: (d: Record<string, any>) => boolean
+  placeholder?: string
+  /** label that depends on the data (e.g. "Axis SOL ID") */
+  labelFor?: (d: Record<string, any>) => string
+  /** look the value up in the masters when it is entered */
+  lookup?: 'site' | 'hpy' | 'franchise'
+  /** optional field with a format the server checks (PAN, IFSC, mobile, date…): it cannot be emptied once saved */
+  noBlank?: boolean
+  /** document types offered when uploading (stored as the file's purpose) */
+  docTypes?: readonly string[]
+}
+export type Section = { title: string; description?: string; fields: Field[] }
+/**
+ * List filter. `server` filters go to the API as exact `data.<key>` matches (engine filterFields); the others are
+ * applied in the browser over every record the server returns for the rest of the query (contains, case-insensitive).
+ */
+export type Filter = {
+  key: string
+  label: string
+  type?: 'select' | 'text' | 'month' | 'dateRange'
+  options?: readonly string[] | 'banks' | 'states' | 'clfBanks' | 'departments' | 'fy'
+  server?: boolean
+  /** data paths matched in the browser (default: the key); '@atmId' / '@siteId' for the record's site */
+  paths?: string[]
+  /** value the list opens with when the URL has none ('all' in the URL = no filter) */
+  initial?: () => string
+  allLabel?: string
+}
+export type Column = {
+  key: string
+  header: string
+  cell: (r: FinRec) => ReactNode
+  align?: 'right'
+  csv?: (r: FinRec) => string
+  /** two-line cells: each line is its own CSV column */
+  csvCols?: [string, (r: FinRec) => string][]
+  /** server sort path (`sort` query) */
+  sortKey?: string
+}
+export type GroupKey = 'gst' | 'bank' | 'hr'
+export type Kpi = { label: string; hint: string; icon: string; tone: 'warning' | 'info' | 'danger' | 'success' | 'brand' | 'neutral'; query: Record<string, string> }
+/** What auto-fill knows when an ATM / site / franchise is entered. */
+export type AutoCtx = { site?: SiteInfo | null; frName?: string; franchise?: { name?: string; state?: string; city?: string } | null; gst?: Record<string, any> | null; last?: FinRec | null }
+/** Payment status that can be set from the list on drafts (PATCH), as in the current app. */
+export type PaymentCfg = { statuses: readonly string[]; paid: string; unpaid: string; needsDate?: boolean; needsUtr: boolean; amountKey?: string }
+
+export type Register = {
+  key: string // backend module key
+  title: string // list title
+  singular: string
+  icon: string
+  list: string // list path
+  recordBase: string // record path prefix (`${recordBase}/new`, `${recordBase}/:id`)
+  group?: GroupKey
+  site: 'required' | 'none'
+  search: string
+  filters: Filter[]
+  columns: Column[]
+  /** extra CSV-only columns appended after the visible ones */
+  csvExtra?: [string, (r: FinRec) => string][]
+  sections: Section[]
+  defaults: () => Record<string, any>
+  /** fields the server fills (shown on the record, never sent) */
+  serverFields?: string[]
+  /** one-line summary for the record header */
+  summary?: (r: FinRec) => string
+  kpis?: Kpi[]
+  defaultSort?: string
+  /** fill empty fields from the masters (only empty fields are filled; server-filled ones always) */
+  autofill?: (ctx: AutoCtx, d: Record<string, any>) => Record<string, any>
+  payment?: PaymentCfg
+  /** Reports & MIS list path, title and subtitle */
+  reportList?: string
+  reportTitle?: string
+  reportSubtitle?: string
+  /** data key of the financial year, for legacy "26-27" handling in the duplicate check */
+  fyKey?: string
+  /** client duplicate check (the server compares the FY text exactly, so "26-27" and "2026-27" would not clash) */
+  unique?: { fields: string[]; message: string }
+  /** extra checks before submit (field key → message) */
+  validate?: (d: Record<string, any>) => Record<string, string>
+  /** adjust the data after a change (e.g. copy the settlement account into the payout account) */
+  onChange?: (prev: Record<string, any>, next: Record<string, any>) => Record<string, any>
+  /** shown above the form */
+  formNote?: string
+}
+
+// ── shared cells ──────────────────────────────────────────────────────────
+const d = (r: FinRec, k: string) => getPath(r.data, k)
+const txt = (k: string) => (r: FinRec) => String(d(r, k) ?? '')
+const recordCell: Column = {
+  key: 'id',
+  header: 'Record',
+  cell: (r) => (
+    <span className="block">
+      <span className="block font-medium text-ink tabular-nums">{r.recordId}</span>
+      {r.version > 1 ? <span className="block text-[11px] text-muted">Version {r.version}</span> : null}
+    </span>
+  ),
+  csv: (r) => r.recordId,
+  csvCols: [
+    ['Record', (r) => r.recordId],
+    ['Version', (r) => String(r.version)],
+  ],
+  sortKey: 'recordId',
+}
+const siteCell: Column = {
+  key: 'site',
+  header: 'ATM / site',
+  cell: (r) => (
+    <span className="block whitespace-nowrap">
+      <span className="block tabular-nums text-ink">{r.atmId ?? '—'}</span>
+      <span className="block text-[11px] text-muted tabular-nums">{r.siteId ?? ''}</span>
+    </span>
+  ),
+  csv: (r) => `${r.atmId ?? ''}`,
+  csvCols: [
+    ['ATM ID', (r) => r.atmId ?? ''],
+    ['Site ID', (r) => r.siteId ?? ''],
+  ],
+  sortKey: 'atmId',
+}
+const two = (key: string, header: string, a: string, b: string, labels: [string, string], fmtB: (v: any) => string = (v) => String(v ?? ''), sortable = false): Column => ({
+  key,
+  header,
+  cell: (r) => (
+    <span className="block">
+      <span className="block max-w-[16rem] truncate text-ink" title={String(d(r, a) ?? '')}>{d(r, a) || '—'}</span>
+      <span className="block text-[11px] text-muted tabular-nums">{fmtB(d(r, b))}</span>
+    </span>
+  ),
+  csv: (r) => String(d(r, a) ?? ''),
+  csvCols: [
+    [labels[0], (r) => String(d(r, a) ?? '')],
+    [labels[1], (r) => (typeof d(r, b) === 'boolean' ? (d(r, b) ? 'Yes' : 'No') : String(d(r, b) ?? ''))],
+  ],
+  sortKey: sortable ? `data.${a}` : undefined,
+})
+const rupeesCsv = (v: unknown) => (v == null || v === '' ? '' : String(Number(v) / 100))
+const money = (key: string, header: string): Column => ({ key, header, align: 'right', cell: (r) => <span className="tabular-nums whitespace-nowrap">{inr(d(r, key))}</span>, csv: (r) => rupeesCsv(d(r, key)), sortKey: `data.${key}` })
+const date = (key: string, header: string): Column => ({ key, header, cell: (r) => <span className="whitespace-nowrap">{day(d(r, key))}</span>, csv: (r) => String(d(r, key) ?? ''), sortKey: `data.${key}` })
+const plain = (key: string, header: string): Column => ({ key, header, cell: (r) => <span className="whitespace-nowrap">{d(r, key) || '—'}</span>, csv: txt(key), sortKey: `data.${key}` })
+const tone = (map: Record<string, string>) => (v: string) => map[v] ?? 'neutral'
+const badge = (key: string, header: string, toneOf: (v: string) => string): Column => ({ key, header, cell: (r) => (d(r, key) ? <Badge tone={toneOf(String(d(r, key)))}>{String(d(r, key))}</Badge> : '—'), csv: txt(key), sortKey: `data.${key}` })
+export const statusCol: Column = { key: 'status', header: 'Approval', cell: (r) => <Badge tone={STATUS[r.status].tone} dot>{STATUS[r.status].label}</Badge>, csv: (r) => STATUS[r.status].label }
+
+// ── backend enums ─────────────────────────────────────────────────────────
+const SD_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'Cheque', 'UPI', 'Direct Transfer', 'Cash'] as const
+const DEPOSIT_CATEGORIES = ['Security Deposit', 'Refundable Deposit', 'Additional Deposit', 'Top-up Deposit'] as const
+const SD_STATUSES = ['Pending Verification', 'Under Review', 'Verified', 'Refunded', 'Disputed'] as const
+const CLF_STATUS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'] as const
+const CLF_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Axis Indent', 'ICICI SR'] as const
+const INVOICE_STATUSES = ['Pending at Franchise', 'Pending at Team', 'Approved', 'Reconciled'] as const
+const GST_RATES = [0, 5, 12, 18, 28] as const
+const REGISTRATION_TYPES = ['Regular Taxpayer', 'Composition Scheme', 'SEZ Unit / Developer', 'Consumer / Unregistered'] as const
+const FILING = ['Monthly (GSTR-1 & 3B)', 'Quarterly (QRMP Scheme)'] as const
+const VERIFICATION = ['Verified', 'Pending Verification', 'Discrepancy', 'Suspended'] as const
+const MAPPING_TYPES = ['WLA', 'Axis Indent', 'ICICI'] as const
+const BANK_ACCOUNT_TYPES = ['Nodal', 'Escrow', 'Current', 'Virtual'] as const
+const CYCLES = ['T+0 (Instant)', 'T+1 (End of Day)', 'T+2 (Batch)'] as const
+const BANK_STATUSES = ['Active', 'Primary Nodal', 'Standby', 'Under Audit'] as const
+const OPENING_TYPES = ['Nodal', 'Escrow', 'Current', 'Virtual Pool'] as const
+const KYC = ['Verified', 'Pending KYC', 'Rejected'] as const
+const STAGES = ['Documents Pending', 'Bank Processing', 'Account Created', 'Rejected'] as const
+const ACC_STATUS = ['Active', 'In Process', 'On Hold'] as const
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
+const SAL_PAY = ['Pending', 'Paid', 'On Hold'] as const
+const EXPENSE_CATEGORIES = ['Travel & Conveyance', 'Food & Meals', 'Lodging & Hotel', 'Fuel & Mileage', 'Office Supplies', 'Client Entertainment', 'Mobile & Internet', 'Miscellaneous'] as const
+const EXP_PAY = ['Pending', 'Approved', 'Paid', 'Rejected'] as const
+const SECTIONS = ['194N', '194C', '194J', '194H'] as const
+const FORM15G = ['Filed & Verified', 'Not Submitted', 'Exempted', 'Expired'] as const
+const COMPLIANCE = ['Compliant', 'Certificate Pending', 'Threshold Warning', 'Audit Required'] as const
+
+const notWla = (x: Record<string, any>) => !!x.mappingType && x.mappingType !== 'WLA'
+const payTone = tone({ Paid: 'success', Approved: 'info', Pending: 'warning', 'On Hold': 'danger', Rejected: 'danger', Reconciled: 'success', 'Pending at Team': 'warning', 'Pending at Franchise': 'warning' })
+const fy = fyOptions()
+
+// ── particulars block of an A/C change request ────────────────────────────
+const particulars = (prefix: string, show?: (d: Record<string, any>) => boolean): Field[] => [
+  { key: `${prefix}.nameAsPerBank`, label: 'Name as per bank', required: true, showIf: show },
+  { key: `${prefix}.bankName`, label: 'Bank name', type: 'combo', source: 'banks', required: true, half: true, showIf: show },
+  { key: `${prefix}.accountNumber`, label: 'Account number', required: true, half: true, hint: '9–18 digits', showIf: show },
+  { key: `${prefix}.ifscCode`, label: 'IFSC', type: 'upper', required: true, half: true, hint: 'Like HDFC0001234', showIf: show },
+  { key: `${prefix}.nameOnPan`, label: 'Name on PAN', half: true, showIf: show },
+  { key: `${prefix}.panNo`, label: 'PAN', type: 'upper', half: true, showIf: show },
+  { key: `${prefix}.aadhaarLinkedMobile`, label: 'Aadhaar-linked mobile', half: true, showIf: show },
+  { key: `${prefix}.emailId`, label: 'Email', half: true, showIf: show },
+  { key: `${prefix}.reasonForChange`, label: 'Reason for change', type: 'textarea', showIf: show },
+]
+
+// ── contact for an HR payment (salary / expense claim) ────────────────────
+const CONTACT_FIELDS: Field[] = [
+  { key: 'contactPerson', label: 'Contact person', half: true },
+  { key: 'contactMobile', label: 'Contact mobile', half: true, hint: '10 digits, starting 6–9', placeholder: '98XXXXXXXX' },
+  { key: 'contactEmail', label: 'Contact e-mail', half: true },
+]
+const CONTACT_CSV: [string, (r: FinRec) => string][] = [
+  ['Contact person', txt('contactPerson')],
+  ['Contact mobile', txt('contactMobile')],
+  ['Contact e-mail', txt('contactEmail')],
+]
+/** Same formats as the server (finance/shared.ts zMobile / zEmail); empty is allowed. */
+const contactErrors = (x: Record<string, any>) => {
+  const e: Record<string, string> = {}
+  if (x.contactMobile && !/^[6-9]\d{9}$/.test(String(x.contactMobile).trim())) e.contactMobile = 'Mobile: 10 digits, starting 6–9'
+  if (x.contactEmail && !/^\S+@\S+\.\S+$/.test(String(x.contactEmail).trim())) e.contactEmail = 'Enter a valid e-mail'
+  return e
+}
+
+export const REGISTERS: Register[] = [
+  {
+    key: 'security-deposits',
+    title: 'Security deposits',
+    singular: 'Security deposit',
+    icon: 'shield',
+    list: '/finance/sd',
+    recordBase: '/finance/sd',
+    site: 'required',
+    search: 'Record, ATM, TXN, receipt or franchisee',
+    filters: [
+      { key: 'paymentType', label: 'Payment type', options: SD_PAYMENT_TYPES, server: true },
+      { key: 'depositCategory', label: 'Category', options: DEPOSIT_CATEGORIES, server: true },
+      { key: 'sdStatus', label: 'Deposit status', options: SD_STATUSES, server: true },
+      { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
+      { key: 'franchiseeNo', label: 'Franchise no.', type: 'text' },
+      { key: 'hpyAccount', label: 'HPY account', type: 'text' },
+      { key: 'frBankName', label: 'Bank', options: 'banks' },
+      { key: 'paymentDate', label: 'Payment date', type: 'dateRange' },
+    ],
+    columns: [
+      recordCell,
+      siteCell,
+      two('fr', 'Franchisee', 'franchiseeName', 'franchiseeNo', ['Franchisee', 'Franchisee no.']),
+      two('pay', 'Payment', 'paymentType', 'paymentDate', ['Payment type', 'Payment date'], day),
+      plain('txnNumber', 'TXN number'),
+      money('amount', 'Amount'),
+      badge('sdStatus', 'Deposit status', tone({ Verified: 'success', Refunded: 'info', Disputed: 'danger', 'Pending Verification': 'warning', 'Under Review': 'warning' })),
+      statusCol,
+    ],
+    csvExtra: [
+      ['Site ID', (r) => r.siteId ?? ''],
+      ['Receipt no.', txt('receiptNo')],
+      ['Category', txt('depositCategory')],
+      ['Cash live date', txt('cashLiveDate')],
+      ['HPY account', txt('hpyAccount')],
+      ['Transaction date', txt('transactionDate')],
+      ['Transfer time', txt('transferTime')],
+      ['FR bank', txt('frBankName')],
+      ['Account holder', txt('accountHolder')],
+      ['FR account', txt('frAccount')],
+      ['FR IFSC', txt('frIfsc')],
+      ['Branch', txt('branchName')],
+    ],
+    serverFields: ['franchiseeName', 'franchiseeNo', 'receiptNo', 'sdStatus', 'refund', 'verifierRemarks'],
+    summary: (r) => `${r.data.franchiseeName ?? ''} · ${inr(r.data.amount)}`,
+    defaults: () => ({ paymentType: 'NEFT', depositCategory: 'Security Deposit' }),
+    reportList: '/reports/financial/sd',
+    reportTitle: 'Security deposit report',
+    reportSubtitle: 'View and analyse security deposits collected, verified and refunded.',
+    autofill: ({ site, frName, last }) => ({
+      franchiseeName: frName,
+      franchiseeNo: site?.frId,
+      hpyAccount: last?.data.hpyAccount,
+      frBankName: site?.account?.bank,
+      accountHolder: site?.account?.holder,
+      frAccount: site?.account?.accountNo,
+      frIfsc: site?.account?.ifsc,
+      branchName: site?.account?.branch,
+    }),
+    sections: [
+      {
+        title: 'Site',
+        description: 'Franchisee name and number come from the Site Master.',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, hint: 'Optional when the ATM ID is given', lookup: 'site' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'franchiseeNo', label: 'Franchisee no.', computed: true, half: true },
+          { key: 'hpyAccount', label: 'HPY account number', half: true },
+          { key: 'cashLiveDate', label: 'Cash live date', type: 'date', half: true },
+        ],
+      },
+      {
+        title: 'Payment',
+        fields: [
+          { key: 'paymentType', label: 'Payment type', type: 'select', options: SD_PAYMENT_TYPES, required: true, half: true, hint: 'Cash above ₹2,00,000 is not accepted' },
+          { key: 'depositCategory', label: 'Deposit category', type: 'select', options: DEPOSIT_CATEGORIES, required: true, half: true },
+          { key: 'amount', label: 'Amount', type: 'money', required: true, half: true },
+          { key: 'txnNumber', label: 'TXN number', type: 'upper', required: true, half: true },
+          { key: 'paymentDate', label: 'Payment date', type: 'date', required: true, half: true },
+          { key: 'transactionDate', label: 'Transaction date', type: 'date', half: true },
+          { key: 'transferTime', label: 'Transfer time', type: 'time', half: true, hint: '24-hour' },
+        ],
+      },
+      {
+        title: 'Franchisee bank',
+        fields: [
+          { key: 'frBankName', label: 'Bank name', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'accountHolder', label: 'Account holder', required: true, half: true },
+          { key: 'frAccount', label: 'Account number', required: true, half: true, hint: '9–18 digits' },
+          { key: 'frIfsc', label: 'IFSC', type: 'upper', required: true, half: true },
+          { key: 'branchName', label: 'Branch', half: true },
+          { key: 'attachmentFileId', label: 'Payment proof', type: 'file', half: true },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'clf',
+    title: 'Cash loading funds',
+    singular: 'CLF payment',
+    icon: 'banknote',
+    list: '/finance/clf',
+    recordBase: '/finance/clf',
+    site: 'required',
+    search: 'Record, ATM, UTR, franchisee or HPY code',
+    filters: [
+      { key: 'clfStatus', label: 'CLF count', options: CLF_STATUS, server: true },
+      { key: 'paymentType', label: 'Payment type', options: CLF_PAYMENT_TYPES, server: true },
+      { key: 'settlementBank', label: 'Settlement bank', options: 'clfBanks' },
+      { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
+      { key: 'franchiseeNo', label: 'Franchise no.', type: 'text' },
+      { key: 'hpyAccount', label: 'HPY account', type: 'text' },
+      { key: 'bankName', label: 'Bank', options: 'banks' },
+      { key: 'cashLiveDate', label: 'Cash live date', type: 'dateRange' },
+      { key: 'paymentDate', label: 'Payment date', type: 'dateRange' },
+    ],
+    columns: [
+      recordCell,
+      siteCell,
+      two('fr', 'Franchisee', 'franchiseeName', 'franchiseeNo', ['Franchisee', 'Franchisee no.']),
+      plain('clfStatus', 'CLF'),
+      money('clfAmount', 'Amount'),
+      two('pay', 'Payment', 'paymentType', 'paymentDate', ['Payment type', 'Payment date'], day),
+      plain('utr', 'UTR'),
+      plain('settlementBank', 'Settlement bank'),
+      statusCol,
+    ],
+    csvExtra: [
+      ['Site ID', (r) => r.siteId ?? ''],
+      ['Cash live date', txt('cashLiveDate')],
+      ['HPY code', txt('hpyCode')],
+      ['HPY account', txt('hpyAccount')],
+      ['Transfer time', txt('transferTime')],
+      ['Beneficiary', txt('beneficiaryName')],
+      ['Bank', txt('bankName')],
+      ['Account number', txt('accountNumber')],
+      ['IFSC', txt('ifscCode')],
+      ['Sender', txt('senderName')],
+      ['Sender account', txt('senderAccountNumber')],
+      ['Sender IFSC', txt('senderIfsc')],
+    ],
+    serverFields: ['franchiseeName', 'franchiseeNo'],
+    summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.clfStatus ?? ''} CLF · ${inr(r.data.clfAmount)}`,
+    defaults: () => ({ clfStatus: '1st', paymentType: 'NEFT' }),
+    reportList: '/reports/financial/clf',
+    reportTitle: 'Cash loading funds (CLF) report',
+    reportSubtitle: 'View and analyse cash loading funds transactions and ledgers.',
+    autofill: ({ site, frName, last }) => ({
+      franchiseeName: frName,
+      franchiseeNo: site?.frId,
+      hpyCode: last?.data.hpyCode,
+      hpyAccount: last?.data.hpyAccount,
+      nameAsPerPan: last?.data.nameAsPerPan,
+      panNumber: last?.data.panNumber,
+      beneficiaryName: site?.account?.holder ?? last?.data.beneficiaryName,
+      bankName: site?.account?.bank ?? last?.data.bankName,
+      accountNumber: site?.account?.accountNo ?? last?.data.accountNumber,
+      ifscCode: site?.account?.ifsc ?? last?.data.ifscCode,
+    }),
+    sections: [
+      {
+        title: 'Site',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, hint: 'Optional when the ATM ID is given', lookup: 'site' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'franchiseeNo', label: 'Franchisee no.', computed: true, half: true },
+          { key: 'hpyCode', label: 'HPY code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', hint: 'Picks the ATM when the code is known' },
+          { key: 'hpyAccount', label: 'HPY account number', half: true },
+          { key: 'cashLiveDate', label: 'Cash live date', type: 'date', half: true },
+        ],
+      },
+      {
+        title: 'CLF payment',
+        fields: [
+          { key: 'clfStatus', label: 'CLF count', type: 'select', options: CLF_STATUS, required: true, half: true },
+          { key: 'clfAmount', label: 'CLF amount', type: 'money', required: true, half: true },
+          { key: 'paymentType', label: 'Payment type', type: 'select', options: CLF_PAYMENT_TYPES, required: true, half: true },
+          { key: 'utr', label: 'UTR (NEFT / RTGS / IMPS)', type: 'upper', required: true, half: true },
+          { key: 'paymentDate', label: 'Payment date', type: 'date', required: true, half: true },
+          { key: 'transactionDate', label: 'Transaction date', type: 'date', half: true, hint: 'Not after the payment date' },
+          { key: 'transferTime', label: 'Transfer time', type: 'time', half: true },
+          { key: 'settlementBank', label: 'Settlement bank', type: 'combo', source: 'clfBanks', required: true, half: true },
+          { key: 'receiptFileId', label: 'Receipt', type: 'file', half: true },
+        ],
+      },
+      {
+        title: 'Daily settlement account',
+        fields: [
+          { key: 'nameAsPerPan', label: 'Name as per PAN', half: true },
+          { key: 'panNumber', label: 'PAN', type: 'upper', half: true, noBlank: true },
+          { key: 'beneficiaryName', label: 'Beneficiary', half: true },
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', half: true },
+          { key: 'accountNumber', label: 'Account number', half: true, noBlank: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, noBlank: true },
+        ],
+      },
+      {
+        title: 'Sender',
+        fields: [
+          { key: 'senderName', label: 'Sender name', half: true },
+          { key: 'senderAccountNumber', label: 'Sender account number', half: true, noBlank: true },
+          { key: 'senderIfsc', label: 'Sender IFSC', type: 'upper', half: true, noBlank: true },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'gst-invoices',
+    title: 'GST invoices',
+    singular: 'GST invoice',
+    icon: 'percent',
+    list: '/finance/gst/invoices',
+    recordBase: '/finance/gst',
+    group: 'gst',
+    site: 'required',
+    search: 'Record, invoice no., franchisee, GSTIN or SAP code',
+    filters: [
+      { key: 'fYear', label: 'Financial year', options: 'fy' },
+      { key: 'month', label: 'Month', type: 'month', server: true },
+      { key: 'invoiceStatus', label: 'Invoice status', options: INVOICE_STATUSES, server: true },
+      { key: 'paymentStatus', label: 'Payment', options: ['Pending', 'Paid'], server: true },
+    ],
+    kpis: [
+      { label: 'Pending at franchise', hint: 'Invoice not yet received', icon: 'users', tone: 'warning', query: { invoiceStatus: 'Pending at Franchise' } },
+      { label: 'Pending at team', hint: 'Waiting for the finance team', icon: 'fileText', tone: 'info', query: { invoiceStatus: 'Pending at Team' } },
+      { label: 'Payment pending', hint: 'Not paid yet', icon: 'wallet', tone: 'danger', query: { paymentStatus: 'Pending' } },
+      { label: 'Reconciled', hint: 'Matched and closed', icon: 'checkCircle', tone: 'success', query: { invoiceStatus: 'Reconciled' } },
+    ],
+    payment: { statuses: ['Pending', 'Paid'], paid: 'Paid', unpaid: 'Pending', needsDate: false, needsUtr: false, amountKey: 'paidAmount' },
+    fyKey: 'fYear',
+    unique: { fields: ['gstNumber', 'fYear', 'invoiceNumber'], message: 'This invoice number is already recorded for this GSTIN and financial year' },
+    columns: [
+      recordCell,
+      {
+        key: 'period',
+        header: 'Period',
+        cell: (r) => <span className="block whitespace-nowrap"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted">FY {r.data.fYear}</span></span>,
+        csv: (r) => `${r.data.month ?? ''}`,
+        csvCols: [
+          ['Month', (r) => String(r.data.month ?? '')],
+          ['Financial year', (r) => String(r.data.fYear ?? '')],
+        ],
+      },
+      siteCell,
+      two('fr', 'Franchisee', 'franchiseeName', 'gstNumber', ['Franchisee', 'GSTIN']),
+      two('inv', 'Invoice', 'invoiceNumber', 'invoiceDate', ['Invoice no.', 'Invoice date'], day),
+      money('invoiceAmount', 'Invoice amount'),
+      money('netAmount', 'Net payable'),
+      badge('invoiceStatus', 'Invoice status', payTone),
+      badge('paymentStatus', 'Payment', payTone),
+      statusCol,
+    ],
+    csvExtra: [
+      ['Financial year', txt('fYear')],
+      ['Site ID', (r) => r.siteId ?? ''],
+      ['State', txt('state')],
+      ['State code', txt('stateCode')],
+      ['SAP code', txt('sapCode')],
+      ['Basic amount', (r) => String((r.data.basicAmount ?? 0) / 100)],
+      ['CGST', (r) => String((r.data.cgst ?? 0) / 100)],
+      ['SGST', (r) => String((r.data.sgst ?? 0) / 100)],
+      ['IGST', (r) => String((r.data.igst ?? 0) / 100)],
+      ['Round off', (r) => String((r.data.roundOff ?? 0) / 100)],
+      ['TDS', (r) => String((r.data.tds ?? 0) / 100)],
+      ['Cash shortage', (r) => String((r.data.cashShortageDeduction ?? 0) / 100)],
+      ['Paid amount', (r) => String((r.data.paidAmount ?? 0) / 100)],
+      ['Payment date', txt('paymentDate')],
+      ['UTR', txt('utrNumber')],
+      ['IRN', (r) => String(r.ext?.irn ?? '')],
+    ],
+    serverFields: ['franchiseeName', 'cgst', 'sgst', 'igst', 'invoiceAmount', 'totalDeductions', 'netAmount'],
+    summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.invoiceNumber ?? ''} · ${inr(r.data.invoiceAmount)}`,
+    defaults: () => ({ fYear: fy[1], gstRatePct: 18, interState: false, invoiceStatus: 'Pending at Team', paymentStatus: 'Pending', roundOff: 0 }),
+    autofill: ({ site, frName, gst }) => ({
+      franchiseeName: frName,
+      locationName: site?.location,
+      state: gst?.state ?? site?.state,
+      gstNumber: gst?.gstin,
+      stateCode: gst?.stateCode,
+      panNumber: gst?.panNumber,
+      contactNo: gst?.contactPhone,
+      address: gst?.registeredAddress ?? site?.address,
+    }),
+    sections: [
+      {
+        title: 'Period and site',
+        description: 'GSTIN, state, PAN and address default from the franchise’s approved GST mapping.',
+        fields: [
+          { key: 'fYear', label: 'Financial year', type: 'select', options: fy, required: true, half: true },
+          { key: 'month', label: 'Month', type: 'month', required: true, half: true },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'sapCode', label: 'SAP code', half: true },
+          { key: 'contactNo', label: 'Contact number', half: true, noBlank: true },
+          { key: 'locationName', label: 'Location', half: true },
+          { key: 'gstNumber', label: 'Franchise GSTIN', type: 'upper', half: true, hint: 'Leave blank to use the GST mapping', noBlank: true },
+          { key: 'state', label: 'State', type: 'combo', source: 'states', half: true },
+          { key: 'stateCode', label: 'State code', half: true, noBlank: true },
+          { key: 'panNumber', label: 'PAN', type: 'upper', half: true, noBlank: true },
+          { key: 'address', label: 'Billing address', type: 'textarea' },
+        ],
+      },
+      {
+        title: 'Invoice and tax',
+        description: 'Taxes, invoice total and net payable are calculated live here and again by the server on save.',
+        fields: [
+          { key: 'invoiceNumber', label: 'Invoice number', required: true, hint: 'Letters, digits, / and -, up to 16. Build it from a prefix and sequence, or type it.' },
+          { key: 'invoiceDate', label: 'Invoice date', type: 'date', required: true, half: true },
+          { key: 'basicAmount', label: 'Basic (taxable) amount', type: 'money', required: true, half: true },
+          { key: 'gstRatePct', label: 'GST rate (%)', type: 'select', options: GST_RATES, half: true },
+          { key: 'interState', label: 'Inter-state supply (IGST)', type: 'bool', half: true },
+          { key: 'roundOff', label: 'Round off (paise, −99 to 99)', type: 'number', half: true, hint: 'In paise: 50 = ₹0.50' },
+          { key: 'cgst', label: 'CGST', type: 'money', computed: true, half: true },
+          { key: 'sgst', label: 'SGST', type: 'money', computed: true, half: true },
+          { key: 'igst', label: 'IGST', type: 'money', computed: true, half: true },
+          { key: 'invoiceAmount', label: 'Invoice total', type: 'money', computed: true, half: true },
+          { key: 'invoiceFileId', label: 'Invoice copy', type: 'file', half: true },
+        ],
+      },
+      {
+        title: 'Deductions',
+        fields: [
+          { key: 'tds', label: 'TDS', type: 'money', half: true },
+          { key: 'cashShortageDeduction', label: 'Cash shortage', type: 'money', half: true },
+          { key: 'disputeDeduction', label: 'Dispute', type: 'money', half: true },
+          { key: 'chargebackDeduction', label: 'Chargeback', type: 'money', half: true },
+          { key: 'gstRelatedDeduction', label: 'GST-related', type: 'money', half: true },
+          { key: 'totalDeductions', label: 'Total deductions', type: 'money', computed: true, half: true },
+          { key: 'netAmount', label: 'Net payable', type: 'money', computed: true, half: true },
+        ],
+      },
+      {
+        title: 'Status and payment',
+        fields: [
+          { key: 'invoiceStatus', label: 'Invoice status', type: 'select', options: INVOICE_STATUSES, half: true },
+          { key: 'paymentStatus', label: 'Payment status', type: 'select', options: ['Pending', 'Paid'], half: true },
+          { key: 'paidAmount', label: 'Paid amount', type: 'money', half: true, hint: 'Not more than the net payable' },
+          { key: 'paymentDate', label: 'Payment date', type: 'date', half: true },
+          { key: 'utrNumber', label: 'UTR', type: 'upper', half: true, hint: 'Needed when paid', noBlank: true, requiredIf: (x) => x.paymentStatus === 'Paid' && Number(x.paidAmount) > 0 },
+          { key: 'remark', label: 'Remark', type: 'textarea' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'gst-mappings',
+    title: 'GST mapping',
+    singular: 'GST mapping',
+    icon: 'landmark',
+    list: '/finance/gst/mapping',
+    recordBase: '/finance/gst/mapping',
+    group: 'gst',
+    site: 'none',
+    search: 'Franchise, legal name, GSTIN or PAN',
+    filters: [
+      { key: 'state', label: 'State', options: 'states' },
+      { key: 'registrationType', label: 'Registration', options: REGISTRATION_TYPES, server: true },
+      { key: 'verificationStatus', label: 'Verification', options: VERIFICATION, server: true },
+    ],
+    kpis: [
+      { label: 'Total mappings', hint: 'Registered franchises', icon: 'landmark', tone: 'brand', query: {} },
+      { label: 'Verified GSTINs', hint: 'Certificate verified', icon: 'checkCircle', tone: 'success', query: { verificationStatus: 'Verified' } },
+      { label: 'Pending verification', hint: 'Certificate not checked yet', icon: 'clock', tone: 'warning', query: { verificationStatus: 'Pending Verification' } },
+      { label: 'Composition scheme', hint: 'Special scheme dealers', icon: 'building', tone: 'info', query: { registrationType: 'Composition Scheme' } },
+    ],
+    columns: [
+      recordCell,
+      two('fr', 'Franchise', 'franchiseeName', 'franchiseId', ['Franchisee', 'Franchise ID'], undefined, true),
+      two('legal', 'Legal / trade name', 'legalBusinessName', 'tradeName', ['Legal name', 'Trade name'], undefined, true),
+      two('gstin', 'GSTIN / PAN', 'gstin', 'panNumber', ['GSTIN', 'PAN'], undefined, true),
+      two('state', 'State', 'state', 'stateCode', ['State', 'State code'], undefined, true),
+      two('reg', 'Registration', 'registrationType', 'filingFrequency', ['Registration type', 'Filing frequency'], undefined, true),
+      badge('verificationStatus', 'Verification', tone({ Verified: 'success', 'Pending Verification': 'warning', Discrepancy: 'danger', Suspended: 'danger' })),
+      statusCol,
+    ],
+    csvExtra: [
+      ['PAN', txt('panNumber')],
+      ['Trade name', txt('tradeName')],
+      ['Filing frequency', txt('filingFrequency')],
+      ['Reverse charge', txt('reverseChargeApplicable')],
+      ['City', txt('city')],
+      ['Pincode', txt('pincode')],
+      ['Effective date', txt('effectiveDate')],
+    ],
+    serverFields: ['franchiseeName'],
+    summary: (r) => `${r.data.franchiseeName ?? r.data.franchiseId} · ${r.data.gstin ?? 'Unregistered'}`,
+    defaults: () => ({ registrationType: 'Regular Taxpayer', filingFrequency: FILING[0], reverseChargeApplicable: 'No', verificationStatus: 'Pending Verification' }),
+    autofill: ({ franchise }) => ({ franchiseeName: franchise?.name, state: franchise?.state, city: franchise?.city }),
+    sections: [
+      {
+        title: 'Franchise',
+        fields: [
+          { key: 'franchiseId', label: 'Franchise ID', type: 'upper', required: true, half: true, lookup: 'franchise' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'legalBusinessName', label: 'Legal business name', required: true, half: true },
+          { key: 'tradeName', label: 'Trade name', half: true },
+          { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
+        ],
+      },
+      {
+        title: 'GST registration',
+        description: 'GSTIN must start with the state code and contain the PAN.',
+        fields: [
+          { key: 'registrationType', label: 'Registration type', type: 'select', options: REGISTRATION_TYPES, required: true, half: true },
+          { key: 'gstin', label: 'GSTIN', type: 'upper', half: true, hint: 'Required unless unregistered', showIf: (x) => x.registrationType !== 'Consumer / Unregistered', requiredIf: (x) => x.registrationType !== 'Consumer / Unregistered', noBlank: true },
+          { key: 'panNumber', label: 'PAN', type: 'upper', required: true, half: true },
+          { key: 'state', label: 'State', type: 'combo', source: 'states', required: true, half: true },
+          { key: 'stateCode', label: 'State code', required: true, half: true, hint: '2 digits; the GSTIN starts with it' },
+          { key: 'filingFrequency', label: 'Filing frequency', type: 'select', options: FILING, required: true, half: true },
+          { key: 'reverseChargeApplicable', label: 'Reverse charge', type: 'select', options: ['No', 'Yes'], half: true },
+        ],
+      },
+      {
+        title: 'Address, contact and verification',
+        fields: [
+          { key: 'registeredAddress', label: 'Registered address', type: 'textarea' },
+          { key: 'city', label: 'City', half: true },
+          { key: 'pincode', label: 'Pincode', half: true, noBlank: true },
+          { key: 'contactPerson', label: 'Contact person', half: true },
+          { key: 'contactPhone', label: 'Contact mobile', half: true, noBlank: true },
+          { key: 'contactEmail', label: 'Contact email', half: true, noBlank: true },
+          { key: 'verificationStatus', label: 'Certificate verification', type: 'select', options: VERIFICATION, half: true, hint: 'Must be Verified before approval (registered taxpayers)' },
+          { key: 'lastAuditedDate', label: 'Last audited', type: 'date', half: true },
+          { key: 'certificateFileId', label: 'GST certificate', type: 'file', half: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'settlement-mappings',
+    title: 'Settlement account mapping',
+    singular: 'Account mapping',
+    icon: 'layers',
+    list: '/finance/settlement-bank/account-mapping',
+    recordBase: '/finance/settlement-bank/account-mapping',
+    group: 'bank',
+    site: 'required',
+    search: 'Record, ATM, franchisee, account or HPY code',
+    filters: [
+      { key: 'mappingType', label: 'Mapping type', options: MAPPING_TYPES, server: true },
+      { key: 'hpyCode', label: 'HPY code', type: 'text' },
+      { key: 'bankName', label: 'Bank', options: 'banks' },
+    ],
+    defaultSort: '-data.effectiveDate',
+    columns: [
+      recordCell,
+      siteCell,
+      plain('mappingType', 'Type'),
+      two('fr', 'Franchisee', 'franchiseeName', 'contact', ['Franchisee', 'Contact mobile'], undefined, true),
+      two('bank', 'Bank', 'bankName', 'ifscCode', ['Bank', 'IFSC'], undefined, true),
+      plain('accountNumber', 'Account no.'),
+      plain('branchSolId', 'SOL ID'),
+      date('effectiveDate', 'Effective'),
+      { key: 'docs', header: 'Documents', cell: (r) => `${(r.data.documentFileIds ?? []).length}`, csv: (r) => String((r.data.documentFileIds ?? []).length) },
+      statusCol,
+    ],
+    csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['HPY code', txt('hpyCode')], ['Name as per bank', txt('nameAsPerBank')], ['Site Master update', (r) => String(r.ext?.siteSync ?? '')]],
+    serverFields: ['franchiseeName'],
+    summary: (r) => `${r.data.mappingType} · ${r.data.bankName} ${r.data.accountNumber}`,
+    defaults: () => ({ mappingType: 'WLA', vendorKyc: [], documentFileIds: [] }),
+    autofill: ({ site, frName, last }) => ({
+      franchiseeName: frName,
+      hpyCode: last?.data.hpyCode,
+      city: site?.district,
+      state: site?.state,
+      pincode: site?.pin,
+    }),
+    sections: [
+      {
+        title: 'Site and type',
+        description: 'On approval the Site Master account is updated (it then goes to its own Master Data approval).',
+        fields: [
+          { key: 'mappingType', label: 'Mapping type', type: 'select', options: MAPPING_TYPES, required: true, half: true },
+          { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: 'hpyCode', label: 'HPY code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', hint: 'Picks the ATM when the code is known', showIf: notWla },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'contact', label: 'Contact mobile', required: true, half: true },
+          { key: 'emailId', label: 'Email', required: true, half: true },
+        ],
+      },
+      {
+        title: 'Bank account',
+        fields: [
+          { key: 'nameAsPerBank', label: 'Name as per bank', required: true, half: true },
+          { key: 'bankName', label: 'Bank name', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'accountNumber', label: 'Account number', required: true, half: true, hint: '9–18 digits' },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', required: true, half: true },
+          { key: 'nameOnPan', label: 'Name on PAN', half: true },
+          { key: 'panNo', label: 'PAN', type: 'upper', half: true, hint: 'Required for ICICI', requiredIf: (x) => x.mappingType === 'ICICI', noBlank: true },
+          { key: 'aadhaarLinkedMobile', label: 'Aadhaar-linked mobile', half: true, noBlank: true },
+        ],
+      },
+      {
+        title: 'Bank branch',
+        fields: [
+          { key: 'branchSolId', label: 'Branch SOL ID', labelFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI SOL ID' : x.mappingType === 'Axis Indent' ? 'Axis SOL ID' : 'Branch SOL ID'), requiredIf: notWla, half: true },
+          { key: 'bankManagerName', label: 'Bank manager', half: true },
+          { key: 'bankManagerMobile', label: 'Manager mobile', half: true, noBlank: true },
+          { key: 'bankManagerEmail', label: 'Manager email', half: true, noBlank: true },
+          { key: 'branchAddress', label: 'Branch address', type: 'textarea' },
+          { key: 'city', label: 'City', half: true },
+          { key: 'state', label: 'State', type: 'combo', source: 'states', half: true },
+          { key: 'pincode', label: 'Pincode', half: true, noBlank: true },
+        ],
+      },
+      {
+        title: 'Vendor KYC and documents',
+        fields: [
+          { key: 'vendorKyc', label: 'Vendor KYC', type: 'kyc', hint: 'Up to 10 rows', showIf: notWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], hint: 'Pick the document type, then upload' },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'ac-change-requests',
+    title: 'A/C change requests',
+    singular: 'A/C change request',
+    icon: 'arrowLeftRight',
+    list: '/finance/settlement-bank/ac-change-request',
+    recordBase: '/finance/settlement-bank/ac-change-request',
+    group: 'bank',
+    site: 'required',
+    search: 'Record, ATM, franchisee or mobile',
+    filters: [
+      { key: 'newBank', label: 'New bank', options: 'banks', paths: ['settlementNew.bankName', 'payoutNew.bankName'] },
+      { key: 'requestDate', label: 'Request date', type: 'dateRange' },
+    ],
+    defaultSort: '-data.requestDate',
+    columns: [
+      recordCell,
+      siteCell,
+      two('fr', 'Franchisee', 'franchiseeName', 'mobileNo', ['Franchisee', 'Mobile'], undefined, true),
+      two('old', 'Existing settlement', 'settlementExisting.bankName', 'settlementExisting.accountNumber', ['Existing settlement bank', 'Existing settlement account'], undefined, true),
+      two('new', 'New settlement', 'settlementNew.bankName', 'settlementNew.accountNumber', ['New settlement bank', 'New settlement account'], undefined, true),
+      { key: 'payout', header: 'Payout A/C', cell: (r) => (r.data.hasPayoutChange ? <Badge tone="info">Changing</Badge> : <span className="text-muted">No change</span>), csv: (r) => (r.data.hasPayoutChange ? 'Changing' : 'No change') },
+      date('requestDate', 'Requested'),
+      statusCol,
+    ],
+    csvExtra: [
+      ['New settlement IFSC', txt('settlementNew.ifscCode')],
+      ['Reason', txt('settlementNew.reasonForChange')],
+      ['New payout bank', txt('payoutNew.bankName')],
+      ['New payout account', txt('payoutNew.accountNumber')],
+      ['Site Master update', (r) => [r.ext?.settlementSync, r.ext?.payoutSync].filter(Boolean).join('; ')],
+    ],
+    serverFields: ['franchiseeName'],
+    summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.mobileNo ?? ''}`,
+    defaults: () => ({ hasSettlementChange: true, hasPayoutChange: false, documentFileIds: [] }),
+    autofill: ({ site, frName }) => ({
+      franchiseeName: frName,
+      'settlementExisting.nameAsPerBank': site?.account?.holder,
+      'settlementExisting.bankName': site?.account?.bank,
+      'settlementExisting.accountNumber': site?.account?.accountNo,
+      'settlementExisting.ifscCode': site?.account?.ifsc,
+      'payoutExisting.bankName': site?.payout?.bank,
+      'payoutExisting.accountNumber': site?.payout?.accountNo,
+      'payoutExisting.ifscCode': site?.payout?.ifsc,
+    }),
+    validate: (x): Record<string, string> => (!x.hasSettlementChange && !x.hasPayoutChange ? { hasSettlementChange: 'Turn on the settlement and / or the payout account change' } : {}),
+    onChange: (prev, next) => {
+      // turning the payout change on copies the new settlement account (as the current app did); the user can edit it
+      if (next.hasPayoutChange && !prev.hasPayoutChange && !next.payoutNew?.accountNumber && next.settlementNew) {
+        const { reasonForChange: _r, ...copy } = next.settlementNew as Record<string, any>
+        void _r
+        return { ...next, payoutNew: { ...copy, aadhaarLinkedMobile: copy.aadhaarLinkedMobile ?? next.mobileNo } }
+      }
+      return next
+    },
+    sections: [
+      {
+        title: 'Request',
+        description: 'At least one of the two changes must be on.',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'mobileNo', label: 'Mobile', required: true, half: true },
+          { key: 'emailId', label: 'Email', half: true, noBlank: true },
+          { key: 'requestDate', label: 'Request date', type: 'date', required: true, half: true },
+          { key: 'hasSettlementChange', label: 'Change the settlement account', type: 'bool', half: true },
+          { key: 'hasPayoutChange', label: 'Change the payout account as well', type: 'bool', half: true },
+        ],
+      },
+      {
+        title: 'Existing accounts',
+        description: 'Filled from the Site Master; editable. When the site has an account on record, the server keeps the Site Master values.',
+        fields: [
+          { key: 'settlementExisting.bankName', label: 'Settlement bank', type: 'combo', source: 'banks', half: true },
+          { key: 'settlementExisting.accountNumber', label: 'Settlement account', half: true },
+          { key: 'settlementExisting.ifscCode', label: 'Settlement IFSC', type: 'upper', half: true },
+          { key: 'settlementExisting.nameAsPerBank', label: 'Account holder', half: true },
+          { key: 'payoutExisting.bankName', label: 'Payout bank', type: 'combo', source: 'banks', half: true },
+          { key: 'payoutExisting.accountNumber', label: 'Payout account', half: true },
+          { key: 'payoutExisting.ifscCode', label: 'Payout IFSC', type: 'upper', half: true },
+        ],
+      },
+      { title: 'New settlement account', fields: particulars('settlementNew', (x) => !!x.hasSettlementChange) },
+      { title: 'New payout account', fields: particulars('payoutNew', (x) => !!x.hasPayoutChange) },
+      {
+        title: 'Documents',
+        fields: [
+          { key: 'documentFileIds', label: 'Supporting documents', type: 'files', required: true, docTypes: ['Cancelled Cheque', 'Request Letter', 'PAN Card', 'Passbook', 'Branch NOC'], hint: 'Pick the document type, then upload' },
+          { key: 'note', label: 'Note', type: 'textarea' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'account-openings',
+    title: 'Account opening',
+    singular: 'Account opening',
+    icon: 'building',
+    list: '/finance/settlement-bank/account-opening',
+    recordBase: '/finance/settlement-bank/account-opening',
+    group: 'bank',
+    site: 'required',
+    search: 'Record, franchisee, bank, account or CIF',
+    filters: [
+      { key: 'stage', label: 'Stage', options: STAGES, server: true },
+      { key: 'kycStatus', label: 'KYC', options: KYC, server: true },
+      { key: 'accountType', label: 'Account type', options: OPENING_TYPES, server: true },
+      { key: 'accountStatus', label: 'Account status', options: ACC_STATUS, server: true },
+      { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
+      { key: 'bankName', label: 'Bank', options: 'banks' },
+    ],
+    defaultSort: '-data.applicationDate',
+    columns: [
+      recordCell,
+      siteCell,
+      two('fr', 'Franchisee', 'franchiseeName', 'mobileNo', ['Franchisee', 'Mobile'], undefined, true),
+      two('bank', 'Bank', 'bankName', 'accountType', ['Bank', 'Account type'], undefined, true),
+      badge('kycStatus', 'KYC', tone({ Verified: 'success', 'Pending KYC': 'warning', Rejected: 'danger' })),
+      badge('stage', 'Stage', tone({ 'Account Created': 'success', 'Bank Processing': 'info', 'Documents Pending': 'warning', Rejected: 'danger' })),
+      plain('accountNumber', 'Account no.'),
+      badge('accountStatus', 'Account', tone({ Active: 'success', 'In Process': 'info', 'On Hold': 'warning' })),
+      date('applicationDate', 'Applied'),
+      statusCol,
+    ],
+    csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['IFSC', txt('ifscCode')], ['CIF', txt('cifNumber')], ['Authorised signatory', txt('authorizedSignatory')]],
+    serverFields: ['franchiseeName'],
+    summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.bankName} ${r.data.accountType}`,
+    defaults: () => ({ accountType: 'Nodal', kycStatus: 'Pending KYC', stage: 'Documents Pending', accountStatus: 'In Process', documentFileIds: [] }),
+    autofill: ({ frName }) => ({ franchiseeName: frName }),
+    sections: [
+      {
+        title: 'Application',
+        description: 'Approve only when the account is created and KYC is verified; approval makes the account Active.',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
+          { key: 'mobileNo', label: 'Mobile', required: true, half: true },
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'accountType', label: 'Account type', type: 'select', options: OPENING_TYPES, required: true, half: true },
+          { key: 'applicationDate', label: 'Application date', type: 'date', required: true, half: true },
+          { key: 'authorizedSignatory', label: 'Authorised signatory', required: true, half: true },
+        ],
+      },
+      {
+        title: 'Progress',
+        fields: [
+          { key: 'kycStatus', label: 'KYC status', type: 'select', options: KYC, required: true, half: true },
+          { key: 'stage', label: 'Stage', type: 'select', options: STAGES, required: true, half: true },
+          { key: 'accountNumber', label: 'Account number', half: true, hint: 'Required once created', requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
+          { key: 'cifNumber', label: 'CIF number', half: true },
+          { key: 'accountStatus', label: 'Account status', type: 'select', options: ACC_STATUS, half: true },
+          { key: 'documentFileIds', label: 'Documents', type: 'files' },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'settlement-banks',
+    title: 'Settlement banks',
+    singular: 'Settlement bank',
+    icon: 'landmark',
+    list: '/finance/settlement-bank/banks',
+    recordBase: '/finance/settlement-bank/banks',
+    group: 'bank',
+    site: 'none',
+    search: 'Bank, account, name or IFSC',
+    filters: [
+      { key: 'accountType', label: 'Account type', options: BANK_ACCOUNT_TYPES, server: true },
+      { key: 'bankStatus', label: 'Bank status', options: BANK_STATUSES, server: true },
+      { key: 'settlementCycle', label: 'Cycle', options: CYCLES, server: true },
+    ],
+    columns: [
+      recordCell,
+      two('bank', 'Bank', 'bankName', 'branchLocation', ['Bank', 'Branch']),
+      two('acc', 'Account', 'accountNo', 'ifscCode', ['Account no.', 'IFSC']),
+      plain('accountName', 'Account name'),
+      plain('accountType', 'Type'),
+      plain('settlementCycle', 'Cycle'),
+      money('dailyLimit', 'Daily limit'),
+      badge('bankStatus', 'Bank status', tone({ Active: 'success', 'Primary Nodal': 'info', Standby: 'neutral', 'Under Audit': 'warning' })),
+      date('registeredDate', 'Registered'),
+      statusCol,
+    ],
+    summary: (r) => `${r.data.bankName} · ${r.data.accountNo}`,
+    defaults: () => ({ accountType: 'Nodal', settlementCycle: CYCLES[1], bankStatus: 'Standby' }),
+    sections: [
+      {
+        title: 'Bank account',
+        fields: [
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'accountName', label: 'Account name', required: true, half: true },
+          { key: 'accountNo', label: 'Account number', required: true, half: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', required: true, half: true },
+          { key: 'branchLocation', label: 'Branch', required: true, half: true },
+          { key: 'accountType', label: 'Account type', type: 'select', options: BANK_ACCOUNT_TYPES, required: true, half: true },
+          { key: 'dailyLimit', label: 'Daily limit', type: 'money', required: true, half: true },
+          { key: 'settlementCycle', label: 'Settlement cycle', type: 'select', options: CYCLES, required: true, half: true },
+          { key: 'bankStatus', label: 'Bank status', type: 'select', options: BANK_STATUSES, half: true },
+          { key: 'registeredDate', label: 'Registered on', type: 'date', required: true, half: true },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'tds-compliance',
+    title: 'TDS compliance',
+    singular: 'TDS compliance record',
+    icon: 'fileText',
+    list: '/finance/tds-compliance',
+    recordBase: '/finance/tds-compliance',
+    site: 'required',
+    search: 'Record, ATM, franchise, PAN or BSR code',
+    filters: [
+      { key: 'financialYear', label: 'Financial year', options: fy, server: true, initial: currentFy, allLabel: 'All years' },
+      { key: 'sectionCode', label: 'Section', options: SECTIONS, server: true },
+      { key: 'complianceStatus', label: 'Compliance', options: COMPLIANCE, server: true },
+      { key: 'form15GStatus', label: 'Form 15G/15H', options: FORM15G, server: true },
+    ],
+    defaultSort: '-data.annualWithdrawal',
+    columns: [
+      recordCell,
+      siteCell,
+      two('fr', 'Franchise', 'franchiseName', 'panNo', ['Franchise', 'PAN'], undefined, true),
+      two('sec', 'Section', 'sectionCode', 'financialYear', ['Section', 'Financial year'], (v) => (v ? `FY ${v}` : ''), true),
+      money('annualWithdrawal', 'Annual withdrawal'),
+      { key: 'rate', header: 'Rate', align: 'right', cell: (r) => `${r.data.tdsRate ?? 0}%`, csv: txt('tdsRate'), sortKey: 'data.tdsRate' },
+      money('tdsDeducted', 'TDS deducted'),
+      plain('challanBsrCode', 'BSR code'),
+      plain('form15GStatus', 'Form 15G/15H'),
+      badge('complianceStatus', 'Compliance', tone({ Compliant: 'success', 'Certificate Pending': 'warning', 'Threshold Warning': 'warning', 'Audit Required': 'danger' })),
+      statusCol,
+    ],
+    csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['Last audit', txt('lastAuditDate')]],
+    serverFields: ['franchiseName', 'tdsDeducted'],
+    summary: (r) => `${r.data.franchiseName ?? ''} · ${r.data.sectionCode} · FY ${r.data.financialYear}`,
+    defaults: () => ({ sectionCode: '194N', financialYear: fy[1], tdsRate: 2, form15GStatus: 'Not Submitted', complianceStatus: 'Certificate Pending' }),
+    autofill: ({ frName, gst }) => ({ franchiseName: frName, panNo: gst?.panNumber }),
+    sections: [
+      {
+        title: 'Franchise and section',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: 'franchiseName', label: 'Franchise', computed: true, half: true },
+          { key: 'panNo', label: 'PAN', type: 'upper', required: true, half: true },
+          { key: 'sectionCode', label: 'Section', type: 'select', options: SECTIONS, required: true, half: true },
+          { key: 'financialYear', label: 'Financial year', type: 'select', options: fy, required: true, half: true },
+        ],
+      },
+      {
+        title: 'TDS',
+        description: 'TDS deducted = annual withdrawal × rate, shown live and calculated again by the server.',
+        fields: [
+          { key: 'annualWithdrawal', label: 'Annual withdrawal', type: 'money', required: true, half: true },
+          { key: 'tdsRate', label: 'TDS rate', type: 'select', options: [1, 2, 5, 10], optionLabel: (o) => `${o}%`, required: true, half: true },
+          { key: 'tdsDeducted', label: 'TDS deducted', type: 'money', computed: true, half: true },
+          { key: 'challanBsrCode', label: 'Challan BSR code', half: true, hint: '7 digits; needed for Compliant', requiredIf: (x) => x.complianceStatus === 'Compliant', noBlank: true },
+          { key: 'form15GStatus', label: 'Form 15G/15H', type: 'select', options: FORM15G, required: true, half: true },
+          { key: 'complianceStatus', label: 'Compliance status', type: 'select', options: COMPLIANCE, half: true },
+          { key: 'lastAuditDate', label: 'Last audit', type: 'date', half: true },
+          { key: 'certificateFileId', label: 'TDS certificate', type: 'file', half: true },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'salaries',
+    title: 'Staff salary',
+    singular: 'Salary record',
+    icon: 'users',
+    list: '/finance/hr-payments/salary',
+    recordBase: '/finance/hr-payments/salary',
+    group: 'hr',
+    site: 'none',
+    search: 'Record, employee ID, name or department',
+    filters: [
+      { key: 'fYear', label: 'Financial year', options: 'fy' },
+      { key: 'month', label: 'Month', options: MONTHS, server: true },
+      { key: 'paymentStatus', label: 'Payment', options: SAL_PAY, server: true },
+      { key: 'department', label: 'Department', options: 'departments', server: true },
+      { key: 'bankName', label: 'Bank', options: 'banks' },
+    ],
+    payment: { statuses: SAL_PAY, paid: 'Paid', unpaid: 'Pending', needsDate: true, needsUtr: true },
+    fyKey: 'fYear',
+    unique: { fields: ['empId', 'fYear', 'month'], message: 'A salary record for this employee and month already exists' },
+    columns: [
+      recordCell,
+      two('emp', 'Employee', 'empName', 'empId', ['Employee', 'Employee ID']),
+      two('dept', 'Department', 'department', 'designation', ['Department', 'Designation']),
+      {
+        key: 'period',
+        header: 'Month',
+        cell: (r) => <span className="whitespace-nowrap">{r.data.month} {r.data.fYear}</span>,
+        csv: (r) => `${r.data.month} ${r.data.fYear}`,
+        csvCols: [
+          ['Month', (r) => String(r.data.month ?? '')],
+          ['Financial year', (r) => String(r.data.fYear ?? '')],
+        ],
+      },
+      money('grossSalary', 'Gross'),
+      money('totalDeductions', 'Deductions'),
+      money('netSalary', 'Net'),
+      badge('paymentStatus', 'Payment', payTone),
+      date('paymentDate', 'Paid on'),
+      statusCol,
+    ],
+    csvExtra: [['Working days', txt('workingDays')], ['Paid days', txt('paidDays')], ['Bank', txt('bankName')], ['Account', txt('accountNumber')], ['IFSC', txt('ifscCode')], ['UTR', txt('utrNumber')], ...CONTACT_CSV],
+    validate: contactErrors,
+    serverFields: ['empName', 'designation', 'department', 'grossSalary', 'totalDeductions', 'netSalary'],
+    summary: (r) => `${r.data.empName ?? r.data.empId} · ${r.data.month} ${r.data.fYear} · net ${inr(r.data.netSalary)}`,
+    defaults: () => ({ fYear: fy[1], workingDays: 30, paidDays: 30, paymentStatus: 'Pending' }),
+    sections: [
+      {
+        title: 'Employee and attendance',
+        description: 'Name, designation and department come from the employee record.',
+        fields: [
+          { key: 'empId', label: 'Employee', type: 'employee', required: true },
+          { key: 'empName', label: 'Employee name', computed: true, half: true },
+          { key: 'designation', label: 'Designation', computed: true, half: true },
+          { key: 'department', label: 'Department', computed: true, half: true },
+          { key: 'fYear', label: 'Financial year', type: 'select', options: fy, required: true, half: true },
+          { key: 'month', label: 'Month', type: 'select', options: MONTHS, required: true, half: true },
+          { key: 'workingDays', label: 'Working days', type: 'number', required: true, half: true },
+          { key: 'paidDays', label: 'Paid days', type: 'number', required: true, half: true, hint: 'Not more than working days' },
+        ],
+      },
+      {
+        title: 'Earnings',
+        fields: [
+          { key: 'basicSalary', label: 'Basic', type: 'money', required: true, half: true },
+          { key: 'hra', label: 'HRA', type: 'money', half: true },
+          { key: 'specialAllowance', label: 'Special allowance', type: 'money', half: true },
+          { key: 'conveyance', label: 'Conveyance', type: 'money', half: true },
+          { key: 'grossSalary', label: 'Gross', type: 'money', computed: true, half: true },
+        ],
+      },
+      {
+        title: 'Deductions',
+        description: 'Gross, total deductions and net are shown live and calculated again by the server.',
+        fields: [
+          { key: 'pfDeduction', label: 'PF', type: 'money', half: true },
+          { key: 'esiDeduction', label: 'ESI', type: 'money', half: true },
+          { key: 'profTax', label: 'Professional tax', type: 'money', half: true },
+          { key: 'tdsDeduction', label: 'TDS', type: 'money', half: true },
+          { key: 'otherDeductions', label: 'Other', type: 'money', half: true },
+          { key: 'totalDeductions', label: 'Total deductions', type: 'money', computed: true, half: true },
+          { key: 'netSalary', label: 'Net salary', type: 'money', computed: true, half: true },
+        ],
+      },
+      {
+        title: 'Disbursement',
+        fields: [
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', half: true },
+          { key: 'accountNumber', label: 'Account number', half: true, noBlank: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, noBlank: true },
+          { key: 'paymentStatus', label: 'Payment status', type: 'select', options: SAL_PAY, half: true },
+          { key: 'paymentDate', label: 'Payment date', type: 'date', half: true, hint: 'Needed when paid', requiredIf: (x) => x.paymentStatus === 'Paid' },
+          { key: 'utrNumber', label: 'UTR', type: 'upper', half: true, hint: 'Needed when paid', requiredIf: (x) => x.paymentStatus === 'Paid', noBlank: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+        ],
+      },
+      {
+        title: 'Contact',
+        description: 'Who to contact about this payment.',
+        fields: CONTACT_FIELDS,
+      },
+    ],
+  },
+  {
+    key: 'staff-expenses',
+    title: 'Staff expenses',
+    singular: 'Expense claim',
+    icon: 'receipt',
+    list: '/finance/hr-payments/expenses',
+    recordBase: '/finance/hr-payments/expenses',
+    group: 'hr',
+    site: 'none',
+    search: 'Claim, employee ID, name or bill no.',
+    filters: [
+      { key: 'category', label: 'Category', options: EXPENSE_CATEGORIES, server: true },
+      { key: 'paymentStatus', label: 'Payment', options: EXP_PAY, server: true },
+      { key: 'department', label: 'Department', options: 'departments', server: true },
+      { key: 'bankName', label: 'Bank', options: 'banks' },
+    ],
+    payment: { statuses: EXP_PAY, paid: 'Paid', unpaid: 'Pending', needsDate: false, needsUtr: true },
+    columns: [
+      recordCell,
+      two('emp', 'Employee', 'empName', 'empId', ['Employee', 'Employee ID']),
+      plain('category', 'Category'),
+      date('expenseDate', 'Expense date'),
+      plain('billNumber', 'Bill no.'),
+      money('billAmount', 'Bill'),
+      money('approvedAmount', 'Approved'),
+      money('reimbursementAmount', 'Reimbursement'),
+      badge('paymentStatus', 'Payment', payTone),
+      statusCol,
+    ],
+    csvExtra: [['Department', txt('department')], ['Claim date', txt('claimDate')], ['Payment date', txt('paymentDate')], ['UTR', txt('utrNumber')], ...CONTACT_CSV],
+    validate: contactErrors,
+    serverFields: ['empName', 'department', 'reimbursementAmount'],
+    summary: (r) => `${r.data.empName ?? r.data.empId} · ${r.data.category} · ${inr(r.data.billAmount)}`,
+    defaults: () => ({ category: 'Travel & Conveyance', paymentStatus: 'Pending' }),
+    sections: [
+      {
+        title: 'Claim',
+        description: 'Name, designation and department come from the employee record.',
+        fields: [
+          { key: 'empId', label: 'Employee', type: 'employee', required: true },
+          { key: 'empName', label: 'Employee name', computed: true, half: true },
+          { key: 'designation', label: 'Designation', computed: true, half: true },
+          { key: 'department', label: 'Department', computed: true, half: true },
+          { key: 'category', label: 'Category', type: 'select', options: EXPENSE_CATEGORIES, required: true, half: true },
+          { key: 'billNumber', label: 'Bill / receipt no.', required: true, half: true },
+          { key: 'expenseDate', label: 'Expense date', type: 'date', required: true, half: true },
+          { key: 'claimDate', label: 'Claim date', type: 'date', required: true, half: true },
+          { key: 'billAmount', label: 'Bill amount', type: 'money', required: true, half: true },
+          { key: 'taxAmount', label: 'GST / tax in the bill', type: 'money', half: true },
+          { key: 'billFileId', label: 'Bill', type: 'file', half: true, hint: 'Needed before approval' },
+          { key: 'description', label: 'Description', type: 'textarea' },
+        ],
+      },
+      {
+        title: 'Verification',
+        description: 'Reimbursement = approved − deduction, shown live and calculated again by the server.',
+        fields: [
+          { key: 'approvedAmount', label: 'Approved amount', type: 'money', half: true, hint: 'Defaults to the bill amount; not more than the bill', noBlank: true },
+          { key: 'deductionAmount', label: 'Deduction / disallowed', type: 'money', half: true },
+          { key: 'reimbursementAmount', label: 'Reimbursement', type: 'money', computed: true, half: true },
+        ],
+      },
+      {
+        title: 'Payment',
+        fields: [
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', half: true },
+          { key: 'accountNumber', label: 'Account number', half: true, noBlank: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, noBlank: true },
+          { key: 'paymentStatus', label: 'Payment status', type: 'select', options: EXP_PAY, half: true },
+          { key: 'paymentDate', label: 'Payment date', type: 'date', half: true },
+          { key: 'utrNumber', label: 'UTR', type: 'upper', half: true, hint: 'Needed when paid', requiredIf: (x) => x.paymentStatus === 'Paid', noBlank: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+        ],
+      },
+      {
+        title: 'Contact',
+        description: 'Who to contact about this payment.',
+        fields: CONTACT_FIELDS,
+      },
+    ],
+  },
+]
+
+export const reg = (key: string) => REGISTERS.find((r) => r.key === key)!
+
+export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }[]> = {
+  gst: [
+    { label: 'Invoices', to: '/finance/gst/invoices', key: 'gst-invoices' },
+    { label: 'GST mapping', to: '/finance/gst/mapping', key: 'gst-mappings' },
+  ],
+  bank: [
+    { label: 'Account mapping', to: '/finance/settlement-bank/account-mapping', key: 'settlement-mappings' },
+    { label: 'A/C change requests', to: '/finance/settlement-bank/ac-change-request', key: 'ac-change-requests' },
+    { label: 'Account opening', to: '/finance/settlement-bank/account-opening', key: 'account-openings' },
+    { label: 'Settlement banks', to: '/finance/settlement-bank/banks', key: 'settlement-banks' },
+  ],
+  hr: [
+    { label: 'Salary', to: '/finance/hr-payments/salary', key: 'salaries' },
+    { label: 'Expenses', to: '/finance/hr-payments/expenses', key: 'staff-expenses' },
+  ],
+}
+export const GROUP_TITLE: Record<GroupKey, string> = { gst: 'GST', bank: 'Bank & settlement', hr: 'HR payments' }

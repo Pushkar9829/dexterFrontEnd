@@ -1,0 +1,403 @@
+// BM / FFM site cash forecast (`/operations/bm-cash-forecast`, FFM view at `?kind=ffm`). Same store, rules and server
+// calls (/forecast/cash) as the current page: daily entry (add / edit a Draft or Rejected row), duplicate and eligibility
+// checks, reason when the revised indent differs, bulk Submit / Approve / Reject with maker-checker, CSV export.
+// Filters are applied with Search (as before) and kept in the URL with the search box, page and rows per page.
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiEnabled, apiForecastStatus, apiSaveForecast } from '@/data/payoutApi'
+import { downloadCsv } from '@/lib/export'
+import { useSites } from '@/data/network'
+import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type ForecastRow, nowIso } from '@/data/payout'
+import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal } from '@/pages/payout/business/bmStore'
+import { Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { onSelect } from '../shared'
+import { ForecastSwitch, OpsFrame, RupeeInput, StatusTag, TotalsBar, dmy, rs, selectColumn, tableNum, useCanReadPayout } from './common'
+
+type Kind = 'BM' | 'FFM'
+type Filters = { date: string; bank: string; state: string; city: string; atm: string; status: string }
+type Entry = { id: string | null; atmId: string; cra: string; morning: string; dispensed: string; today: string; required: string; reason: string }
+const EMPTY_ENTRY: Entry = { id: null, atmId: '', cra: 'CMS', morning: '', dispensed: '', today: '0', required: '', reason: '' }
+const CRA = ['CMS', 'SIS', 'Writer', 'Brinks', 'Other']
+const STATUSES: ForecastRow['status'][] = ['Draft', 'Submitted', 'Approved', 'Rejected']
+const KEYS = ['kind', 'date', 'bank', 'state', 'city', 'atm', 'status', 'q'] as const
+
+export default function BmCashForecast() {
+  const b = useBusiness()
+  const sites = useSites()
+  const local = useBmLocal()
+  const toast = useToast()
+  const { values, page, update } = useUrlFilters(KEYS)
+  const [limit, setLimit] = usePageSize(10)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const kind: Kind = values.kind === 'ffm' ? 'FFM' : 'BM'
+  const latest = useMemo(() => b.forecasts.map((f) => f.date).sort().reverse()[0] ?? today(), [b.forecasts])
+  const applied: Filters = { date: values.date || latest, bank: values.bank || 'all', state: values.state || 'all', city: values.city || 'all', atm: values.atm, status: values.status || 'all' }
+  const appliedKey = JSON.stringify(applied)
+  const [pending, setPending] = useState<Filters>(applied)
+  const [seenKey, setSeenKey] = useState(appliedKey)
+  if (seenKey !== appliedKey) {
+    // URL changed (back / forward, Reset, latest date loaded): the filter bar shows what is applied
+    setSeenKey(appliedKey)
+    setPending(applied)
+  }
+  const [dateErr, setDateErr] = useState('')
+  const [entry, setEntry] = useState<Entry>(EMPTY_ENTRY)
+  const [entryErr, setEntryErr] = useState<Record<string, string>>({})
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState('')
+
+  // The BM site register (/payout/bm/sites) is payout data. Roles that cannot read it use the Site Master type,
+  // which is the rule the server applies when a forecast is saved (forecast/service.ts eligibleSite).
+  const bmRegister = useCanReadPayout()
+  const siteMap = useMemo(() => new Map(sites.sites.map((s) => [s.atmId, s])), [sites.sites])
+  const eligibleAtms = useMemo(
+    () => (kind === 'BM' && bmRegister ? b.bmSites.filter((s) => s.approval === 'Approved' && s.status === 'Active').map((s) => s.atmId) : sites.sites.filter((s) => s.siteType === kind).map((s) => s.atmId)),
+    [kind, bmRegister, b.bmSites, sites.sites],
+  )
+  const kindRows = useMemo(() => b.forecasts.filter((f) => f.kind === kind), [b.forecasts, kind])
+  const opts = useMemo(
+    () => ({
+      banks: [...new Set(kindRows.map((r) => r.bank))].sort(),
+      states: [...new Set(kindRows.map((r) => r.state))].sort(),
+      cities: [...new Set(kindRows.filter((r) => pending.state === 'all' || r.state === pending.state).map((r) => r.city))].sort(),
+    }),
+    [kindRows, pending.state],
+  )
+
+  const rows = useMemo(() => {
+    const s = values.q.trim().toLowerCase()
+    const a = applied
+    return kindRows.filter(
+      (r) =>
+        r.date === a.date &&
+        (a.bank === 'all' || r.bank === a.bank) &&
+        (a.state === 'all' || r.state === a.state) &&
+        (a.city === 'all' || r.city === a.city) &&
+        (a.status === 'all' || r.status === a.status) &&
+        (!a.atm.trim() || r.atmId.toLowerCase().includes(a.atm.trim().toLowerCase())) &&
+        (!s || `${r.atmId} ${r.city} ${r.bank} ${r.state} ${r.nodalBranch}`.toLowerCase().includes(s)),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kindRows, appliedKey, values.q])
+
+  const kpi = useMemo(() => {
+    const siteCount =
+      kind === 'BM' && bmRegister
+        ? b.bmSites.filter((s) => s.status === 'Active' && s.approval === 'Approved' && (applied.state === 'all' || s.state === applied.state) && (applied.city === 'all' || s.city === applied.city)).length
+        : sites.sites.filter((s) => s.siteType === kind && (applied.state === 'all' || s.state === applied.state) && (applied.city === 'all' || s.district === applied.city)).length
+    return { siteCount, morning: sumP(rows.map((r) => r.morningBalance)), dispensed: sumP(rows.map((r) => r.dispensed)), today: sumP(rows.map((r) => r.todaysIndent)), required: sumP(rows.map((r) => r.requiredIndent)) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, kind, bmRegister, b.bmSites, sites.sites, applied.state, applied.city])
+
+  const runSearch = () => {
+    if (!pending.date) {
+      setDateErr('Forecast date is required')
+      return
+    }
+    setDateErr('')
+    const p = pending
+    update({ date: p.date === latest ? '' : p.date, bank: p.bank === 'all' ? '' : p.bank, state: p.state === 'all' ? '' : p.state, city: p.city === 'all' ? '' : p.city, atm: p.atm.trim(), status: p.status === 'all' ? '' : p.status })
+    setSel(new Set())
+  }
+  const reset = () => {
+    search.reset()
+    update({ date: '', bank: '', state: '', city: '', atm: '', status: '', q: '' })
+    setDateErr('')
+    setSel(new Set())
+  }
+  const switchKind = (k: Kind) => {
+    update({ kind: k === 'FFM' ? 'ffm' : '' })
+    setEntry(EMPTY_ENTRY)
+    setEntryErr({})
+    setSel(new Set())
+  }
+
+  const saveEntry = async () => {
+    const e: Record<string, string> = {}
+    const v = { morning: parseRupees(entry.morning), dispensed: parseRupees(entry.dispensed), today: parseRupees(entry.today || '0'), required: parseRupees(entry.required) }
+    if (!applied.date) e.atmId = 'Pick a forecast date first'
+    if (!entry.atmId) e.atmId = `Select a ${kind} ATM`
+    else if (!eligibleAtms.includes(entry.atmId)) e.atmId = `${entry.atmId} is not an active ${kind} site`
+    if (!Number.isFinite(v.morning) || v.morning < 0) e.morning = 'Invalid amount'
+    if (!Number.isFinite(v.dispensed) || v.dispensed < 0) e.dispensed = 'Invalid amount'
+    if (!Number.isFinite(v.today) || v.today < 0) e.today = 'Invalid amount'
+    if (!Number.isFinite(v.required) || v.required <= 0) e.required = 'Required revised indent must be > 0'
+    if (Number.isFinite(v.required) && Number.isFinite(v.today) && v.required !== v.today && !entry.reason.trim()) e.reason = 'Reason is required when the revised indent differs'
+    if (!entry.id && entry.atmId && b.forecasts.some((f) => f.kind === kind && f.date === applied.date && f.atmId === entry.atmId)) e.atmId = `${entry.atmId} already has a forecast for ${dmy(applied.date)}: edit it in the list`
+    setEntryErr(e)
+    if (Object.keys(e).length) return
+    const site = siteMap.get(entry.atmId)
+    const bm = b.bmSites.find((s) => s.atmId === entry.atmId)
+    const base = {
+      date: applied.date, kind, atmId: entry.atmId, state: bm?.state ?? site?.state ?? '—', city: bm?.city ?? site?.district ?? '—', bank: site?.account?.bank ?? 'Axis Bank',
+      nodalBranch: bm?.city ?? site?.district ?? '—', craFeasibility: entry.cra, morningBalance: v.morning, dispensed: v.dispensed, todaysIndent: v.today, requiredIndent: v.required, reason: entry.reason.trim(),
+    }
+    setBusy('save')
+    let ok = true
+    if (entry.id) {
+      const id = entry.id
+      if (apiEnabled) ok = await apiSaveForecast(id, base)
+      else {
+        businessStore.set((s) => ({ ...s, forecasts: s.forecasts.map((f) => (f.id === id ? { ...f, ...base, status: 'Draft' } : f)) }))
+        touchMeta('forecastMeta', id, 'Edited', `Required indent ${rs(v.required)}`)
+      }
+      if (ok) toast.success(`Forecast for ${entry.atmId} updated`)
+    } else {
+      if (apiEnabled) ok = await apiSaveForecast(null, base)
+      else {
+        const id = pid('FC')
+        businessStore.set((s) => ({ ...s, forecasts: [{ id, ...base, status: 'Draft' }, ...s.forecasts] }))
+        touchMeta('forecastMeta', id, 'Created')
+      }
+      if (ok) toast.success(`Forecast for ${entry.atmId} added as Draft`)
+    }
+    setBusy('')
+    if (ok) setEntry(EMPTY_ENTRY)
+  }
+
+  const edit = (r: ForecastRow) => {
+    if (r.status === 'Submitted' || r.status === 'Approved') {
+      toast.error(`${r.status} forecasts cannot be edited`)
+      return
+    }
+    setEntry({ id: r.id, atmId: r.atmId, cra: r.craFeasibility, morning: rupeesInput(r.morningBalance), dispensed: rupeesInput(r.dispensed), today: rupeesInput(r.todaysIndent), required: rupeesInput(r.requiredIndent), reason: r.reason })
+    setEntryErr({})
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const bulk = async (to: 'Submitted' | 'Approved' | 'Rejected') => {
+    const chosen = rows.filter((r) => sel.has(r.id))
+    if (!chosen.length) {
+      toast.error('Select at least one forecast')
+      return
+    }
+    const from: ForecastRow['status'][] = to === 'Submitted' ? ['Draft', 'Rejected'] : ['Submitted']
+    let eligible = chosen.filter((r) => from.includes(r.status))
+    if (to !== 'Submitted') {
+      const blocked = eligible.filter((r) => checkerBlock(metaOf(local, 'forecastMeta', r.id).maker))
+      if (blocked.length) toast.error(`${blocked.length} skipped: ${checkerBlock(metaOf(local, 'forecastMeta', blocked[0].id).maker)}`)
+      eligible = eligible.filter((r) => !checkerBlock(metaOf(local, 'forecastMeta', r.id).maker))
+    }
+    const skipped = chosen.length - eligible.length
+    if (!eligible.length) {
+      toast.error(`No selected forecast can be ${to.toLowerCase()} (needs status ${from.join(' / ')})`)
+      return
+    }
+    const ids = new Set(eligible.map((r) => r.id))
+    setBusy(to)
+    let ok = true
+    if (apiEnabled) ok = await apiForecastStatus([...ids], to)
+    else {
+      businessStore.set((s) => ({ ...s, forecasts: s.forecasts.map((f) => (ids.has(f.id) ? { ...f, status: to } : f)) }))
+      eligible.forEach((r) => touchMeta('forecastMeta', r.id, to, undefined, to === 'Submitted' ? {} : { checker: actor(), checkedAt: nowIso() }))
+      logPayout({ by: actor(), area: `${kind} Cash Forecast`, ref: applied.date, action: `${ids.size} forecast(s) ${to.toLowerCase()}` })
+    }
+    setBusy('')
+    if (!ok) return // the error toast is shown by the data layer; the selection stays for a retry
+    setSel(new Set())
+    toast.success(`${ids.size} forecast(s) ${to.toLowerCase()}${skipped ? ` · ${skipped} skipped` : ''}`)
+  }
+
+  const exportCsv = () => {
+    downloadCsv(
+      `${kind.toLowerCase()}_cash_forecast_${applied.date}`,
+      ['ATM ID', 'State', 'City', 'Bank', 'Nodal Branch', 'CRA Feasibility', 'Morning Balance (₹)', 'Cash Dispensed (₹)', "Today's Indent (₹)", 'Required Revised Indent (₹)', 'Reason', 'Status'],
+      rows.map((r) => [r.atmId, r.state, r.city, r.bank, r.nodalBranch, r.craFeasibility, String(fromPaise(r.morningBalance)), String(fromPaise(r.dispensed)), String(fromPaise(r.todaysIndent)), String(fromPaise(r.requiredIndent)), r.reason, r.status]),
+    )
+  }
+
+  const entrySite = siteMap.get(entry.atmId)
+  const entryBm = b.bmSites.find((s) => s.atmId === entry.atmId)
+  const setE = (k: keyof Entry) => (v: string) => setEntry((x) => ({ ...x, [k]: v }))
+  const visible = rows.slice((page - 1) * limit, page * limit)
+
+  return (
+    <OpsFrame
+      title={`${kind} site cash forecast`}
+      crumb={`${kind} site cash forecast`}
+      actions={
+        <>
+          {/* the ALF register holds the additional loading fund requests raised from these forecasts */}
+          <Link to="/operations/alf" className="text-[13px] font-medium text-brand-700 hover:underline">
+            ALF register
+          </Link>
+          <ForecastSwitch value={kind} onChange={switchKind} />
+        </>
+      }
+    >
+      <Card className="flex flex-wrap items-end gap-3 p-3">
+        <Field label="Forecast date" required error={dateErr}>
+          <Input type="date" className="w-40!" value={pending.date} invalid={!!dateErr} onChange={onSelect((date) => setPending((p) => ({ ...p, date })))} />
+        </Field>
+        <Field label="Bank">
+          <Select className="w-40!" value={pending.bank} onChange={onSelect((bank) => setPending((p) => ({ ...p, bank })))}>
+            <option value="all">All banks</option>
+            {opts.banks.map((o) => <option key={o}>{o}</option>)}
+          </Select>
+        </Field>
+        <Field label="State">
+          <Select className="w-40!" value={pending.state} onChange={onSelect((state) => setPending((p) => ({ ...p, state, city: 'all' })))}>
+            <option value="all">All states</option>
+            {opts.states.map((o) => <option key={o}>{o}</option>)}
+          </Select>
+        </Field>
+        <Field label="City">
+          <Select className="w-40!" value={pending.city} onChange={onSelect((city) => setPending((p) => ({ ...p, city })))}>
+            <option value="all">All cities</option>
+            {opts.cities.map((o) => <option key={o}>{o}</option>)}
+          </Select>
+        </Field>
+        <Field label="ATM ID">
+          <Input className="w-40!" value={pending.atm} placeholder="Search ATM ID" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
+        </Field>
+        <Field label="Forecast status">
+          <Select className="w-36!" value={pending.status} onChange={onSelect((status) => setPending((p) => ({ ...p, status })))}>
+            <option value="all">All status</option>
+            {STATUSES.map((o) => <option key={o}>{o}</option>)}
+          </Select>
+        </Field>
+        <div className="ml-auto flex gap-2">
+          <Button icon="search" onClick={runSearch}>
+            Search
+          </Button>
+          <Button variant="secondary" icon="refresh" onClick={reset}>
+            Reset
+          </Button>
+        </div>
+      </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={`Total ${kind} sites`} value={kpi.siteCount} icon="building" />
+        <StatCard label="Total morning balance" value={rs(kpi.morning)} icon="wallet" />
+        <StatCard label="Total cash dispensed" value={rs(kpi.dispensed)} icon="banknote" />
+        <StatCard label="Total fund required" value={rs(kpi.required)} icon="trendingUp" tone="success" />
+      </div>
+
+      <Card>
+        <CardHeader
+          title={`Daily ${kind} site cash forecast`}
+          description={`${entry.id ? 'Editing' : 'New entry'} for ${dmy(applied.date)}`}
+          action={
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+              Export Excel
+            </Button>
+          }
+        />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="ATM ID" required error={entryErr.atmId}>
+            <Input list="fc-atms" value={entry.atmId} disabled={!!entry.id} invalid={!!entryErr.atmId} placeholder={`${kind} ATM`} onChange={onSelect((v) => setE('atmId')(v.trim()))} />
+          </Field>
+          <datalist id="fc-atms">
+            {eligibleAtms.slice(0, 200).map((a) => <option key={a} value={a} />)}
+          </datalist>
+          <Field label="CRA feasibility">
+            <Select value={entry.cra} onChange={onSelect(setE('cra'))}>
+              {CRA.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-2 text-[12px] sm:col-span-2">
+            <span><span className="text-muted">State</span> <span className="block text-ink">{entryBm?.state ?? entrySite?.state ?? '—'}</span></span>
+            <span><span className="text-muted">City</span> <span className="block text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
+            <span><span className="text-muted">Bank</span> <span className="block text-ink">{entrySite?.account?.bank ?? (entry.atmId ? 'Axis Bank' : '—')}</span></span>
+            <span><span className="text-muted">Nodal branch</span> <span className="block text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
+          </div>
+          <Field label="Morning balance" error={entryErr.morning}>
+            <RupeeInput aria-label="Morning balance" value={entry.morning} invalid={!!entryErr.morning} onChange={setE('morning')} />
+          </Field>
+          <Field label="Cash dispensed" error={entryErr.dispensed}>
+            <RupeeInput aria-label="Cash dispensed" value={entry.dispensed} invalid={!!entryErr.dispensed} onChange={setE('dispensed')} />
+          </Field>
+          <Field label="Today's indent" error={entryErr.today}>
+            <RupeeInput aria-label="Today's indent" value={entry.today} invalid={!!entryErr.today} onChange={setE('today')} />
+          </Field>
+          <Field label="Required revised indent" required error={entryErr.required}>
+            <RupeeInput aria-label="Required revised indent" value={entry.required} invalid={!!entryErr.required} onChange={setE('required')} />
+          </Field>
+          <Field label="Reason for revised indent" hint="Required when the revised indent differs from today's indent." error={entryErr.reason} className="sm:col-span-2 lg:col-span-3">
+            <Textarea rows={2} value={entry.reason} invalid={!!entryErr.reason} onChange={onSelect(setE('reason'))} />
+          </Field>
+          <div className="flex items-end gap-2">
+            <Button loading={busy === 'save'} icon={entry.id ? 'check' : 'plus'} onClick={() => void saveEntry()}>
+              {entry.id ? 'Update' : 'Add'}
+            </Button>
+            {entry.id || entry.atmId ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEntry(EMPTY_ENTRY)
+                  setEntryErr({})
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+
+      <Card className="flex flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <span className="text-[13px] font-semibold text-ink">Daily forecast list</span>
+          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search forecasts" />
+          <span className="ml-auto text-[12px] text-muted">{sel.size} selected</span>
+          <Button size="sm" variant="secondary" icon="send" loading={busy === 'Submitted'} onClick={() => void bulk('Submitted')}>
+            Submit
+          </Button>
+          <Button size="sm" variant="secondary" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
+            Approve
+          </Button>
+          <Button size="sm" variant="danger" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
+            Reject
+          </Button>
+          <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
+            Download
+          </Button>
+        </div>
+        <DataTable
+          rows={visible}
+          rowKey={(r: ForecastRow) => r.id}
+          minWidth={1500}
+          empty={<EmptyState icon="search" title={`No ${kind} forecasts for ${dmy(applied.date)} with these filters`} />}
+          columns={[
+            selectColumn(rows, sel, setSel, (r) => r.atmId),
+            { key: 'atm', header: 'ATM ID', cell: (r: ForecastRow) => <span className="font-mono font-medium">{r.atmId}</span> },
+            { key: 'st', header: 'State', cell: (r: ForecastRow) => r.state },
+            { key: 'city', header: 'City', cell: (r: ForecastRow) => r.city },
+            { key: 'bank', header: 'Bank', cell: (r: ForecastRow) => r.bank },
+            { key: 'nb', header: 'Nodal branch', cell: (r: ForecastRow) => r.nodalBranch },
+            { key: 'cra', header: 'CRA feasibility', cell: (r: ForecastRow) => r.craFeasibility },
+            { key: 'mb', header: 'Morning balance', align: 'right', cell: (r: ForecastRow) => tableNum(r.morningBalance) },
+            { key: 'cd', header: 'Cash dispensed', align: 'right', cell: (r: ForecastRow) => tableNum(r.dispensed) },
+            { key: 'ti', header: "Today's indent", align: 'right', cell: (r: ForecastRow) => tableNum(r.todaysIndent) },
+            { key: 'ri', header: 'Required revised indent', align: 'right', cell: (r: ForecastRow) => <span className="font-semibold">{tableNum(r.requiredIndent)}</span> },
+            { key: 'rs', header: 'Reason for revised indent', cell: (r: ForecastRow) => <span className="line-clamp-2 max-w-[240px]">{r.reason || '—'}</span> },
+            { key: 'status', header: 'Status', cell: (r: ForecastRow) => <StatusTag status={r.status} /> },
+            {
+              key: 'act',
+              header: 'Action',
+              cell: (r: ForecastRow) => (
+                <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted' || r.status === 'Approved'} onClick={() => edit(r)}>
+                  Edit
+                </Button>
+              ),
+            },
+          ]}
+        />
+        {rows.length ? (
+          <TotalsBar
+            items={[
+              ['Total sites', rows.length],
+              ['Morning balance', rs(kpi.morning)],
+              ['Cash dispensed', rs(kpi.dispensed)],
+              ["Today's indent", rs(kpi.today)],
+              ['Required revised indent', rs(kpi.required)],
+            ]}
+          />
+        ) : null}
+        {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+    </OpsFrame>
+  )
+}

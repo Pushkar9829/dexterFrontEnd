@@ -1,0 +1,209 @@
+// /finance/payouts/business (and /business/sites): Business Model sites as a direct list instead of the tile hub.
+// Same data as the current BM Site Master (search, approval / status / category filters, CSV download, open a site,
+// map a new site) plus the hub's figures (latest P&L, loss-making sites, incomplete expenses, draft forecasts).
+// The other BM screens (categories, site payouts, P&L, expenses, cash forecast) are the current screens, one click away.
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useRole } from '@/lib/rbac'
+import { downloadCsv } from '@/lib/export'
+import { bmPnl, monthLabel, sumP, useBusiness, type BmSite } from '@/data/payout'
+import { metaOf, useBmLocal } from '@/pages/payout/business/bmStore'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { AreaTabs, PayoutDataNotice, Status, dateOnly, inr, monthName, useFirstLoad, type SelectEvent } from './shared'
+
+const FILTERS = ['q', 'approval', 'status', 'cat'] as const
+// The current app has no exported option lists for BM site approval / status (its screens inline them); these are
+// typed against the data layer's BmSite, so the compiler fails if the data layer gains or drops a value.
+const APPROVAL_LABEL = { Pending: 'Waiting for approval', Approved: 'Approved', Rejected: 'Rejected' } satisfies Record<BmSite['approval'], string>
+const STATUS_LABEL = { Active: 'Active', Inactive: 'Inactive' } satisfies Record<BmSite['status'], string>
+const APPROVALS = Object.keys(APPROVAL_LABEL) as BmSite['approval'][]
+const SITE_STATUSES = Object.keys(STATUS_LABEL) as BmSite['status'][]
+const BM_SCREENS = [
+  { value: 'sites', label: 'Sites', to: '/finance/payouts/business/sites' },
+  { value: 'categories', label: 'Categories', to: '/finance/payouts/business/categories' },
+  { value: 'payouts', label: 'Site payouts', to: '/finance/payouts/business/payouts' },
+  { value: 'pnl', label: 'P&L', to: '/finance/payouts/business/pnl' },
+  { value: 'expenses', label: 'Site expenses', to: '/operations/site-expenses' },
+  { value: 'forecast', label: 'Cash forecast', to: '/operations/bm-cash-forecast' },
+]
+
+export default function Business() {
+  useRole()
+  const navigate = useNavigate()
+  const b = useBusiness()
+  const local = useBmLocal()
+  const loading = useFirstLoad()
+  const { values, page, update, clear } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const catName = useMemo(() => new Map(b.bmCategories.map((c) => [c.code, c.name])), [b.bmCategories])
+
+  const stats = useMemo(() => {
+    const months = [...new Set(b.bmPayouts.map((p) => p.month))].sort()
+    const latest = months[months.length - 1] ?? ''
+    const pnl = b.bmSites.map((s) => bmPnl(b, s.atmId, latest))
+    return {
+      latest,
+      pending: b.bmSites.filter((s) => s.approval === 'Pending').length,
+      net: sumP(pnl.map((p) => p.net)),
+      loss: pnl.filter((p) => p.status === 'Loss Making').length,
+      incomplete: pnl.filter((p) => p.status === 'Incomplete').length,
+      draftForecast: b.forecasts.filter((f) => f.status === 'Draft').length,
+    }
+  }, [b])
+
+  // counts on the screen tabs, as the current hub's tile badges
+  const tabCount: Record<string, string | number | undefined> = {
+    sites: b.bmSites.length,
+    categories: `${b.bmCategories.length} categories`,
+    payouts: `${b.bmPayouts.length} entries`,
+  }
+
+  const rows = useMemo(() => {
+    const s = values.q.toLowerCase()
+    return b.bmSites.filter(
+      (x) =>
+        (!values.approval || x.approval === values.approval) &&
+        (!values.status || x.status === values.status) &&
+        (!values.cat || x.category === values.cat) &&
+        (!s || `${x.code} ${x.atmId} ${x.siteId} ${x.mf} ${x.superMf} ${x.city} ${x.state}`.toLowerCase().includes(s)),
+    )
+  }, [b.bmSites, values.q, values.approval, values.status, values.cat])
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const filtered = Boolean(values.q || values.approval || values.status || values.cat)
+
+  const download = () =>
+    downloadCsv(
+      'bm_site_master',
+      ['BM Site Code', 'ATM ID', 'Site ID', 'Vertical', 'Category', 'Super MF', 'MF', 'Business Model', 'City', 'State', 'Effective From', 'Effective To', 'Approval', 'Status'],
+      rows.map((r) => [r.code, r.atmId, r.siteId, 'Business Model', catName.get(r.category) ?? r.category, r.superMf, r.mf, r.businessModel, r.city, r.state, r.effectiveFrom, r.effectiveTo ?? '', r.approval, r.status]),
+    )
+  const clearAll = () => {
+    search.reset()
+    clear()
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <AreaTabs current="/finance/payouts/business" />
+      <PayoutDataNotice />
+      <PageHeader
+        title="Business model sites"
+        meta={
+          <>
+            <Badge>{b.bmSites.length}</Badge>
+            {stats.pending ? <Badge tone="warning">{stats.pending} waiting for approval</Badge> : null}
+          </>
+        }
+        singleLine
+        actions={
+          <>
+            <Button variant="ghost" size="sm" icon="download" onClick={download} disabled={!rows.length}>
+              Export CSV
+            </Button>
+            <LinkButton to="/finance/payouts/business/sites/new" size="sm" icon="plus">
+              Map BM site
+            </LinkButton>
+          </>
+        }
+      />
+
+      <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label={stats.latest ? `Net P&L · ${monthName(stats.latest)}` : 'Net P&L'} value={inr(stats.net)} icon="wallet" to="/finance/payouts/business/pnl" hint={stats.latest ? `Latest month with payouts (${monthLabel(stats.latest)})` : 'No site payouts yet'} />
+        <StatCard label="Loss-making sites" value={stats.loss} icon="trendingUp" to="/finance/payouts/business/pnl" hint="Open the P&L register" />
+        <StatCard label="Sites with incomplete expenses" value={stats.incomplete} icon="receipt" to="/operations/site-expenses" hint="Enter rent, electricity and staff costs" />
+        <StatCard label="Draft cash forecasts" value={stats.draftForecast} icon="banknote" to="/operations/bm-cash-forecast" hint="Cash forecast and ALF" />
+      </div>
+      <Alert tone="info" className="mb-3 shrink-0">
+        Business model sites are a separate vertical. Only eligible master franchisees and super MFs can hold them (never a franchisee), they use their own categories, and BM profit never enters franchisee payout or team leader sharing. A changed mapping never deletes the old one; it goes back for approval.
+      </Alert>
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Tabs inline value="sites" onChange={(v: string) => v !== 'sites' && navigate(BM_SCREENS.find((s) => s.value === v)!.to)} tabs={BM_SCREENS.map((s) => ({ ...s, count: tabCount[s.value] }))} />
+          <SearchInput className="w-full sm:w-56" value={search.draft} onChange={search.onChange} placeholder="Code, ATM, MF, city" aria-label="Search BM sites" />
+          <Select className="w-40" value={values.approval} onChange={(e: SelectEvent) => update({ approval: e.target.value })} aria-label="Approval">
+            <option value="">Any approval</option>
+            {APPROVALS.map((a) => (
+              <option key={a} value={a}>
+                {APPROVAL_LABEL[a]}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-32" value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">Any status</option>
+            {SITE_STATUSES.map((v) => (
+              <option key={v} value={v}>
+                {STATUS_LABEL[v]}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-44" value={values.cat} onChange={(e: SelectEvent) => update({ cat: e.target.value })} aria-label="BM category">
+            <option value="">Any category</option>
+            {b.bmCategories.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        <DataTable
+          loading={loading && !b.bmSites.length}
+          rows={pageRows}
+          rowKey={(r: BmSite) => r.code}
+          onRowClick={(r: BmSite) => navigate(`/finance/payouts/business/sites/${r.code}`)}
+          minWidth={1240}
+          empty={
+            <EmptyState
+              icon={filtered ? 'search' : 'building'}
+              title={filtered ? 'No BM sites match' : 'No business model sites yet'}
+              description={filtered ? 'Try another search or filter.' : 'Map a BM site to an eligible MF or super MF.'}
+              action={
+                filtered ? (
+                  <Button variant="secondary" size="sm" onClick={clearAll}>
+                    Clear filters
+                  </Button>
+                ) : (
+                  <LinkButton to="/finance/payouts/business/sites/new" size="sm" icon="plus">
+                    Map BM site
+                  </LinkButton>
+                )
+              }
+            />
+          }
+          columns={[
+            {
+              key: 'code',
+              header: 'BM site',
+              cell: (r: BmSite) => (
+                <span className="block">
+                  <span className="block font-medium text-ink">{r.atmId}</span>
+                  <span className="block text-[11px] text-muted">
+                    {r.code} · site {r.siteId}
+                  </span>
+                </span>
+              ),
+            },
+            { key: 'cat', header: 'Category', cell: (r: BmSite) => catName.get(r.category) ?? r.category },
+            { key: 'smf', header: 'Super MF', cell: (r: BmSite) => r.superMf || '—' },
+            { key: 'mf', header: 'Master franchise', cell: (r: BmSite) => r.mf || '—' },
+            { key: 'model', header: 'Business model', cell: (r: BmSite) => r.businessModel },
+            { key: 'loc', header: 'City', cell: (r: BmSite) => <span className="whitespace-nowrap">{r.city}, {r.state}</span> },
+            { key: 'eff', header: 'Effective', cell: (r: BmSite) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)} – {r.effectiveTo ? dateOnly(r.effectiveTo) : 'open'}</span> },
+            { key: 'maker', header: 'Maker', cell: (r: BmSite) => metaOf(local, 'siteMeta', r.code).maker },
+            { key: 'appr', header: 'Approval', cell: (r: BmSite) => <Status value={r.approval} /> },
+            { key: 'st', header: 'Status', cell: (r: BmSite) => <Status value={r.status} dot={false} /> },
+          ]}
+        />
+        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+    </div>
+  )
+}

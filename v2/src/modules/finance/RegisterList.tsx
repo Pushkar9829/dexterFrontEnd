@@ -1,0 +1,515 @@
+import { useState, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { del, get, patch, post } from '@/lib/api'
+import { downloadCsv } from '@/lib/export'
+import { useCanIn } from '@/lib/guard'
+import { useRole } from '@/lib/rbac'
+import { useReportMode } from '@/hooks/useReportMode'
+import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { MoneyInput, Tabs } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { FIN_STATUSES, STATUS, errText, fetchAllPages, fyOptions, getPath, inr, isDeletable, isMaker, sameFy, todayIso, type FinPage, type FinRec, type FinStatus } from './lib'
+import { BANK_NAMES, CLF_BANKS, STATES, useDepartments } from './lookup'
+import { printGstInvoice } from './print'
+import { GROUPS, GROUP_TITLE, type Filter, type Kpi, type Register } from './registers'
+
+/** Group switch (GST, Bank & settlement, HR payments): one place per job instead of hub tiles. */
+export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boolean }) {
+  const navigate = useNavigate()
+  if (!cfg.group) return null
+  const items = GROUPS[cfg.group]
+  return <Tabs className="shrink-0" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
+}
+
+/** Banner for roles that can only look (the current app's ViewOnlyNote). */
+export function ViewOnlyBanner() {
+  const allow = useCanIn('Finance')
+  const role = useRole()
+  if (allow('Create') || allow('Edit') || allow('Approve')) return null
+  return (
+    <Alert tone="warning" className="mb-3 shrink-0" title="View only">
+      Your role ({role}) cannot create, edit or approve in Finance.
+    </Alert>
+  )
+}
+
+const rangeKeys = (f: Filter) => [`${f.key}From`, `${f.key}To`]
+const urlKeysOf = (cfg: Register) => ['q', 'status', 'atmId', 'sort', ...cfg.filters.flatMap((f) => (f.type === 'dateRange' ? rangeKeys(f) : [f.key]))]
+const isClient = (f: Filter) => !f.server
+const fieldValue = (r: FinRec, path: string) => (path === '@atmId' ? r.atmId : path === '@siteId' ? r.siteId : getPath(r.data, path))
+const contains = (v: unknown, q: string) => String(v ?? '').toLowerCase().includes(q.toLowerCase())
+
+function KpiTile({ kpi, count, active, loading, onClick }: { kpi: Kpi; count?: number; active: boolean; loading: boolean; onClick: () => void }) {
+  const toneClass = { warning: 'bg-warning-50 text-warning-700', info: 'bg-info-50 text-info-700', danger: 'bg-danger-50 text-danger-700', success: 'bg-success-50 text-success-700', brand: 'bg-brand-50 text-brand-700', neutral: 'bg-sunken text-ink-soft' }[kpi.tone]
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-lg border bg-paper p-3.5 text-left shadow-card transition hover:shadow-md ${active ? 'border-brand-500 ring-2 ring-brand-100' : 'border-line hover:border-line-strong'}`}
+    >
+      <span className="flex items-start justify-between gap-3">
+        <span className="text-xs font-medium text-muted">{kpi.label}</span>
+        <span className={`grid h-7 w-7 place-items-center rounded-md ${toneClass}`}>
+          <Icon name={kpi.icon} size={14} />
+        </span>
+      </span>
+      <span className="mt-0.5 block text-[22px] leading-7 font-semibold tracking-tight text-ink tabular-nums">{loading ? '…' : (count ?? '—')}</span>
+      <span className="mt-1 block text-[11px] text-muted">{active ? 'Showing these · click to clear' : kpi.hint}</span>
+    </button>
+  )
+}
+
+export default function RegisterList({ cfg, report: reportProp = false }: { cfg: Register; report?: boolean }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const allow = useCanIn('Finance')
+  const { isReport } = useReportMode()
+  const report = reportProp || isReport
+  const departments = useDepartments()
+  const [rawParams] = useSearchParams()
+  const keys = urlKeysOf(cfg)
+  const { values, page, update } = useUrlFilters(keys as readonly string[])
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const atm = useDebouncedSearch(values.atmId, (atmId) => update({ atmId }, { replace: true }))
+  const [rejecting, setRejecting] = useState<FinRec | null>(null)
+  const [approving, setApproving] = useState<FinRec | null>(null)
+  const [deleting, setDeleting] = useState<FinRec | null>(null)
+  const [paying, setPaying] = useState<FinRec | null>(null)
+  const [pay, setPay] = useState<{ status: string; date: string; utr: string; amount: number | null }>({ status: '', date: todayIso(), utr: '', amount: null })
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [tick, setTick] = useState(0)
+
+  // A filter with an opening value (TDS: current financial year) uses it until the URL says otherwise ('all' = none).
+  const eff = (f: Filter) => {
+    const raw = values[f.key]
+    if (raw === 'all') return ''
+    return raw || (rawParams.has(f.key) ? '' : (f.initial?.() ?? ''))
+  }
+  const optionsOf = (f: Filter): readonly string[] =>
+    f.options === 'banks' ? BANK_NAMES : f.options === 'states' ? STATES : f.options === 'clfBanks' ? CLF_BANKS : f.options === 'departments' ? departments : f.options === 'fy' ? fyOptions() : (f.options ?? [])
+
+  // server part of the query: status, search, exact filters, sort
+  const serverQuery: Record<string, string | number | undefined> = { q: values.q || undefined, sort: values.sort || cfg.defaultSort }
+  for (const f of cfg.filters) if (f.server && f.type !== 'dateRange' && eff(f)) serverQuery[f.key] = eff(f)
+  // browser part: partial ATM, text / bank contains, date ranges, financial years in both spellings
+  const clientChecks: ((r: FinRec) => boolean)[] = []
+  if (values.atmId) clientChecks.push((r) => contains(r.atmId, values.atmId))
+  for (const f of cfg.filters.filter(isClient)) {
+    const paths = f.paths ?? [f.key]
+    if (f.type === 'dateRange') {
+      const [from, to] = rangeKeys(f).map((k) => values[k])
+      if (from || to)
+        clientChecks.push((r) => {
+          const v = String(fieldValue(r, paths[0]) ?? '').slice(0, 10)
+          return !!v && (!from || v >= from) && (!to || v <= to)
+        })
+    } else if (eff(f)) {
+      const want = eff(f)
+      clientChecks.push(f.options === 'fy' ? (r) => paths.some((p) => sameFy(fieldValue(r, p), want)) : (r) => paths.some((p) => contains(fieldValue(r, p), want)))
+    }
+  }
+  const clientMode = clientChecks.length > 0
+
+  const list = useApi(async (): Promise<FinPage> => {
+    if (!clientMode) return get<FinPage>(`/finance/${cfg.key}`, { ...serverQuery, status: values.status || undefined, page, limit })
+    // filters the API cannot do: every record matching the server part, filtered and paged here
+    const all = (await fetchAllPages(cfg.key, serverQuery)).filter((r) => clientChecks.every((c) => c(r)))
+    const counts = Object.fromEntries(FIN_STATUSES.map((s) => [s, all.filter((r) => r.status === s).length])) as Record<FinStatus, number>
+    const rows = values.status ? all.filter((r) => r.status === values.status) : all
+    return { items: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit, pages: Math.max(1, Math.ceil(rows.length / limit)), counts }
+  }, [cfg.key, JSON.stringify(values), page, limit, tick])
+  const kpis = useApi(() => Promise.all((cfg.kpis ?? []).map((k) => get<FinPage>(`/finance/${cfg.key}`, { ...k.query, limit: 1 }).then((p) => p.total))), [cfg.key, tick])
+  const reload = () => setTick((t) => t + 1)
+
+  const counts = list.data?.counts
+  const all = counts ? FIN_STATUSES.reduce((a, s) => a + (counts[s] ?? 0), 0) : undefined
+  const filtered = keys.some((k) => k !== 'status' && k !== 'sort' && values[k] && values[k] !== 'all')
+  const canApprove = !report && allow('Approve')
+  // the server lets Finance 'Approve' or 'Reject' holders reject (engine canDecide)
+  const canReject = !report && (allow('Reject') || allow('Approve'))
+  const canDelete = !report && allow('Delete') && allow('Edit') // DELETE /finance/<key>/:id is checked against Edit on the server
+
+  // the current GST list offered "Mark paid / unpaid" to Approve holders only (the server needs Edit for the change)
+  const canPay = !report && !!cfg.payment && allow('Edit') && (cfg.key !== 'gst-invoices' || allow('Approve'))
+
+  /** Clear the filters only: the status tab and sort stay (one URL update). */
+  const clearAll = () => {
+    search.reset()
+    atm.reset()
+    update(Object.fromEntries(keys.filter((k) => k !== 'status' && k !== 'sort').map((k) => [k, ''])))
+  }
+  const open = (r: FinRec) => navigate(`${cfg.recordBase}/${encodeURIComponent(r.recordId)}${report ? '?source=report' : ''}`)
+  const path = (r: FinRec) => `/finance/${cfg.key}/${encodeURIComponent(r.recordId)}`
+
+  const run = async (r: FinRec, name: string, fn: () => Promise<unknown>, done: string, fail: string) => {
+    setBusy(`${name}:${r.recordId}`)
+    try {
+      await fn()
+      toast.success(done)
+      setRejecting(null)
+      setApproving(null)
+      setDeleting(null)
+      setPaying(null)
+      setReason('')
+      reload()
+    } catch (e) {
+      toast.error(fail, errText(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      const rows = clientMode ? (await fetchAllPages(cfg.key, serverQuery)).filter((r) => clientChecks.every((c) => c(r)) && (!values.status || r.status === values.status)) : await fetchAllPages(cfg.key, { ...serverQuery, status: values.status || undefined })
+      const cols: [string, (r: FinRec) => string][] = cfg.columns.flatMap((c) => (c.csvCols ? c.csvCols : c.csv ? [[c.header, c.csv] as [string, (r: FinRec) => string]] : []))
+      const seen = new Set(cols.map(([h]) => h))
+      const extra = (cfg.csvExtra ?? []).filter(([h]) => !seen.has(h))
+      downloadCsv(
+        `${cfg.key}-${todayIso()}`,
+        ['#', ...cols.map(([h]) => h), ...extra.map(([h]) => h), 'Created by', 'Approved by', 'Approved on'],
+        rows.map((r, i) => [String(i + 1), ...cols.map(([, f]) => f(r)), ...extra.map(([, f]) => f(r)), r.createdByName ?? '', r.approvedByName ?? '', r.approvedAt ? r.approvedAt.slice(0, 10) : '']),
+      )
+      toast.success(`Exported ${rows.length} records`)
+    } catch (e) {
+      toast.error('Could not export', errText(e))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const print = (r: FinRec) => {
+    if (!printGstInvoice(r)) toast.error('The invoice window was blocked', 'Allow pop-ups for this site, then try again.')
+  }
+  const startPay = (r: FinRec) => {
+    const p = cfg.payment!
+    setPay({ status: r.data.paymentStatus === p.paid ? p.unpaid : p.paid, date: r.data.paymentDate ?? todayIso(), utr: r.data.utrNumber ?? '', amount: p.amountKey ? (r.data[p.amountKey] ?? null) : null })
+    setPaying(r)
+  }
+  const savePay = (r: FinRec) => {
+    const p = cfg.payment!
+    const paid = pay.status === p.paid
+    const body: Record<string, unknown> = { paymentStatus: pay.status }
+    if (paid && pay.date) body.paymentDate = pay.date
+    if (paid && pay.utr.trim()) body.utrNumber = pay.utr.trim().toUpperCase()
+    if (p.amountKey && pay.amount != null) body[p.amountKey] = pay.amount
+    void run(r, 'pay', () => patch(path(r), body), `${r.recordId}: payment ${pay.status.toLowerCase()}`, 'Could not change the payment status')
+  }
+  const payInvalid = (() => {
+    if (!cfg.payment || pay.status !== cfg.payment.paid) return false
+    if (cfg.payment.needsDate && !pay.date) return true
+    if ((cfg.payment.needsUtr || (cfg.payment.amountKey && (pay.amount ?? 0) > 0)) && !/^[A-Z0-9]{8,22}$/i.test(pay.utr.trim())) return true
+    return false
+  })()
+
+  const sortBy = (key?: string) => {
+    if (!key) return
+    const cur = values.sort || cfg.defaultSort || ''
+    update({ sort: cur === key ? `-${key}` : key })
+  }
+  const sortHeader = (header: string, key?: string): ReactNode => {
+    if (!key) return header
+    const cur = values.sort || cfg.defaultSort || ''
+    const dir = cur === key ? 'asc' : cur === `-${key}` ? 'desc' : null
+    return (
+      <button type="button" className="inline-flex items-center gap-1 hover:text-brand-700" onClick={() => sortBy(key)} title="Sort">
+        {header}
+        <Icon name={dir === 'asc' ? 'chevronDown' : dir === 'desc' ? 'chevronDown' : 'chevronsUpDown'} size={12} className={dir === 'asc' ? 'rotate-180' : dir ? '' : 'text-subtle'} />
+      </button>
+    )
+  }
+  const sortable = !!cfg.defaultSort
+
+  const columns = [
+    ...cfg.columns.map((c) => (sortable && c.sortKey ? { ...c, header: sortHeader(c.header, c.sortKey) } : c)),
+    {
+      key: 'act',
+      header: '',
+      align: 'right' as const,
+      cell: (r: FinRec) => {
+        const b = (n: string) => busy === `${n}:${r.recordId}`
+        const decide = r.status === 'Submitted' && (canApprove || canReject)
+        return (
+          <span className="flex items-center justify-end gap-1">
+            {cfg.key === 'gst-invoices' ? <Button size="icon-sm" variant="ghost" icon="printer" aria-label={`Print ${r.recordId}`} title="View / print invoice" onClick={() => print(r)} /> : null}
+            {canPay && (r.status === 'Draft' || r.status === 'Rejected') ? (
+              <Button size="sm" variant="ghost" icon="wallet" loading={b('pay')} onClick={() => startPay(r)}>
+                {r.data.paymentStatus === cfg.payment!.paid ? 'Mark unpaid' : 'Mark paid'}
+              </Button>
+            ) : null}
+            {decide ? (
+              isMaker(r) ? (
+                <span className="text-[11px] whitespace-nowrap text-muted" title="Maker-checker: another user approves records you created or submitted">
+                  Your record
+                </span>
+              ) : (
+                <>
+                  {canApprove ? (
+                    <Button size="sm" variant="secondary" icon="check" onClick={() => (setReason(''), setApproving(r))}>
+                      Approve
+                    </Button>
+                  ) : null}
+                  {canReject ? (
+                    <Button size="sm" variant="ghost" onClick={() => (setReason(''), setRejecting(r))}>
+                      Reject
+                    </Button>
+                  ) : null}
+                </>
+              )
+            ) : (
+              <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => open(r)}>
+                Open
+              </Button>
+            )}
+            {canDelete && isDeletable(r) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.recordId}`} title="Delete draft" onClick={() => setDeleting(r)} /> : null}
+          </span>
+        )
+      },
+    },
+  ]
+
+  const title = report && cfg.reportTitle ? cfg.reportTitle : cfg.group ? GROUP_TITLE[cfg.group] : cfg.title
+  const kpiActive = (k: Kpi) => Object.keys(k.query).length > 0 && Object.entries(k.query).every(([q, v]) => values[q] === v)
+  const toggleKpi = (k: Kpi) => {
+    const keysOfKpis = [...new Set((cfg.kpis ?? []).flatMap((x) => Object.keys(x.query)))]
+    const reset = Object.fromEntries(keysOfKpis.map((q) => [q, '']))
+    update(kpiActive(k) || !Object.keys(k.query).length ? reset : { ...reset, ...k.query })
+  }
+
+  const filterControl = (f: Filter) => {
+    if (f.type === 'dateRange') {
+      const [fk, tk] = rangeKeys(f)
+      return (
+        <span key={f.key} className="flex items-center gap-1 text-xs text-muted">
+          {f.label}
+          <Input type="date" className="w-36!" aria-label={`${f.label} from`} value={values[fk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [fk]: e.target.value })} />
+          –
+          <Input type="date" className="w-36!" aria-label={`${f.label} to`} value={values[tk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [tk]: e.target.value })} />
+        </span>
+      )
+    }
+    if (f.type === 'text' || f.type === 'month')
+      return (
+        <Input
+          key={`${f.key}:${values[f.key]}`}
+          type={f.type === 'month' ? 'month' : 'text'}
+          className="w-36!"
+          defaultValue={values[f.key]}
+          placeholder={f.label}
+          aria-label={f.label}
+          onBlur={(e: React.FocusEvent<HTMLInputElement>) => e.target.value.trim() !== values[f.key] && update({ [f.key]: e.target.value.trim() })}
+          onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && update({ [f.key]: (e.target as HTMLInputElement).value.trim() })}
+        />
+      )
+    const opts = optionsOf(f)
+    const v = eff(f)
+    return (
+      <Select key={f.key} className="w-40" value={values[f.key] === 'all' ? 'all' : v} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value === '' && f.initial ? 'all' : e.target.value })} aria-label={f.label}>
+        {f.initial ? <option value="all">{f.allLabel ?? `Any ${f.label.toLowerCase()}`}</option> : <option value="">{f.allLabel ?? `Any ${f.label.toLowerCase()}`}</option>}
+        {v && !opts.includes(v) ? <option value={v}>{v}</option> : null}
+        {opts.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </Select>
+    )
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title={title}
+        breadcrumbs={[report ? { label: 'Reports', to: '/reports' } : { label: 'Finance', to: '/finance' }]}
+        meta={list.data ? <Badge tone={counts?.Submitted ? 'warning' : 'neutral'}>{counts?.Submitted ? `${counts.Submitted} waiting for approval` : `${all} records`}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
+              Refresh
+            </Button>
+            {allow('Export') ? (
+              <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!list.data?.total}>
+                Export CSV
+              </Button>
+            ) : null}
+            {!report && allow('Create') ? (
+              <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                New {cfg.singular.toLowerCase()}
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
+      {report && cfg.reportSubtitle ? <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">{cfg.reportSubtitle}</p> : null}
+      {!report ? <ViewOnlyBanner /> : null}
+      <GroupTabs cfg={cfg} report={report} />
+
+      {cfg.kpis?.length ? (
+        <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
+          {cfg.kpis.map((k, i) => (
+            <KpiTile key={k.label} kpi={k} count={kpis.data?.[i]} loading={kpis.loading && !kpis.data} active={kpiActive(k)} onClick={() => toggleKpi(k)} />
+          ))}
+        </div>
+      ) : null}
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Tabs
+            inline
+            value={values.status || 'all'}
+            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
+            tabs={[{ value: 'all', label: 'All', count: all }, ...FIN_STATUSES.map((s) => ({ value: s, label: STATUS[s].label, count: counts?.[s] }))]}
+          />
+          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={cfg.search} aria-label={`Search ${cfg.title.toLowerCase()}`} />
+          {cfg.site === 'required' ? (
+            <Input className="w-32!" value={atm.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atm.onChange(e.target.value.toUpperCase())} placeholder="ATM ID" aria-label="ATM ID (part of it is enough)" />
+          ) : null}
+          {cfg.filters.map(filterControl)}
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
+        {list.error ? (
+          <ErrorState message={list.error} onRetry={reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={list.data?.items ?? []}
+            rowKey={(r: FinRec) => r.recordId}
+            onRowClick={open}
+            minWidth={1100}
+            empty={
+              <EmptyState
+                icon={filtered || values.status ? 'search' : cfg.icon}
+                title={filtered || values.status ? 'No matching records' : `No ${cfg.title.toLowerCase()} yet`}
+                description={filtered || values.status ? 'Try another search, filter or tab.' : report ? 'Nothing has been recorded yet.' : `Add the first ${cfg.singular.toLowerCase()}; it goes for approval when you submit it.`}
+                action={
+                  filtered ? (
+                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                      Clear filters
+                    </Button>
+                  ) : values.status ? (
+                    <Button variant="secondary" size="sm" onClick={() => update({ status: '' })}>
+                      Show all
+                    </Button>
+                  ) : !report && allow('Create') ? (
+                    <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                      New {cfg.singular.toLowerCase()}
+                    </LinkButton>
+                  ) : null
+                }
+              />
+            }
+            columns={columns}
+          />
+        )}
+        {list.data?.total ? <Pagination page={page} limit={limit} total={list.data.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+
+      <Modal
+        open={!!approving}
+        onClose={() => setApproving(null)}
+        title={`Approve ${approving?.recordId ?? ''}?`}
+        description={cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN). Later changes need a correction, which cancels the IRN.' : 'Approval locks the record; later changes go through a correction with a reason.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setApproving(null)}>
+              Cancel
+            </Button>
+            <Button icon="check" loading={!!approving && busy === `approve:${approving.recordId}`} onClick={() => approving && run(approving, 'approve', () => post(`${path(approving)}/approve`, reason.trim() ? { note: reason.trim() } : {}).then(() => undefined), `${approving.recordId} approved`, 'Could not approve')}>
+              Approve
+            </Button>
+          </>
+        }
+      >
+        <Field label="Note" hint="Optional" htmlFor="appr-note">
+          <Textarea id="appr-note" rows={2} maxLength={500} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+        </Field>
+      </Modal>
+      <Modal
+        open={!!rejecting}
+        onClose={() => setRejecting(null)}
+        title={`Reject ${rejecting?.recordId ?? ''}`}
+        description="The maker sees this reason and can correct and resubmit."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRejecting(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={!!rejecting && busy === `reject:${rejecting.recordId}`} disabled={reason.trim().length < 3} onClick={() => rejecting && run(rejecting, 'reject', () => post(`${path(rejecting)}/reject`, { reason: reason.trim() }), `${rejecting.recordId} rejected`, 'Could not reject')}>
+              Reject
+            </Button>
+          </>
+        }
+      >
+        <Field label="Reason" required hint="At least 3 characters" htmlFor="rej-reason">
+          <Textarea id="rej-reason" rows={3} value={reason} maxLength={500} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+        </Field>
+      </Modal>
+      <ConfirmDialog
+        open={!!deleting}
+        title={`Delete ${deleting?.recordId ?? ''}?`}
+        description="Only drafts that were never submitted can be deleted. This cannot be undone."
+        confirmLabel="Delete draft"
+        busy={!!deleting && busy === `delete:${deleting.recordId}`}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => deleting && run(deleting, 'delete', () => del(path(deleting)), `${deleting.recordId} deleted`, 'Could not delete')}
+      />
+      {cfg.payment ? (
+        <Modal
+          open={!!paying}
+          onClose={() => setPaying(null)}
+          title={`Payment of ${paying?.recordId ?? ''}`}
+          description="Saved on the draft; it goes for approval with the record. Approved records change through a correction."
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setPaying(null)}>
+                Cancel
+              </Button>
+              <Button icon="wallet" loading={!!paying && busy === `pay:${paying.recordId}`} disabled={payInvalid} onClick={() => paying && savePay(paying)}>
+                Save
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Payment status" htmlFor="pay-status">
+              <Select id="pay-status" value={pay.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPay((x) => ({ ...x, status: e.target.value }))}>
+                {cfg.payment.statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </Field>
+            {pay.status === cfg.payment.paid ? (
+              <>
+                <Field label="Payment date" required={cfg.payment.needsDate} htmlFor="pay-date">
+                  <Input id="pay-date" type="date" value={pay.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPay((x) => ({ ...x, date: e.target.value }))} />
+                </Field>
+                {cfg.payment.amountKey ? (
+                  <Field label="Paid amount" hint={paying ? `Net payable ${inr(paying.data.netAmount)}` : undefined} htmlFor="pay-amt">
+                    <MoneyInput id="pay-amt" value={pay.amount} onChange={(p: number | null) => setPay((x) => ({ ...x, amount: p }))} />
+                  </Field>
+                ) : null}
+                <Field label="UTR" required={cfg.payment.needsUtr || (pay.amount ?? 0) > 0} hint="8–22 letters or digits" htmlFor="pay-utr">
+                  <Input id="pay-utr" value={pay.utr} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPay((x) => ({ ...x, utr: e.target.value.toUpperCase() }))} />
+                </Field>
+              </>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  )
+}

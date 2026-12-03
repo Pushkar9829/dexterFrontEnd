@@ -1,0 +1,46 @@
+// Setup (v2): the Setup hub and its sub-hubs, SLA rules, escalation hierarchy, organisation units and the workflow
+// engine screens (email templates, email log, hierarchy & escalation, notifications, address master, installation
+// checklists, workflow audit). Same paths as the current app, so links, bookmarks and lib/rbac routeBlock still apply.
+// Not here: /work-management/workflow-tasks (Work management area).
+import { lazy } from 'react'
+import { Route } from 'react-router-dom'
+
+const SetupHome = lazy(() => import('./config/SetupHome'))
+const EscalationMatrixHub = lazy(() => import('./config/SetupHome').then((m) => ({ default: m.EscalationMatrixHub })))
+const BusinessSettingsHub = lazy(() => import('./config/SetupHome').then((m) => ({ default: m.BusinessSettingsHub })))
+const SlaRules = lazy(() => import('./config/SlaRules'))
+const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
+const OrgUnitList = lazy(() => import('./config/OrgUnitList'))
+
+const EmailTemplates = lazy(() => import('./workflow/EmailTemplates'))
+const EmailTemplateForm = lazy(() => import('./workflow/EmailTemplateForm'))
+const Hierarchy = lazy(() => import('./workflow/Hierarchy'))
+const EmailLog = lazy(() => import('./workflow/EmailLog'))
+const Notifications = lazy(() => import('./workflow/Notifications'))
+const AddressMaster = lazy(() => import('./workflow/AddressMaster'))
+const Checklists = lazy(() => import('./workflow/Checklists'))
+const WorkflowAudit = lazy(() => import('./workflow/WorkflowAudit'))
+
+export const routes = (
+  <>
+    <Route path="/setup" element={<SetupHome />} />
+    <Route path="/setup/sla-rules" element={<SlaRules />} />
+    <Route path="/setup/escalation-matrix" element={<EscalationMatrixHub />} />
+    <Route path="/setup/escalation-matrix/hierarchy" element={<EscalationHierarchy />} />
+    <Route path="/setup/business-settings" element={<BusinessSettingsHub />} />
+    <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />
+
+    <Route path="/setup/email-templates" element={<EmailTemplates />} />
+    <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />
+    <Route path="/setup/email-templates/:code" element={<EmailTemplateForm />} />
+    <Route path="/setup/hierarchy" element={<Hierarchy />} />
+    <Route path="/setup/email-log" element={<EmailLog />} />
+    <Route path="/setup/notifications" element={<Notifications />} />
+    <Route path="/setup/address-master" element={<AddressMaster />} />
+    <Route path="/setup/checklists" element={<Checklists />} />
+    <Route path="/setup/workflow-audit" element={<WorkflowAudit />} />
+  </>
+)
+
+// The Settings menu already links SLA & escalation (/setup/sla-rules) and Email templates (/setup/email-templates).
+export const nav: { path: string; label: string; icon: string; group: string; keywords?: string }[] = []

@@ -1,0 +1,228 @@
+import { useState } from 'react'
+import { useCanIn } from '@/lib/guard'
+import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { MoneyInput } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { errMsg, inr, type InputEv, type SelectEv, type TextEv } from '../lib'
+import { Toolbar } from '../ui'
+import { APPLICABLE_TO, HEAD_CATEGORIES, expenseMaster, headByName, loadExpenseMaster, masterOnServer, useExpenseMasterState, type HeadCategory, type MasterHead } from './expenseHeads'
+
+// Current "Expense master" tab: add / edit / activate / delete heads. Server master (/hrms/expense-heads) in API mode,
+// this browser in mock mode (see expenseHeads.ts).
+
+export default function ExpenseMaster() {
+  const toast = useToast()
+  const canEdit = useCanIn('HRMS')('Edit')
+  const master = useExpenseMasterState()
+  const heads = master.heads
+  const [busy, setBusy] = useState<string | null>(null)
+  const run = async (key: string, fn: () => Promise<void>, ok: string) => {
+    setBusy(key)
+    try {
+      await fn()
+      toast.success(ok)
+      return true
+    } catch (e) {
+      toast.error('Expense master not updated', errMsg(e))
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('')
+  const [editing, setEditing] = useState<MasterHead | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<MasterHead | null>(null)
+  const rows = heads.filter((h) => (!q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())) && (!cat || h.category === cat))
+
+  return (
+    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      {masterOnServer ? (
+        <Alert tone="info" className="m-3 mb-0 shrink-0">
+          Claims can only use active heads. The receipt rule and the per-line limit are checked by the server on every claim line; the monthly cap per employee is checked when a claim is submitted (drafts may go over it).
+        </Alert>
+      ) : (
+        <Alert tone="info" className="m-3 mb-0 shrink-0">
+          Stored in this browser (no backend). These heads, limits and receipt rules only guide the claim form on this device.
+        </Alert>
+      )}
+      <Toolbar>
+        <SearchInput className="w-full sm:w-60" value={q} onChange={setQ} placeholder="Expense head" aria-label="Search heads" />
+        <Select className="w-48" value={cat} onChange={(e: SelectEv) => setCat(e.target.value)} aria-label="Category">
+          <option value="">All categories</option>
+          {HEAD_CATEGORIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </Select>
+        <span className="text-[12px] text-muted">
+          {heads.filter((h) => h.active).length} active of {heads.length}
+        </span>
+        {canEdit ? (
+          <span className="ml-auto flex gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={busy === 'reset'}
+              disabled={!!busy}
+              title={masterOnServer ? 'Adds any missing standard head and reactivates them; your own heads are kept' : undefined}
+              onClick={() => void run('reset', expenseMaster.reset, masterOnServer ? 'Standard heads restored' : 'Expense master reset to the standard heads')}
+            >
+              {masterOnServer ? 'Restore standard heads' : 'Reset to standard heads'}
+            </Button>
+            <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
+              Add head
+            </Button>
+          </span>
+        ) : null}
+      </Toolbar>
+      {master.error && !master.loaded ? (
+        <ErrorState message={master.error} onRetry={() => void loadExpenseMaster(true)} />
+      ) : (
+        <DataTable
+          loading={master.loading && !master.loaded}
+          rows={rows}
+          rowKey={(h: MasterHead) => h.id}
+          onRowClick={canEdit ? (h: MasterHead) => setEditing(h) : undefined}
+          minWidth={900}
+          empty={<EmptyState icon="search" title="No matching heads" description="Try another search or category." />}
+          columns={[
+            { key: 'name', header: 'Expense head', cell: (h: MasterHead) => <span className="font-medium text-ink">{h.name}</span> },
+            { key: 'cat', header: 'Category', cell: (h: MasterHead) => h.category },
+            { key: 'lim', header: 'Per-line limit', align: 'right', cell: (h: MasterHead) => <span className="tabular-nums">{h.singleLimitPaise ? inr(h.singleLimitPaise) : 'No limit'}</span> },
+            { key: 'cap', header: 'Monthly cap', align: 'right', cell: (h: MasterHead) => <span className="tabular-nums">{h.monthlyCapPaise ? inr(h.monthlyCapPaise) : 'No cap'}</span> },
+            { key: 'rcpt', header: 'Receipt', cell: (h: MasterHead) => (h.receiptMandatory ? 'Mandatory' : 'Optional') },
+            { key: 'app', header: 'Applies to', cell: (h: MasterHead) => h.applicableTo },
+            {
+              key: 'st',
+              header: 'Status',
+              cell: (h: MasterHead) =>
+                canEdit ? (
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch checked={h.active} disabled={busy === h.id} onChange={(v: boolean) => void run(h.id, () => expenseMaster.setActive(h, v), `${h.name} ${v ? 'activated' : 'deactivated'}`)} label={h.active ? 'Active' : 'Inactive'} />
+                  </span>
+                ) : (
+                  <Badge tone={h.active ? 'success' : 'neutral'}>{h.active ? 'Active' : 'Inactive'}</Badge>
+                ),
+            },
+            {
+              key: 'act',
+              header: '',
+              align: 'right',
+              cell: (h: MasterHead) =>
+                canEdit ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="trash"
+                    aria-label={`Delete ${h.name}`}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation()
+                      setDeleting(h)
+                    }}
+                  />
+                ) : null,
+            },
+          ]}
+        />
+      )}
+      {editing ? <HeadDialog head={editing === 'new' ? null : editing} heads={heads} onClose={() => setEditing(null)} /> : null}
+      <ConfirmDialog
+        open={!!deleting}
+        title={deleting ? `Delete “${deleting.name}”?` : ''}
+        description={
+          masterOnServer
+            ? 'Claims already raised under this head keep it. New claims can no longer use it. To pause a head instead, switch it to inactive.'
+            : 'Claims already raised under this head keep it. It just stops being offered in the claim form on this browser.'
+        }
+        confirmLabel="Delete"
+        busy={busy === 'delete'}
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (deleting && (await run('delete', () => expenseMaster.remove(deleting.id), 'Expense head deleted'))) setDeleting(null)
+        }}
+      />
+    </Card>
+  )
+}
+
+function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: MasterHead[]; onClose: () => void }) {
+  const toast = useToast()
+  const [f, setF] = useState<MasterHead>(
+    head ?? { id: `head-${Date.now()}`, name: '', category: 'Office administration', singleLimitPaise: null, monthlyCapPaise: null, receiptMandatory: true, active: true, applicableTo: 'All employees', notes: '' },
+  )
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const set = (p: Partial<MasterHead>) => (setF((x) => ({ ...x, ...p })), setError(''))
+  const save = async () => {
+    const name = f.name.trim()
+    if (name.length < 2 || name.length > 80) return setError('Enter a head name of 2 to 80 characters (the server limit for a claim line).')
+    const dup = headByName(heads, name)
+    if (dup && dup.id !== f.id) return setError('This head already exists.')
+    if (f.singleLimitPaise && f.monthlyCapPaise && f.singleLimitPaise > f.monthlyCapPaise) return setError('The per-line limit cannot be above the monthly cap.')
+    setSaving(true)
+    try {
+      await expenseMaster.save({ ...f, name, notes: f.notes?.trim() || undefined }, !head)
+      toast.success(head ? `“${name}” updated` : `“${name}” added`)
+      onClose()
+    } catch (e) {
+      setError(errMsg(e, 'Could not save the head'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={head ? `Edit ${head.name}` : 'Add expense head'}
+      description={masterOnServer ? 'Applies to new claims and claim edits.' : 'Stored in this browser.'}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={() => void save()} loading={saving}>
+            {head ? 'Save' : 'Add head'}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Head name" required error={error || undefined} htmlFor="hd-name" className="sm:col-span-2">
+          <Input id="hd-name" value={f.name} onChange={(e: InputEv) => set({ name: e.target.value })} />
+        </Field>
+        <Field label="Category" htmlFor="hd-cat">
+          <Select id="hd-cat" value={f.category} onChange={(e: SelectEv) => set({ category: e.target.value as HeadCategory })}>
+            {HEAD_CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Applies to" htmlFor="hd-app">
+          <Select id="hd-app" value={f.applicableTo} onChange={(e: SelectEv) => set({ applicableTo: e.target.value as MasterHead['applicableTo'] })}>
+            {APPLICABLE_TO.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Per-line limit" hint="Leave empty for no limit" htmlFor="hd-lim">
+          <MoneyInput id="hd-lim" value={f.singleLimitPaise} onChange={(v: number | null) => set({ singleLimitPaise: v || null })} />
+        </Field>
+        <Field label="Monthly cap" hint="Leave empty for no cap" htmlFor="hd-cap">
+          <MoneyInput id="hd-cap" value={f.monthlyCapPaise} onChange={(v: number | null) => set({ monthlyCapPaise: v || null })} />
+        </Field>
+        <label className="flex items-center gap-2 text-[13px] text-ink-soft">
+          <Switch checked={f.receiptMandatory} onChange={(v: boolean) => set({ receiptMandatory: v })} label="Receipt mandatory" />
+          Receipt mandatory
+        </label>
+        <label className="flex items-center gap-2 text-[13px] text-ink-soft">
+          <Switch checked={f.active} onChange={(v: boolean) => set({ active: v })} label="Active" />
+          Active
+        </label>
+        <Field label="Notes" htmlFor="hd-notes" className="sm:col-span-2">
+          <Textarea id="hd-notes" rows={2} value={f.notes ?? ''} onChange={(e: TextEv) => set({ notes: e.target.value })} />
+        </Field>
+      </div>
+    </Modal>
+  )
+}

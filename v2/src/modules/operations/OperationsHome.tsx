@@ -1,0 +1,83 @@
+// Operations (`/operations`): the current hub of 18 tiles + "Quick access" as one grouped directory. Every tile
+// and quick link is kept (same targets and descriptions); links your role cannot open (routeBlock) are hidden.
+// The tile badges ("16 Reports", "8 Reports"…) were fixed text, not data, so they are not shown.
+import { Link } from 'react-router-dom'
+import { routeBlock, useRole } from '@/lib/rbac'
+import { Card, CardHeader, PageHeader } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
+
+type Item = { to: string; label: string; icon: string; sub: string }
+const GROUPS: { title: string; items: Item[] }[] = [
+  {
+    title: 'Cash and ATM',
+    items: [
+      { to: '/operations/cbr', label: 'CBR', icon: 'banknote', sub: 'Track CBR details and related information.' },
+      { to: '/operations/cash-loading', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
+      { to: '/operations/alf', label: 'Additional loading fund (ALF)', icon: 'banknote', sub: 'ALF request → verification → email → disbursement → cash loading mapping → recovery and outstanding.' },
+      { to: '/operations/eod', label: 'EOD', icon: 'listChecks', sub: 'Manage end of day operations and reports.' },
+      { to: '/operations/bm-cash-forecast', label: 'BM site cash forecast', icon: 'trendingUp', sub: 'Daily BM / FFM cash forecast, required revised indent and ALF (additional loading funds).' },
+      { to: '/operations/site-expenses', label: 'Site expenses (BM)', icon: 'receipt', sub: 'Rent, electricity, housekeeping, staff and other expenses of Business Model sites with bills.' },
+    ],
+  },
+  {
+    title: 'Statements and data',
+    items: [
+      { to: '/operations/wla-statement', label: 'WLA statement', icon: 'fileText', sub: 'View and manage WLA statement records.' },
+      { to: '/operations/tds', label: 'TDS letters', icon: 'file', sub: 'Manage TDS letters and related documents.' },
+      { to: '/operations/txn-data', label: 'Transaction data', icon: 'database', sub: 'Track transaction dates and manage records.' },
+      { to: '/operations/rp-rolls', label: 'RP rolls', icon: 'printer', sub: 'Receipt paper roll requests and stock.' },
+      { to: '/operations/hamp-report', label: 'HAMP report', icon: 'chart', sub: 'HAMP report.' },
+    ],
+  },
+  {
+    title: 'Service',
+    items: [
+      { to: '/operations/complaints', label: 'Complaints', icon: 'message', sub: 'View, manage and resolve customer complaints.' },
+      { to: '/operations/reconciliation', label: 'Reconciliation', icon: 'scale', sub: 'Manage failed transactions dispute, charge back dispute and settlements.' },
+      { to: '/operations/daak', label: 'Postal and courier', icon: 'mail', sub: 'Manage daak (mail) records and related activities.' },
+      { to: '/operations/franchise-uploads', label: 'Franchise uploads', icon: 'image', sub: 'Site photos, documents and KYC sent from the franchise app: verify, approve or reject.' },
+    ],
+  },
+  {
+    title: 'Intelligence and setup',
+    items: [
+      { to: '/operations/ai-overview', label: 'Operations AI overview', icon: 'sparkles', sub: 'Pending CBR / EOD, open disputes, overdue tasks and AI observations (never approves).' },
+      { to: '/operations/mis', label: 'Operations MIS and reports', icon: 'chart', sub: 'Four consolidated report categories with funding-model filters, charts and export.' },
+      { to: '/operations/masters', label: 'Operations masters and permissions', icon: 'database', sub: 'The 15 operational masters, funding-model separation and the module × role permission matrix.' },
+    ],
+  },
+]
+
+export default function OperationsHome() {
+  const role = useRole()
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !routeBlock(i.to, role)) })).filter((g) => g.items.length)
+  return (
+    <div className="space-y-3">
+      <PageHeader title="Operations" />
+      <p className="-mt-2 text-[13px] text-muted">Day-to-day operations, transactions and service activities.</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {groups.map((g) => (
+          <Card key={g.title}>
+            <CardHeader title={g.title} />
+            <ul className="divide-y divide-line">
+              {g.items.map((i) => (
+                <li key={i.to}>
+                  <Link to={i.to} className="flex items-start gap-3 px-4 py-2.5 transition hover:bg-brand-50/50">
+                    <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-600">
+                      <Icon name={i.icon} size={16} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium text-ink">{i.label}</span>
+                      <span className="block text-[12px] text-muted">{i.sub}</span>
+                    </span>
+                    <Icon name="chevronRight" size={14} className="mt-2 shrink-0 text-subtle" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}

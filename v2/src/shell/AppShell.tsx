@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { getSession, patchSession, signOut } from '@/lib/auth'
+import { ApiError, apiEnabled, get, onSessionEnded, post } from '@/lib/api'
+import { applyServerRights, can, rbacChanged, routeBlock, useRole, type ServerRights } from '@/lib/rbac'
+import { Card, EmptyState } from '~/ds/ui'
+import { policyStore, usePolicy } from '@/data/security'
+import { sessionFromUser, type ApiUser } from '@/pages/auth/apiFlow'
+import { loadCategories, loadMySites, loadNetwork, loadSiteDirectory, loadSites } from '@/data/network'
+import { toast } from '@/components/ui/Toast'
+import { DeskFrame } from './DeskFrame'
+import { PageBoundary } from './PageBoundary'
+import { serverBlock } from './serverGates'
+import { NAV } from './nav'
+import { refreshUnread, useUnread } from '~/lib/unread'
+
+/** Security policy watermark (user + time). Kept from the current app, drawn much lighter so it doesn't fight the content. */
+function Watermark({ text }: { text: string }) {
+  const svg = encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='380' height='220'><text x='0' y='130' transform='rotate(-24 0 130)' fill='rgba(15,23,42,0.035)' font-family='Inter,Arial' font-size='12' font-weight='500'>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></svg>`,
+  )
+  return <div aria-hidden className="pointer-events-none fixed inset-0 z-[60]" style={{ backgroundImage: `url("data:image/svg+xml,${svg}")` }} />
+}
+
+const stamp = () => new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+
+export function AppShell() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const role = useRole()
+  const policy = usePolicy()
+  const session = getSession()
+  const [, bump] = useState(0)
+  const [now, setNow] = useState(stamp)
+  const unread = useUnread()
+
+  // Unread count for the Notifications badge, refreshed every minute.
+  useEffect(() => {
+    if (!session) return
+    refreshUnread()
+    const t = setInterval(refreshUnread, 60_000)
+    return () => clearInterval(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Refresh profile + effective rights from the server; leave when the server ends the session.
+  useEffect(() => {
+    if (!apiEnabled || !session) return
+    const off = onSessionEnded((code) => {
+      signOut()
+      navigate('/login', { replace: true, state: { reason: code } })
+    })
+    get<{ user: ApiUser; rights: ServerRights; session?: { sessionId: string; idleTimeoutMinutes?: number } | null; watermark?: string | null }>('/auth/me')
+      .then((me) => {
+        patchSession({ ...sessionFromUser(me.user), sessionId: me.session?.sessionId, idleTimeoutMinutes: me.session?.idleTimeoutMinutes, watermark: me.watermark ?? null })
+        applyServerRights(me.rights)
+        if (me.session?.idleTimeoutMinutes) policyStore.set((p) => ({ ...p, sessionIdleMinutes: me.session!.idleTimeoutMinutes! }))
+        rbacChanged()
+        bump((n) => n + 1)
+        if (me.user.role !== 'Franchisee') {
+          loadSites().then((ok) => (ok ? undefined : loadSiteDirectory())).catch(() => loadSiteDirectory().catch(() => undefined))
+          loadNetwork().catch(() => undefined)
+        } else loadMySites().catch(() => undefined)
+        loadCategories().catch(() => undefined)
+      })
+      .catch((e) => {
+        if (e instanceof ApiError && e.status !== 401) toast(e.message || 'Could not load your profile.', 'error')
+      })
+    return () => {
+      off()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sign out after the policy's idle time; while active, a heartbeat keeps the server idle timer alive.
+  useEffect(() => {
+    if (!session) return
+    let last = Date.now()
+    let lastBeat = Date.now()
+    const touch = () => (last = Date.now())
+    const evs = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'] as const
+    evs.forEach((e) => window.addEventListener(e, touch, { passive: true }))
+    const t = setInterval(() => {
+      setNow(stamp())
+      if (Date.now() - last > policy.sessionIdleMinutes * 60_000) {
+        signOut()
+        navigate('/login', { replace: true, state: { reason: 'IDLE_TIMEOUT' } })
+        return
+      }
+      if (apiEnabled && last > lastBeat && Date.now() - lastBeat > 60_000) {
+        lastBeat = Date.now()
+        post('/auth/heartbeat').catch(() => undefined)
+      }
+    }, 15_000)
+    return () => {
+      clearInterval(t)
+      evs.forEach((e) => window.removeEventListener(e, touch))
+    }
+  }, [policy.sessionIdleMinutes]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Only the links this role can open (same rules as the current app).
+  const groups = useMemo(
+    () =>
+      NAV.map((g) => ({
+        ...g,
+        links: g.links.filter((l) => !l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))).map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)),
+      })).filter((g) => g.links.length > 0),
+    [role, unread],
+  )
+
+  const blocked = pathname === '/' ? null : routeBlock(pathname, role) || serverBlock(pathname, role)
+  if (!session) return <Navigate to="/login" replace />
+  const label = role === 'Franchisee' ? 'Franchise console' : 'Operations console'
+  const mark = session.watermark ?? (policy.watermarkEnabled ? `${session.name} · ${session.email ?? session.userId ?? ''}` : null)
+  return (
+    <>
+      <DeskFrame label={label} groups={groups}>
+        {/* Same access rules and copy protection as the current app. */}
+        <div className={can('Copy', role) ? 'contents' : 'contents select-none'}>
+          {blocked ? (
+            <Card>
+              <EmptyState icon="lock" title="Not available for your role" description={blocked} />
+            </Card>
+          ) : (
+            <PageBoundary key={pathname}>
+              <Outlet />
+            </PageBoundary>
+          )}
+        </div>
+      </DeskFrame>
+      {mark ? <Watermark text={`${mark} · ${now}`} /> : null}
+    </>
+  )
+}

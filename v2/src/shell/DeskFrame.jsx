@@ -1,0 +1,388 @@
+// Copied from MealJi Admin src/components/Shell.jsx (DeskFrame + UserMenu). Only the brand, account source and an
+// extra "My account" menu item differ.
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Icon, Logo } from "../ds/icons";
+import { cx } from "../ds/cx";
+import { Avatar } from "../ds/ui";
+import { useAccount } from "./account";
+
+function UserMenu({ compact = false }) {
+  const { user, logout } = useAccount();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onClick(event) {
+      if (!ref.current?.contains(event.target)) setOpen(false);
+    }
+    function onKey(event) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function signOut() {
+    setLeaving(true);
+    await logout();
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 rounded-md p-1 text-left transition hover:bg-sunken"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={compact ? `${user.name}, account menu` : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Avatar name={user.name} size={26} />
+        <span className={cx("min-w-0 flex-1 transition-opacity", compact && "opacity-0")}>
+          <span className="block truncate text-xs leading-4 font-medium text-ink">{user.name}</span>
+          <span className="block truncate text-[11px] leading-4 text-muted">{user.role}</span>
+        </span>
+        <Icon name="chevronsUpDown" size={13} className={cx("shrink-0 text-subtle", compact && "hidden")} />
+      </button>
+      {open ? (
+        <div role="menu" className="absolute bottom-full left-0 z-40 mb-1.5 w-56 animate-pop-in overflow-hidden rounded-lg border border-line bg-paper shadow-pop">
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+            <Avatar name={user.name} size={30} />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-medium text-ink">{user.name}</p>
+              <p className="truncate text-[11px] text-muted">{user.email || user.mobile}</p>
+            </div>
+          </div>
+          <div className="p-1">
+            <div className="px-2 py-1.5 text-[11px] text-muted">
+              Signed in as <span className="font-medium text-ink-soft">{user.role}</span>
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              onClick={() => { setOpen(false); navigate("/account"); }}
+            >
+              <Icon name="user" size={14} />
+              My account
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-danger-700 hover:bg-danger-50 disabled:opacity-60"
+              onClick={signOut}
+              disabled={leaving}
+            >
+              <Icon name="logOut" size={14} />
+              {leaving ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const SIDEBAR_KEY = "dexter.v2.sidebar.pinned";
+
+const desktopQuery = typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)") : null;
+
+function useIsDesktop() {
+  return useSyncExternalStore(
+    (notify) => {
+      desktopQuery?.addEventListener("change", notify);
+      return () => desktopQuery?.removeEventListener("change", notify);
+    },
+    () => Boolean(desktopQuery?.matches),
+    () => true,
+  );
+}
+
+/** Menu items whose label, section or keywords contain every word typed (case-insensitive). */
+function filterGroups(groups, query) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return groups;
+  return groups
+    .map((group) => ({
+      ...group,
+      links: group.links.filter((link) => {
+        const haystack = `${link.label} ${group.title} ${link.keywords || ""}`.toLowerCase();
+        return words.every((word) => haystack.includes(word));
+      }),
+    }))
+    .filter((group) => group.links.length);
+}
+
+/** Title of the menu section whose link matches the path (same rule NavLink uses for "active"). */
+function sectionFor(groups, pathname) {
+  const matches = (link) => (link.end ? pathname === link.to : pathname === link.to || pathname.startsWith(`${link.to}/`));
+  return groups.find((group) => group.links.some(matches))?.title || null;
+}
+
+export function DeskFrame({ label, groups: sections, children }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
+  const [focusSearch, setFocusSearch] = useState(0);
+  const navigate = useNavigate();
+  const shown = filterGroups(sections, query);
+  const firstMatch = query.trim() ? shown[0]?.links[0] : null;
+
+  // "/" or Ctrl/Cmd+K jumps to the menu search from anywhere (not while typing in a field).
+  useEffect(() => {
+    function onKey(event) {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable;
+      const slash = event.key === "/" && !typing;
+      const ctrlK = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
+      if (!slash && !ctrlK) return;
+      event.preventDefault();
+      setOpen(true);
+      setFocusSearch((n) => n + 1);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // On phones the drawer is inert until it has opened, so focus once that render is on screen.
+  useEffect(() => {
+    if (!focusSearch) return;
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, [focusSearch]);
+  const isDesktop = useIsDesktop();
+
+  // Desktop: the sidebar starts collapsed to icons and opens while hovered or focused, pushing the
+  // page over rather than covering it. The arrow pins it open.
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) !== "pinned";
+    } catch {
+      return true;
+    }
+  });
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const hoverTimer = useRef(null);
+  const compact = isDesktop && collapsed && !hovered && !focused;
+
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    setHovered(false);
+    setFocused(false);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, next ? "collapsed" : "pinned");
+    } catch {
+      // Private windows may refuse storage; the choice then lasts for this visit.
+    }
+  }
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  const location = useLocation();
+  const [lastPath, setLastPath] = useState(location.pathname);
+
+  // Menu sections start closed, except the one holding the current page.
+  const activeSection = sectionFor(sections, location.pathname);
+  const [openSections, setOpenSections] = useState(() => new Set(activeSection ? [activeSection] : []));
+  const searching = Boolean(query.trim());
+
+  function toggleSection(title) {
+    setOpenSections((current) => {
+      const next = new Set(current);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  }
+
+  // On navigation: close the mobile drawer, clear the menu search and open the new page's section.
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname);
+    if (open) setOpen(false);
+    if (query) setQuery("");
+    if (activeSection && !openSections.has(activeSection)) setOpenSections(new Set([...openSections, activeSection]));
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-canvas">
+      {open ? (
+        <button type="button" className="fixed inset-0 z-30 animate-fade-in bg-ink/40 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)} />
+      ) : null}
+      {/* Holds the sidebar's width in the page layout, so the page shrinks as the sidebar opens instead of being covered. */}
+      <div aria-hidden="true" className={cx("hidden shrink-0 transition-[width] duration-200 lg:block", compact ? "w-14" : "w-48")} />
+      <aside
+        className={cx(
+          "fixed inset-y-0 left-0 z-40 flex w-48 flex-col border-r border-line bg-paper transition-[transform,width] duration-200 lg:translate-x-0",
+          open ? "translate-x-0 shadow-pop" : "-translate-x-full",
+          compact && "lg:w-14",
+        )}
+        aria-label="Primary"
+        inert={!isDesktop && !open}
+        onMouseEnter={() => {
+          if (!collapsed) return;
+          clearTimeout(hoverTimer.current);
+          // A short delay so passing the mouse across the sidebar does not fling it open.
+          hoverTimer.current = setTimeout(() => setHovered(true), 120);
+        }}
+        onMouseLeave={() => {
+          clearTimeout(hoverTimer.current);
+          setHovered(false);
+        }}
+        // Keyboard focus opens it (Tab, "/" or Ctrl+K); a mouse click inside does not hold it open.
+        onFocus={(event) => {
+          if (event.target.matches(":focus-visible")) setFocused(true);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+        }}
+      >
+        <div className={cx("flex shrink-0 items-center gap-2 overflow-hidden border-b border-line px-4 transition-[height]", compact ? "h-12" : "h-16")}>
+          {compact ? (
+            <Logo size={24} />
+          ) : (
+            <>
+              <img src="/dexter-logo.png" alt="Dexter India" className="h-11 w-auto shrink-0 object-contain" title={label} />
+            </>
+          )}
+          <button type="button" className="ml-auto rounded-md p-1 text-muted hover:bg-sunken lg:hidden" onClick={() => setOpen(false)} aria-label="Close navigation">
+            <Icon name="x" size={16} />
+          </button>
+          <button
+            type="button"
+            className={cx("ml-auto hidden shrink-0 rounded-md p-1 text-muted hover:bg-sunken hover:text-ink lg:block", compact && "lg:hidden")}
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Keep the sidebar open" : "Collapse the sidebar"}
+            title={collapsed ? "Keep open" : "Collapse"}
+          >
+            <Icon name={collapsed ? "chevronRight" : "chevronLeft"} size={15} />
+          </button>
+        </div>
+        <div className="shrink-0 px-2 pt-2.5">
+          <label className="relative block">
+            <span className="sr-only">Search the menu</span>
+            <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-subtle" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && firstMatch) {
+                  event.preventDefault();
+                  navigate(firstMatch.to);
+                } else if (event.key === "Escape") {
+                  setQuery("");
+                  event.currentTarget.blur();
+                }
+              }}
+              placeholder={compact ? "" : "Search menu"}
+              aria-describedby="menu-search-hint"
+              // Collapsed, the box disappears and only the search icon shows.
+              className={cx(
+                "h-8 w-full rounded-md border pr-8 pl-8 text-[13px] text-ink placeholder:text-subtle focus:border-brand-500 focus:bg-paper focus:outline-none focus:ring-2 focus:ring-brand-100 [&::-webkit-search-cancel-button]:hidden",
+                compact ? "cursor-pointer border-transparent bg-transparent hover:bg-sunken" : "border-line bg-canvas",
+              )}
+            />
+            {query ? (
+              <button type="button" className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-1 text-subtle hover:bg-sunken hover:text-ink" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label="Clear menu search">
+                <Icon name="x" size={12} />
+              </button>
+            ) : compact ? null : (
+              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-line px-1 text-[10px] leading-4 text-subtle">/</kbd>
+            )}
+          </label>
+          <p id="menu-search-hint" className="sr-only">Type to filter the menu. Enter opens the first match, Escape clears.</p>
+        </div>
+        {/* No scrollbar while collapsed: it would crowd the icon strip, and hovering opens the full menu. */}
+        <nav className={cx("min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-3", compact ? "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "scrollbar-thin")}>
+          {query.trim() && !shown.length ? (
+            <p className="px-2 py-2 text-[13px] text-muted">Nothing in the menu matches “{query.trim()}”.</p>
+          ) : null}
+          {/* Section headings read as headings (dark, bold, set apart by a rule) and open or close their links. */}
+          {shown.map((section) => {
+            const expanded = searching || openSections.has(section.title);
+            const listId = `menu-${section.title.toLowerCase().replace(/\W+/g, "-")}`;
+            return (
+            <div key={section.title} className="mt-2 border-t border-line pt-2 first:mt-0 first:border-t-0 first:pt-0">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1 text-left text-[12px] leading-4 font-semibold whitespace-nowrap text-ink transition hover:bg-sunken"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                aria-label={compact ? section.title : undefined}
+                onClick={() => toggleSection(section.title)}
+                disabled={searching}
+              >
+                {/* The section's coloured icon stays visible in the collapsed sidebar; its name and arrow fade out. */}
+                <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md text-white shadow-sm", section.tile || "bg-slate-500")}>
+                  <Icon name={section.icon || "layers"} size={12} />
+                </span>
+                <span className={cx("flex-1 transition-opacity", compact && "opacity-0")}>{section.title}</span>
+                <Icon name="chevronDown" size={13} className={cx("shrink-0 text-subtle transition-transform", !expanded && "-rotate-90", compact && "opacity-0")} />
+              </button>
+              <ul id={listId} className={cx("mt-1 space-y-0.5", !expanded && "hidden")}>
+                {section.links.map((link) => (
+                  <li key={link.to}>
+                    <NavLink
+                      to={link.to}
+                      end={link.end}
+                      aria-label={compact ? link.label : undefined}
+                      className={({ isActive }) => cx(
+                        "group relative flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap transition",
+                        isActive ? "bg-brand-50 font-medium text-brand-700" : "font-normal text-muted hover:bg-sunken hover:text-ink",
+                        link === firstMatch && !isActive && "bg-sunken text-ink",
+                      )}
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <Icon name={link.icon} size={15} className={cx("shrink-0", isActive ? "text-brand-600" : "text-subtle group-hover:text-ink-soft")} />
+                          <span className={cx("transition-opacity", compact && "opacity-0")}>{link.label}</span>
+                          {link.badge ? (
+                            <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums", compact && "absolute left-7 -mt-4 ml-0")}>
+                              {link.badge > 99 ? "99+" : link.badge}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            );
+          })}
+        </nav>
+        <div className="shrink-0 border-t border-line p-2">
+          <UserMenu compact={compact} />
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur sm:px-5 lg:hidden">
+          <button type="button" className="-ml-1 rounded-md p-1.5 text-ink-soft hover:bg-sunken" onClick={() => setOpen(true)} aria-label="Open navigation">
+            <Icon name="menu" size={18} />
+          </button>
+          <div className="flex items-center gap-2">
+            <img src="/dexter-logo.png" alt="Dexter India" className="h-8 w-auto object-contain" />
+          </div>
+        </header>
+        <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex min-h-full w-full max-w-7xl min-w-0 flex-col px-4 py-4 sm:px-5 lg:px-6 lg:py-5 has-[[data-fill]]:h-full">
+            {/* Pages marked data-fill size to the viewport so only their table scrolls. */}
+            {children}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+

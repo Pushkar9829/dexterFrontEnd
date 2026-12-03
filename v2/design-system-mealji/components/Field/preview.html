@@ -1,0 +1,17 @@
+<!-- @dsCard group="Forms" height=190 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>preview</title></head>
+<body>
+<div class="mj-pad">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
+<label class="mj-field"><span class="mj-label">Kitchen name<span class="req">*</span></span><input class="mj-input" value="MealJi Sector 65"></label>
+<label class="mj-field"><span class="mj-label">Delivery radius (km)</span><input class="mj-input is-focus mj-num" value="10"><span class="mj-hint">Orders from farther away are refused.</span></label>
+<label class="mj-field"><span class="mj-label">Price</span><span style="position:relative"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)">₹</span><input class="mj-input mj-num" style="padding-left:24px" value="249"></span></label>
+<label class="mj-field"><span class="mj-label">GSTIN</span><input class="mj-input is-invalid" value="09ABCDE1234"><span class="mj-error"><svg class="mj-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></svg>Enter all 15 characters of the GSTIN</span></label>
+<label class="mj-field"><span class="mj-label">City</span><input class="mj-input" placeholder="Noida"></label>
+<label class="mj-field"><span class="mj-label">Billing entity</span><input class="mj-input" value="Locked by finance" disabled></label>
+</div>
+</div>
+</body>
+</html>

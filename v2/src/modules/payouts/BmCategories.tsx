@@ -1,0 +1,236 @@
+// /finance/payouts/business/categories: BM site category master. Same as the current screen: search, business
+// model and status filters, CSV, add / edit (Create or Edit right) in a dialog with auto code, duplicate-name and
+// franchise-name checks, required heads / share rule / effective date, draft for new categories; activate /
+// deactivate (blocked while active BM sites use it); pending partner-share rule note; franchise categories read-only.
+// In API mode success is shown only after the server accepted the change.
+import { useMemo, useState } from 'react'
+import { toast } from '@/components/ui/Toast'
+import { apiCategoryStatus, apiEnabled, apiSaveCategory } from '@/data/payoutApi'
+import { downloadCsv } from '@/lib/export'
+import { can, useRole } from '@/lib/rbac'
+import { EXPENSE_HEADS, businessStore, logPayout, useBusiness, useFinanceRules, type BmCategory, type FranchiseCategory } from '@/data/payout'
+import { actor, clearDraft, getDraft, saveDraft, touchMeta } from '@/pages/payout/business/bmStore'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { BmFrame } from './bm'
+import { dateOnly, type SelectEvent } from './shared'
+import { FIn, FSel } from './table'
+
+const SHARE_RULES = ['None', 'As per agreement', 'Fixed amount per month', 'Percentage of gross payout', 'Percentage of post-rent payout', 'Percentage of post-expense profit']
+type Form = BmCategory
+const blank = (code: string): Form => ({ code, name: '', businessModel: '', description: '', applicablePayout: true, expenseRules: [...EXPENSE_HEADS], partnerShareRule: '', effectiveFrom: '', status: 'Active' })
+
+export default function BmCategories() {
+  useRole()
+  const b = useBusiness()
+  const rules = useFinanceRules()
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState('')
+  const [model, setModel] = useState('')
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(10)
+  const [frPage, setFrPage] = useState(1)
+  const [edit, setEdit] = useState<{ form: Form; isNew: boolean } | null>(null)
+  const [busy, setBusy] = useState('')
+  const canEdit = can('Create') || can('Edit')
+
+  const rows = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return b.bmCategories.filter((c) => (!status || c.status === status) && (!model || c.businessModel === model) && (!s || `${c.code} ${c.name} ${c.description} ${c.businessModel}`.toLowerCase().includes(s)))
+  }, [b.bmCategories, q, status, model])
+  const models = useMemo(() => [...new Set(b.bmCategories.map((c) => c.businessModel))], [b.bmCategories])
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const filtered = Boolean(q || status || model)
+
+  const nextCode = () => `BMC-${String(b.bmCategories.reduce((m, c) => Math.max(m, Number(c.code.replace(/\D/g, '')) || 0), 0) + 1).padStart(2, '0')}`
+  const openNew = () => setEdit({ form: getDraft<Form>('category-new') ?? blank(nextCode()), isNew: true })
+
+  const toggle = async (c: BmCategory) => {
+    const inUse = b.bmSites.filter((s) => s.category === c.code && s.status === 'Active').length
+    if (c.status === 'Active' && inUse) {
+      toast(`${c.code} is used by ${inUse} active BM site(s) — remap them before deactivating`, 'error')
+      return
+    }
+    const to = c.status === 'Active' ? 'Inactive' : 'Active'
+    businessStore.set((s) => ({ ...s, bmCategories: s.bmCategories.map((x) => (x.code === c.code ? { ...x, status: to } : x)) }))
+    touchMeta('categoryMeta', c.code, `Status → ${to}`)
+    logPayout({ by: actor(), area: 'BM Category Master', ref: c.code, action: `Status changed to ${to}` })
+    if (apiEnabled) {
+      setBusy(c.code)
+      const ok = await apiCategoryStatus(c.code, to)
+      setBusy('')
+      if (!ok) return
+    }
+    toast(`${c.code} is now ${to}`)
+  }
+  const download = () =>
+    downloadCsv(
+      'bm_category_master',
+      ['Code', 'Name', 'Business Model', 'Description', 'Applicable Payout', 'Expense Heads', 'Partner Share Rule', 'Effective From', 'Status'],
+      rows.map((r) => [r.code, r.name, r.businessModel, r.description, r.applicablePayout ? 'Yes' : 'No', r.expenseRules.join(' | '), r.partnerShareRule, r.effectiveFrom, r.status]),
+    )
+
+  return (
+    <BmFrame
+      current="categories"
+      title="BM site categories"
+      meta={<Badge>{b.bmCategories.length}</Badge>}
+      sub="Separate category master for Business Model sites. Franchise and BM categories never share a mapping."
+      actions={canEdit ? <Button size="sm" icon="plus" onClick={openNew}>Add BM category</Button> : null}
+    >
+      {rules.partnerShareBasis === null ? <Alert tone="warning">Partner share basis is a pending Finance decision (§21-08). Categories record the agreed rule text; P&L uses the Partner Share expense actually recorded for the site.</Alert> : null}
+      <Card className="flex flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <SearchInput className="w-full sm:w-56" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Code, name, model…" aria-label="Search categories" />
+          <Select className="w-44" value={model} onChange={(e: SelectEvent) => { setModel(e.target.value); setPage(1) }} aria-label="Business model">
+            <option value="">Any business model</option>
+            {models.map((m) => <option key={m} value={m}>{m}</option>)}
+          </Select>
+          <Select className="w-36" value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
+            <option value="">Any status</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </Select>
+          {filtered ? <Button variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setStatus(''); setModel(''); setPage(1) }}>Clear</Button> : null}
+          <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
+        </div>
+        <DataTable
+          rows={pageRows}
+          rowKey={(r: BmCategory) => r.code}
+          minWidth={1250}
+          empty={<EmptyState icon={filtered ? 'search' : 'tag'} title={filtered ? 'No categories match' : 'No BM categories yet'} />}
+          columns={[
+            { key: 'code', header: 'Code', cell: (r: BmCategory) => <span className="font-semibold text-ink">{r.code}</span> },
+            { key: 'name', header: 'Category name', cell: (r: BmCategory) => r.name },
+            { key: 'model', header: 'Business model', cell: (r: BmCategory) => r.businessModel },
+            { key: 'desc', header: 'Description', cell: (r: BmCategory) => <span className="line-clamp-2 max-w-[220px]">{r.description}</span> },
+            { key: 'pay', header: 'Applicable payout', cell: (r: BmCategory) => (r.applicablePayout ? 'Yes' : 'No') },
+            { key: 'heads', header: 'Expense heads', cell: (r: BmCategory) => <div className="flex max-w-[260px] flex-wrap gap-1">{r.expenseRules.map((h) => <Badge key={h} tone="info">{h}</Badge>)}</div> },
+            { key: 'share', header: 'Partner share rule', cell: (r: BmCategory) => r.partnerShareRule },
+            { key: 'eff', header: 'Effective', cell: (r: BmCategory) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)}</span> },
+            { key: 'sites', header: 'Sites', align: 'right', cell: (r: BmCategory) => b.bmSites.filter((s) => s.category === r.code).length },
+            { key: 'st', header: 'Status', cell: (r: BmCategory) => <Badge tone={r.status === 'Active' ? 'success' : 'neutral'} dot>{r.status}</Badge> },
+            {
+              key: 'act',
+              header: '',
+              cell: (r: BmCategory) =>
+                canEdit ? (
+                  <span className="flex gap-1">
+                    <Button variant="ghost" size="icon-sm" icon="edit" aria-label={`Edit ${r.code}`} title="Edit" onClick={() => setEdit({ form: { ...r }, isNew: false })} />
+                    <Button variant="ghost" size="icon-sm" icon="power" loading={busy === r.code} aria-label={`${r.status === 'Active' ? 'Deactivate' : 'Activate'} ${r.code}`} title={r.status === 'Active' ? 'Deactivate' : 'Activate'} onClick={() => toggle(r)} />
+                  </span>
+                ) : <span className="text-subtle">—</span>,
+            },
+          ]}
+        />
+        {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={(n: number) => { setLimit(n); setPage(1) }} /> : null}
+      </Card>
+
+      <Card className="flex flex-col overflow-hidden">
+        <CardHeader title="Franchise site categories (read-only)" description="Maintained in the Franchise Model vertical; cannot be selected for BM sites." icon="lock" />
+        <DataTable
+          rows={b.franchiseCategories.slice((frPage - 1) * 5, frPage * 5)}
+          rowKey={(r: FranchiseCategory) => r.code}
+          minWidth={600}
+          empty={<EmptyState icon="tag" title="No franchise categories" />}
+          columns={[
+            { key: 'code', header: 'Code', cell: (r: FranchiseCategory) => r.code },
+            { key: 'name', header: 'Name', cell: (r: FranchiseCategory) => r.name },
+            { key: 'desc', header: 'Description', cell: (r: FranchiseCategory) => r.description },
+            { key: 'v', header: 'Vertical', cell: () => <Badge tone="violet">Franchise Model</Badge> },
+            { key: 'st', header: 'Status', cell: (r: FranchiseCategory) => <Badge tone={r.status === 'Active' ? 'success' : 'neutral'} dot>{r.status}</Badge> },
+          ]}
+        />
+        {b.franchiseCategories.length > 5 ? <Pagination page={frPage} limit={5} total={b.franchiseCategories.length} onPage={setFrPage} /> : null}
+      </Card>
+
+      {edit ? <CategoryModal key={edit.form.code} initial={edit.form} isNew={edit.isNew} existing={b.bmCategories} franchise={b.franchiseCategories} onClose={() => setEdit(null)} /> : null}
+    </BmFrame>
+  )
+}
+
+function CategoryModal({ initial, isNew, existing, franchise, onClose }: { initial: Form; isNew: boolean; existing: BmCategory[]; franchise: FranchiseCategory[]; onClose: () => void }) {
+  const [f, setF] = useState<Form>(initial)
+  const [e, setE] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }))
+
+  const submit = async () => {
+    const err: Record<string, string> = {}
+    const name = f.name.trim()
+    if (!name) err.name = 'Category name is required'
+    else if (existing.some((c) => c.code !== f.code && c.name.toLowerCase() === name.toLowerCase())) err.name = 'A BM category with this name already exists'
+    else if (franchise.some((c) => c.name.toLowerCase() === name.toLowerCase())) err.name = 'This name is a Franchise category — BM categories must be separate'
+    if (!f.businessModel.trim()) err.businessModel = 'Business model is required'
+    if (!f.expenseRules.length) err.expenseRules = 'Select at least one applicable expense head'
+    if (!f.partnerShareRule) err.partnerShareRule = 'Select the partner share rule'
+    if (!f.effectiveFrom) err.effectiveFrom = 'Effective date is required'
+    setE(err)
+    if (Object.keys(err).length) return
+    const rec: BmCategory = { ...f, name, businessModel: f.businessModel.trim(), description: f.description.trim() }
+    if (isNew) businessStore.set((s) => ({ ...s, bmCategories: [...s.bmCategories, rec] }))
+    else businessStore.set((s) => ({ ...s, bmCategories: s.bmCategories.map((c) => (c.code === rec.code ? rec : c)) }))
+    touchMeta('categoryMeta', rec.code, isNew ? 'Created' : 'Updated')
+    logPayout({ by: actor(), area: 'BM Category Master', ref: rec.code, action: isNew ? 'Category created' : 'Category updated', after: rec.name })
+    if (isNew) clearDraft('category-new')
+    if (apiEnabled) {
+      setBusy(true)
+      const ok = await apiSaveCategory(isNew, rec)
+      setBusy(false)
+      if (!ok) return
+    }
+    toast(`${rec.code} ${isNew ? 'created' : 'updated'}`)
+    onClose()
+  }
+  const draft = () => {
+    if (isNew) {
+      saveDraft('category-new', f)
+      toast('Draft saved')
+    } else toast('Drafts are kept for new categories only', 'info')
+  }
+
+  return (
+    <Modal
+      title={isNew ? 'Add BM category' : `Edit ${f.code}`}
+      description="BM site category master"
+      onClose={busy ? undefined : onClose}
+      dismissible={!busy}
+      size="2xl"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>Back</Button>
+          <Button variant="secondary" icon="file" onClick={draft} disabled={busy}>Save draft</Button>
+          <Button icon="send" onClick={submit} loading={busy}>{isNew ? 'Submit' : 'Save changes'}</Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FIn label="Category code" value={f.code} onChange={() => undefined} disabled hint="Auto-generated, unique" />
+        <FIn label="Category name" required value={f.name} error={e.name} onChange={(v) => set('name', v)} />
+        <Field label="Business model" required error={e.businessModel}>
+          <Input value={f.businessModel} invalid={Boolean(e.businessModel)} list="bm-models" placeholder="e.g. Owned & Operated" onChange={(x: React.ChangeEvent<HTMLInputElement>) => set('businessModel', x.target.value)} />
+        </Field>
+        <datalist id="bm-models">
+          <option value="Owned & Operated" />
+          <option value="Partner Operated" />
+        </datalist>
+        <FSel label="Applicable payout" required value={f.applicablePayout ? 'Yes' : 'No'} onChange={(v) => set('applicablePayout', v !== 'No')} options={['Yes', 'No']} all={null} />
+        <FSel label="Partner share rule" required value={f.partnerShareRule} error={e.partnerShareRule} onChange={(v) => set('partnerShareRule', v)} options={SHARE_RULES.includes(f.partnerShareRule) || !f.partnerShareRule ? SHARE_RULES : [f.partnerShareRule, ...SHARE_RULES]} all="Select" />
+        <FIn label="Effective date" required type="date" value={f.effectiveFrom} error={e.effectiveFrom} onChange={(v) => set('effectiveFrom', v)} />
+        <FSel label="Status" required value={f.status} onChange={(v) => set('status', (v || 'Active') as Form['status'])} options={['Active', 'Inactive']} all={null} />
+        <Field label="Description" className="sm:col-span-2">
+          <Textarea value={f.description} onChange={(x: React.ChangeEvent<HTMLTextAreaElement>) => set('description', x.target.value)} />
+        </Field>
+        <Field label="Expense rules — applicable heads" required error={e.expenseRules} className="sm:col-span-2">
+          <div className="flex flex-wrap gap-4">
+            {EXPENSE_HEADS.map((h) => (
+              <label key={h} className="flex items-center gap-1.5 text-[13px] text-ink">
+                <input type="checkbox" className="accent-brand-600" checked={f.expenseRules.includes(h)} onChange={(x) => set('expenseRules', x.target.checked ? [...f.expenseRules, h] : f.expenseRules.filter((y) => y !== h))} />
+                {h}
+              </label>
+            ))}
+          </div>
+        </Field>
+      </div>
+    </Modal>
+  )
+}

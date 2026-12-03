@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { fetchAll } from '@/data/bizApi'
+import { downloadCsv } from '@/lib/export'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { SortHeader, myDocs, myFranchise, mySites, parseSort, rq, siteFromMine, siteInfos, sortBy, sortParam, useNetworkIndex, type FrInfo, type Sort } from './data'
+import { DOC_META, DOC_SEQUENCE, LEGAL_STATUSES, StatusPill, ViewOnlyNote, enc, errText, sendReminder, sentence, useLegalAccess, type LegalDoc, type SiteInfo } from './shared'
+
+// Legal data register (current /legal/data): one row per site with legal documents, readiness and agreement status.
+
+type Row = {
+  siteId: string
+  atmId: string
+  frId: string
+  franchiseName: string
+  location: string
+  city: string
+  state: string
+  contact: string
+  model: string
+  loi: string
+  docs: LegalDoc[]
+  approved: number
+  cleared: boolean
+  agreement: string
+  agreementVersion: string
+  pending: LegalDoc[]
+}
+
+/** Staff: GET /legal/docs + GET /legal/sites/:id per site. Franchise users: GET /my/legal/docs + /my/sites (+ /my/franchise). */
+async function loadRows(franchisee: boolean): Promise<Row[]> {
+  const docs = franchisee ? await myDocs() : await fetchAll<LegalDoc>('/legal/docs', { sort: 'siteId' })
+  const bySite = new Map<string, LegalDoc[]>()
+  docs.forEach((d) => bySite.set(d.siteId, [...(bySite.get(d.siteId) ?? []), d]))
+  const ids = [...bySite.keys()]
+  let infoOf: (id: string) => SiteInfo | null
+  if (franchisee) {
+    const [sites, fr] = await Promise.all([mySites(), myFranchise()])
+    const m = new Map(sites.map((x) => [x.siteId, siteFromMine(x, fr)]))
+    infoOf = (id) => m.get(id) ?? null
+  } else {
+    const m = await siteInfos(ids)
+    infoOf = (id) => m.get(id) ?? null
+  }
+  return ids.map((id) => {
+    const ds = bySite.get(id)!
+    const s = infoOf(id)
+    const agr = ds.find((d) => d.kind === 'AGR')
+    const approved = DOC_SEQUENCE.filter((k) => ds.find((d) => d.kind === k)?.status === 'Approved').length
+    return {
+      siteId: id,
+      atmId: s?.atmId ?? ds[0]?.atmId ?? '',
+      frId: s?.frId ?? ds[0]?.frId ?? '',
+      franchiseName: s?.franchiseName ?? ds[0]?.frId ?? '',
+      location: s?.location ?? '',
+      city: s?.district ?? '',
+      state: s?.state ?? '',
+      contact: s?.contact?.phone ?? '',
+      model: s?.model ?? '',
+      loi: ds.find((d) => d.siteLoi)?.siteLoi ?? '',
+      docs: ds,
+      approved,
+      cleared: approved === DOC_SEQUENCE.length,
+      agreement: agr?.status ?? 'Not started',
+      agreementVersion: agr?.version ?? '',
+      pending: ds.filter((d) => d.status === 'Action Required' || d.status === 'Resubmission Required'),
+    }
+  })
+}
+
+const FILTERS = ['q', 'clearance', 'state', 'city', 'agreement', 'franchise', 'model', 'mf', 'sort'] as const
+const FILTER_KEYS = FILTERS.filter((k) => k !== 'sort')
+
+/** Sortable value of a register column. */
+const colValue = (r: Row & { mf: string }, key: string): string | number => {
+  switch (key) {
+    case 'site':
+      return r.siteId
+    case 'loc':
+      return `${r.location} ${r.city} ${r.state}`
+    case 'fr':
+      return r.franchiseName
+    case 'ph':
+      return r.contact
+    case 'md':
+      return r.model
+    case 'mf':
+      return r.mf
+    case 'agr':
+      return r.agreement
+    case 'ready':
+      return r.approved
+    case 'pend':
+      return r.pending.length
+    default:
+      return ''
+  }
+}
+
+export default function SiteRegister() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const a = useLegalAccess()
+  const { values, page, update } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [selected, setSelected] = useState<string[]>([])
+  const [reminding, setReminding] = useState(false)
+  const list = useApi(() => loadRows(a.franchisee), [a.franchisee])
+  const net = useNetworkIndex()
+  // Franchise name and MF from the franchise hierarchy (GET /franchises) when the role can read it; else the legal site record.
+  const all = useMemo(
+    () =>
+      (list.data ?? []).map((r) => {
+        const f: FrInfo | undefined = net?.get(r.frId)
+        return { ...r, franchiseName: f?.name ?? r.franchiseName, mf: f?.mf ?? '', mfKnown: !!f }
+      }),
+    [list.data, net],
+  )
+  type R = (typeof all)[number]
+  const opts = (pick: (r: R) => string, from: R[] = all) => [...new Set(from.map(pick).filter(Boolean))].sort()
+  const states = useMemo(() => opts((r) => r.state), [all]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cities = useMemo(() => opts((r) => r.city, all.filter((r) => !values.state || r.state === values.state)), [all, values.state]) // eslint-disable-line react-hooks/exhaustive-deps
+  const franchiseOpts = useMemo(() => opts((r) => r.franchiseName), [all]) // eslint-disable-line react-hooks/exhaustive-deps
+  const modelOpts = useMemo(() => opts((r) => r.model), [all]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mfOpts = useMemo(() => opts((r) => r.mf), [all]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sort = parseSort(values.sort)
+  const setSort = (s: Sort) => update({ sort: sortParam(s) }, { replace: true })
+  const rows = useMemo(() => {
+    const q = values.q.toLowerCase()
+    const out = all.filter(
+      (r) =>
+        (!values.clearance || (values.clearance === 'cleared' ? r.cleared : !r.cleared)) &&
+        (!values.state || r.state === values.state) &&
+        (!values.city || r.city === values.city) &&
+        (!values.agreement || r.agreement === values.agreement) &&
+        (!values.franchise || r.franchiseName === values.franchise) &&
+        (!values.model || r.model === values.model) &&
+        (!values.mf || (values.mf === '-' ? r.mfKnown && !r.mf : r.mf === values.mf)) &&
+        (!q || `${r.siteId} ${r.atmId} ${r.loi} ${r.location} ${r.city} ${r.state} ${r.franchiseName} ${r.frId} ${r.contact} ${r.model} ${r.mf}`.toLowerCase().includes(q)),
+    )
+    return sortBy(out, sort, colValue)
+  }, [all, values.clearance, values.state, values.city, values.agreement, values.franchise, values.model, values.mf, values.q, values.sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sh = (label: string, k: string) => <SortHeader label={label} k={k} sort={sort} onSort={setSort} />
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const filtered = FILTER_KEYS.some((k) => values[k])
+  const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.includes(r.siteId))
+  // A selection belongs to the view it was made in: clear it when the filters, search, page or page size change.
+  const viewKey = `${FILTER_KEYS.map((k) => values[k]).join('|')}|${page}|${limit}`
+  useEffect(() => setSelected([]), [viewKey])
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const clearAll = () => {
+    search.reset()
+    update(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])))
+  }
+  const missing = (['contact', 'model'] as const).filter((k) => rows.some((r) => !r[k])).map((k) => (k === 'contact' ? 'Contact number' : 'Model'))
+
+  const exportRows = (pick: R[], name: string) => {
+    downloadCsv(
+      name,
+      ['Site/LOI number', 'Site ID', 'ATM ID', 'Location', 'City', 'State', 'Name of franchisee', 'Franchise ID', 'Contact number', 'Model', 'MF (Master Franchise)', 'Agreement status', 'Approved documents', 'Compliance'],
+      pick.map((r) => [r.loi, r.siteId, r.atmId, r.location, r.city, r.state, r.franchiseName, r.frId, r.contact, r.model, r.mf, r.agreementVersion ? `${r.agreement} · ${r.agreementVersion}` : r.agreement, `${r.approved} of ${DOC_SEQUENCE.length}`, r.cleared ? 'Legally cleared' : 'Compliance pending']),
+    )
+    toast.success(`Exported ${pick.length} sites`)
+  }
+  const remind = async () => {
+    const pending = all.filter((r) => selected.includes(r.siteId)).flatMap((r) => r.pending)
+    if (!pending.length) return toast.info('Nothing pending with the selected franchisees')
+    setReminding(true)
+    const res = await Promise.allSettled(pending.map((d) => sendReminder(d.docId)))
+    const ok = res.filter((x) => x.status === 'fulfilled').length
+    const bad = res.find((x): x is PromiseRejectedResult => x.status === 'rejected')
+    if (ok) toast.success(`${ok} reminder${ok === 1 ? '' : 's'} sent to franchisees`, 'Recorded in each document history.')
+    if (bad) toast.error('Some reminders failed', `${errText(bad.reason)} The sites that failed stay selected; try again.`)
+    setReminding(false)
+    // Keep only the sites whose reminder failed, so a retry does not remind the others twice.
+    setSelected([...new Set(pending.filter((_, i) => res[i].status === 'rejected').map((d) => d.siteId))])
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        breadcrumbs={[{ label: 'Legal documents', to: rq('/legal', a.report) }]}
+        title="Legal sites"
+        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'site' : 'sites'}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            {a.exportCsv ? (
+              <Button variant="secondary" size="sm" icon="download" onClick={() => exportRows(rows, 'legal-data-register')} disabled={!rows.length}>
+                Export CSV
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <ViewOnlyNote />
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, location or franchisee" aria-label="Search sites" />
+          <Select className="w-40 shrink-0" value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Compliance">
+            <option value="">All sites</option>
+            <option value="pending">Compliance pending</option>
+            <option value="cleared">Legally cleared</option>
+          </Select>
+          <Select className="w-36 shrink-0" value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
+            <option value="">All states</option>
+            {states.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+          <Select className="w-36 shrink-0" value={values.city} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ city: e.target.value })} aria-label="City">
+            <option value="">All cities</option>
+            {cities.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+          <Select className="w-44 shrink-0" value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee">
+            <option value="">All franchisees</option>
+            {franchiseOpts.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </Select>
+          <Select className="w-32 shrink-0" value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
+            <option value="">All models</option>
+            {modelOpts.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </Select>
+          {net ? (
+            <Select className="w-40 shrink-0" value={values.mf} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ mf: e.target.value })} aria-label="MF">
+              <option value="">All MFs</option>
+              <option value="-">Not under an MF</option>
+              {mfOpts.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </Select>
+          ) : null}
+          <Select className="w-44 shrink-0" value={values.agreement} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ agreement: e.target.value })} aria-label="Agreement status">
+            <option value="">Any agreement status</option>
+            {[...LEGAL_STATUSES, 'Not started'].map((s) => (
+              <option key={s} value={s}>
+                Agreement: {sentence(s)}
+              </option>
+            ))}
+          </Select>
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        {selected.length ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+            <span className="font-medium text-brand-800">{selected.length} selected</span>
+            {a.exportCsv ? (
+              <Button size="sm" variant="secondary" icon="download" onClick={() => exportRows(all.filter((r) => selected.includes(r.siteId)), 'legal-data-selected')}>
+                Export selected
+              </Button>
+            ) : null}
+            {a.edit ? (
+              <Button size="sm" variant="secondary" icon="bell" loading={reminding} onClick={remind}>
+                Send reminders
+              </Button>
+            ) : null}
+            <Button size="sm" variant="ghost" icon="x" onClick={() => setSelected([])}>
+              Clear selection
+            </Button>
+          </div>
+        ) : null}
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={pageRows}
+            rowKey={(r: R) => r.siteId}
+            onRowClick={(r: R) => navigate(rq(`/legal/${enc(r.siteId)}`, a.report))}
+            minWidth={1240}
+            empty={
+              <EmptyState
+                icon={filtered ? 'search' : 'building'}
+                title={filtered ? 'No matching sites' : 'No sites with legal documents yet'}
+                description={filtered ? 'Try another search or filter.' : 'A site appears here once its first legal document is shared or uploaded.'}
+                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+              />
+            }
+            columns={[
+              {
+                key: 'sel',
+                header: (
+                  <input
+                    type="checkbox"
+                    aria-label="Select all on this page"
+                    checked={allOnPage}
+                    onChange={() => setSelected((s) => (allOnPage ? s.filter((id) => !pageRows.some((r) => r.siteId === id)) : [...new Set([...s, ...pageRows.map((r) => r.siteId)])]))}
+                  />
+                ),
+                className: 'w-8',
+                cell: (r: R) => <input type="checkbox" aria-label={`Select ${r.siteId}`} checked={selected.includes(r.siteId)} onChange={() => toggle(r.siteId)} />,
+              },
+              {
+                key: 'site',
+                header: sh('Site/LOI number', 'site'),
+                cell: (r: R) => (
+                  <span className="block">
+                    <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                      {r.siteId}
+                    </Link>
+                    <span className="text-[11px] text-muted tabular-nums">
+                      {r.loi ? `${r.loi} · ` : ''}ATM {r.atmId || '—'}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: 'loc',
+                header: sh('Location', 'loc'),
+                cell: (r: R) => (
+                  <span className="block max-w-[14rem]">
+                    <span className="block truncate text-ink">{r.location || '—'}</span>
+                    <span className="block truncate text-[11px] text-muted">{[r.city, r.state].filter(Boolean).join(', ')}</span>
+                  </span>
+                ),
+              },
+              {
+                key: 'fr',
+                header: sh('Name of franchisee', 'fr'),
+                cell: (r: R) => (
+                  <span className="block max-w-[14rem]">
+                    <span className="block truncate text-ink">{r.franchiseName}</span>
+                    <span className="text-[11px] text-muted tabular-nums">{r.frId}</span>
+                  </span>
+                ),
+              },
+              { key: 'ph', header: sh('Contact number', 'ph'), cell: (r: R) => <span className="whitespace-nowrap tabular-nums">{r.contact || <span className="text-subtle">—</span>}</span> },
+              { key: 'md', header: sh('Model', 'md'), cell: (r: R) => r.model || <span className="text-subtle">—</span> },
+              {
+                key: 'mf',
+                header: sh('MF', 'mf'),
+                cell: (r: R) => (r.mf ? <span className="block max-w-[12rem] truncate" title={r.mf}>{r.mf}</span> : <span className="text-subtle" title={r.mfKnown ? 'Not under a Master Franchise' : 'Hierarchy not available to your role'}>—</span>),
+              },
+              {
+                key: 'agr',
+                header: sh('Agreement', 'agr'),
+                cell: (r: R) => (
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
+                    {r.agreement === 'Not started' ? <Badge>Not started</Badge> : <StatusPill status={r.agreement} />}
+                    {r.agreementVersion ? <span className="text-[11px] text-muted">{r.agreementVersion}</span> : null}
+                  </span>
+                ),
+              },
+              {
+                key: 'ready',
+                header: sh('Readiness', 'ready'),
+                cell: (r: R) => (
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="tabular-nums">
+                      {r.approved} of {DOC_SEQUENCE.length}
+                    </span>
+                    <StatusPill status={r.cleared ? 'Legally cleared' : 'Compliance pending'} />
+                  </span>
+                ),
+              },
+              {
+                key: 'pend',
+                header: sh('Pending', 'pend'),
+                cell: (r: R) => (r.pending.length ? <span className="whitespace-nowrap text-warning-700">{r.pending.map((d) => DOC_META[d.kind].short).join(', ')}</span> : <span className="text-subtle">—</span>),
+              },
+            ]}
+          />
+        )}
+        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+        {list.data && missing.length ? <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] text-muted">{missing.join(' and ')} not provided for some sites (— in the table).</p> : null}
+      </Card>
+    </div>
+  )
+}

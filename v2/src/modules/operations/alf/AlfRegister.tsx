@@ -1,0 +1,622 @@
+// ALF register (`/operations/alf`): Additional Loading Fund requests and the outstanding report, linked to the
+// Cash Loading Master. Same data (`alfData`), filters, KPIs, exports and record actions as the current page;
+// the record opens at the same link (`?record=ID`), the outstanding report at `?view=outstanding`.
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { downloadCsv } from '@/lib/export'
+import { useRole } from '@/lib/rbac'
+import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
+import { canApproveRole, canCreateRole, canVerifyRole } from '@/data/cbr'
+import { clMaster } from '@/data/cashLoadingRegisterStore'
+import {
+  ALF_STATUSES, addRecovery, alfLoader, approveDisburseAlf, closeAlf, mapCashLoading, outstandingOf, overdueDays, recoveredOf, rejectAlf, submitAlf, submitAlfForEmail, useAlf, verifyAlf,
+  type AlfRecord, type AlfResult,
+} from '@/pages/operations/alf/alfData'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Stat, Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { MiniTable, day, inr, onSelect, todayIso, when } from '../shared'
+import { SeparationModal } from '../cash/CashRegister'
+
+const TONE: Record<string, string> = { Draft: 'neutral', Submitted: 'warning', Verified: 'info', Approved: 'violet', Recovered: 'success', Closed: 'success', Rejected: 'danger' }
+const AlfStatus = ({ status }: { status: string }) => (
+  <Badge tone={TONE[status] ?? 'neutral'} dot>
+    {status}
+  </Badge>
+)
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading' }]
+
+export default function AlfRegister() {
+  const [params] = useSearchParams()
+  const recordId = params.get('record')
+  if (recordId) return <AlfRecordPage key={recordId} id={recordId} />
+  return <RegisterList />
+}
+
+/** Runs a server action; toasts success only when it succeeded. */
+function useRun() {
+  const toast = useToast()
+  return async (p: Promise<AlfResult>, ok: string) => {
+    const res = await p
+    if (res.ok) toast.success(ok)
+    else toast.error(res.error)
+    return res
+  }
+}
+
+function RegisterList() {
+  const list = useAlf()
+  const load = alfLoader.use()
+  const role = useRole()
+  const navigate = useNavigate()
+  const { values, page, update, params } = useUrlFilters(['view', 'q', 'fr', 'status'] as const)
+  const [, setParams] = useSearchParams()
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [about, setAbout] = useState(false)
+  const view = values.view === 'outstanding' ? 'outstanding' : 'register'
+
+  const franchises = useMemo(() => [...new Set(list.map((r) => r.franchiseName))].sort(), [list])
+  const rows = useMemo(() => {
+    const n = values.q.trim().toLowerCase()
+    return list
+      .filter((r) => !values.status || r.status === values.status)
+      .filter((r) => !values.fr || r.franchiseName === values.fr)
+      .filter((r) => !n || [r.id, r.atmId, r.siteId, r.franchiseName].some((v) => v.toLowerCase().includes(n)))
+      .sort((a, b) => b.requestDate.localeCompare(a.requestDate))
+  }, [list, values.status, values.fr, values.q])
+  // as in the current app the outstanding report follows the franchise filter only
+  const outstanding = useMemo(() => list.filter((r) => r.status === 'Approved' && outstandingOf(r) > 0).filter((r) => !values.fr || r.franchiseName === values.fr), [list, values.fr])
+  const outstandingAll = list.filter((r) => r.status === 'Approved' && outstandingOf(r) > 0).length
+  const kpi = useMemo(() => {
+    const disbursed = list.filter((r) => r.approvedAmount != null)
+    return {
+      requested: list.filter((r) => r.status === 'Submitted' || r.status === 'Verified').length,
+      disbursed: disbursed.reduce((s, r) => s + (r.approvedAmount ?? 0), 0),
+      recovered: disbursed.reduce((s, r) => s + recoveredOf(r), 0),
+      outstanding: list.reduce((s, r) => s + (r.status === 'Approved' ? outstandingOf(r) : 0), 0),
+      overdue: list.filter((r) => overdueDays(r) > 0).length,
+    }
+  }, [list])
+  const byFranchise = Object.entries(
+    outstanding.reduce<Record<string, { count: number; amount: number; overdue: number }>>((m, r) => {
+      const x = m[r.franchiseName] ?? { count: 0, amount: 0, overdue: 0 }
+      m[r.franchiseName] = { count: x.count + 1, amount: x.amount + outstandingOf(r), overdue: x.overdue + (overdueDays(r) > 0 ? 1 : 0) }
+      return m
+    }, {}),
+  ).sort((a, b) => b[1].amount - a[1].amount)
+
+  const open = (id: string) => {
+    const q = new URLSearchParams(params)
+    q.set('record', id)
+    setParams(q)
+  }
+  const filtered = Boolean(values.q || values.fr || values.status)
+  const clearAll = () => {
+    search.reset()
+    update({ q: '', fr: '', status: '' })
+  }
+  const exportRegister = () =>
+    downloadCsv(
+      `alf-register-${todayIso()}`,
+      ['Funding Model', 'ALF ID', 'Request Date', 'Site ID', 'ATM ID', 'Franchise ID', 'Franchise', 'Requested', 'Approved', 'Purpose', 'Disbursement Date', 'Expected Recovery', 'Actual Recovery', 'Recovered', 'Outstanding', 'Cash Loading Refs', 'Status'],
+      rows.map((r) => [r.fundingModel, r.id, r.requestDate, r.siteId, r.atmId, r.frId, r.franchiseName, String(r.requestedAmount), String(r.approvedAmount ?? ''), r.purpose, r.disbursementDate ?? '', r.expectedRecoveryDate ?? '', r.actualRecoveryDate ?? '', String(recoveredOf(r)), String(outstandingOf(r)), r.clRefs.join(' '), r.status]),
+    )
+  const exportOutstanding = () =>
+    downloadCsv(
+      `alf-outstanding-${todayIso()}`,
+      ['ALF ID', 'Franchise', 'Site ID', 'ATM ID', 'Disbursed On', 'Approved', 'Recovered', 'Outstanding', 'Expected Recovery', 'Overdue Days'],
+      outstanding.map((r) => [r.id, r.franchiseName, r.siteId, r.atmId, r.disbursementDate ?? '', String(r.approvedAmount ?? 0), String(recoveredOf(r)), String(outstandingOf(r)), r.expectedRecoveryDate ?? '', String(overdueDays(r))]),
+    )
+  const shown = view === 'register' ? rows : outstanding
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="ALF register"
+        singleLine
+        breadcrumbs={[...CRUMBS, { label: 'ALF register' }]}
+        meta={<Badge tone="warning">Self Funding only</Badge>}
+        actions={
+          <>
+            <LinkButton to="/operations/alf-forecast" variant="ghost" size="sm" icon="trendingUp">
+              ALF forecast
+            </LinkButton>
+            <Button variant="ghost" size="sm" icon="info" onClick={() => setAbout(true)}>
+              About this register
+            </Button>
+            <Button variant="secondary" size="sm" icon="download" disabled={!shown.length} onClick={view === 'register' ? exportRegister : exportOutstanding}>
+              Export CSV
+            </Button>
+            {canCreateRole(role) ? (
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf/new')}>
+                New ALF request
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <p className="-mt-2 mb-3 text-[13px] text-muted">Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.</p>
+
+      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-5">
+        <Stat label="Awaiting verification / approval" value={kpi.requested} />
+        <Stat label="Total disbursed" value={inr(kpi.disbursed)} />
+        <Stat label="Recovered / adjusted" value={inr(kpi.recovered)} />
+        <Stat label="Outstanding" value={inr(kpi.outstanding)} />
+        <Stat label="Recovery overdue" value={kpi.overdue} />
+      </div>
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="shrink-0 border-b border-line px-3 pt-2">
+          <Tabs
+            className="mb-0! border-b-0!"
+            value={view}
+            onChange={(v: string) => update({ view: v === 'register' ? '' : v })}
+            tabs={[
+              { value: 'register', label: 'Register', count: list.length },
+              { value: 'outstanding', label: 'Outstanding report', count: outstandingAll },
+            ]}
+          />
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ALF ID, ATM ID, site ID, franchise" aria-label="Search ALF requests" />
+          <Select className="w-48!" value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
+            <option value="">All franchises</option>
+            {franchises.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </Select>
+          {view === 'register' ? (
+            <Select className="w-40!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+              <option value="">All statuses</option>
+              {ALF_STATUSES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
+          ) : null}
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        {load.error && list.length ? (
+          <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void alfLoader.reload()}>Retry</Button>}>
+            Could not refresh the ALF register: {load.error}
+          </Alert>
+        ) : null}
+        {load.error && !list.length ? (
+          <ErrorState message={`Could not load the ALF register: ${load.error}`} onRetry={() => void alfLoader.reload()} />
+        ) : view === 'register' ? (
+          <DataTable
+            loading={load.loading && !list.length}
+            rows={rows.slice((page - 1) * limit, page * limit)}
+            rowKey={(r: AlfRecord) => r.id}
+            onRowClick={(r: AlfRecord) => open(r.id)}
+            minWidth={1150}
+            empty={<EmptyState icon={filtered ? 'search' : 'wallet'} title={filtered ? 'No ALF requests match these filters' : 'No ALF requests'} action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null} />}
+            columns={[
+              { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium text-brand-700">{r.id}</span> },
+              { key: 'date', header: 'Request date', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{day(r.requestDate)}</span> },
+              { key: 'atm', header: 'ATM / site', cell: (r: AlfRecord) => <span className="block"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+              { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+              { key: 'req', header: 'Requested', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(r.requestedAmount)}</span> },
+              { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{r.approvedAmount != null ? inr(r.approvedAmount) : '—'}</span> },
+              { key: 'purpose', header: 'Purpose', cell: (r: AlfRecord) => <span className="block max-w-[14rem] truncate" title={r.purpose}>{r.purpose}</span> },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{r.approvedAmount != null ? inr(outstandingOf(r)) : '—'}</span> },
+              { key: 'cl', header: 'CL mapping', cell: (r: AlfRecord) => <span className="text-[12px]">{r.clRefs.join(', ') || '—'}</span> },
+              { key: 'st', header: 'Status', cell: (r: AlfRecord) => <AlfStatus status={r.status} /> },
+            ]}
+          />
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="grid shrink-0 gap-2 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
+              {byFranchise.map(([name, x]) => (
+                <div key={name} className="rounded-lg border border-line px-3 py-2">
+                  <div className="text-[13px] font-medium text-ink">{name}</div>
+                  <div className="text-[12px] text-muted">
+                    {x.count} open ALF · <span className="font-medium text-danger-700">{inr(x.amount)}</span>
+                    {x.overdue > 0 ? <span className="text-danger-700"> · {x.overdue} overdue</span> : null}
+                  </div>
+                </div>
+              ))}
+              {!byFranchise.length ? <p className="text-[13px] text-muted">Nothing outstanding.</p> : null}
+            </div>
+            <DataTable
+              rows={outstanding.slice((page - 1) * limit, page * limit)}
+              rowKey={(r: AlfRecord) => r.id}
+              onRowClick={(r: AlfRecord) => open(r.id)}
+              minWidth={950}
+              empty={<EmptyState icon="checkCircle" title="Nothing outstanding" />}
+              columns={[
+                { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium text-brand-700">{r.id}</span> },
+                { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => r.franchiseName },
+                { key: 'site', header: 'Site / ATM', cell: (r: AlfRecord) => `${r.siteId} / ${r.atmId}` },
+                { key: 'dis', header: 'Disbursed', cell: (r: AlfRecord) => (r.disbursementDate ? day(r.disbursementDate) : '—') },
+                { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(r.approvedAmount ?? 0)}</span> },
+                { key: 'rec', header: 'Recovered', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(recoveredOf(r))}</span> },
+                { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="font-medium text-danger-700 tabular-nums">{inr(outstandingOf(r))}</span> },
+                { key: 'exp', header: 'Expected recovery', cell: (r: AlfRecord) => (r.expectedRecoveryDate ? day(r.expectedRecoveryDate) : '—') },
+                { key: 'od', header: 'Overdue', cell: (r: AlfRecord) => (overdueDays(r) > 0 ? <Badge tone="danger">{overdueDays(r)} d</Badge> : <Badge tone="success">On time</Badge>) },
+              ]}
+            />
+          </div>
+        )}
+        {shown.length ? <Pagination page={page} limit={limit} total={shown.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+      <SeparationModal open={about} onClose={() => setAbout(false)} />
+    </div>
+  )
+}
+
+function AlfRecordPage({ id }: { id: string }) {
+  const list = useAlf()
+  const load = alfLoader.use()
+  const wf = useWorkflow()
+  const role = useRole()
+  const navigate = useNavigate()
+  const run = useRun()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [modal, setModal] = useState<'disburse' | 'recovery' | 'map' | 'reject' | null>(null)
+  const rec = list.find((r) => r.id === id)
+  const crumbs = [...CRUMBS, { label: 'ALF register', to: '/operations/alf' }, { label: id }]
+  if (!rec && (load.loading || !load.loaded) && !load.error) return <Loading label={`Loading ${id}…`} />
+  if (!rec)
+    return (
+      <>
+        <PageHeader title={id} breadcrumbs={crumbs} />
+        <Card className="p-6">
+          {load.error ? (
+            <ErrorState message={load.error} onRetry={() => void alfLoader.reload()} />
+          ) : (
+            <EmptyState icon="search" title={`ALF ${id} not found`} action={<LinkButton to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
+          )}
+        </Card>
+      </>
+    )
+  const checker = canVerifyRole(role)
+  const approver = canApproveRole(role)
+  const own = isOwnRecord(rec.trail)
+  const tasks = wf.tasks.filter((t) => t.refId === rec.id)
+  const emails = wf.emails.filter((e) => e.refId === rec.id)
+  const od = overdueDays(rec)
+  const act = async (key: string, p: () => Promise<AlfResult>, ok: string) => {
+    setBusy(key)
+    await run(p(), ok)
+    setBusy(null)
+  }
+
+  return (
+    <div className="space-y-3">
+      <PageHeader
+        title={rec.id}
+        breadcrumbs={crumbs}
+        meta={
+          <>
+            <AlfStatus status={rec.status} />
+            {od > 0 ? <Badge tone="danger">Recovery overdue {od} d</Badge> : null}
+            <Badge tone="warning">Self Funding</Badge>
+          </>
+        }
+        actions={
+          <>
+            {rec.status === 'Draft' && canCreateRole(role) ? (
+              <>
+                <Button size="sm" variant="secondary" icon="edit" onClick={() => navigate(`/operations/alf/new?edit=${rec.id}`)}>
+                  Edit
+                </Button>
+                <Button size="sm" icon="send" loading={busy === 'submit'} onClick={() => void act('submit', () => submitAlf(rec.id), `${rec.id} submitted. A verification task was created.`)}>
+                  Submit
+                </Button>
+              </>
+            ) : null}
+            {rec.status === 'Submitted' && checker ? (
+              <Button size="sm" icon="shield" loading={busy === 'verify'} onClick={() => void act('verify', () => verifyAlf(rec.id), `${rec.id} verified. Submit it for email next.`)}>
+                Verify (CRM / Ops)
+              </Button>
+            ) : null}
+            {rec.status === 'Verified' && !rec.emailSubmittedAt && checker ? (
+              <Button size="sm" icon="mail" loading={busy === 'email'} onClick={() => void act('email', () => submitAlfForEmail(rec.id), `${rec.id} submitted for email. An Admin approval task was created.`)}>
+                Submit for email
+              </Button>
+            ) : null}
+            {rec.status === 'Verified' && rec.emailSubmittedAt && approver ? (
+              <Button size="sm" icon="wallet" onClick={() => setModal('disburse')}>
+                Approve and record disbursement
+              </Button>
+            ) : null}
+            {(rec.status === 'Submitted' || rec.status === 'Verified') && (checker || approver) ? (
+              <Button size="sm" variant="danger" onClick={() => setModal('reject')}>
+                Reject
+              </Button>
+            ) : null}
+            {(rec.status === 'Approved' || rec.status === 'Recovered') && checker ? (
+              <Button size="sm" variant="secondary" icon="layers" onClick={() => setModal('map')}>
+                Map cash loading
+              </Button>
+            ) : null}
+            {rec.status === 'Approved' && checker ? (
+              <Button size="sm" icon="banknote" onClick={() => setModal('recovery')}>
+                Recovery / adjustment
+              </Button>
+            ) : null}
+            {rec.status === 'Recovered' && approver ? (
+              <Button size="sm" icon="checkCircle" loading={busy === 'close'} onClick={() => void act('close', () => closeAlf(rec.id), `${rec.id} closed`)}>
+                Close ALF
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {own && ['Submitted', 'Verified', 'Approved'].includes(rec.status) ? (
+        <Alert tone="warning" title="Maker-checker">
+          You ({actorName()}) raised this request, so verification, approval and recovery entry by you are blocked.
+        </Alert>
+      ) : null}
+      {rec.onBehalfReason ? (
+        <Alert tone="info">
+          Raised on behalf of the franchise by {rec.onBehalfBy ?? rec.trail.createdBy}: {rec.onBehalfReason}
+        </Alert>
+      ) : null}
+      {rec.status === 'Rejected' ? (
+        <Alert tone="error">
+          Rejected by {rec.trail.returnedBy}: {rec.rejectReason}
+        </Alert>
+      ) : null}
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Request" />
+          <DetailList
+            items={[
+              { label: 'ALF request ID', value: rec.id },
+              { label: 'Request date', value: day(rec.requestDate) },
+              { label: 'Site ID / ATM ID', value: `${rec.siteId} / ${rec.atmId}` },
+              { label: 'Franchise', value: `${rec.franchiseName} · ${rec.frId}` },
+              { label: 'Requested amount', value: inr(rec.requestedAmount) },
+              { label: 'Purpose / reason', value: rec.purpose },
+              { label: 'ATM location', value: rec.atmLocation || '—' },
+              { label: 'Remarks', value: rec.remarks || '—' },
+            ]}
+          />
+        </Card>
+        <Card>
+          <CardHeader title="Disbursement, recovery and outstanding" />
+          <DetailList
+            items={[
+              { label: 'Approved amount', value: rec.approvedAmount != null ? inr(rec.approvedAmount) : '—' },
+              { label: 'Disbursement date', value: rec.disbursementDate ? day(rec.disbursementDate) : '—' },
+              { label: 'Disbursement ref', value: rec.disbursementRef || '—' },
+              { label: 'Email submitted', value: rec.emailSubmittedAt ? `${when(rec.emailSubmittedAt)}${rec.emailRef ? ` · ${rec.emailRef}` : ''}` : '—' },
+              { label: 'Expected recovery date', value: rec.expectedRecoveryDate ? day(rec.expectedRecoveryDate) : '—' },
+              { label: 'Actual recovery date', value: rec.actualRecoveryDate ? day(rec.actualRecoveryDate) : '—' },
+              { label: 'Recovered / adjusted', value: inr(recoveredOf(rec)) },
+              { label: 'Outstanding amount', value: <span className={outstandingOf(rec) > 0 ? 'font-medium text-danger-700' : 'font-medium text-success-700'}>{inr(outstandingOf(rec))}</span> },
+            ]}
+          />
+        </Card>
+      </div>
+      <Card>
+        <CardHeader title="Recovery / adjustment entries" />
+        <MiniTable heads={['Date', 'Type', 'Amount', 'Cash loading ref', 'Remarks', 'By']} rows={rec.recoveries.map((x) => [day(x.date), x.mode, inr(x.amount), x.clRef ?? '—', x.remarks || '—', x.by])} empty="No recovery recorded." />
+      </Card>
+      <Card>
+        <CardHeader title="Linked cash loading records" description="Cash loading master" />
+        <div className="flex flex-wrap gap-2 p-4">
+          {rec.clRefs.length ? (
+            rec.clRefs.map((c) => (
+              <Link key={c} to={`/operations/cash-loading/register?record=${c}`} className="rounded-md border border-warning-600/30 bg-warning-50 px-2 py-1 text-[12px] font-medium text-warning-700 hover:underline">
+                {c}
+              </Link>
+            ))
+          ) : (
+            <p className="text-[13px] text-muted">Not mapped yet.</p>
+          )}
+        </div>
+      </Card>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Approval and audit" />
+          <MiniTable
+            heads={['Step', 'By', 'When']}
+            rows={(
+              [
+                ['Created', rec.trail.createdBy, rec.trail.createdAt],
+                ['Submitted', rec.trail.submittedBy, rec.trail.submittedAt],
+                ['Verified (CRM / Ops)', rec.trail.verifiedBy, rec.trail.verifiedAt],
+                ['Approved (Admin)', rec.trail.approvedBy, rec.trail.approvedAt],
+                ['Closed', rec.closedBy, rec.closedAt],
+              ] as [string, string | undefined, string | undefined][]
+            ).map(([k, by, at]) => [k, by ?? '—', at ? when(at) : '—'])}
+            empty=""
+          />
+          <p className="border-t border-line px-4 pt-3 text-[12px] font-semibold text-ink">History</p>
+          <ol className="space-y-2 px-4 py-3 text-[13px]">
+            {rec.statusLog.map((s, i) => (
+              <li key={`${s.at}-${i}`}>
+                <AlfStatus status={s.status} /> <span className="text-ink-soft">by {s.by}</span> <span className="text-muted">· {when(s.at)}</span>
+                {s.note ? <div className="text-ink-soft">{s.note}</div> : null}
+              </li>
+            ))}
+          </ol>
+        </Card>
+        <Card>
+          <CardHeader title="Tasks and emails" />
+          <div className="p-4 text-[13px]">
+            {!tasks.length && !emails.length ? <p className="text-muted">No workflow events yet.</p> : null}
+            <ul className="space-y-1.5">
+              {tasks.map((t) => (
+                <li key={t.id}>
+                  <span className="font-medium">{t.id}</span> · {t.title} · <Badge>{t.status}</Badge>
+                </li>
+              ))}
+              {emails.map((e) => (
+                <li key={e.id} className="text-ink-soft">
+                  {e.templateCode} → {e.to.join(', ')}: {e.subject}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      </div>
+
+      {modal === 'disburse' ? <DisburseModal rec={rec} onClose={() => setModal(null)} /> : null}
+      {modal === 'recovery' ? <RecoveryModal rec={rec} onClose={() => setModal(null)} /> : null}
+      {modal === 'map' ? <MappingModal rec={rec} onClose={() => setModal(null)} /> : null}
+      {modal === 'reject' ? <RejectModal rec={rec} onClose={() => setModal(null)} /> : null}
+    </div>
+  )
+}
+
+function ActionModal({ title, description, confirm, danger, disabled, onConfirm, onClose, children }: { title: string; description?: string; confirm: string; danger?: boolean; disabled?: boolean; onConfirm: () => Promise<AlfResult>; onClose: () => void; children: React.ReactNode }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Modal
+      open
+      title={title}
+      description={description}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            loading={busy}
+            disabled={disabled}
+            onClick={async () => {
+              setBusy(true)
+              const res = await onConfirm()
+              setBusy(false)
+              if (res.ok) onClose()
+            }}
+          >
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      {children}
+    </Modal>
+  )
+}
+
+function DisburseModal({ rec, onClose }: { rec: AlfRecord; onClose: () => void }) {
+  const run = useRun()
+  const [amount, setAmount] = useState(String(rec.requestedAmount))
+  const [date, setDate] = useState(todayIso())
+  const [ref, setRef] = useState('')
+  const [expected, setExpected] = useState('')
+  return (
+    <ActionModal
+      title={`Approve and record disbursement · ${rec.id}`}
+      description={`Requested ${inr(rec.requestedAmount)} · ${rec.purpose}`}
+      confirm="Approve and record"
+      onClose={onClose}
+      onConfirm={() => run(approveDisburseAlf(rec.id, { approvedAmount: Number(amount) || 0, disbursementDate: date, disbursementRef: ref.trim(), expectedRecoveryDate: expected }), `${rec.id} approved. Disbursement recorded and a recovery task created.`)}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Approved amount (₹)" required>
+          <Input type="number" min={0} value={amount} onChange={onSelect(setAmount)} />
+        </Field>
+        <Field label="Disbursement date" required>
+          <Input type="date" value={date} onChange={onSelect(setDate)} />
+        </Field>
+        <Field label="Disbursement ref (UTR)">
+          <Input value={ref} onChange={onSelect(setRef)} />
+        </Field>
+        <Field label="Expected recovery / adjustment date" required>
+          <Input type="date" value={expected} onChange={onSelect(setExpected)} />
+        </Field>
+      </div>
+    </ActionModal>
+  )
+}
+
+function RecoveryModal({ rec, onClose }: { rec: AlfRecord; onClose: () => void }) {
+  const run = useRun()
+  const [date, setDate] = useState(todayIso())
+  const [amount, setAmount] = useState(String(outstandingOf(rec)))
+  const [mode, setMode] = useState<'Recovery' | 'Adjustment'>('Recovery')
+  const [clRef, setClRef] = useState(rec.clRefs[0] ?? '')
+  const [remarks, setRemarks] = useState('')
+  return (
+    <ActionModal
+      title={`Recovery / adjustment · ${rec.id}`}
+      description={`Outstanding ${inr(outstandingOf(rec))}`}
+      confirm="Save"
+      onClose={onClose}
+      onConfirm={() => run(addRecovery(rec.id, { date, amount: Number(amount) || 0, mode, clRef: clRef || undefined, remarks }), `${mode} recorded on ${rec.id}`)}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Type" required>
+          <Select value={mode} onChange={onSelect((v) => setMode(v as 'Recovery' | 'Adjustment'))}>
+            <option>Recovery</option>
+            <option>Adjustment</option>
+          </Select>
+        </Field>
+        <Field label="Actual date" required>
+          <Input type="date" value={date} onChange={onSelect(setDate)} />
+        </Field>
+        <Field label="Amount (₹)" required>
+          <Input type="number" min={0} value={amount} onChange={onSelect(setAmount)} />
+        </Field>
+        <Field label="Against cash loading record">
+          <Select value={clRef} onChange={onSelect(setClRef)}>
+            <option value="">None</option>
+            {rec.clRefs.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Remarks" className="sm:col-span-2">
+          <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} />
+        </Field>
+      </div>
+    </ActionModal>
+  )
+}
+
+function MappingModal({ rec, onClose }: { rec: AlfRecord; onClose: () => void }) {
+  const run = useRun()
+  const cl = clMaster.store.use()
+  const options = cl.filter((c) => c.atmId === rec.atmId && c.status !== 'Rejected')
+  const [sel, setSel] = useState<string[]>(rec.clRefs)
+  return (
+    <ActionModal
+      title={`Map cash loading records · ${rec.id}`}
+      description={`Cash loading master records of ATM ${rec.atmId} (Self Funding)`}
+      confirm="Save mapping"
+      onClose={onClose}
+      onConfirm={() => run(mapCashLoading(rec.id, sel), `${rec.id} mapped to ${sel.length} cash loading record(s)`)}
+    >
+      {!options.length ? <p className="text-[13px] text-muted">No cash loading records exist for this ATM yet.</p> : null}
+      <ul className="divide-y divide-line text-[13px]">
+        {options.map((c) => (
+          <li key={c.id}>
+            <label className="flex cursor-pointer items-center gap-2 py-2">
+              <input type="checkbox" checked={sel.includes(c.id)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
+              <span className="font-medium">{c.id}</span>
+              <span className="text-muted">
+                {day(c.date)} · {inr(c.amount)}
+              </span>
+              <Badge className="ml-auto">{c.status}</Badge>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </ActionModal>
+  )
+}
+
+function RejectModal({ rec, onClose }: { rec: AlfRecord; onClose: () => void }) {
+  const run = useRun()
+  const [reason, setReason] = useState('')
+  return (
+    <ActionModal title={`Reject ${rec.id}`} confirm="Reject" danger disabled={!reason.trim()} onClose={onClose} onConfirm={() => run(rejectAlf(rec.id, reason), `${rec.id} rejected`)}>
+      <Field label="Reason" required hint="Stored in the audit trail.">
+        <Textarea rows={3} value={reason} onChange={onSelect(setReason)} autoFocus />
+      </Field>
+    </ActionModal>
+  )
+}

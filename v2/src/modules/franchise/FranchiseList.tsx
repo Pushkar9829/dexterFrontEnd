@@ -1,0 +1,289 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { get } from '@/lib/api'
+import { fetchAll } from '@/data/bizApi'
+import { STATES } from '@/data/applications'
+import { downloadCsv } from '@/lib/export'
+import { ApplicationWizard } from './ApplicationWizard'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useApi, type Page } from '~/lib/useApi'
+import { fmtDateTime } from '~/lib/dates'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useFranchiseImport } from './ImportFranchises'
+import { FRANCHISE_LINKS, QuickLinks } from './links'
+import { csvDate, FR_KYC_TONE, sdListLink, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
+
+// Franchises: one list for every tier (replaces the Franchise hub, Franchise database, the three tier lists and
+// "Franchise registration"). Same data as the current app (GET /franchises), filters kept in the URL.
+//
+// Everything is server-side (GET /franchises, one page at a time): the text search covers name, franchise ID, code, city,
+// partner code, owner and state (as the current app's search did), and "Not active" (every status except Active, as the
+// current app's "Inactive" tile counted) is notStatus=Active. Tab counts are `limit=1` totals.
+
+const TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'kyc-pending', label: 'Pending KYC' },
+  { value: 'kyc-review', label: 'KYC in review' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'not-active', label: 'Not active' },
+] as const
+type TabKey = (typeof TABS)[number]['value']
+const TAB_QUERY: Record<TabKey, { status?: string; kyc?: string; notStatus?: string }> = {
+  all: {},
+  active: { status: 'Active' },
+  'kyc-pending': { kyc: 'Pending' },
+  'kyc-review': { kyc: 'In review' },
+  inactive: { status: 'Inactive' },
+  'not-active': { notStatus: 'Active' },
+}
+const FILTERS = ['tab', 'q', 'tier', 'state', 'status', 'kyc'] as const
+type Base = { tier?: string; state?: string; status?: string; kyc?: string; q?: string; notStatus?: string }
+
+/** Query for a tab on top of the dropdown filters; null when the two contradict (the tab then has nothing). */
+function tabQuery(t: TabKey, base: Base): Base | null {
+  const q = TAB_QUERY[t]
+  if (q.status && base.status && q.status !== base.status) return null
+  if (q.kyc && base.kyc && q.kyc !== base.kyc) return null
+  if (t === 'not-active' && base.status === 'Active') return null
+  return { ...base, ...q }
+}
+
+export default function FranchiseList() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const allowOnb = useRights('Onboarding')
+  const allowFr = useRights('Franchise')
+  const { values, page, update, clear } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [wizard, setWizard] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const tab = (TABS.some((t) => t.value === values.tab) ? values.tab : 'all') as TabKey
+  const tier = (TIERS as string[]).includes(values.tier) ? (values.tier as Tier) : undefined
+
+  // Dropdown filters + search shared by the list, the tab counts and the export. Tab and dropdowns combine (AND).
+  const base: Base = { tier, state: values.state || undefined, status: values.status || undefined, kyc: values.kyc || undefined, q: values.q.trim() || undefined }
+  const query = tabQuery(tab, base)
+
+  const list = useApi(
+    () => (query ? get<Page<ApiFranchise>>('/franchises', { ...query, page, limit }) : Promise.resolve({ items: [], total: 0, page: 1, limit, pages: 1 } as Page<ApiFranchise>)),
+    [JSON.stringify(query), page, limit],
+  )
+  const serverCounts = useApi(
+    () =>
+      Promise.all(
+        TABS.map((t) => {
+          const q = tabQuery(t.value, base)
+          return q ? get<Page<ApiFranchise>>('/franchises', { ...q, limit: 1 }).then((r) => [t.value, r.total] as const) : Promise.resolve([t.value, 0] as const)
+        }),
+      ).then((pairs) => Object.fromEntries(pairs) as Record<TabKey, number>),
+    [JSON.stringify(base)],
+  )
+  const counts: Partial<Record<TabKey, number>> | null = serverCounts.data
+  const total = list.data?.total
+  const rows = list.data?.items ?? []
+  const loading = list.loading
+  const error = list.error
+  const reload = () => (list.reload(), serverCounts.reload())
+
+  const filtered = Boolean(values.q || values.tier || values.state || values.status || values.kyc)
+  const clearAll = () => {
+    search.reset()
+    clear()
+  }
+  // A tab and a dropdown that say different things: picking one clears the other (one URL update).
+  const pickTab = (v: string) => {
+    const q = TAB_QUERY[v as TabKey] ?? {}
+    update({ tab: v === 'all' ? '' : v, ...(q.status || (v === 'not-active' && base.status === 'Active') ? { status: '' } : {}), ...(q.kyc ? { kyc: '' } : {}) })
+  }
+  const pickStatus = (status: string) => update({ status, ...(TAB_QUERY[tab].status || (tab === 'not-active' && status === 'Active') ? { tab: '' } : {}) })
+  const pickKyc = (kyc: string) => update({ kyc, ...(TAB_QUERY[tab].kyc ? { tab: '' } : {}) })
+
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      const all = query ? await fetchAll<ApiFranchise>('/franchises', query) : []
+      if (!all.length) {
+        toast.info('No records to export')
+        return
+      }
+      downloadCsv(
+        `franchises-${csvDate()}`,
+        ['Franchise ID', 'Franchise name', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'Status', 'Owner', 'Last updated'],
+        all.map((f) => [f.frId, f.name, f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
+      )
+      toast.success(`${all.length} franchise records exported`)
+    } catch (e) {
+      toast.error('Could not export', message(e))
+    } finally {
+      setExporting(false)
+    }
+  }
+  // "Add franchise" opened the application form for a super master / master franchise (same rule as the current tier pages).
+  const canAdd = (tier === 'Super Master' || tier === 'Master') && allowOnb('Create')
+  const importer = useFranchiseImport({ defaultTier: tier, onDone: reload })
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="Franchises"
+        meta={total != null ? <Badge>{total.toLocaleString('en-IN')}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, ID, code, city, state or owner" aria-label="Search franchises" />
+            {allowFr('Create') ? (
+              <Button variant="secondary" size="sm" icon="file" onClick={importer.pick}>
+                Import
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+              Export CSV
+            </Button>
+            {canAdd ? (
+              <Button size="sm" icon="plus" onClick={() => setWizard(true)}>
+                Add {TIER_SHORT[tier!]}
+              </Button>
+            ) : allowOnb('Create') ? (
+              <Button size="sm" icon="plus" onClick={() => navigate('/onboarding/applications/new')}>
+                New application
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <QuickLinks links={FRANCHISE_LINKS} />
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Tabs inline value={tab} onChange={pickTab} tabs={TABS.map((t) => ({ ...t, count: counts?.[t.value] }))} />
+          <Select className="w-40" value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
+            <option value="">All tiers</option>
+            {TIERS.map((t) => (
+              <option key={t} value={t}>
+                {t === 'Franchise' ? 'Franchise (FR)' : `${t} (${TIER_SHORT[t]})`}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-40" value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
+            <option value="">All states</option>
+            {STATES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-40" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickStatus(e.target.value)} aria-label="Status">
+            <option value="">Any status</option>
+            {NETWORK_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-36" value={values.kyc} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickKyc(e.target.value)} aria-label="KYC status">
+            <option value="">Any KYC</option>
+            <option value="Verified">Verified</option>
+            <option value="Pending">Pending</option>
+            <option value="In review">In review</option>
+          </Select>
+          {filtered || tab !== 'all' ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
+        {error && total == null ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : (
+          <DataTable
+            loading={loading}
+            rows={rows}
+            rowKey={(f: ApiFranchise) => f.frId}
+            onRowClick={(f: ApiFranchise) => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}
+            minWidth={1100}
+            empty={
+              <EmptyState
+                icon={filtered ? 'search' : 'building'}
+                title={filtered || tab !== 'all' ? 'No franchises match' : 'No franchises yet'}
+                description={filtered || tab !== 'all' ? 'Try another search, tab or filter.' : 'Approved applications create franchises here.'}
+                action={
+                  filtered || tab !== 'all' ? (
+                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                      Clear filters
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              {
+                key: 'name',
+                header: 'Franchise',
+                cell: (f: ApiFranchise) => (
+                  <span className="block min-w-0">
+                    <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
+                      {f.name}
+                    </Link>
+                    <span className="block text-[11px] text-muted tabular-nums">
+                      {f.frId}
+                      {f.code ? ` · ${f.code}` : ''}
+                    </span>
+                  </span>
+                ),
+              },
+              { key: 'tier', header: 'Tier', cell: (f: ApiFranchise) => <Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge> },
+              { key: 'parent', header: 'Parent', cell: (f: ApiFranchise) => <span className="block max-w-[14rem] truncate text-ink-soft" title={parentText(f.parent)}>{f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '—'}</span> },
+              {
+                key: 'loc',
+                header: 'Location',
+                cell: (f: ApiFranchise) => (
+                  <span className="block">
+                    <span className="block text-ink-soft">{f.city}</span>
+                    <span className="block text-[11px] text-muted">{f.state}</span>
+                  </span>
+                ),
+              },
+              { key: 'atms', header: 'ATMs', align: 'right', cell: (f: ApiFranchise) => <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
+              { key: 'kyc', header: 'KYC', cell: (f: ApiFranchise) => <ToneBadge map={FR_KYC_TONE} value={f.kyc} /> },
+              { key: 'status', header: 'Status', cell: (f: ApiFranchise) => <ToneBadge map={NETWORK_TONE} value={f.status} /> },
+              { key: 'updated', header: 'Updated', cell: (f: ApiFranchise) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
+              {
+                key: 'act',
+                header: '',
+                align: 'right',
+                cell: (f: ApiFranchise) => (
+                  <span className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" title="Security deposits of this franchise" onClick={() => navigate(sdListLink(f.frId))}>
+                      SD
+                    </Button>
+                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}>
+                      Open
+                    </Button>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+        {total ? <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+
+      {importer.ui}
+      {wizard && tier ? (
+        <ApplicationWizard
+          app={null}
+          initialTier={tier}
+          onClose={() => {
+            setWizard(false)
+            reload()
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}

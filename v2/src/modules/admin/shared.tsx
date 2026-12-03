@@ -1,0 +1,422 @@
+// Shared pieces for the Access control, privacy, settings and reports screens (module key `admin`).
+// Lists here are filtered in the browser, the same as the current screens (they load the latest 200 rows),
+// but the filters, tab, page and rows-per-page live in the URL like every v2 list.
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { downloadCsv } from '@/lib/export'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+
+/** IST date + 24-hour time, with the year ("05 Nov 2026, 14:20"). */
+export const fmtDT = (iso?: string) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '—'
+export const fmtD = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+const istDay = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10)
+
+/** Ticking clock for countdowns / overdue checks. */
+export function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(t)
+  }, [intervalMs])
+  return now
+}
+
+export type Col<T> = { key: string; header: ReactNode; cell: (r: T) => ReactNode; csv?: (r: T) => string; align?: 'right'; className?: string }
+export type ListFilter<T> = { key: string; label: string; options: string[]; get: (r: T) => string; width?: string }
+export type ListTab<T> = { value: string; label: string; match: (r: T) => boolean }
+
+type ListProps<T> = {
+  title: string
+  noun: [string, string]
+  rows: T[] | null
+  loading?: boolean
+  error?: string | null
+  onRetry?: () => void
+  rowKey: (r: T) => string
+  columns: Col<T>[]
+  search: (r: T) => string
+  searchPlaceholder: string
+  filters?: ListFilter<T>[]
+  tabs?: ListTab<T>[]
+  dateOf?: (r: T) => string | undefined
+  exportName?: string
+  actions?: ReactNode
+  breadcrumbs?: { label: string; to?: string }[]
+  banner?: ReactNode
+  onRowClick?: (r: T) => void
+  emptyTitle: string
+  emptyText: string
+  minWidth?: number
+  /** Render inside another page (no PageHeader, no data-fill root). */
+  embedded?: boolean
+}
+
+/** MealJi list page: header with count + search + actions, one card with tabs and filters, sticky table, pagination. */
+export function ClientList<T>(p: ListProps<T>) {
+  const toast = useToast()
+  const filterKeys = (p.filters ?? []).map((f) => f.key)
+  const keys = useMemo(() => ['q', 'tab', 'from', 'to', ...filterKeys], [filterKeys.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, page, update } = useUrlFilters(keys)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const all = p.rows ?? []
+  const tab = p.tabs?.find((t) => t.value === values.tab) ?? p.tabs?.[0]
+
+  const rows = useMemo(() => {
+    const q = values.q.toLowerCase()
+    return all.filter((r) => {
+      if (tab && !tab.match(r)) return false
+      for (const f of p.filters ?? []) if (values[f.key] && f.get(r) !== values[f.key]) return false
+      if (p.dateOf && (values.from || values.to)) {
+        const at = p.dateOf(r)
+        if (!at) return false
+        const d = istDay(at)
+        if (values.from && d < values.from) return false
+        if (values.to && d > values.to) return false
+      }
+      if (q && !p.search(r).toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [all, tab, values, p]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const filtered = Boolean(values.q || values.from || values.to || filterKeys.some((k) => values[k]))
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  // Clears search, dates and dropdowns only; the tab stays. One URL update (two would lose the first).
+  const clearAll = () => {
+    search.reset()
+    update({ q: '', from: '', to: '', ...Object.fromEntries(filterKeys.map((k) => [k, ''])) })
+  }
+  const exportCsv = () => {
+    const cols = p.columns.filter((c) => c.csv)
+    downloadCsv(`${p.exportName}-${new Date().toISOString().slice(0, 10)}`, cols.map((c) => (typeof c.header === 'string' ? c.header : c.key)), rows.map((r) => cols.map((c) => c.csv!(r))))
+    toast.success(`Exported ${rows.length} ${rows.length === 1 ? p.noun[0] : p.noun[1]}`)
+  }
+
+  const header = (
+    <PageHeader
+      title={p.title}
+      breadcrumbs={p.breadcrumbs}
+      meta={p.rows ? <Badge>{rows.length === all.length ? all.length : `${rows.length} of ${all.length}`} {all.length === 1 ? p.noun[0] : p.noun[1]}</Badge> : null}
+      singleLine
+      actions={
+        <>
+          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
+          {p.onRetry ? (
+            <Button variant="ghost" size="sm" icon="refresh" onClick={p.onRetry}>
+              Refresh
+            </Button>
+          ) : null}
+          {p.exportName ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
+            </Button>
+          ) : null}
+          {p.actions}
+        </>
+      }
+    />
+  )
+
+  const card = (
+    <Card className={p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        {p.tabs ? (
+          <Tabs
+            inline
+            value={tab?.value}
+            onChange={(v: string) => update({ tab: v === p.tabs![0].value ? '' : v })}
+            tabs={p.tabs.map((t) => ({ value: t.value, label: t.label, count: all.filter(t.match).length }))}
+          />
+        ) : null}
+        {p.embedded ? <SearchInput className="w-full sm:w-56" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} /> : null}
+        {(p.filters ?? []).map((f) => (
+          <Select key={f.key} className={f.width ?? 'w-40'} value={values[f.key]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value })} aria-label={f.label}>
+            <option value="">Any {f.label.toLowerCase()}</option>
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+        ))}
+        {p.dateOf ? (
+          <span className="flex items-center gap-1 text-[12px] text-muted">
+            <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
+            to
+            <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
+          </span>
+        ) : null}
+        {filtered ? (
+          <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            Clear
+          </Button>
+        ) : null}
+        {p.embedded && p.exportName ? (
+          <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            Export CSV
+          </Button>
+        ) : null}
+      </div>
+      {p.error && !p.rows?.length ? (
+        <ErrorState message={p.error} onRetry={p.onRetry} />
+      ) : (
+        <DataTable
+          loading={!!p.loading && !all.length}
+          rows={pageRows}
+          rowKey={p.rowKey}
+          onRowClick={p.onRowClick}
+          minWidth={p.minWidth ?? 980}
+          empty={
+            <EmptyState
+              icon={filtered ? 'search' : 'inbox'}
+              title={filtered ? `No matching ${p.noun[1]}` : p.emptyTitle}
+              description={filtered ? 'Try another search, filter or date.' : p.emptyText}
+              action={
+                filtered ? (
+                  <Button variant="secondary" size="sm" onClick={clearAll}>
+                    Clear filters
+                  </Button>
+                ) : null
+              }
+            />
+          }
+          columns={p.columns.map((c) => ({ key: c.key, header: c.header, cell: c.cell, align: c.align, className: c.className }))}
+        />
+      )}
+      {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(n: number) => update({ page: n })} onLimit={setLimit} /> : null}
+    </Card>
+  )
+
+  if (p.embedded) return card
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      {header}
+      {p.error && p.rows?.length ? <p className="mb-2 text-[12px] text-danger-700">Some data could not be loaded: {p.error}</p> : null}
+      {p.banner}
+      {card}
+    </div>
+  )
+}
+
+/**
+ * Small in-card list (search, select filters, CSV, paging) whose state is local, for tables nested in a
+ * record page whose URL already carries `tab` (so it cannot use the URL-backed ClientList keys).
+ */
+export function LocalList<T>(p: {
+  rows: T[]
+  rowKey: (r: T) => string
+  columns: Col<T>[]
+  search: (r: T) => string
+  searchPlaceholder: string
+  filters?: ListFilter<T>[]
+  exportName: string
+  noun: [string, string]
+  pageSize?: number
+  minWidth?: number
+  emptyIcon?: string
+  emptyTitle: string
+  emptyText: string
+}) {
+  const toast = useToast()
+  const [q, setQ] = useState('')
+  const [sel, setSel] = useState<Record<string, string>>({})
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(p.pageSize ?? 10)
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return p.rows.filter((r) => {
+      for (const f of p.filters ?? []) if (sel[f.key] && f.get(r) !== sel[f.key]) return false
+      if (needle && !p.search(r).toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [p.rows, p.filters, p.search, q, sel]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pages = Math.max(1, Math.ceil(rows.length / limit))
+  const cur = Math.min(page, pages)
+  const pageRows = rows.slice((cur - 1) * limit, cur * limit)
+  const filtered = Boolean(q.trim() || Object.values(sel).some(Boolean))
+  const clearAll = () => {
+    setQ('')
+    setSel({})
+    setPage(1)
+  }
+  const exportCsv = () => {
+    const cols = p.columns.filter((c) => c.csv)
+    downloadCsv(`${p.exportName}-${new Date().toISOString().slice(0, 10)}`, cols.map((c) => (typeof c.header === 'string' ? c.header : c.key)), rows.map((r) => cols.map((c) => c.csv!(r))))
+    toast.success(`Exported ${rows.length} ${rows.length === 1 ? p.noun[0] : p.noun[1]}`)
+  }
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <SearchInput
+          className="w-full sm:w-56"
+          value={q}
+          onChange={(v: string) => {
+            setQ(v)
+            setPage(1)
+          }}
+          placeholder={p.searchPlaceholder}
+          aria-label={p.searchPlaceholder}
+        />
+        {(p.filters ?? []).map((f) => (
+          <Select
+            key={f.key}
+            className={f.width ?? 'w-40'}
+            value={sel[f.key] ?? ''}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+              setSel({ ...sel, [f.key]: e.target.value })
+              setPage(1)
+            }}
+            aria-label={f.label}
+          >
+            <option value="">Any {f.label.toLowerCase()}</option>
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+        ))}
+        {filtered ? (
+          <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            Clear
+          </Button>
+        ) : null}
+        <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+          Export CSV
+        </Button>
+      </div>
+      <DataTable
+        rows={pageRows}
+        rowKey={p.rowKey}
+        minWidth={p.minWidth ?? 860}
+        empty={
+          <EmptyState
+            icon={filtered ? 'search' : (p.emptyIcon ?? 'inbox')}
+            title={filtered ? `No matching ${p.noun[1]}` : p.emptyTitle}
+            description={filtered ? 'Try another search or filter.' : p.emptyText}
+            action={
+              filtered ? (
+                <Button variant="secondary" size="sm" onClick={clearAll}>
+                  Clear filters
+                </Button>
+              ) : null
+            }
+          />
+        }
+        columns={p.columns.map((c) => ({ key: c.key, header: c.header, cell: c.cell, align: c.align, className: c.className }))}
+      />
+      {rows.length > 0 ? (
+        <Pagination
+          page={cur}
+          limit={limit}
+          total={rows.length}
+          onPage={(n: number) => setPage(n)}
+          onLimit={(n: number) => {
+            setLimit(n)
+            setPage(1)
+          }}
+        />
+      ) : null}
+    </Card>
+  )
+}
+
+/** Confirm step with an optional mandatory reason and an optional typed word (e.g. RESTORE). */
+export function ReasonDialog({
+  open,
+  title,
+  description,
+  confirmLabel,
+  danger,
+  reasonLabel,
+  minReason = 1,
+  requireText,
+  busy,
+  children,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean
+  title: string
+  description?: string
+  confirmLabel: string
+  danger?: boolean
+  reasonLabel?: string
+  minReason?: number
+  requireText?: string
+  busy?: boolean
+  children?: ReactNode
+  onConfirm: (reason: string) => void
+  onClose: () => void
+}) {
+  const [reason, setReason] = useState('')
+  const [typed, setTyped] = useState('')
+  const [err, setErr] = useState<{ reason?: string; typed?: string }>({})
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setReason('')
+      setTyped('')
+      setErr({})
+    }
+  }
+  const submit = () => {
+    const e: typeof err = {}
+    if (reasonLabel && reason.trim().length < minReason) e.reason = minReason > 1 ? `Give a reason of at least ${minReason} characters` : `Enter the ${reasonLabel.toLowerCase()}`
+    if (requireText && typed.trim() !== requireText) e.typed = `Type ${requireText} exactly to continue`
+    setErr(e)
+    if (Object.keys(e).length) return
+    onConfirm(reason.trim())
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={busy ? undefined : onClose}
+      dismissible={!busy}
+      title={title}
+      description={description}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus={danger ? true : undefined}>
+            Cancel
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} loading={busy} onClick={submit}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {children}
+        {reasonLabel ? (
+          <Field label={reasonLabel} required error={err.reason} htmlFor="reason-text">
+            <Textarea id="reason-text" rows={2} value={reason} invalid={!!err.reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => (setReason(e.target.value), setErr((x) => ({ ...x, reason: undefined })))} />
+          </Field>
+        ) : null}
+        {requireText ? (
+          <Field label={`Type ${requireText} to confirm`} required error={err.typed} htmlFor="reason-typed">
+            <Input id="reason-typed" value={typed} invalid={!!err.typed} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setTyped(e.target.value), setErr((x) => ({ ...x, typed: undefined })))} />
+          </Field>
+        ) : null}
+      </div>
+    </Modal>
+  )
+}
+
+/** Small "label: value" stat chips shown under a page header instead of big stat cards. */
+export function Facts({ items }: { items: { label: string; value: ReactNode; tone?: string }[] }) {
+  return (
+    <div className="mb-3 flex shrink-0 flex-wrap gap-2">
+      {items.map((i) => (
+        <span key={i.label} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 py-1 text-[12px] text-muted">
+          {i.label}
+          <Badge tone={i.tone ?? 'neutral'}>{i.value}</Badge>
+        </span>
+      ))}
+    </div>
+  )
+}

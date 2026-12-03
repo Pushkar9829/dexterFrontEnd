@@ -1,0 +1,425 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { apiEnabled, del, get, post } from '@/lib/api'
+import { applicationLoader, deleteApplication, getApplication, refreshApplication, setStatus as setStatusLocal, useApplications } from '@/data/applicationStore'
+import { emptyForm, type Application, type ApplicationForm } from '@/data/applications'
+import { ApplicationWizard } from './ApplicationWizard'
+import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { fmtDateTime } from '~/lib/dates'
+import { KycReview } from './Kyc'
+import { ReasonModal } from './ReasonModal'
+import { APP_TONE, KYC_LABEL, KYC_TONE, maskTail, message, ToneBadge, useRights, type AppStatus, type KycCase } from './shared'
+
+// Application record: what was applied for, the KYC review in place, decisions and history.
+// API: /onboarding/applications/:id (+ /status, /decision, /provision, DELETE for drafts) and /onboarding/kyc/:caseId.
+
+type ApiApplication = {
+  appId: string
+  applicantName: string
+  applicantEmail?: string
+  type: Application['type']
+  status: AppStatus
+  form: Partial<ApplicationForm> & Record<string, unknown>
+  state?: string
+  city?: string
+  source?: string
+  kycCaseId?: string
+  decision?: { by: string; at: string; reason?: string }
+  network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string }
+  history?: { at: string; by: string; from?: AppStatus; to: AppStatus; note?: string }[]
+  createdBy?: string
+  submittedAt?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+const str = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : String(v))
+
+export default function ApplicationRecord() {
+  const { appId = '' } = useParams()
+  const id = decodeURIComponent(appId)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [params] = useSearchParams()
+  const allow = useRights('Onboarding')
+  const store = useApplications() // keeps the shared store (used by the form) in step
+  // Without a backend (mock mode) the record reads the current app's application store and acts through its
+  // setStatus / deleteApplication, as the current screens do.
+  const app = useApi(
+    () => {
+      if (apiEnabled) return get<ApiApplication>(`/onboarding/applications/${encodeURIComponent(id)}`)
+      const x = getApplication(id)
+      if (!x) return Promise.reject(new Error(`Application ${id} was not found in this browser's demo data.`))
+      return Promise.resolve<ApiApplication>({ appId: x.id, applicantName: x.applicantName, applicantEmail: x.applicantEmail, type: x.type, status: x.status, form: x.form as ApiApplication['form'], state: x.form?.state, city: x.form?.city, submittedAt: x.submittedAt, updatedAt: x.updatedAt })
+    },
+    apiEnabled ? [id] : [id, store],
+  )
+  const kyc = useApi(() => (app.data?.kycCaseId ? get<KycCase>(`/onboarding/kyc/${encodeURIComponent(app.data.kycCaseId)}`) : Promise.resolve(null)), [app.data?.kycCaseId])
+  const [wizard, setWizard] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | null>(null)
+  const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(null)
+  const tab = params.get('tab') || 'overview'
+
+  if (app.error && !app.data)
+    return (
+      <div>
+        <PageHeader title={id} breadcrumbs={[{ label: 'Applications', to: '/onboarding/applications' }]} />
+        <ErrorState message={app.error} onRetry={app.reload} />
+      </div>
+    )
+  if (!app.data) return <Loading />
+  const a = app.data
+  const f = a.form ?? {}
+  const enc = encodeURIComponent(a.appId)
+  // Only the case this application points to (never the previously loaded one while a new case id loads).
+  const kycCase = kyc.data && kyc.data.caseId === a.kycCaseId ? kyc.data : null
+
+  const sync = () => {
+    app.reload()
+    if (apiEnabled) refreshApplication(a.appId).catch(() => undefined)
+  }
+  const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
+    setBusy(key)
+    try {
+      await fn()
+      toast.success(ok)
+      setConfirm(null)
+      setReasonFor(null)
+      sync()
+    } catch (e) {
+      toast.error('Could not update the application', message(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  const setStatusTo = (status: 'Under review' | 'KYC pending', note?: string) =>
+    apiEnabled ? post(`/onboarding/applications/${enc}/status`, { status, note }) : Promise.resolve(setStatusLocal([a.appId], status, note))
+  const decision = (d: 'Approved' | 'Rejected', reason?: string) =>
+    apiEnabled ? post(`/onboarding/applications/${enc}/decision`, { decision: d, reason }) : Promise.resolve(setStatusLocal([a.appId], d, reason))
+
+  // The form wants the shared store's copy (it carries the full bank account number; the record shows it masked).
+  const wizardApp: Application =
+    getApplication(a.appId) ??
+    ({
+      id: a.appId,
+      applicantName: a.applicantName,
+      applicantEmail: a.applicantEmail || '—',
+      type: a.type,
+      status: a.status,
+      submittedAt: String(a.submittedAt ?? a.createdAt ?? ''),
+      updatedAt: String(a.updatedAt ?? ''),
+      form: { ...emptyForm(), ...f } as ApplicationForm,
+    } as Application)
+
+  // Mock mode has no KYC link on applications and no server check, so approval is not held back there (current app).
+  const kycApproved = !apiEnabled || kycCase?.status === 'Approved'
+  const docsGiven = Array.isArray(f.documents) ? (f.documents as { status?: string }[]).filter((d) => d?.status === 'Yes').length : 0
+  const isMaster = a.type !== 'Franchise'
+
+  return (
+    <div>
+      <PageHeader
+        title={a.applicantName}
+        breadcrumbs={[{ label: 'Applications', to: '/onboarding/applications' }]}
+        meta={
+          <>
+            <ToneBadge map={APP_TONE} value={a.status} />
+            <Badge tone="indigo">{a.type}</Badge>
+          </>
+        }
+        actions={
+          <>
+            {a.status === 'Draft' ? (
+              <>
+                {allow('Delete') || allow('Edit') ? (
+                  <Button variant="ghost" size="sm" icon="trash" onClick={() => setReasonFor('delete')}>
+                    Delete draft
+                  </Button>
+                ) : null}
+                {allow('Edit') ? (
+                  <Button size="sm" icon="edit" onClick={() => setWizard(true)}>
+                    Resume draft
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="sm" icon="eye" onClick={() => setWizard(true)}>
+                    View draft
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" icon="eye" onClick={() => setWizard(true)}>
+                View full form
+              </Button>
+            )}
+            {a.status === 'Rejected' && allow('Edit') ? (
+              <Button variant="secondary" size="sm" icon="refresh" loading={busy === 'reopen'} onClick={() => setConfirm({ key: 'reopen', title: 'Reopen for review', text: 'The application goes back to Under review.', label: 'Reopen', run: () => setStatusTo('Under review', 'Reopened') })}>
+                Reopen for review
+              </Button>
+            ) : null}
+            {a.status === 'KYC pending' && allow('Edit') ? (
+              <Button variant="ghost" size="sm" icon="arrowLeft" onClick={() => setConfirm({ key: 'return', title: 'Return to review', text: 'The application goes back to Under review. The KYC case stays open.', label: 'Return to review', run: () => setStatusTo('Under review', 'Returned to review') })}>
+                Return to review
+              </Button>
+            ) : null}
+            {(a.status === 'Under review' || a.status === 'KYC pending') && allow('Reject') ? (
+              <Button variant="secondary" size="sm" icon="x" onClick={() => setReasonFor('reject')}>
+                Reject
+              </Button>
+            ) : null}
+            {a.status === 'Under review' && allow('Edit') ? (
+              <Button size="sm" icon="arrowRight" onClick={() => setConfirm({ key: 'kyc', title: 'Move to KYC pending', text: 'A KYC case opens for this applicant and appears in the KYC queue.', label: 'Move to KYC pending', run: () => setStatusTo('KYC pending') })}>
+                Move to KYC pending
+              </Button>
+            ) : null}
+            {a.status === 'KYC pending' && allow('Approve') ? (
+              <Button size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
+                Approve
+              </Button>
+            ) : null}
+            {apiEnabled && a.status === 'Approved' && !a.network?.frId && allow('Approve') ? (
+              <Button size="sm" icon="building" loading={busy === 'provision'} onClick={() => act('provision', () => post(`/onboarding/applications/${enc}/provision`), 'Network records created')}>
+                Create network records
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <p className="-mt-2 mb-3 text-xs text-muted">
+        <span className="tabular-nums">{a.appId}</span>
+        {a.applicantEmail ? ` · ${a.applicantEmail}` : ''}
+        {a.submittedAt ? ` · submitted ${fmtDateTime(a.submittedAt)}` : ''}
+        {a.updatedAt ? ` · updated ${fmtDateTime(a.updatedAt)}` : ''}
+      </p>
+
+      {a.status === 'KYC pending' && !kycApproved ? (
+        <Alert tone="info" className="mb-3" title="Waiting for KYC">
+          Approval opens once the KYC case is approved{kycCase ? ` (now: ${KYC_LABEL[kycCase.status]})` : ''}. Review it on the KYC tab.
+        </Alert>
+      ) : null}
+      {a.status === 'Rejected' && a.decision ? (
+        <Alert tone="error" className="mb-3" title={`Rejected by ${a.decision.by}, ${fmtDateTime(a.decision.at)}`}>
+          {a.decision.reason}
+        </Alert>
+      ) : null}
+      {a.status === 'Approved' && a.network?.frId ? (
+        <Alert tone="success" className="mb-3" title="Approved and added to the network">
+          Franchise{' '}
+          <Link className="font-medium underline" to={`/franchise/master-data/${encodeURIComponent(a.network.frId)}`}>
+            {a.network.frId}
+          </Link>
+          {a.network.siteIds?.length ? ` · sites ${a.network.siteIds.join(', ')}` : ''}
+          {a.network.skipped?.length ? ` · not created: ${a.network.skipped.map((s) => s.reason).join('; ')}` : ''}
+        </Alert>
+      ) : null}
+
+      <Tabs
+        param="tab"
+        tabs={[
+          { value: 'overview', label: 'Application' },
+          { value: 'kyc', label: kycCase ? `KYC · ${KYC_LABEL[kycCase.status]}` : 'KYC' },
+          { value: 'history', label: 'History', count: a.history?.length ?? 0 },
+        ]}
+      />
+
+      {tab === 'overview' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Applicant" icon="user" />
+            <DetailList
+              items={[
+                { label: 'Franchise name', value: str(f.franchiseName) ?? a.applicantName },
+                { label: 'Applicant type', value: a.type },
+                isMaster ? { label: 'Category', value: str(f.franchiseCategory) } : null,
+                isMaster ? { label: 'Legal business name', value: str(f.legalBusinessName) } : null,
+                { label: 'Business type', value: str(f.businessType) ?? str(f.applicantType) },
+                { label: 'Contact number', value: str(f.contactNumber) },
+                { label: 'Alternate number', value: str(f.alternateNumber) },
+                { label: 'Email', value: str(f.email) ?? a.applicantEmail },
+                { label: 'Correspondence address', value: [f.corrAddress, f.corrDistrict, f.corrState, f.corrPin].filter(Boolean).join(', ') || undefined },
+                { label: 'Source', value: a.source ?? str(f.applicationSource) },
+                { label: 'Created by', value: a.createdBy },
+              ]}
+            />
+          </Card>
+          <Card>
+            <CardHeader title={isMaster ? 'Territory' : 'Site'} icon="mapPin" />
+            <DetailList
+              items={
+                isMaster
+                  ? [
+                      { label: 'Parent franchise ID', value: str(f.masterFranchiseId) },
+                      { label: 'Territory type', value: str(f.territoryType) },
+                      { label: 'State', value: str(f.state) ?? a.state },
+                      { label: 'Region / zone', value: str(f.regionZone) },
+                      { label: 'District', value: str(f.district) ?? a.city },
+                      { label: 'Tehsil / block', value: str(f.tehsilBlock) },
+                      { label: 'Operational territory', value: str(f.proposedOperationalTerritory) },
+                      { label: 'Exclusivity', value: str(f.territoryExclusivity) },
+                    ]
+                  : [
+                      { label: 'Site name', value: str(f.siteName) },
+                      { label: 'Site ID', value: str(f.siteNumber) },
+                      { label: 'Existing ATM ID', value: str(f.existingAtmId) },
+                      { label: 'Address', value: str(f.siteAddress) },
+                      { label: 'City / district', value: [f.city, f.district].filter(Boolean).join(' / ') || a.city },
+                      { label: 'State · PIN', value: [f.state ?? a.state, f.pinCode].filter(Boolean).join(' · ') || undefined },
+                      { label: 'Site type · TIS', value: [f.siteType, f.tisType].filter(Boolean).join(' · ') || undefined },
+                      { label: 'Project · plan', value: [f.projectType, f.plan].filter(Boolean).join(' · ') || undefined },
+                      { label: 'RBI category', value: str(f.rbiCategory) },
+                    ]
+              }
+            />
+          </Card>
+          <Card>
+            <CardHeader title="Bank" icon="landmark" />
+            <DetailList
+              items={[
+                { label: 'Bank', value: str(f.bankName) },
+                { label: 'Branch', value: str(f.branchName) },
+                // Masked as on the current review page (•••• + last 4); the full number stays in the form.
+                { label: 'Account number', value: str(f.accountNumber) ? <span className="tabular-nums">{maskTail(String(f.accountNumber))}</span> : undefined },
+                { label: 'IFSC', value: str(f.ifsc) ? <span className="tabular-nums">{String(f.ifsc)}</span> : undefined },
+                { label: 'Name on cheque', value: str(f.nameOnCheque) },
+              ]}
+            />
+          </Card>
+          <Card>
+            <CardHeader title="Sourcing and documents" icon="fileText" />
+            <DetailList
+              items={[
+                !isMaster ? { label: 'Documents attached', value: `${docsGiven} marked as provided` } : null,
+                { label: 'Sourced by', value: str(f.sourcedBy) },
+                { label: 'Sourcing code', value: str(f.sourcingCode) },
+                { label: 'KYC case', value: a.kycCaseId ? <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(a.kycCaseId)}`}>{a.kycCaseId}</Link> : 'Opens when the application moves to KYC pending' },
+              ]}
+            />
+            <div className="border-t border-line px-4 py-2">
+              <Button size="sm" variant="ghost" icon="eye" onClick={() => setWizard(true)}>
+                {a.status === 'Draft' && allow('Edit') ? 'Resume the form' : 'See every section of the form'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'kyc' ? (
+        !a.kycCaseId ? (
+          <Card>
+            <EmptyState
+              icon="checkCircle"
+              title="No KYC case yet"
+              description={a.status === 'Under review' ? 'Moving the application to KYC pending opens a KYC case here.' : 'This application has no KYC case.'}
+              action={
+                a.status === 'Under review' && allow('Edit') ? (
+                  <Button size="sm" onClick={() => setConfirm({ key: 'kyc', title: 'Move to KYC pending', text: 'A KYC case opens for this applicant and appears in the KYC queue.', label: 'Move to KYC pending', run: () => setStatusTo('KYC pending') })}>
+                    Move to KYC pending
+                  </Button>
+                ) : null
+              }
+            />
+          </Card>
+        ) : kyc.error && !kycCase ? (
+          <ErrorState message={kyc.error} onRetry={kyc.reload} />
+        ) : !kycCase ? (
+          <Loading />
+        ) : (
+          <>
+            <p className="mb-3 flex items-center gap-2 text-xs text-muted">
+              <ToneBadge map={KYC_TONE} value={kycCase.status} label={KYC_LABEL[kycCase.status]} />
+              Case{' '}
+              <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(kycCase.caseId)}`}>
+                {kycCase.caseId}
+              </Link>
+            </p>
+            <KycReview key={kycCase.caseId} k={kycCase} onChange={kyc.setData} onDecided={() => app.reload()} />
+          </>
+        )
+      ) : null}
+
+      {tab === 'history' ? (
+        <Card>
+          <CardHeader title="Status history" icon="history" />
+          {a.history?.length ? (
+            <ul className="divide-y divide-line">
+              {[...a.history].reverse().map((h, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[13px]">
+                  <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
+                  <span className="flex items-center gap-1">
+                    {h.from ? <ToneBadge map={APP_TONE} value={h.from} dot={false} /> : null}
+                    {h.from ? '→' : null}
+                    <ToneBadge map={APP_TONE} value={h.to} dot={false} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-ink-soft">{h.note}</span>
+                  <span className="text-muted">{h.by}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon="history" title="No status changes yet" description="Submitting, KYC, approval and rejection steps are listed here." />
+          )}
+        </Card>
+      ) : null}
+
+      {confirm ? (
+        <Modal
+          title={confirm.title}
+          onClose={busy ? undefined : () => setConfirm(null)}
+          size="sm"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirm(null)} disabled={!!busy}>
+                Cancel
+              </Button>
+              <Button loading={busy === confirm.key} onClick={() => act(confirm.key, confirm.run, `${confirm.label} · ${a.appId}`)}>
+                {confirm.label}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-[13px] text-ink-soft">{confirm.text}</p>
+        </Modal>
+      ) : null}
+      {reasonFor === 'reject' ? (
+        <ReasonModal title={`Reject ${a.appId}`} description={a.applicantName} confirm="Reject" label="Rejection reason" busy={busy === 'reject'} onClose={() => setReasonFor(null)} onConfirm={(r) => act('reject', () => decision('Rejected', r), `${a.appId} rejected`)} />
+      ) : null}
+      {reasonFor === 'delete' ? (
+        <ReasonModal
+          title={`Delete draft ${a.appId}`}
+          description="The draft is removed from the list; the deletion is audited."
+          confirm="Delete draft"
+          busy={busy === 'delete'}
+          onClose={() => setReasonFor(null)}
+          onConfirm={async (r) => {
+            setBusy('delete')
+            try {
+              if (apiEnabled) await del(`/onboarding/applications/${enc}`, { reason: r })
+              else deleteApplication(a.appId, r)
+              toast.success(`Draft ${a.appId} deleted`)
+              if (apiEnabled) void applicationLoader.reload()
+              navigate('/onboarding/applications')
+            } catch (e) {
+              toast.error('Could not delete the draft', message(e))
+            } finally {
+              setBusy(null)
+            }
+          }}
+        />
+      ) : null}
+      {wizard ? (
+        <ApplicationWizard
+          key={a.appId}
+          app={wizardApp}
+          onClose={() => {
+            setWizard(false)
+            sync()
+            setTimeout(sync, 1200) // the form saves in the background
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}

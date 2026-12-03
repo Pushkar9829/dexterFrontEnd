@@ -1,0 +1,455 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { del, get, patch, post } from '@/lib/api'
+import { useCanIn } from '@/lib/guard'
+import { Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, DetailList, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Select } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { fmtDate, fmtDateTime } from '~/lib/dates'
+import { downloadFileById, errMsg, istToday, type InputEv, type SelectEv } from '../lib'
+import { mailLocal, mailLocalMode, useMailLocal } from './mailLocal'
+import { MAIL_PRIORITIES, MAIL_PRIORITY_TONE, MAIL_STATUSES, MAIL_STATUS_TONE, composeHref, type Mail } from './mailTypes'
+import { AssistantPanel, RelatedPanel, printMail, useMailLink } from './ReaderPanels'
+import { ViewOnlyNote } from '../hrms/ViewOnlyNote'
+
+// Message record: GET /mail/:id (marks it read) and the thread (GET /mail/threads/:threadId). Opens at /email/m/:id and
+// in place on any mailbox URL with ?m=<id>. Reply / reply all / forward open the v2 composer; star, archive, status,
+// priority, read / unread, follow-up (own copy), assignee and delete use PATCH / DELETE /mail/:id. "More": follow-up
+// flag (in this browser only without a backend), follow-up date (PATCH followUpAt, IST), create a task (POST /tasks)
+// and print. Side: handling (status,
+// priority, assignee from the staff people picker), related record (link / unlink via PATCH), timeline, assistant.
+
+const fmtBytes = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
+const folderPath = (m: Mail) => (m.archived ? '/email/inbox?folder=archived' : m.folder === 'sent' ? '/email/sent' : m.folder === 'drafts' ? '/email/drafts' : '/email/inbox')
+/** Work-task departments (backend tasks DEPTS); a mail department outside the list files the task under Support. */
+const TASK_DEPTS = ['Sales', 'Franchise', 'Verification', 'Finance', 'Legal', 'Operations', 'Projects', 'Support']
+
+export default function MailRecord({ mailId: propId }: { mailId?: string }) {
+  const params = useParams()
+  const mailId = propId ?? params.mailId ?? ''
+  // keyed on the id: following a thread / timeline link never shows the previous message (or its menus) meanwhile
+  return <MailRecordView key={mailId} mailId={mailId} />
+}
+
+function MailRecordView({ mailId }: { mailId: string }) {
+  const mail = useApi(() => get<Mail>(`/mail/${encodeURIComponent(mailId)}`), [mailId])
+  const m = mail.data
+  const thread = useApi(() => (m?.threadId ? get<{ items: Mail[] }>(`/mail/threads/${encodeURIComponent(m.threadId)}`).then((r) => r.items) : Promise.resolve([] as Mail[])), [m?.threadId])
+
+  if (mail.error && !m)
+    return (
+      <div>
+        <PageHeader title="Message" breadcrumbs={[{ label: 'Email', to: '/email/inbox' }]} />
+        <Card>
+          <ErrorState message={mail.error} onRetry={mail.reload} />
+        </Card>
+      </div>
+    )
+  if (!m) return <Loading />
+  return <Reader m={m} thread={thread.data ?? []} setMail={(x) => mail.setData(x)} />
+}
+
+function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: Mail) => void }) {
+    const navigate = useNavigate()
+    const toast = useToast()
+    const allow = useCanIn('Email')
+    const allowTasks = useCanIn('Tasks')
+    const [busy, setBusy] = useState(false)
+    const [confirmDelete, setConfirmDelete] = useState(false)
+    const [menu, setMenu] = useState(false)
+    const [followDlg, setFollowDlg] = useState(false)
+    const menuRef = useRef<HTMLDivElement>(null)
+    useMailLocal()
+    useEffect(() => {
+      if (!menu) return
+      const off = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false)
+      document.addEventListener('mousedown', off)
+      return () => document.removeEventListener('mousedown', off)
+    }, [menu])
+    const { link } = useMailLink(m)
+    const flag = async (body: Partial<Pick<Mail, 'read' | 'starred' | 'archived' | 'status' | 'priority' | 'followUp'>> & { assignedTo?: string | null }, done: string, leave = false) => {
+      setBusy(true)
+      try {
+        const next = await patch<Mail>(`/mail/${encodeURIComponent(m.mailId)}`, body)
+        toast.success(done)
+        if (leave) navigate(folderPath(m))
+        else setMail(next)
+      } catch (e) {
+        toast.error('Could not update the message', errMsg(e))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const remove = async () => {
+      setBusy(true)
+      try {
+        await (m.folder === 'drafts' ? del(`/mail/drafts/${encodeURIComponent(m.mailId)}`) : del(`/mail/${encodeURIComponent(m.mailId)}`))
+        toast.success(m.folder === 'drafts' ? 'Draft discarded' : 'Moved to trash')
+        navigate(folderPath(m))
+      } catch (e) {
+        toast.error('Could not delete', errMsg(e))
+        setBusy(false)
+      }
+    }
+    const attachment = async (a: Mail['attachments'][number]) => {
+      if (!a.fileId) return toast.info('This attachment has no stored file')
+      try {
+        await downloadFileById(a.fileId, a.name)
+      } catch (e) {
+        toast.error('Could not open the attachment', errMsg(e))
+      }
+    }
+    const createTask = async () => {
+      setMenu(false)
+      setBusy(true)
+      try {
+        const t = await post<{ taskId: string }>('/tasks', {
+          title: `Follow up: ${(m.subject || 'mail').replace(/^(re|fwd?):\s*/i, '')}`.slice(0, 200),
+          description: `Created from the mail “${m.subject || '(no subject)'}” from ${m.fromName} <${m.fromEmail}> on ${fmtDateTime(m.at)} IST.`,
+          expectedOutcome: 'Response recorded and the linked record updated',
+          priority: m.priority === 'High' ? 'High' : m.priority === 'Low' ? 'Low' : 'Medium',
+          department: TASK_DEPTS.includes(m.department) ? m.department : 'Support',
+          dueAt: new Date(Date.now() + 48 * 3600_000).toISOString(),
+          ...(link?.refId ? { entityId: link.refId, entityLabel: `${link.module} ${link.refId}` } : {}),
+          source: 'Email',
+        })
+        toast.success(`Task ${t.taskId} created`, 'Due in 48 hours. Open Team tasks to assign it.')
+      } catch (e) {
+        toast.error('Task not created', errMsg(e))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const others = thread.filter((x) => x.mailId !== m.mailId)
+    const edit = allow('Edit')
+    const followUp = mailLocalMode ? mailLocal.isFollowUp(m.mailId) : !!m.followUp
+    // assignee options: active employees (the server resolves an employee id to its user)
+    const people = useApi(
+      () => (edit && m.folder !== 'drafts' && !mailLocalMode ? get<{ items: { employeeId: string; name: string; designation?: string }[] }>('/employees/picker', { limit: 500 }).then((r) => r.items) : Promise.resolve([])),
+      [edit, m.folder],
+    )
+
+    return (
+      <div className="flex flex-col gap-4">
+        <PageHeader
+          title={m.subject || '(no subject)'}
+          breadcrumbs={[{ label: 'Email', to: folderPath(m) }]}
+          meta={
+            <>
+              {m.folder === 'inbox' ? <Badge tone={MAIL_STATUS_TONE[m.status]} dot>{m.status}</Badge> : null}
+              {m.priority !== 'Normal' ? <Badge tone={MAIL_PRIORITY_TONE[m.priority]}>{m.priority}</Badge> : null}
+              {m.sendState === 'Scheduled' ? <Badge tone="info">Scheduled {m.scheduledAt ? fmtDateTime(m.scheduledAt) : ''}</Badge> : null}
+              {followUp ? <Badge tone="warning">Follow-up{!mailLocalMode && m.followUpAt ? ` · ${fmtDate(m.followUpAt)}` : ''}</Badge> : null}
+            </>
+          }
+          actions={
+            <>
+              {m.folder === 'drafts' && allow('Create') ? (
+                <LinkButton to={composeHref('draft', m.mailId)} size="sm" icon="edit">
+                  Continue editing
+                </LinkButton>
+              ) : allow('Create') ? (
+                <>
+                  <LinkButton to={composeHref('reply', m.mailId)} size="sm" icon="send">
+                    Reply
+                  </LinkButton>
+                  <LinkButton to={composeHref('replyAll', m.mailId)} variant="secondary" size="sm">
+                    Reply all
+                  </LinkButton>
+                  <LinkButton to={composeHref('forward', m.mailId)} variant="secondary" size="sm" icon="arrowRight">
+                    Forward
+                  </LinkButton>
+                </>
+              ) : null}
+              {edit && m.folder !== 'drafts' ? (
+                <>
+                  <Button variant="secondary" size="sm" icon="star" disabled={busy} onClick={() => flag({ starred: !m.starred }, m.starred ? 'Star removed' : 'Starred')}>
+                    {m.starred ? 'Unstar' : 'Star'}
+                  </Button>
+                  <Button variant="secondary" size="sm" icon={m.archived ? 'inbox' : 'folder'} disabled={busy} onClick={() => flag({ archived: !m.archived }, m.archived ? 'Moved to inbox' : 'Archived', !m.archived)}>
+                    {m.archived ? 'Move to inbox' : 'Archive'}
+                  </Button>
+                  {m.folder === 'inbox' ? (
+                    <Button variant="ghost" size="sm" icon="mail" disabled={busy} onClick={() => flag({ read: !m.read }, m.read ? 'Marked unread' : 'Marked read')}>
+                      {m.read ? 'Mark unread' : 'Mark read'}
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+              <div className="relative" ref={menuRef}>
+                <Button variant="secondary" size="sm" iconRight="chevronDown" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+                  More
+                </Button>
+                {menu ? (
+                  <div role="menu" className="absolute top-9 right-0 z-30 w-56 rounded-lg border border-line bg-paper p-1 text-[13px] shadow-lg">
+                    {m.folder !== 'drafts' ? (
+                      <MenuItem
+                        icon="clock"
+                        disabled={!mailLocalMode && (!edit || busy)}
+                        title={!mailLocalMode && !edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                        onClick={() => {
+                          setMenu(false)
+                          if (!mailLocalMode) return void flag({ followUp: !followUp }, followUp ? 'Removed from follow-ups' : 'Added to follow-ups')
+                          const on = mailLocal.toggleFollowUp(m.mailId)
+                          toast.success(on ? 'Added to follow-ups' : 'Removed from follow-ups', 'Follow-up flags are kept in this browser.')
+                        }}
+                      >
+                        {followUp ? 'Clear follow-up' : 'Mark for follow-up'}
+                      </MenuItem>
+                    ) : null}
+                    {m.folder !== 'drafts' && !mailLocalMode ? (
+                      <MenuItem
+                        icon="calendar"
+                        disabled={!edit || busy}
+                        title={!edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                        onClick={() => {
+                          setMenu(false)
+                          setFollowDlg(true)
+                        }}
+                      >
+                        {m.followUpAt ? 'Change follow-up date' : 'Set follow-up date'}
+                      </MenuItem>
+                    ) : null}
+                    <MenuItem icon="listChecks" disabled={!allowTasks('Create') || busy} title={allowTasks('Create') ? undefined : 'Your role cannot create tasks'} onClick={createTask}>
+                      Create task
+                    </MenuItem>
+                    <MenuItem
+                      icon="printer"
+                      onClick={() => {
+                        setMenu(false)
+                        if (!printMail(m)) toast.error('Allow pop-ups to print this mail')
+                      }}
+                    >
+                      Print
+                    </MenuItem>
+                  </div>
+                ) : null}
+              </div>
+              {allow('Delete') ? <Button variant="danger-soft" size="sm" icon="trash" disabled={busy} onClick={() => setConfirmDelete(true)} aria-label="Delete" /> : null}
+            </>
+          }
+        />
+        <ViewOnlyNote module="Email" className="" />
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Card>
+              <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+                <Avatar name={m.fromName || m.fromEmail} size={32} />
+                <div className="min-w-0 flex-1 text-[13px]">
+                  <p className="text-ink">
+                    <span className="font-semibold">{m.fromName}</span> <span className="text-muted">&lt;{m.fromEmail}&gt;</span>
+                  </p>
+                  <p className="text-muted">To {m.to.join(', ') || '—'}</p>
+                  {m.cc?.length ? <p className="text-muted">Cc {m.cc.join(', ')}</p> : null}
+                  {m.bcc?.length ? <p className="text-muted">Bcc {m.bcc.join(', ')}</p> : null}
+                </div>
+                <span className="shrink-0 text-[12px] text-muted tabular-nums">{fmtDateTime(m.at)}</span>
+              </div>
+              <div className="px-4 py-4 text-[13px] leading-6 whitespace-pre-wrap text-ink">
+                {/<[a-z][\s\S]*>/i.test(m.body) ? m.body.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '') : m.body}
+              </div>
+              {m.attachments?.length ? (
+                <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">
+                  {m.attachments.map((a, i) => (
+                    <Button key={`${a.name}-${i}`} size="sm" variant="secondary" icon="file" onClick={() => attachment(a)}>
+                      {a.name} · {fmtBytes(a.size)}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </Card>
+
+            {others.length ? (
+              <Card>
+                <CardHeader title="Conversation" description={`${others.length} other message${others.length === 1 ? '' : 's'} in this thread`} icon="message" />
+                <ol className="divide-y divide-line">
+                  {others.map((x) => (
+                    <li key={x.mailId}>
+                      <Link to={x.folder === 'drafts' ? composeHref('draft', x.mailId) : `/email/m/${encodeURIComponent(x.mailId)}`} className="grid gap-0.5 px-4 py-2.5 hover:bg-sunken sm:grid-cols-[180px_1fr_auto] sm:gap-3">
+                        <span className="truncate text-[13px] font-medium text-ink">{x.folder === 'inbox' ? x.fromName : `You → ${x.to.join(', ')}`}</span>
+                        <span className="truncate text-[13px] text-ink-soft">{x.body.replace(/<[^>]+>/g, ' ').slice(0, 140)}</span>
+                        <span className="text-[12px] text-muted tabular-nums">
+                          {x.folder === 'drafts' ? 'Draft · ' : ''}
+                          {fmtDateTime(x.at)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            ) : null}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4 self-start">
+            <Card>
+              <CardHeader title="Handling" icon="settings" />
+              <DetailList
+                items={[
+                  m.folder === 'inbox'
+                    ? {
+                        label: 'Status',
+                        value: edit ? (
+                          <Select value={m.status} disabled={busy} onChange={(e: SelectEv) => flag({ status: e.target.value as Mail['status'] }, `Status set to ${e.target.value}`)} aria-label="Status">
+                            {MAIL_STATUSES.map((s) => (
+                              <option key={s}>{s}</option>
+                            ))}
+                          </Select>
+                        ) : (
+                          m.status
+                        ),
+                      }
+                    : null,
+                  {
+                    label: 'Priority',
+                    value:
+                      edit && m.folder !== 'drafts' ? (
+                        <Select value={m.priority} disabled={busy} onChange={(e: SelectEv) => flag({ priority: e.target.value as Mail['priority'] }, `Priority set to ${e.target.value}`)} aria-label="Priority">
+                          {MAIL_PRIORITIES.map((s) => (
+                            <option key={s}>{s}</option>
+                          ))}
+                        </Select>
+                      ) : (
+                        m.priority
+                      ),
+                  },
+                  m.folder !== 'drafts' && !mailLocalMode
+                    ? {
+                        label: 'Assigned to',
+                        value: edit ? (
+                          <Select value="" disabled={busy || people.loading} onChange={(e: SelectEv) => e.target.value && flag({ assignedTo: e.target.value === '-' ? null : e.target.value }, e.target.value === '-' ? 'Assignment cleared' : 'Mail assigned')} aria-label="Assign to">
+                            <option value="">{m.assignedToName ?? 'Unassigned'}</option>
+                            {m.assignedTo ? <option value="-">Clear assignment</option> : null}
+                            {(people.data ?? []).map((p) => (
+                              <option key={p.employeeId} value={p.employeeId}>
+                                {p.name}
+                                {p.designation ? ` · ${p.designation}` : ''}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : (
+                          m.assignedToName ?? 'Unassigned'
+                        ),
+                      }
+                    : null,
+                  followUp || (m.folder !== 'drafts' && !mailLocalMode && edit)
+                    ? {
+                        label: 'Follow-up',
+                        value: (
+                          <span className="inline-flex flex-wrap items-center gap-x-2">
+                            <span>{followUp ? (!mailLocalMode && m.followUpAt ? `${fmtDateTime(m.followUpAt)} IST` : 'Flagged') : 'None'}</span>
+                            {m.folder !== 'drafts' && !mailLocalMode && edit ? (
+                              <button type="button" className="text-[11px] font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy} onClick={() => setFollowDlg(true)}>
+                                {m.followUpAt ? 'Change date' : 'Set date'}
+                              </button>
+                            ) : null}
+                          </span>
+                        ),
+                      }
+                    : null,
+                  { label: 'Department', value: m.department || '—' },
+                  { label: 'Folder', value: m.archived ? 'Archived' : m.folder === 'inbox' ? 'Inbox' : m.folder === 'sent' ? 'Sent' : 'Drafts' },
+                  m.folder === 'inbox' ? { label: 'Read', value: m.read ? 'Read' : 'Unread' } : null,
+                ]}
+              />
+            </Card>
+            <RelatedPanel m={m} thread={thread.length ? thread : [m]} canLink={edit} onChange={setMail} />
+            <AssistantPanel m={m} thread={thread} canReply={allow('Create')} />
+          </div>
+        </div>
+
+        {followDlg ? <FollowUpDialog m={m} onClose={() => setFollowDlg(false)} onSaved={setMail} /> : null}
+
+        <ConfirmDialog
+          open={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={remove}
+          title={m.folder === 'drafts' ? 'Discard this draft?' : 'Delete this message?'}
+          description={m.folder === 'drafts' ? 'A discarded draft cannot be recovered.' : 'The message moves to trash and leaves your mailbox.'}
+          confirmLabel={m.folder === 'drafts' ? 'Discard' : 'Delete'}
+          busy={busy}
+        />
+      </div>
+    )
+}
+
+/** IST wall-clock parts (yyyy-mm-dd, hh:mm) of an instant. */
+const istParts = (iso: string) => {
+  const t = new Date(Date.parse(iso) + 330 * 60_000).toISOString()
+  return { date: t.slice(0, 10), time: t.slice(11, 16) }
+}
+
+/**
+ * Follow-up date (own copy): PATCH /mail/:id { followUp: true, followUpAt } with the IST date and time, or
+ * { followUpAt: null } to clear the date and keep the flag. Server errors show in a toast.
+ */
+function FollowUpDialog({ m, onClose, onSaved }: { m: Mail; onClose: () => void; onSaved: (m: Mail) => void }) {
+  const toast = useToast()
+  const cur = m.followUpAt ? istParts(m.followUpAt) : null
+  const [date, setDate] = useState(cur?.date ?? istToday())
+  const [time, setTime] = useState(cur?.time ?? '10:00')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState<'' | 'save' | 'clear'>('')
+  const send = async (body: { followUp?: boolean; followUpAt: string | null }, done: string, kind: 'save' | 'clear') => {
+    setBusy(kind)
+    try {
+      const next = await patch<Mail>(`/mail/${encodeURIComponent(m.mailId)}`, body)
+      toast.success(done)
+      onSaved(next)
+      onClose()
+    } catch (e) {
+      toast.error('Could not update the follow-up', errMsg(e))
+      setBusy('')
+    }
+  }
+  const save = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Pick a date')
+    if (!/^\d{2}:\d{2}$/.test(time)) return setError('Pick a time')
+    setError('')
+    const at = `${date}T${time}:00+05:30`
+    void send({ followUp: true, followUpAt: at }, `Follow-up set for ${fmtDateTime(at)} IST`, 'save')
+  }
+  return (
+    <Modal
+      open
+      onClose={() => !busy && onClose()}
+      dismissible={!busy}
+      title={m.followUpAt ? 'Change follow-up date' : 'Set follow-up date'}
+      description="Only your copy of this message. Times are India Standard Time (IST)."
+      footer={
+        <>
+          {m.followUpAt ? (
+            <Button variant="secondary" className="mr-auto" loading={busy === 'clear'} disabled={!!busy} onClick={() => void send({ followUpAt: null }, 'Follow-up date cleared', 'clear')}>
+              Clear date
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={onClose} disabled={!!busy}>
+            Cancel
+          </Button>
+          <Button loading={busy === 'save'} disabled={!!busy} onClick={save}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Date (IST)" required error={error || undefined} htmlFor="fu-date">
+          <Input id="fu-date" type="date" value={date} invalid={!!error} onChange={(e: InputEv) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Time (IST)" required htmlFor="fu-time">
+          <Input id="fu-time" type="time" value={time} onChange={(e: InputEv) => setTime(e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  )
+}
+
+function MenuItem({ icon, children, onClick, disabled, title }: { icon: string; children: React.ReactNode; onClick: () => void; disabled?: boolean; title?: string }) {
+  return (
+    <button type="button" role="menuitem" disabled={disabled} title={title} onClick={onClick} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-ink hover:bg-sunken disabled:opacity-50">
+      <Icon name={icon} size={14} className="text-muted" />
+      {children}
+    </button>
+  )
+}

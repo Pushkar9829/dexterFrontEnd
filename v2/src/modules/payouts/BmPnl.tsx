@@ -1,0 +1,294 @@
+// /finance/payouts/business/pnl: Business Model P&L. Same as the current screen: FY / month (latest by default) /
+// Super MF / MF / category / P&L status filters; four figures and status counts; views Site-wise register (20
+// columns, totals, search, CSV, View → site detail dialog), Accrual vs actual (figures, note, table, CSV), MF-wise
+// and Super MF consolidation (no-double-count check, share rule, CSV). BM profit is never used for FR / TL payouts.
+import { useMemo, useState } from 'react'
+import { downloadCsv } from '@/lib/export'
+import { EXPENSE_HEADS, FY_OPTIONS, fromPaise, inrP, monthLabel, sumP, useBusiness, useFinanceRules, type ExpenseHead, type Paise } from '@/data/payout'
+import { fyOf, today } from '@/pages/payout/business/bmStore'
+import { buildRow, type PnlRow } from '@/pages/payout/business/pnlModel'
+import { Alert, Badge, Button, SearchInput, StatCard } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { BmFrame } from './bm'
+import { inr } from './shared'
+import { ExpBadge, PnlBadge, SiteDetail } from './SiteDetail'
+import { FSel, GridTable, type GCol } from './table'
+
+type View = 'register' | 'accrual' | 'mf' | 'smf'
+const RECON_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { Reconciled: 'success', 'Reconciliation Pending': 'warning', Incomplete: 'neutral', 'Mapping Pending Approval': 'warning' }
+const Money = ({ p, className = '' }: { p: number; className?: string }) => <span className={`tabular-nums ${p < 0 ? 'text-danger-700' : ''} ${className}`}>{inr(p)}</span>
+
+export default function BmPnl() {
+  const b = useBusiness()
+  const rules = useFinanceRules()
+  const months = useMemo(() => [...new Set([...b.bmPayouts.map((p) => p.month), ...b.expenses.map((e) => e.month)])].sort().reverse(), [b.bmPayouts, b.expenses])
+  const [picked, setMonth] = useState('')
+  // latest month until one is picked (in API mode the months arrive after the first render)
+  const month = picked || months[0] || ''
+  const [view, setView] = useState<View>('register')
+  const [q, setQ] = useState('')
+  const [smf, setSmf] = useState('')
+  const [mf, setMf] = useState('')
+  const [cat, setCat] = useState('')
+  const [status, setStatus] = useState('')
+  const [openCode, setOpen] = useState<string | null>(null)
+  const fy = month ? fyOf(month) : ''
+
+  const catName = useMemo(() => new Map(b.bmCategories.map((c) => [c.code, c.name])), [b.bmCategories])
+  const allRows = useMemo(() => {
+    const on = today()
+    return b.bmSites.filter((s) => s.approval !== 'Rejected').map((s) => buildRow(b, s, month, catName, on))
+  }, [b, month, catName])
+  const openRow = useMemo(() => (openCode ? allRows.find((r) => r.site.code === openCode) : undefined), [allRows, openCode])
+  const rows = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return allRows.filter(
+      (r) =>
+        (!smf || r.site.superMf === smf) &&
+        (!mf || r.site.mf === mf) &&
+        (!cat || r.site.category === cat) &&
+        (!status || r.pnl.status === status) &&
+        (!s || `${r.site.atmId} ${r.site.siteId} ${r.site.mf} ${r.site.superMf} ${r.site.code}`.toLowerCase().includes(s)),
+    )
+  }, [allRows, q, smf, mf, cat, status])
+
+  const totals = useMemo(() => {
+    const heads = Object.fromEntries(EXPENSE_HEADS.map((h) => [h, sumP(rows.map((r) => r.pnl.heads[h]))])) as Record<ExpenseHead, Paise>
+    const received = sumP(rows.map((r) => r.pnl.received))
+    const total = sumP(rows.map((r) => r.pnl.total))
+    const count = (st: string) => rows.filter((r) => r.pnl.status === st).length
+    return {
+      heads, received, total, net: received - total,
+      cashIn: sumP(rows.map((r) => r.cashIn)), cashOut: sumP(rows.map((r) => r.cashOut)), outstanding: sumP(rows.map((r) => r.outstanding)),
+      profitable: count('Profitable'), loss: count('Loss Making'), even: count('Break-even'), incomplete: count('Incomplete'), pending: count('Reconciliation Pending'),
+    }
+  }, [rows])
+  const smfs = useMemo(() => [...new Set(b.bmSites.map((s) => s.superMf))].sort(), [b.bmSites])
+  const mfs = useMemo(() => [...new Set(b.bmSites.map((s) => s.mf))].sort(), [b.bmSites])
+  const margin = totals.received ? `${Math.round((totals.net / totals.received) * 1000) / 10}%` : '—'
+
+  const registerCols: GCol<PnlRow>[] = [
+    { key: 'fy', header: '01 FY', cell: () => fy, footer: 'Total' },
+    { key: 'm', header: '02 Month', cell: () => (month ? monthLabel(month) : '—') },
+    { key: 'smf', header: '03 Super MF', cell: (r) => r.site.superMf },
+    { key: 'mf', header: '04 Master franchise', cell: (r) => r.site.mf },
+    { key: 'cat', header: '05 BM category', cell: (r) => r.categoryName },
+    { key: 'atm', header: '06 ATM ID', cell: (r) => <span className="font-semibold text-ink">{r.site.atmId}</span> },
+    { key: 'site', header: '07 Site ID', cell: (r) => r.site.siteId },
+    {
+      key: 'pay', header: '08 Business payout', right: true,
+      cell: (r) => (r.pay ? <span className="flex flex-col items-end gap-1"><Money p={r.pnl.received} />{r.pay.rentDeductedAtSource > 0 ? <Badge tone="warning">Rent at source</Badge> : null}</span> : <span className="text-subtle">Not received</span>),
+      footer: <Money p={totals.received} />,
+    },
+    ...EXPENSE_HEADS.map((h, i): GCol<PnlRow> => ({
+      key: h,
+      header: `${String(9 + i).padStart(2, '0')} ${h === 'Electricity Bill' ? 'Electricity' : h === 'Staff Expenses' ? 'Staff' : h}`,
+      right: true,
+      cell: (r) => (r.pnl.missing.includes(h) ? <span className="text-[11px] font-semibold text-subtle">Missing</span> : <Money p={r.pnl.heads[h]} />),
+      footer: <Money p={totals.heads[h]} />,
+    })),
+    { key: 'tot', header: '15 Total expenses', right: true, cell: (r) => <Money p={r.pnl.total} />, footer: <Money p={totals.total} /> },
+    { key: 'net', header: '16 Net profit / loss', right: true, cell: (r) => <span className="flex flex-col items-end gap-1"><Money p={r.pnl.net} className="font-semibold" /><PnlBadge status={r.pnl.status} /></span>, footer: <Money p={totals.net} /> },
+    { key: 'mar', header: '17 Margin', right: true, cell: (r) => (r.pnl.received ? `${r.pnl.margin}%` : '—'), footer: margin },
+    { key: 'eps', header: '18 Expense payment', cell: (r) => <ExpBadge status={r.expenseStatus} /> },
+    { key: 'rec', header: '19 Reconciliation', cell: (r) => <Badge tone={RECON_TONE[r.recon] ?? 'neutral'}>{r.recon}</Badge> },
+    { key: 'act', header: '20 Action', cell: (r) => <Button variant="secondary" size="sm" icon="eye" onClick={() => setOpen(r.site.code)}>View</Button> },
+  ]
+
+  const exportRegister = () =>
+    downloadCsv(
+      `bm_pnl_register_${month}`,
+      ['Financial Year', 'Month', 'Super MF', 'Master Franchise', 'BM Site Category', 'ATM ID', 'Site ID', 'Business Payout', 'Rent', 'Electricity', 'Housekeeping', 'Staff', 'Partner Share', 'Other Expenses', 'Total Expenses', 'Net Profit / Loss', 'Profit Margin %', 'Expense Payment Status', 'Reconciliation Status', 'P&L Status'],
+      rows.map((r) => [fy, month, r.site.superMf, r.site.mf, r.categoryName, r.site.atmId, r.site.siteId, String(fromPaise(r.pnl.received)), ...EXPENSE_HEADS.map((h) => (r.pnl.missing.includes(h) ? 'Missing' : String(fromPaise(r.pnl.heads[h])))), String(fromPaise(r.pnl.total)), String(fromPaise(r.pnl.net)), String(r.pnl.margin), r.expenseStatus, r.recon, r.pnl.status]),
+    )
+
+  return (
+    <BmFrame current="pnl" title="Business Model P&L" sub="Site-wise P&L register, accrual vs actual and MF / Super MF consolidation. BM profit is never used in franchisee or team leader calculations.">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-paper p-3 shadow-card">
+        <FSel label="Financial year" value={fy} onChange={(v) => { const m = months.find((x) => fyOf(x) === v); if (m) setMonth(m) }} options={FY_OPTIONS} all="—" className="w-36" />
+        <FSel label="Month" required value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} all={months.length ? null : 'No months yet'} className="w-36" />
+        <FSel label="Super MF" value={smf} onChange={setSmf} options={smfs} className="w-48" />
+        <FSel label="Master franchise" value={mf} onChange={setMf} options={mfs} className="w-48" />
+        <FSel label="BM category" value={cat} onChange={setCat} options={b.bmCategories.map((c) => ({ value: c.code, label: c.name }))} className="w-44" />
+        <FSel label="P&L status" value={status} onChange={setStatus} options={['Profitable', 'Loss Making', 'Break-even', 'Incomplete', 'Reconciliation Pending']} className="w-48" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Business payout received" value={inrP(totals.received, 0)} icon="banknote" hint={`${rows.filter((r) => r.pay).length} of ${rows.length} sites received`} />
+        <StatCard label="Total expenses (accrued)" value={inrP(totals.total, 0)} icon="wallet" tone="warning" hint="Rent at source not deducted again" />
+        <StatCard label="Net BM profit / loss" value={<span className={totals.net < 0 ? 'text-danger-700' : 'text-success-700'}>{inr(totals.net)}</span>} icon="trendingUp" tone={totals.net >= 0 ? 'success' : 'warning'} hint={totals.received ? `Margin ${margin}` : undefined} />
+        <StatCard label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} icon="alertTriangle" tone="warning" hint="Unpaid approved / due / overdue" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Badge tone="success">Profitable {totals.profitable}</Badge>
+        <Badge tone="danger">Loss making {totals.loss}</Badge>
+        <Badge tone="warning">Break-even {totals.even}</Badge>
+        <Badge>Incomplete {totals.incomplete}</Badge>
+        <Badge tone="warning">Reconciliation pending {totals.pending}</Badge>
+      </div>
+
+      <Tabs
+        value={view}
+        onChange={(v: View) => setView(v)}
+        tabs={[
+          { value: 'register', label: 'Site-wise P&L register' },
+          { value: 'accrual', label: 'Accrual vs actual' },
+          { value: 'mf', label: 'MF-wise consolidation' },
+          { value: 'smf', label: 'Super MF consolidation' },
+        ]}
+      />
+
+      {view === 'register' ? (
+        <GridTable
+          cols={registerCols}
+          rows={rows}
+          rowKey={(r) => r.site.code}
+          footer
+          minWidth={2100}
+          empty="No BM sites for the selected filters."
+          toolbar={
+            <>
+              <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="ATM, site, MF, code…" aria-label="Search BM sites" />
+              <span className="text-[12px] text-muted">Missing mandatory expense ⇒ Incomplete (never Profitable)</span>
+              <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportRegister} disabled={!rows.length}>Export CSV</Button>
+            </>
+          }
+        />
+      ) : null}
+      {view === 'accrual' ? <AccrualView rows={rows} totals={totals} month={month} /> : null}
+      {view === 'mf' ? <Consolidation rows={rows} level="mf" shareRule={rules.mfShareRule} totalNet={totals.net} month={month} /> : null}
+      {view === 'smf' ? <Consolidation rows={rows} level="smf" shareRule={rules.superMfBmShare} totalNet={totals.net} month={month} /> : null}
+
+      {openRow ? <SiteDetail row={openRow} month={month} onClose={() => setOpen(null)} /> : null}
+    </BmFrame>
+  )
+}
+
+function AccrualView({ rows, totals, month }: { rows: PnlRow[]; totals: { received: Paise; total: Paise; net: Paise; cashIn: Paise; cashOut: Paise; outstanding: Paise }; month: string }) {
+  const [q, setQ] = useState('')
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return rows.filter((r) => !s || `${r.site.atmId} ${r.site.mf}`.toLowerCase().includes(s))
+  }, [rows, q])
+  const cols: GCol<PnlRow>[] = [
+    { key: 'atm', header: 'ATM / site', cell: (r) => <span className="block"><span className="block font-semibold">{r.site.atmId}</span><span className="block text-[11px] text-muted">{r.site.mf}</span></span>, footer: 'Total' },
+    { key: 'rec', header: 'Payout (accrual)', right: true, cell: (r) => <Money p={r.pnl.received} />, footer: <Money p={totals.received} /> },
+    { key: 'acc', header: 'Accrued expenses', right: true, cell: (r) => <Money p={r.pnl.total} />, footer: <Money p={totals.total} /> },
+    { key: 'op', header: 'Operating P&L', right: true, cell: (r) => <Money p={r.pnl.net} className="font-semibold" />, footer: <Money p={totals.net} /> },
+    { key: 'in', header: 'Actual receipts', right: true, cell: (r) => <Money p={r.cashIn} />, footer: <Money p={totals.cashIn} /> },
+    { key: 'out', header: 'Actual payments', right: true, cell: (r) => <Money p={r.cashOut} />, footer: <Money p={totals.cashOut} /> },
+    { key: 'cash', header: 'Cash position', right: true, cell: (r) => <Money p={r.cashIn - r.cashOut} className="font-semibold" />, footer: <Money p={totals.cashIn - totals.cashOut} /> },
+    { key: 'os', header: 'Outstanding liabilities', right: true, cell: (r) => <span className={r.outstanding ? 'text-danger-700' : ''}><Money p={r.outstanding} /></span>, footer: <Money p={totals.outstanding} /> },
+    { key: 'st', header: 'Expense status', cell: (r) => <ExpBadge status={r.expenseStatus} /> },
+  ]
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        <StatCard label="Operating P&L (accrual)" value={inr(totals.net)} icon="scale" tone={totals.net >= 0 ? 'success' : 'warning'} hint="Payout − applicable accrued expenses" />
+        <StatCard label="Cash position (actual)" value={inr(totals.cashIn - totals.cashOut)} icon="landmark" hint={`Receipts ${inrP(totals.cashIn, 0)} − payments ${inrP(totals.cashOut, 0)}`} />
+        <StatCard label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} icon="alertTriangle" tone="warning" hint="Unpaid approved expenses" />
+      </div>
+      <Alert tone="info">Accounting profitability and available cash are shown separately. Rejected expenses are excluded; rent deducted at source is excluded from both expenses and payments. Month: {month ? monthLabel(month) : '—'}.</Alert>
+      <GridTable
+        cols={cols}
+        rows={list}
+        rowKey={(r) => r.site.code}
+        footer
+        minWidth={1200}
+        empty="No sites."
+        toolbar={
+          <>
+            <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="ATM or MF" aria-label="Search sites" />
+            <Button
+              className="ml-auto"
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() =>
+                downloadCsv(`bm_accrual_vs_actual_${month}`, ['ATM ID', 'MF', 'Payout', 'Accrued Expenses', 'Operating P&L', 'Actual Receipts', 'Actual Payments', 'Cash Position', 'Outstanding'], list.map((r) => [r.site.atmId, r.site.mf, ...[r.pnl.received, r.pnl.total, r.pnl.net, r.cashIn, r.cashOut, r.cashIn - r.cashOut, r.outstanding].map((p) => String(fromPaise(p)))]))
+              }
+            >
+              Export CSV
+            </Button>
+          </>
+        }
+      />
+    </div>
+  )
+}
+
+type Group = { key: string; parent: string; sites: number; mfs: number; received: Paise; total: Paise; net: Paise; heads: Record<ExpenseHead, Paise>; loss: number; incomplete: number }
+
+function Consolidation({ rows, level, shareRule, totalNet, month }: { rows: PnlRow[]; level: 'mf' | 'smf'; shareRule: string | null; totalNet: Paise; month: string }) {
+  const [q, setQ] = useState('')
+  const groups = useMemo(() => {
+    const map = new Map<string, PnlRow[]>()
+    // each BM site belongs to exactly one group (its own current mapping) → no double counting
+    rows.forEach((r) => {
+      const k = level === 'mf' ? r.site.mf : r.site.superMf === '—' ? '— (No Super MF / direct MF)' : r.site.superMf
+      map.set(k, [...(map.get(k) ?? []), r])
+    })
+    return [...map.entries()]
+      .map(([key, rs]): Group => {
+        const received = sumP(rs.map((r) => r.pnl.received))
+        const total = sumP(rs.map((r) => r.pnl.total))
+        return {
+          key, parent: level === 'mf' ? (rs[0]?.site.superMf ?? '—') : '', sites: rs.length, mfs: new Set(rs.map((r) => r.site.mf)).size,
+          received, total, net: received - total,
+          heads: Object.fromEntries(EXPENSE_HEADS.map((h) => [h, sumP(rs.map((r) => r.pnl.heads[h]))])) as Record<ExpenseHead, Paise>,
+          loss: rs.filter((r) => r.pnl.status === 'Loss Making').length,
+          incomplete: rs.filter((r) => r.pnl.status === 'Incomplete' || r.pnl.status === 'Reconciliation Pending').length,
+        }
+      })
+      .sort((a, b) => b.net - a.net)
+  }, [rows, level])
+  const list = useMemo(() => groups.filter((g) => !q.trim() || g.key.toLowerCase().includes(q.trim().toLowerCase())), [groups, q])
+  const sumNet = useMemo(() => sumP(groups.map((g) => g.net)), [groups])
+  const sumSites = useMemo(() => groups.reduce((a, g) => a + g.sites, 0), [groups])
+  const who = level === 'mf' ? 'MF' : 'Super MF'
+  const cols: GCol<Group>[] = [
+    { key: 'k', header: level === 'mf' ? 'Master franchise' : 'Super master franchise', cell: (g) => <span className="font-semibold text-ink">{g.key}</span>, footer: 'Total' },
+    level === 'mf' ? { key: 'p', header: 'Super MF', cell: (g) => g.parent } : { key: 'mfs', header: 'MFs', right: true, cell: (g) => g.mfs },
+    { key: 's', header: 'BM sites', right: true, cell: (g) => g.sites, footer: sumSites },
+    { key: 'r', header: 'Total BM payout', right: true, cell: (g) => <Money p={g.received} />, footer: <Money p={sumP(groups.map((g) => g.received))} /> },
+    ...EXPENSE_HEADS.map((h): GCol<Group> => ({ key: h, header: h, right: true, cell: (g) => <Money p={g.heads[h]} /> })),
+    { key: 't', header: 'Total expenses', right: true, cell: (g) => <Money p={g.total} />, footer: <Money p={sumP(groups.map((g) => g.total))} /> },
+    { key: 'n', header: 'BM operating net', right: true, cell: (g) => <Money p={g.net} className="font-semibold" />, footer: <Money p={sumNet} /> },
+    { key: 'f', header: 'Loss / incomplete', cell: (g) => <span className="text-[12px]">{g.loss} loss · {g.incomplete} incomplete</span> },
+    { key: 'share', header: `Contractual ${who} share`, cell: () => (shareRule ? <span className="text-[12px]">{shareRule} <span className="text-subtle">(calculated separately)</span></span> : <Badge tone="warning">Pending Finance rule</Badge>) },
+  ]
+  const ok = sumNet === totalNet && sumSites === rows.length
+  return (
+    <div className="space-y-3">
+      <Alert tone={ok ? 'info' : 'error'}>
+        {ok ? `No double counting: ${sumSites} sites counted once each; ${who} totals (${inrP(sumNet, 0)}) equal the site-wise total.` : `Consolidation mismatch — group total ${inrP(sumNet, 0)} vs site total ${inrP(totalNet, 0)}.`}{' '}
+        BM operating profit is shown separately from any contractual {who} share; the system never assumes the whole MF profit belongs to the Super MF.
+        {!shareRule && ` Share rule §21-${level === 'mf' ? '04' : '06'} is pending Finance approval.`}
+      </Alert>
+      <GridTable
+        cols={cols}
+        rows={list}
+        rowKey={(g) => g.key}
+        footer
+        minWidth={1700}
+        empty={`No ${level === 'mf' ? 'MFs' : 'Super MFs'}.`}
+        toolbar={
+          <>
+            <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="Search" aria-label={`Search ${who}`} />
+            <Button
+              className="ml-auto"
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() =>
+                downloadCsv(`bm_${level}_consolidation_${month}`, [level === 'mf' ? 'MF' : 'Super MF', 'Sites', 'Payout', ...EXPENSE_HEADS, 'Total Expenses', 'Net', 'Contractual Share Rule'], list.map((g) => [g.key, String(g.sites), String(fromPaise(g.received)), ...EXPENSE_HEADS.map((h) => String(fromPaise(g.heads[h]))), String(fromPaise(g.total)), String(fromPaise(g.net)), shareRule ?? 'Pending Finance rule']))
+              }
+            >
+              Export CSV
+            </Button>
+          </>
+        }
+      />
+    </div>
+  )
+}

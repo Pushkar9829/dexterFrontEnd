@@ -1,0 +1,252 @@
+// Import an NPCI / bank charge-back email or file → AI extraction → DRAFT dispute(s) (/operations/reconciliation/charge-back/new).
+// Current app: pages/operations/ChargeBackDisputeForm.tsx (ImportChargeback). Same extraction helpers and import call.
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { apiEnabled } from '@/lib/api'
+import { resolveSite, siteAt } from '~/lib/siteRef'
+import { legacyCbrSite } from '@/data/cbrSites'
+import { EXTRACT_FIELDS, detectSource, extractFromCsv, extractFromText, importChargebacksAsync, type CbSource, type Extracted } from '@/data/chargeBackDisputes'
+import { atmInfo } from '@/pages/operations/recon2/atmDirectory'
+import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
+import { useToast } from '~/ds/useToast'
+import { CB_BASE, SignedInAs, errText, useRep } from './shared'
+
+type InputEv = React.ChangeEvent<HTMLInputElement>
+type SelectEv = React.ChangeEvent<HTMLSelectElement>
+type TextEv = React.ChangeEvent<HTMLTextAreaElement>
+
+// Samples reference real Site Master ATMs (a Full Funding CBR site and a Self Funding site).
+const SAMPLE_FFM = legacyCbrSite('DX-MH-01503')?.atmId ?? 'DX-MH-01503'
+const SAMPLE_FFM2 = legacyCbrSite('DX-MH-01511')?.atmId ?? 'DX-MH-01511'
+const SAMPLE_SF = siteAt(1, (s) => s.siteType === 'SF').atmId
+
+const SAMPLE_EMAIL = `From: disputes@npci.example
+To: recon@dexterindia.in
+Subject: NFS Chargeback raised – Case No NPCI/CB/2026/88520
+
+Dear Member,
+A chargeback has been raised by the issuer for the transaction below.
+
+Case No: NPCI/CB/2026/88520
+ATM ID: ${SAMPLE_FFM}
+RRN: 627118340912
+Card No: 6522XXXXXXXX4410
+Txn Date: 25-11-2026
+Txn Time: 18:42:05
+Dispute Amount: Rs 6,000
+Reason: Cash not dispensed – customer account debited
+
+Submit the response with EJ / CBR proof within 24 hours.`
+
+const SAMPLE_CSV = `ATM ID,RRN,Txn Date,Dispute Amount,Reason,Card No,Case Ref
+${SAMPLE_SF},627201118804,24-11-2026,2500,Partial dispense,4591XXXXXXXX1120,SBI-ATM-77188
+${SAMPLE_FFM2},627201554120,25-11-2026,1000,Shutter timeout,6082XXXXXXXX7710,SBI-ATM-77190`
+
+const localNow = () => {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
+
+export default function CbImport() {
+  const navigate = useNavigate()
+  const rep = useRep()
+  const toast = useToast()
+  const u = useOpsUser()
+  const allowed = canCrmAct(u)
+  const [mode, setMode] = useState<'Email' | 'File'>('Email')
+  const [text, setText] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [source, setSource] = useState<CbSource>('NPCI')
+  const [receivedAt, setReceivedAt] = useState(localNow)
+  const [items, setItems] = useState<{ key: string; e: Extracted }[] | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const readFile = (f: File) => {
+    setFileName(f.name)
+    setItems(null)
+    const reader = new FileReader()
+    reader.onload = () => setText(String(reader.result ?? ''))
+    reader.readAsText(f)
+  }
+  const extract = () => {
+    if (!text.trim()) return toast.error('Paste the email text or upload a file first')
+    const isCsv = mode === 'File' && (/\.csv$/i.test(fileName) || /^[^\n]*,[^\n]*,[^\n]*\n/.test(text))
+    const out = isCsv ? extractFromCsv(text) : [extractFromText(text)]
+    setSource(detectSource(text))
+    const stamp = Date.now().toString(36)
+    setItems(out.map((e, i) => ({ key: `${stamp}-${i}`, e })))
+    toast.info(`AI extraction found ${out.length} dispute(s)`)
+  }
+  const create = async () => {
+    if (!items?.length || busy) return
+    const bad = items.findIndex(({ e }) => !e.atmId || !e.rrn)
+    if (bad >= 0) return toast.error(`Row ${bad + 1}: ATM ID and RRN are needed`, 'Other fields can be fixed by CRM later.')
+    // API mode: the server checks every ATM against the Site Master (and needs amount + txn date)
+    const unknown = apiEnabled ? -1 : items.findIndex(({ e }) => !resolveSite(e.atmId))
+    if (unknown >= 0) return toast.error(`Row ${unknown + 1}: ATM "${items[unknown].e.atmId}" is not in the Site Master`, 'Correct the ATM ID before creating the draft.')
+    setBusy(true)
+    try {
+      const { ids, errors } = await importChargebacksAsync(
+        items.map((x) => x.e),
+        { kind: mode, fileName: fileName || undefined, raw: text },
+        source,
+        receivedAt,
+      )
+      errors.forEach((m) => toast.error('Import failed', m))
+      if (!ids.length) return
+      toast.success(`${ids.length} draft dispute(s) created`, 'Franchise notified; CRM verification task created.')
+      navigate(rep(ids.length === 1 ? `${CB_BASE}/${encodeURIComponent(ids[0])}` : CB_BASE))
+    } catch (e) {
+      toast.error('Import failed', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const setCell = (i: number, k: keyof Extracted, v: string) => setItems((xs) => (xs ? xs.map((x, j) => (j === i ? { ...x, e: { ...x.e, [k]: v } } : x)) : xs))
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] pb-12">
+      <PageHeader title="Import NPCI / bank email or file" breadcrumbs={[{ label: 'Charge-backs', to: rep(CB_BASE) }]} />
+      <p className="mb-3 text-[13px] text-muted">
+        The Dexter AI agent extracts ATM ID, RRN, amount, date and reason and creates a DRAFT dispute. The franchise is notified immediately; CRM Operations then verifies the email data against the extraction.
+      </p>
+      <SignedInAs />
+      {!allowed ? (
+        <Alert tone="warning" className="mb-3">
+          Import is done by CRM Operations / Admin.
+        </Alert>
+      ) : null}
+
+      <Card className="mb-4">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+          <Tabs
+            inline
+            value={mode}
+            onChange={(v: 'Email' | 'File') => setMode(v)}
+            tabs={[
+              { value: 'Email', label: 'Paste email text', icon: 'mail' },
+              { value: 'File', label: 'Upload file (CSV / TXT / EML)', icon: 'file' },
+            ]}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => {
+              setText(mode === 'Email' ? SAMPLE_EMAIL : SAMPLE_CSV)
+              setFileName(mode === 'File' ? 'npci_chargebacks.csv' : '')
+              setItems(null)
+            }}
+          >
+            Load sample {mode === 'Email' ? 'email' : 'CSV'}
+          </Button>
+        </div>
+        <div className="space-y-3 p-4">
+          {mode === 'File' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept=".csv,.txt,.eml"
+                aria-label="Dispute file"
+                className="text-xs"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) readFile(f)
+                  e.target.value = ''
+                }}
+              />
+              {fileName ? <Badge tone="info">{fileName}</Badge> : null}
+            </div>
+          ) : null}
+          <Textarea
+            rows={12}
+            className="font-mono text-xs"
+            aria-label={mode === 'Email' ? 'Email text' : 'File contents'}
+            value={text}
+            placeholder={mode === 'Email' ? 'Paste the NPCI / bank chargeback email here…' : 'File contents appear here (you can also paste CSV rows)…'}
+            onChange={(e: TextEv) => {
+              setText(e.target.value)
+              setItems(null)
+            }}
+          />
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Received at" htmlFor="cb-received">
+              <Input id="cb-received" type="datetime-local" className="w-52!" value={receivedAt} onChange={(e: InputEv) => setReceivedAt(e.target.value)} />
+            </Field>
+            <Field label="Source" htmlFor="cb-source">
+              <Select id="cb-source" className="w-32!" value={source} onChange={(e: SelectEv) => setSource(e.target.value as CbSource)}>
+                <option>NPCI</option>
+                <option>Bank</option>
+              </Select>
+            </Field>
+            <Button icon="sparkles" onClick={extract} disabled={!allowed}>
+              Run AI extraction
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {items ? (
+        <Card>
+          <CardHeader title={`Extraction preview · ${items.length} draft(s)`} description="24 h response clock starts from the received time" icon="sparkles" />
+          <div className="overflow-x-auto p-4">
+            <table className="w-full min-w-[900px] text-xs">
+              <thead className="text-left text-muted">
+                <tr>
+                  <th className="py-1.5 pr-2 font-medium">#</th>
+                  {EXTRACT_FIELDS.map((f) => (
+                    <th key={f.key} className="py-1.5 pr-2 font-medium">
+                      {f.label}
+                      {f.required ? ' *' : ''}
+                    </th>
+                  ))}
+                  <th className="py-1.5 pr-2 font-medium">Funding (from ATM)</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map(({ key, e }, i) => {
+                  const info = atmInfo(e.atmId ?? '')
+                  return (
+                    <tr key={key} className="border-t border-line align-top">
+                      <td className="py-1.5 pr-2">{i + 1}</td>
+                      {EXTRACT_FIELDS.map((f) => (
+                        <td key={f.key} className="py-1.5 pr-2">
+                          <input
+                            aria-label={`${f.label} row ${i + 1}`}
+                            value={e[f.key] ?? ''}
+                            onChange={(ev) => setCell(i, f.key, ev.target.value)}
+                            className={`h-7 w-full min-w-[90px] rounded-md border px-1.5 text-xs ${e[f.key] ? 'border-success-600/30 bg-success-50' : f.required ? 'border-danger-600/30 bg-danger-50' : 'border-line'}`}
+                          />
+                        </td>
+                      ))}
+                      <td className="py-1.5 pr-2">
+                        {e.atmId ? <Badge tone={info.known ? (info.funding === 'Self Funding' ? 'violet' : 'indigo') : 'warning'}>{info.known ? info.funding : 'ATM unknown'}</Badge> : '—'}
+                        <div className="text-[10.5px] text-muted">{info.franchiseName}</div>
+                      </td>
+                      <td className="py-1.5">
+                        <button type="button" aria-label="Remove row" onClick={() => setItems((xs) => (xs ? xs.filter((x) => x.key !== key) : xs))} className="text-muted hover:text-danger-700">
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <p className="mt-2 text-[11.5px] text-muted">Green = extracted, red = required but not found. Drafts keep the original email / file and the raw AI values; CRM changes later need a reason.</p>
+            <div className="mt-3 flex justify-end">
+              <Button onClick={() => void create()} loading={busy} disabled={!items.length}>
+                Create draft dispute{items.length > 1 ? 's' : ''}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+    </div>
+  )
+}

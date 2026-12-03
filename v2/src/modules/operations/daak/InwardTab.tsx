@@ -1,0 +1,438 @@
+// Daak › Inward Dak: register of everything received (receipt, sender, envelope, document, ownership, storage,
+// legal / site / franchise mapping, tags, scans), custody transfers and audit. Same store and calls as the current
+// tab (`@/data/daakData` *Async → /courier/inward in API mode). Search / status / tag and the open record
+// (`?open=ID`) live in the URL. Create / update: Postal / Courier Executive or Admin (canManageDak), as before.
+import { useMemo, useState } from 'react'
+import { useHierarchy } from '@/data/workflow'
+import {
+  COURIER_COMPANIES, DAK_MODES, DEPARTMENTS, DOCUMENT_TYPES, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
+  addInwardScansAsync, createInwardAsync, searchInward, setInwardStatusAsync, setInwardTagsAsync, transferCustodyAsync, updateInwardAsync, useDaakState,
+  type DakMode, type InwardDak, type InwardInput, type InwardStatus,
+} from '@/data/daakData'
+import { canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
+import type { PickedFile } from '@/pages/operations/recon2/util'
+import { downloadCsv } from '@/lib/export'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
+import { useToast } from '~/ds/useToast'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { MiniTable, onSelect } from '../shared'
+import { AuditPanel, FileChip, FilePick, Info, SelectF, StatusTiles, TagPicker, Tags, TextF, fmtDt, inwardTone } from './ui'
+
+const localNow = () => {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso)
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
+
+type Draft = Omit<InwardInput, 'scans'> & { scans: (PickedFile & { kind: string })[] }
+const emptyDraft = (receivedBy: string): Draft => ({
+  receivedAt: localNow(), mode: 'Courier', courierCompany: '', docketNo: '',
+  sender: { name: '', organization: '', address: '', phone: '' }, envelope: { number: '', type: '', identification: '' },
+  documentType: '', description: '', scans: [], receivedBy, department: '', owner: '', rack: '', register: '',
+  mapping: { legalRef: '', siteId: '', atmId: '', franchise: '' }, tags: [],
+})
+
+function Group({ title, children, cols = 'sm:grid-cols-3' }: { title: string; children: React.ReactNode; cols?: string }) {
+  return (
+    <div>
+      <div className="mb-2 text-[12px] font-semibold text-ink">{title}</div>
+      <div className={`grid gap-3 ${cols}`}>{children}</div>
+    </div>
+  )
+}
+
+/** Every inward field — used for both create and edit. */
+function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Draft) => void; people: string[] }) {
+  return (
+    <div className="space-y-4">
+      <Group title="Receipt">
+        <TextF label="Received date & time" required type="datetime-local" value={d.receivedAt} onChange={(v) => set((x) => ({ ...x, receivedAt: v }))} />
+        <SelectF label="Courier / postal mode" required options={DAK_MODES} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'By Hand' : x.courierCompany }))} />
+        <SelectF label="Courier / postal company" options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => set((x) => ({ ...x, courierCompany: v }))} />
+        <TextF label="Docket / consignment no." value={d.docketNo} onChange={(v) => set((x) => ({ ...x, docketNo: v }))} />
+        <SelectF label="Received by" required options={people} value={d.receivedBy} onChange={(v) => set((x) => ({ ...x, receivedBy: v }))} />
+        <TextF label="Register reference" placeholder="Inward Register Vol-7 / Pg 49" value={d.register} onChange={(v) => set((x) => ({ ...x, register: v }))} />
+      </Group>
+      <Group title="Sender details" cols="sm:grid-cols-2">
+        <TextF label="Sender name" required value={d.sender.name} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, name: v } }))} />
+        <TextF label="Organisation" value={d.sender.organization} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, organization: v } }))} />
+        <TextF label="Address" className="sm:col-span-2" value={d.sender.address} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, address: v } }))} />
+        <TextF label="Phone" value={d.sender.phone} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, phone: v } }))} />
+      </Group>
+      <Group title="Envelope & document">
+        <TextF label="Envelope number" value={d.envelope.number} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, number: v } }))} />
+        <SelectF label="Envelope type" options={ENVELOPE_TYPES} value={d.envelope.type} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, type: v } }))} />
+        <TextF label="Identification marks" value={d.envelope.identification} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, identification: v } }))} />
+        <SelectF label="Document type" options={DOCUMENT_TYPES} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
+        <Field label="Document description (what was received)" required className="sm:col-span-2">
+          <Textarea rows={2} value={d.description} onChange={onSelect((v) => set((x) => ({ ...x, description: v })))} />
+        </Field>
+      </Group>
+      <Group title="Ownership & storage">
+        <SelectF label="Department" options={DEPARTMENTS} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
+        <SelectF label="Owner (responsible person)" options={people} value={d.owner} onChange={(v) => set((x) => ({ ...x, owner: v }))} />
+        <SelectF label="Rack / storage location" options={RACKS} value={d.rack} onChange={(v) => set((x) => ({ ...x, rack: v }))} />
+      </Group>
+      <Group title="Legal / site / franchise mapping" cols="sm:grid-cols-4">
+        <TextF label="Legal ref." value={d.mapping.legalRef} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, legalRef: v } }))} />
+        <TextF label="Site ID" value={d.mapping.siteId} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, siteId: v } }))} />
+        <TextF label="ATM ID" value={d.mapping.atmId} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, atmId: v } }))} />
+        <TextF label="Franchise ID" value={d.mapping.franchise} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, franchise: v } }))} />
+      </Group>
+      <div>
+        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+          <Icon name="tag" size={13} /> Tags
+        </div>
+        <TagPicker value={d.tags} onChange={(tags) => set((x) => ({ ...x, tags }))} />
+      </div>
+    </div>
+  )
+}
+
+function CreateInwardModal({ onClose, people, me }: { onClose: () => void; people: string[]; me: string }) {
+  const toast = useToast()
+  const [d, setD] = useState<Draft>(() => emptyDraft(people.includes(me) ? me : people[0] ?? me))
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    const res = await createInwardAsync({ ...d, receivedAt: new Date(d.receivedAt).toISOString() }).finally(() => setBusy(false))
+    if (!res.ok) return setErr(res.error)
+    toast.success(`Inward dak ${res.id} recorded`)
+    onClose()
+  }
+  return (
+    <Modal
+      open
+      size="2xl"
+      title="New inward dak"
+      description="The Inward Dak ID is generated on save"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button loading={busy} onClick={() => void save()}>Save inward dak</Button>
+        </>
+      }
+    >
+      <InwardFields d={d} set={setD} people={people} />
+      <div className="mt-4">
+        <div className="mb-2 text-[12px] font-semibold text-ink">Scanned copy (envelope and document — photo / PDF)</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilePick label="Envelope scan" accept="image/*,.pdf" multiple onPick={(fs) => setD((x) => ({ ...x, scans: [...x.scans, ...fs.map((f) => ({ ...f, kind: 'Envelope' }))] }))} />
+          <FilePick label="Document scan" accept="image/*,.pdf" multiple onPick={(fs) => setD((x) => ({ ...x, scans: [...x.scans, ...fs.map((f) => ({ ...f, kind: 'Document' }))] }))} />
+          {d.scans.map((s, i) => (
+            <FileChip key={`${s.name}-${i}`} name={s.name} sub={s.kind} />
+          ))}
+        </div>
+      </div>
+      {err ? <Alert className="mt-3">{err}</Alert> : null}
+    </Modal>
+  )
+}
+
+function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClose: () => void; people: string[]; canEdit: boolean }) {
+  const toast = useToast()
+  const [tab, setTab] = useState<'details' | 'custody' | 'audit'>('details')
+  const [editing, setEditing] = useState<Draft | null>(null)
+  const [reason, setReason] = useState('')
+  const [to, setTo] = useState('')
+  const [loc, setLoc] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState('')
+  const nextStatus = INWARD_STATUSES[INWARD_STATUSES.indexOf(rec.status) + 1]
+
+  const run = async (key: string, fn: () => Promise<{ ok: true; id: string } | { ok: false; error: string }>, ok: string) => {
+    setBusy(key)
+    const res = await fn().finally(() => setBusy(''))
+    if (!res.ok) {
+      toast.error(res.error)
+      return false
+    }
+    if (ok) toast.success(ok)
+    return true
+  }
+  const startEdit = () => {
+    setEditing({
+      receivedAt: toLocalInput(rec.receivedAt), mode: rec.mode, courierCompany: rec.courierCompany, docketNo: rec.docketNo, sender: rec.sender, envelope: rec.envelope,
+      documentType: rec.documentType, description: rec.description, scans: [], receivedBy: rec.receivedBy, department: rec.department, owner: rec.owner, rack: rec.rack,
+      register: rec.register, mapping: rec.mapping, tags: rec.tags,
+    })
+    setReason('')
+  }
+  const saveEdit = async () => {
+    if (!editing) return
+    // the edit form re-submits the receipt time as entered; keep the stored value when it did not change (minute precision)
+    const receivedAt = toLocalInput(rec.receivedAt) === editing.receivedAt ? rec.receivedAt : new Date(editing.receivedAt).toISOString()
+    if (await run('edit', () => updateInwardAsync(rec.id, { ...editing, scans: rec.scans, receivedAt }, reason), 'Inward dak updated — changes logged')) setEditing(null)
+  }
+  const advance = () => {
+    if (!nextStatus || nextStatus === 'Dispatched') return
+    void run('status', () => setInwardStatusAsync(rec.id, nextStatus), `Marked ${nextStatus}`)
+  }
+  const addScans = (fs: PickedFile[], kind: string) => void run('scan', () => addInwardScansAsync(rec.id, fs, kind), 'Scan uploaded')
+  const doTransfer = async () => {
+    if (await run('transfer', () => transferCustodyAsync(rec.id, to, loc, note), `Custody transferred to ${to}`)) {
+      setTo('')
+      setLoc('')
+      setNote('')
+    }
+  }
+
+  return (
+    <Modal open size="2xl" title={rec.id} description={`${rec.sender.name}${rec.sender.organization ? ` · ${rec.sender.organization}` : ''}`} onClose={onClose}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Badge tone={inwardTone(rec.status)} dot>{rec.status}</Badge>
+        <span className="text-[13px] text-muted">
+          Custodian <b className="text-ink">{rec.custodian}</b>
+          {rec.rack ? <> · {rec.rack}</> : null}
+        </span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {canEdit && !editing && nextStatus && nextStatus !== 'Dispatched' ? (
+            <Button size="sm" loading={busy === 'status'} onClick={advance}>
+              Mark {nextStatus}
+            </Button>
+          ) : null}
+          {canEdit && !editing ? (
+            <Button size="sm" variant="secondary" icon="edit" onClick={startEdit}>
+              Edit
+            </Button>
+          ) : null}
+          {!canEdit ? (
+            <span className="inline-flex items-center gap-1 text-[12px] text-muted">
+              <Icon name="lock" size={12} /> Read only — Postal / Courier Executive or Admin can update
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <Tabs
+        value={tab}
+        onChange={(v: string) => setTab(v as typeof tab)}
+        tabs={[
+          { value: 'details', label: 'Details' },
+          { value: 'custody', label: 'Custody & movement', count: rec.history.length },
+          { value: 'audit', label: 'Audit' },
+        ]}
+      />
+
+      {tab === 'details' && editing ? (
+        <div className="mt-3">
+          <InwardFields d={editing} set={(fn) => setEditing((x) => (x ? fn(x) : x))} people={people} />
+          <div className="mt-4 rounded-lg border border-warning-600/30 bg-warning-50 p-3">
+            <Field label="Modification reason" required hint="Stored in the audit trail.">
+              <Textarea rows={2} value={reason} onChange={onSelect(setReason)} placeholder="Reason (mandatory)" />
+            </Field>
+            <div className="mt-2 flex justify-end gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+              <Button size="sm" loading={busy === 'edit'} disabled={!reason.trim()} onClick={() => void saveEdit()}>Save changes</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'details' && !editing ? (
+        <div className="mt-3 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Info k="Received">{fmtDt(rec.receivedAt)}</Info>
+            <Info k="Mode / company">{rec.mode} · {rec.courierCompany || '—'}</Info>
+            <Info k="Docket no.">{rec.docketNo}</Info>
+            <Info k="Received by">{rec.receivedBy}</Info>
+            <Info k="Sender" className="sm:col-span-2">
+              {rec.sender.name}
+              {rec.sender.organization && `, ${rec.sender.organization}`}
+              <div className="text-[12px] text-muted">{rec.sender.address} {rec.sender.phone}</div>
+            </Info>
+            <Info k="Envelope">
+              {[rec.envelope.number, rec.envelope.type].filter(Boolean).join(' · ')}
+              <div className="text-[12px] text-muted">{rec.envelope.identification}</div>
+            </Info>
+            <Info k="Document type">{rec.documentType}</Info>
+            <Info k="Document description" className="sm:col-span-4">{rec.description}</Info>
+            <Info k="Department / owner">{[rec.department, rec.owner].filter(Boolean).join(' · ')}</Info>
+            <Info k="Rack / storage">{rec.rack}</Info>
+            <Info k="Register reference">{rec.register}</Info>
+            <Info k="Outward ref.">{rec.outwardRef}</Info>
+            <Info k="Legal ref.">{rec.mapping.legalRef}</Info>
+            <Info k="Site ID">{rec.mapping.siteId}</Info>
+            <Info k="ATM ID">{rec.mapping.atmId}</Info>
+            <Info k="Franchise">{rec.mapping.franchise}</Info>
+          </div>
+          <div>
+            <div className="mb-1.5 text-[12px] font-semibold">Tags</div>
+            <TagPicker
+              value={rec.tags}
+              disabled={!canEdit}
+              onChange={(t) =>
+                void setInwardTagsAsync(rec.id, t).then((r) => {
+                  if (!r.ok) toast.error(r.error)
+                })
+              }
+            />
+          </div>
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+              Scanned copies
+              {canEdit ? (
+                <>
+                  <FilePick label="Add envelope scan" accept="image/*,.pdf" multiple disabled={busy === 'scan'} onPick={(fs) => addScans(fs, 'Envelope')} />
+                  <FilePick label="Add document scan" accept="image/*,.pdf" multiple disabled={busy === 'scan'} onPick={(fs) => addScans(fs, 'Document')} />
+                </>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {rec.scans.length ? rec.scans.map((s) => <FileChip key={s.name} name={s.name} sub={`${s.kind} · ${fmtDt(s.at)}`} />) : <span className="text-[13px] text-muted">No scan uploaded yet.</span>}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'custody' ? (
+        <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_280px]">
+          <Card className="overflow-hidden">
+            <MiniTable
+              heads={['When', 'Action', 'From → To', 'Location', 'By', 'Note']}
+              empty="No movement yet."
+              rows={rec.history.map((h) => [
+                <span className="whitespace-nowrap">{fmtDt(h.at)}</span>,
+                <span className="font-medium">{h.action}</span>,
+                h.from || h.to ? `${h.from ?? '—'} → ${h.to ?? '—'}` : '—',
+                h.location ?? '—',
+                h.by,
+                h.note ?? '',
+              ])}
+            />
+          </Card>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
+              <Icon name="arrowLeftRight" size={14} /> Transfer custody
+            </div>
+            {canEdit ? (
+              <div className="space-y-2.5">
+                <SelectF label="Hand over to" options={people.filter((p) => p !== rec.custodian)} value={to} onChange={setTo} />
+                <SelectF label="New storage location (optional)" options={RACKS} value={loc} onChange={setLoc} />
+                <TextF label="Note" value={note} onChange={setNote} />
+                <Button size="sm" className="w-full" loading={busy === 'transfer'} disabled={!to} onClick={() => void doTransfer()}>
+                  Transfer custody
+                </Button>
+              </div>
+            ) : (
+              <p className="text-[13px] text-muted">Only the Postal / Courier Executive or Admin can transfer custody.</p>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'audit' ? (
+        <div className="mt-3">
+          <AuditPanel trail={rec.trail} />
+        </div>
+      ) : null}
+    </Modal>
+  )
+}
+
+export default function InwardTab() {
+  const { inward } = useDaakState()
+  const h = useHierarchy()
+  const u = useOpsUser()
+  const canEdit = canManageDak(u)
+  const people = useMemo(() => h.employees.filter((e) => e.status === 'Active').map((e) => e.name), [h.employees])
+  const { values, page, update } = useUrlFilters(['q', 'status', 'tag', 'open'] as const)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [creating, setCreating] = useState(false)
+  const status = (INWARD_STATUSES as string[]).includes(values.status) ? (values.status as InwardStatus) : ''
+  const open = inward.find((r) => r.id === values.open)
+
+  const rows = useMemo(() => searchInward(inward, values.q).filter((r) => (!status || r.status === status) && (!values.tag || r.tags.includes(values.tag))), [inward, values.q, status, values.tag])
+  const tags = useMemo(() => [...new Set(inward.flatMap((r) => r.tags))].sort(), [inward])
+  const hasFilter = Boolean(values.q || status || values.tag)
+
+  const exportCsv = () =>
+    downloadCsv(
+      'inward-dak',
+      ['Inward Dak ID', 'Received', 'Mode', 'Company', 'Docket', 'Sender', 'Organisation', 'Envelope', 'Document', 'Received by', 'Department', 'Owner', 'Custodian', 'Rack', 'Register', 'Legal ref', 'Site', 'ATM', 'Franchise', 'Tags', 'Status'],
+      rows.map((r) => [r.id, fmtDt(r.receivedAt), r.mode, r.courierCompany, r.docketNo, r.sender.name, r.sender.organization, `${r.envelope.number} ${r.envelope.type}`, r.description, r.receivedBy, r.department, r.owner, r.custodian, r.rack, r.register, r.mapping.legalRef, r.mapping.siteId, r.mapping.atmId, r.mapping.franchise, r.tags.join('; '), r.status]),
+    )
+  const setOpen = (id: string) => update({ open: id, page }, { replace: !id })
+
+  return (
+    <div className="space-y-3">
+      <StatusTiles statuses={INWARD_STATUSES} count={(s) => inward.filter((r) => r.status === s).length} value={status} onPick={(s) => update({ status: s })} />
+      <Card className="flex flex-col overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <SearchInput className="w-full sm:w-80" value={search.draft} onChange={search.onChange} placeholder="Search ID, sender, docket, description, register, rack, ATM, tag…" aria-label="Search inward dak" />
+          <Select className="w-40!" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Status">
+            <option value="">All statuses</option>
+            {INWARD_STATUSES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+          <Select className="w-36!" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
+            <option value="">All tags</option>
+            {tags.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+          {hasFilter ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="x"
+              onClick={() => {
+                search.reset()
+                update({ q: '', status: '', tag: '' })
+              }}
+            >
+              Clear
+            </Button>
+          ) : null}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+              Export
+            </Button>
+            {canEdit ? (
+              <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
+                New inward dak
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[12px] text-muted">
+                <Icon name="lock" size={12} /> Create / update: Postal / Courier Executive or Admin
+              </span>
+            )}
+          </div>
+        </div>
+        <DataTable
+          rows={rows.slice((page - 1) * limit, page * limit)}
+          rowKey={(r: InwardDak) => r.id}
+          minWidth={1100}
+          onRowClick={(r: InwardDak) => setOpen(r.id)}
+          empty={<EmptyState icon="inbox" title="No inward dak matches the filters" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
+          columns={[
+            { key: 'id', header: 'Inward Dak ID', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
+            { key: 'rec', header: 'Received', cell: (r: InwardDak) => <span className="whitespace-nowrap">{fmtDt(r.receivedAt)}</span> },
+            { key: 'mode', header: 'Mode / docket', cell: (r: InwardDak) => (<>{r.mode}<div className="text-[11px] text-muted">{[r.courierCompany, r.docketNo].filter(Boolean).join(' · ')}</div></>) },
+            { key: 'sender', header: 'Sender', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
+            { key: 'doc', header: 'Document', cell: (r: InwardDak) => (<div className="max-w-60"><div className="line-clamp-2">{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
+            { key: 'dept', header: 'Dept / owner', cell: (r: InwardDak) => (<>{r.department || '—'}<div className="text-[11px] text-muted">{r.owner}</div></>) },
+            { key: 'cust', header: 'Custodian / rack', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
+            { key: 'tags', header: 'Tags', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
+            { key: 'st', header: 'Status', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },
+            { key: 'open', header: '', cell: (r: InwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+          ]}
+        />
+        {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+      {creating ? <CreateInwardModal onClose={() => setCreating(false)} people={people} me={u.name} /> : null}
+      {open ? <InwardDetail key={open.id} rec={open} onClose={() => setOpen('')} people={people} canEdit={canEdit} /> : null}
+    </div>
+  )
+}

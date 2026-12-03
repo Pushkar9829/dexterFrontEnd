@@ -1,0 +1,79 @@
+import { lazy } from 'react'
+import { Navigate, Route, useLocation, useParams } from 'react-router-dom'
+import { reg, type Register } from './registers'
+
+const Overview = lazy(() => import('./FinanceOverview'))
+const List = lazy(() => import('./RegisterList'))
+const Record = lazy(() => import('./RegisterRecord'))
+const CompanySettings = lazy(() => import('./CompanySettings'))
+
+/** Old URL → new URL, keeping :id and the query string (plus `add`, e.g. mode=edit). */
+function Redirect({ to, add }: { to: string; add?: Record<string, string> }) {
+  const { id = '' } = useParams()
+  const { search } = useLocation()
+  const q = new URLSearchParams(search)
+  for (const [k, v] of Object.entries(add ?? {})) q.set(k, v)
+  const qs = q.toString()
+  return <Navigate to={`${to.replace(':id', encodeURIComponent(id))}${qs ? `?${qs}` : ''}`} replace />
+}
+
+const register = (cfg: Register) => [
+  <Route key={`${cfg.key}-list`} path={cfg.list} element={<List key={cfg.key} cfg={cfg} />} />,
+  <Route key={`${cfg.key}-new`} path={`${cfg.recordBase}/new`} element={<Record key={`${cfg.key}-new`} cfg={cfg} />} />,
+  <Route key={`${cfg.key}-id`} path={`${cfg.recordBase}/:id`} element={<Record cfg={cfg} />} />,
+]
+/** Alias list / new / :id paths that now live at the register's own paths. */
+const alias = (from: string, cfg: Register) => [
+  <Route key={`${from}-l`} path={from} element={<Redirect to={cfg.list} />} />,
+  <Route key={`${from}-n`} path={`${from}/new`} element={<Redirect to={`${cfg.recordBase}/new`} />} />,
+  <Route key={`${from}-i`} path={`${from}/:id`} element={<Redirect to={`${cfg.recordBase}/:id`} />} />,
+]
+
+const sd = reg('security-deposits')
+const clf = reg('clf')
+const gst = reg('gst-invoices')
+const map = reg('settlement-mappings')
+const acr = reg('ac-change-requests')
+const ao = reg('account-openings')
+const tds = reg('tds-compliance')
+
+export const routes = (
+  <>
+    <Route path="/finance" element={<Overview />} />
+    <Route path="/finance/company-settings" element={<CompanySettings />} />
+    {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
+
+    {/* hubs of tiles → the first list of the group */}
+    <Route path="/finance/account-management" element={<Redirect to="/finance" />} />
+    <Route path="/finance/settlement-bank" element={<Redirect to={map.list} />} />
+    <Route path="/finance/account-management/settlement-bank" element={<Redirect to={map.list} />} />
+    <Route path="/finance/hr-payments" element={<Redirect to={reg('salaries').list} />} />
+    <Route path="/finance/gst" element={<Redirect to={gst.list} />} />
+    <Route path="/finance/gst/invoice" element={<Redirect to={gst.list} />} />
+
+    {/* GST: the invoice list / entry / legacy screens were three versions of one register */}
+    <Route path="/finance/gst/invoice/data" element={<Redirect to={gst.list} />} />
+    <Route path="/finance/gst/invoice/new" element={<Redirect to="/finance/gst/new" />} />
+    <Route path="/finance/gst/invoice/:id/edit" element={<Redirect to="/finance/gst/:id" add={{ mode: 'edit' }} />} />
+    <Route path="/finance/gst/legacy-list" element={<Redirect to={gst.list} />} />
+    <Route path="/finance/gst/legacy-record/:id" element={<Redirect to="/finance/gst/:id" />} />
+
+    {/* same registers under other menus */}
+    {alias('/finance/account-management/settlement-bank/account-mapping', map)}
+    {alias('/finance/account-management/settlement-bank/ac-change-request', acr)}
+    {alias('/finance/account-management/settlement-bank/account-opening', ao)}
+    <Route path="/finance/account-management/tds-compliance" element={<Redirect to={tds.list} />} />
+    {alias('/operations/security-deposit', sd)}
+    {alias('/operations/daily-operations/clf', clf)}
+    {alias('/operations/clf', clf)}
+
+    {/* Reports & MIS: view-only lists (no new / edit / approve) */}
+    <Route path="/reports/financial/sd" element={<List key="sd-report" cfg={sd} report />} />
+    <Route path="/reports/financial/clf" element={<List key="clf-report" cfg={clf} report />} />
+  </>
+)
+
+export const nav = [
+  { path: '/finance/tds-compliance', label: 'TDS compliance', icon: 'fileText', group: 'Money', keywords: '194n 194c form 15g challan bsr' },
+  { path: '/finance/company-settings', label: 'Company settings', icon: 'settings', group: 'Money', keywords: 'company gstin pan bill to invoice sac hsn bank accounts debit payout source financial year banks' },
+]

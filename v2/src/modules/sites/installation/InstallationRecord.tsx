@@ -1,0 +1,822 @@
+// Projects › Site installation › new and record (v2 of pages/projects/SiteInstallationForm).
+// - /projects/installation/new and /projects/site-readiness/site-number (?site=): Site / LOI search with auto-fetch from
+//   the Site Master (§5.2) and "Start site installation" (Project Executive / Admin).
+// - /projects/installation/:id: the six-stage record with CRM review, Admin approval, locking and controlled reopen
+//   (§5.3–§6.1). Keyed on the URL id, so switching records never shows the previous one.
+// Workflow actions call the same endpoints as the current data layer through ../actions and wait for the server (API mode);
+// photo upload / review / delete use the v2 PhotoStrip (./PhotoStrip): awaited, with uploading and error states.
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { usePerms, useRole } from '@/lib/rbac'
+import { useReportMode } from '@/hooks/useReportMode'
+import { useChecklists } from '@/data/workflow'
+import { useSites } from '@/data/network'
+import { dossierFor } from '@/data/franchises'
+import { findSite, startProject, suggestSites, useProjects, type SiteMasterRow } from '@/data/projects'
+import {
+  CRM_EXECUTIVES, DOC_FIELDS, DOC_STATUSES, PROJECT_EXECUTIVES, STAGES, canReopen, currentStage, installCompletion, isAdminRole, isCrmRole, isEditable, overallStatus,
+  installLoader, refreshInstall, stageState, startInstallationAsync, useSiteInstallations, validateForSubmission,
+  type ChecklistEntry, type EntryStage, type InstallRecord, type ItemReview, type StageKey,
+} from '@/data/siteInstallation'
+import { PhotoStrip } from './PhotoStrip'
+import {
+  decideInstall, reassignInstall, reopenInstall, requestInstallCorrection, reviewInstallEntry, saveActivation, saveEntry as saveInstallEntry, saveFinalRemarks, submitInstallForApproval,
+} from '../actions'
+import { fmtD, fmtDT, isoDaysFromNow, todayIso } from '@/pages/projects/format'
+import { useSiteMasterData } from '@/pages/projects/metrics'
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
+import { JsonBlock } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
+import { useToast } from '~/ds/useToast'
+import { Facts, Progress, toneOf, withReport } from '../lib'
+
+type Ev = { target: { value: string } }
+const enc = encodeURIComponent
+
+export default function InstallationRecordPage() {
+  const { id } = useParams()
+  return id && id !== 'new' ? <InstallationRecord key={id} id={id} /> : <NewInstallation />
+}
+
+function Section({ title, sub, action, children }: { title: string; sub?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader title={title} description={sub} action={action} />
+      <div className="p-4">{children}</div>
+    </Card>
+  )
+}
+
+// ── New site installation (§5.2) ───────────────────────────────────────────
+function NewInstallation() {
+  useRole()
+  const [sp] = useSearchParams()
+  const navigate = useNavigate()
+  const { rows } = useSiteMasterData()
+  useSites()
+  useProjects()
+  const [query, setQuery] = useState(() => sp.get('site') ?? '')
+  const [searched, setSearched] = useState(() => sp.get('site') ?? '')
+  const site = searched ? findSite(searched) : undefined
+  const row = site ? rows.find((r) => r.site.siteId === site.siteId) : undefined
+  const sugg = query && query !== searched ? suggestSites(query) : []
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setSearched(query.trim())
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="New site installation" breadcrumbs={[{ label: 'Projects', to: '/projects/active' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
+      <p className="-mt-2 text-[13px] text-muted">Search the Site / LOI number given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
+
+      <Card className="p-4">
+        <form onSubmit={submit} className="relative flex flex-wrap items-end gap-2">
+          <Field label="Site / LOI number" required className="min-w-[260px] flex-1">
+            <SearchInput value={query} onChange={setQuery} placeholder="e.g. SITE-MH-0012, LOI/MH/2026/0012 or ATM ID" autoFocus aria-label="Site or LOI number" />
+          </Field>
+          <Button type="submit" icon="search" disabled={!query.trim()}>
+            Search Site Master
+          </Button>
+          {sugg.length > 0 ? (
+            <ul className="absolute top-full left-0 z-20 mt-1 w-full max-w-xl rounded-lg border border-line bg-paper p-1 shadow-pop">
+              {sugg.map((s) => (
+                <li key={s.site.siteId}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery(s.site.siteId)
+                      setSearched(s.site.siteId)
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] hover:bg-sunken"
+                  >
+                    <span className="font-medium text-ink">{s.site.siteId}</span>
+                    <span className="truncate text-muted">
+                      {s.loi} · {s.site.atmId} · {s.site.location}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </form>
+      </Card>
+
+      {searched && !site ? (
+        <Alert tone="warning" title={`“${searched}” is not in the Site Master / Master Data`}>
+          Complete Franchise Onboarding and save the Master Data site record first. The Site Installation workflow can start only after the master record exists.
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton to="/franchise/onboarding" size="sm">Go to Franchise Onboarding</LinkButton>
+            <LinkButton to="/master-data/sites/new" size="sm" variant="secondary">Create Site Master record</LinkButton>
+          </div>
+        </Alert>
+      ) : null}
+
+      {site && row ? <FoundSite key={site.siteId} row={row} onStarted={(rid) => navigate(`/projects/installation/${enc(rid)}`)} /> : null}
+    </div>
+  )
+}
+
+function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: string) => void }) {
+  const toast = useToast()
+  const { site, p } = row
+  const contact = row.fr ? dossierFor(row.fr) : undefined
+  const inst = useSiteInstallations()
+  const running = inst.records.find((r) => r.siteId === site.siteId && r.status !== 'Approved')
+  const closed = row.lifecycle === 'Closed' || row.lifecycle === 'Archived'
+  const [exec, setExec] = useState(PROJECT_EXECUTIVES.includes(p.executive) ? p.executive : PROJECT_EXECUTIVES[0])
+  const [crm, setCrm] = useState(CRM_EXECUTIVES[0])
+  const [target, setTarget] = useState(() => (p.targetDate > todayIso() ? p.targetDate : isoDaysFromNow(45)))
+  const [busy, setBusy] = useState(false)
+  const start = async () => {
+    setBusy(true)
+    const res = await startInstallationAsync(site.siteId, { executive: exec, crmExecutive: crm, targetDate: target })
+    setBusy(false)
+    if ('error' in res) {
+      if (res.error) toast.error(res.error)
+      return
+    }
+    if (res.existed) toast.info('An installation is already running for this site — opened the existing record (no duplicate created)')
+    else {
+      startProject(site.siteId)
+      toast.success(`Installation ${res.record.id} started · franchise notified · readiness task created`)
+    }
+    onStarted(res.record.id)
+  }
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <Section title="Auto-fetched from Site Master" sub="Read-only — maintained in Master Data" action={<Badge tone={toneOf(row.lifecycle)}>{row.lifecycle}</Badge>}>
+        <Facts
+          cols={3}
+          items={[
+            { label: 'Site ID', value: site.siteId },
+            { label: 'LOI number', value: p.loiNumber },
+            { label: 'ATM ID', value: site.atmId },
+            { label: 'Franchise name', value: row.frName },
+            { label: 'FR contact number', value: contact?.contactNumber },
+            { label: 'FR email', value: contact?.email },
+            { label: 'Site location', value: `${site.address}, ${site.district}, ${site.state} – ${site.pin}`, wide: true },
+            { label: 'Model', value: row.model },
+            { label: 'Master Franchise', value: row.hier.mf || 'Not applicable' },
+            { label: 'Super Master Franchise', value: row.hier.smf || 'Not applicable' },
+            { label: 'Project Executive', value: p.executive },
+          ]}
+        />
+        <div className="flex flex-wrap gap-3 px-4 pb-1 text-[13px]">
+          <Link to={`/projects/active/${enc(p.id)}`} className="font-medium text-brand-700 hover:underline">Site Master record</Link>
+          <Link to={`/master-data/sites/${enc(site.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
+        </div>
+      </Section>
+      <Section title="Start installation workflow" sub="Assignment & dates (Project Executive)">
+        {running ? (
+          <div className="space-y-3">
+            <Alert tone="info">
+              Installation <b>{running.id}</b> is already running for this site ({running.status}). Duplicate records are not allowed.
+            </Alert>
+            <LinkButton to={`/projects/installation/${enc(running.id)}`}>Open existing installation</LinkButton>
+          </div>
+        ) : closed ? (
+          <Alert tone="info">This site is {row.lifecycle.toLowerCase()} in the Site Master. Restore it there before starting an installation.</Alert>
+        ) : !isCrmRole() ? (
+          <p className="text-[13px] text-muted">Your role cannot start an installation (Project Executive / Admin only).</p>
+        ) : (
+          <div className="space-y-3">
+            <Field label="Project Executive" required>
+              <Select value={exec} onChange={(e: Ev) => setExec(e.target.value)}>
+                {PROJECT_EXECUTIVES.map((x) => <option key={x}>{x}</option>)}
+              </Select>
+            </Field>
+            <Field label="CRM Executive (verification)" required>
+              <Select value={crm} onChange={(e: Ev) => setCrm(e.target.value)}>
+                {CRM_EXECUTIVES.map((x) => <option key={x}>{x}</option>)}
+              </Select>
+            </Field>
+            <Field label="Target / projection completion date" required>
+              <Input type="date" value={target} onChange={(e: Ev) => setTarget(e.target.value)} />
+            </Field>
+            <Button className="w-full" loading={busy} onClick={() => void start()} disabled={busy || !exec || !crm || !target}>
+              Start site installation
+            </Button>
+            <p className="text-[11px] text-muted">The franchise sees the site in “My Sites” on the mobile app immediately; a readiness task is created for the CRM Executive.</p>
+          </div>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+// ── Installation record ────────────────────────────────────────────────────
+type Dialog =
+  | { kind: 'correction' }
+  | { kind: 'submit' }
+  | { kind: 'approve' }
+  | { kind: 'reject' }
+  | { kind: 'reopen' }
+  | { kind: 'reassign' }
+  | { kind: 'review'; stage: EntryStage | 'activation'; key: string; label: string }
+  | { kind: 'version'; idx: number }
+
+function InstallationRecord({ id }: { id: string }) {
+  useRole()
+  usePerms()
+  useChecklists()
+  const { isReport } = useReportMode()
+  const link = (to: string) => withReport(to, isReport)
+  const { rows } = useSiteMasterData()
+  const inst = useSiteInstallations()
+  // API mode: load the full record (history, approved versions, photos) — the list call omits them.
+  useEffect(() => {
+    refreshInstall(id).catch(() => undefined)
+  }, [id])
+  const r = inst.records.find((x) => x.id === id)
+  const row = r ? rows.find((x) => x.site.siteId === r.siteId) : undefined
+  const load = installLoader.use()
+  const [picked, setPicked] = useState<StageKey | null>(null)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+
+  if ((!r || !row) && !load.loaded) return load.error ? <Card><EmptyState icon="alertTriangle" title={load.error} /></Card> : <Loading label="Loading installation record…" />
+  if (!r || !row)
+    return (
+      <Card>
+        <EmptyState icon="wrench" title={`Installation record ${id} not found.`} action={<LinkButton to={link('/projects/installation')} size="sm" variant="secondary">Back to site installation</LinkButton>} />
+      </Card>
+    )
+
+  const stage = picked ?? currentStage(r).key
+  const crm = isCrmRole() && !isReport
+  const canEdit = crm && isEditable(r)
+  const pendingAdmin = r.status === 'Pending Admin Approval'
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={r.siteId}
+        breadcrumbs={[{ label: 'Projects', to: link('/projects/active') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
+        meta={
+          <>
+            <Badge tone={toneOf(r.status)}>{r.status}</Badge>
+            {r.locked ? <Badge tone="success"><Icon name="lock" size={11} /> Locked v{r.versions.length}</Badge> : null}
+          </>
+        }
+        actions={
+          <>
+            <LinkButton to="/mobile" variant="secondary" icon="smartphone" title="Same record in the franchise mobile app">Franchise app</LinkButton>
+            {crm && canEdit ? (
+              <>
+                <Button variant="secondary" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button>
+                <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button>
+              </>
+            ) : null}
+            {pendingAdmin && isAdminRole() && !isReport ? (
+              <>
+                <Button variant="danger-soft" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
+                <Button icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
+              </>
+            ) : null}
+            {r.locked && canReopen() && !isReport ? (
+              <Button variant="secondary" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button>
+            ) : null}
+          </>
+        }
+      />
+      <p className="-mt-2 text-[13px] text-muted">{r.id} · {row.p.loiNumber} · {row.frName} · Admin approval: {r.approval}</p>
+
+      <StatusBanner r={r} />
+      <StageStepper r={r} active={stage} onPick={setPicked} />
+
+      {stage === 'info' ? <InfoStage r={r} row={row} crm={crm} onReassign={() => setDialog({ kind: 'reassign' })} /> : null}
+      {stage === 'readiness' || stage === 'equipment' ? <ChecklistStage r={r} stage={stage} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage, key, label })} /> : null}
+      {stage === 'activation' ? <ActivationStage r={r} canEdit={canEdit} onReview={() => setDialog({ kind: 'review', stage: 'activation', key: 'activation', label: 'Operational activation' })} /> : null}
+      {stage === 'documentation' ? <DocStage r={r} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage: 'documentation', key, label })} /> : null}
+      {stage === 'final' ? <FinalStage key={r.id} r={r} canEdit={canEdit} onVersion={(idx) => setDialog({ kind: 'version', idx })} /> : null}
+
+      {dialog ? <ActionDialog key={JSON.stringify(dialog)} r={r} dialog={dialog} onClose={() => setDialog(null)} /> : null}
+    </div>
+  )
+}
+
+const ST_TONE: Record<string, string> = { Complete: 'bg-success-600 text-white', Correction: 'bg-warning-600 text-white', 'In Progress': 'bg-brand-600 text-white', Pending: 'bg-sunken text-muted' }
+function StageStepper({ r, active, onPick }: { r: InstallRecord; active: string; onPick: (k: StageKey) => void }) {
+  return (
+    <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Installation stages">
+      {STAGES.map((s) => {
+        const st = stageState(r, s.key)
+        return (
+          <button
+            key={s.key}
+            type="button"
+            role="tab"
+            aria-selected={active === s.key}
+            onClick={() => onPick(s.key)}
+            className={`flex min-w-[150px] flex-1 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${active === s.key ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-brand-500/40'}`}
+          >
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${ST_TONE[st] ?? 'bg-sunken text-muted'}`}>
+              {s.key === 'final' && r.locked ? <Icon name="lock" size={12} /> : st === 'Complete' ? <Icon name="check" size={12} /> : st === 'Correction' ? '!' : s.n}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold text-muted">Stage {s.n}</span>
+              <span className="block truncate text-[12px] font-semibold text-ink">{s.label}</span>
+              <span className="block text-[10px] text-muted">{st}</span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function StatusBanner({ r }: { r: InstallRecord }) {
+  if (r.locked) return <Alert tone="success">Approved by {r.approvedBy} on {fmtDT(r.approvedAt)} — data is locked and synced to the Site Master. Corrections only through a controlled reopen by an authorized Admin; the approved version is never overwritten.</Alert>
+  if (r.status === 'Pending Admin Approval') return <Alert tone="info">Verified record submitted by {r.submittedBy} on {fmtDT(r.submittedAt)} — waiting for Admin approval. Editing is blocked until Admin decides.</Alert>
+  if (r.status === 'Rejected by Admin') return <Alert tone="error">Admin rejected: “{r.adminRemarks}”. A CRM correction task was created and the franchise was notified.</Alert>
+  if (r.status === 'Correction Requested') return <Alert tone="warning">Correction requested from the franchise — rejected items and photos show the CRM remark in the mobile app.</Alert>
+  if (r.status === 'Reopened') {
+    const v = r.versions[r.versions.length - 1]
+    return <Alert tone="warning">Reopened by {v?.reopenedBy} on {fmtDT(v?.reopenedAt)}: “{v?.reopenReason}”. Approved version v{v?.version} is kept unchanged in version history.</Alert>
+  }
+  if (r.status === 'Submitted by Franchise') return <Alert tone="info">Franchise submitted on {fmtDT(r.franchiseSubmittedAt)} — review the items and photos, then verify or request correction.</Alert>
+  return null
+}
+
+const REVIEW_TONE: Record<ItemReview, string> = { 'Not Reviewed': 'neutral', Verified: 'success', 'Correction Requested': 'warning' }
+function ReviewCell({ e, canEdit, busy, onVerify, onCorrection }: { e: { crmReview: ItemReview; crmRemark?: string }; canEdit: boolean; busy?: boolean; onVerify: () => void; onCorrection: () => void }) {
+  return (
+    <div className="min-w-[150px]">
+      <Badge tone={REVIEW_TONE[e.crmReview]}>{e.crmReview}</Badge>
+      {e.crmRemark ? <p className="mt-1 text-[11px] text-warning-700">{e.crmRemark}</p> : null}
+      {canEdit ? (
+        <div className="mt-1 flex gap-2 text-[12px] font-medium">
+          {e.crmReview !== 'Verified' ? <button type="button" disabled={busy} onClick={onVerify} className="text-success-700 hover:underline disabled:opacity-50">Verify</button> : null}
+          <button type="button" disabled={busy} onClick={onCorrection} className="text-warning-700 hover:underline disabled:opacity-50">Request correction</button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** Item verify / entry save: awaited (API mode), the server's message on refusal; `busy` disables the stage's controls. */
+function useEntryActions() {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const run = async (fn: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    if (busy) return
+    setBusy(true)
+    const res = await fn()
+    setBusy(false)
+    if (!res.ok) toast.error(res.error || 'Action failed')
+  }
+  return {
+    busy,
+    verify: (r: InstallRecord, stage: EntryStage | 'activation', key: string) => run(() => reviewInstallEntry(r.id, stage, key, 'Verified')),
+    saveEntry: (r: InstallRecord, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value'>>) => run(() => saveInstallEntry(r.id, stage, key, next, 'CRM')),
+  }
+}
+
+function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMasterRow; crm: boolean; onReassign: () => void }) {
+  const contact = row.fr ? dossierFor(row.fr) : undefined
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <Card>
+        <CardHeader title="Stage 1 · Franchise & site information" description="Fetched from the Site Master — single source of truth" icon="building" />
+        <Facts
+          cols={3}
+          items={[
+            { label: 'Site / LOI number', value: `${r.siteId} · ${row.p.loiNumber}` },
+            { label: 'ATM ID', value: row.site.atmId },
+            { label: 'Franchise', value: row.frName },
+            { label: 'FR contact', value: contact?.contactNumber },
+            { label: 'FR email', value: contact?.email },
+            { label: 'Model', value: row.model },
+            { label: 'Site address', value: `${row.site.address}, ${row.site.district}, ${row.site.state} – ${row.site.pin}`, wide: true },
+            { label: 'Master / Super Master', value: [row.hier.mf, row.hier.smf].filter(Boolean).join(' / ') || 'Direct' },
+          ]}
+        />
+        <div className="flex flex-wrap gap-3 px-4 pb-3 text-[13px]">
+          <Link to={`/projects/active/${enc(row.p.id)}`} className="font-medium text-brand-700 hover:underline">Site Master record</Link>
+          <Link to={`/master-data/sites/${enc(r.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Assigned ownership" action={crm && !r.locked ? <Button size="sm" variant="secondary" icon="users" onClick={onReassign}>Reassign</Button> : undefined} />
+        <Facts
+          cols={2}
+          items={[
+            { label: 'Project Executive', value: r.executive },
+            { label: 'CRM Executive', value: r.crmExecutive },
+            { label: 'Started by', value: r.startedBy },
+            { label: 'Started at', value: fmtDT(r.startedAt) },
+            { label: 'Target date', value: fmtD(r.targetDate) },
+            { label: 'Completion', value: <Progress pct={installCompletion(r).pct} /> },
+          ]}
+        />
+      </Card>
+    </div>
+  )
+}
+
+const TH = 'px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; stage: 'readiness' | 'equipment'; canEdit: boolean; onReview: (key: string, label: string) => void }) {
+  const cfg = useChecklists()
+  const { verify, saveEntry, busy } = useEntryActions()
+  const items = cfg[stage].filter((i) => i.active)
+  return (
+    <Section
+      title={stage === 'readiness' ? 'Stage 2 · Initial readiness checklist' : 'Stage 3 · Equipment installation status'}
+      sub="Items are configurable in Setup. Each photo is linked to this item and Site ID. N/A items are excluded from completion %."
+    >
+      <div className="-m-4 overflow-x-auto">
+        <table className="w-full min-w-[980px] text-[13px]">
+          <thead className="bg-brand-50 text-left">
+            <tr>
+              {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
+                <th key={h} className={TH}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {items.map((it, i) => {
+              const e = r[stage][it.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
+              const company = it.key === 'vsat_company'
+              return (
+                <tr key={it.key} className="align-top">
+                  <td className="px-3 py-2.5 text-muted">{i + 1}</td>
+                  <td className="px-3 py-2.5 font-medium text-ink">
+                    {it.label}
+                    {!it.mandatory ? <span className="ml-1 text-[11px] text-muted">(optional)</span> : null}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {canEdit ? (
+                      <div className="flex min-w-[150px] flex-col gap-1">
+                        <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, stage, it.key, { status: ev.target.value })} aria-label={`${it.label} status`}>
+                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending'])])].map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </Select>
+                        {company && e.status === 'Company name' ? (
+                          <Input key={e.value ?? ''} defaultValue={e.value ?? ''} placeholder="Company name" disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, stage, it.key, { value: ev.target.value })} />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <Badge tone={e.status === 'N/A' ? 'neutral' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
+                    )}
+                  </td>
+                  <td className="max-w-[180px] px-3 py-2.5 text-[12px] text-ink-soft">{e.franchiseRemark ?? '—'}</td>
+                  <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={stage} itemKey={it.key} canReview={canEdit} canUpload={canEdit} /> : <span className="text-muted">—</span>}</td>
+                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit} busy={busy} onVerify={() => verify(r, stage, it.key)} onCorrection={() => onReview(it.key, it.label)} /></td>
+                  <td className="px-3 py-2.5 text-[11px] whitespace-nowrap text-muted">
+                    {e.updatedBy ?? '—'}
+                    <div>{fmtDT(e.updatedAt)}</div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  )
+}
+
+function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean; onReview: () => void }) {
+  const toast = useToast()
+  const { verify, busy: reviewing } = useEntryActions()
+  const a = r.activation
+  const [saving, setSaving] = useState(false)
+  const set = async (next: Parameters<typeof saveActivation>[1]) => {
+    if (saving) return
+    setSaving(true)
+    const res = await saveActivation(r.id, next, 'CRM')
+    setSaving(false)
+    if (!res.ok) toast.error(res.error || 'Action failed')
+  }
+  const off = !canEdit || saving
+  return (
+    <Section title="Stage 4 · Operational activation" sub="Tech Live and Cash Live need a status and date; activation proof is a photo / document">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Tech Live" required>
+            <Select value={a.techLive} disabled={off} onChange={(e: Ev) => set({ techLive: e.target.value as 'Pending' | 'Live' })}>
+              <option>Pending</option>
+              <option>Live</option>
+            </Select>
+          </Field>
+          <Field label="Tech Live date" required={a.techLive === 'Live'}>
+            <Input type="date" value={a.techLiveDate} disabled={off} onChange={(e: Ev) => set({ techLiveDate: e.target.value })} />
+          </Field>
+          <Field label="Cash Live" required>
+            <Select value={a.cashLive} disabled={off} onChange={(e: Ev) => set({ cashLive: e.target.value as 'Pending' | 'Live' })}>
+              <option>Pending</option>
+              <option>Live</option>
+            </Select>
+          </Field>
+          <Field label="Cash Live date" required={a.cashLive === 'Live'}>
+            <Input type="date" value={a.cashLiveDate} disabled={off} onChange={(e: Ev) => set({ cashLiveDate: e.target.value })} />
+          </Field>
+          <Field label="Projection completion date">
+            <Input type="date" value={a.projectionDate} disabled={off} onChange={(e: Ev) => set({ projectionDate: e.target.value })} />
+          </Field>
+          <Field label="Remarks" className="sm:col-span-2">
+            <Textarea key={a.remarks} defaultValue={a.remarks} disabled={off} rows={2} onBlur={(e: Ev) => e.target.value !== a.remarks && set({ remarks: e.target.value })} />
+          </Field>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-ink-soft">Activation proof <span className="text-danger-600">*</span></div>
+            <PhotoStrip r={r} stage="activation" itemKey="proof" canReview={canEdit} canUpload={canEdit} />
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-ink-soft">CRM review</div>
+            <ReviewCell e={a} canEdit={canEdit} busy={reviewing} onVerify={() => verify(r, 'activation', 'activation')} onCorrection={onReview} />
+          </div>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean; onReview: (key: string, label: string) => void }) {
+  const { verify, saveEntry, busy } = useEntryActions()
+  return (
+    <Section title="Stage 5 · Documentation & account status" sub="LOI / Affidavit / Agreement are pre-filled from Legal; payout and GST can carry the linked reference">
+      <div className="-m-4 overflow-x-auto">
+        <table className="w-full min-w-[900px] text-[13px]">
+          <thead className="bg-brand-50 text-left">
+            <tr>
+              {['Field', 'Status', 'Reference / linked record', 'Documents', 'CRM review'].map((h) => (
+                <th key={h} className={TH}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {DOC_FIELDS.map((d) => {
+              const e = r.documentation[d.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
+              return (
+                <tr key={d.key} className="align-top">
+                  <td className="px-3 py-2.5 font-medium text-ink">{d.label}</td>
+                  <td className="px-3 py-2.5">
+                    {canEdit ? (
+                      <Select className="min-w-[140px]" value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, 'documentation', d.key, { status: ev.target.value })} aria-label={`${d.label} status`}>
+                        {DOC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </Select>
+                    ) : (
+                      <Badge tone={toneOf(e.status)}>{e.status}</Badge>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {canEdit ? (
+                      <Input key={e.value ?? ''} className="min-w-[160px]" defaultValue={e.value ?? ''} placeholder={d.ref ?? 'Reference (optional)'} disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, 'documentation', d.key, { value: ev.target.value })} />
+                    ) : (
+                      (e.value ?? '—')
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={canEdit} canUpload={canEdit} /></td>
+                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit} busy={busy} onVerify={() => verify(r, 'documentation', d.key)} onCorrection={() => onReview(d.key, d.label)} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  )
+}
+
+function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: boolean; onVersion: (idx: number) => void }) {
+  const toast = useToast()
+  const issues = useMemo(() => validateForSubmission(r), [r])
+  const overall = overallStatus(r)
+  const [remarks, setRemarks] = useState(r.finalRemarks)
+  const comp = installCompletion(r)
+  const [saving, setSaving] = useState(false)
+  const saveRemarks = async () => {
+    if (saving) return
+    setSaving(true)
+    const res = await saveFinalRemarks(r.id, remarks)
+    setSaving(false)
+    if (res.ok) toast.success('Final remarks saved (team-only)')
+    else toast.error(res.error || 'Could not save the remarks')
+  }
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader title="Stage 6 · Final status & submission" />
+          <Facts
+            cols={2}
+            items={[
+              { label: 'Overall status (system-calculated)', value: <Badge tone={overall === 'Complete' ? 'success' : 'warning'}>{overall}</Badge> },
+              { label: 'Installation completion', value: <><Progress pct={comp.pct} /><span className="text-[11px] text-muted">{comp.done} of {comp.total} applicable items</span></> },
+              { label: 'Submitted by', value: r.submittedBy },
+              { label: 'Submitted date & time', value: fmtDT(r.submittedAt) },
+              { label: 'Admin approval', value: <Badge tone={r.approval === 'Not Submitted' ? 'neutral' : toneOf(r.approval)}>{r.approval}</Badge> },
+              { label: 'Admin remarks', value: r.adminRemarks },
+              { label: 'Approved by', value: r.approvedBy },
+              { label: 'Approval date & time', value: fmtDT(r.approvedAt) },
+            ]}
+          />
+          <div className="px-4 pb-4">
+            <Field label="Final remarks (team-only — not visible to the franchise)">
+              <Textarea value={remarks} disabled={!canEdit} onChange={(e: Ev) => setRemarks(e.target.value)} />
+            </Field>
+            {canEdit && remarks !== r.finalRemarks ? (
+              <div className="mt-2 flex justify-end">
+                <Button size="sm" loading={saving} disabled={saving} onClick={saveRemarks}>Save remarks</Button>
+              </div>
+            ) : null}
+          </div>
+        </Card>
+        <Section title="Final checklist validation" sub="Must pass before the verified record can go to Admin">
+          {issues.length ? (
+            <ul className="space-y-1.5 text-[13px]">
+              {issues.map((x) => (
+                <li key={x} className="flex items-start gap-1.5 text-warning-700">
+                  <Icon name="alertTriangle" size={13} className="mt-0.5 shrink-0" /> {x}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-1.5 text-[13px] text-success-700">
+              <Icon name="checkCircle" size={15} /> All mandatory stages complete, all photos reviewed, no open corrections.
+            </p>
+          )}
+        </Section>
+      </div>
+
+      <Section title="Approved versions" sub="Each approval stores a version; a reopen never overwrites the approved version">
+        {r.versions.length ? (
+          <ul className="space-y-1.5 text-[13px]">
+            {r.versions.map((v, i) => (
+              <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sunken px-3 py-2">
+                <span>
+                  <span className="font-semibold">v{v.version}</span> approved by {v.approvedBy} on {fmtDT(v.approvedAt)}
+                  {v.remarks ? ` — ${v.remarks}` : ''}
+                  {v.reopenedAt ? <span className="block text-[12px] text-warning-700">Reopened by {v.reopenedBy} on {fmtDT(v.reopenedAt)}: {v.reopenReason}</span> : null}
+                </span>
+                <Button size="sm" variant="secondary" icon="eye" onClick={() => onVersion(i)}>View snapshot</Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[13px] text-muted">Not approved yet.</p>
+        )}
+      </Section>
+
+      <Section title="Submission, approval & action history" sub="Franchise, CRM and Admin actions — including photo delete / replace">
+        {r.history.length ? (
+          <div className="max-h-[360px] overflow-y-auto">
+            <table className="w-full text-[13px]">
+              <tbody className="divide-y divide-line">
+                {r.history.map((h) => (
+                  <tr key={h.id} className="align-top">
+                    <td className="py-1.5 pr-3 whitespace-nowrap text-muted">{fmtDT(h.at)}</td>
+                    <td className="py-1.5 pr-3 whitespace-nowrap"><Badge tone={h.role === 'Franchise' ? 'info' : h.role === 'Admin' ? 'violet' : 'neutral'}>{h.role}</Badge></td>
+                    <td className="py-1.5 pr-3 font-medium text-ink">{h.action}</td>
+                    <td className="py-1.5 pr-3 text-ink-soft">{h.detail}</td>
+                    <td className="py-1.5 whitespace-nowrap">{h.by}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-[13px] text-muted">No actions recorded yet.</p>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog; onClose: () => void }) {
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const [field, setField] = useState<'executive' | 'crmExecutive'>('executive')
+  const [to, setTo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const issues = dialog.kind === 'submit' ? validateForSubmission(r) : []
+
+  if (dialog.kind === 'version') {
+    const v = r.versions[dialog.idx]
+    let snap: Record<string, unknown> = {}
+    try {
+      snap = JSON.parse(v.snapshot) as Record<string, unknown>
+    } catch {
+      snap = {}
+    }
+    return (
+      <Modal title={`Approved version v${v.version}`} description={`${r.id} · approved by ${v.approvedBy} on ${fmtDT(v.approvedAt)}`} onClose={onClose} size="xl">
+        <div className="max-h-[420px] overflow-auto">
+          <JsonBlock value={snap} />
+        </div>
+      </Modal>
+    )
+  }
+
+  const run = async () => {
+    if (busy) return
+    let res: { ok: boolean; error?: string } = { ok: true }
+    let msg = ''
+    setBusy(true)
+    setErr('')
+    switch (dialog.kind) {
+      case 'correction':
+        res = await requestInstallCorrection(r.id, text)
+        msg = 'Correction requested — franchise notified, correction task created'
+        break
+      case 'submit':
+        res = await submitInstallForApproval(r.id)
+        msg = 'Submitted for Admin approval — Admin task, email and in-app alert created'
+        break
+      case 'approve':
+        res = await decideInstall(r.id, 'Approved', text)
+        msg = 'Approved — data locked, version saved and synced to the Site Master'
+        break
+      case 'reject':
+        res = await decideInstall(r.id, 'Rejected', text)
+        msg = 'Rejected — CRM correction task created, franchise notified'
+        break
+      case 'reopen':
+        res = await reopenInstall(r.id, text)
+        msg = 'Record reopened for amendment — approved version kept'
+        break
+      case 'reassign':
+        res = await reassignInstall(r.id, field, to, text)
+        msg = 'Reassigned — change recorded in history'
+        break
+      case 'review':
+        res = await reviewInstallEntry(r.id, dialog.stage, dialog.key, 'Correction Requested', text)
+        msg = 'Correction requested on the item — franchise notified'
+        break
+    }
+    setBusy(false)
+    if (!res.ok) {
+      setErr(res.error || 'Action failed')
+      return
+    }
+    toast.success(msg)
+    onClose()
+  }
+
+  const meta: Record<Exclude<Dialog['kind'], 'version'>, { title: string; sub: string; label: string; required: boolean; cta: string; danger?: boolean }> = {
+    correction: { title: 'Request correction', sub: 'Sent back to the franchise with your remark', label: 'Correction remark', required: true, cta: 'Send to franchise' },
+    submit: { title: 'Submit verified record to Admin', sub: 'Final checklist validation runs before submission', label: '', required: false, cta: 'Submit for approval' },
+    approve: { title: 'Approve & lock', sub: 'Approved fields sync to the Site Master; the record locks and a version is saved', label: 'Approval remarks (optional)', required: false, cta: 'Approve' },
+    reject: { title: 'Reject submission', sub: 'A correction task goes to CRM and the franchise is notified', label: 'Rejection remarks', required: true, cta: 'Reject', danger: true },
+    reopen: { title: 'Reopen approved record', sub: 'Authorized Admin only — the approved version is kept in version history', label: 'Reason for reopening', required: true, cta: 'Reopen' },
+    reassign: { title: 'Reassign ownership', sub: 'Old and new assignee are kept in history', label: 'Reason', required: true, cta: 'Reassign' },
+    review: { title: `Request correction · ${dialog.kind === 'review' ? dialog.label : ''}`, sub: 'The remark is shown to the franchise on this item', label: 'Correction remark', required: true, cta: 'Request correction' },
+  }
+  const m = meta[dialog.kind]
+  const disabled = (m.required && !text.trim()) || (dialog.kind === 'submit' && issues.length > 0) || (dialog.kind === 'reassign' && !to)
+  return (
+    <Modal
+      title={m.title}
+      description={m.sub}
+      onClose={() => !busy && onClose()}
+      footer={
+        <>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant={m.danger ? 'danger' : 'primary'} onClick={() => void run()} loading={busy} disabled={disabled || busy}>{m.cta}</Button>
+        </>
+      }
+    >
+      {err ? <p className="mb-3 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2 text-[13px] text-danger-700" role="alert">{err}</p> : null}
+      {dialog.kind === 'submit' ? (
+        <div className="mb-3">
+          {issues.length ? (
+            <ul className="space-y-1 text-[13px] text-warning-700">
+              {issues.map((x) => (
+                <li key={x} className="flex items-start gap-1.5"><Icon name="alertTriangle" size={13} className="mt-0.5 shrink-0" /> {x}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-1.5 text-[13px] text-success-700"><Icon name="checkCircle" size={15} /> Validation passed. Overall status: Complete ({installCompletion(r).pct}%).</p>
+          )}
+        </div>
+      ) : null}
+      {dialog.kind === 'reassign' ? (
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <Field label="Role">
+            <Select value={field} onChange={(e: Ev) => { setField(e.target.value as 'executive' | 'crmExecutive'); setTo('') }}>
+              <option value="executive">Project Executive</option>
+              <option value="crmExecutive">CRM Executive</option>
+            </Select>
+          </Field>
+          <Field label="New assignee">
+            <Select value={to} onChange={(e: Ev) => setTo(e.target.value)}>
+              <option value="">Select</option>
+              {(field === 'executive' ? PROJECT_EXECUTIVES : CRM_EXECUTIVES).filter((x) => x !== r[field]).map((x) => <option key={x}>{x}</option>)}
+            </Select>
+          </Field>
+        </div>
+      ) : null}
+      {m.label ? (
+        <Field label={m.label} required={m.required}>
+          <Textarea value={text} onChange={(e: Ev) => setText(e.target.value)} />
+        </Field>
+      ) : null}
+      {dialog.kind === 'approve' ? <p className="mt-2 text-[12px] text-muted">Syncs: Site Setup & Signage, Assets Delivery and 1st Transaction steps in the Site Master (only when the approved data is complete).</p> : null}
+    </Modal>
+  )
+}

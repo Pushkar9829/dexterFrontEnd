@@ -1,0 +1,278 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { get, patch, post } from '@/lib/api'
+import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { CHEQUE_ACK, CHEQUE_BASE, CHEQUE_TYPES } from './ChequeList'
+import { FilePicker, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type ChequeRec, type FileRef, type SiteInfo } from './shared'
+
+const ALLOTTED = ['Hitachi', 'Dexter', 'Bank', 'Both']
+const MIN_ENTRIES = 5
+type Entry = { bankName: string; accountNumber: string; chequeNumber: string; allottedTo: string }
+const blank = (from?: Entry): Entry => ({ bankName: from?.bankName ?? '', accountNumber: from?.accountNumber ?? '', chequeNumber: '', allottedTo: 'Hitachi' })
+const v = (e: { target: { value: string } }) => e.target.value
+
+/** Add / edit a cheque collection record (POST /legal/cheques, PATCH /legal/cheques/:id). */
+export default function ChequeForm() {
+  const { id } = useParams()
+  const existing = useApi(() => (id ? get<ChequeRec>(`/legal/cheques/${enc(id)}`) : Promise.resolve(null)), [id])
+  if (id && existing.error) return <ErrorState title="Could not load this cheque record" message={existing.error} onRetry={existing.reload} />
+  // useApi keeps the previous record while the next id loads; the body seeds its state once, so wait for this id's record.
+  const rec = existing.data && existing.data.chequeId === id ? existing.data : null
+  if (id && !rec) return <Loading />
+  return <ChequeFormBody key={id ?? 'new'} rec={rec} />
+}
+
+function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const a = useLegalAccess()
+  const [site, setSite] = useState(rec?.siteId ?? '')
+  const [resolved, setResolved] = useState<SiteInfo | null>(null)
+  const [f, setF] = useState({
+    franchiseeName: rec?.franchiseeName ?? '',
+    mobileNumber: rec?.mobileNumber ?? '',
+    model: rec?.model ?? '',
+    type: rec?.type ?? '',
+    dispatchedBy: rec?.dispatchedBy ?? '',
+    receivedBy: rec?.receivedBy ?? '',
+    podToBank: rec?.podToBank ?? '',
+    bankPodDate: rec?.bankPodDate ?? '',
+    frPod: rec?.frPod ?? '',
+    frPodDate: rec?.frPodDate ?? '',
+    acknowledgement: rec?.acknowledgement ?? 'Pending', // server default for a new record
+    documentType: rec?.documentType ?? 'Cheque Scan PDF',
+    handoverStaff: rec?.handoverStaff ?? '',
+    remark: rec?.remark ?? '',
+  })
+  const [entries, setEntries] = useState<Entry[]>(() => {
+    const e = (rec?.chequeEntries ?? []).map(({ bankName, accountNumber, chequeNumber, allottedTo }) => ({ bankName, accountNumber, chequeNumber, allottedTo }))
+    while (e.length < MIN_ENTRIES) e.push(blank(e[0]))
+    return e
+  })
+  const [stored, setStored] = useState<FileRef[]>(rec?.documents ?? [])
+  const [files, setFiles] = useState<File[]>([])
+  const [err, setErr] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: v(e) }))
+
+  useEffect(() => {
+    if (!resolved || rec) return
+    setF((x) => ({ ...x, franchiseeName: x.franchiseeName || resolved.franchiseName || '', mobileNumber: x.mobileNumber || resolved.contact?.phone || '', model: x.model || resolved.model || '' }))
+  }, [resolved, rec])
+
+  const setEntry = (i: number, k: keyof Entry, value: string) => setEntries((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: value } : x)))
+  const mobile10 = (s: string) => s.replace(/\D/g, '').slice(-10)
+
+  const allowed = rec ? a.edit : a.create
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const x: Record<string, string> = {}
+    if (!rec && !resolved) x.site = site.trim() ? 'This site is not in Site Master' : 'Enter a Site ID or ATM ID'
+    if (!f.type) x.type = 'Choose the collection type'
+    if (f.mobileNumber && !/^[6-9]\d{9}$/.test(mobile10(f.mobileNumber))) x.mobileNumber = 'Enter a 10-digit Indian mobile number or leave it empty'
+    if (entries.length < MIN_ENTRIES) x.entries = `At least ${MIN_ENTRIES} cheque entries are required`
+    entries.forEach((en, i) => {
+      if (en.bankName.trim().length < 2) x[`e${i}bank`] = 'Bank name'
+      if (!/^\d{6,18}$/.test(en.accountNumber.replace(/\D/g, ''))) x[`e${i}acc`] = '6–18 digits'
+      if (!/^\d{6}$/.test(en.chequeNumber.trim())) x[`e${i}chq`] = '6 digits'
+    })
+    if (Object.keys(x).some((k) => k.startsWith('e') && k !== 'entries')) x.entries = 'Fix the highlighted cheque entries'
+    setErr(x)
+    if (Object.keys(x).length) return
+    setBusy(true)
+    try {
+      const uploaded: FileRef[] = []
+      for (const file of files) uploaded.push(await uploadLegal(file, { entity: 'LegalCheque', ref: rec?.chequeId ?? resolved?.siteId }))
+      const chequeEntries = entries.map((en, i) => ({ sn: i + 1, bankName: en.bankName.trim(), accountNumber: en.accountNumber.replace(/\D/g, ''), chequeNumber: en.chequeNumber.trim(), allottedTo: en.allottedTo }))
+      // Same derivation as the current form: FR bank = first entry; Hitachi / Dexter cheque = first entry allotted to each.
+      const hitachi = chequeEntries.find((c) => c.allottedTo === 'Hitachi')?.chequeNumber ?? chequeEntries[0]?.chequeNumber ?? ''
+      const dexter = chequeEntries.find((c) => c.allottedTo === 'Dexter')?.chequeNumber ?? chequeEntries[1]?.chequeNumber ?? ''
+      const body = {
+        franchiseeName: f.franchiseeName.trim(),
+        mobileNumber: f.mobileNumber ? mobile10(f.mobileNumber) : '',
+        model: f.model.trim(),
+        type: f.type,
+        frBankName: chequeEntries[0]?.bankName ?? '',
+        frPod: f.frPod.trim(),
+        frPodDate: f.frPodDate,
+        hitachiChequeNumber: hitachi,
+        dexterChequeNumber: dexter,
+        podToBank: f.podToBank.trim(),
+        bankPodDate: f.bankPodDate,
+        acknowledgement: f.acknowledgement,
+        dispatchedBy: f.dispatchedBy.trim(),
+        receivedBy: f.receivedBy.trim(),
+        documentType: f.documentType,
+        documents: [...stored, ...uploaded].map((d) => ({ fileId: d.fileId, name: d.name, sizeKb: Math.max(0, Math.round(d.sizeKb || 0)), type: d.type || 'application/pdf' })),
+        handoverStaff: f.handoverStaff.trim(),
+        remark: f.remark.trim(),
+        chequeEntries,
+      }
+      const saved = rec ? await patch<ChequeRec>(`/legal/cheques/${enc(rec.chequeId)}`, body) : await post<ChequeRec>('/legal/cheques', { siteId: resolved!.siteId, ...body })
+      toast.success(rec ? 'Cheque record updated' : 'Cheque record created')
+      navigate(`${CHEQUE_BASE}/${enc(saved.chequeId)}`)
+    } catch (y) {
+      setErr({ form: errText(y) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Legal documents', to: '/legal' },
+          { label: 'Cheques', to: CHEQUE_BASE },
+          ...(rec ? [{ label: rec.siteId, to: `${CHEQUE_BASE}/${enc(rec.chequeId)}` }] : []),
+        ]}
+        title={rec ? 'Edit cheque record' : 'New cheque record'}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" icon="check" loading={busy} disabled={!allowed}>
+              {rec ? 'Save changes' : 'Create record'}
+            </Button>
+          </>
+        }
+      />
+      <ViewOnlyNote />
+      {err.form ? <Alert className="mb-3">{err.form}</Alert> : null}
+      <div className="grid max-w-5xl gap-4">
+        <Card>
+          <CardHeader title="Site and franchise" icon="atm" />
+          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="sm:col-span-2 lg:col-span-3">
+              <SitePicker id="chq-site" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+            </div>
+            <Field label="FR name" htmlFor="chq-fr" hint="Filled from the franchise when left empty.">
+              <Input id="chq-fr" maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
+            </Field>
+            <Field label="Mobile number" htmlFor="chq-mob" error={err.mobileNumber}>
+              <Input id="chq-mob" inputMode="tel" maxLength={14} value={f.mobileNumber} invalid={!!err.mobileNumber} onChange={set('mobileNumber')} />
+            </Field>
+            <Field label="Model" htmlFor="chq-model">
+              <Input id="chq-model" maxLength={20} value={f.model} onChange={set('model')} />
+            </Field>
+            <Field label="Collection type" required htmlFor="chq-type" error={err.type}>
+              <Select id="chq-type" value={f.type} invalid={!!err.type} onChange={set('type')}>
+                <option value="">Choose type</option>
+                {CHEQUE_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Acknowledgement" htmlFor="chq-ack">
+              <Select id="chq-ack" value={f.acknowledgement} onChange={set('acknowledgement')}>
+                {CHEQUE_ACK.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Dispatch and POD" icon="truck" />
+          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Dispatched by" htmlFor="chq-dby">
+              <Input id="chq-dby" maxLength={100} value={f.dispatchedBy} onChange={set('dispatchedBy')} />
+            </Field>
+            <Field label="POD to bank" htmlFor="chq-pb">
+              <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
+            </Field>
+            <Field label="Bank POD date" htmlFor="chq-pbd">
+              <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
+            </Field>
+            <Field label="Received by" htmlFor="chq-rby">
+              <Input id="chq-rby" maxLength={100} value={f.receivedBy} onChange={set('receivedBy')} />
+            </Field>
+            <Field label="FR POD" htmlFor="chq-fp">
+              <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
+            </Field>
+            <Field label="FR POD date" htmlFor="chq-fpd">
+              <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
+            </Field>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader
+            title="Cheque entries"
+            icon="banknote"
+            description={`At least ${MIN_ENTRIES}. FR bank and the Hitachi / Dexter cheque numbers come from these rows.`}
+            action={
+              <Button size="sm" variant="secondary" icon="plus" disabled={entries.length >= 20} onClick={() => setEntries((xs) => [...xs, blank(xs[0])])}>
+                Add row
+              </Button>
+            }
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[13px]">
+              <thead>
+                <tr>
+                  {['S.N.', 'Bank name', 'Account number', 'Cheque number', 'Allotted to', ''].map((h) => (
+                    <th key={h} className="border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-800">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((en, i) => (
+                  <tr key={i}>
+                    <td className="border-b border-line px-3 py-1.5 text-muted tabular-nums">{i + 1}</td>
+                    <td className="border-b border-line px-3 py-1.5">
+                      <Input aria-label={`Bank name, row ${i + 1}`} maxLength={100} value={en.bankName} invalid={!!err[`e${i}bank`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'bankName', v(e))} />
+                    </td>
+                    <td className="border-b border-line px-3 py-1.5">
+                      <Input aria-label={`Account number, row ${i + 1}`} inputMode="numeric" maxLength={18} value={en.accountNumber} invalid={!!err[`e${i}acc`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'accountNumber', v(e))} />
+                    </td>
+                    <td className="border-b border-line px-3 py-1.5">
+                      <Input aria-label={`Cheque number, row ${i + 1}`} inputMode="numeric" maxLength={6} value={en.chequeNumber} invalid={!!err[`e${i}chq`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'chequeNumber', v(e))} />
+                    </td>
+                    <td className="border-b border-line px-3 py-1.5">
+                      <Select aria-label={`Allotted to, row ${i + 1}`} value={en.allottedTo} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEntry(i, 'allottedTo', v(e))}>
+                        {ALLOTTED.map((o) => (
+                          <option key={o}>{o}</option>
+                        ))}
+                      </Select>
+                    </td>
+                    <td className="border-b border-line px-3 py-1.5 text-right">
+                      <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Remove row ${i + 1}`} disabled={entries.length <= MIN_ENTRIES} onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {err.entries ? <p className="px-4 py-2 text-xs text-danger-700">{err.entries}: bank name, account number (6–18 digits) and cheque number (6 digits) on every row.</p> : null}
+        </Card>
+        <Card>
+          <CardHeader title="Documents and handover" icon="file" />
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <Field label="Document type" htmlFor="chq-dt">
+              <Select id="chq-dt" value={f.documentType} onChange={set('documentType')}>
+                <option>Cheque Scan PDF</option>
+                <option>Email Acknowledgment</option>
+              </Select>
+            </Field>
+            <Field label="Handover staff" htmlFor="chq-hs">
+              <Input id="chq-hs" maxLength={100} value={f.handoverStaff} onChange={set('handoverStaff')} />
+            </Field>
+            <div className="sm:col-span-2">
+              <FilePicker id="chq-files" label="Uploaded documents" multiple files={files} onFiles={setFiles} stored={stored} onRemoveStored={(i) => setStored((s) => s.filter((_, j) => j !== i))} />
+            </div>
+            <div className="sm:col-span-2">
+              <Field label="Remark" htmlFor="chq-rm">
+                <Textarea id="chq-rm" rows={3} maxLength={500} value={f.remark} onChange={set('remark')} />
+              </Field>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </form>
+  )
+}

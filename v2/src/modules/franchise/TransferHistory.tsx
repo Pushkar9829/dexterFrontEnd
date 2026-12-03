@@ -1,0 +1,312 @@
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { apiEnabled } from '@/lib/api'
+import { fetchAll } from '@/data/bizApi'
+import { downloadCsv } from '@/lib/export'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { fmtDate } from '~/lib/dates'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { csvDate, message, ToneBadge } from './shared'
+import { ALL_SCOPES, lookupFranchise, mappingIds, mappingView, nameFrom, refLabel, TRANSFER_TONE, TRANSFER_TYPE_LIST, useFranchiseLookup, type ApiTransfer } from './transferShared'
+
+// Transfer history (/franchise/transfers/history): permanent record of every decided transfer (§6.3). Same columns,
+// filters (search, type, status, scope, decision-date range) and CSV as the current screen; "View history" shows the
+// mapping history of every node involved (the subjects plus every node the approval moved), read from each franchise
+// record on the server. Without a backend the current screen is shown.
+const LegacyTransferHistory = lazy(() => import('@/pages/franchise/transfer/TransferHistory'))
+
+const HIST_STATUSES = ['Completed', 'Approved', 'Rejected'] as const
+const FILTERS = ['q', 'type', 'status', 'scope', 'from', 'to'] as const
+const nodesOf = (t: ApiTransfer) => [...new Set([...t.subjectIds, ...(t.result?.remapped ?? [])])]
+
+export default function TransferHistoryPage() {
+  if (!apiEnabled)
+    return (
+      <Suspense fallback={<Loading />}>
+        <LegacyTransferHistory />
+      </Suspense>
+    )
+  return <TransferHistory />
+}
+
+function TransferHistory() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { values, page, update, clear } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [open, setOpen] = useState<ApiTransfer | null>(null)
+  const [exporting, setExporting] = useState(false)
+
+  const list = useApi(() => fetchAll<ApiTransfer>('/transfers', { sort: '-requestedOn' }).then((all) => all.filter((t) => (HIST_STATUSES as readonly string[]).includes(t.status))), [])
+  const all = list.data ?? []
+  const names = useFranchiseLookup(all.flatMap((t) => [...t.subjectIds, ...mappingIds(t)]))
+  const rows = useMemo(() => all.map((t) => ({ t, v: mappingView(t, names) })), [all, names])
+
+  const filtered = useMemo(() => {
+    const q = values.q.trim().toLowerCase()
+    return rows.filter(({ t, v }) => {
+      if (values.type && t.type !== values.type) return false
+      if (values.status && t.status !== values.status) return false
+      if (values.scope && t.scope !== values.scope) return false
+      const d = (t.adminApproval?.at ?? t.requestedOn ?? '').slice(0, 10)
+      if (values.from && d < values.from) return false
+      if (values.to && d > values.to) return false
+      if (q) {
+        const hay = [t.transferId, t.type, t.current?.id, t.current?.name, t.next?.id, t.next?.name, v.curSmf?.name, v.curMf?.name, v.newSmf?.name, v.newMf?.name, t.reason, t.emailRef, t.adminApproval?.by, ...t.subjectIds, ...t.subjectIds.map((id) => nameFrom(names, id))].join(' ').toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [rows, names, values.q, values.type, values.status, values.scope, values.from, values.to])
+  const pageRows = filtered.slice((page - 1) * limit, page * limit)
+  const filteredOn = Boolean(values.q || values.type || values.status || values.scope || values.from || values.to)
+  const clearAll = () => {
+    search.reset()
+    clear()
+  }
+
+  // CSV: "Previous ownership history" needs each node's mapping history → read the franchises involved first.
+  const exportCsv = async () => {
+    if (!filtered.length) return void toast.info('No records to export')
+    setExporting(true)
+    try {
+      const ids = [...new Set(filtered.flatMap(({ t }) => nodesOf(t)))]
+      const full: Record<string, Awaited<ReturnType<typeof lookupFranchise>>> = {}
+      for (let i = 0; i < ids.length; i += 8) {
+        const part = ids.slice(i, i + 8)
+        const got = await Promise.all(part.map((id) => lookupFranchise(id)))
+        part.forEach((id, k) => (full[id] = got[k]))
+      }
+      const ownership = (t: ApiTransfer) =>
+        nodesOf(t)
+          .map((id) => {
+            const f = full[id]
+            if (!f) return ''
+            return `${f.name}: ${[...(f.mappingHistory ?? [])].reverse().map((h) => `${h.to?.name ?? h.to?.id} (${(h.at ?? '').slice(0, 10)})`).join(' → ')}`
+          })
+          .filter(Boolean)
+          .join(' | ')
+      downloadCsv(
+        `transfer-history-${csvDate()}`,
+        ['Transfer Request No', 'Type', 'Subject', 'Old Parent ID', 'Old Parent', 'New Parent ID', 'New Parent', 'Old SMF', 'Old MF', 'New SMF', 'New MF', 'NOC Document', 'Email Reference', 'Correspondence', 'Approved / Rejected By', 'Decision Date', 'Effective Date', 'Transfer Reason', 'Status', 'Previous Ownership History'],
+        filtered.map(({ t, v }) => [
+          t.transferId,
+          t.type,
+          t.subjectIds.map((id) => nameFrom(names, id)).join('; '),
+          t.current?.id ?? '',
+          t.current?.name ?? '',
+          t.next?.id ?? '',
+          t.next?.name ?? '',
+          refLabel(v.curSmf),
+          refLabel(v.curMf),
+          refLabel(v.newSmf),
+          refLabel(v.newMf),
+          t.documents?.noc ?? (t.nocOverride ? 'Override — no NOC' : ''),
+          t.emailRef ?? '',
+          t.correspondence ?? '',
+          t.adminApproval?.by ?? '',
+          (t.adminApproval?.at ?? '').slice(0, 10),
+          t.effectiveDate,
+          t.reason,
+          t.status,
+          ownership(t),
+        ]),
+      )
+      toast.success(`${filtered.length} history record(s) exported`)
+    } catch (e) {
+      toast.error('Could not export', message(e))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title="Transfer history"
+        breadcrumbs={[
+          { label: 'Franchises', to: '/franchise' },
+          { label: 'Transfer & portability', to: '/franchise/transfers' },
+        ]}
+        meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="TRF no, party, parent…" aria-label="Search transfer history" />
+            <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/transfers')}>
+              Back
+            </Button>
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+              Export CSV
+            </Button>
+          </>
+        }
+      />
+      <p className="-mt-2 mb-3 text-xs text-muted">Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.</p>
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Select className="w-44" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
+            <option value="">All types</option>
+            {TRANSFER_TYPE_LIST.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">All status</option>
+            {HIST_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-36" value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
+            <option value="">All scopes</option>
+            {ALL_SCOPES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+          <span className="flex items-center gap-1.5 text-xs text-muted">
+            Decided
+            <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Decision date from" />
+            –
+            <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Decision date to" />
+          </span>
+          {filteredOn ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={pageRows}
+            rowKey={(r: { t: ApiTransfer }) => r.t.transferId}
+            minWidth={1500}
+            empty={
+              <EmptyState
+                icon={filteredOn ? 'search' : 'history'}
+                title={filteredOn ? 'No transfer history matches the filters' : 'No decided transfers yet'}
+                description={filteredOn ? 'Try another search or filter.' : 'Completed, approved and rejected transfers are kept here.'}
+                action={
+                  filteredOn ? (
+                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                      Clear filters
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            columns={[
+              {
+                key: 'id',
+                header: 'Request no',
+                cell: ({ t }: { t: ApiTransfer }) => (
+                  <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+                    {t.transferId}
+                  </Link>
+                ),
+              },
+              { key: 'type', header: 'Type', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.type}</span> },
+              { key: 'old', header: 'Old parent', cell: ({ t }: { t: ApiTransfer }) => <IdName id={t.current?.id} name={t.current?.name} /> },
+              { key: 'new', header: 'New parent', cell: ({ t }: { t: ApiTransfer }) => <IdName id={t.next?.id} name={t.next?.name} /> },
+              { key: 'oldsm', header: 'Old SMF / MF', cell: ({ v }: { v: ReturnType<typeof mappingView> }) => <SmfMf smf={v.curSmf?.name} mf={v.curMf?.name} /> },
+              { key: 'newsm', header: 'New SMF / MF', cell: ({ v }: { v: ReturnType<typeof mappingView> }) => <SmfMf smf={v.newSmf?.name} mf={v.newMf?.name} /> },
+              { key: 'noc', header: 'NOC', cell: ({ t }: { t: ApiTransfer }) => t.documents?.noc ?? (t.nocOverride ? <Badge tone="violet">Override</Badge> : '—') },
+              { key: 'email', header: 'Email communication', cell: ({ t }: { t: ApiTransfer }) => t.emailRef || '—' },
+              { key: 'by', header: 'Approved by', cell: ({ t }: { t: ApiTransfer }) => (t.adminApproval?.decision === 'Approved' ? t.adminApproval.by : '—') },
+              { key: 'at', header: 'Approval date', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.adminApproval?.decision === 'Approved' ? fmtDate(t.adminApproval.at) : '—'}</span> },
+              { key: 'eff', header: 'Effective', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.effectiveDate ? fmtDate(t.effectiveDate) : '—'}</span> },
+              { key: 'reason', header: 'Reason', cell: ({ t }: { t: ApiTransfer }) => <span className="block max-w-[14rem] truncate" title={t.reason}>{t.reason}</span> },
+              { key: 'status', header: 'Status', cell: ({ t }: { t: ApiTransfer }) => <ToneBadge map={TRANSFER_TONE} value={t.status} /> },
+              {
+                key: 'act',
+                header: '',
+                align: 'right',
+                cell: ({ t }: { t: ApiTransfer }) => (
+                  <Button size="sm" variant="ghost" icon="history" onClick={() => setOpen(t)}>
+                    View history
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+        {filtered.length ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+
+      {open ? <OwnershipModal t={open} onClose={() => setOpen(null)} /> : null}
+    </div>
+  )
+}
+
+const IdName = ({ id, name }: { id?: string; name?: string }) => (
+  <span className="block">
+    <span className="block font-medium tabular-nums">{id || '—'}</span>
+    <span className="block max-w-[12rem] truncate text-[11px] text-muted">{name}</span>
+  </span>
+)
+const SmfMf = ({ smf, mf }: { smf?: string; mf?: string }) => (
+  <span className="block text-[12px]">
+    <span className="block">SMF: {smf ?? '—'}</span>
+    <span className="block">MF: {mf ?? '—'}</span>
+  </span>
+)
+
+/** Mapping history of every node involved (fresh from the server). */
+function OwnershipModal({ t, onClose }: { t: ApiTransfer; onClose: () => void }) {
+  const ids = nodesOf(t)
+  const data = useApi(() => Promise.all(ids.map((id) => lookupFranchise(id, true).then((f) => [id, f] as const))), [t.transferId])
+  return (
+    <Modal title={`Previous ownership — ${t.transferId}`} description="Mapping history of every node involved; old mappings are never deleted." onClose={onClose} size="lg" footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+      {!data.data ? (
+        data.error ? <ErrorState message={data.error} onRetry={data.reload} /> : <Loading />
+      ) : (
+        <div className="space-y-4">
+          {data.data.map(([id, f]) => (
+            <div key={id}>
+              <p className="mb-1.5 text-[13px] font-semibold text-ink">
+                {f?.name ?? nameFrom({}, id)} <span className="font-normal text-muted">({f?.code ?? id})</span>
+              </p>
+              {f ? (
+                f.mappingHistory?.length ? (
+                  <ol className="space-y-1.5 border-l-2 border-line pl-3">
+                    {f.mappingHistory.map((h, i) => (
+                      <li key={h.id ?? i} className="text-[12px]">
+                        <span className="font-medium">
+                          {h.from ? `${h.from.name ?? h.from.id} → ` : ''}
+                          {h.to?.name ?? h.to?.id}
+                        </span>
+                        <span className="text-muted">
+                          {' '}
+                          · {fmtDate(h.at)} · by {h.by}
+                          {h.approvedBy ? `, approved by ${h.approvedBy}` : ''} · {h.reason}
+                          {h.transferId ? ` (${h.transferId})` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-[12px] text-muted">No mapping changes recorded.</p>
+                )
+              ) : (
+                <p className="text-[12px] text-muted">Not a network node (e.g. Team Leader), or not visible to your role.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  )
+}

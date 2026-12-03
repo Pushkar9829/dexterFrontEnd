@@ -1,0 +1,197 @@
+// New / edit ALF request (`/operations/alf/new`, `?edit=ID`): Self Funding sites only, raising on behalf of a
+// franchise (API mode, staff) with a mandatory reason, Save draft / Submit / Submit as franchise — same checks
+// and save call (`saveAlf`) as the current page.
+import { useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useRole } from '@/lib/rbac'
+import { useSites } from '@/data/network'
+import { apiEnabled } from '@/data/opsApi'
+import { isFranchiseeSession } from '@/data/cbrApi'
+import { canCreateRole, checkSiteFor } from '@/data/cbr'
+import { ALF_PURPOSES, alfLoader, alfStore, saveAlf, useAlf } from '@/pages/operations/alf/alfData'
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { onSelect, todayIso } from '../shared'
+
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading' }, { label: 'ALF register', to: '/operations/alf' }]
+
+export default function AlfForm() {
+  const [params] = useSearchParams()
+  const editId = params.get('edit') ?? undefined
+  const list = useAlf()
+  const load = alfLoader.use()
+  const waiting = !!editId && !list.some((x) => x.id === editId) && (load.loading || !load.loaded)
+  const title = editId ? `Edit ALF ${editId}` : 'New ALF request'
+  if (waiting) return <Loading label={`Loading ${editId}…`} />
+  return <FormInner key={editId ?? 'new'} editId={editId} title={title} />
+}
+
+function FormInner({ editId, title }: { editId?: string; title: string }) {
+  const navigate = useNavigate()
+  const role = useRole()
+  const toast = useToast()
+  const sites = useSites()
+  const existing = editId ? alfStore.get().find((x) => x.id === editId) : undefined
+  const [atmId, setAtmId] = useState(existing?.atmId ?? '')
+  const [requestDate, setRequestDate] = useState(existing?.requestDate ?? todayIso())
+  const [amount, setAmount] = useState(existing ? String(existing.requestedAmount) : '')
+  const [purpose, setPurpose] = useState(existing?.purpose ?? '')
+  const [remarks, setRemarks] = useState(existing?.remarks ?? '')
+  // API mode, staff: raising on behalf of a franchise needs the franchise / site and a mandatory reason
+  const onBehalf = apiEnabled && !isFranchiseeSession()
+  const [frId, setFrId] = useState(existing?.frId ?? '')
+  const [onBehalfReason, setOnBehalfReason] = useState(existing?.onBehalfReason ?? '')
+  const [busy, setBusy] = useState<string | null>(null)
+  const check = useMemo(() => (atmId.trim() ? checkSiteFor('Cash Loading', atmId) : null), [atmId])
+  const sfSites = useMemo(() => sites.sites.filter((s) => s.siteType === 'SF'), [sites])
+  const franchiseOptions = useMemo(() => [...new Set(sfSites.map((s) => s.frId))].sort(), [sfSites])
+  const allowed = useMemo(() => sfSites.filter((s) => !onBehalf || !frId || s.frId === frId).slice(0, 60), [sfSites, onBehalf, frId])
+  const snap = check?.snap
+  const header = <PageHeader title={title} breadcrumbs={[...CRUMBS, { label: editId ?? 'New request' }]} />
+
+  if (editId && !existing)
+    return (
+      <>
+        {header}
+        <Card className="p-6">
+          <EmptyState icon="search" title={`ALF ${editId} not found`} action={<LinkButton to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
+        </Card>
+      </>
+    )
+  if (!canCreateRole(role))
+    return (
+      <>
+        {header}
+        <Card className="p-6">
+          <EmptyState icon="lock" title="Not allowed" description={`Your role (${role}) cannot raise ALF requests.`} />
+        </Card>
+      </>
+    )
+  if (existing && existing.status !== 'Draft')
+    return (
+      <>
+        {header}
+        <Card className="p-6">
+          <EmptyState icon="lock" title="Can no longer be edited" description={`${existing.id} is ${existing.status}.`} action={<LinkButton to={`/operations/alf?record=${existing.id}`} variant="secondary" size="sm">Open the request</LinkButton>} />
+        </Card>
+      </>
+    )
+
+  const save = async (key: string, submit: boolean, asFranchise: boolean) => {
+    if (onBehalf && !existing && onBehalfReason.trim().length < 3) return toast.error('Give the reason for raising this ALF on behalf of the franchise (min 3 characters).')
+    if (onBehalf && frId && snap && snap.frId !== frId) return toast.error(`ATM ${atmId} belongs to ${snap.frId}, not ${frId}.`)
+    setBusy(key)
+    const res = await saveAlf({ atmId, requestDate, requestedAmount: Number(amount) || 0, purpose, remarks, ...(onBehalf ? { frId: frId || undefined, onBehalfReason } : {}) }, { id: editId, submit, asFranchise })
+    setBusy(null)
+    if (!res.ok) return toast.error(res.error)
+    if (submit) toast.success(`${res.id} submitted. A CRM / Operations verification task was created.`)
+    else toast.info(`Draft ${res.id} saved`)
+    navigate(`/operations/alf?record=${res.id}`)
+  }
+
+  return (
+    <div className="space-y-3">
+      <PageHeader
+        title={title}
+        breadcrumbs={[...CRUMBS, { label: editId ?? 'New request' }]}
+        meta={<Badge tone="warning">Self Funding only</Badge>}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/operations/alf')}>
+              Cancel
+            </Button>
+            <Button variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={() => void save('draft', false, false)}>
+              Save draft
+            </Button>
+            <Button variant={onBehalf ? 'primary' : 'secondary'} icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => void save('submit', true, false)}>
+              {onBehalf ? 'Submit on behalf of franchise' : 'Submit (authorised user)'}
+            </Button>
+            {!onBehalf ? (
+              <Button icon="send" loading={busy === 'fr'} disabled={!!busy} onClick={() => void save('fr', true, true)}>
+                Submit as franchise
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <p className="text-[12px] text-muted">Request → CRM / Ops verification → submit for email → disbursement → cash loading mapping → recovery / adjustment → closed.</p>
+
+      <Card>
+        <CardHeader title="Site and franchise" description="From the masters" />
+        <div className="space-y-3 p-4">
+          {onBehalf ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Franchise (raising on behalf)">
+                <Select
+                  value={frId}
+                  disabled={!!existing}
+                  onChange={onSelect((v) => {
+                    setFrId(v)
+                    setAtmId('')
+                  })}
+                >
+                  <option value="">Any franchise</option>
+                  {franchiseOptions.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Reason for raising on behalf" required className="sm:col-span-2 lg:col-span-3">
+                <Textarea rows={2} value={onBehalfReason} disabled={!!existing} onChange={onSelect(setOnBehalfReason)} placeholder="e.g. Franchise app unavailable; requested by phone" />
+              </Field>
+            </div>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="ATM ID" required>
+              <Input list="alf-atm-list" value={atmId} onChange={onSelect(setAtmId)} placeholder="Search ATM ID / site ID" disabled={!!existing} />
+              <datalist id="alf-atm-list">
+                {allowed.map((s) => (
+                  <option key={s.siteId} value={s.atmId}>
+                    {s.siteId} · {s.location}
+                  </option>
+                ))}
+              </datalist>
+            </Field>
+            <Field label="Site ID">
+              <Input value={snap?.siteId ?? ''} disabled placeholder="From the master" />
+            </Field>
+            <Field label="Franchise">
+              <Input value={snap ? `${snap.franchiseName} · ${snap.frId}` : ''} disabled placeholder="From the master" />
+            </Field>
+            <Field label="ATM location">
+              <Input value={snap?.atmLocation ?? ''} disabled placeholder="From the master" />
+            </Field>
+          </div>
+          {check && !check.ok ? <Alert tone="error">{check.error} ALF is linked to the Self Funding cash loading register.</Alert> : null}
+          {check?.ok ? <Alert tone="success">Self Funding site: ALF request allowed.</Alert> : null}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Request" />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="ALF request ID">
+            <Input value={existing?.id ?? 'Generated on save'} disabled />
+          </Field>
+          <Field label="Request date" required>
+            <Input type="date" value={requestDate} onChange={onSelect(setRequestDate)} />
+          </Field>
+          <Field label="Requested amount (₹)" required>
+            <Input type="number" min={0} value={amount} onChange={onSelect(setAmount)} />
+          </Field>
+          <Field label="Purpose / reason" required>
+            <Select value={purpose} onChange={onSelect(setPurpose)}>
+              <option value="">Select</option>
+              {ALF_PURPOSES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Remarks" className="sm:col-span-2">
+            <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} />
+          </Field>
+        </div>
+      </Card>
+    </div>
+  )
+}

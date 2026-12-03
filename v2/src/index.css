@@ -1,0 +1,146 @@
+@import "tailwindcss";
+/* Screens not rebuilt yet (and the sign-in pages) are the current app's own: generate their classes too */
+@source "../../src/pages";
+@source "../../src/components";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #101828;
+  --color-ink-soft: #344054;
+  --color-muted: #667085;
+  --color-subtle: #94a3b8;
+  --color-canvas: #f6f8fc;
+  --color-paper: #ffffff;
+  --color-sunken: #f1f5f9;
+  --color-line: #d9e0ec;
+  --color-line-strong: #c3cbd9;
+
+  --color-brand-50: #eaf0fb;
+  --color-brand-100: #d6e2f7;
+  --color-brand-200: #b3c6ee;
+  --color-brand-500: #0066ff;
+  --color-brand-600: #1e3f95;
+  --color-brand-700: #19347c;
+  --color-brand-800: #142b6f;
+
+  /* Dexter India original palette (current app), used by the original sign-in screens */
+  --color-navy-950: #101a33;
+  --color-navy-900: #14213e;
+  --color-navy-800: #1e2b46;
+  --color-navy-700: #263f74;
+  --color-banner: #152e74;
+  --color-auth: #142b6f;
+  --color-primary: #1e3f95;
+  --color-primary-hover: #19347c;
+  --color-primary-soft: #eaf0fb;
+  --color-bright: #0066ff;
+  --color-brand-red: #e52429;
+  --color-accent-blue: #1675f8;
+  --color-accent-green: #009b73;
+  --color-accent-purple: #7439ed;
+  --color-accent-amber: #f5a524;
+  --color-surface: #f6f8fc;
+  --color-line-soft: #e8edf5;
+  --color-ink-2: #344054;
+
+  --color-success-50: #ecfdf5;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-danger-50: #fef2f2;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-warning-50: #fffbeb;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-info-50: #eff6ff;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.25), 0 4px 10px -4px rgb(15 23 42 / 0.1);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+
+@layer base {
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Long unbroken text (ids, file names, emails, URLs) breaks instead of pushing a card wider on phones.
+     `break-word` (not `anywhere`) leaves min-content sizing alone, so table columns do not squeeze. */
+  overflow-wrap: break-word;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+::selection {
+  background: var(--color-brand-200);
+}
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* from the current app */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #c3cbd9 transparent; }
+.no-scrollbar::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+.no-scrollbar { -ms-overflow-style: none !important; scrollbar-width: none !important; }
+input.no-spin::-webkit-outer-spin-button, input.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.no-spin { -moz-appearance: textfield; }

@@ -1,0 +1,771 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { del, get, patch, post } from '@/lib/api'
+import { useCanIn } from '@/lib/guard'
+import { useReportMode } from '@/hooks/useReportMode'
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { MoneyInput, Tabs } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { fmtDateTime } from '~/lib/dates'
+import { STATUS, day, errText, getPath, inr, isDeletable, isMaker, monthLabel, todayIso, type FinRec, type Versions } from './lib'
+import RecordForm, { DocumentTable, FileChip, blankErrors, buildBody, duplicateError, labelOf, newOverrides, savedOverrides, serverErrors, validateForm, type FormValue } from './RecordForm'
+import { GROUP_TITLE, type Field as FieldDef, type Register } from './registers'
+import { printGstInvoice } from './print'
+import { loadEmployees } from './lookup'
+
+type Mode = 'view' | 'edit' | 'correct'
+
+function show(f: FieldDef, r: FinRec): ReactNode {
+  const v = f.key === '@atmId' ? r.atmId : f.key === '@siteId' ? r.siteId : getPath(r.data, f.key)
+  if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return null
+  switch (f.type) {
+    case 'money':
+      return <span className="tabular-nums">{inr(v)}</span>
+    case 'date':
+      return day(v)
+    case 'month':
+      return monthLabel(v)
+    case 'select':
+      return f.optionLabel ? f.optionLabel(v as string | number) : String(v)
+    case 'bool':
+      return v ? 'Yes' : 'No'
+    case 'file':
+      return <FileChip id={String(v)} />
+    case 'files':
+      if (f.docTypes) return <DocumentTable ids={v as string[]} />
+      return (
+        <span className="flex flex-wrap gap-1.5">
+          {(v as string[]).map((id) => (
+            <FileChip key={id} id={id} />
+          ))}
+        </span>
+      )
+    case 'kyc':
+      return (
+        <span className="block space-y-0.5">
+          {(v as { person: string; vendorName: string; docType: string; docRefNo: string }[]).map((k, i) => (
+            <span key={i} className="block">
+              {k.person} · {k.vendorName} · {k.docType} {k.docRefNo}
+            </span>
+          ))}
+        </span>
+      )
+    default:
+      return String(v)
+  }
+}
+
+const formFrom = (cfg: Register, r?: FinRec): FormValue => ({ data: r ? structuredClone(r.data) : cfg.defaults(), atmId: r?.atmId ?? '', siteId: r?.siteId ?? '', overrides: savedOverrides(r), overrideReason: '' })
+
+/** Breadcrumbs: back to Finance › list, or in report mode back to Reports › the report. */
+function crumbs(cfg: Register, report: boolean) {
+  const listLabel = cfg.group ? GROUP_TITLE[cfg.group] : cfg.title
+  return report
+    ? [
+        { label: 'Reports', to: '/reports' },
+        { label: cfg.reportTitle ?? listLabel, to: cfg.reportList ?? `${cfg.list}?source=report` },
+      ]
+    : [
+        { label: 'Finance', to: '/finance' },
+        { label: listLabel, to: cfg.list },
+      ]
+}
+
+export default function RegisterRecord({ cfg, report = false }: { cfg: Register; report?: boolean }) {
+  const { id = 'new' } = useParams()
+  const { isReport } = useReportMode()
+  const isNew = id === 'new'
+  const rep = report || isReport
+  if (isNew && rep) return <ErrorState title="Not available in reports" message="Reports are view-only; new records are added from Finance." />
+  return isNew ? <Editor cfg={cfg} mode="create" /> : <Viewer key={id} cfg={cfg} id={id} report={rep} />
+}
+
+/** Create / edit / correct one record. */
+function Editor({ cfg, mode, rec, onDone, onCancel }: { cfg: Register; mode: 'create' | 'edit' | 'correct'; rec?: FinRec; onDone?: (r: FinRec) => void; onCancel?: () => void }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const allow = useCanIn('Finance')
+  const [value, setValue] = useState<FormValue>(() => formFrom(cfg, rec))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState<'draft' | 'submit' | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [formKey, setFormKey] = useState(0)
+  const base = `/finance/${cfg.key}`
+  const canSubmit = allow('Create')
+  const allowed = mode === 'create' ? allow('Create') : allow('Edit')
+
+  const reset = () => {
+    setValue(formFrom(cfg, rec))
+    setErrors({})
+    setFormKey((k) => k + 1)
+  }
+  const preview = () => {
+    const overrides = Object.fromEntries(Object.entries(value.overrides ?? {}).map(([k, v]) => [k, { value: v }]))
+    const ok = printGstInvoice({ recordId: rec?.recordId ?? '', status: rec?.status ?? 'Draft', atmId: value.atmId || undefined, siteId: value.siteId || undefined, ext: rec?.ext, data: value.data, overrides }, { preview: true })
+    if (!ok) toast.error('The preview window was blocked', 'Allow pop-ups for this site, then try again.')
+  }
+
+  const save = async (submit: boolean) => {
+    if (uploading) {
+      toast.error('Wait for the upload to finish')
+      return
+    }
+    // required fields are checked on submit only: a draft may be incomplete
+    const errs: Record<string, string> = { ...(submit ? validateForm(cfg, value) : {}), ...blankErrors(cfg, value, rec) }
+    if (mode === 'correct' && reason.trim().length < 5) errs.__reason = 'Give the reason for the correction (at least 5 characters)'
+    // a new or changed override needs its own reason (a correction's reason stands in for it)
+    if (newOverrides(value, rec).length && (value.overrideReason ?? '').trim().length < 5 && !(mode === 'correct' && reason.trim().length >= 5))
+      errs.overrideReason = 'Give the reason for overriding the calculated values (at least 5 characters)'
+    setErrors(errs)
+    if (Object.keys(errs).length) {
+      toast.error('Check the highlighted fields')
+      return
+    }
+    setBusy(submit ? 'submit' : 'draft')
+    const dup = await duplicateError(cfg, value, rec?.recordId)
+    if (Object.keys(dup).length) {
+      setErrors(dup)
+      setBusy(null)
+      toast.error('Already recorded', Object.values(dup)[0])
+      return
+    }
+    const body = buildBody(cfg, value, rec)
+    // edit / correct + submit are two calls: when the save went through but the submit did not, the record is a
+    // saved draft now (a retry of /correct would be refused), so show it as such instead of "Not saved"
+    let saved: FinRec | null = null
+    try {
+      let out: FinRec
+      if (mode === 'create') out = await post<FinRec>(base, { ...body, submit })
+      else if (mode === 'edit') {
+        out = saved = await patch<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}`, body)
+        if (submit) out = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/submit`)
+      } else {
+        out = saved = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/correct`, { reason: reason.trim(), changes: body })
+        if (submit) out = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/submit`)
+      }
+      toast.success(submit ? `${out.recordId} sent for approval` : `${out.recordId} saved as draft`)
+      if (mode === 'create') navigate(`${cfg.recordBase}/${encodeURIComponent(out.recordId)}`, { replace: true })
+      else onDone?.(out)
+    } catch (e) {
+      if (saved) {
+        toast.error(`${saved.recordId} saved as draft, not sent for approval`, errText(e))
+        onDone?.(saved)
+        return
+      }
+      const se = serverErrors(e)
+      setErrors(se)
+      toast.error('Not saved', errText(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const title = mode === 'create' ? `New ${cfg.singular.toLowerCase()}` : mode === 'edit' ? `Edit ${rec!.recordId}` : `Correct ${rec!.recordId}`
+  return (
+    <div className="flex flex-col pb-6">
+      <PageHeader
+        title={title}
+        breadcrumbs={crumbs(cfg, false)}
+        actions={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => (onCancel ? onCancel() : navigate(cfg.list))}>
+              Cancel
+            </Button>
+            <Button variant="ghost" size="sm" icon="refresh" disabled={!!busy || uploading} onClick={reset} title={mode === 'create' ? 'Clear the form' : 'Back to the saved values'}>
+              Reset
+            </Button>
+            {cfg.key === 'gst-invoices' ? (
+              <Button variant="ghost" size="sm" icon="eye" onClick={preview}>
+                Preview invoice
+              </Button>
+            ) : null}
+            {cfg.key === 'ac-change-requests' ? <EmailButton data={value.data} atmId={value.atmId} /> : null}
+            {allowed ? (
+              <Button variant="secondary" size="sm" loading={busy === 'draft'} disabled={!!busy || uploading} onClick={() => save(false)} title={uploading ? 'Wait for the upload to finish' : undefined}>
+                Save draft
+              </Button>
+            ) : null}
+            {allowed && canSubmit ? (
+              <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy || uploading} onClick={() => save(true)} title={uploading ? 'Wait for the upload to finish' : undefined}>
+                Save and submit
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {uploading ? (
+        <Alert tone="info" className="mb-4" title="Uploading">
+          Saving is paused until the file upload finishes.
+        </Alert>
+      ) : null}
+      {Object.keys(errors).some((k) => k !== '__reason') ? (
+        <Alert tone="error" className="mb-4" title="Check these fields">
+          {Object.entries(errors)
+            .filter(([k]) => k !== '__reason')
+            .map(([k, m]) => `${fieldLabel(cfg, k, value.data)}: ${m}`)
+            .join(' · ')}
+        </Alert>
+      ) : null}
+      {!allowed ? (
+        <Alert tone="warning" className="mb-4" title="View only">
+          Your role cannot {mode === 'create' ? 'add' : 'change'} finance records.
+        </Alert>
+      ) : null}
+      {mode === 'correct' ? (
+        <Card className="mb-4">
+          <CardHeader title="Correction" description="The approved version is kept in History; this becomes a new draft version for approval." tone="neutral" />
+          <div className="p-4">
+            <Field label="Reason for the correction" required error={errors.__reason} htmlFor="corr-reason">
+              <Textarea id="corr-reason" rows={2} maxLength={500} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+            </Field>
+          </div>
+        </Card>
+      ) : null}
+      {mode === 'edit' && rec?.status === 'Rejected' && rec.rejectReason ? (
+        <Alert tone="error" className="mb-4" title="Rejected">
+          {rec.rejectReason}
+        </Alert>
+      ) : null}
+      <RecordForm key={formKey} cfg={cfg} value={value} onChange={setValue} errors={errors} refId={rec?.recordId} onUploading={setUploading} />
+    </div>
+  )
+}
+
+const fieldLabel = (cfg: Register, key: string, data: Record<string, any>) => {
+  if (key === '@atmId') return 'ATM ID'
+  if (key === '@siteId') return 'Site ID'
+  if (key === 'overrideReason') return 'Override reason'
+  const f = cfg.sections.flatMap((s) => s.fields).find((x) => x.key === key)
+  return f ? labelOf(f, data) : key
+}
+
+/**
+ * A/C change request e-mail. The current app only pretended to send it (a toast); here it opens the user's own mail
+ * program with the summary filled in, so nothing is sent without them.
+ */
+function EmailButton({ data, atmId }: { data: Record<string, any>; atmId: string }) {
+  const [open, setOpen] = useState(false)
+  const [to, setTo] = useState('')
+  const [cc, setCc] = useState('')
+  const docs = (data.documentFileIds ?? []).length
+  const subject = `Account change request - ${atmId || '(ATM ID)'}${data.franchiseeName ? ` (${data.franchiseeName})` : ''}`
+  const lines = [
+    `ATM ID: ${atmId || '—'}`,
+    data.franchiseeName ? `Franchisee: ${data.franchiseeName}` : '',
+    data.hasSettlementChange ? `Settlement bank: ${data.settlementExisting?.bankName || '—'} → ${data.settlementNew?.bankName || '—'}` : '',
+    data.hasSettlementChange ? `New settlement account: ${data.settlementNew?.accountNumber || '—'} · IFSC ${data.settlementNew?.ifscCode || '—'}` : '',
+    data.hasPayoutChange ? `New payout account: ${data.payoutNew?.bankName || '—'} ${data.payoutNew?.accountNumber || ''} · IFSC ${data.payoutNew?.ifscCode || '—'}` : '',
+    `Supporting documents on the request: ${docs}`,
+  ].filter(Boolean)
+  const href = `mailto:${encodeURIComponent(to.trim())}?${new URLSearchParams({ ...(cc.trim() ? { cc: cc.trim() } : {}), subject, body: lines.join('\n') }).toString().replace(/\+/g, '%20')}`
+  return (
+    <>
+      <Button variant="ghost" size="sm" icon="mail" onClick={() => setOpen(true)}>
+        Email
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Email the change request"
+        description="Opens your mail program with this summary; attach the documents there. Nothing is sent from here."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button icon="mail" disabled={!/^\S+@\S+\.\S+$/.test(to.trim())} onClick={() => ((window.location.href = href), setOpen(false))}>
+              Open in mail
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <Field label="To" required htmlFor="em-to">
+            <Input id="em-to" type="email" value={to} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTo(e.target.value)} />
+          </Field>
+          <Field label="CC" hint="Comma-separated" htmlFor="em-cc">
+            <Input id="em-cc" value={cc} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCc(e.target.value)} />
+          </Field>
+          <div className="rounded-md border border-line bg-sunken px-3 py-2 text-xs text-ink-soft">
+            <p className="mb-1 font-medium text-ink">{subject}</p>
+            {lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+          </div>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
+/** Form GST REG-06 view of a GST mapping (the current app's certificate dossier). */
+function Reg06Modal({ r, open, onClose }: { r: FinRec; open: boolean; onClose: () => void }) {
+  const d = r.data
+  return (
+    <Modal open={open} onClose={onClose} size="lg" title={`GST registration: ${d.gstin ?? 'unregistered'}`} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+      <div className="rounded-md border border-line p-4 text-[13px]">
+        <p className="text-center text-[11px] text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
+        <p className="text-center text-base font-semibold text-ink">Form GST REG-06</p>
+        <p className="mb-3 text-center text-xs text-muted">Registration certificate under the Goods and Services Tax Act</p>
+        <DetailList
+          items={[
+            { label: '1. Legal name', value: d.legalBusinessName },
+            { label: '2. Trade name', value: d.tradeName || '—' },
+            { label: '3. GSTIN', value: d.gstin || '—' },
+            { label: '4. PAN', value: d.panNumber },
+            { label: '5. State jurisdiction', value: `${d.state ?? '—'}${d.stateCode ? ` (code ${d.stateCode})` : ''}` },
+            { label: '6. Constitution of business', value: d.registrationType },
+            { label: '7. Principal place of business', value: [d.registeredAddress, d.city, d.pincode].filter(Boolean).join(', ') || '—' },
+            { label: 'Effective from', value: day(d.effectiveDate) },
+            { label: 'Verification', value: d.verificationStatus },
+          ]}
+        />
+        {d.certificateFileId ? (
+          <p className="mt-3 flex items-center gap-2 text-xs text-muted">
+            Uploaded certificate <FileChip id={d.certificateFileId} />
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  )
+}
+
+function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolean }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const allow = useCanIn('Finance')
+  const [params, setParams] = useSearchParams()
+  const base = `/finance/${cfg.key}`
+  const one = useApi(() => get<FinRec>(`${base}/${encodeURIComponent(id)}`), [cfg.key, id])
+  // /finance/gst/invoice/:id/edit → ?mode=edit opens the editor straight away (when the record and role allow it)
+  const [mode, setMode] = useState<Mode>(() => (params.get('mode') === 'edit' && !report ? 'edit' : 'view'))
+  const [reg06, setReg06] = useState(false)
+  const hasEmp = cfg.sections.some((s) => s.fields.some((f) => f.type === 'employee'))
+  const employees = useApi(() => (hasEmp ? loadEmployees() : Promise.resolve([])), [hasEmp])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<null | 'reject' | 'delete' | 'refund' | 'dispute' | 'approve'>(null)
+  const [text, setText] = useState('')
+  const [refund, setRefund] = useState<{ amount: number | null; date: string; utr: string }>({ amount: null, date: todayIso(), utr: '' })
+  const tab = params.get('tab') || 'details'
+  /** Back to the view; drops ?mode=edit so a refresh or Back does not reopen the editor. */
+  const toView = () => {
+    setMode('view')
+    if (params.has('mode')) setParams((p) => (p.delete('mode'), p), { replace: true })
+  }
+
+  // ?mode=edit on a record that cannot be edited (locked, or no Edit right): show the view and drop the param
+  const loaded = one.data
+  const editBlocked = mode === 'edit' && !!loaded && !((loaded.status === 'Draft' || loaded.status === 'Rejected') && allow('Edit'))
+  useEffect(() => {
+    if (editBlocked) toView()
+  }, [editBlocked]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (one.error && !one.data) return <ErrorState message={one.error} onRetry={one.reload} />
+  if (!one.data) return <Loading />
+  const r = one.data
+  const editable = r.status === 'Draft' || r.status === 'Rejected'
+  if (editBlocked) return <Loading />
+  if (mode !== 'view') return <Editor cfg={cfg} mode={mode} rec={r} onCancel={toView} onDone={(out) => (one.setData(out), toView())} />
+
+  const maker = isMaker(r)
+  const closeDialog = () => (setDialog(null), setText(''))
+  const act = async (name: string, fn: () => Promise<FinRec | void>, done: string) => {
+    setBusy(name)
+    try {
+      const out = await fn()
+      toast.success(done)
+      closeDialog()
+      if (out) one.setData(out)
+      else navigate(cfg.list)
+    } catch (e) {
+      toast.error('Could not complete this', errText(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  const path = `${base}/${encodeURIComponent(r.recordId)}`
+  const deletable = isDeletable(r)
+  const isSd = cfg.key === 'security-deposits'
+  const isMapping = cfg.key === 'gst-mappings'
+  // GST mapping: a registered taxpayer can only be approved once the certificate is Verified (server beforeApprove)
+  const notVerified = isMapping && r.data.registrationType !== 'Consumer / Unregistered' && r.data.verificationStatus !== 'Verified'
+  const canReject = allow('Reject') || allow('Approve') // server: Finance Approve or Reject (engine canDecide)
+  const print = () => {
+    if (!printGstInvoice(r)) toast.error('The invoice window was blocked', 'Allow pop-ups for this site, then try again.')
+  }
+  const printBtn =
+    cfg.key === 'gst-invoices' ? (
+      <Button variant="ghost" size="sm" icon="printer" onClick={print}>
+        View / print invoice
+      </Button>
+    ) : isMapping ? (
+      <Button variant="ghost" size="sm" icon="fileText" onClick={() => setReg06(true)}>
+        REG-06 certificate
+      </Button>
+    ) : null
+
+  const actions = report ? (
+    printBtn
+  ) : (
+    <>
+      {printBtn}
+      {deletable && allow('Delete') && allow('Edit') ? (
+        <Button variant="ghost" size="sm" icon="trash" onClick={() => setDialog('delete')}>
+          Delete draft
+        </Button>
+      ) : null}
+      {editable && allow('Edit') ? (
+        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('edit')}>
+          Edit
+        </Button>
+      ) : null}
+      {editable && allow('Create') ? (
+        <Button size="sm" icon="send" loading={busy === 'submit'} onClick={() => act('submit', () => post<FinRec>(`${path}/submit`), `${r.recordId} sent for approval`)}>
+          Submit for approval
+        </Button>
+      ) : null}
+      {r.status === 'Submitted' && !maker && canReject ? (
+        <Button variant="secondary" size="sm" onClick={() => setDialog('reject')}>
+          Reject
+        </Button>
+      ) : null}
+      {r.status === 'Submitted' && !maker && allow('Approve') ? (
+        <Button size="sm" icon="check" disabled={notVerified} title={notVerified ? 'The GST certificate is not verified yet' : undefined} onClick={() => setDialog('approve')}>
+          Approve
+        </Button>
+      ) : null}
+      {isSd && r.status === 'Approved' && r.data.sdStatus !== 'Disputed' && allow('Edit') ? (
+        <Button variant="secondary" size="sm" icon="alertTriangle" onClick={() => setDialog('dispute')}>
+          Dispute
+        </Button>
+      ) : null}
+      {isSd && r.status === 'Approved' && r.data.sdStatus === 'Verified' && allow('Approve') ? (
+        <Button variant="secondary" size="sm" icon="wallet" onClick={() => (setRefund({ amount: null, date: todayIso(), utr: '' }), setText(''), setDialog('refund'))}>
+          Refund
+        </Button>
+      ) : null}
+      {r.status === 'Approved' && allow('Edit') ? (
+        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('correct')}>
+          Correct
+        </Button>
+      ) : null}
+    </>
+  )
+
+  const ext = r.ext ?? {}
+  return (
+    <div className="flex flex-col pb-6">
+      <PageHeader
+        title={r.recordId}
+        breadcrumbs={crumbs(cfg, report)}
+        meta={
+          <>
+            <Badge tone={STATUS[r.status].tone} dot>
+              {STATUS[r.status].label}
+            </Badge>
+            {r.version > 1 ? <Badge>Version {r.version}</Badge> : null}
+            {Object.keys(r.overrides ?? {}).length ? (
+              <Badge tone="warning" title={`Overridden: ${Object.keys(r.overrides ?? {}).map((k) => fieldLabel(cfg, k, r.data)).join(', ')}`}>
+                Overridden values
+              </Badge>
+            ) : null}
+          </>
+        }
+        actions={actions}
+      />
+      {cfg.summary ? <p className="-mt-1 mb-3 text-[13px] text-muted">{cfg.summary(r)}</p> : null}
+
+      <div className="mb-3 flex flex-col gap-2">
+        {r.status === 'Rejected' && r.rejectReason ? (
+          <Alert tone="error" title="Rejected">
+            {r.rejectReason} Edit the record and submit it again.
+          </Alert>
+        ) : null}
+        {r.status === 'Draft' && r.correctionReason ? (
+          <Alert tone="info" title={`Correction of version ${r.version - 1}`}>
+            {r.correctionReason}
+          </Alert>
+        ) : null}
+        {r.status === 'Submitted' && notVerified && allow('Approve') && !report ? (
+          <Alert tone="warning" title="Certificate not verified">
+            Approval needs certificate verification “Verified”. Reject it with a note so the maker can verify the certificate and resubmit.
+          </Alert>
+        ) : null}
+        {r.status === 'Submitted' && maker ? (
+          <Alert tone="info" title="Waiting for another approver">
+            You created, corrected or submitted this record, so someone else approves it (maker-checker).
+          </Alert>
+        ) : null}
+        {ext.irnStatus || ext.siteSync || ext.settlementSync || ext.payoutSync ? (
+          <Alert tone={ext.irnStatus === 'Cancelled' ? 'warning' : 'success'} title="On approval">
+            {[ext.irnStatus ? `E-invoice: ${ext.irnStatus}${ext.irn ? ` · IRN ${ext.irn}` : ''}${ext.ackNo ? ` · Ack ${ext.ackNo}` : ''}` : '', ext.cancelledIrn ? `Cancelled IRN ${ext.cancelledIrn}` : '', ext.siteSync, ext.settlementSync, ext.payoutSync].filter(Boolean).join(' · ')}
+          </Alert>
+        ) : null}
+      </div>
+
+      <Tabs
+        param="tab"
+        tabs={[
+          { value: 'details', label: 'Details' },
+          { value: 'history', label: 'History' },
+        ]}
+      />
+      {tab === 'history' ? (
+        <History key={`${r.version}:${r.status}:${r.updatedAt ?? ''}`} cfg={cfg} id={r.recordId} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {cfg.sections.map((s) => {
+              const emp = r.data.empId ? employees.data?.find((e) => e.employeeId === r.data.empId) : undefined
+              // designation is not stored on expense claims: shown from the employee record
+              const rr = emp ? { ...r, data: { ...r.data, empName: r.data.empName ?? emp.name, designation: r.data.designation ?? emp.designation, department: r.data.department ?? emp.department } } : r
+              const items = s.fields
+                .filter((f) => !f.showIf || f.showIf(r.data))
+                .map((f) => {
+                  const ov = f.computed ? r.overrides?.[f.key] : undefined
+                  return {
+                    label: labelOf(f, r.data),
+                    value: ov ? (
+                      <span className="block">
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {show(f, rr)}
+                          <Badge tone="warning">Overridden</Badge>
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-muted">
+                          Calculated {ov.computed == null ? '—' : inr(ov.computed)} · {ov.reason}
+                          {ov.byName ? ` · ${ov.byName}` : ''}
+                          {ov.at ? ` · ${fmtDateTime(ov.at)}` : ''}
+                        </span>
+                      </span>
+                    ) : (
+                      show(f, rr)
+                    ),
+                  }
+                })
+              return (
+                <Card key={s.title}>
+                  <CardHeader title={s.title} />
+                  <DetailList items={items} />
+                </Card>
+              )
+            })}
+            {isSd && r.data.refund ? (
+              <Card>
+                <CardHeader title="Refund" />
+                <DetailList
+                  items={[
+                    { label: 'Amount', value: inr(r.data.refund.amount) },
+                    { label: 'Date', value: day(r.data.refund.date) },
+                    { label: 'UTR', value: r.data.refund.utr },
+                    { label: 'Reason', value: r.data.refund.reason },
+                  ]}
+                />
+              </Card>
+            ) : null}
+          </div>
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardHeader title="Record" tone="neutral" />
+              <DetailList
+                items={[
+                  { label: 'Approval', value: <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+                  isSd ? { label: 'Receipt no.', value: r.data.receiptNo } : null,
+                  isSd ? { label: 'Deposit status', value: r.data.sdStatus } : null,
+                  isSd && r.data.verifierRemarks ? { label: 'Verifier remarks', value: r.data.verifierRemarks } : null,
+                  { label: 'Version', value: String(r.version) },
+                  r.frId ? { label: 'Franchise ID', value: r.frId } : null,
+                  { label: 'Created by', value: r.createdByName },
+                  r.createdAt ? { label: 'Created', value: fmtDateTime(r.createdAt) } : null,
+                  r.approvedByName ? { label: 'Approved by', value: r.approvedByName } : null,
+                  r.approvedAt ? { label: 'Approved', value: fmtDateTime(r.approvedAt) } : null,
+                  r.updatedAt ? { label: 'Last change', value: fmtDateTime(r.updatedAt) } : null,
+                ]}
+              />
+            </Card>
+          </div>
+        </div>
+      )}
+
+      <Modal
+        open={dialog === 'approve'}
+        onClose={closeDialog}
+        title={`Approve ${r.recordId}`}
+        description={cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN).' : 'Approval locks the record; later changes go through a correction.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeDialog}>
+              Cancel
+            </Button>
+            <Button icon="check" loading={busy === 'approve'} onClick={() => act('approve', () => post<FinRec>(`${path}/approve`, text.trim() ? { note: text.trim() } : {}), `${r.recordId} approved`)}>
+              Approve
+            </Button>
+          </>
+        }
+      >
+        <Field label="Note" hint="Optional" htmlFor="appr-note">
+          <Textarea id="appr-note" rows={2} maxLength={500} value={text} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value)} />
+        </Field>
+      </Modal>
+      <Modal
+        open={dialog === 'reject' || dialog === 'dispute'}
+        onClose={closeDialog}
+        title={dialog === 'dispute' ? `Dispute ${r.recordId}` : `Reject ${r.recordId}`}
+        description={dialog === 'dispute' ? 'The deposit is marked Disputed as a new version; the reason is kept.' : 'The maker sees this reason and can correct and resubmit.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeDialog}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy === dialog}
+              disabled={text.trim().length < 3}
+              onClick={() =>
+                dialog === 'dispute'
+                  ? act('dispute', () => post<FinRec>(`${path}/dispute`, { reason: text.trim() }), `${r.recordId} marked disputed`)
+                  : act('reject', () => post<FinRec>(`${path}/reject`, { reason: text.trim() }), `${r.recordId} rejected`)
+              }
+            >
+              {dialog === 'dispute' ? 'Mark disputed' : 'Reject'}
+            </Button>
+          </>
+        }
+      >
+        <Field label="Reason" required hint="At least 3 characters" htmlFor="why">
+          <Textarea id="why" rows={3} maxLength={dialog === 'dispute' ? 300 : 500} value={text} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value)} />
+        </Field>
+      </Modal>
+      <Modal
+        open={dialog === 'refund'}
+        onClose={closeDialog}
+        title={`Refund ${r.recordId}`}
+        description={`Deposit ${inr(r.data.amount)}. The refund is recorded as a new version and audited.`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeDialog}>
+              Cancel
+            </Button>
+            <Button
+              loading={busy === 'refund'}
+              disabled={!refund.amount || refund.amount > r.data.amount || !refund.utr.trim() || text.trim().length < 3}
+              onClick={() => act('refund', () => post<FinRec>(`${path}/refund`, { amount: refund.amount, date: refund.date, utr: refund.utr.trim(), reason: text.trim() }), `${r.recordId} refunded`)}
+            >
+              Record refund
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Amount" required hint={`Up to ${inr(r.data.amount)}`} htmlFor="rf-amt">
+            <MoneyInput id="rf-amt" value={refund.amount} onChange={(p: number | null) => setRefund((x) => ({ ...x, amount: p }))} />
+          </Field>
+          <Field label="Refund date" required htmlFor="rf-date">
+            <Input id="rf-date" type="date" value={refund.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRefund((x) => ({ ...x, date: e.target.value }))} />
+          </Field>
+          <Field label="UTR" required hint="8–22 letters or digits" htmlFor="rf-utr" className="sm:col-span-2">
+            <Input id="rf-utr" value={refund.utr} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRefund((x) => ({ ...x, utr: e.target.value.toUpperCase() }))} />
+          </Field>
+          <Field label="Reason" required htmlFor="rf-why" className="sm:col-span-2">
+            <Textarea id="rf-why" rows={2} maxLength={300} value={text} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value)} />
+          </Field>
+        </div>
+      </Modal>
+      {isMapping ? <Reg06Modal r={r} open={reg06} onClose={() => setReg06(false)} /> : null}
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        title={`Delete ${r.recordId}?`}
+        description="Only drafts that were never submitted can be deleted. This cannot be undone."
+        confirmLabel="Delete draft"
+        busy={busy === 'delete'}
+        onClose={closeDialog}
+        onConfirm={() => act('delete', () => del(path).then(() => undefined), `${r.recordId} deleted`)}
+      />
+    </div>
+  )
+}
+
+function History({ cfg, id }: { cfg: Register; id: string }) {
+  const v = useApi(() => get<Versions>(`/finance/${cfg.key}/${encodeURIComponent(id)}/versions`), [cfg.key, id])
+  if (v.error && !v.data) return <ErrorState message={v.error} onRetry={v.reload} />
+  if (!v.data) return <Loading />
+  // full-path labels ("New settlement account › Bank name") and readable values
+  const defs = new Map(cfg.sections.flatMap((s) => s.fields.map((f) => [f.key, { f, section: s.title }] as const)))
+  const labelFor = (k: string) => {
+    const hit = defs.get(k)
+    if (hit) return hit.f.key.includes('.') ? `${hit.section} › ${hit.f.label}` : hit.f.label
+    return k.replace(/\./g, ' › ')
+  }
+  const fmt = (k: string, x: unknown): string => {
+    if (x === undefined || x === null || x === '') return '—'
+    const f = defs.get(k)?.f
+    if (f?.type === 'money' && typeof x === 'number') return inr(x)
+    if (f?.type === 'date') return day(x)
+    if (f?.type === 'month') return monthLabel(x)
+    if (typeof x === 'boolean') return x ? 'Yes' : 'No'
+    if (Array.isArray(x)) return x.length ? x.map((i) => (typeof i === 'object' && i ? Object.values(i).filter(Boolean).join(' · ') : String(i))).join('; ') : 'none'
+    if (typeof x === 'object') return Object.entries(x as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== '').map(([kk, v]) => `${labelFor(`${k}.${kk}`).split(' › ').pop()}: ${String(v)}`).join(', ')
+    return String(x)
+  }
+  /** Flatten nested blocks to dotted paths so a change inside one shows as that field. */
+  const flat = (o: Record<string, any> | undefined, pre = ''): Record<string, unknown> =>
+    Object.entries(o ?? {}).reduce<Record<string, unknown>>((acc, [k, v]) => {
+      const key = pre ? `${pre}.${k}` : k
+      if (v && typeof v === 'object' && !Array.isArray(v)) Object.assign(acc, flat(v, key))
+      else acc[key] = v
+      return acc
+    }, {})
+  const chain = [...v.data.versions.map((x) => ({ version: x.version, data: x.data })), { version: v.data.current.version, data: v.data.current.data }]
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="flex flex-col overflow-hidden">
+        <CardHeader title="Activity" description={`${v.data.trail.length} entries`} />
+        <DataTable
+          rows={[...v.data.trail].reverse()}
+          rowKey={(t: { at: string; action: string }) => `${t.at}-${t.action}`}
+          minWidth={480}
+          empty={<EmptyState icon="history" title="No activity yet" />}
+          columns={[
+            { key: 'at', header: 'When', cell: (t: { at: string }) => <span className="whitespace-nowrap">{fmtDateTime(t.at)}</span> },
+            { key: 'action', header: 'Action', cell: (t: { action: string; note?: string }) => <span className="block"><span className="block text-ink">{t.action}</span>{t.note ? <span className="block text-[11px] text-muted">{t.note}</span> : null}</span> },
+            { key: 'by', header: 'By', cell: (t: { byName?: string; by?: string }) => t.byName ?? t.by ?? '—' },
+          ]}
+        />
+      </Card>
+      <Card>
+        <CardHeader title="Earlier versions" description={v.data.versions.length ? 'What changed in each correction' : undefined} />
+        {v.data.versions.length ? (
+          <div className="divide-y divide-line">
+            {v.data.versions.map((old, i) => {
+              const a = flat(old.data)
+              const b = flat(chain[i + 1].data)
+              const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+              return (
+                <div key={old.version} className="px-4 py-3 text-[13px]">
+                  <p className="font-medium text-ink">
+                    Version {old.version} · {old.status} · replaced {fmtDateTime(old.replacedAt)}
+                  </p>
+                  <p className="mb-1 text-xs text-muted">{old.reason}</p>
+                  {keys.length ? (
+                    <ul className="space-y-0.5 text-xs">
+                      {keys.map((k) => (
+                        <li key={k}>
+                          <span className="text-muted">{labelFor(k)}:</span> {fmt(k, a[k])} → {fmt(k, b[k])}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-muted">No field changes</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <EmptyState icon="history" title="No earlier versions" description="Approved records keep their previous versions here when they are corrected, refunded or disputed." />
+        )}
+      </Card>
+    </div>
+  )
+}
