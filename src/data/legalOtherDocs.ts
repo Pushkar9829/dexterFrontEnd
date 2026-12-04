@@ -11,6 +11,7 @@ export type OtherDocCategory =
   | 'Indemnity Bond'
   | 'Rent Agreement'
   | 'Board Resolution'
+  | 'Legal Notice'
   | 'Property Deed'
   | 'Other'
 

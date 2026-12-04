@@ -24,15 +24,15 @@ const L = (f: () => Promise<{ default: ComponentType }>) => lazy(f)
 export const SCREENS: Record<ScreenId, ScreenMeta> = {
   home: { title: 'Home', icon: Home, tone: 'brand', tab: 'home', load: L(() => import('./screens/Home')) },
   sites: { title: 'My sites', icon: MapPin, tone: 'violet', tab: 'sites', keywords: 'project site status installation', load: L(() => import('./screens/Sites')) },
-  operations: { title: 'ATM operations', short: 'Operations', icon: Layers, tone: 'teal', tab: 'operations', keywords: 'cash cbr eod indent balance', load: L(() => import('./screens/Operations')) },
+  operations: { title: 'ATM operations', short: 'Operations', icon: Layers, tone: 'teal', tab: 'more', keywords: 'cash cbr eod indent balance', load: L(() => import('./screens/Operations')) },
   payout: { title: 'Payout & earnings', short: 'Payout', icon: IndianRupee, tone: 'emerald', tab: 'payout', keywords: 'commission earnings tds statement', load: L(() => import('./screens/Payout')) },
   more: { title: 'All services', short: 'More', icon: LayoutGrid, tone: 'slate', tab: 'more', load: L(() => import('./screens/More')) },
 
-  accounts: { title: 'Accounts', icon: Landmark, tone: 'brand', tab: 'more', keywords: 'bank gst sd security deposit clf ledger invoice', load: L(() => import('./screens/Accounts')) },
-  legal: { title: 'Legal documents', short: 'Legal', icon: Scale, tone: 'rose', tab: 'more', keywords: 'agreement loi affidavit kyc pvc cheque', load: L(() => import('./screens/Legal')) },
-  complaints: { title: 'Complaints', icon: AlertTriangle, tone: 'rose', tab: 'more', keywords: 'raise ticket issue docket', load: L(() => import('./screens/Complaints')) },
-  cbr: { title: 'CBR cash loading', short: 'CBR', icon: Calculator, tone: 'teal', tab: 'operations', keywords: 'cash balancing report loading', load: L(() => import('./screens/Cbr')) },
-  eod: { title: 'EOD closing', short: 'EOD', icon: CalendarDays, tone: 'sky', tab: 'operations', keywords: 'end of day closing', load: L(() => import('./screens/Eod')) },
+  accounts: { title: 'Accounts', icon: Landmark, tone: 'brand', tab: 'more', keywords: 'bank gst sd security deposit clf cash loading fund ledger invoice settlement payout account wla statement tds letters dynamic limit refund', load: L(() => import('./screens/Accounts')) },
+  legal: { title: 'Legal documents', short: 'Legal', icon: Scale, tone: 'rose', tab: 'more', keywords: 'agreement loi affidavit kyc pvc police verification cheque security notice courier docket', load: L(() => import('./screens/Legal')) },
+  complaints: { title: 'Complaints', icon: AlertTriangle, tone: 'rose', tab: 'more', keywords: 'raise ticket issue docket problem flm engineer', load: L(() => import('./screens/Complaints')) },
+  cbr: { title: 'CBR cash loading', short: 'CBR', icon: Calculator, tone: 'teal', tab: 'more', keywords: 'cash balancing report loading', load: L(() => import('./screens/Cbr')) },
+  eod: { title: 'EOD closing', short: 'EOD', icon: CalendarDays, tone: 'sky', tab: 'more', keywords: 'end of day closing', load: L(() => import('./screens/Eod')) },
   chargeback: { title: 'Charge-back disputes', short: 'Charge-back', icon: CreditCard, tone: 'amber', tab: 'more', keywords: 'dispute chargeback', load: L(() => import('./screens/Chargeback')) },
   'failed-txns': { title: 'Failed transactions', short: 'Failed txns', icon: RotateCcw, tone: 'orange', tab: 'more', keywords: 'reversal failed', load: L(() => import('./screens/FailedTxns')) },
   transactions: { title: 'Transactions', icon: ArrowLeftRight, tone: 'indigo', tab: 'more', keywords: 'txn withdrawals', load: L(() => import('./screens/Transactions')) },
@@ -42,14 +42,15 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
   uploads: { title: 'Upload documents', short: 'Uploads', icon: UploadCloud, tone: 'sky', tab: 'more', keywords: 'photo kyc upload', load: L(() => import('./screens/Uploads')) },
   downloads: { title: 'Downloads', icon: Download, tone: 'indigo', tab: 'more', keywords: 'statement certificate tds download', load: L(() => import('./screens/Downloads')) },
   profile: { title: 'My profile', short: 'Profile', icon: UserRound, tone: 'brand', tab: 'home', keywords: 'account sign out logout', load: L(() => import('./screens/Profile')) },
-  'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'operations', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
-  alf: { title: 'ALF & indent requests', short: 'ALF', icon: HandCoins, tone: 'emerald', tab: 'operations', keywords: 'alf additional loading funds request indent withdrawal', load: L(() => import('./screens/Alf')) },
-  'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'operations', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },
+  'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'more', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
+  alf: { title: 'ALF & indent requests', short: 'ALF', icon: HandCoins, tone: 'emerald', tab: 'more', keywords: 'alf additional loading funds request indent withdrawal', load: L(() => import('./screens/Alf')) },
+  'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'more', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },
   terms: { title: 'Terms of use', icon: FileText, tone: 'slate', tab: 'more', load: L(() => import('./screens/Terms')) },
   privacy: { title: 'Privacy policy', icon: ShieldCheck, tone: 'slate', tab: 'more', load: L(() => import('./screens/Privacy')) },
 }
 
-export const TABS: TabId[] = ['home', 'sites', 'operations', 'payout', 'more']
+// UAT 04.12.2026: bottom bar is Home, My Site, Payout, More; ATM operations moved under More.
+export const TABS: TabId[] = ['home', 'sites', 'payout', 'more']
 export const isScreen = (x: string): x is ScreenId => x in SCREENS
 
 /** Path of a screen, with optional query params. */

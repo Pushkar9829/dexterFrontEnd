@@ -13,12 +13,10 @@ import {
   usePushNotifications,
   type PushNotification,
 } from '@/data/pushNotifications'
-import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat } from '~/ds/kit'
+import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { useUrlFilters } from '~/lib/listState'
+import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { errMsg, istToday, type InputEv, type SelectEv, type TextEv } from '../lib'
-import { Toolbar } from '../ui'
 
 // Push notifications (/governance/push-notifications, alias /push-notifications): campaigns shown on users' dashboards
 // for a date window. With a backend: GET /broadcasts/push, POST /broadcasts/push (create; sent at once when active),
@@ -34,7 +32,8 @@ export default function PushNotifications() {
   const allow = useCanIn('Broadcast')
   const rows = usePushNotifications()
   const load = pushLoader.use()
-  const { values, update } = useUrlFilters(FILTERS)
+  const { values, page, update } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
   const [creating, setCreating] = useState(false)
   const [viewing, setViewing] = useState<PushNotification | null>(null)
   const [deleting, setDeleting] = useState<PushNotification | null>(null)
@@ -90,20 +89,20 @@ export default function PushNotifications() {
       header: 'Campaign and title',
       cell: (n: PushNotification) => (
         <div className="min-w-0">
-          <div className="font-mono text-[11px] text-brand-700">{n.id}</div>
-          <div className="font-medium text-ink">{n.campaignName}</div>
-          <div className="text-[12px] text-muted">{n.title}</div>
+          <div className="font-mono text-[11px] whitespace-nowrap text-brand-700">{n.id}</div>
+          <div className="max-w-[240px] truncate font-medium text-ink" title={n.campaignName}>{n.campaignName}</div>
+          <div className="max-w-[240px] truncate text-[12px] text-muted" title={n.title}>{n.title}</div>
         </div>
       ),
     },
-    { key: 'desc', header: 'Description', cell: (n: PushNotification) => <div className="line-clamp-2 max-w-[280px] text-[12px] text-ink-soft">{n.description}</div> },
+    { key: 'desc', header: 'Description', cell: (n: PushNotification) => <div className="max-w-[280px] truncate text-[12px] text-ink-soft" title={n.description}>{n.description}</div> },
     {
       key: 'audience',
       header: 'Audience and org units',
       cell: (n: PushNotification) => (
         <div>
-          <Badge tone="indigo">{n.audience}</Badge>
-          <div className="mt-1 line-clamp-1 text-[11px] text-muted">{n.organizationUnits.join(', ')}</div>
+          <span className="whitespace-nowrap"><Badge tone="indigo">{n.audience}</Badge></span>
+          <div className="mt-1 max-w-[240px] truncate text-[11px] text-muted" title={n.organizationUnits.join(', ')}>{n.organizationUnits.join(', ')}</div>
         </div>
       ),
     },
@@ -120,7 +119,7 @@ export default function PushNotifications() {
       key: 'status',
       header: 'Status',
       cell: (n: PushNotification) => (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex items-center gap-1 whitespace-nowrap">
           <Badge tone={STATUS_TONE[n.status] ?? 'neutral'} dot>
             {n.status}
           </Badge>
@@ -133,7 +132,7 @@ export default function PushNotifications() {
       header: '',
       align: 'right',
       cell: (n: PushNotification) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-1 whitespace-nowrap">
           <Button size="sm" variant="ghost" icon="eye" onClick={() => setViewing(n)} aria-label="Preview" title="Preview" />
           {allow('Edit') ? (
             <>
@@ -153,7 +152,14 @@ export default function PushNotifications() {
       <PageHeader
         title="Push notifications"
         breadcrumbs={[{ label: 'Governance', to: '/governance' }]}
-        meta={<Badge>{rows.length} campaigns</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge>{rows.length} campaigns</Badge>
+            <span title="Showing on dashboards now"><Badge tone="success">{count('Active')} active</Badge></span>
+            <span title="Start automatically on their date"><Badge tone="info">{count('Scheduled')} scheduled</Badge></span>
+            <span title="Past their window or deactivated"><Badge>{count('Expired')} expired</Badge></span>
+          </span>
+        }
         singleLine
         actions={
           allow('Create') ? (
@@ -163,27 +169,21 @@ export default function PushNotifications() {
           ) : null
         }
       />
-      <div className="mb-3 grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Active" value={count('Active')} hint="Showing on dashboards now" />
-        <Stat label="Scheduled" value={count('Scheduled')} hint="Start automatically on their date" />
-        <Stat label="Expired / concluded" value={count('Expired')} hint="Past their window or deactivated" />
-        <Stat label="All campaigns" value={rows.length} />
-      </div>
       {apiEnabled && load.error && load.loaded ? (
         <Alert className="mb-2 shrink-0" action={<Button variant="ghost" size="sm" icon="refresh" onClick={() => pushLoader.reload()}>Retry</Button>}>
           Could not refresh from the server: {load.error}
         </Alert>
       ) : null}
-      <Card className="flex min-h-0 flex-1 flex-col">
-        <Toolbar>
-          <SearchInput className="w-64" value={values.q} onChange={(q: string) => update({ q }, { replace: true })} placeholder="Search campaign, title, keywords" />
-          <Select className="w-44!" value={values.status} onChange={(e: SelectEv) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All statuses</option>
-            <option value="Active">Active (broadcasting)</option>
-            <option value="Scheduled">Scheduled</option>
-            <option value="Expired">Expired</option>
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-52! shrink-0" value={values.status} onChange={(e: SelectEv) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">All statuses ({rows.length})</option>
+            <option value="Active">Active (broadcasting) ({count('Active')})</option>
+            <option value="Scheduled">Scheduled ({count('Scheduled')})</option>
+            <option value="Expired">Expired ({count('Expired')})</option>
           </Select>
-          <Select className="w-60!" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
+          <SearchInput className="min-w-44 flex-1" value={values.q} onChange={(q: string) => update({ q }, { replace: true })} placeholder="Search campaign, title, keywords" />
+          <Select className="w-60! shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
             <option value="">All audiences</option>
             {AUDIENCE_OPTIONS.map((a) => (
               <option key={a} value={a}>
@@ -196,14 +196,14 @@ export default function PushNotifications() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-[12px] text-muted">Active notifications show on the dashboard</span>
-        </Toolbar>
+          <span className="shrink-0 whitespace-nowrap text-[12px] text-muted">Active ones show on the dashboard</span>
+        </div>
         {apiEnabled && load.error && !load.loaded ? (
           <ErrorState message={load.error} onRetry={() => pushLoader.reload()} />
         ) : (
           <DataTable
             columns={columns}
-            rows={filtered}
+            rows={filtered.slice((page - 1) * limit, page * limit)}
             rowKey={(n: PushNotification) => n.id}
             loading={apiEnabled && !load.loaded}
             onRowClick={(n: PushNotification) => setViewing(n)}
@@ -217,6 +217,7 @@ export default function PushNotifications() {
             }
           />
         )}
+        {filtered.length ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
       {creating ? <CreateDialog onClose={() => setCreating(false)} /> : null}

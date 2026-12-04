@@ -288,9 +288,10 @@ export function LocalList<T>(p: {
   }
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+      {/* one filter line (clean pattern): search grows, selects keep their width, scrolls sideways on narrow screens */}
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
         <SearchInput
-          className="w-full sm:w-56"
+          className="min-w-44 flex-1"
           value={q}
           onChange={(v: string) => {
             setQ(v)
@@ -302,7 +303,7 @@ export function LocalList<T>(p: {
         {(p.filters ?? []).map((f) => (
           <Select
             key={f.key}
-            className={f.width ?? 'w-40'}
+            className={`${f.width ?? 'w-40'} shrink-0`}
             value={sel[f.key] ?? ''}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
               setSel({ ...sel, [f.key]: e.target.value })
@@ -323,7 +324,7 @@ export function LocalList<T>(p: {
             Clear
           </Button>
         ) : null}
-        <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+        <Button className="ml-auto shrink-0" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
           Export CSV
         </Button>
       </div>

@@ -45,9 +45,9 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
 export type Opt = string | { value: string; label: string }
 export function FilterSelect({ label, value, onChange, options, all = 'All' }: { label: string; value: string; onChange: (v: string) => void; options: Opt[]; all?: string }) {
   return (
-    <Field label={label} className="min-w-[150px]">
+    <span className="block w-44 shrink-0" title={label}>
       <Select value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label}>
-        <option value="all">{all}</option>
+        <option value="all">{all === 'All' ? `${label}: all` : all}</option>
         {options.map((o) => {
           const v = typeof o === 'string' ? o : o.value
           const l = typeof o === 'string' ? o : o.label
@@ -58,28 +58,27 @@ export function FilterSelect({ label, value, onChange, options, all = 'All' }: {
           )
         })}
       </Select>
-    </Field>
+    </span>
   )
 }
 
 export function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <Field label={label}>
-      <Input type="date" className="w-40!" value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label} />
-    </Field>
+    <span className="flex shrink-0 items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" title={label}>
+      {label}
+      <Input type="date" className="w-36!" value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label} />
+    </span>
   )
 }
 
 export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
-      <Field label="Search" className="min-w-[220px] flex-1 sm:max-w-[300px]">
-        <SearchInput value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
-      </Field>
+    <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+      <SearchInput className="min-w-44 flex-1" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
       {children}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {right}
-        <Button variant="secondary" icon="download" onClick={onDownload}>
+        <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
           Download
         </Button>
       </div>
@@ -96,7 +95,7 @@ export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the
   const cur = Math.min(page, pages)
   const visible = useMemo(() => rows.slice((cur - 1) * size, cur * size), [rows, cur, size])
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="flex max-h-[calc(100vh-13rem)] min-h-72 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap">
       {toolbar}
       <DsTable
         columns={cols.map((c) => ({ key: c.key, header: c.header, cell: c.render, className: c.className, align: c.align }))}

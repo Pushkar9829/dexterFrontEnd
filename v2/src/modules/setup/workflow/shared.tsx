@@ -25,10 +25,9 @@ export const val = (e: { target: { value: string } }) => e.target.value
 /** Labelled select with an "all" option (value "all"), like the current app's filter selects. */
 export function FilterSelect({ label, value, onChange, options, all = 'All' }: { label: string; value: string; onChange: (v: string) => void; options: readonly string[]; all?: string }) {
   return (
-    <label className="block min-w-40">
-      <span className="mb-1 block text-xs font-medium text-ink-soft">{label}</span>
+    <label className="block w-44 shrink-0" title={label}>
       <Select value={value} onChange={(e: { target: { value: string } }) => onChange(e.target.value)} aria-label={label}>
-        <option value="all">{all}</option>
+        <option value="all">{all === 'All' ? `${label}: all` : all}</option>
         {options.map((o) => (
           <option key={o} value={o}>
             {o}
@@ -42,18 +41,15 @@ export function FilterSelect({ label, value, onChange, options, all = 'All' }: {
 /** Search + filters + Reset / Download, in one card. */
 export function FilterBar({ search, onSearch, placeholder, onReset, onDownload, children }: { search: string; onSearch: (v: string) => void; placeholder: string; onReset: () => void; onDownload: () => void; children?: ReactNode }) {
   return (
-    <Card className="shrink-0 p-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block min-w-56 flex-1 sm:max-w-80">
-          <span className="mb-1 block text-xs font-medium text-ink-soft">Search</span>
-          <SearchInput value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
-        </label>
+    <Card className="shrink-0 px-3 py-2">
+      <div className="flex items-center gap-2 overflow-x-auto">
+        <SearchInput className="min-w-44 flex-1" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
         {children}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="secondary" icon="refresh" onClick={onReset}>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="ghost" size="sm" icon="refresh" onClick={onReset}>
             Reset
           </Button>
-          <Button variant="secondary" icon="download" onClick={onDownload}>
+          <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
             Download
           </Button>
         </div>
@@ -75,7 +71,7 @@ export function ListCard({
 }) {
   return (
     // Fills the rest of the page (inside a data-fill root): the header stays, only the table rows scroll.
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap">
       <CardHeader className="shrink-0" title={title} description={description ?? `${total.toLocaleString('en-IN')} total`} action={action} />
       {children}
       {pg && total > 0 ? (

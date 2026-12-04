@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime, timeAgo } from '~/lib/dates'
@@ -176,24 +175,19 @@ export default function Notifications() {
       />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.read || 'all'}
-            onChange={(v: string) => update({ read: v === 'all' ? '' : v })}
-            tabs={[
-              { value: 'all', label: 'All', count: items.length },
-              { value: 'unread', label: 'Unread', count: unread },
-              { value: 'read', label: 'Read' },
-            ]}
-          />
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Notice, module, reference or ID" aria-label="Search notifications" />
-          <Select className="w-40" value={values.priority} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ priority: e.target.value })} aria-label="Priority">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-40 shrink-0" value={values.read || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ read: e.target.value })} aria-label="Read state">
+            <option value="">All ({items.length})</option>
+            <option value="unread">Unread ({unread})</option>
+            <option value="read">Read</option>
+          </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Notice, module, reference or ID" aria-label="Search notifications" />
+          <Select className="w-40 shrink-0" value={values.priority} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ priority: e.target.value })} aria-label="Priority">
             <option value="">Any priority</option>
             <option value="critical">Critical / SLA ({critical})</option>
             <option value="normal">Standard</option>
           </Select>
-          <Select className="w-44" value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
+          <Select className="w-44 shrink-0" value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
             <option value="">Any category</option>
             {(Object.keys(CATEGORY) as Category[]).map((c) => (
               <option key={c} value={c}>
@@ -201,7 +195,7 @@ export default function Notifications() {
               </option>
             ))}
           </Select>
-          <Select className="w-32" value={values.when} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ when: e.target.value })} aria-label="When">
+          <Select className="w-32 shrink-0" value={values.when} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ when: e.target.value })} aria-label="When">
             <option value="">Any time</option>
             <option value="today">Today</option>
             <option value="earlier">Earlier</option>

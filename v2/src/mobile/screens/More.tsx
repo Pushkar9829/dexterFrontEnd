@@ -5,7 +5,7 @@ import { SCREENS, useMobileNav, type ScreenId } from '../nav'
 import { MEmpty, MList, MRow, MScreen, MSearch, MSection, MTile } from '../ui'
 
 const GROUPS: { title: string; ids: ScreenId[] }[] = [
-  { title: 'Daily cash work', ids: ['cbr', 'eod', 'cash-balance', 'indent-confirmation'] },
+  { title: 'ATM operations', ids: ['operations', 'cbr', 'eod', 'alf', 'cash-balance', 'indent-confirmation'] },
   { title: 'Money', ids: ['payout', 'accounts', 'transactions', 'downloads'] },
   { title: 'Problems & disputes', ids: ['complaints', 'chargeback', 'failed-txns'] },
   { title: 'Documents', ids: ['legal', 'uploads'] },
@@ -14,8 +14,9 @@ const GROUPS: { title: string; ids: ScreenId[] }[] = [
 ]
 
 export default function More() {
-  const { go } = useMobileNav()
+  const { go, params } = useMobileNav()
   const [q, setQ] = useState('')
+  const focus = params.get('search') === '1'
   const hits = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return null
@@ -29,7 +30,7 @@ export default function More() {
 
   return (
     <MScreen>
-      <MSearch value={q} onChange={setQ} placeholder="Search services, e.g. EOD, GST, agreement" />
+      <MSearch value={q} onChange={setQ} autoFocus={focus} placeholder="Search modules, pages, features, e.g. EOD, GST, PVC" />
       {hits ? (
         hits.length ? (
           <MList>

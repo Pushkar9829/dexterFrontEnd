@@ -101,6 +101,8 @@ export default function ComplaintRecord() {
       ['Complaint', 'Owner', c.ownerName ?? 'Unassigned'],
       ['Complaint', 'Department', c.department],
       ['Complaint', 'Docket', c.docket],
+      ['Complaint', 'Ticket no.', c.ticketNo ?? 'Awaited'],
+      ['Complaint', 'FLM', c.flm ?? '—'],
       ['Site', 'ATM / site', `${c.atmId} · ${c.siteId}`],
       ['Site', 'Franchise', `${c.franchiseName} · ${c.frId}`],
       ['SLA', 'Resolution due', fmtDateTime(c.slaDueAt)],
@@ -187,7 +189,20 @@ export default function ComplaintRecord() {
         <h2 className="text-[15px] font-semibold text-ink">{c.title}</h2>
         <p className="mt-1 text-[13px] text-muted">
           {c.atmId} · {c.franchiseName || c.frId} · {c.category} / {c.subcategory} · Received {fmtDateTime(c.receivedAt)} ({timeAgo(c.receivedAt)}) · Owner {c.ownerName ?? 'not assigned'} · {c.department} · Docket {c.docket}
+          {c.flm ? ` · FLM ${c.flm}` : ''}
         </p>
+        <TicketLine c={c} canEdit={!!apiEnabled && rights.edit} onSaved={rec.reload} />
+        {c.evidenceGeo?.length ? (
+          <p className="mt-1 text-[12px] text-muted">
+            Evidence GPS:{' '}
+            {c.evidenceGeo.map((g, i) => (
+              <a key={i} className="mr-2 text-brand-700 hover:underline" href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank" rel="noreferrer" title={`Captured ${fmtDateTime(g.at)}`}>
+                {g.kind} {g.lat.toFixed(5)}, {g.lng.toFixed(5)}
+                {g.accuracyM ? ` (±${g.accuracyM} m)` : ''}
+              </a>
+            ))}
+          </p>
+        ) : null}
         {!c.owner && open ? (
           <Alert tone="warning" className="mt-2">
             Not assigned yet. Assigning creates the owner's task (due at the SLA deadline) and sends the assignment email.
@@ -828,5 +843,40 @@ function AiAssist({ c, local, now, canEdit, canAct, onUse }: { c: ApiComplaint; 
     </Card>
     <AiReviewCard c={c} local={local} advice={a} canEdit={canEdit} now={now} />
     </>
+  )
+}
+
+/** External ticket number (UAT 04.12.2026): received by e-mail within 3–5 h; no site visit without it. */
+function TicketLine({ c, canEdit, onSaved }: { c: ApiComplaint; canEdit: boolean; onSaved: () => void }) {
+  const toast = useToast()
+  const [v, setV] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (v.trim().length < 2) return
+    setBusy(true)
+    try {
+      await post(`/complaints/${encodeURIComponent(c.complaintId)}/ticket`, { ticketNo: v.trim() })
+      toast.success('Ticket number saved', `${v.trim()} · the franchise is notified.`)
+      setV('')
+      onSaved()
+    } catch (e) {
+      toast.error('Could not save the ticket number', errMsg(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="text-muted">Ticket no.</span>
+      {c.ticketNo ? <Badge tone="success">{c.ticketNo}</Badge> : <Badge tone={c.ticketAlertAt ? 'danger' : 'warning'}>{c.ticketAlertAt ? 'Not received in 4 h — send a reminder' : 'Awaited (3–5 h)'}</Badge>}
+      {canEdit && c.status === 'Open' ? (
+        <span className="flex items-center gap-1.5">
+          <input value={v} onChange={(e) => setV(e.target.value)} placeholder={c.ticketNo ? 'Change ticket no.' : 'Enter ticket no.'} className="h-8 w-44 rounded-md border border-line px-2 text-[13px]" aria-label="Ticket number" />
+          <Button size="sm" variant="secondary" loading={busy} disabled={v.trim().length < 2} onClick={() => void save()}>
+            Save
+          </Button>
+        </span>
+      ) : null}
+    </div>
   )
 }

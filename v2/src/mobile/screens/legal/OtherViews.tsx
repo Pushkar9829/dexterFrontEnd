@@ -10,7 +10,7 @@ const RANK: Record<string, number> = { 'Action Required': 0, Expired: 1, 'Pendin
 
 export function OtherDocsView({ data }: { data: LegalData }) {
   const [open, setOpen] = useState<OtherDocRecord | null>(null)
-  const list = [...data.otherDocs].sort((a, b) => (RANK[a.status] ?? 4) - (RANK[b.status] ?? 4))
+  const list = data.otherDocs.filter((d) => d.category !== 'Legal Notice').sort((a, b) => (RANK[a.status] ?? 4) - (RANK[b.status] ?? 4))
   return (
     <MScreen>
       {list.length ? (
@@ -52,15 +52,21 @@ export function NoticesView({ data }: { data: LegalData }) {
         <MList>
           {data.notices.map((n) => (
             <div key={n.id} className="px-3.5 py-3">
-              <p className="text-[14px] font-semibold text-slate-900">{n.title}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 text-[14px] font-semibold text-slate-900">{n.title}</p>
+                <MPill>{n.status}</MPill>
+              </div>
               {n.text ? <p className="mt-0.5 text-[13px] text-slate-600">{n.text}</p> : null}
-              <p className="mt-1 text-[11px] text-slate-400">{fmtDateTime(n.at)}</p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                {n.atmId} · {n.at ? fmtDateTime(n.at) : '—'}
+                {n.files.length ? ` · ${n.files.map((f) => f.name).join(', ')}` : ''}
+              </p>
             </div>
           ))}
         </MList>
       ) : (
         <MCard>
-          <MEmpty icon={Bell} title="No legal notices" text="Reminders and notices from the Legal team will show here." />
+          <MEmpty icon={Bell} title="No legal notices" text="Official legal notices issued by the Dexter Legal team show here. Alerts and reminders are under Notifications." />
         </MCard>
       )}
     </MScreen>

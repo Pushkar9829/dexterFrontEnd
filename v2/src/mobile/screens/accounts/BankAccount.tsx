@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Building2, Coins, FileCheck, Landmark, PlusCircle } from 'lucide-react'
 import { useToast } from '~/ds/useToast'
-import { MActionBar, MBanner, MButton, MCard, MFacts, MHero, MPill, MRow, MList, MScreen, MSection, MSheet } from '../../ui'
+import { MActionBar, MBanner, MButton, MCard, MFacts, MHero, MPill, MRow, MList, MScreen, MSection, MSheet, cx } from '../../ui'
 import { maskNo, type AccountsData, type AccountsNav } from './shared'
 
 export default function BankAccount({ d, type, nav }: { d: AccountsData; type: 'settlement' | 'payout'; nav: AccountsNav }) {
@@ -41,6 +41,7 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
         ok: p?.payout?.status === 'Mapped',
       }
   const pending = d.pendingRequests[type]
+  const history = d.requestHistory(type)
 
   return (
     <MScreen>
@@ -73,6 +74,25 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
           <MRow icon={FileCheck} tone="sky" title={info.docLabel} subtitle={docFile ?? 'On file with Dexter'} onClick={() => setDoc(true)} right={<span className="text-[13px] font-semibold text-[#1e3f95]">View</span>} chevron={false} />
         </MList>
       </MSection>
+
+      {history.length ? (
+        <MSection title={`My account requests · ${history.length}`}>
+          <MList>
+            {history.map((r) => (
+              <div key={r.id} className="px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[14px] font-bold text-slate-900">{r.bankName}</span>
+                  <MPill tone={r.status === 'Approved' ? 'emerald' : r.status === 'Rejected' ? 'rose' : 'amber'}>{r.status === 'Pending' ? 'Pending' : r.status === 'Under Review' ? 'In verification' : r.status}</MPill>
+                </div>
+                <p className="mt-0.5 text-[12px] text-slate-500">
+                  {r.id} · <span className="font-mono">{r.accountNo}</span> · IFSC <span className="font-mono">{r.ifsc}</span> · {r.date}
+                </p>
+                <ReqSteps status={r.status} mapped={info.ok && r.status === 'Approved'} />
+              </div>
+            ))}
+          </MList>
+        </MSection>
+      ) : null}
 
       <p className="px-1 text-[13px] text-slate-500">
         Need a different {isS ? 'settlement' : 'payout'} bank? Changes are checked by Dexter Finance first. Your old verified account stays in the history.
@@ -123,5 +143,22 @@ export default function BankAccount({ d, type, nav }: { d: AccountsData; type: '
         </div>
       </MSheet>
     </MScreen>
+  )
+}
+
+/** Pending → In verification (Dexter Finance) → Approved (Admin) → Mapped as the live account. */
+function ReqSteps({ status, mapped }: { status: string; mapped: boolean }) {
+  if (status === 'Rejected') return <p className="mt-1.5 text-[12px] font-semibold text-rose-600">Rejected by Dexter — see the e-mail for the reason.</p>
+  const at = mapped ? 4 : status === 'Approved' ? 3 : status === 'Under Review' ? 2 : 1
+  const steps = ['Pending', 'In verification', 'Approved', 'Mapped']
+  return (
+    <ol className="mt-2 grid grid-cols-4 gap-1">
+      {steps.map((t, i) => (
+        <li key={t} className="min-w-0">
+          <span className={cx('block h-1.5 rounded-full', i < at ? 'bg-emerald-500' : 'bg-slate-200')} />
+          <span className={cx('mt-1 block truncate text-[10.5px]', i < at ? 'font-semibold text-emerald-700' : 'text-slate-400')}>{t}</span>
+        </li>
+      ))}
+    </ol>
   )
 }

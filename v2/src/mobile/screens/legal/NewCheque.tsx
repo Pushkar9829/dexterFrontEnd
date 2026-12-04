@@ -1,51 +1,90 @@
-// Add a security cheque (mock / staff preview only — franchisees in API mode see the read-only note instead).
+// Add a security cheque (UAT 04.12.2026). The franchisee picks the site (site number shown for every site), enters
+// the cheque number, bank (search + pick), the 15-digit account, purpose and the scanned cheque — the amount of a
+// security cheque is always 0 — and how it was sent to Dexter India: courier / Speed Post, POD / docket number,
+// dispatch date and a photo of the courier receipt.
+// API mode → files uploaded, POST /my/legal/cheques (Postal team receives it → cheque team verifies → Admin approves);
+// demo mode → the local cheque register.
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { addChequeRecord, updateChequeRecord, type ChequeAllottedTo } from '@/data/legalCheques'
+import { apiEnabled, post, uploadFile } from '@/lib/api'
 import { useToast } from '~/ds/useToast'
-import { MActionBar, MBanner, MButton, MCard, MConfirm, MField, MFilePick, MInput, MScreen, MSelect } from '../../ui'
-import { READ_ONLY_NOTE, type LegalData } from './useLegalData'
+import { MActionBar, MBanner, MButton, MCard, MConfirm, MField, MFilePick, MInput, MScreen, MSearchSelect, MSection, MSelect } from '../../ui'
+import { BANKS } from '../../banks'
+import type { LegalData } from './useLegalData'
+
+const COURIERS = ['India Post (Speed Post)', 'BlueDart', 'DTDC', 'Trackon', 'Professional Couriers', 'Delhivery', 'By hand']
+const today = () => new Date().toISOString().slice(0, 10)
 
 export default function NewCheque({ data, onDone }: { data: LegalData; onDone: () => void }) {
   const toast = useToast()
+  const [siteId, setSiteId] = useState(() => data.sites[0]?.siteId ?? '')
   const [num, setNum] = useState('')
   const [bank, setBank] = useState(() => (data.bank.bankName !== '—' ? data.bank.bankName : ''))
   const [acc, setAcc] = useState('')
-  const [allotted, setAllotted] = useState<ChequeAllottedTo>('Hitachi')
-  const [amount, setAmount] = useState('')
+  const [allotted, setAllotted] = useState<ChequeAllottedTo>('Dexter')
   const [purpose, setPurpose] = useState('Security Deposit Guarantee')
   const [file, setFile] = useState<File | null>(null)
-  const [err, setErr] = useState('')
+  const [courier, setCourier] = useState(COURIERS[0]!)
+  const [docket, setDocket] = useState('')
+  const [sentOn, setSentOn] = useState(today)
+  const [receipt, setReceipt] = useState<File | null>(null)
+  const [err, setErr] = useState<Record<string, string>>({})
   const [ask, setAsk] = useState(false)
-  const no = `Cheque ${data.cheques.length + 1 < 10 ? '0' : ''}${data.cheques.length + 1}`
+  const [busy, setBusy] = useState(false)
+  const site = data.sites.find((x) => x.siteId === siteId)
+  const siteNo = (id: string) => data.sites.findIndex((x) => x.siteId === id) + 1
 
   const check = () => {
-    if (!num.trim()) return setErr('Enter the cheque number.')
-    if (amount && !(Number(amount) > 0)) return setErr('Enter the amount in rupees, or leave it empty.')
-    if (!data.isFranchisee && !data.sites[0]) return setErr('No site is mapped to your franchise yet.')
-    setErr('')
-    setAsk(true)
+    const e: Record<string, string> = {}
+    if (!site) e.site = 'Pick the site this cheque is for.'
+    if (!/^\d{6}$/.test(num.trim())) e.num = 'Cheque number: 6 digits.'
+    if (bank.trim().length < 2) e.bank = 'Pick or type the bank.'
+    if (!/^\d{9,18}$/.test(acc.trim())) e.acc = 'Account number: 9 to 18 digits (usually 15).'
+    if (purpose.trim().length < 2) e.purpose = 'Enter the purpose.'
+    if (docket.trim().length < 3) e.docket = 'Enter the POD / docket number.'
+    if (!sentOn) e.sentOn = 'Enter the dispatch date.'
+    setErr(e)
+    if (!Object.keys(e).length) setAsk(true)
   }
-  const save = () => {
-    setAsk(false)
-    if (data.isFranchisee) {
-      toast.info(`Cheque #${num.trim()}`, READ_ONLY_NOTE)
-      return onDone()
+
+  const save = async () => {
+    if (!site) return
+    if (apiEnabled) {
+      setBusy(true)
+      try {
+        const ref = (f: File, x: { fileId: string; name: string; size: number; mime: string }) => ({ fileId: x.fileId, name: x.name, sizeKb: Math.max(1, Math.round((x.size || f.size) / 1024)), type: x.mime || f.type || 'application/pdf' })
+        const chequeFile = file ? ref(file, await uploadFile(file, { purpose: 'legal', entity: 'LegalCheque', ref: site.siteId })) : undefined
+        const receiptFile = receipt ? ref(receipt, await uploadFile(receipt, { purpose: 'legal', entity: 'LegalCheque', ref: site.siteId })) : undefined
+        await post('/my/legal/cheques', {
+          siteId: site.siteId, chequeNumber: num.trim(), bankName: bank.trim(), accountNumber: acc.trim(), allottedTo: allotted, purpose: purpose.trim(),
+          courierName: courier, docketNumber: docket.trim(), dispatchDate: sentOn, ...(chequeFile ? { chequeFile } : {}), ...(receiptFile ? { receiptFile } : {}),
+        })
+        await data.reload()
+        toast.success(`Cheque #${num.trim()} sent`, 'The Postal team receives it, then the cheque team verifies it. You get an alert when Admin approves it.')
+        setAsk(false)
+        onDone()
+      } catch (e) {
+        setAsk(false)
+        setErr({ form: e instanceof Error ? e.message : 'The server refused the cheque.' })
+      } finally {
+        setBusy(false)
+      }
+      return
     }
-    const site = data.sites[0]
-    if (!site) return setErr('No site is mapped to your franchise yet.')
     const doc = file ? [{ name: file.name, sizeKb: Math.max(1, Math.round(file.size / 1024)), type: file.type || 'application/pdf' }] : []
-    const note = `${purpose.trim()}${amount ? ` · ₹${Number(amount).toLocaleString('en-IN')}` : ''} (franchise app)`
+    const note = `${purpose.trim()} · sent by ${courier} ${docket.trim()} on ${sentOn} (franchise app)`
     const entry = { id: `E${Date.now().toString(36)}`, bankName: bank.trim(), accountNumber: acc.trim(), chequeNumber: num.trim(), allottedTo: allotted }
     const rec = data.chequeRecords.find((r) => r.siteId === site.siteId)
-    if (rec) updateChequeRecord(rec.id, { chequeEntries: [...rec.chequeEntries, { ...entry, sn: rec.chequeEntries.length + 1 }], documents: [...rec.documents, ...doc], acknowledgement: 'Pending', remark: note })
+    if (rec) updateChequeRecord(rec.id, { chequeEntries: [...rec.chequeEntries, { ...entry, sn: rec.chequeEntries.length + 1 }], documents: [...rec.documents, ...doc], frPod: docket.trim(), frPodDate: sentOn, acknowledgement: 'Pending', remark: note })
     else
       addChequeRecord({
         siteId: site.siteId, atmId: site.atmId, franchiseeName: data.franchise?.name ?? data.frId, mobileNumber: data.user?.phone ?? '', model: site.machineType, type: 'FR',
-        frBankName: bank.trim(), frPod: '', frPodDate: '', hitachiChequeNumber: allotted === 'Hitachi' || allotted === 'Both' ? num.trim() : '', dexterChequeNumber: allotted === 'Dexter' || allotted === 'Both' ? num.trim() : '',
+        frBankName: bank.trim(), frPod: docket.trim(), frPodDate: sentOn, hitachiChequeNumber: allotted === 'Hitachi' || allotted === 'Both' ? num.trim() : '', dexterChequeNumber: allotted === 'Dexter' || allotted === 'Both' ? num.trim() : '',
         podToBank: '', bankPodDate: '', acknowledgement: 'Pending', dispatchedBy: data.user?.name ?? '', receivedBy: '', documentType: 'Cheque Scan PDF', documents: doc, handoverStaff: '', remark: note,
         chequeEntries: [{ ...entry, sn: 1 }],
       })
+    setAsk(false)
     toast.success(`Cheque #${num.trim()} recorded`, 'The Legal team will acknowledge it when they receive it.')
     onDone()
   }
@@ -53,47 +92,83 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
   return (
     <MScreen>
       <div className="px-0.5">
-        <h2 className="text-[17px] font-bold text-slate-900">Add a cheque ({no})</h2>
-        <p className="text-[13px] text-slate-500">Cheque details and a scanned copy.</p>
+        <h2 className="text-[17px] font-bold text-slate-900">Add a security cheque</h2>
+        <p className="text-[13px] text-slate-500">Cheque details, a scanned copy and how you sent it to Dexter India.</p>
       </div>
-      {data.isFranchisee ? <MBanner tone="info">{READ_ONLY_NOTE}</MBanner> : null}
+      {err.form ? <MBanner tone="error">{err.form}</MBanner> : null}
       <MCard className="space-y-4 p-4">
-        <MField label="Cheque number" required htmlFor="chq-no" error={err && !num.trim() ? err : undefined}>
-          <MInput id="chq-no" inputMode="numeric" value={num} invalid={!!err && !num.trim()} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 449105" />
+        <MField label="Site" required htmlFor="chq-site" error={err.site}>
+          <MSelect id="chq-site" value={siteId} onChange={(e) => setSiteId(e.target.value)} invalid={!!err.site}>
+            {data.sites.map((x) => (
+              <option key={x.siteId} value={x.siteId}>
+                Site {siteNo(x.siteId)} · {x.siteId} · {x.atmId}
+              </option>
+            ))}
+          </MSelect>
         </MField>
-        <MField label="Bank name" htmlFor="chq-bank">
-          <MInput id="chq-bank" value={bank} onChange={(e) => setBank(e.target.value)} />
+        <MField label="Cheque number" required htmlFor="chq-no" error={err.num}>
+          <MInput id="chq-no" inputMode="numeric" className="font-mono" value={num} invalid={!!err.num} onChange={(e) => setNum(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="e.g. 449105" />
         </MField>
-        <MField label="Account number" htmlFor="chq-acc">
-          <MInput id="chq-acc" inputMode="numeric" value={acc} onChange={(e) => setAcc(e.target.value)} />
+        <MField label="Bank name" required htmlFor="chq-bank" error={err.bank}>
+          <MSearchSelect id="chq-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" invalid={!!err.bank} />
         </MField>
-        <div className="grid grid-cols-2 gap-3">
-          <MField label="Allotted to" htmlFor="chq-to">
-            <MSelect id="chq-to" value={allotted} onChange={(e) => setAllotted(e.target.value as ChequeAllottedTo)}>
-              <option>Hitachi</option>
-              <option>Dexter</option>
-              <option>Bank</option>
-              <option>Both</option>
+        <MField label="Account number" required htmlFor="chq-acc" error={err.acc} hint="The account the cheque is drawn on (usually 15 digits)">
+          <MInput id="chq-acc" inputMode="numeric" className="font-mono" value={acc} invalid={!!err.acc} onChange={(e) => setAcc(e.target.value.replace(/\D/g, '').slice(0, 18))} placeholder="e.g. 918020087654321" />
+        </MField>
+        <MField label="Allotted to" htmlFor="chq-to">
+          <MSelect id="chq-to" value={allotted} onChange={(e) => setAllotted(e.target.value as ChequeAllottedTo)}>
+            <option>Dexter</option>
+            <option>Hitachi</option>
+            <option>Bank</option>
+            <option>Both</option>
+          </MSelect>
+        </MField>
+        <MField label="Amount (₹)" htmlFor="chq-amt" hint="A security cheque is always for ₹0">
+          <MInput id="chq-amt" value="0" readOnly disabled />
+        </MField>
+        <MField label="Purpose" required htmlFor="chq-purpose" error={err.purpose}>
+          <MInput id="chq-purpose" value={purpose} invalid={!!err.purpose} onChange={(e) => setPurpose(e.target.value)} />
+        </MField>
+        <MField label="Scanned cheque copy">
+          <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo of the cheque" />
+        </MField>
+      </MCard>
+
+      <MSection title="Dispatch to Dexter India">
+        <MCard className="space-y-4 p-4">
+          <MField label="Sent by (courier / Speed Post)" required htmlFor="chq-courier">
+            <MSelect id="chq-courier" value={courier} onChange={(e) => setCourier(e.target.value)}>
+              {COURIERS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
             </MSelect>
           </MField>
-          <MField label="Amount (₹)" htmlFor="chq-amt">
-            <MInput id="chq-amt" type="number" inputMode="numeric" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <MField label="POD / docket number" required htmlFor="chq-docket" error={err.docket}>
+            <MInput id="chq-docket" className="font-mono uppercase" value={docket} invalid={!!err.docket} onChange={(e) => setDocket(e.target.value.toUpperCase())} placeholder="e.g. EK123456789IN" />
           </MField>
-        </div>
-        <MField label="Purpose" htmlFor="chq-purpose">
-          <MInput id="chq-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-        </MField>
-        <MField label="Scanned copy">
-          <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo (optional)" />
-        </MField>
-        {err && num.trim() ? <MBanner tone="error">{err}</MBanner> : null}
-      </MCard>
+          <MField label="Dispatch date" required htmlFor="chq-sent" error={err.sentOn}>
+            <MInput id="chq-sent" type="date" max={today()} value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
+          </MField>
+          <MField label="Courier receipt photo">
+            <MFilePick file={receipt} onPick={setReceipt} onClear={() => setReceipt(null)} accept="image/*,application/pdf" hint="Photo of the courier / Speed Post receipt" label="Take or choose a photo" />
+          </MField>
+        </MCard>
+      </MSection>
+
       <MActionBar>
         <MButton block icon={Plus} onClick={check}>
-          Add cheque
+          Submit cheque
         </MButton>
       </MActionBar>
-      <MConfirm open={ask} title={`Add cheque #${num.trim()}?`} text={`${bank || 'Bank not given'} · for ${allotted}${amount ? ` · ₹${Number(amount).toLocaleString('en-IN')}` : ''}. The Legal team acknowledges it on receipt.`} confirmLabel="Add cheque" onConfirm={save} onClose={() => setAsk(false)} />
+      <MConfirm
+        open={ask}
+        busy={busy}
+        title={`Submit cheque #${num.trim()}?`}
+        text={`Site ${siteNo(siteId)} (${siteId}) · ${bank} · sent by ${courier}, docket ${docket.trim()}. The Postal team receives it, the cheque team verifies it and Admin approves it.`}
+        confirmLabel="Submit"
+        onConfirm={() => void save()}
+        onClose={() => setAsk(false)}
+      />
     </MScreen>
   )
 }

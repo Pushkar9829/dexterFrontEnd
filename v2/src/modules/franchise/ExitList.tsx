@@ -48,7 +48,6 @@ function ExitList() {
     return all.filter((e) => {
       if (tab !== 'all' && e.status !== tab) return false
       if (values.tier && e.tier !== values.tier) return false
-      if (values.status && e.status !== values.status) return false
       if (values.handover && (e.networkTo?.kind ?? 'None') !== values.handover) return false
       const d = (e.requestedOn ?? '').slice(0, 10)
       if (values.from && d < values.from) return false
@@ -56,9 +55,9 @@ function ExitList() {
       if (q && ![e.exitId, e.frId, nameFrom(names, e.frId), e.reason, e.networkTo?.name, e.approvedBy].join(' ').toLowerCase().includes(q)) return false
       return true
     })
-  }, [all, names, tab, values.q, values.tier, values.status, values.handover, values.from, values.to])
+  }, [all, names, tab, values.q, values.tier, values.handover, values.from, values.to])
   const rows = filtered.slice((page - 1) * limit, page * limit)
-  const filteredOn = Boolean(values.q || values.tier || values.status || values.handover || values.from || values.to)
+  const filteredOn = Boolean(values.q || values.tier || values.handover || values.from || values.to)
   const clearAll = () => {
     search.reset()
     clear()
@@ -133,14 +132,6 @@ function ExitList() {
             {TIERS.map((t) => (
               <option key={t} value={t}>
                 {t}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All status</option>
-            {EXIT_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
               </option>
             ))}
           </Select>

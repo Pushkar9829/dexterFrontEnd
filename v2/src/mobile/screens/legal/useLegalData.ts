@@ -48,6 +48,12 @@ export type KycDoc = {
 
 export type ChequeItem = {
   id: string
+  siteId?: string
+  atmId?: string
+  courier?: string
+  docket?: string
+  receivedBy?: string
+  custody?: string
   sn: number
   recId: string
   chequeNumber: string
@@ -128,10 +134,11 @@ export function useLegalData() {
 
     // ── Cheques (Legal › Cheques register) ──
     const chequeRecords = chequeAll.filter((r) => siteIds.has(r.siteId))
+    const courierOf = (r?: { courierName?: string; frPod: string }) => (r ? (r as { courierName?: string }).courierName || (r.frPod ? 'Courier / Speed Post' : 'Hand delivery') : '—')
     const cheques: ChequeItem[] = chequeRecords.flatMap((r) =>
       r.chequeEntries.map((c, i) => ({
         id: `${r.id}-${c.id}`, sn: c.sn, recId: r.id, chequeNumber: c.chequeNumber, bankName: c.bankName, accountNumber: c.accountNumber, allottedTo: c.allottedTo, status: ackToStatus(r.acknowledgement),
-        purpose: `${r.type} · ${r.atmId}${r.remark ? ` · ${r.remark}` : ''}`, copyDocName: r.documents[i]?.name, copyDocSize: r.documents[i] ? `${r.documents[i].sizeKb} KB` : undefined,
+        purpose: `${r.type} · ${r.atmId}${r.remark ? ` · ${r.remark}` : ''}`, siteId: r.siteId, atmId: r.atmId, courier: courierOf(r), docket: r.frPod || '', receivedBy: r.receivedBy || '', custody: r.handoverStaff || '', copyDocName: r.documents[i]?.name, copyDocSize: r.documents[i] ? `${r.documents[i].sizeKb} KB` : undefined,
       })),
     )
     const chequeCopies: ChequeCopy[] = chequeRecords.flatMap((r) =>
@@ -139,26 +146,24 @@ export function useLegalData() {
     )
     const latestChq = chequeRecords[0]
     const dispatch = {
-      postalMethod: latestChq ? (latestChq.frPod ? 'Courier / Speed Post' : 'Hand delivery') : '—',
+      postalMethod: courierOf(latestChq),
+      receivedBy: latestChq?.receivedBy || '—',
+      custody: latestChq?.handoverStaff || '—',
       docketNo: latestChq?.frPod || '—',
       podStatus: latestChq ? latestChq.acknowledgement : 'No cheques submitted',
       podDate: latestChq?.frPodDate || '—',
     }
 
     // API mode + Franchisee: other documents come from /my/legal/other-docs (own franchise only)
-    const otherDocs = otherDocsAll.filter((r) => siteIds.has(r.siteId) || isFranchisee)
+    const otherDocsMine = otherDocsAll.filter((r) => siteIds.has(r.siteId) || isFranchisee)
+    const otherDocs = otherDocsMine
 
-    // ── Notices (legal reminders / rejections / shares + workflow notices) ──
-    const docIds = new Set(legalDocs.map((d) => d.id))
-    const notices = [
-      ...legal.audit
-        .filter((e) => docIds.has(e.ref) && (e.event === 'Reminder sent' || e.event === 'Rejected' || e.event === 'Shared'))
-        .map((e) => {
-          const d = legalDocs.find((x) => x.id === e.ref)
-          return { id: e.id, at: e.at, title: `${e.event} · ${d ? docTitle(d) : e.ref}`, text: e.note ?? e.context }
-        }),
-      ...wf.notices.filter((n) => n.module === 'Legal' && (n.to === user?.email || (franchise && n.to === `franchise:${franchise.name}`))).map((n) => ({ id: n.id, at: n.at, title: 'Legal notice', text: n.text })),
-    ].sort((x, y) => y.at.localeCompare(x.at))
+    // ── Notices (UAT 04.12.2026): ONLY the official legal notices the Legal team uploads (Other documents register,
+    // category "Legal Notice"). Reminders / alerts / workflow notices stay in Notifications, not here.
+    const notices = otherDocs
+      .filter((r) => r.category === 'Legal Notice')
+      .map((r) => ({ id: r.id, at: r.createdAt || '', title: r.docTitle || 'Legal notice', text: [r.issueDate ? `Issued ${r.issueDate}` : '', r.docRefNumber, r.issuingAuthority, r.remark].filter(Boolean).join(' · '), files: r.documents, status: r.status, atmId: r.atmId }))
+      .sort((x, y) => String(y.at).localeCompare(String(x.at)))
 
     // ── Progress through the legal sequence (LOI → Affidavit → Agreement → KYC → PVC) ──
     const docsOf = (kind: DocKind) => legalDocs.filter((d) => d.kind === kind)

@@ -335,6 +335,8 @@ export type Complaint = {
   forwardedOn: string
   department: Department
   docket: string
+  /** External ticket number from the bank / vendor (API mode). */
+  ticketNo?: string
   owner: string
   status: 'Open' | 'Closed'
   subStatus: string
@@ -935,7 +937,7 @@ export type ApiComplaint = {
   complaintId: string; receivedAt: string; reportingAuthority: string; channel: string; raisedVia?: string; raisedByName?: string
   atmId: string; siteId: string; frId: string; franchiseName: string; state: string; component: string; category: string; subcategory: string
   priority: Priority; slaHours: number; slaStartAt: string; slaDueAt: string; responseDueAt: string; respondedAt?: string
-  title: string; details: string; attachments: string[]; department: Department; docket: string; owner?: string; ownerName?: string; assignedAt?: string
+  title: string; details: string; attachments: string[]; department: Department; docket: string; ticketNo?: string; owner?: string; ownerName?: string; assignedAt?: string
   status: 'Open' | 'Resolved' | 'Closed'; subStatus: string; impact: Impact; updates: ApiUpdate[]; proposedFix: string
   resolution?: { outcome: Exclude<Outcome, 'Pending'>; note: string; at: string; by: string; replacement?: string; downtimeH?: number }
   frSignOff: boolean; hdValidation: boolean; closedAt?: string; closedBy?: string; slaMet?: boolean; slaBreached: boolean
@@ -969,6 +971,7 @@ export function complaintFromApi(r: ApiComplaint, prev?: Complaint): Complaint {
     forwardedOn: day(r.assignedAt ?? r.receivedAt) ?? '',
     department: r.department,
     docket: r.docket || 'NA',
+    ticketNo: r.ticketNo,
     owner: r.ownerName ?? 'Unassigned',
     status: r.status === 'Closed' ? 'Closed' : 'Open',
     subStatus: r.status === 'Resolved' ? 'Resolved · awaiting closure' : r.subStatus,

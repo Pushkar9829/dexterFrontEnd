@@ -49,7 +49,6 @@ function TransferList() {
     return all.filter((t) => {
       if (tab !== 'all' && t.status !== tab) return false
       if (values.type && t.type !== values.type) return false
-      if (values.status && t.status !== values.status) return false
       if (values.scope && t.scope !== values.scope) return false
       const d = (t.requestedOn ?? '').slice(0, 10)
       if (values.from && d < values.from) return false
@@ -60,9 +59,9 @@ function TransferList() {
       }
       return true
     })
-  }, [all, names, tab, values.q, values.type, values.status, values.scope, values.from, values.to])
+  }, [all, names, tab, values.q, values.type, values.scope, values.from, values.to])
   const rows = filtered.slice((page - 1) * limit, page * limit)
-  const filteredOn = Boolean(values.q || values.type || values.status || values.scope || values.from || values.to)
+  const filteredOn = Boolean(values.q || values.type || values.scope || values.from || values.to)
   const clearAll = () => {
     search.reset()
     clear()
@@ -139,14 +138,6 @@ function TransferList() {
             {TRANSFER_TYPE_LIST.map((t) => (
               <option key={t} value={t}>
                 {t}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All status</option>
-            {TRANSFER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
               </option>
             ))}
           </Select>

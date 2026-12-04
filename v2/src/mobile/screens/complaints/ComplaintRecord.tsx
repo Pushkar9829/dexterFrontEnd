@@ -38,7 +38,7 @@ export function ComplaintRecord({ c, onBack }: { c: Complaint | undefined; onBac
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[18px] font-bold text-slate-900">{c.id}</p>
-            <p className="mt-0.5 text-[13px] text-slate-500">Docket no. {c.docket || 'NA'}</p>
+            <p className="mt-0.5 text-[13px] text-slate-500">Docket no. {c.docket || 'NA'} · Ticket no. {c.ticketNo || 'awaited (3–5 h)'}</p>
           </div>
           <MPill tone={STATUS_TONE[s]}>{s}</MPill>
         </div>

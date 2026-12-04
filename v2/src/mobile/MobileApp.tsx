@@ -3,7 +3,7 @@
 // In the browser it is drawn inside a phone frame on wide screens; in the Android build (VITE_APP_SHELL=mobile)
 // and on real phones it is full screen.
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { ArrowLeft, Bell, Megaphone } from 'lucide-react'
+import { ArrowLeft, Bell, Megaphone, Search } from 'lucide-react'
 import { syncFranchiseContext, useMobileUser } from '@/pages/mobile/data/mobileSession'
 import { useFranchiseBroadcasts, useMobileAlerts } from '@/pages/mobile/data/mobileFeeds'
 import { nativeApp } from '@/pages/mobile/data/nativeApp'
@@ -50,6 +50,10 @@ function TopBar({ name }: { name: string }) {
           <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold text-slate-900">{meta.title}</h1>
         </>
       )}
+      {/* Global search (UAT 04.12.2026): any module, page or feature by name -> the searchable services list. */}
+      <button type="button" onClick={() => go('more', { search: 1 })} aria-label="Search modules and features" className="grid h-11 w-11 place-items-center rounded-full text-slate-600 active:bg-slate-100">
+        <Search size={21} />
+      </button>
       <button type="button" onClick={() => go('alerts')} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative grid h-11 w-11 place-items-center rounded-full text-slate-600 active:bg-slate-100">
         <Bell size={21} />
         {unread ? <span className="absolute top-1.5 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">{unread > 99 ? '99+' : unread}</span> : null}
@@ -65,7 +69,7 @@ function BottomTabs() {
   const { screen, go } = useMobileNav()
   const lit = SCREENS[screen].tab
   return (
-    <nav aria-label="Main" className="relative z-20 grid shrink-0 grid-cols-5 border-t border-slate-200/70 bg-white/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur">
+    <nav aria-label="Main" className="relative z-20 grid shrink-0 grid-cols-4 border-t border-slate-200/70 bg-white/95 px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] backdrop-blur">
       {TABS.map((t) => {
         const m = SCREENS[t]
         const on = lit === t

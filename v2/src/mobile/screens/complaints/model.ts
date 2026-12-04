@@ -1,6 +1,6 @@
 // Complaints: data shaping and the "raise" call, same rules and API as the v1 app (MobileComplaintsScreen).
 import { useEffect, useRef, useState } from 'react'
-import { apiEnabled } from '@/lib/api'
+import { apiEnabled, post } from '@/lib/api'
 import { createComplaintAsync } from '@/data/complaintsApi'
 import { CATEGORIES, DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
 import { emitWorkflow } from '@/data/workflow'
@@ -37,20 +37,44 @@ export function sortComplaints(xs: Complaint[]) {
   return [...xs].sort((a, b) => rank(a) - rank(b) || b.id.localeCompare(a.id, undefined, { numeric: true }))
 }
 
-export type Draft = { atmId: string; problemType: string; flm: 'Done' | 'Not Done'; remark: string; photo: File | null; video: File | null }
-export const emptyDraft = (atmId: string): Draft => ({ atmId, problemType: COMPLAINT_TYPES[0], flm: 'Done', remark: '', photo: null, video: null })
+/** GPS fix taken when the photo / video was captured (UAT 04.12.2026: evidence must carry its location). */
+export type GeoFix = { lat: number; lng: number; accuracyM?: number; at: string }
+export type Draft = { atmId: string; problemType: string; flm: 'Done' | 'Not Done'; flmFixed: boolean; remark: string; photo: File | null; video: File | null; photoGeo: GeoFix | null; videoGeo: GeoFix | null }
+export const emptyDraft = (atmId: string): Draft => ({ atmId, problemType: COMPLAINT_TYPES[0], flm: 'Done', flmFixed: false, remark: '', photo: null, video: null, photoGeo: null, videoGeo: null })
+
+/** Current position (high accuracy, 20 s). Rejects with a readable sentence when location is off or denied. */
+export function getGeoFix(): Promise<GeoFix> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) return reject(new Error('Location is not available on this device.'))
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), accuracyM: Math.round(p.coords.accuracy), at: new Date().toISOString() }),
+      (e) => reject(new Error(e.code === 1 ? 'Location permission is off. Allow location for Dexter Franchise in phone settings, then try again.' : 'Could not get your location. Turn on GPS and try again.')),
+      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 30_000 },
+    )
+  })
+}
+export const geoText = (g: GeoFix) => `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}${g.accuracyM ? ` (±${g.accuracyM} m)` : ''}`
+
+/** Which engineer handles a problem: network problems → Network engineer, power / UPS → UPS engineer, rest → ATM engineer. */
+export const engineerTypeFor = (problemType: string) => (/^Network/i.test(problemType) ? 'Network' : /^Power|UPS/i.test(problemType) ? 'UPS' : 'ATM')
 
 /** Contact block shown on the form: FR (signed-in user) + site engineer (Site Master, then asset register). */
-export function contactsFor(user: MobileUser | null, sites: Site[], atmId: string) {
+export function contactsFor(user: MobileUser | null, sites: Site[], atmId: string, problemType = '') {
   const atm = atmById(atmId)
   const site = sites.find((x) => x.atmId === atmId)
+  // UAT 04.12.2026: show the engineer for the kind of problem (ATM / Network / UPS) — from the site's engineer mapping.
+  const type = engineerTypeFor(problemType)
+  const all = [site?.engineer, ...[...(site?.engineerHistory ?? [])].reverse()].filter((e): e is NonNullable<Site['engineer']> => !!e)
+  const eng = all.find((e) => (e.type ?? 'ATM').toLowerCase() === type.toLowerCase())
   return {
+    engineerType: type,
+    engineerMatched: !!eng,
     frName: user?.name ?? '—',
     frMobile: user?.phone ?? '—',
     frEmail: user?.email ?? '—',
     location: site ? `${site.location}, ${site.state}` : atm ? `${atm.siteName}, ${atm.state}` : '—',
-    engineerName: site?.engineer?.name ?? atm?.engineer ?? 'To be assigned',
-    engineerMobile: site?.engineer?.mobile ?? atm?.engineerPhone ?? '—',
+    engineerName: eng?.name ?? site?.engineer?.name ?? atm?.engineer ?? 'To be assigned',
+    engineerMobile: eng?.mobile ?? site?.engineer?.mobile ?? atm?.engineerPhone ?? '—',
   }
 }
 
@@ -58,6 +82,8 @@ export function contactsFor(user: MobileUser | null, sites: Site[], atmId: strin
 export function checkDraft(d: Draft, sites: Site[]): string | null {
   if (!atmById(d.atmId) || !sites.find((x) => x.atmId === d.atmId)) return 'Select one of your ATMs.'
   if (d.remark.trim().length < REMARK_MIN) return `Please enter a remark describing the issue (at least ${REMARK_MIN} characters).`
+  if (d.photo && !d.photoGeo) return 'The photo has no GPS location. Tap “Get location” under the photo (GPS on), or retake it.'
+  if (d.video && !d.videoGeo) return 'The video has no GPS location. Tap “Get location” under the video (GPS on), or record it again.'
   return null
 }
 
@@ -82,8 +108,10 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
         details,
         reportingAuthority: 'Franchise representative (FR)',
         files: [d.photo, d.video].filter((f): f is File => !!f),
+        flm: d.flm,
+        geo: [d.photo ? (d.photoGeo ? { kind: 'photo' as const, ...d.photoGeo } : null) : undefined, d.video ? (d.videoGeo ? { kind: 'video' as const, ...d.videoGeo } : null) : undefined].filter((g) => g !== undefined),
       })
-      return { id: c.id, message: `Complaint ${c.id} registered${c.department ? ` and sent to the ${c.department}` : ''}.` }
+      return { id: c.id, message: `Your complaint has been registered: ${c.id}${c.department ? `, sent to the ${c.department}` : ''}. The ticket number follows by e-mail within 3–5 hours.` }
     } catch {
       return null
     }
@@ -119,6 +147,31 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
     franchiseEmail: user?.email,
   })
   return { id, message: `Complaint ${id} registered and sent to the ${dept}. The docket number is added by the backend team.` }
+}
+
+/**
+ * FLM fixed the problem on the call: no complaint, no ticket, no visit — only an FLM record for the ATM
+ * (POST /complaints/flm), so Dexter can see how often each ATM needs FLM. Demo mode: kept on this phone.
+ */
+export async function logFlmFix(d: Draft, contacts: ReturnType<typeof contactsFor>): Promise<{ id: string; message: string } | null> {
+  const [category, subcategory] = d.problemType.split(' / ')
+  if (apiEnabled) {
+    try {
+      const r = await post<{ flmId: string }>('/complaints/flm', { atmOrSite: d.atmId, category, subcategory: subcategory || category, engineer: contacts.engineerName, engineerType: contacts.engineerType, remark: d.remark.trim() })
+      return { id: r.flmId, message: `FLM record ${r.flmId} saved for ATM ${d.atmId}. No complaint was raised.` }
+    } catch (e) {
+      throw e instanceof Error ? e : new Error('Could not save the FLM record.')
+    }
+  }
+  const id = `FLM-${Date.now().toString(36).toUpperCase()}`
+  try {
+    const key = 'dx-flm-log'
+    const list = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[]
+    localStorage.setItem(key, JSON.stringify([{ id, atmId: d.atmId, problemType: d.problemType, remark: d.remark.trim(), engineer: contacts.engineerName, at: new Date().toISOString() }, ...list].slice(0, 200)))
+  } catch {
+    /* storage full: the toast still confirms */
+  }
+  return { id, message: `FLM record ${id} saved for ATM ${d.atmId}. No complaint was raised.` }
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

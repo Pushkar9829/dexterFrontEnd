@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, LinkButton, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, LinkButton, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
+import { usePageSize } from '~/lib/listState'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -166,7 +167,7 @@ function Approvals() {
       {q.error ? (
         <ErrorState message={q.error} onRetry={q.reload} />
       ) : (
-        <DataTable
+        <PagedTable
           loading={q.loading && !q.data}
           rows={rows}
           rowKey={(r: Approval) => `${r.register}:${r.recordId}`}
@@ -233,7 +234,7 @@ function Groups() {
       {list.error ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : (
-        <DataTable
+        <PagedTable
           loading={list.loading && !list.data}
           rows={list.data?.items ?? []}
           rowKey={(g: Group) => g.groupId}
@@ -370,7 +371,7 @@ function Limits() {
       {q.error ? (
         <ErrorState message={q.error} onRetry={q.reload} />
       ) : (
-        <DataTable
+        <PagedTable
           loading={q.loading && !q.data}
           rows={q.data?.items ?? []}
           rowKey={(l: Limit) => l.frId}
@@ -388,7 +389,7 @@ function Limits() {
         />
       )}
       <Modal open={!!log} onClose={() => setLog(null)} title={`Limit changes · ${log ?? ''}`} description="Old and new limit on every CLF approval or correction.">
-        <DataTable
+        <PagedTable
           loading={logQ.loading}
           rows={logQ.data?.items ?? []}
           rowKey={(r: { at: string }) => r.at}
@@ -422,7 +423,7 @@ function Ledger() {
         {q.error ? (
           <ErrorState message={q.error} onRetry={q.reload} />
         ) : (
-          <DataTable
+          <PagedTable
             loading={q.loading && !q.data}
             rows={q.data?.sites ?? []}
             rowKey={(r: LedgerRow) => r.siteId}
@@ -443,5 +444,20 @@ function Ledger() {
         )}
       </Card>
     </div>
+  )
+}
+
+/** DataTable + client-side pages (the tab lists can grow past a screen; same pager as the register lists). */
+function PagedTable<T>(props: React.ComponentProps<typeof DataTable> & { rows: T[] }) {
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = usePageSize(25)
+  const total = props.rows.length
+  const last = Math.max(1, Math.ceil(total / limit))
+  const p = Math.min(page, last)
+  return (
+    <>
+      <DataTable {...props} rows={props.rows.slice((p - 1) * limit, p * limit)} />
+      {total > 0 ? <Pagination page={p} limit={limit} total={total} onPage={(n: number) => setPage(n)} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
+    </>
   )
 }

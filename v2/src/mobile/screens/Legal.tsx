@@ -67,7 +67,7 @@ export default function Legal() {
             <MList>
               <MRow icon={Landmark} tone="indigo" title="Security cheques" subtitle={data.cheques.length ? `${data.cheques.length} cheque${data.cheques.length === 1 ? '' : 's'} · ${data.dispatch.podStatus}` : 'No cheques submitted'} onClick={() => open('cheques')} />
               <MRow icon={FolderOpen} tone="violet" title="Other documents" subtitle={data.otherDocs.length ? `${data.otherDocs.length} on record` : 'Bank mandate, NOC, rent agreement…'} right={otherAttention ? <MPill tone="rose">{otherAttention} need action</MPill> : undefined} onClick={() => open('other')} />
-              <MRow icon={Bell} tone="amber" title="Legal notices" subtitle={data.notices[0]?.title ?? 'Reminders and notices'} right={data.notices.length ? <MPill tone="slate" dot={false}>{data.notices.length}</MPill> : undefined} onClick={() => open('notices')} />
+              <MRow icon={Bell} tone="amber" title="Legal notices" subtitle={data.notices[0]?.title ?? 'Official notices from the Legal team'} right={data.notices.length ? <MPill tone="slate" dot={false}>{data.notices.length}</MPill> : undefined} onClick={() => open('notices')} />
             </MList>
           </MSection>
         </>

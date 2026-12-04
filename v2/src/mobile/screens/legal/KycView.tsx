@@ -48,7 +48,8 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
     if (!file) e.file = 'Attach the document file (PDF / image).'
     else if (file.size > MAX_MB * 1024 * 1024) e.file = `The file is larger than ${MAX_MB} MB. Choose a smaller file.`
     setErr(e)
-    if (!Object.keys(e).length) setAsk(true)
+    // UAT 04.12.2026: one tap on Submit sends it (no second confirmation step).
+    if (!Object.keys(e).length) send()
   }
   const done = () => {
     setAsk(false)
@@ -82,8 +83,8 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
         subtitle="Upload what your franchise has available."
         onClose={onClose}
         footer={
-          <MButton block icon={Plus} onClick={check}>
-            Add document
+          <MButton block icon={Plus} loading={busy} onClick={check}>
+            Submit
           </MButton>
         }
       >

@@ -25,7 +25,7 @@ export default function Clf({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
         <MStat label="Outstanding" value={<span className="text-[15px] text-amber-600">{rs(totalOutstanding)}</span>} tone="amber" />
       </div>
 
-      <MSection title={`Deposit & refund records · ${recs.length}`}>
+      <MSection title={`CLF refund records · ${recs.length}`}>
         {recs.length > 10 ? (
           <div className="mb-2">
             <MSearch value={q} onChange={setQ} placeholder="Search CLF no., ATM or UTR" />

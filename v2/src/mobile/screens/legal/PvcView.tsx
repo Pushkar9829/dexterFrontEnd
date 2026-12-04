@@ -10,7 +10,7 @@ import { useApi } from '~/lib/useApi'
 import type { Cert, Compliance, Reminder } from '~/modules/legal/pvc'
 import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSheet, MSkeleton, type Tone } from '../../ui'
 import { DocCard, SiteTracks } from './DocView'
-import { READ_ONLY_NOTE, type LegalData } from './useLegalData'
+import type { LegalData } from './useLegalData'
 
 export default function PvcView({ data }: { data: LegalData }) {
   return apiEnabled ? <ApiPvcView data={data} /> : <LocalPvcView data={data} />
@@ -20,6 +20,8 @@ function LocalPvcView({ data }: { data: LegalData }) {
   const toast = useToast()
   const rec = data.pvcRec
   const [file, setFile] = useState<File | null>(null)
+  const [issue, setIssue] = useState('')
+  const [expiry, setExpiry] = useState('')
   const [ask, setAsk] = useState(false)
   const originals = data.legalDocs.filter((d) => d.kind === 'PVC')
   const tone = !rec ? 'slate' : rec.status === 'Active' ? 'emerald' : 'amber'
@@ -30,11 +32,13 @@ function LocalPvcView({ data }: { data: LegalData }) {
     setAsk(false)
     if (!site) return toast.error('No site is mapped to your franchise yet.')
     const sizeKb = Math.max(1, Math.round(file.size / 1024))
-    if (rec) updatePvcRecord(rec.id, { fileName: file.name, fileSizeKb: sizeKb, status: 'Pending', remark: 'Renewal uploaded from the franchise app' })
+    if (rec) updatePvcRecord(rec.id, { fileName: file.name, fileSizeKb: sizeKb, pvcDate: issue, expiryDate: expiry, status: 'Pending', remark: 'Renewal uploaded from the franchise app' })
     else
-      addPvcRecord({ siteId: site.siteId, siteLoi: `LOI-${site.siteId.replace(/^SITE-/, '')}`, atmId: site.atmId, franchiseName: data.franchise?.name ?? data.frId, mobileNumber: data.user?.phone ?? '', model: site.machineType, email: data.user?.email ?? '', pvcDate: '', expiryDate: '', status: 'Pending', fileName: file.name, fileSizeKb: sizeKb, remark: 'Uploaded from the franchise app' })
+      addPvcRecord({ siteId: site.siteId, siteLoi: `LOI-${site.siteId.replace(/^SITE-/, '')}`, atmId: site.atmId, franchiseName: data.franchise?.name ?? data.frId, mobileNumber: data.user?.phone ?? '', model: site.machineType, email: data.user?.email ?? '', pvcDate: issue, expiryDate: expiry, status: 'Pending', fileName: file.name, fileSizeKb: sizeKb, remark: 'Uploaded from the franchise app' })
     toast.success('PVC sent', `“${file.name}” went to the Legal team for verification.`)
     setFile(null)
+    setIssue('')
+    setExpiry('')
   }
 
   return (
@@ -51,19 +55,22 @@ function LocalPvcView({ data }: { data: LegalData }) {
       ) : null}
 
       <MSection title={rec ? 'Renew your PVC' : 'Upload your PVC'}>
-        {data.isFranchisee ? (
-          <MBanner tone="info" title="The Legal team records your PVC">
-            {READ_ONLY_NOTE}
-          </MBanner>
-        ) : (
-          <MCard className="space-y-3 p-4">
-            <p className="text-[13px] text-slate-600">Upload the new annual police verification certificate. The Legal team checks it and updates the validity.</p>
-            <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo of the certificate" label="Choose the PVC certificate" />
-            <MButton block icon={UploadCloud} disabled={!file} onClick={() => setAsk(true)}>
-              Send to Legal team
-            </MButton>
-          </MCard>
-        )}
+        {/* UAT 04.12.2026: the franchisee uploads the yearly PVC with its issue and expiry dates; Legal verifies it. */}
+        <MCard className="space-y-3 p-4">
+          <p className="text-[13px] text-slate-600">Upload the new annual police verification certificate with its issue and expiry dates. The Legal team checks it and you get an alert when it is approved.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <MField label="Issue date" required htmlFor="l-pvc-issue">
+              <MInput id="l-pvc-issue" type="date" value={issue} onChange={(e) => setIssue(e.target.value)} />
+            </MField>
+            <MField label="Expiry date" required htmlFor="l-pvc-exp">
+              <MInput id="l-pvc-exp" type="date" min={issue || undefined} value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+            </MField>
+          </div>
+          <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo of the certificate" label="Choose the PVC certificate" />
+          <MButton block icon={UploadCloud} disabled={!file || !issue || !expiry || expiry <= issue} onClick={() => setAsk(true)}>
+            Upload new PVC
+          </MButton>
+        </MCard>
       </MSection>
 
       {data.pvcRecords.length > 1 ? (

@@ -6,10 +6,9 @@ import { useToast } from '~/ds/useToast'
 import { getMasterAccountForAtm } from '@/data/financeClf'
 import { createEmptySecurityDeposit, saveSecurityDeposit } from '@/data/financeSdStore'
 import { rupeesToPaise, submitMyFinance, uploadMyFinanceFile } from '@/data/myFinanceApi'
-import { MActionBar, MBanner, MButton, MConfirm, MField, MFilePick, MInput, MPill, MScreen, MSelect } from '../../ui'
+import { MActionBar, MBanner, MButton, MConfirm, MField, MFilePick, MInput, MPill, MScreen, MSearchSelect, MSelect } from '../../ui'
+import { BANKS } from '../../banks'
 import { finErr, num, rs, todayIso, type AccountsData, type AccountsNav } from './shared'
-
-const BANKS = ['Axis Bank', 'HDFC Bank', 'ICICI Bank', 'State Bank of India']
 
 export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
   const toast = useToast()
@@ -18,7 +17,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayIso)
   const [utr, setUtr] = useState('')
-  const [bank, setBank] = useState('Axis Bank')
+  const [bank, setBank] = useState('')
   const [account, setAccount] = useState('')
   const [ifsc, setIfsc] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -29,7 +28,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
   const status = d.sdMine.find((x) => x.atmId === atmId)?.status
 
   const check = () => {
-    if (!site || !num(amount) || !utr.trim()) return setError('Select the ATM and enter the amount and UTR number.'), false
+    if (!site || !num(amount) || !utr.trim() || !bank.trim()) return setError('Select the ATM and enter the amount, UTR number and bank.'), false
     if (d.apiFin && (!/^\d{9,18}$/.test(account.trim()) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.trim().toUpperCase()))) return setError('Enter the account number (9–18 digits) and IFSC the deposit was paid from.'), false
     if (d.apiFin && !file) return setError('Upload the payment slip: Finance cannot verify a bank deposit without proof.'), false
     setError('')
@@ -88,37 +87,28 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
         <span className="text-slate-500">Current status for this ATM</span>
         {status ? <MPill>{status}</MPill> : <MPill tone="slate">No deposit on record</MPill>}
       </div>
-      <MField label="Amount (₹)" required htmlFor="sd-amt" hint={num(amount) ? rs(num(amount)) : undefined}>
-        <MInput id="sd-amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
-      </MField>
+      {/* UAT 04.12.2026: amount + date together, UTR on its own line (it is long), then the paying bank, a/c and IFSC, one under another. */}
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Date" required htmlFor="sd-date">
+        <MField label="Amount (₹)" required htmlFor="sd-amt" hint={num(amount) ? rs(num(amount)) : undefined}>
+          <MInput id="sd-amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+        </MField>
+        <MField label="Payment date" required htmlFor="sd-date">
           <MInput id="sd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </MField>
-        <MField label="UTR no." required htmlFor="sd-utr">
-          <MInput id="sd-utr" className="font-mono" value={utr} onChange={(e) => setUtr(e.target.value)} />
-        </MField>
       </div>
-      <MField label="Bank" htmlFor="sd-bank">
-        <MSelect id="sd-bank" value={bank} onChange={(e) => setBank(e.target.value)}>
-          {BANKS.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </MSelect>
+      <MField label="UTR number" required htmlFor="sd-utr">
+        <MInput id="sd-utr" className="font-mono" value={utr} onChange={(e) => setUtr(e.target.value.toUpperCase())} placeholder="e.g. UTIBR52026120400123456" />
       </MField>
-      {d.apiFin ? (
-        <div className="grid grid-cols-2 gap-3">
-          <MField label="Paid from a/c no." required htmlFor="sd-acc">
-            <MInput id="sd-acc" inputMode="numeric" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, '').slice(0, 18))} />
-          </MField>
-          <MField label="IFSC" required htmlFor="sd-ifsc">
-            <MInput id="sd-ifsc" className="font-mono uppercase" value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} />
-          </MField>
-        </div>
-      ) : null}
-      <MField label="Confirmation slip" required={d.apiFin}>
+      <MField label="Paid from bank" required htmlFor="sd-bank">
+        <MSearchSelect id="sd-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" />
+      </MField>
+      <MField label="Paid from account number" required={d.apiFin} htmlFor="sd-acc">
+        <MInput id="sd-acc" className="font-mono" inputMode="numeric" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, '').slice(0, 18))} placeholder="9 to 18 digits" />
+      </MField>
+      <MField label="IFSC code" required={d.apiFin} htmlFor="sd-ifsc">
+        <MInput id="sd-ifsc" className="font-mono uppercase" value={ifsc} onChange={(e) => setIfsc(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))} placeholder="e.g. UTIB0000240" />
+      </MField>
+      <MField label="Upload payment slip / screenshot" required={d.apiFin}>
         <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="image/*,application/pdf" hint="Photo or PDF" label="Upload the slip" />
       </MField>
       <MActionBar>

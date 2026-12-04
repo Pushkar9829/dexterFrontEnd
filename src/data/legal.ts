@@ -102,6 +102,8 @@ export type LegalDoc = {
   hint?: string
   versions: DocVersion[]
   uploads: SignedUpload[]
+  /** Hard-copy movement recorded by the CRM / Legal team (Speed Post / courier docket), API mode only. */
+  couriers?: { direction: string; courier: string; awb: string; dispatchedAt?: string; status: string; deliveredAt?: string }[]
 }
 
 export type LegalState = { sites: LegalSite[]; docs: LegalDoc[]; audit: AuditEvent[] }
@@ -742,6 +744,7 @@ export type ApiLegalDoc = {
   feedback?: string
   versions?: ApiDocVersion[]
   uploads?: ApiUpload[]
+  couriers?: { direction: string; courier: string; awb: string; dispatchedAt?: string; status: string; deliveredAt?: string }[]
   createdAt?: string
   events?: ApiLegalEvent[]
 }
@@ -762,6 +765,7 @@ export function docFromApi(d: ApiLegalDoc): LegalDoc {
     feedback: d.feedback ?? lastRejected?.reason,
     versions: (d.versions ?? []).map((v) => ({ version: v.version, fileId: v.fileId, file: v.file, sizeMb: m.sizeMb, pages: v.pages ?? m.pages, createdAt: v.createdAt ?? '', createdBy: v.createdBy ?? '', sharedAt: v.sharedAt, superseded: v.superseded })),
     uploads: (d.uploads ?? []).map((u) => ({ id: u.uploadId, fileId: u.fileId, version: u.version, file: u.file, sizeKb: u.sizeKb ?? 0, uploadedAt: u.uploadedAt, by: u.by ?? '', source: u.source ?? 'Mobile app', decision: u.decision, reason: u.reason, reviewer: u.reviewer, reviewedAt: u.reviewedAt })),
+    couriers: d.couriers,
   }
 }
 

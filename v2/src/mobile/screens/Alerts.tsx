@@ -5,7 +5,7 @@ import { Bell, BellOff, CheckCheck, CheckCircle2, ChevronRight, Clock, Coins, Wr
 import { useMobileAlerts, type AlertType, type MobileAlert } from '@/pages/mobile/data/mobileFeeds'
 import { fmtDateTime, relTime } from '@/pages/mobile/data/mobileSession'
 import { isScreen, useMobileNav } from '../nav'
-import { MButton, MEmpty, MList, MScreen, MSegment, TONE, cx, type Tone } from '../ui'
+import { MEmpty, MList, MScreen, MSegment, TONE, cx, type Tone } from '../ui'
 
 const KIND: Record<AlertType, { icon: typeof Bell; tone: Tone }> = {
   approved: { icon: CheckCircle2, tone: 'emerald' },
@@ -39,7 +39,8 @@ function AlertRow({ a, onOpen }: { a: MobileAlert; onOpen: () => void }) {
 }
 
 export default function Alerts() {
-  const { alerts, unread, markRead, markAllRead } = useMobileAlerts()
+  // UAT 04.12.2026: no "Mark all read". An alert stays unread until the franchisee opens it.
+  const { alerts, unread, markRead } = useMobileAlerts()
   const { go } = useMobileNav()
   const [filter, setFilter] = useState<Filter>(unread ? 'unread' : 'all')
 
@@ -62,11 +63,6 @@ export default function Alerts() {
           <p className="text-[15px] font-bold text-slate-900">{unread ? `${unread} new ${unread === 1 ? 'update' : 'updates'}` : 'You are all caught up'}</p>
           <p className="text-[12px] text-slate-500">{alerts.length} notifications in total</p>
         </div>
-        {unread ? (
-          <MButton size="md" variant="soft" icon={CheckCheck} onClick={markAllRead}>
-            Mark all read
-          </MButton>
-        ) : null}
       </section>
 
       <MSegment

@@ -3,8 +3,8 @@
 //
 // Tones: brand (Dexter navy/blue), sky, violet, emerald (done/money in), amber (waiting/attention),
 // rose (problem/overdue), teal (cash), indigo (people), orange (field work), slate (neutral).
-import { useEffect, useRef, type ReactNode } from 'react'
-import { ChevronRight, Loader2, Search, X, Inbox, AlertTriangle, CheckCircle2, Info, XCircle, UploadCloud, FileText } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Loader2, Search, X, Inbox, AlertTriangle, CheckCircle2, Info, XCircle, UploadCloud, FileText } from 'lucide-react'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -294,15 +294,84 @@ export function MSelect({ invalid, className, children, ...p }: React.SelectHTML
     </select>
   )
 }
+/**
+ * Search + select in one field (UAT 04.12.2026: bank name is chosen from a dropdown that can be searched).
+ * Typing filters the list; tapping an option fills it. A name that is not in the list can still be typed.
+ */
+export function MSearchSelect({ id, value, onChange, options, placeholder = 'Search or pick', invalid }: { id?: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; invalid?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const hits = useMemo(() => {
+    const q = value.trim().toLowerCase()
+    const exact = options.some((o) => o.toLowerCase() === q)
+    return !q || exact ? options : options.filter((o) => o.toLowerCase().includes(q))
+  }, [value, options])
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent | TouchEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('mousedown', off)
+    document.addEventListener('touchstart', off)
+    return () => {
+      document.removeEventListener('mousedown', off)
+      document.removeEventListener('touchstart', off)
+    }
+  }, [open])
+  return (
+    <div ref={box} className="relative">
+      <Search size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400" />
+      <input
+        id={id}
+        role="combobox"
+        aria-expanded={open}
+        autoComplete="off"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          onChange(e.target.value)
+          setOpen(true)
+        }}
+        placeholder={placeholder}
+        className={cx(INPUT, 'pr-10 pl-10', invalid ? 'border-rose-400' : 'border-slate-200')}
+      />
+      <button type="button" tabIndex={-1} aria-label="Show list" onClick={() => setOpen((o) => !o)} className="absolute top-1/2 right-1.5 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-slate-500 active:bg-slate-100">
+        <ChevronDown size={18} />
+      </button>
+      {open ? (
+        <ul role="listbox" className="absolute inset-x-0 top-[calc(100%+4px)] z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+          {hits.length ? (
+            hits.map((o) => (
+              <li key={o}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={o === value}
+                  onClick={() => {
+                    onChange(o)
+                    setOpen(false)
+                  }}
+                  className={cx('block min-h-11 w-full px-3.5 py-2.5 text-left text-[14px] active:bg-slate-50', o === value ? 'font-bold text-[#1e3f95]' : 'text-slate-800')}
+                >
+                  {o}
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="px-3.5 py-2.5 text-[13px] text-slate-500">Not in the list — “{value.trim()}” will be used.</li>
+          )}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
 export function MTextarea({ invalid, className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
   return <textarea rows={3} {...p} className={cx(INPUT, 'h-auto py-3', invalid ? 'border-rose-400' : 'border-slate-200', className)} />
 }
 
-export function MSearch({ value, onChange, placeholder = 'Search' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function MSearch({ value, onChange, placeholder = 'Search', autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) {
   return (
     <div className="relative">
       <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cx(INPUT, 'border-slate-200 pr-10 pl-10')} />
+      <input value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cx(INPUT, 'border-slate-200 pr-10 pl-10')} />
       {value ? (
         <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 active:bg-slate-100">
           <X size={16} />
@@ -338,11 +407,11 @@ export function MSegment<T extends string>({ value, onChange, options }: { value
 }
 
 /** Big file picker. `file` is what the screen already holds (name + size). */
-export function MFilePick({ file, onPick, onClear, accept = '.pdf,image/*', hint = 'PDF or photo, up to 5 MB', label = 'Choose a file or take a photo' }: { file?: { name: string; size?: number } | null; onPick: (f: File) => void; onClear?: () => void; accept?: string; hint?: string; label?: string }) {
+export function MFilePick({ file, onPick, onClear, accept = '.pdf,image/*', hint = 'PDF or photo, up to 5 MB', label = 'Choose a file or take a photo', capture, below }: { file?: { name: string; size?: number } | null; onPick: (f: File) => void; onClear?: () => void; accept?: string; hint?: string; label?: string; capture?: 'environment' | 'user'; below?: ReactNode }) {
   const ref = useRef<HTMLInputElement>(null)
   return (
     <div>
-      <input ref={ref} type="file" accept={accept} className="hidden" onChange={(e) => (e.target.files?.[0] && onPick(e.target.files[0]), (e.target.value = ''))} />
+      <input ref={ref} type="file" accept={accept} capture={capture} className="hidden" onChange={(e) => (e.target.files?.[0] && onPick(e.target.files[0]), (e.target.value = ''))} />
       {file ? (
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-sky-600">
@@ -367,6 +436,7 @@ export function MFilePick({ file, onPick, onClear, accept = '.pdf,image/*', hint
           <span className="text-[12px] text-slate-500">{hint}</span>
         </button>
       )}
+      {below}
     </div>
   )
 }

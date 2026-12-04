@@ -38,6 +38,11 @@ export type ApiComplaint = {
   attachments: string[]
   department: string
   docket: string
+  /** External ticket no. (bank / vendor e-mail); alert to CRM when missing 4 h after raising. */
+  ticketNo?: string
+  ticketAlertAt?: string
+  flm?: 'Done' | 'Not Done'
+  evidenceGeo?: { fileId?: string; kind: 'photo' | 'video'; lat: number; lng: number; accuracyM?: number; at: string }[]
   owner?: string
   ownerName?: string
   assignedAt?: string

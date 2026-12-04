@@ -66,7 +66,7 @@ export function DynamicLimit({ d }: { d: AccountsData }) {
       </div>
       <MSection title="How it is worked out">
         <MBanner tone="info">
-          Provisional: limit = CLF deposited for your ATMs; headroom = limit − CBR / cash loading amounts not yet approved ({rs(d.pendingCash)}). Final formula pending Finance sign-off.
+          Your limit is the total Cash Loading Fund (CLF) you have deposited for your ATMs ({d.clfRecords.length} deposits). Every new CLF deposit raises it by the same amount. Headroom = limit − CBR / cash loading amounts not yet approved ({rs(d.pendingCash)}).
         </MBanner>
       </MSection>
     </MScreen>

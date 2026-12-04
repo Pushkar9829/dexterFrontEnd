@@ -1,20 +1,44 @@
 // Payout & earnings: pick a month, see what was (or will be) credited, how it adds up and which ATM earned what.
 // Same data as v1's MobilePayoutScreen: useMyPayout() (GET /payout/self/payouts for franchisees in API mode,
 // Finance › Monthly Payout batches otherwise).
-import { ArrowDownRight, ArrowUpRight, Banknote, CalendarCheck2, Coins, Landmark, ReceiptText } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDownRight, ArrowUpRight, Banknote, CalendarCheck2, Coins, Download, Landmark, Loader2, ReceiptText } from 'lucide-react'
+import { useToast } from '~/ds/useToast'
 import { inrP } from '@/data/payout'
 import { useMyPayout, type MonthPayout } from '@/pages/mobile/data/mobileFeeds'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useMobileNav } from '../nav'
 import { MCard, MEmpty, MFacts, MHero, MList, MPill, MRow, MScreen, MSection, MSegment, cx } from '../ui'
+import { saveFile, textPdf } from '../saveFile'
 
 const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
 const maskAcc = (no?: string) => (no && no.length > 4 ? `${no.slice(0, 4)}…${no.slice(-2)}` : no || '—')
 const statusOf = (p: MonthPayout) => (p.credited ? 'Credited' : p.batch.status === 'On Hold' ? 'On hold' : 'Processing')
 
+/** Payout statement PDF for one month (UAT 04.12.2026: the blue Statement option downloads it). */
+function statementPdf(p: MonthPayout, frName: string, acc?: { bank?: string; accountNo?: string }) {
+  const rows = p.lines.map((l) => ({ text: `${l.atmId.padEnd(14)} txns ${String(l.txn.cash + l.txn.nonCash).padStart(7)}   gross ${inrP(l.gross, 0).padStart(12)}   TDS ${inrP(l.taxAmt, 0).padStart(10)}   net ${inrP(l.net, 0).padStart(12)}   ${l.creditStatus}` }))
+  return textPdf([
+    { text: 'Dexter India - Payout statement', bold: true, size: 16 },
+    { text: `${frName} · ${monthName(p.month)} · FY ${p.batch.fy}`, size: 11, gap: 4 },
+    { text: `Status: ${statusOf(p)}${p.paidDate ? ` · credited ${fmtDate(p.paidDate)}` : ''}${p.utr ? ` · UTR ${p.utr}` : ''}`, gap: 2 },
+    { text: `Credited to: ${acc?.bank ? `${acc.bank} ${maskAcc(acc.accountNo)}` : 'payout account on file'}` },
+    { text: 'Summary', bold: true, size: 12, gap: 10 },
+    { text: `Gross earnings      ${inrP(p.gross, 0)}` },
+    { text: `TDS deducted        ${inrP(p.tds, 0)}` },
+    { text: `Net payout          ${inrP(p.net, 0)}`, bold: true },
+    { text: `Transactions        ${p.txns.toLocaleString('en-IN')}` },
+    { text: `ATM-wise (${p.lines.length})`, bold: true, size: 12, gap: 10 },
+    ...rows,
+    { text: `Generated from the Dexter Franchise app on ${new Date().toLocaleString('en-IN')}.`, size: 8, gap: 16 },
+  ])
+}
+
 export default function Payout() {
   const payouts = useMyPayout()
-  const { sites } = useMyScope()
+  const toast = useToast()
+  const [busy, setBusy] = useState<string | null>(null)
+  const { sites, franchise } = useMyScope()
   const { params, setParams } = useMobileNav()
   const paid = payouts.filter((p) => p.credited)
   const last = paid[0]
@@ -33,6 +57,22 @@ export default function Payout() {
 
   const sel = payouts.find((p) => p.month === params.get('month')) ?? payouts[0]
   const st = statusOf(sel)
+  const download = async (p: MonthPayout) => {
+    setBusy(p.month)
+    try {
+      const how = await saveFile(`Dexter-payout-statement-${p.month}.pdf`, statementPdf(p, franchise?.name ?? 'Franchise', payoutAcc))
+      toast.success('Statement ready', how === 'shared' ? 'Choose where to save or share the PDF.' : `Dexter-payout-statement-${p.month}.pdf downloaded.`)
+    } catch (e) {
+      toast.error('Could not create the statement', e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  const dlButton = (p: MonthPayout) => (
+    <button type="button" onClick={() => void download(p)} disabled={busy === p.month} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#1e3f95] px-3.5 text-[12.5px] font-bold text-white active:bg-[#19347c] disabled:opacity-60">
+      {busy === p.month ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Statement
+    </button>
+  )
 
   return (
     <MScreen>
@@ -90,7 +130,7 @@ export default function Payout() {
       </MSection>
 
       {/* Statement lines: one per ATM */}
-      <MSection title={`Statement · ${monthName(sel.month)}`}>
+      <MSection title={`Statement · ${monthName(sel.month)}`} action={dlButton(sel)}>
         <MList>
           {sel.lines.map((l) => (
             <MRow

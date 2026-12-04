@@ -4,7 +4,7 @@ import { Download, FileText, Landmark, Plus, Truck, UploadCloud } from 'lucide-r
 import { updateChequeRecord } from '@/data/legalCheques'
 import { useToast } from '~/ds/useToast'
 import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MFilePick, MList, MPill, MRow, MScreen, MSection, MSheet } from '../../ui'
-import { READ_ONLY_NOTE, maskNo, type ChequeCopy, type ChequeItem, type LegalData } from './useLegalData'
+import { maskNo, type ChequeCopy, type ChequeItem, type LegalData } from './useLegalData'
 
 const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
 const payee = (a?: string) => (a === 'Hitachi' ? 'Hitachi Payment Services' : a === 'Both' ? 'Hitachi Payment Services / Dexter India' : a === 'Bank' ? 'Sponsor bank' : 'Dexter India')
@@ -34,6 +34,9 @@ function ChequeSheet({ c, idx, copy, onClose }: { c: ChequeItem; idx: number; co
           { label: 'Allotted to', value: c.allottedTo },
           { label: 'Pay', value: payee(c.allottedTo) },
           { label: 'Purpose', value: c.purpose },
+          c.courier ? { label: 'Sent by', value: `${c.courier}${c.docket ? ` · ${c.docket}` : ''}` } : null,
+          c.receivedBy ? { label: 'Received by', value: c.receivedBy } : null,
+          c.custody ? { label: 'Kept with', value: c.custody } : null,
           { label: 'Scanned copy', value: name ? `${name}${c.copyDocSize ? ` · ${c.copyDocSize}` : copy ? ` · ${copy.sizeKb} KB` : ''}` : 'No copy yet' },
           copy ? { label: 'Copy uploaded', value: copy.uploadedAt } : null,
         ]}
@@ -82,30 +85,26 @@ export default function ChequesView({ data, onAdd }: { data: LegalData; onAdd: (
           <span className="flex-1 text-[14px] font-bold text-slate-900">Dispatch and custody</span>
           <MPill>{dispatch.podStatus}</MPill>
         </div>
-        <MFacts items={[{ label: 'Sent by', value: dispatch.postalMethod }, { label: 'Docket number', value: dispatch.docketNo }, { label: 'POD date', value: dispatch.podDate }, { label: 'Cheques', value: String(cheques.length) }]} />
+        <MFacts items={[{ label: 'Sent by', value: dispatch.postalMethod }, { label: 'Docket number', value: dispatch.docketNo }, { label: 'POD date', value: dispatch.podDate }, { label: 'Cheques', value: String(cheques.length) }, { label: 'Received by', value: dispatch.receivedBy }, { label: 'Kept with', value: dispatch.custody }]} />
       </MCard>
-
-      {data.isFranchisee ? <MBanner tone="info">{READ_ONLY_NOTE}</MBanner> : null}
 
       <MSection
         title={`Cheques (${cheques.length})`}
         action={
-          rw ? (
-            <MButton size="md" variant="soft" icon={Plus} onClick={onAdd}>
-              Add cheque
-            </MButton>
-          ) : undefined
+          <MButton size="md" variant="soft" icon={Plus} onClick={onAdd}>
+            Add cheque
+          </MButton>
         }
       >
         {cheques.length ? (
           <MList>
             {cheques.map((c, i) => (
-              <MRow key={c.id} icon={Landmark} tone="brand" title={`Cheque ${pad(i + 1)} · #${c.chequeNumber}`} subtitle={`${c.bankName || '—'} · for ${c.allottedTo}`} right={<MPill>{c.status}</MPill>} onClick={() => setOpen(i)} />
+              <MRow key={c.id} icon={Landmark} tone="brand" title={`Cheque ${pad(i + 1)} · #${c.chequeNumber}`} subtitle={`${c.siteId ? `Site ${data.sites.findIndex((x) => x.siteId === c.siteId) + 1} · ${c.atmId} · ` : ''}${c.bankName || '—'} · for ${c.allottedTo}`} right={<MPill>{c.status}</MPill>} onClick={() => setOpen(i)} />
             ))}
           </MList>
         ) : (
           <MCard>
-            <MEmpty icon={Landmark} title="No cheques on record" text={rw ? 'Add the security cheques you have given to Dexter.' : 'Send your cheques to the Legal team. They appear here once recorded.'} />
+            <MEmpty icon={Landmark} title="No cheques on record" text="Add each security cheque with the courier / Speed Post docket you sent it with." />
           </MCard>
         )}
       </MSection>

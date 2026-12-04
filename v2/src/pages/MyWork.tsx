@@ -4,7 +4,6 @@ import { get, post } from '@/lib/api'
 import { getServerRights, routeBlock, useRole } from '@/lib/rbac'
 import { getSession } from '@/lib/auth'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, fmtDateTime } from '~/lib/dates'
@@ -82,35 +81,37 @@ export default function MyWork() {
         title="My work"
         meta={list.data ? <Badge>{list.data.total} {list.data.total === 1 ? 'task' : 'tasks'}</Badge> : null}
         singleLine
-        actions={
-          <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Task, ATM ID, site or reference" aria-label="Search tasks" />
-            <Select className="w-40 shrink-0" value={values.module} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ module: e.target.value })} aria-label="Filter by module">
-              <option value="">Any module</option>
-              {MODULES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </Select>
-            {teamPage ? null : (
-              <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
-                <Switch checked={everyone} onChange={(v: boolean) => update({ everyone: v ? '1' : '0' })} label="Show everyone's tasks" />
-                Everyone's tasks
-              </label>
-            )}
-            {filtered ? (
-              <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                Clear
-              </Button>
-            ) : null}
-          </>
-        }
       />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 py-2">
-          <Tabs inline tabs={TABS} value={status} onChange={(v: string) => update({ tab: v === 'Pending' ? '' : v })} />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-40 shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'Pending' ? '' : e.target.value })} aria-label="Status">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Task, ATM ID, site or reference" aria-label="Search tasks" />
+          <Select className="w-40 shrink-0" value={values.module} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ module: e.target.value })} aria-label="Filter by module">
+            <option value="">Any module</option>
+            {MODULES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </Select>
+          {teamPage ? null : (
+            <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+              <Switch checked={everyone} onChange={(v: boolean) => update({ everyone: v ? '1' : '0' })} label="Show everyone's tasks" />
+              Everyone's tasks
+            </label>
+          )}
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
         </div>
 
         {list.error && !list.data ? (

@@ -12,7 +12,7 @@ import { ComplaintList } from './complaints/ComplaintList'
 import { ComplaintRecord } from './complaints/ComplaintRecord'
 import { AtmStep, DetailsStep, ProblemStep, ReviewStep } from './complaints/RaiseSteps'
 import { MSteps } from './complaints/parts'
-import { REMARK_MIN, checkDraft, contactsFor, emptyDraft, raiseComplaint, sortComplaints, type Draft } from './complaints/model'
+import { REMARK_MIN, checkDraft, contactsFor, emptyDraft, logFlmFix, raiseComplaint, sortComplaints, type Draft } from './complaints/model'
 
 const STEPS = ['atm', 'problem', 'details', 'review'] as const
 const STEP_LABEL = ['ATM', 'Problem', 'Details', 'Review']
@@ -38,7 +38,7 @@ export default function Complaints() {
   // The ATM list can arrive after the first render: default to the first ATM once it does.
   const atmId = draft.atmId || sites[0]?.atmId || ''
   const d = atmId === draft.atmId ? draft : { ...draft, atmId }
-  const contacts = contactsFor(user, sites, d.atmId)
+  const contacts = contactsFor(user, sites, d.atmId, d.problemType)
 
   if (v.view === 'record') return <ComplaintRecord c={mine.find((c) => c.id === v.id)} onBack={v.close} />
   if (v.view !== 'new') return <ComplaintList list={list} notice={notice} onDismiss={() => setNotice(null)} onOpen={(id) => v.open('record', id)} onRaise={() => v.open('new', 'atm')} />
@@ -58,13 +58,31 @@ export default function Complaints() {
       return toast.error('Cannot submit yet', err)
     }
     setBusy(true)
+    if (d.flmFixed) {
+      // FLM fixed it on the call: only an FLM record, no complaint / ticket / visit.
+      try {
+        const res = await logFlmFix(d, contacts)
+        setDraft(emptyDraft(d.atmId))
+        if (res) {
+          setNotice(res.message)
+          toast.success('FLM record saved', res.message)
+        }
+        leaveFlow()
+      } catch (e) {
+        toast.error('Could not save the FLM record', e instanceof Error ? e.message : String(e))
+      } finally {
+        setBusy(false)
+        setConfirm(false)
+      }
+      return
+    }
     const res = await raiseComplaint(d, user, sites)
     setBusy(false)
     setConfirm(false)
     if (!res) return
     setDraft(emptyDraft(d.atmId))
     setNotice(res.message)
-    toast.success('Complaint registered', res.message)
+    toast.success('Your complaint has been registered', res.message)
     leaveFlow()
   }
 
@@ -73,7 +91,7 @@ export default function Complaints() {
       <MSteps steps={STEP_LABEL} index={idx} />
       {step === 'atm' ? <AtmStep d={d} set={set} sites={sites} contacts={contacts} onPicked={() => v.open('new', 'problem')} /> : null}
       {step === 'problem' ? <ProblemStep d={d} set={set} onPicked={() => v.open('new', 'details')} /> : null}
-      {step === 'details' ? <DetailsStep d={d} set={(p) => (set(p), p.remark !== undefined && setRemarkErr(undefined))} error={remarkErr} /> : null}
+      {step === 'details' ? <DetailsStep d={d} contacts={contacts} set={(p) => (set(p), p.remark !== undefined && setRemarkErr(undefined))} error={remarkErr} /> : null}
       {step === 'review' ? <ReviewStep d={d} contacts={contacts} /> : null}
 
       <MActionBar>
@@ -82,7 +100,7 @@ export default function Complaints() {
         </MButton>
         {step === 'review' ? (
           <MButton block icon={Send} onClick={() => setConfirm(true)}>
-            Submit complaint
+            {d.flmFixed ? 'Save FLM record' : 'Submit complaint'}
           </MButton>
         ) : (
           <MButton block icon={ArrowRight} onClick={next} disabled={step === 'atm' && !sites.length}>
@@ -93,9 +111,9 @@ export default function Complaints() {
 
       <MConfirm
         open={confirm}
-        title="Submit this complaint?"
-        text={`${d.problemType} at ATM ${d.atmId}. It goes straight to the support team and can't be edited after you submit.`}
-        confirmLabel="Submit complaint"
+        title={d.flmFixed ? 'Save the FLM record?' : 'Submit this complaint?'}
+        text={d.flmFixed ? `${d.problemType} at ATM ${d.atmId}, fixed by FLM. No complaint or ticket is raised.` : `${d.problemType} at ATM ${d.atmId}. It goes straight to the Dexter operations team and can't be edited after you submit.`}
+        confirmLabel={d.flmFixed ? 'Save FLM record' : 'Submit complaint'}
         busy={busy}
         onConfirm={() => void submit()}
         onClose={() => setConfirm(false)}

@@ -115,6 +115,15 @@ export function useAccounts() {
       return r ? { bankName: r.payoutNew.bankName, accountNo: maskNo(r.payoutNew.accountNumber), ifsc: r.payoutNew.ifscCode, date: fmtDate(r.requestDate) } : undefined
     })(),
   }
+  // Every request of this franchise (any status), newest first: the app shows its stage (UAT 04.12.2026).
+  const requestHistory = (type: 'settlement' | 'payout') =>
+    changeRequests
+      .filter((r) => atmIds.has(r.atmId) && (type === 'payout' ? r.hasPayoutChange : r.settlementNew.bankName && r.settlementNew.bankName !== 'NA'))
+      .map((r) => {
+        const part = type === 'payout' ? r.payoutNew : r.settlementNew
+        return { id: r.id, bankName: part.bankName, accountNo: maskNo(part.accountNumber), ifsc: part.ifscCode, date: fmtDate(r.requestDate), at: r.requestDate, status: r.status }
+      })
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)))
   const settlementSite = sites.find((x) => x.account?.approval === 'Approved') ?? sites.find((x) => x.account)
   const payoutSite = sites.find((x) => x.payout?.status === 'Mapped') ?? sites[0]
 
@@ -125,7 +134,7 @@ export function useAccounts() {
   const clfTotal = clfRecords.reduce((a, r) => a + r.depositAmount, 0)
   const pendingCash = [...cbrAll, ...clAll].filter((r) => (r.frId === frId || atmIds.has(r.atmId)) && !r.locked && r.status !== 'Rejected' && r.status !== 'Draft').reduce((a, r) => a + r.amount, 0)
 
-  return { apiFin, finLoad, finSummary, user, ...scope, dossier, holderName, clfRecords, clfTotal, wlaSites, wlaStatements, sdMine, gstMine, gstRecords, pendingRequests, myRequests, settlementSite, payoutSite, tdsMine, pendingCash }
+  return { apiFin, finLoad, finSummary, user, ...scope, dossier, holderName, clfRecords, clfTotal, wlaSites, wlaStatements, sdMine, gstMine, gstRecords, pendingRequests, myRequests, requestHistory, settlementSite, payoutSite, tdsMine, pendingCash }
 }
 export type AccountsData = ReturnType<typeof useAccounts>
 

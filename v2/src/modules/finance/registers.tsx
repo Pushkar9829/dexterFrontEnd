@@ -331,6 +331,7 @@ export const REGISTERS: Register[] = [
           { key: 'frIfsc', label: 'IFSC', type: 'upper', required: true, half: true },
           { key: 'branchName', label: 'Branch', half: true },
           { key: 'attachmentFileId', label: 'Payment proof', type: 'file', half: true, requiredIf: (d) => d.paymentType !== 'Cash', hint: 'Required (bank receipt or UTR screenshot)' },
+          { key: 'conversationPdfFileId', label: 'E-mail conversation (PDF)', type: 'file', half: true, hint: 'CRM only: never shown in the franchise app' },
           { key: 'remarks', label: 'Remarks', type: 'textarea' },
         ],
       },

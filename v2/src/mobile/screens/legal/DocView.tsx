@@ -6,7 +6,7 @@ import { DOC_META, cardNote, currentVersion, recordAccess, submitSignedUpload, t
 import { LEGAL_SEQUENCE, type LegalDocKey } from '@/data/network'
 import { fmtDate, fmtDateTime } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MFilePick, MList, MPill, MRow, MScreen, MSection, toneOfStatus } from '../../ui'
+import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MFilePick, MList, MPill, MRow, MScreen, MSection, cx, toneOfStatus } from '../../ui'
 import type { LegalData } from './useLegalData'
 
 const KIND_KEY: Partial<Record<DocKind, LegalDocKey>> = { LOI: 'LOI', AFF: 'Affidavit', AGR: 'Agreement', KYC: 'KYC', PVC: 'PVC' }
@@ -19,7 +19,9 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
   const toast = useToast()
   const m = DOC_META[d.kind]
   const v = currentVersion(d)
-  const canUpload = d.status === 'Action Required' || d.status === 'Resubmission Required'
+  // UAT 04.12.2026: the franchisee only e-signs the agreement through the eSigner link (OTP); the back office / CRM /
+  // Legal team uploads the signed copy. So there is no franchisee upload for AGR, only the stage tracker below.
+  const canUpload = d.kind !== 'AGR' && (d.status === 'Action Required' || d.status === 'Resubmission Required')
   const [file, setFile] = useState<File | null>(null)
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -81,8 +83,11 @@ export function DocCard({ d, data }: { d: LegalDoc; data: LegalData }) {
         ]}
       />
 
-      <MButton block variant="secondary" icon={Download} onClick={download}>
-        Download {m.short} {d.version}
+      {d.kind === 'AGR' ? <AgreementStages d={d} /> : null}
+      {d.kind === 'AFF' ? <HardCopy d={d} /> : null}
+
+      <MButton block variant="secondary" icon={Download} onClick={download} disabled={d.kind === 'AGR' && d.status !== 'Approved'}>
+        {d.kind === 'AGR' ? (d.status === 'Approved' ? 'Download approved agreement' : 'Download after approval') : d.kind === 'AFF' && d.status !== 'Approved' ? 'Download affidavit format' : `Download ${m.short} ${d.version}`}
       </MButton>
 
       {canUpload ? (
@@ -192,3 +197,53 @@ export default function DocView({ data, kind }: { data: LegalData; kind: DocKind
 }
 const RANK: Record<string, number> = { 'Resubmission Required': 0, 'Action Required': 1, 'Under Review': 2, Approved: 3 }
 const rank = (d: LegalDoc) => RANK[d.status] ?? 4
+
+/**
+ * Agreement stages for one site: Link shared → signing (one side / both sides pending) → Submitted (signed copy
+ * uploaded by Dexter) → Approved by Admin (then the franchisee can download it any time).
+ */
+function AgreementStages({ d }: { d: LegalDoc }) {
+  const shared = d.versions.some((v) => v.sharedAt) || d.versions.length > 0
+  const signedByFr = d.uploads.length > 0
+  const signing = d.status === 'Approved' || d.status === 'Under Review' ? 'Both sides signed' : signedByFr ? 'One side pending' : 'Both sides pending'
+  const at = d.status === 'Approved' ? 4 : d.status === 'Under Review' ? 3 : shared ? 1 : 0
+  const steps = ['Link shared', signing, 'Submitted', 'Approved']
+  return (
+    <div className="rounded-xl bg-slate-50 p-3">
+      <p className="text-[12px] font-bold text-slate-700">Agreement stage</p>
+      <ol className="mt-2 grid grid-cols-4 gap-1.5">
+        {steps.map((t, i) => (
+          <li key={t} className="min-w-0">
+            <span className={cx('block h-1.5 rounded-full', i < at ? 'bg-emerald-500' : i === at ? 'bg-amber-400' : 'bg-slate-200')} />
+            <span className={cx('mt-1 block text-[10.5px] leading-tight', i < at ? 'font-semibold text-emerald-700' : i === at ? 'font-semibold text-amber-700' : 'text-slate-400')}>{t}</span>
+          </li>
+        ))}
+      </ol>
+      {d.status !== 'Approved' ? <p className="mt-2 text-[12px] text-slate-500">Sign with the eSign link (OTP) Dexter sent you. The Legal team uploads the signed agreement; you can download it here once Admin approves it.</p> : null}
+    </div>
+  )
+}
+
+/** Affidavit hard copy: must be sent to Dexter India; the CRM records the Speed Post / docket number. */
+function HardCopy({ d }: { d: LegalDoc }) {
+  const sent = (d.couriers ?? []).filter((c) => c.direction === 'From Franchise')
+  return (
+    <div className="rounded-xl bg-slate-50 p-3 text-[13px]">
+      <p className="text-[12px] font-bold text-slate-700">Hard copy to Dexter India</p>
+      {sent.length ? (
+        <ul className="mt-1.5 space-y-1">
+          {sent.map((c) => (
+            <li key={c.awb} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-slate-700">
+                {c.courier} · <span className="font-mono">{c.awb}</span>
+              </span>
+              <MPill>{c.status}</MPill>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-slate-500">Send the signed hard copy by Speed Post / courier. Your CRM records the docket number here so you can track it.</p>
+      )}
+    </div>
+  )
+}
