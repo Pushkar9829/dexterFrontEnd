@@ -7,7 +7,8 @@ import { useSchedules } from '@/data/workflow'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { SignedInAs, SiteLink, useRep } from './shared'
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
+import { Tabs } from '~/ds/kit'
+import { Strip, StripItem } from '~/modules/finance/strip'
 import { useToast } from '~/ds/useToast'
 import { dueIn, fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -19,7 +20,7 @@ const BASE = '/operations/reconciliation'
 const FTD_BASE = '/operations/reconciliation/failed-txns'
 const CB_BASE = '/operations/reconciliation/charge-back'
 const FILTERS = ['q', 'status', 'funding', 'via', 'overdue'] as const
-const inr = (n: number) => `â‚¹${Math.round(n || 0).toLocaleString('en-IN')}`
+const inr = (n: number) => `₹${Math.round(n || 0).toLocaleString('en-IN')}`
 const FTD_TONE: Record<string, string> = {
   Draft: 'neutral',
   'Pending Verification': 'warning',
@@ -75,7 +76,7 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Disputes & charge-backs"
-        meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : 'â€¦'}</Badge>}
+        meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : '…'}</Badge>}
         singleLine
         actions={
           canCrm && tab !== 'overview' ? (
@@ -185,16 +186,18 @@ function Overview() {
   if (!ready)
     return ftdLoad.error || cbLoad.error ? null : (
       <Card className="p-4">
-        <p className="text-[13px] text-muted">Loading from the serverâ€¦</p>
+        <p className="text-[13px] text-muted">Loading from the server…</p>
       </Card>
     )
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Open failed txn disputes" value={ftdOpen.length} hint={`${inr(ftdOpen.reduce((s, r) => s + r.amount, 0))} under dispute`} />
-        <Stat label="Open charge-backs" value={cbOpen.length} hint={`${inr(cbOpen.reduce((s, r) => s + r.disputeAmount, 0))} disputed`} />
-        <Stat label="Charge-backs overdue" value={overdue} hint="24 h response report not sent" />
-        <Stat label="Due in under 4 h" value={dueSoon} hint="Prioritise these" />
+      <div className="mb-3">
+        <Strip>
+          <StripItem label="Open failed txn disputes" value={ftdOpen.length} title={`${inr(ftdOpen.reduce((s, r) => s + r.amount, 0))} under dispute`} to={rep(FTD_BASE)} />
+          <StripItem label="Open charge-backs" value={cbOpen.length} title={`${inr(cbOpen.reduce((s, r) => s + r.disputeAmount, 0))} disputed`} to={rep(CB_BASE)} />
+          <StripItem label="Charge-backs overdue" value={overdue} title="24 h response report not sent" danger={overdue > 0} to={rep(`${CB_BASE}?overdue=1`)} />
+          <StripItem label="Due in under 4 h" value={dueSoon} title="Prioritise these" warn={dueSoon > 0} />
+        </Strip>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="p-4">
@@ -220,12 +223,12 @@ function Overview() {
                 <li key={r.id}>
                   <button
                     type="button"
-                    className="flex w-full flex-wrap items-center gap-2 rounded-md border border-line px-3 py-2 text-left text-[12px] hover:bg-sunken"
+                    className="flex w-full items-center gap-2 rounded-md border border-line px-3 py-1.5 text-left text-[12px] whitespace-nowrap hover:bg-sunken"
                     onClick={() => navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))}
                   >
                     <b className="font-medium text-brand-700 tabular-nums">{r.id}</b>
-                    <span className="text-muted">
-                      {r.atmId} Â· {r.fundingModel} Â· {cbStage(r)}
+                    <span className="min-w-0 truncate text-muted">
+                      {r.atmId} · {r.fundingModel} · {cbStage(r)}
                     </span>
                     <span className="ml-auto">
                       <Countdown dueAt={r.dueAt} now={now} />
@@ -275,9 +278,8 @@ function FailedList() {
 
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, RRN, txn, customer, franchise" aria-label="Search disputes" />
-        <Select className="w-52" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Status">
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+        <Select className="w-52 shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Status">
           <option value="">Any status</option>
           {FTD_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -285,12 +287,13 @@ function FailedList() {
             </option>
           ))}
         </Select>
-        <Select className="w-36" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
+        <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, RRN, txn, customer, franchise" aria-label="Search disputes" />
+        <Select className="w-36 shrink-0" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
           <option value="">Any funding</option>
           <option>Self Funding</option>
           <option>Full Funding</option>
         </Select>
-        <Select className="w-40" value={values.via} onChange={(e: Change) => update({ via: e.target.value })} aria-label="Raised via">
+        <Select className="w-40 shrink-0" value={values.via} onChange={(e: Change) => update({ via: e.target.value })} aria-label="Raised via">
           <option value="">CRM and franchise</option>
           <option value="CRM Web">CRM (web)</option>
           <option value="Franchise Mobile">Franchise (app)</option>
@@ -300,7 +303,7 @@ function FailedList() {
             Clear
           </Button>
         ) : null}
-        <span className="ml-auto flex flex-wrap items-center gap-1">
+        <span className="flex shrink-0 items-center gap-1">
           <Button variant="ghost" size="sm" icon="refresh" onClick={() => ftdLoader.reload()}>
             Refresh
           </Button>
@@ -319,9 +322,9 @@ function FailedList() {
         </span>
       </div>
       {ready ? (
-        <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-b border-line bg-sunken/50 px-4 py-1.5 text-xs text-muted">
+        <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
           <span>
-            <b className="text-ink tabular-nums">{open.length}</b> open Â· {inr(open.reduce((s, r) => s + r.amount, 0))} under dispute
+            <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.amount, 0))} under dispute
           </span>
           <button type="button" className="hover:text-brand-700" onClick={() => update({ status: 'Pending Verification' })}>
             <b className="text-ink tabular-nums">{counts['Pending Verification'] ?? 0}</b> awaiting CRM verification (not by the raiser)
@@ -360,7 +363,7 @@ function FailedList() {
                 <span className="block">
                   <span className="block font-medium text-ink tabular-nums">{r.id}</span>
                   <span className="block text-[11px] text-muted">
-                    {fmtDateTime(r.createdAt)} Â· {r.raisedVia === 'Franchise Mobile' ? 'Franchise app' : 'CRM'} Â· {r.raisedBy}
+                    {fmtDateTime(r.createdAt)} · {r.raisedVia === 'Franchise Mobile' ? 'Franchise app' : 'CRM'} · {r.raisedBy}
                   </span>
                 </span>
               ),
@@ -383,7 +386,7 @@ function FailedList() {
                 <span className="block">
                   <span className="block">{r.txnType}</span>
                   <span className="block text-[11px] text-muted tabular-nums">
-                    {r.txnDate} {r.txnTime} Â· RRN {r.rrn || 'â€”'}
+                    {r.txnDate} {r.txnTime} · RRN {r.rrn || '—'}
                   </span>
                 </span>
               ),
@@ -393,7 +396,7 @@ function FailedList() {
               header: 'Customer / bank',
               cell: (r: FailedTxnDisputeRecord) => (
                 <span className="block">
-                  <span className="block">{r.customerName || 'â€”'}</span>
+                  <span className="block">{r.customerName || '—'}</span>
                   <span className="block text-[11px] text-muted">{r.bankName}</span>
                 </span>
               ),
@@ -464,9 +467,8 @@ function ChargebackList() {
 
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ID, case ref, ATM, RRN, card, franchise" aria-label="Search charge-backs" />
-        <Select className="w-48" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Stage">
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+        <Select className="w-48 shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Stage">
           <option value="">Any stage</option>
           {CB_STAGES.map((s) => (
             <option key={s} value={s}>
@@ -474,7 +476,8 @@ function ChargebackList() {
             </option>
           ))}
         </Select>
-        <Select className="w-36" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
+        <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, case ref, ATM, RRN, card, franchise" aria-label="Search charge-backs" />
+        <Select className="w-36 shrink-0" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
           <option value="">Any funding</option>
           <option>Full Funding</option>
           <option>Self Funding</option>
@@ -488,7 +491,7 @@ function ChargebackList() {
             Clear
           </Button>
         ) : null}
-        <span className="ml-auto flex flex-wrap items-center gap-1">
+        <span className="flex shrink-0 items-center gap-1">
           <Button variant="ghost" size="sm" icon="refresh" onClick={() => cbLoader.reload()}>
             Refresh
           </Button>
@@ -507,9 +510,9 @@ function ChargebackList() {
         </span>
       </div>
       {ready ? (
-        <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-b border-line bg-sunken/50 px-4 py-1.5 text-xs text-muted">
+        <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
           <span>
-            <b className="text-ink tabular-nums">{open.length}</b> open Â· {inr(open.reduce((s, r) => s + r.disputeAmount, 0))} disputed
+            <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.disputeAmount, 0))} disputed
           </span>
           <button type="button" className={overdue.length ? 'text-danger-700 hover:underline' : 'hover:text-brand-700'} onClick={() => update({ overdue: '1' })}>
             <b className="tabular-nums">{overdue.length}</b> past the 24 h response
@@ -523,7 +526,7 @@ function ChargebackList() {
           <button type="button" className="inline-flex items-center gap-1 hover:text-brand-700" onClick={() => setShowReminders((v) => !v)} aria-expanded={showReminders}>
             {next ? (
               <>
-                Next reminder: {next.audience === 'Franchise' ? 'franchise' : 'CRM'} Â· {next.ref} Â· {fmtDateTime(next.slot)}
+                Next reminder: {next.audience === 'Franchise' ? 'franchise' : 'CRM'} · {next.ref} · {fmtDateTime(next.slot)}
               </>
             ) : (
               'No upcoming reminders'
@@ -549,7 +552,7 @@ function ChargebackList() {
           ) : (
             <p className="text-muted">No upcoming reminders.</p>
           )}
-          <p className="mt-1.5 text-[11px] text-subtle">Times come from Setup â€º notification schedule; reminders are logged automatically when due.</p>
+          <p className="mt-1.5 text-[11px] text-subtle">Times come from Setup › notification schedule; reminders are logged automatically when due.</p>
         </div>
       ) : null}
 
@@ -577,7 +580,7 @@ function ChargebackList() {
               cell: (r: ChargeBackDisputeRecord) => (
                 <span className="block">
                   <span className="block font-medium text-ink tabular-nums">{r.id}</span>
-                  <span className="block text-[11px] text-muted">{r.caseRef || 'â€”'}</span>
+                  <span className="block text-[11px] text-muted">{r.caseRef || '—'}</span>
                 </span>
               ),
             },
@@ -607,7 +610,7 @@ function ChargebackList() {
               header: 'RRN / reason',
               cell: (r: ChargeBackDisputeRecord) => (
                 <span className="block">
-                  <span className="block tabular-nums">{r.rrn || 'â€”'}</span>
+                  <span className="block tabular-nums">{r.rrn || '—'}</span>
                   <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={r.reason}>
                     {r.reason}
                   </span>

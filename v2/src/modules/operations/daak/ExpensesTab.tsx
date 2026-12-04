@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { apiEnabled } from '@/data/opsApi'
 import { setExpenseStatus, useDaakState, type DakExpense, type DakExpenseStatus } from '@/data/daakData'
 import { useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Alert, Badge, Button, Card, DataTable, EmptyState } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { expenseTone, fmtDt, rupees } from './ui'
@@ -28,11 +28,9 @@ export default function ExpensesTab() {
   const total = expenses.reduce((s, e) => s + e.amount, 0)
   return (
     <div className="space-y-3">
-      <Alert
-        tone="info"
-      >
+      <p className="truncate text-[12px] text-muted" title="Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.">
         Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.
-      </Alert>
+      </p>
       <Card className="flex flex-col overflow-hidden">
         <DataTable
           rows={expenses}

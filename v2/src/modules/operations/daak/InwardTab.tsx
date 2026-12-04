@@ -18,7 +18,7 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, onSelect } from '../shared'
-import { AuditPanel, FileChip, FilePick, Info, SelectF, StatusTiles, TagPicker, Tags, TextF, fmtDt, inwardTone } from './ui'
+import { AuditPanel, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone } from './ui'
 
 const localNow = () => {
   const d = new Date()
@@ -365,18 +365,19 @@ export default function InwardTab() {
   const setOpen = (id: string) => update({ open: id, page }, { replace: !id })
 
   return (
-    <div className="space-y-3">
-      <StatusTiles statuses={INWARD_STATUSES} count={(s) => inward.filter((r) => r.status === s).length} value={status} onPick={(s) => update({ status: s })} />
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-80" value={search.draft} onChange={search.onChange} placeholder="Search ID, sender, docket, description, register, rack, ATM, tag…" aria-label="Search inward dak" />
-          <Select className="w-40!" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Status">
-            <option value="">All statuses</option>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-48! shrink-0" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Status">
+            <option value="">All statuses ({inward.length})</option>
             {INWARD_STATUSES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {s} ({inward.filter((r) => r.status === s).length})
+              </option>
             ))}
           </Select>
-          <Select className="w-36!" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search ID, sender, docket, description, register, rack, ATM, tag…" aria-label="Search inward dak" />
+          <Select className="w-36! shrink-0" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
             <option value="">All tags</option>
             {tags.map((t) => (
               <option key={t}>{t}</option>
@@ -395,7 +396,7 @@ export default function InwardTab() {
               Clear
             </Button>
           ) : null}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
               Export
             </Button>
@@ -404,8 +405,8 @@ export default function InwardTab() {
                 New inward dak
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[12px] text-muted">
-                <Icon name="lock" size={12} /> Create / update: Postal / Courier Executive or Admin
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+                <Icon name="lock" size={12} /> View only
               </span>
             )}
           </div>
@@ -417,16 +418,16 @@ export default function InwardTab() {
           onRowClick={(r: InwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="inbox" title="No inward dak matches the filters" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Inward Dak ID', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
-            { key: 'rec', header: 'Received', cell: (r: InwardDak) => <span className="whitespace-nowrap">{fmtDt(r.receivedAt)}</span> },
-            { key: 'mode', header: 'Mode / docket', cell: (r: InwardDak) => (<>{r.mode}<div className="text-[11px] text-muted">{[r.courierCompany, r.docketNo].filter(Boolean).join(' · ')}</div></>) },
-            { key: 'sender', header: 'Sender', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
-            { key: 'doc', header: 'Document', cell: (r: InwardDak) => (<div className="max-w-60"><div className="line-clamp-2">{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
-            { key: 'dept', header: 'Dept / owner', cell: (r: InwardDak) => (<>{r.department || '—'}<div className="text-[11px] text-muted">{r.owner}</div></>) },
-            { key: 'cust', header: 'Custodian / rack', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
-            { key: 'tags', header: 'Tags', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
-            { key: 'st', header: 'Status', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },
-            { key: 'open', header: '', cell: (r: InwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'id', header: 'Inward Dak ID', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
+            { key: 'rec', header: 'Received', className: 'whitespace-nowrap', cell: (r: InwardDak) => <span className="whitespace-nowrap">{fmtDt(r.receivedAt)}</span> },
+            { key: 'mode', header: 'Mode / docket', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.mode}<div className="text-[11px] text-muted">{[r.courierCompany, r.docketNo].filter(Boolean).join(' · ')}</div></>) },
+            { key: 'sender', header: 'Sender', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
+            { key: 'doc', header: 'Document', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<div className="max-w-60"><div className="truncate" title={r.description}>{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
+            { key: 'dept', header: 'Dept / owner', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.department || '—'}<div className="text-[11px] text-muted">{r.owner}</div></>) },
+            { key: 'cust', header: 'Custodian / rack', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
+            { key: 'tags', header: 'Tags', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
+            { key: 'st', header: 'Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },
+            { key: 'open', header: '', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

@@ -14,7 +14,6 @@ import { siteIdsWithAging, useSiteMasterData } from '@/pages/projects/metrics'
 import { AGING, type AgingBucket } from '@/pages/projects/format'
 import { Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Menu } from './RowMenu'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, dDate, enc, todayIso, uniq, useSitesReady, withReport } from './lib'
@@ -111,16 +110,6 @@ export default function ProjectsList() {
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder="Site ID, LOI, ATM ID or site name" aria-label="Search projects" />
-            <Select className="w-52" value={values.pending} onChange={(e: { target: { value: string } }) => update({ pending: e.target.value })} aria-label="Pending module">
-              <option value="">Any pending module</option>
-              {PENDING_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-            <Button variant="secondary" size="sm" icon="filter" onClick={() => setFiltersOpen(true)}>
-              Filters{dialogCount ? ` (${dialogCount})` : ''}
-            </Button>
             {!isOther ? (
               <LinkButton to={withReport('/projects/ai-overview', isReport)} variant="ghost" size="sm" icon="sparkles">
                 Insights
@@ -170,22 +159,42 @@ export default function ProjectsList() {
       {!isOther ? <AiStrip rows={rows} isReport={isReport} /> : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select
+            className="w-44 shrink-0"
+            aria-label="Status"
+            title={status ? LIFECYCLE_MEANING[status as Lifecycle] : undefined}
             value={status || 'all'}
-            onChange={(v: string) => update({ status: v === 'all' ? (pathStatus ? 'all' : '') : v === pathStatus ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: base.length }, ...lifecycles.map((l) => ({ value: l, label: l, count: count(l) }))]}
-          />
+            onChange={(e: { target: { value: string } }) => {
+              const v = e.target.value
+              update({ status: v === 'all' ? (pathStatus ? 'all' : '') : v === pathStatus ? '' : v })
+            }}
+          >
+            <option value="all">All projects ({base.length.toLocaleString('en-IN')})</option>
+            {lifecycles.map((l) => (
+              <option key={l} value={l}>
+                {l} ({count(l).toLocaleString('en-IN')})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site ID, LOI, ATM ID or site name" aria-label="Search projects" />
+          <Select className="w-48 shrink-0" value={values.pending} onChange={(e: { target: { value: string } }) => update({ pending: e.target.value })} aria-label="Pending module">
+            <option value="">Any pending module</option>
+            {PENDING_CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+          <Button variant="secondary" size="sm" icon="filter" className="shrink-0" onClick={() => setFiltersOpen(true)}>
+            Filters{dialogCount ? ` (${dialogCount})` : ''}
+          </Button>
           {chipKeys.map((k) => (
             <FilterChip key={k} label={`${LABEL[k]}: ${values[k]}`} onClear={() => update({ [k]: '' })} />
           ))}
           {anyFilter ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-          {status ? <span className="ml-auto hidden text-xs text-muted lg:inline">{LIFECYCLE_MEANING[status as Lifecycle]}</span> : null}
         </div>
 
         <DataTable
@@ -397,16 +406,19 @@ function AiStrip({ rows, isReport }: { rows: SiteMasterRow[]; isReport: boolean 
   const text = d?.summary ?? `${local.incomplete} of ${local.total} project(s) are incomplete${local.top ? `; the most common gap is ${local.top[0]} (${local.top[1]})` : ''}. ${local.overdue} project(s) are past their target date.`
   return (
     <Card className="mb-3 shrink-0">
-      <div className="flex flex-wrap items-center gap-3 px-3 py-2">
+      <div className="flex items-center gap-3 px-3 py-1.5">
         <Badge tone="info">AI summary</Badge>
-        <span className="min-w-0 flex-1 text-sm text-ink">{apiEnabled && ai.loading && !d ? 'Analysing projects…' : ai.error && apiEnabled ? `AI summary unavailable: ${ai.error}` : text}</span>
-        <span className="flex flex-wrap items-center gap-1.5 text-xs">
+        {(() => {
+          const line = apiEnabled && ai.loading && !d ? 'Analysing projects…' : ai.error && apiEnabled ? `AI summary unavailable: ${ai.error}` : text
+          return <span className="min-w-0 flex-1 truncate text-sm text-ink" title={line}>{line}</span>
+        })()}
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs">
           <Badge>{total} total</Badge>
           <Badge tone="warning">{incomplete} incomplete</Badge>
           <Badge tone={overdue ? 'danger' : 'neutral'}>{overdue} overdue</Badge>
           {high != null ? <Badge tone={high ? 'danger' : 'neutral'}>{high} high priority</Badge> : null}
         </span>
-        <Link to={withReport('/projects/ai-overview', isReport)} className="text-sm font-medium text-brand-700 hover:underline">
+        <Link to={withReport('/projects/ai-overview', isReport)} className="shrink-0 whitespace-nowrap text-sm font-medium text-brand-700 hover:underline">
           Open AI overview
         </Link>
       </div>

@@ -9,7 +9,6 @@ import { maskAccount } from '@/lib/mask'
 import { downloadCsv } from '@/lib/export'
 import { COMPLETION_BUCKETS, bucketOf, buildRows, canSeeAccountNo, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, Val, dDate, enc, selectChange, uniq } from './lib'
@@ -211,10 +210,6 @@ export default function SitesList() {
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, project, franchise, location" aria-label="Search sites" />
-            <Button variant="secondary" size="sm" icon="filter" onClick={() => setFiltersOpen(true)}>
-              Filters{active.length ? ` (${active.length})` : ''}
-            </Button>
             {admin ? (
               <Button variant="ghost" size="sm" icon="layers" onClick={() => setColsOpen(true)}>
                 Columns
@@ -235,22 +230,28 @@ export default function SitesList() {
       />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.status || 'all'}
-            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: base.length }, ...tabSet.values.map((v) => ({ value: v, label: v, count: counts(v) }))]}
-          />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-44 shrink-0" aria-label="Status" value={values.status || ''} onChange={(e: { target: { value: string } }) => update({ status: e.target.value })}>
+            <option value="">All sites ({base.length.toLocaleString('en-IN')})</option>
+            {tabSet.values.map((v) => (
+              <option key={v} value={v}>
+                {v} ({counts(v).toLocaleString('en-IN')})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, project, franchise, location" aria-label="Search sites" />
+          <Button variant="secondary" size="sm" icon="filter" className="shrink-0" onClick={() => setFiltersOpen(true)}>
+            Filters{active.length ? ` (${active.length})` : ''}
+          </Button>
           {active.map((k) => (
             <FilterChip key={k} label={`${FILTER_LABEL[k]}: ${values[k]}`} onClear={() => update({ [k]: '' })} />
           ))}
           {anyFilter ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted">{filtered.length.toLocaleString('en-IN')} shown</span>
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted">{filtered.length.toLocaleString('en-IN')} shown</span>
         </div>
 
         {load.error && !rows.length ? (

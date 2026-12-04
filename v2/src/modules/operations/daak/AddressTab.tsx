@@ -87,7 +87,7 @@ export default function AddressTab() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <SearchInput className="min-w-60 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search saved addresses — name, organisation, city, PIN, tag…" aria-label="Search addresses" />
         {canEdit ? (
           <Button icon="plus" onClick={() => setEditing('new')}>
@@ -95,7 +95,7 @@ export default function AddressTab() {
           </Button>
         ) : null}
       </div>
-      <p className="text-[13px] text-muted">Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.</p>
+      <p className="truncate text-[12px] text-muted" title="Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.">Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.</p>
       {rows.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((a) => (

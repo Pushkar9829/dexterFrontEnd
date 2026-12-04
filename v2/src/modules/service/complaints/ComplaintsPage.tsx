@@ -5,7 +5,7 @@ import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
 import { getLastOpened } from '@/data/complaints'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { DateRange, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -38,7 +38,7 @@ const TABS = [
 // state and project are comma lists (multi-select); sort is "field" / "-field" (server sort).
 const FILTERS = ['view', 'tab', 'q', 'priority', 'category', 'department', 'state', 'project', 'sla', 'quick', 'sub', 'atm', 'owner', 'mine', 'from', 'to', 'sort'] as const
 
-const ESC_LABEL = ['', 'L1', 'L2 Â· Regional Manager', 'L3 Â· Operations Head']
+const ESC_LABEL = ['', 'L1', 'L2 · Regional Manager', 'L3 · Operations Head']
 
 const COLUMNS: ColumnOption[] = [
   { key: 'title', label: 'Complaint', locked: true },
@@ -89,7 +89,7 @@ export default function ComplaintsPage() {
           <>
             {last ? (
               <LinkButton to={withReport(`${BASE}/${encodeURIComponent(last)}`, isReport)} variant="ghost" size="sm" icon="history" title={`Reopen ${last}`}>
-                Last opened Â· {last}
+                Last opened · {last}
               </LinkButton>
             ) : null}
             {rights.create && !isReport ? (
@@ -101,9 +101,7 @@ export default function ComplaintsPage() {
         }
       />
       {!isReport && viewOnly ? (
-        <Alert tone="warning" className="mb-3 shrink-0">
-          View only. Your role ({role}) cannot create, edit or approve complaints.
-        </Alert>
+        <p className="mb-2 shrink-0 truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700">View only. Your role ({role}) cannot create, edit or approve complaints.</p>
       ) : null}
       <Tabs
         tabs={VIEWS}
@@ -199,7 +197,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
   const src = clientMode ? client : list
 
   const filtered = Boolean(values.q || values.priority || values.category || values.department || values.state || values.project || values.sla || values.quick || values.sub || values.atm || values.owner || values.mine || from || to)
-  const columnFilters = [values.sub, values.atm, values.owner].filter(Boolean).length
+  const moreCount = [values.category, values.department, values.state, values.project, values.sla, values.sub, values.atm, values.owner, values.mine, from || to].filter(Boolean).length
   const canSelect = rights.assign && tab.value === 'open' && !isReport
   const allOnPage = rows.length > 0 && rows.every((r) => selected.includes(r.complaintId))
   // Clears the filters only: the view, tab and sort stay, and a non-date `from` (report mode marker) is kept. One URL update.
@@ -269,7 +267,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
         const s = sites.site(c.atmId)
         return (
           <span className="block">
-            <span className="block text-ink-soft tabular-nums">{c.siteId || s?.siteId || 'â€”'}</span>
+            <span className="block whitespace-nowrap text-ink-soft tabular-nums">{c.siteId || s?.siteId || '—'}</span>
             {s?.location ? (
               <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={s.location}>
                 {s.location}
@@ -279,26 +277,26 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
         )
       },
     },
-    { key: 'state', header: sortHead('State', 'state'), cell: (c: ApiComplaint) => <span className="text-ink-soft">{c.state || 'â€”'}</span> },
+    { key: 'state', header: sortHead('State', 'state'), cell: (c: ApiComplaint) => <span className="whitespace-nowrap text-ink-soft">{c.state || '—'}</span> },
     {
       key: 'cat',
       header: sortHead('Issue', 'category'),
       cell: (c: ApiComplaint) => (
         <span className="block">
-          <span className="block text-ink-soft">{c.category}</span>
-          <span className="block text-[11px] text-muted">{c.subcategory}</span>
+          <span className="block max-w-[11rem] truncate text-ink-soft" title={c.category}>{c.category}</span>
+          <span className="block max-w-[11rem] truncate text-[11px] text-muted" title={c.subcategory}>{c.subcategory}</span>
         </span>
       ),
     },
-    // slaHours follows priority (Critical 24h â€¦ Low 120h), so it sorts by urgency rather than alphabetically.
-    { key: 'pri', header: sortHead('Priority', 'slaHours'), cell: (c: ApiComplaint) => <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority}</Badge> },
+    // slaHours follows priority (Critical 24h … Low 120h), so it sorts by urgency rather than alphabetically.
+    { key: 'pri', header: sortHead('Priority', 'slaHours'), className: 'whitespace-nowrap', cell: (c: ApiComplaint) => <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority}</Badge> },
     {
       key: 'owner',
       header: sortHead('Owner', 'ownerName'),
       cell: (c: ApiComplaint) => (
         <span className="block">
-          <span className={c.ownerName ? 'block text-ink' : 'block text-warning-700'}>{c.ownerName ?? 'Unassigned'}</span>
-          <span className="block text-[11px] text-muted">{c.department}</span>
+          <span className={c.ownerName ? 'block max-w-[10rem] truncate text-ink' : 'block whitespace-nowrap text-warning-700'} title={c.ownerName}>{c.ownerName ?? 'Unassigned'}</span>
+          <span className="block max-w-[10rem] truncate text-[11px] text-muted" title={c.department}>{c.department}</span>
         </span>
       ),
     },
@@ -321,7 +319,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
       key: 'esc',
       header: sortHead('Escalation', 'escalationLevel'),
       cell: (c: ApiComplaint) =>
-        c.status === 'Open' && c.escalationLevel > 1 ? <Badge tone={c.escalationLevel >= 3 ? 'danger' : 'warning'}>{ESC_LABEL[c.escalationLevel] ?? `L${c.escalationLevel}`}</Badge> : <span className="text-subtle">â€”</span>,
+        c.status === 'Open' && c.escalationLevel > 1 ? <Badge tone={c.escalationLevel >= 3 ? 'danger' : 'warning'}>{ESC_LABEL[c.escalationLevel] ?? `L${c.escalationLevel}`}</Badge> : <span className="text-subtle">—</span>,
     },
     {
       key: 'status',
@@ -331,28 +329,35 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
           <Badge tone={STATUS_TONE[c.status]} dot>
             {statusLabel(c)}
           </Badge>
-          {c.status === 'Open' ? <span className="mt-0.5 block text-[11px] text-muted">{c.subStatus}</span> : null}
+          {c.status === 'Open' ? <span className="mt-0.5 block max-w-[10rem] truncate text-[11px] text-muted" title={c.subStatus}>{c.subStatus}</span> : null}
         </span>
       ),
     },
-    { key: 'docket', header: sortHead('Docket', 'docket'), cell: (c: ApiComplaint) => <span className="text-ink-soft tabular-nums">{c.docket || 'â€”'}</span> },
+    { key: 'docket', header: sortHead('Docket', 'docket'), cell: (c: ApiComplaint) => <span className="whitespace-nowrap text-ink-soft tabular-nums">{c.docket || '—'}</span> },
   ]
 
   return (
     <>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
+        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+          <Select
+            className="w-48 shrink-0"
             value={tab.value}
-            onChange={(v: string) => {
+            aria-label="Status"
+            onChange={(e: Change) => {
               setSelected([])
-              update({ tab: v === 'open' ? '' : v, sort: '' })
+              update({ tab: e.target.value === 'open' ? '' : e.target.value, sort: '' })
             }}
-            tabs={TABS.map((t, i) => ({ value: t.value, label: t.label, count: tabCounts?.[i] }))}
-          />
-          <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, title, franchise, docket" aria-label="Search complaints" />
-          <Select className="w-40" value={values.quick} onChange={(e: Change) => update({ quick: e.target.value })} aria-label="Quick filter">
+          >
+            {TABS.map((t, i) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+                {tabCounts?.[i] != null ? ` (${tabCounts[i].toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, title, franchise, docket" aria-label="Search complaints" />
+          <Select className="w-36 shrink-0" value={values.quick} onChange={(e: Change) => update({ quick: e.target.value })} aria-label="Quick filter">
             <option value="">All complaints</option>
             {QUICK.map((q) => (
               <option key={q.value} value={q.value}>
@@ -360,43 +365,30 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
               </option>
             ))}
           </Select>
-          <Select className="w-32" value={values.priority} onChange={(e: Change) => update({ priority: e.target.value })} aria-label="Priority">
+          <Select className="w-32 shrink-0" value={values.priority} onChange={(e: Change) => update({ priority: e.target.value })} aria-label="Priority">
             <option value="">Any priority</option>
             {(meta?.priorities ?? ['Critical', 'High', 'Medium', 'Low']).map((p) => (
               <option key={p}>{p}</option>
             ))}
           </Select>
-          <Select className="w-40" value={values.category} onChange={(e: Change) => update({ category: e.target.value, sub: '' })} aria-label="Category">
-            <option value="">Any category</option>
-            {Object.keys(meta?.categories ?? {}).map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </Select>
-          <Select className="w-40" value={values.department} onChange={(e: Change) => update({ department: e.target.value })} aria-label="Department">
-            <option value="">Any department</option>
-            {(meta?.departments ?? []).map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </Select>
-          <MultiPick allLabel="All states" noun="states" options={stateOptions.map((s) => ({ value: s }))} value={states} onChange={(next) => update({ state: joinList(next) })} />
-          {sites.projects.length || projects.length ? (
-            <MultiPick allLabel="All projects" noun="projects" width={260} options={sites.projects.map((p) => ({ value: p }))} value={projects} onChange={(next) => update({ project: joinList(next) })} />
-          ) : null}
-          <Select className="w-36" value={values.sla} onChange={(e: Change) => update({ sla: e.target.value })} aria-label="SLA">
+          <Select className="w-36 shrink-0" value={values.sla} onChange={(e: Change) => update({ sla: e.target.value })} aria-label="SLA">
             <option value="">Any SLA</option>
             <option value="breached">SLA breached</option>
             <option value="within">Not breached</option>
           </Select>
-          <DatePresets from={from} to={to} onPick={pickDates} />
-          <DateRange />
-          <Popover label={columnFilters ? `Column filters Â· ${columnFilters}` : 'Column filters'} icon="filter" active={columnFilters > 0} width={260}>
+          <Popover label={moreCount ? `More (${moreCount})` : 'More'} icon="filter" active={moreCount > 0} width={330} align="right">
             {() => (
-              <div className="flex flex-col gap-2 p-1">
-                <label className="flex flex-col gap-1 text-xs text-muted">
-                  ATM ID
-                  <Input value={atmSearch.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atmSearch.onChange(e.target.value)} placeholder="Exact ATM ID" aria-label="ATM ID" />
+              <div className="flex flex-col gap-2 p-1 text-xs text-muted">
+                <label className="flex flex-col gap-1">
+                  Category
+                  <Select value={values.category} onChange={(e: Change) => update({ category: e.target.value, sub: '' })} aria-label="Category">
+                    <option value="">Any category</option>
+                    {Object.keys(meta?.categories ?? {}).map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </Select>
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-muted">
+                <label className="flex flex-col gap-1">
                   Sub-category
                   <Select value={values.sub} onChange={(e: Change) => update({ sub: e.target.value })} aria-label="Sub-category">
                     <option value="">Any sub-category</option>
@@ -405,7 +397,31 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
                     ))}
                   </Select>
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-muted">
+                <label className="flex flex-col gap-1">
+                  Department
+                  <Select value={values.department} onChange={(e: Change) => update({ department: e.target.value })} aria-label="Department">
+                    <option value="">Any department</option>
+                    {(meta?.departments ?? []).map((d) => (
+                      <option key={d}>{d}</option>
+                    ))}
+                  </Select>
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <MultiPick allLabel="All states" noun="states" options={stateOptions.map((s) => ({ value: s }))} value={states} onChange={(next) => update({ state: joinList(next) })} />
+                  {sites.projects.length || projects.length ? (
+                    <MultiPick allLabel="All projects" noun="projects" width={260} options={sites.projects.map((p) => ({ value: p }))} value={projects} onChange={(next) => update({ project: joinList(next) })} />
+                  ) : null}
+                </div>
+                <span className="flex flex-col gap-1">
+                  Received
+                  <DatePresets from={from} to={to} onPick={pickDates} />
+                  <DateRange className="!flex-nowrap" />
+                </span>
+                <label className="flex flex-col gap-1">
+                  ATM ID
+                  <Input value={atmSearch.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atmSearch.onChange(e.target.value)} placeholder="Exact ATM ID" aria-label="ATM ID" />
+                </label>
+                <label className="flex flex-col gap-1">
                   Owner
                   <Select value={values.owner} onChange={(e: Change) => update({ owner: e.target.value })} aria-label="Owner" disabled={values.mine === '1'}>
                     <option value="">Any owner</option>
@@ -417,35 +433,33 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
                     {values.owner && !employees?.some((p) => p.employeeId === values.owner) ? <option value={values.owner}>{values.owner}</option> : null}
                   </Select>
                 </label>
+                <span className="flex items-center gap-2 text-[13px] text-ink-soft">
+                  <Switch checked={values.mine === '1'} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Assigned to me" />
+                  Assigned to me
+                </span>
               </div>
             )}
           </Popover>
-          <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
-            <Switch checked={values.mine === '1'} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Assigned to me" />
-            Assigned to me
-          </label>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto flex items-center gap-1">
+          <span className="flex shrink-0 items-center gap-1">
             <ColumnChooser columns={COLUMNS} hidden={hidden} onChange={setHidden} defaults={DEFAULT_HIDDEN} />
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
-              Refresh
-            </Button>
+            <Button variant="ghost" size="sm" icon="refresh" onClick={reload} aria-label="Refresh" title="Refresh" />
             {rights.export ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!total}>
-                Export CSV
+                Export
               </Button>
             ) : null}
           </span>
         </div>
 
         {clientMode && client.data?.truncated ? (
-          <Alert tone="info" className="m-2 shrink-0">
+          <p className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1 text-[12px] text-brand-800" title="Narrow the dates or other filters for a complete list.">
             These filters are applied in the browser on the first {CLIENT_CAP.toLocaleString('en-IN')} of {client.data.total.toLocaleString('en-IN')} matching complaints. Narrow the dates or other filters for a complete list.
-          </Alert>
+          </p>
         ) : null}
 
         {selected.length && canSelect ? (

@@ -3,7 +3,7 @@
 // "Export"; each report needs View on its own module) and the same server CSV export for the audited reports.
 // Category, report, filters, page and rows per page live in the URL. API mode: reports the server builds (approved /
 // locked data, server pagination, CSV + Excel export) render through ServerMisReport.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { NAV, matchLink } from '~/shell/nav'
 import { apiEnabled } from '@/lib/api'
 import { downloadAuthed } from '@/data/docsApi'
@@ -370,6 +370,12 @@ export default function Mis() {
   const s = useOpsSources()
   const { values, page, update } = useUrlFilters(FILTER_KEYS)
   const now = useMemo(() => Date.now(), [])
+  const [charts, setCharts] = useState(() => localStorage.getItem('mis:charts') === '1')
+  const toggleCharts = () =>
+    setCharts((v) => {
+      localStorage.setItem('mis:charts', v ? '0' : '1')
+      return !v
+    })
   const cat = (CATEGORIES.find((c) => String(c.id) === values.cat)?.id ?? 1) as 1 | 2 | 3 | 4
   const list = REPORTS.filter((r) => r.category === cat)
   const def = list.find((r) => r.key === values.report) ?? list[0]
@@ -384,42 +390,38 @@ export default function Mis() {
     )
   return (
     <IntelFrame title="Operations MIS & AI" active="/operations/mis" sub="Consolidated operations reporting: summary charts plus detailed, transaction-level reports from the live masters.">
-      <div className="grid gap-3 lg:grid-cols-3">
-        <SubmissionTrend s={s} kind={values.trend === 'cl' ? 'Cash Loading' : 'CBR'} onKind={(k) => upd({ trend: k === 'Cash Loading' ? 'cl' : '' }, { replace: true })} />
-        <EodPie s={s} />
-        <DisputeBar s={s} />
-      </div>
-      <p className="text-[12px] text-muted">{pending} CBR / cash loading records are still in the verification workflow. Charts read the live CBR / cash loading, EOD and dispute masters.</p>
-
-      <div role="tablist" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="tab"
-            aria-selected={cat === c.id}
-            onClick={() => upd({ ...RESET, cat: c.id === 1 ? '' : String(c.id), report: '' })}
-            className={`rounded-lg border p-3 text-left transition ${cat === c.id ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-line-strong'}`}
-          >
-            <div className={`text-[13px] font-semibold ${cat === c.id ? 'text-brand-700' : 'text-ink'}`}>
-              {c.id}. {c.title}
-            </div>
-            <div className="mt-0.5 text-[11px] text-muted">{c.sub}</div>
-            <div className="mt-1 text-[11px] text-ink-soft">{REPORTS.filter((r) => r.category === c.id).length} reports</div>
-          </button>
-        ))}
+      <div className="flex items-center gap-2">
+        <Select className="w-80 shrink-0" aria-label="Report category" value={String(cat)} onChange={(e: { target: { value: string } }) => upd({ ...RESET, cat: e.target.value === '1' ? '' : e.target.value, report: '' })}>
+          {CATEGORIES.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.id}. {c.title} ({REPORTS.filter((r) => r.category === c.id).length})
+            </option>
+          ))}
+        </Select>
+        <Select className="w-72 shrink-0" aria-label="Report" value={def.key} onChange={(e: { target: { value: string } }) => e.target.value !== def.key && upd({ ...RESET, report: e.target.value === list[0].key ? '' : e.target.value })}>
+          {list.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name}
+            </option>
+          ))}
+        </Select>
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={`${CATEGORIES.find((c) => c.id === cat)?.sub ?? ''} · ${pending} CBR / cash loading records are still in the verification workflow. Each module also keeps its own detailed reports. Downloads follow the MIS “Export” permission.`}>
+          {CATEGORIES.find((c) => c.id === cat)?.sub} · {pending} CBR / cash loading records still in verification
+        </span>
+        <Button size="sm" variant="secondary" icon="chart" className="shrink-0" aria-pressed={charts} onClick={toggleCharts}>
+          {charts ? 'Hide charts' : 'Charts'}
+        </Button>
       </div>
 
-      <div className="scrollbar-thin flex gap-2 overflow-x-auto">
-        {list.map((r) => (
-          <Button key={r.key} size="sm" variant={def.key === r.key ? 'primary' : 'secondary'} className="shrink-0" onClick={() => def.key !== r.key && upd({ ...RESET, report: r.key === list[0].key ? '' : r.key })}>
-            {r.name}
-          </Button>
-        ))}
-      </div>
+      {charts ? (
+        <div className="grid gap-3 lg:grid-cols-3">
+          <SubmissionTrend s={s} kind={values.trend === 'cl' ? 'Cash Loading' : 'CBR'} onKind={(k) => upd({ trend: k === 'Cash Loading' ? 'cl' : '' }, { replace: true })} />
+          <EodPie s={s} />
+          <DisputeBar s={s} />
+        </div>
+      ) : null}
 
       {apiEnabled && serverReportKey(def.key) ? <ServerMisReport key={def.key} def={def} /> : <ReportView key={def.key} def={def} s={s} now={now} values={values} page={page} update={upd} />}
-      <p className="text-[11px] text-muted">Each module also keeps its own detailed reports. Downloads follow the MIS “Export” permission; the server applies the same access rules to report exports.</p>
     </IntelFrame>
   )
 }

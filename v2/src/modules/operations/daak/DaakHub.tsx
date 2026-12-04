@@ -8,7 +8,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { DELIVERY_STATUSES, INWARD_STATUSES, daakLoader, useDaakLoad, useDaakState, type ChequeRecord } from '@/data/daakData'
 import { apiEnabled } from '@/data/opsApi'
 import { canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, PageHeader, StatCard } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, PageHeader } from '~/ds/ui'
+import { Strip, StripItem } from '~/modules/finance/strip'
 import { Tabs } from '~/ds/kit'
 import AddressTab from './AddressTab'
 import ExpensesTab from './ExpensesTab'
@@ -43,12 +44,14 @@ function Dashboard() {
   )
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Inward dak" value={inward.length} hint={`${pendingInward} awaiting assignment / storage`} icon="arrowLeft" to={`${BASE}/inward`} />
-        <StatCard label="Outward dak" value={outward.length} hint={`${inTransit} dispatched / in transit`} icon="arrowRight" to={`${BASE}/outward`} />
-        <StatCard label="Courier spend" value={rupees(spend)} hint={`${expenses.length} linked HRMS expense(s)`} icon="receipt" to={`${BASE}/expenses`} />
-        <StatCard label="Expense not raised" value={noExpense} hint="Dispatches with charges but no expense ref." icon="bag" to={`${BASE}/outward`} />
-      </div>
+      <Strip>
+        <StripItem label="Inward dak" value={inward.length} title={`${pendingInward} awaiting assignment / storage`} to={`${BASE}/inward`} />
+        <StripItem label="Awaiting assignment / storage" value={pendingInward} warn={pendingInward > 0} to={`${BASE}/inward`} />
+        <StripItem label="Outward dak" value={outward.length} title={`${inTransit} dispatched / in transit`} to={`${BASE}/outward`} />
+        <StripItem label="In transit" value={inTransit} to={`${BASE}/outward`} />
+        <StripItem label="Courier spend" value={rupees(spend)} title={`${expenses.length} linked HRMS expense(s)`} to={`${BASE}/expenses`} />
+        <StripItem label="Expense not raised" value={noExpense} title="Dispatches with charges but no expense ref." warn={noExpense > 0} to={`${BASE}/outward`} />
+      </Strip>
       <div className="grid gap-3 lg:grid-cols-3">
         <Card>
           <CardHeader title="Inward by status" />
@@ -104,9 +107,9 @@ function Cheques() {
   const { cheques } = useDaakState()
   return (
     <div className="space-y-3">
-      <Alert tone="warning" title="Sample data — not saved to the server">
-        Cheques in custody are a built-in demo list in both modes; the server has no cheque custody register yet.
-      </Alert>
+      <p className="truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700" title="Cheques in custody are a built-in demo list in both modes; the server has no cheque custody register yet.">
+        <b>Sample data — not saved to the server.</b> Cheques in custody are a built-in demo list in both modes; the server has no cheque custody register yet.
+      </p>
       <Card className="flex flex-col overflow-hidden">
         <DataTable
           rows={cheques}
@@ -137,33 +140,41 @@ export default function DaakHub() {
   const tab: TabKey = TABS.some((t) => t.value === raw) ? (raw as TabKey) : (ALIAS[raw] ?? 'dashboard')
 
   return (
-    <div className="flex flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Postal & courier"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Postal & courier' }]}
-        meta={!canManageDak(u) ? <Badge tone="warning">View only — Postal / Courier Executive or Admin manages records</Badge> : null}
+        singleLine
+        meta={!canManageDak(u) ? <span title="Postal / Courier Executive or Admin manages records"><Badge tone="warning">View only</Badge></span> : null}
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.</p>
-      <div className="mb-3">
-        <SignedInAs hint="Neha Sharma = Postal / Courier Executive · Meera Iyer = Admin approver" />
+      <div className="mb-2 flex shrink-0 items-center gap-3 text-[12px] text-muted">
+        <span className="min-w-0 flex-1 truncate" title="Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.">
+          Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.
+        </span>
+        <span className="shrink-0">
+          <SignedInAs hint="Neha Sharma = Postal / Courier Executive · Meera Iyer = Admin approver" />
+        </span>
       </div>
       {apiEnabled && load.error ? (
-        <Alert className="mb-3" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void daakLoader.reload()}>Retry</Button>}>
+        <Alert className="mb-2 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void daakLoader.reload()}>Retry</Button>}>
           Could not load from the server: {load.error}
         </Alert>
       ) : null}
-      {apiEnabled && load.loading && !load.error ? (
-        <Alert tone="info" className="mb-3">
-          Loading from the server…
-        </Alert>
-      ) : null}
-      <Tabs value={tab} onChange={(v: string) => v !== tab && navigate(v === 'dashboard' ? BASE : `${BASE}/${v}`)} tabs={TABS.map((t) => ({ ...t }))} className="mb-3" />
-      {tab === 'dashboard' ? <Dashboard /> : null}
-      {tab === 'inward' ? <InwardTab /> : null}
-      {tab === 'outward' ? <OutwardTab /> : null}
-      {tab === 'address-master' ? <AddressTab /> : null}
-      {tab === 'expenses' ? <ExpensesTab /> : null}
-      {tab === 'cheques' ? <Cheques /> : null}
+      {apiEnabled && load.loading && !load.error ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading from the server…</p> : null}
+      <Tabs value={tab} onChange={(v: string) => v !== tab && navigate(v === 'dashboard' ? BASE : `${BASE}/${v}`)} tabs={TABS.map((t) => ({ ...t }))} className="mb-3 shrink-0" />
+      {tab === 'inward' || tab === 'outward' ? (
+        <>
+          {tab === 'inward' ? <InwardTab /> : null}
+          {tab === 'outward' ? <OutwardTab /> : null}
+        </>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+          {tab === 'dashboard' ? <Dashboard /> : null}
+          {tab === 'address-master' ? <AddressTab /> : null}
+          {tab === 'expenses' ? <ExpensesTab /> : null}
+          {tab === 'cheques' ? <Cheques /> : null}
+        </div>
+      )}
     </div>
   )
 }

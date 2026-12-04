@@ -14,11 +14,12 @@ import { loadReminders, saveStuckDays, sendReminders, uniqueByName, useRecipient
 import { RecipientPicker } from './RecipientPicker'
 import { apiEnabled } from '@/lib/api'
 import { Bars } from '@/pages/projects/bands'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Modal } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, Field, Input, Modal } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { toneOf } from '../lib'
-import { AiGuardNote, DataTable, FilterSelect, HubLoad, PageShell, Panel, StatStrip, TableBar, Tabs, type Col } from './kit'
+import { Strip, StripItem } from '~/modules/finance/strip'
+import { DataTable, FilterSelect, HubLoad, PageShell, Panel, TableBar, Tabs, type Col } from './kit'
 
 const TILES = [
   { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/master-data/engineers', icon: 'wrench', tag: '§12' },
@@ -72,7 +73,7 @@ export default function MasterOverview() {
 /** Sites & Projects › Site setup tracker: which department, site and employee has setup work pending (§11). */
 export function SetupTracker() {
   return (
-    <PageShell back={false} title="Site setup tracker" sub="AI-based monitoring of completion and pendency across every FR site (§11). Figures come from the live Master Data.">
+    <PageShell back={false} title="Site setup tracker" sub={<span className="block truncate" title="AI-based monitoring of completion and pendency across every FR site (§11). Figures come from the live Master Data.">AI-based monitoring of completion and pendency across every FR site (§11). Figures come from the live Master Data.</span>}>
       <HubLoad which={['sites']}>
         <Monitoring />
       </HubLoad>
@@ -92,21 +93,18 @@ function Monitoring() {
 
   return (
     <>
-      <Card>
-        <CardHeader title="Dexter AI · Master Data intelligence" icon="sparkles" description="Which department, site, project and employee has what work pending" />
-        <div className="space-y-3 p-4">
-          <p className="text-[13px] text-muted">Department-wise and employee-wise pendency, missing documents, delays, completion prediction and automatic pending alerts — re-computed every time the data changes.</p>
-          <AiGuardNote />
-        </div>
-      </Card>
-      <StatStrip
-        items={[
-          { label: 'Total sites', value: sites.length.toLocaleString('en-IN'), tone: 'blue' },
-          { label: 'Completed sites', value: completed.toLocaleString('en-IN'), tone: 'green' },
-          { label: 'Incomplete projects', value: (sites.length - completed).toLocaleString('en-IN'), tone: 'amber' },
-          { label: 'Pending activities', value: acts.length.toLocaleString('en-IN'), tone: 'red' },
-        ]}
-      />
+      <Strip>
+        <span className="flex items-center gap-1 font-medium text-ink-soft" title="Department-wise and employee-wise pendency, missing documents, delays, completion prediction and automatic pending alerts — re-computed every time the data changes.">
+          <Icon name="sparkles" size={13} /> Dexter AI
+        </span>
+        <StripItem label="Total sites" value={sites.length.toLocaleString('en-IN')} />
+        <StripItem label="Completed" value={completed.toLocaleString('en-IN')} />
+        <StripItem label="Incomplete" value={(sites.length - completed).toLocaleString('en-IN')} warn={sites.length - completed > 0} />
+        <StripItem label="Pending activities" value={acts.length.toLocaleString('en-IN')} danger={acts.length > 0} />
+        <span className="min-w-0 truncate text-warning-700" title="AI never marks any work Approved or Completed by itself. It only analyses data, identifies pendency and gives suggestions. The final status is updated only by the action and verification of the authorised user of the concerned department (§11.4).">
+          AI never marks work Approved or Completed by itself — final status is set only by the authorised user (§11.4).
+        </span>
+      </Strip>
       <Tabs<Tab>
         value={tab}
         onChange={setTab}
@@ -441,17 +439,15 @@ function PredictView({ sites, frName }: { sites: Site[]; frName: (id: string) =>
   ]
   return (
     <div className="space-y-4">
-      <Alert tone="info" title="Estimate only.">
-        ETA = remaining target days of the current step + target days of every step still open (+10 days if the current step is On Hold). It is a planning aid — completion is recorded only when the authorised user completes each step.
-      </Alert>
-      <StatStrip
-        items={[
-          { label: 'Incomplete sites', value: all.length },
-          { label: 'Likely within 30 days', value: all.filter((r) => r.days <= 30).length, tone: 'green' },
-          { label: '31 – 60 days', value: all.filter((r) => r.days > 30 && r.days <= 60).length, tone: 'blue' },
-          { label: 'More than 60 days', value: all.filter((r) => r.days > 60).length, tone: 'amber' },
-        ]}
-      />
+      <Strip>
+        <span className="font-medium text-ink-soft" title="ETA = remaining target days of the current step + target days of every step still open (+10 days if the current step is On Hold). It is a planning aid — completion is recorded only when the authorised user completes each step.">
+          Estimate only
+        </span>
+        <StripItem label="Incomplete sites" value={all.length} />
+        <StripItem label="Likely ≤ 30 days" value={all.filter((r) => r.days <= 30).length} />
+        <StripItem label="31 – 60 days" value={all.filter((r) => r.days > 30 && r.days <= 60).length} />
+        <StripItem label="> 60 days" value={all.filter((r) => r.days > 60).length} warn />
+      </Strip>
       <DataTable
         rows={rows}
         cols={cols}

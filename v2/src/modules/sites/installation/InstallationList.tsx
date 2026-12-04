@@ -11,8 +11,8 @@ import type { SiteMasterRow } from '@/data/projects'
 import { Bars, Donut } from '@/pages/projects/bands'
 import { AGING, agingOf, fmtD, isOpenTask, pctTxt, todayIso, type AgingBucket } from '@/pages/projects/format'
 import { approvalSplit, computeKpis, equipmentStatus, pendingReviewCount, rejectedPhotoCount, stageProgress, useSiteMasterData } from '@/pages/projects/metrics'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, LinkButton, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
-import { Stat } from '~/ds/kit'
+import { Badge, Button, Card, CardHeader, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Strip, StripItem } from '~/modules/finance/strip'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { FilterChip, Progress, toneOf, withReport } from '../lib'
@@ -115,39 +115,62 @@ export default function InstallationList() {
   const cur = Math.min(page, pages)
   const pageRows = filtered.slice((cur - 1) * size, cur * size)
   const active = KEYS.filter((k) => f(k) && k !== 'history')
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [showCharts, setShowCharts] = useState(() => localStorage.getItem('install:charts') === '1')
+  const toggleCharts = () =>
+    setShowCharts((v) => {
+      localStorage.setItem('install:charts', v ? '0' : '1')
+      return !v
+    })
   const canStart = !isReport && canInstall('Start')
 
-  const tile = (label: string, value: number, hint: string, on: boolean, go: () => void, tone?: string) => (
-    <button type="button" onClick={go} className={`rounded-lg text-left ring-brand-500 ${on ? 'ring-2' : ''}`} aria-pressed={on}>
-      <StatCard label={label} value={value.toLocaleString('en-IN')} hint={hint} tone={tone} />
+  const badge = (label: string, value: number, title: string, on: boolean, go: () => void, tone?: 'info' | 'warning' | 'danger' | 'success' | 'violet') => (
+    <button key={label} type="button" onClick={go} title={title} aria-pressed={on} className={`rounded-full ${on ? 'ring-2 ring-brand-500' : ''}`}>
+      <Badge tone={value ? tone : undefined}>
+        {value.toLocaleString('en-IN')} {label}
+      </Badge>
     </button>
   )
   const select = (label: string, key: Key, options: string[], all = 'All', value = f(key)) => (
-    <Field label={label} className="min-w-[150px] flex-1">
-      <Select value={value} onChange={(e: Ev) => setF(key, e.target.value)} aria-label={label}>
-        <option value="">{all}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </Select>
-    </Field>
+    <Select value={value} onChange={(e: Ev) => setF(key, e.target.value)} aria-label={label} title={label}>
+      <option value="">{all}</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </Select>
   )
+  const extra = (['approval', 'exec'] as Key[]).filter((k) => f(k)).length
 
   return (
-    <div className="space-y-4">
+    <div data-fill={showCharts ? undefined : true} className={showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'}>
       <PageHeader
         title="Site installation"
         breadcrumbs={[{ label: 'Projects', to: link('/projects/active') }, { label: 'Site installation' }]}
+        singleLine
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap" title="Readiness, equipment installation, operational activation, documentation and final approval — one workflow shared with the franchise mobile app. Only running records are listed; completed, closed and archived records are under History.">
+            {badge('running', items.filter((x) => x.running).length, 'Eligible in-progress records', !history && !status, () => drill({}))}
+            {badge('CRM verify', count('Submitted by Franchise'), 'Awaiting CRM verification · franchise submitted', status === 'Submitted by Franchise', () => drill({ status: 'Submitted by Franchise' }), 'info')}
+            {badge('correction', count('Correction Requested'), 'Correction requested · with franchise', status === 'Correction Requested', () => drill({ status: 'Correction Requested' }), 'warning')}
+            {badge('admin approval', count('Pending Admin Approval'), 'Pending Admin approval · verified by CRM', status === 'Pending Admin Approval', () => drill({ status: 'Pending Admin Approval' }), 'violet')}
+            {badge('rejected', count('Rejected by Admin'), 'Rejected by Admin · CRM correction task', status === 'Rejected by Admin', () => drill({ status: 'Rejected by Admin' }), 'danger')}
+            {badge('approved', items.filter((x) => x.r.status === 'Approved').length, 'Approved (history) · locked & synced to Site Master', history === '1', () => drill({ history: '1' }), 'success')}
+          </span>
+        }
         actions={
           <>
-            <LinkButton to={link('/projects/ai-overview')} variant="secondary" icon="chart">
+            <Button variant="secondary" size="sm" icon="chart" onClick={() => toggleCharts()} aria-pressed={showCharts}>
+              {showCharts ? 'Hide charts' : 'Charts'}
+            </Button>
+            <LinkButton to={link('/projects/ai-overview')} variant="ghost" size="sm" icon="sparkles">
               Insights
             </LinkButton>
             {can('Export') ? (
               <Button
                 variant="secondary"
+                size="sm"
                 icon="download"
                 onClick={() => {
                   exportInstallations(filtered.map(({ r, row }) => ({ r, franchise: row?.frName ?? r.frId, location: row?.location ?? '', model: row?.model ?? '' })), `site-installation-${todayIso()}`)
@@ -158,34 +181,23 @@ export default function InstallationList() {
               </Button>
             ) : null}
             {canStart ? (
-              <LinkButton to="/projects/installation/new" icon="plus">
+              <LinkButton to="/projects/installation/new" size="sm" icon="plus">
                 New site installation
               </LinkButton>
             ) : null}
           </>
         }
       />
-      <p className="-mt-2 max-w-3xl text-[13px] text-muted">Readiness, equipment installation, operational activation, documentation and final approval — one workflow shared with the franchise mobile app. Only running records are listed; completed, closed and archived records are under History.</p>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {tile('Running installations', items.filter((x) => x.running).length, 'Eligible in-progress records', !history && !status, () => drill({}))}
-        {tile('Awaiting CRM verification', count('Submitted by Franchise'), 'Franchise submitted', status === 'Submitted by Franchise', () => drill({ status: 'Submitted by Franchise' }), 'info')}
-        {tile('Correction requested', count('Correction Requested'), 'With franchise', status === 'Correction Requested', () => drill({ status: 'Correction Requested' }), 'warning')}
-        {tile('Pending Admin approval', count('Pending Admin Approval'), 'Verified by CRM', status === 'Pending Admin Approval', () => drill({ status: 'Pending Admin Approval' }), 'violet')}
-        {tile('Rejected by Admin', count('Rejected by Admin'), 'CRM correction task', status === 'Rejected by Admin', () => drill({ status: 'Rejected by Admin' }), 'warning')}
-        {tile('Approved (history)', items.filter((x) => x.r.status === 'Approved').length, 'Locked & synced to Site Master', history === '1', () => drill({ history: '1' }), 'success')}
-      </div>
+      <Strip>
+        <span className="font-medium text-ink-soft" title="Running and history records · N/A items are left out">KPIs</span>
+        <StripItem label="Installation completion" value={pctTxt(kpi.installCompletion.n, kpi.installCompletion.d)} title="Completed mandatory ÷ applicable items (N/A excluded)" />
+        <StripItem label="Approval time" value={Number.isNaN(kpi.approvalTatHrs) ? 'N/A' : `${Math.round(kpi.approvalTatHrs)} h`} title="Admin approval − final submission" />
+        <StripItem label="Avg installation time" value={Number.isNaN(kpi.avgInstallTatDays) ? 'N/A' : `${Math.round(kpi.avgInstallTatDays)} days`} title="Approval − installation start" />
+        <StripItem label="Rejection rate" value={pctTxt(kpi.rejection.n, kpi.rejection.d)} title="Rejected ÷ reviewed photos + Admin decisions" />
+      </Strip>
 
-      <Card>
-        <CardHeader title="Key performance indicators" description="Running and history records · N/A items are left out" />
-        <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4">
-          <Stat label="Installation completion" value={pctTxt(kpi.installCompletion.n, kpi.installCompletion.d)} hint="Completed mandatory ÷ applicable items (N/A excluded)" />
-          <Stat label="Approval time" value={Number.isNaN(kpi.approvalTatHrs) ? 'N/A' : `${Math.round(kpi.approvalTatHrs)} h`} hint="Admin approval − final submission" />
-          <Stat label="Average installation time" value={Number.isNaN(kpi.avgInstallTatDays) ? 'N/A' : `${Math.round(kpi.avgInstallTatDays)} days`} hint="Approval − installation start" />
-          <Stat label="Rejection rate" value={pctTxt(kpi.rejection.n, kpi.rejection.d)} hint="Rejected ÷ reviewed photos + Admin decisions" />
-        </div>
-      </Card>
-
+      {showCharts ? (
       <div className="grid gap-3 lg:grid-cols-2">
         <ChartBox title="Installation stage progress" sub="Stage-wise completion · click a bar segment to open the list">
           <Bars
@@ -222,32 +234,36 @@ export default function InstallationList() {
           <Bars data={charts.aging} series={[{ key: 'Tasks', label: 'Open tasks', color: '#7c3aed' }]} onPick={(n) => drill({ aging: n as AgingBucket, history: 'all' })} />
         </ChartBox>
       </div>
+      ) : null}
 
-      <Card className="flex flex-col overflow-hidden">
-        <CardHeader title={history === '1' ? 'History — approved / closed / archived' : history === 'all' ? 'All installation records' : 'Running installations'} description={`${filtered.length} record(s)`} />
-        <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
-          <Field label="Site / LOI / installation ID" className="min-w-[220px] flex-1">
-            <SearchInput value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Search" aria-label="Site, LOI or installation ID" />
-          </Field>
-          {select('Franchise', 'fr', opts.fr)}
-          {select('Workflow status', 'status', INSTALL_STATUSES)}
-          {select('Current stage', 'stage', STAGES.map((s) => s.key), 'All', st ? '' : stage)}
-          {select('Admin approval', 'approval', ['Not Submitted', 'Pending', 'Approved', 'Rejected'])}
-          {select('Executive / CRM', 'exec', opts.exec)}
-          <Field label="Records" className="min-w-[170px] flex-1">
-            <Select value={history} onChange={(e: Ev) => setF('history', e.target.value)} aria-label="Records">
-              <option value="">Running (in progress)</option>
-              <option value="1">History (approved / closed / archived)</option>
-              <option value="all">All (running + history)</option>
-            </Select>
-          </Field>
+      <Card className={showCharts ? 'flex h-[70vh] flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'}>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select className="!min-w-44 !flex-[1.2]" value={history} onChange={(e: Ev) => setF('history', e.target.value)} aria-label="Records">
+            <option value="">Running ({items.filter((x) => x.running).length.toLocaleString('en-IN')})</option>
+            <option value="1">History (approved / closed / archived)</option>
+            <option value="all">All (running + history)</option>
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Site, LOI or installation ID" aria-label="Site, LOI or installation ID" />
+          {select('Franchise', 'fr', opts.fr, 'All franchises')}
+          {select('Workflow status', 'status', INSTALL_STATUSES, 'All statuses')}
+          {select('Current stage', 'stage', STAGES.map((s) => s.key), 'All stages', st ? '' : stage)}
+          <Button variant="secondary" size="sm" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
+            More{extra ? ` (${extra})` : ''}
+          </Button>
+          <span className="!min-w-0 !flex-none whitespace-nowrap text-xs text-muted">{filtered.length.toLocaleString('en-IN')} record(s)</span>
         </div>
+        {moreOpen ? (
+          <div className="flex shrink-0 items-center gap-2 border-b border-line bg-sunken/50 px-3 py-2 [&>*]:w-56">
+            {select('Admin approval', 'approval', ['Not Submitted', 'Pending', 'Approved', 'Rejected'], 'Any admin approval')}
+            {select('Executive / CRM', 'exec', opts.exec, 'Any executive / CRM')}
+          </div>
+        ) : null}
         {active.length ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2">
+          <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-3 py-1.5">
             {active.map((k) => (
               <FilterChip key={k} label={`${LABEL[k]}: ${f(k)}`} onClear={() => setF(k, '')} />
             ))}
-            <Button size="sm" variant="ghost" icon="refresh" onClick={() => drill({ history })}>
+            <Button size="sm" variant="ghost" icon="refresh" className="shrink-0" onClick={() => drill({ history })}>
               Clear
             </Button>
           </div>
@@ -264,7 +280,7 @@ export default function InstallationList() {
             />
           }
           columns={[
-            { key: 'sn', header: 'S.N.', cell: (x: Item) => <span className="text-muted">{(cur - 1) * size + pageRows.indexOf(x) + 1}</span> },
+            { key: 'sn', header: 'S.N.', cell: (x: Item) => <span className="whitespace-nowrap text-muted">{(cur - 1) * size + pageRows.indexOf(x) + 1}</span> },
             {
               key: 'id',
               header: 'Installation',
@@ -279,8 +295,8 @@ export default function InstallationList() {
             },
             { key: 'site', header: 'Site / LOI number', cell: ({ r, row }: Item) => <span className="whitespace-nowrap">{r.siteId}<span className="block text-[11px] text-muted">{row?.p.loiNumber}</span></span> },
             { key: 'fr', header: 'Franchise', cell: ({ r, row }: Item) => <span className="block max-w-[200px] truncate">{row?.frName ?? r.frId}</span> },
-            { key: 'loc', header: 'Location', cell: ({ row }: Item) => row?.location },
-            { key: 'model', header: 'Model', cell: ({ row }: Item) => row?.model },
+            { key: 'loc', header: 'Location', cell: ({ row }: Item) => <span className="block max-w-[180px] truncate" title={row?.location}>{row?.location}</span> },
+            { key: 'model', header: 'Model', cell: ({ row }: Item) => <span className="whitespace-nowrap">{row?.model}</span> },
             { key: 'exec', header: 'Executive / CRM', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.executive}<span className="block text-[11px] text-muted">CRM · {r.crmExecutive}</span></span> },
             { key: 'stage', header: 'Current stage', cell: ({ r }: Item) => <span className="whitespace-nowrap">{currentStage(r).n}. {currentStage(r).short}</span> },
             { key: 'pct', header: 'Completion', cell: ({ r }: Item) => <Progress pct={installCompletion(r).pct} className="w-[120px]" /> },
@@ -300,14 +316,14 @@ export default function InstallationList() {
                 )
               },
             },
-            { key: 'status', header: 'Status', cell: ({ r }: Item) => <Badge tone={toneOf(r.status)}>{r.status}</Badge> },
+            { key: 'status', header: 'Status', cell: ({ r }: Item) => <span className="whitespace-nowrap"><Badge tone={toneOf(r.status)}>{r.status}</Badge></span> },
             { key: 'approval', header: 'Admin approval', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.approval}</span> },
             { key: 'upd', header: 'Updated', cell: ({ r }: Item) => <span className="whitespace-nowrap text-muted">{fmtD(r.updatedAt)}</span> },
             {
               key: 'open',
               header: '',
               cell: ({ r }: Item) => (
-                <Link to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} className="text-[12px] font-medium text-brand-700 hover:underline">
+                <Link to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} className="whitespace-nowrap text-[12px] font-medium text-brand-700 hover:underline">
                   Open
                 </Link>
               ),

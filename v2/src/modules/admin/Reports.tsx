@@ -172,6 +172,7 @@ export function ReportsCatalogue() {
   return (
     <>
       <ClientList
+        oneLine
         title="Reports"
         noun={['report', 'reports']}
         rows={entries}

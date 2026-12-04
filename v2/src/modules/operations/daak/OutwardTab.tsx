@@ -22,7 +22,7 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { AddressEditor } from './AddressTab'
-import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, StatusTiles, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
+import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
 
 /** Address Master picker — search and reuse a saved address, or add a new one. */
 function AddressPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -371,17 +371,18 @@ export default function OutwardTab() {
   const setOpen = (id: string) => update({ open: id, page }, { replace: !id })
 
   return (
-    <div className="space-y-3">
-      <StatusTiles statuses={DELIVERY_STATUSES} count={(s) => outward.filter((r) => r.deliveryStatus === s).length} value={status} onPick={(s) => update({ status: s })} />
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-80" value={search.draft} onChange={search.onChange} placeholder="Search ID, recipient, address, AWB, document, expense ref…" aria-label="Search outward dak" />
-          <Select className="w-40!" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Delivery status">
-            <option value="">All statuses</option>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select className="w-48! shrink-0" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Delivery status">
+            <option value="">All statuses ({outward.length})</option>
             {DELIVERY_STATUSES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {s} ({outward.filter((r) => r.deliveryStatus === s).length})
+              </option>
             ))}
           </Select>
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search ID, recipient, address, AWB, document, expense ref…" aria-label="Search outward dak" />
           {hasFilter ? (
             <Button
               variant="ghost"
@@ -395,7 +396,7 @@ export default function OutwardTab() {
               Clear
             </Button>
           ) : null}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
               Export
             </Button>
@@ -404,8 +405,8 @@ export default function OutwardTab() {
                 New outward dak
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[12px] text-muted">
-                <Icon name="lock" size={12} /> Create / update: Postal / Courier Executive or Admin
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+                <Icon name="lock" size={12} /> View only
               </span>
             )}
           </div>
@@ -417,15 +418,15 @@ export default function OutwardTab() {
           onRowClick={(r: OutwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="send" title="No outward dak matches" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Outward Dak ID', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
-            { key: 'date', header: 'Dispatch', cell: (r: OutwardDak) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
-            { key: 'rcp', header: 'Recipient / address snapshot', cell: (r: OutwardDak) => (<div className="max-w-72">{r.recipientName}<div className="line-clamp-2 text-[11px] text-muted">{r.addressId} · {r.addressSnapshot}</div></div>) },
-            { key: 'doc', header: 'Document', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-[11px] text-muted">{r.document.reference}</div></>) },
-            { key: 'cour', header: 'Courier / AWB', cell: (r: OutwardDak) => (<>{r.courierCompany}<div className="text-[11px] text-muted">{r.awb || '—'}</div></>) },
-            { key: 'chg', header: 'Charges / paid by', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-[11px] text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
-            { key: 'exp', header: 'Expense ref.', cell: (r: OutwardDak) => (r.expenseRef ? <span className="font-semibold text-success-700">{r.expenseRef}</span> : <span className="text-muted">—</span>) },
-            { key: 'del', header: 'Delivery', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-[11px] text-success-700">POD ✓</div> : null}</>) },
-            { key: 'open', header: '', cell: (r: OutwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'id', header: 'Outward Dak ID', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
+            { key: 'date', header: 'Dispatch', className: 'whitespace-nowrap', cell: (r: OutwardDak) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
+            { key: 'rcp', header: 'Recipient / address snapshot', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<div className="max-w-72 truncate">{r.recipientName}<div className="truncate text-[11px] text-muted" title={r.addressSnapshot}>{r.addressId} · {r.addressSnapshot}</div></div>) },
+            { key: 'doc', header: 'Document', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-[11px] text-muted">{r.document.reference}</div></>) },
+            { key: 'cour', header: 'Courier / AWB', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.courierCompany}<div className="text-[11px] text-muted">{r.awb || '—'}</div></>) },
+            { key: 'chg', header: 'Charges / paid by', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-[11px] text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
+            { key: 'exp', header: 'Expense ref.', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (r.expenseRef ? <span className="font-semibold text-success-700">{r.expenseRef}</span> : <span className="text-muted">—</span>) },
+            { key: 'del', header: 'Delivery', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-[11px] text-success-700">POD ✓</div> : null}</>) },
+            { key: 'open', header: '', className: 'whitespace-nowrap', cell: (r: OutwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
