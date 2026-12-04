@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { can, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { STAGES, INSTALL_STATUSES, currentStage, exportInstallations, installCompletion, isCrmRole, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { STAGES, INSTALL_STATUSES, currentStage, exportInstallations, installCompletion, canInstall, useInstallAccess, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
 import type { SiteMasterRow } from '@/data/projects'
 import { Bars, Donut } from '@/pages/projects/bands'
 import { AGING, agingOf, fmtD, isOpenTask, pctTxt, todayIso, type AgingBucket } from '@/pages/projects/format'
@@ -31,6 +31,7 @@ export default function InstallationList() {
   const link = (to: string) => withReport(to, isReport)
   const [sp, setSp] = useSearchParams()
   const { rows, installs, tasks } = useSiteMasterData()
+  useInstallAccess()
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(25)
   const f = (k: Key) => sp.get(k) ?? ''
@@ -114,7 +115,7 @@ export default function InstallationList() {
   const cur = Math.min(page, pages)
   const pageRows = filtered.slice((cur - 1) * size, cur * size)
   const active = KEYS.filter((k) => f(k) && k !== 'history')
-  const canStart = !isReport && isCrmRole()
+  const canStart = !isReport && canInstall('Start')
 
   const tile = (label: string, value: number, hint: string, on: boolean, go: () => void, tone?: string) => (
     <button type="button" onClick={go} className={`rounded-lg text-left ring-brand-500 ${on ? 'ring-2' : ''}`} aria-pressed={on}>

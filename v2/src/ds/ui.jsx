@@ -1,9 +1,10 @@
-import { cloneElement, isValidElement, useEffect, useId, useRef } from "react";
+import { cloneElement, isValidElement, useContext, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { cx } from "./cx";
 import { COUNTRY_CODE } from "./format";
 import { Icon } from "./icons";
+import { PageTrailContext, trailFor } from "./pageTrail";
 
 /* ---------- Form controls ---------- */
 
@@ -311,7 +312,11 @@ export function CardHeader({ title, description, action, icon, tone, className =
 
 /** `singleLine` keeps the title and actions on one row from `lg` up; actions shrink instead of wrapping. */
 export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = false }) {
-  const trail = (breadcrumbs || []).filter((crumb) => crumb.to);
+  // One format everywhere: Group › [parent page of the same group] › Page (see ds/pageTrail).
+  const section = useContext(PageTrailContext);
+  const own = (breadcrumbs || []).filter((crumb) => crumb.to);
+  const { pathname } = useLocation();
+  const trail = section ? trailFor(section, own, title, pathname) : own;
   return (
     <header className={cx("mb-3 flex shrink-0 flex-wrap items-center gap-2", singleLine && "lg:flex-nowrap")}>
       <div className={cx("flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap", singleLine && "lg:shrink-0")}>
@@ -459,9 +464,9 @@ export function Modal({ open = true, title, description, onClose, children, foot
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cx("relative w-full animate-pop-in rounded-2xl border border-line bg-paper shadow-pop outline-none", width)}
+        className={cx("relative flex max-h-[calc(100dvh-2rem)] w-full animate-pop-in flex-col rounded-2xl border border-line bg-paper shadow-pop outline-none", width)}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5">
+        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold break-words text-ink">{title}</h2>
             {description ? <p className="mt-1 text-sm leading-6 text-muted">{description}</p> : null}
@@ -472,8 +477,9 @@ export function Modal({ open = true, title, description, onClose, children, foot
             </button>
           ) : null}
         </div>
-        {children ? <div className="px-6 pt-4 text-sm text-ink-soft">{children}</div> : null}
-        {footer ? <div className="mt-6 flex flex-col-reverse gap-2 rounded-b-2xl border-t border-line bg-sunken/60 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div> : <div className="h-6" />}
+        {/* Tall content scrolls inside the dialog; the title and the buttons stay on screen. */}
+        {children ? <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-1 text-sm text-ink-soft">{children}</div> : null}
+        {footer ? <div className="mt-5 flex shrink-0 flex-col-reverse gap-2 rounded-b-2xl border-t border-line bg-sunken/60 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div> : <div className="h-6 shrink-0" />}
       </div>
     </div>,
     document.body,

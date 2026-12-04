@@ -1,17 +1,31 @@
 // /finance/company-settings: the company's own particulars (invoice bill-to block, SAC/HSN, payout debit accounts,
 // payout bank list, financial years). Everyone in Finance can read them; Super Admin / Admin save (the server checks
 // it too, and audits every save with before / after).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, ErrorState, Field, Input, Loading, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
+import { GroupedMenu, MenuDetailLayout } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
 import { ACCOUNT_PURPOSES, GSTIN_RE, IFSC_RE, PAN_RE, loadCompanySettings, maskAccountNo, saveCompanySettings, type CompanyAccount, type CompanySettings } from './company'
 import { STATES } from './lookup'
 import { errText } from './lib'
+import { ApprovalChainCard, PeriodsCard, ScopesCard } from './FinanceControls'
 
 type Errors = Record<string, string>
+
+/** Side-menu sections (same pattern as Security policy: a click opens that section, the menu follows the scroll). */
+const SECTIONS = [
+  { key: 'company', label: 'Company (invoice bill-to)' },
+  { key: 'sac', label: 'Invoice service code' },
+  { key: 'accounts', label: 'Company bank accounts' },
+  { key: 'banks', label: 'Bank names' },
+  { key: 'fy', label: 'Financial years' },
+  { key: 'chain', label: 'Finance approval chain' },
+  { key: 'periods', label: 'Closed periods' },
+  { key: 'scopes', label: 'Finance data scope', admin: true },
+]
 type Ev = React.ChangeEvent<HTMLInputElement>
 
 /** GST state codes by state (first two digits of a GSTIN). */
@@ -108,12 +122,51 @@ export default function CompanySettingsPage() {
   const role = useRole()
   const toast = useToast()
   const canEdit = role === 'Super Admin' || role === 'Admin'
+  const sections = SECTIONS.filter((x) => !('admin' in x) || canEdit)
   const [saved, setSaved] = useState<CompanySettings | null>(null)
   const [form, setForm] = useState<CompanySettings | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [current, setCurrent] = useState(SECTIONS[0]!.key)
+  const detailRef = useRef<HTMLDivElement>(null)
+  // While a menu click scrolls, the scroll spy waits so the highlight does not run through every section on the way.
+  const jumping = useRef<string | null>(null)
+  const go = (key: string) => {
+    setCurrent(key)
+    jumping.current = key
+    detailRef.current?.querySelector(`#cs-sec-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  // Scroll spy: the side menu follows the section at the top of the view (wide screens scroll the detail pane, narrow ones the page).
+  useEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | undefined
+    const onScroll = (e: Event) => {
+      const el = detailRef.current
+      const scroller = e.target instanceof HTMLElement ? e.target : document.scrollingElement
+      if (!el || !scroller || !(scroller === el || scroller.contains(el))) return
+      if (jumping.current) {
+        clearTimeout(settle)
+        settle = setTimeout(() => (jumping.current = null), 150)
+        return
+      }
+      const top = Math.max(scroller.getBoundingClientRect().top, 0)
+      const list = SECTIONS.filter((sec) => el.querySelector(`#cs-sec-${sec.key}`))
+      let next = list[0]?.key ?? SECTIONS[0]!.key
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) next = list[list.length - 1]?.key ?? next
+      else
+        for (const sec of list) {
+          const node = el.querySelector(`#cs-sec-${sec.key}`)
+          if (node && node.getBoundingClientRect().top - top <= 96) next = sec.key
+        }
+      setCurrent(next)
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      clearTimeout(settle)
+      document.removeEventListener('scroll', onScroll, { capture: true })
+    }
+  }, [])
 
   const load = (force = false) => {
     setLoadError(null)
@@ -162,10 +215,9 @@ export default function CompanySettingsPage() {
   )
 
   return (
-    <div className="flex flex-col pb-6">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Company settings"
-        breadcrumbs={[{ label: 'Finance', to: '/finance' }]}
         meta={saved.updatedAt ? <span className="text-xs text-muted">Last saved {fmtDateTime(saved.updatedAt)}{saved.updatedByName ? ` by ${saved.updatedByName}` : ''}</span> : null}
         actions={
           canEdit ? (
@@ -180,7 +232,7 @@ export default function CompanySettingsPage() {
           ) : null
         }
       />
-      <div className="mb-4 flex flex-col gap-2">
+      <div className="mb-3 flex flex-col gap-2 empty:hidden">
         {!saved.hsnConfirmed ? (
           <Alert tone="warning" title="HSN/SAC not confirmed">
             Invoices print SAC {saved.sacCode} for ATM operating services. Finance has not confirmed this code yet{canEdit ? ': check it, then switch on “Confirmed” and save.' : '; a Super Admin or Admin confirms it here.'}
@@ -200,8 +252,8 @@ export default function CompanySettingsPage() {
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-4">
-        <Card>
+      <MenuDetailLayout detailRef={detailRef} menu={<GroupedMenu label="Company settings sections" current={current} onSelect={go} groups={[{ title: 'Company settings', icon: 'building', items: sections.map(({ key, label }) => ({ key, label })) }]} />}>
+        <Card id="cs-sec-company" className="shrink-0">
           <CardHeader title="Company (invoice bill-to)" description="Printed as the invoice recipient on franchise GST invoices; the GSTIN is the e-invoice buyer." />
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
             {text('legalName', 'Legal company name', { required: true, half: false, max: 160 })}
@@ -231,7 +283,7 @@ export default function CompanySettingsPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card id="cs-sec-sac" className="shrink-0">
           <CardHeader title="Invoice service code" description="SAC / HSN printed on the invoice line for ATM operating services." />
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
             {text('sacCode', 'SAC / HSN code', { required: true, max: 8 })}
@@ -244,7 +296,7 @@ export default function CompanySettingsPage() {
           </div>
         </Card>
 
-        <Card className="overflow-hidden">
+        <Card id="cs-sec-accounts" className="shrink-0 overflow-hidden">
           <CardHeader
             title="Company bank accounts"
             description="Payout runs are released from these accounts (payout-source accounts are offered first). Numbers show masked outside this page."
@@ -320,8 +372,7 @@ export default function CompanySettingsPage() {
           />
         </Card>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
+          <Card id="cs-sec-banks" className="shrink-0">
             <CardHeader title="Bank names" description="Choices for beneficiary bank fields in payouts." />
             <div className="p-4">
               <Field label="Banks" error={errors.banks} htmlFor="cs-banks">
@@ -329,7 +380,7 @@ export default function CompanySettingsPage() {
               </Field>
             </div>
           </Card>
-          <Card>
+          <Card id="cs-sec-fy" className="shrink-0">
             <CardHeader title="Financial years" description="Financial-year choices on payout screens." />
             <div className="p-4">
               <Field label="Financial years" error={errors.fyOptions} hint="Form 2026-27" htmlFor="cs-fy">
@@ -337,8 +388,12 @@ export default function CompanySettingsPage() {
               </Field>
             </div>
           </Card>
-        </div>
-      </div>
+        <ApprovalChainCard id="cs-sec-chain" />
+        <PeriodsCard id="cs-sec-periods" />
+        {canEdit ? <ScopesCard id="cs-sec-scopes" /> : null}
+        {/* Room after the last section so every section can scroll to the top (the side menu follows the top section). */}
+        <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
+      </MenuDetailLayout>
 
       <ConfirmDialog
         open={confirm}

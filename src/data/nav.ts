@@ -50,7 +50,7 @@ export const NAV: NavGroup[] = [
   },
   {
     // Roles without the Governance hub (e.g. Franchisee) still need their own privacy requests.
-    label: 'My Privacy', icon: Lock, to: '/governance/privacy/my', onlyIfBlocked: '/governance',
+    label: 'My privacy', icon: Lock, to: '/governance/privacy/my', onlyIfBlocked: '/governance',
   },
 ]
 

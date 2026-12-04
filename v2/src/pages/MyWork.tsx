@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { get, post } from '@/lib/api'
-import { getServerRights } from '@/lib/rbac'
+import { getServerRights, routeBlock, useRole } from '@/lib/rbac'
 import { getSession } from '@/lib/auth'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
@@ -48,8 +48,11 @@ export default function MyWork() {
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const status = values.tab || 'Pending'
-  // People with no employee record (e.g. administrators) have nothing assigned: start on the team view.
-  const everyone = values.everyone ? values.everyone === '1' : !getSession()?.employeeId
+  // Everyone's workflow tasks have their own page (Communications › Workflow tasks). Roles that can open it see only
+  // their own tasks here; roles that cannot keep the team switch (people with no employee record start on it).
+  const role = useRole()
+  const teamPage = !routeBlock('/work-management/workflow-tasks', role)
+  const everyone = teamPage ? false : values.everyone ? values.everyone === '1' : !getSession()?.employeeId
   const [closing, setClosing] = useState<WfTask | null>(null)
 
   const list = useApi(
@@ -90,10 +93,12 @@ export default function MyWork() {
                 </option>
               ))}
             </Select>
-            <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
-              <Switch checked={everyone} onChange={(v: boolean) => update({ everyone: v ? '1' : '0' })} label="Show everyone's tasks" />
-              Everyone's tasks
-            </label>
+            {teamPage ? null : (
+              <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+                <Switch checked={everyone} onChange={(v: boolean) => update({ everyone: v ? '1' : '0' })} label="Show everyone's tasks" />
+                Everyone's tasks
+              </label>
+            )}
             {filtered ? (
               <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
                 Clear
@@ -120,13 +125,13 @@ export default function MyWork() {
               <EmptyState
                 icon={filtered ? 'search' : status === 'Overdue' ? 'checkCircle' : 'inbox'}
                 title={filtered ? 'No matching tasks' : status === 'Overdue' ? 'Nothing overdue' : 'Nothing here'}
-                description={filtered ? 'Try another search or module.' : everyone ? 'No tasks in this list.' : 'Nothing in this list is assigned to you.'}
+                description={filtered ? 'Try another search or module.' : everyone ? 'No tasks in this list.' : teamPage ? 'Nothing in this list is assigned to you. Everyone’s tasks are in Communications › Workflow tasks.' : 'Nothing in this list is assigned to you.'}
                 action={
                   filtered ? (
                     <Button variant="secondary" size="sm" onClick={clearAll}>
                       Clear filters
                     </Button>
-                  ) : !everyone ? (
+                  ) : !everyone && !teamPage ? (
                     <Button variant="secondary" size="sm" icon="users" onClick={() => update({ everyone: '1' })}>
                       Show everyone’s tasks
                     </Button>

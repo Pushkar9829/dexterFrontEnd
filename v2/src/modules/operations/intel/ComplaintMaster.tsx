@@ -135,13 +135,19 @@ export default function ComplaintMaster() {
     <IntelFrame
       title="Complaint master"
       active="/operations/complaint-master"
+      fill
       sub="Configurable complaint categories. A category sets department, CRM / Field assignment, default assignee and SLA used by Create complaint and the task engine."
       meta={canView ? <Badge>{rows.filter((r) => r.active).length} active of {rows.length}</Badge> : undefined}
       actions={
-        canView && canEdit ? (
-          <Button icon="plus" onClick={() => setEdit({ draft: blank(meta?.slaHours) })}>
-            Add category
-          </Button>
+        canView ? (
+          <>
+            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Search code, category…" aria-label="Search categories" />
+            {canEdit ? (
+              <Button icon="plus" onClick={() => setEdit({ draft: blank(meta?.slaHours) })}>
+                Add category
+              </Button>
+            ) : null}
+          </>
         ) : undefined
       }
     >
@@ -149,11 +155,9 @@ export default function ComplaintMaster() {
         <AccessDenied what="Complaint master" />
       ) : (
         <>
-          <Alert tone="info">Categories are kept in this browser only (not saved to the server), as in the current app.</Alert>
-          {!canEdit ? <Alert tone="warning">Read-only: editing the complaint master needs the Complaint “Control” permission.</Alert> : null}
-          <div className="rounded-lg border border-line bg-paper shadow-card">
-            <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-              <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search code, category…" aria-label="Search categories" />
+          {!canEdit ? <Alert tone="warning" className="shrink-0">Read-only: editing the complaint master needs the Complaint “Control” permission.</Alert> : null}
+          <div className="flex min-h-72 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-paper shadow-card">
+            <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
               <span className="ml-auto text-[12px] text-muted">
                 Showing {list.length} of {rows.length}
               </span>
@@ -196,7 +200,7 @@ export default function ComplaintMaster() {
             />
             {list.length ? <Pagination page={page} limit={limit} total={list.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
           </div>
-          <p className="text-[12px] text-muted">Inactive categories are hidden from new complaints; existing complaints keep their category (history is never overwritten).</p>
+          <p className="shrink-0 text-[12px] text-muted">Inactive categories are hidden from new complaints; existing complaints keep their category (history is never overwritten).</p>
         </>
       )}
       {edit ? <Editor key={edit.code ?? 'new'} initial={edit.draft} code={edit.code} onClose={() => setEdit(null)} /> : null}

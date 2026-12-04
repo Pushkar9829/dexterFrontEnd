@@ -1,4 +1,5 @@
-// Master Data › Overview (v2 of pages/masterdata/hub/MasterOverview), at /master-data and /master-data/overview.
+// Master Data › Overview (v2 of pages/masterdata/hub/MasterOverview), at /master-data and /master-data/overview: the
+// mapping registers. The monitoring below is its own page, Sites & Projects › Site setup tracker (/master-data/setup-tracker):
 // AI-based monitoring of completion and pendency across every FR site (§11): department-wise, AI pending tasks, AI
 // insights (§11.2 questions), employee-wise, completion prediction (estimate) and pending alerts with reminders from the
 // Task department. Figures are computed from the live Site Master; reminders live in the hub store (as in the current app).
@@ -20,14 +21,11 @@ import { toneOf } from '../lib'
 import { AiGuardNote, DataTable, FilterSelect, HubLoad, PageShell, Panel, StatStrip, TableBar, Tabs, type Col } from './kit'
 
 const TILES = [
-  { title: 'Site master', sub: 'Site-wise master database of every FR site, linked by ATM ID.', to: '/master-data/sites', icon: 'database', tag: '§9' },
   { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/master-data/engineers', icon: 'wrench', tag: '§12' },
   { title: 'Manager / RM mapping', sub: 'Manager and Relationship Manager mapped to each site.', to: '/master-data/managers', icon: 'user', tag: '§8.7' },
   { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/master-data/staff', icon: 'users', tag: '§8.6' },
-  { title: 'Categories', sub: 'Project type, plan, site type, settlement, machine, engineer and TIS masters.', to: '/master-data/categories', icon: 'layers', tag: '§8' },
-  { title: 'Legal tracking', sub: 'LOI, Affidavit, Agreement, KYC and PVC status for every site.', to: '/master-data/legal-tracking', icon: 'scale', tag: '§18' },
+  { title: 'Category masters', sub: 'Project type, plan, site type, settlement, machine, engineer and TIS masters.', to: '/master-data/categories', icon: 'layers', tag: '§8' },
   { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/master-data/tis', icon: 'fileText', tag: '§16' },
-  { title: 'Account mapping', sub: 'WLA / Axis Indent / ICICI settlement and payout account mapping.', to: '/master-data/accounts', icon: 'landmark', tag: '§17' },
   { title: 'Audit log', sub: 'Who changed what and when — old and new value for every master change.', to: '/master-data/audit', icon: 'history', tag: '§25' },
 ]
 
@@ -49,7 +47,7 @@ export default function MasterOverview() {
   const role = useRole()
   const tiles = TILES.filter((t) => !routeBlock(t.to, role))
   return (
-    <PageShell back={false} title="Master Data overview" sub="AI-based monitoring of completion and pendency across every FR site (§11). Figures come from the live Master Data.">
+    <PageShell back={false} title="Master data" sub="Mapping registers, category masters, TIS register and the master-data audit log.">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map((t) => (
           <Link key={t.to} to={t.to} className="group flex items-start gap-3 rounded-lg border border-line bg-paper p-3.5 shadow-card transition hover:border-line-strong hover:shadow-md">
@@ -67,6 +65,14 @@ export default function MasterOverview() {
           </Link>
         ))}
       </div>
+    </PageShell>
+  )
+}
+
+/** Sites & Projects › Site setup tracker: which department, site and employee has setup work pending (§11). */
+export function SetupTracker() {
+  return (
+    <PageShell back={false} title="Site setup tracker" sub="AI-based monitoring of completion and pendency across every FR site (§11). Figures come from the live Master Data.">
       <HubLoad which={['sites']}>
         <Monitoring />
       </HubLoad>

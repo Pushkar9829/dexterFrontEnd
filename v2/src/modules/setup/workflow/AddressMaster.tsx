@@ -86,13 +86,13 @@ export default function AddressMaster() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Address master"
         breadcrumbs={crumbs()}
         actions={canCreate ? <Button icon="plus" onClick={() => setEdit('new')}>Add address</Button> : null}
       />
-      <p className="-mt-2 text-xs text-muted">
+      <p className="-mt-2 shrink-0 text-xs text-muted">
         Saved addresses for outgoing dak / courier and letters: search and reuse instead of typing again. Editing keeps the previous version; dispatch records keep their own snapshot.
         {apiEnabled ? ' These are the Dak desk’s saved addresses (also used by Outward Dak). Addresses are deactivated, not deleted.' : ' Stored in this browser only (no server in this demo).'}
       </p>

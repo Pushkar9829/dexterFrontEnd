@@ -1,7 +1,7 @@
 // Projects › Insights (v2). Replaces the current register's summary tiles, the Projects hub counts, KPIs, the six
 // charts and the Dexter AI overview. Every count, slice and bar opens the v2 Projects list with that filter, so the
 // list stays the single place to act on sites.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LIFECYCLES, LIFECYCLE_MEANING, PENDING_CATEGORIES, type Lifecycle } from '@/data/projects'
 import { routeBlock, useRole } from '@/lib/rbac'
@@ -9,7 +9,9 @@ import { AiProjectOverview } from '@/pages/projects/AiProjectOverview'
 import { Bars, Donut, Trend } from '@/pages/projects/bands'
 import { lifecycleSlices, pctTxt } from '@/pages/projects/format'
 import { computeKpis, employeePerf, franchisePerf, lifecycleCounts, monthlyCompletion, pendingCounts, taskAging, useSiteMasterData } from '@/pages/projects/metrics'
-import { Card, CardHeader, LinkButton, Loading, PageHeader, StatCard } from '~/ds/ui'
+import { Card, CardHeader, LinkButton, Loading, PageHeader, Select, StatCard } from '~/ds/ui'
+import { useAiSummary } from '@/data/siteInstallation'
+import { apiEnabled } from '@/lib/api'
 import { Stat } from '~/ds/kit'
 import { useReportMode } from '@/hooks/useReportMode'
 import { useSitesReady, withReport } from './lib'
@@ -22,7 +24,15 @@ export default function ProjectsInsights() {
   const { rows, installs, tasks } = useSiteMasterData()
   const sitesLoading = useSitesReady()
   const counts = useMemo(() => lifecycleCounts(rows), [rows])
-  const kpi = useMemo(() => computeKpis(rows, installs, tasks), [rows, installs, tasks])
+  // KPI reporting period (Site spec §9.2): installation KPIs count records started, submitted or approved in the period.
+  const [days, setDays] = useState(90)
+  const [trendBy, setTrendBy] = useState<'month' | 'quarter'>('month')
+  const fromIso = useMemo(() => new Date(Date.now() - days * 86400_000).toISOString(), [days])
+  const periodInstalls = useMemo(() => installs.filter((r) => [r.startedAt, r.submittedAt, r.approvedAt].some((d) => d && d >= fromIso)), [installs, fromIso])
+  const kpi = useMemo(() => computeKpis(rows, periodInstalls, tasks), [rows, periodInstalls, tasks])
+  const server = useAiSummary(days, { log: false })
+  const sk = apiEnabled ? server.data?.kpis : undefined
+  const periodLabel = `Last ${days} days · ${new Date(fromIso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} to today`
   const running = installs.filter((r) => r.status !== 'Approved').length
   const awaiting = installs.filter((r) => r.status === 'Pending Admin Approval').length
   const charts = useMemo(() => {
@@ -30,6 +40,7 @@ export default function ProjectsInsights() {
     const pc = pendingCounts(rows)
     return {
       monthly: monthlyCompletion(rows),
+      quarterly: quarterlyCompletion(rows),
       fr: frp.map((x) => ({ name: x.name.length > 18 ? `${x.name.slice(0, 17)}…` : x.name, full: x.name, Completed: x.completed, Incomplete: x.incomplete, Other: x.sites - x.completed - x.incomplete })),
       emp: employeePerf(rows).map((e) => ({ name: e.name, Assigned: e.assigned, Completed: e.completed })),
       aging: taskAging(tasks),
@@ -83,7 +94,17 @@ export default function ProjectsInsights() {
       <AiProjectOverview rows={rows} installs={installs} tasks={tasks} onDrill={drill} defaultOpen />
 
       <Card>
-        <CardHeader title="Key performance indicators" description="Live · Site Master, Site installation and Task management · N/A items are left out of the totals" />
+        <CardHeader
+          title="Key performance indicators"
+          description={`${periodLabel} · Live · Site Master, Site installation and Task management · N/A items are left out of the totals`}
+          action={
+            <Select className="w-40" value={String(days)} onChange={(e: { target: { value: string } }) => setDays(Number(e.target.value))} aria-label="Reporting period">
+              {[30, 90, 180, 365].map((d) => (
+                <option key={d} value={d}>{d === 365 ? 'Last 12 months' : `Last ${d} days`}</option>
+              ))}
+            </Select>
+          }
+        />
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 xl:grid-cols-7">
           <Stat label="Site completion" value={pctTxt(kpi.siteCompletion.n, kpi.siteCompletion.d)} hint={`${kpi.siteCompletion.n} of ${kpi.siteCompletion.d} eligible`} />
           <Stat label="Installation completion" value={pctTxt(kpi.installCompletion.n, kpi.installCompletion.d)} hint={`${kpi.installCompletion.n} of ${kpi.installCompletion.d} items`} />
@@ -93,14 +114,31 @@ export default function ProjectsInsights() {
           <Stat label="Rejection rate" value={pctTxt(kpi.rejection.n, kpi.rejection.d)} hint={`${kpi.rejection.n} of ${kpi.rejection.d} reviewed`} />
           <Stat label="Employee completion" value={pctTxt(kpi.employeeCompletion.n, kpi.employeeCompletion.d)} hint="Completed of assigned sites" />
         </div>
+        {sk ? (
+          <div className="grid grid-cols-2 gap-2 border-t border-line p-4 sm:grid-cols-4">
+            <Stat label="Installations completed" value={String(sk.completedInPeriod)} hint={`First Admin approval in the period (${server.data?.period.from} to ${server.data?.period.to})`} />
+            <Stat label="Installations started" value={String(sk.startedInPeriod)} hint="Started in the period" />
+            <Stat label="Approval time (server)" value={sk.approvalTatDays == null ? 'N/A' : `${sk.approvalTatDays} d`} hint="Submission to approval, in the period" />
+            <Stat label="Rejection rate (server)" value={sk.rejectionRatePct == null ? 'N/A' : `${sk.rejectionRatePct}%`} hint="Admin decisions in the period" />
+          </div>
+        ) : null}
       </Card>
 
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <ChartBox title="Site lifecycle" sub="Click a slice to open those sites">
           <Donut data={lifecycleSlices(counts)} onPick={(n) => drill({ status: n })} />
         </ChartBox>
-        <ChartBox title="Sites completed per month" sub="Click a point">
-          <Trend data={charts.monthly} onPick={(k) => drill({ status: 'Completed', month: k })} />
+        <ChartBox
+          title={trendBy === 'month' ? 'Sites completed per month' : 'Sites completed per quarter'}
+          sub={trendBy === 'month' ? 'Last 12 months · click a point' : 'Last 8 quarters'}
+          actions={
+            <Select className="w-32" value={trendBy} onChange={(e: { target: { value: string } }) => setTrendBy(e.target.value as 'month' | 'quarter')} aria-label="Trend period">
+              <option value="month">Monthly</option>
+              <option value="quarter">Quarterly</option>
+            </Select>
+          }
+        >
+          {trendBy === 'month' ? <Trend data={charts.monthly} onPick={(k) => drill({ status: 'Completed', month: k })} /> : <Trend data={charts.quarterly} />}
         </ChartBox>
         <ChartBox title="Pending modules" sub="Sites per pending module · click a bar">
           <Bars data={charts.pending} series={[{ key: 'Sites', label: 'Sites', color: '#f59e0b' }]} horizontal onPick={(n) => drill({ pending: charts.pending.find((p) => p.name === n)?.full ?? '' })} />
@@ -141,10 +179,28 @@ export default function ProjectsInsights() {
   )
 }
 
-function ChartBox({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+/** Sites completed per calendar quarter, last 8 quarters (Site spec §9.2 quarterly trend). */
+function quarterlyCompletion(rows: { completedOn?: string }[]) {
+  const now = new Date()
+  const qs = Array.from({ length: 8 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (7 - i) * 3, 1)
+    const q = Math.floor(d.getMonth() / 3) + 1
+    return { key: `${d.getFullYear()}-Q${q}`, name: `Q${q} ${String(d.getFullYear()).slice(2)}`, value: 0 }
+  })
+  rows.forEach((r) => {
+    if (!r.completedOn) return
+    const d = new Date(r.completedOn)
+    const k = `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`
+    const q = qs.find((x) => x.key === k)
+    if (q) q.value++
+  })
+  return qs
+}
+
+function ChartBox({ title, sub, actions, children }: { title: string; sub: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Card>
-      <CardHeader title={title} description={sub} />
+      <CardHeader title={title} description={sub} action={actions} />
       <div className="h-[236px] p-4">{children}</div>
     </Card>
   )

@@ -1,7 +1,10 @@
 // Small helpers shared by the Cash & ATM operations screens (CBR, cash loading, EOD).
 import { useRef, useState, type ReactNode } from 'react'
 import { ACK_TEXT, ACK_VERSION } from '@/data/workflow'
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal, Spinner, Textarea } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal, PageHeader, Spinner, Textarea } from '~/ds/ui'
+import { useLocation } from 'react-router-dom'
+import { matchLink } from '~/shell/nav'
+import { useNavGroups } from '~/shell/navContext'
 import { Icon } from '~/ds/icons'
 
 /** Click-or-drop file area (any file type, one file at a time), as in the current app's FileDrop. */
@@ -210,9 +213,14 @@ export function AckBlock({ lang, onLang, checked, onChecked, error }: { lang: 'H
 }
 
 export function NoAccess({ what }: { what: string }) {
+  const { pathname } = useLocation()
+  const title = matchLink(useNavGroups(), pathname)?.link.label ?? what[0].toUpperCase() + what.slice(1)
   return (
+    <>
+    <PageHeader title={title} />
     <Card className="p-6">
       <EmptyState icon="lock" title="No access" description={`Your role does not include ${what}. The sidebar lists everything you can open.`} />
     </Card>
+    </>
   )
 }

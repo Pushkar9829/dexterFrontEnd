@@ -281,25 +281,16 @@ export function AlertsPage() {
   )
 }
 
-type AuditRow = { id: string; at: string; actor: string; action: string; target: string; detail: string; ip: string; source: 'Admin action' | 'Login event' }
+type AuditRow = { id: string; at: string; actor: string; action: string; target: string; detail: string; ip: string }
+// Admin and configuration actions only. Sign-ins are the Login history page (same group); they are not repeated here.
 export function AuditPage() {
   const sec = useSecurity()
   const load = useSecurityLoad()
   const policy = usePolicy()
-  const rows = useMemo<AuditRow[]>(() => {
-    const audit: AuditRow[] = sec.audit.map((e) => ({ id: e.id, at: e.at, actor: e.actor, action: e.action, target: e.target, detail: e.detail ?? '', ip: e.ip ?? '', source: 'Admin action' }))
-    const logins: AuditRow[] = sec.logins.map((l) => ({
-      id: l.id,
-      at: l.at,
-      actor: l.name,
-      action: `Login ${l.status === 'Success' ? 'success' : l.status.toLowerCase()}`,
-      target: l.accountId,
-      detail: [l.device, l.location, `session ${l.sessionId}`, l.reason].filter(Boolean).join(' · '),
-      ip: l.ip,
-      source: 'Login event',
-    }))
-    return [...audit, ...logins].sort((a, b) => b.at.localeCompare(a.at))
-  }, [sec.audit, sec.logins])
+  const rows = useMemo<AuditRow[]>(
+    () => sec.audit.map((e) => ({ id: e.id, at: e.at, actor: e.actor, action: e.action, target: e.target, detail: e.detail ?? '', ip: e.ip ?? '' })).sort((a, b) => b.at.localeCompare(a.at)),
+    [sec.audit],
+  )
   const actions = useMemo(() => [...new Set(rows.map((r) => r.action))].sort(), [rows])
   const actors = useMemo(() => [...new Set(rows.map((r) => r.actor))].sort(), [rows])
   const columns: Col<AuditRow>[] = [
@@ -308,12 +299,7 @@ export function AuditPage() {
     {
       key: 'action',
       header: 'Action',
-      cell: (r) => (
-        <span className="block">
-          <span className="block text-ink">{r.action}</span>
-          <span className="block text-[11px] text-muted">{r.source}</span>
-        </span>
-      ),
+      cell: (r) => <span className="block text-ink">{r.action}</span>,
       csv: (r) => r.action,
     },
     { key: 'target', header: 'Target', cell: (r) => <span className="text-[12px] font-medium text-ink-soft">{r.target || '—'}</span>, csv: (r) => r.target },
@@ -329,15 +315,10 @@ export function AuditPage() {
       loading={load.loading}
       error={load.error}
       onRetry={load.reload}
-      rowKey={(r) => `${r.source}-${r.id}`}
+      rowKey={(r) => r.id}
       columns={columns}
       search={(r) => `${r.actor} ${r.action} ${r.target} ${r.detail} ${r.ip} ${r.id}`}
       searchPlaceholder="User, action, target or detail"
-      tabs={[
-        { value: 'all', label: 'All', match: () => true },
-        { value: 'admin', label: 'Admin actions', match: (r) => r.source === 'Admin action' },
-        { value: 'login', label: 'Login events', match: (r) => r.source === 'Login event' },
-      ]}
       filters={[
         { key: 'action', label: 'Action', options: actions, get: (r) => r.action, width: 'w-48' },
         { key: 'actor', label: 'User', options: actors, get: (r) => r.actor, width: 'w-44' },
@@ -346,7 +327,7 @@ export function AuditPage() {
       exportName="security-audit-trail"
       banner={<p className="mb-2 text-[12px] text-muted">Append-only: entries cannot be edited or deleted. Kept for {policy.auditRetentionDays} days (about {Math.round(policy.auditRetentionDays / 365)} years).</p>}
       emptyTitle="No audit events"
-      emptyText="Sign-ins, account and session actions, device, permission and policy changes are recorded here."
+      emptyText="Account and session actions, device, permission and policy changes are recorded here. Sign-ins are in Login history."
       minWidth={1100}
     />
   )

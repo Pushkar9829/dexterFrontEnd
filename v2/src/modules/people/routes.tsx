@@ -90,8 +90,8 @@ export const routes = (
 )
 
 export const nav: { path: string; label: string; icon: string; group: string; keywords?: string }[] = [
-  { path: '/tasks', label: 'Team tasks', icon: 'listChecks', group: 'Communication', keywords: 'tasks assign reassign overdue blocked approval create' },
-  { path: '/tasks/command-center', label: 'Task command centre', icon: 'chart', group: 'Communication', keywords: 'task command center sla kpi matrix' },
+  { path: '/tasks', label: 'Team tasks', icon: 'listChecks', group: 'Work', keywords: 'tasks assign reassign overdue blocked approval create' },
+  { path: '/tasks/command-center', label: 'Task command centre', icon: 'chart', group: 'Work', keywords: 'task command center sla kpi matrix' },
   { path: '/work-management/broadcast', label: 'Announcements', icon: 'megaphone', group: 'Communication', keywords: 'broadcast notices circular approval read acknowledgement' },
   { path: '/hrms/expenses', label: 'Expense claims', icon: 'receipt', group: 'People', keywords: 'claims reimbursement expenses approve' },
 ]

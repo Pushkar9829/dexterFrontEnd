@@ -1,6 +1,7 @@
 // Security policy as a settings page (side menu + sections + one apply bar).
 // Same fields, limits, validation, draft, reset and save call (PATCH /security/settings) as the current
 // Central Security Administration screen. Only the layout changes; no policy behaviour changes.
+import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiEnabled } from '@/lib/api'
 import { createStore } from '@/lib/store'
@@ -111,7 +112,7 @@ const SECTIONS = [
   { key: 'sessions', label: 'Sessions and tokens' },
   { key: 'devices', label: 'Devices' },
   { key: 'monitoring', label: 'Monitoring and watermark' },
-  { key: 'retention', label: 'Audit, backup and recovery' },
+  { key: 'retention', label: 'Audit retention & backup schedule' },
   { key: 'alerts', label: 'Alert recipients' },
 ]
 
@@ -183,7 +184,7 @@ export default function SecurityPolicyPage() {
       <Switch checked={!!form[k]} onChange={(v: boolean) => set(k, v as never)} label={LABELS[k]} />
     </div>
   )
-  const section = (key: string, title: string, description: string, body: ReactNode) => (
+  const section = (key: string, title: string, description: ReactNode, body: ReactNode) => (
     <Card id={`pol-sec-${key}`}>
       <CardHeader title={title} description={description} icon="shield" />
       <div className="px-4 py-3">{body}</div>
@@ -251,10 +252,41 @@ export default function SecurityPolicyPage() {
     logSecurity({ actor: who, action: 'Security policy reset to defaults', target: 'Central security policy', detail: changes.join('; ') || 'No differences' })
     after(DEFAULT_POLICY)
   }
+  // While a menu click scrolls the page, the scroll spy waits so the highlight does not run through every section on the way.
+  const jumping = useRef<string | null>(null)
   const go = (key: string) => {
     setCurrent(key)
+    jumping.current = key
     detailRef.current?.querySelector(`#pol-sec-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  // Scroll spy: the side menu follows the section at the top of the view (wide screens scroll the detail pane, narrow ones the page).
+  useEffect(() => {
+    let settle: ReturnType<typeof setTimeout> | undefined
+    const onScroll = (e: Event) => {
+      const el = detailRef.current
+      const scroller = e.target instanceof HTMLElement ? e.target : document.scrollingElement
+      if (!el || !scroller || !(scroller === el || scroller.contains(el))) return
+      if (jumping.current) {
+        clearTimeout(settle)
+        settle = setTimeout(() => (jumping.current = null), 150)
+        return
+      }
+      const top = Math.max(scroller.getBoundingClientRect().top, 0)
+      let next = SECTIONS[0].key
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) next = SECTIONS[SECTIONS.length - 1].key
+      else
+        for (const sec of SECTIONS) {
+          const node = el.querySelector(`#pol-sec-${sec.key}`)
+          if (node && node.getBoundingClientRect().top - top <= 96) next = sec.key
+        }
+      setCurrent(next)
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => {
+      clearTimeout(settle)
+      document.removeEventListener('scroll', onScroll, { capture: true })
+    }
+  }, [])
   const mfaRoles = [...new Set([...ROLES, ...Object.keys(form.mfaRequired)])]
 
   return (
@@ -388,8 +420,8 @@ export default function SecurityPolicyPage() {
         )}
         {section(
           'retention',
-          'Audit, backup and recovery',
-          'How long the audit log is kept and how often backups run',
+          'Audit retention & backup schedule',
+          <>How long the audit log is kept and how often backups run. Backup runs and restores are in <Link to="/governance/backup" className="font-medium text-brand-700 hover:underline">Backup &amp; recovery</Link>.</>,
           <div className="grid gap-4 sm:grid-cols-2">
             {num('auditRetentionDays')}
             <Field label={label('backupFrequency')} htmlFor="pol-backupFrequency">
@@ -412,6 +444,8 @@ export default function SecurityPolicyPage() {
           </Field>,
         )}
         </fieldset>
+        {/* Room after the last section so every section can scroll to the top (the side menu follows the top section). */}
+        <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
         <Card className="sticky bottom-0 z-10">
           <div className="flex flex-wrap items-start gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 text-[12px] text-muted">

@@ -93,7 +93,7 @@ export default function PayoutData() {
       <PayoutDataNotice />
       <PageHeader
         title={isReport ? 'Payout report' : 'Payout data'}
-        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : [{ label: 'Beneficiary accounts', to: '/finance/payouts/accounts/beneficiaries' }]}
+        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : [{ label: 'Payout bank accounts', to: '/finance/payouts/accounts/beneficiaries' }]}
         meta={<Badge>{records.length}</Badge>}
         actions={
           <>

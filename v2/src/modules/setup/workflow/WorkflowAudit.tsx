@@ -44,9 +44,9 @@ export default function WorkflowAudit() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader title="Workflow audit log" breadcrumbs={crumbs()} />
-      <p className="-mt-2 text-xs text-muted">Every workflow event, template change, hierarchy change, reassignment and escalation, append-only. Historical identities are never rewritten.</p>
+      <p className="-mt-2 shrink-0 text-xs text-muted">Every workflow event, template change, hierarchy change, reassignment and escalation, append-only. Historical identities are never rewritten.</p>
       <FilterBar
         search={q}
         onSearch={setQ}

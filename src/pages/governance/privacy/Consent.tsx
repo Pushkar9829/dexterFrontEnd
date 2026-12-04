@@ -1,5 +1,6 @@
 // Consent management (DPDP parameters 1, 5, 6) + privacy notices.
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { FileSignature, History, Plus, Undo2 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -96,7 +97,8 @@ function NoticeForm({ onClose }: { onClose: () => void }) {
 
 export default function Consent() {
   const p = usePrivacy()
-  const [tab, setTab] = useState<Tab>('records')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'notices' ? 'notices' : params.get('tab') === 'history' ? 'history' : 'records')
   const [adding, setAdding] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [withdraw, setWithdraw] = useState<ConsentRecord | null>(null)
@@ -116,10 +118,10 @@ export default function Consent() {
   return (
     <PageShell
       back="/governance/privacy"
-      backLabel="Back to DPDP Compliance"
+      backLabel="Back to DPDP compliance"
       Icon={FileSignature}
       color="text-emerald-600 bg-emerald-50 border-emerald-200"
-      title="Consent Management"
+      title="Consent & notices"
       sub="Consent or other lawful basis before collecting personal data, easy withdrawal and full consent history."
       actions={
         tab === 'notices' ? (

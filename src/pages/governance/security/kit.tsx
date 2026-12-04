@@ -1,8 +1,8 @@
 // Shared UI pieces for the security-administration and DPDP privacy pages
 // (same look as GovernanceView: back link, icon header, stat pills, search bar, table).
-import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Download, Filter, Search, type LucideIcon } from 'lucide-react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowLeft, ChevronRight, Download, Filter, Search, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { Pagination } from '@/components/ui/Pagination'
@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/Toast'
 import { downloadCsv } from '@/lib/export'
 import { cn } from '@/lib/cn'
 import { inDateRange } from './util'
+import { PageTrailContext, trailFor } from '@/lib/pageTrail'
 
 export function PageShell({
   back = '/governance',
@@ -30,6 +31,30 @@ export function PageShell({
   actions?: ReactNode
   children: ReactNode
 }) {
+  const section = useContext(PageTrailContext)
+  const { pathname } = useLocation()
+  if (section) {
+    // Inside v2: the same header as every other page (Group › [parent] › Title) instead of a back link.
+    const crumbs = trailFor(section, [{ label: backLabel.replace(/^Back to /, ''), to: back }], title, pathname)
+    return (
+      <div className="pb-12">
+        <header className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
+            {crumbs.map((c) => (
+              <span key={c.to} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
+                <Link to={c.to} className="hover:text-brand-700">{c.label}</Link>
+                <ChevronRight size={12} className="text-subtle" />
+              </span>
+            ))}
+            <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
+          </div>
+          {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">{actions}</div>}
+        </header>
+        {sub && <p className="-mt-1 mb-4 text-[13px] text-muted">{sub}</p>}
+        <div className="space-y-4">{children}</div>
+      </div>
+    )
+  }
   return (
     <div className="max-w-[1120px] pb-12">
       <Link to={back} className="mb-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0066FF] hover:underline">

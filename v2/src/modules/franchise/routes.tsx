@@ -97,11 +97,9 @@ export const routes = (
 )
 
 export const nav = [
-  { path: '/franchise', label: 'Franchises', icon: 'building', group: 'Sites & franchises', keywords: 'network tiers smf mf fr dossier sd master data database registration' },
-  { path: '/onboarding/applications', label: 'Franchise applications', icon: 'userPlus', group: 'Sites & franchises', keywords: 'onboarding registration approvals wizard' },
-  { path: '/kyc', label: 'KYC queue', icon: 'checkCircle', group: 'Sites & franchises', keywords: 'kyc verification documents pan aadhaar upload' },
-  { path: '/franchise/transfers', label: 'Franchise transfers', icon: 'arrowLeftRight', group: 'Sites & franchises', keywords: 'portability noc transfer history remap parent' },
-  { path: '/franchise/exits', label: 'Franchise exits', icon: 'logOut', group: 'Sites & franchises', keywords: 'exit hand over network close franchise' },
-  { path: '/franchise/onboarding', label: 'Network registrations', icon: 'listChecks', group: 'Sites & franchises', keywords: 'smf mf fr registration admin approvals onboarding workflow method a b' },
-  { path: '/franchise/apna-app', label: 'Apna app', icon: 'smartphone', group: 'Sites & franchises', keywords: 'field app franchise app' },
+  { path: '/franchise', label: 'Franchises', icon: 'building', group: 'Franchise', keywords: 'network tiers smf mf fr dossier sd master data database registration' },
+  { path: '/onboarding/applications', label: 'Franchise registrations', icon: 'userPlus', group: 'Franchise', keywords: 'applications onboarding registration approvals wizard network smf mf fr method a b apna app field app' },
+  { path: '/kyc', label: 'KYC queue', icon: 'checkCircle', group: 'Franchise', keywords: 'kyc verification documents pan aadhaar upload' },
+  { path: '/franchise/transfers', label: 'Franchise transfers', icon: 'arrowLeftRight', group: 'Franchise', keywords: 'portability noc transfer history remap parent' },
+  { path: '/franchise/exits', label: 'Franchise exits', icon: 'logOut', group: 'Franchise', keywords: 'exit hand over network close franchise' },
 ]

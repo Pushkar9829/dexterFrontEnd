@@ -9,7 +9,7 @@ type Tile = { title: string; sub: string; to: string; icon: string; tag: string;
 
 const SETUP_TILES: Tile[] = [
   { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/setup/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
-  { title: 'Escalation matrix', sub: 'Configure multi-level escalation hierarchy, incident paths and contacts.', to: '/setup/escalation-matrix', icon: 'layers', tag: 'Incident flow · Routing', action: 'Configure matrix' },
+  { title: 'Escalation contacts', sub: 'Incident escalation tiers and the contact for each level (L1–L5).', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Incident flow · Routing', action: 'Edit contacts' },
   { title: 'Business settings', sub: 'Manage corporate parameters, organization units and operational controls.', to: '/setup/business-settings', icon: 'settings', tag: 'Organization · System params', action: 'Open settings' },
 ]
 
@@ -24,6 +24,10 @@ const WF_ICONS: Record<string, string> = {
   '/setup/workflow-audit': 'history',
 }
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
+// Tile names match the titles of the pages they open.
+const WF_TITLES: Record<string, string> = { '/setup/hierarchy': 'Hierarchy & escalation matrix', '/setup/checklists': 'Installation checklist setup' }
+// Shown in Communications (Workflow tasks), not here.
+const ELSEWHERE = new Set(['/work-management/workflow-tasks'])
 
 function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }) {
   return (
@@ -54,7 +58,7 @@ function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }
 export default function SetupHome() {
   const tiles: Tile[] = [
     ...SETUP_TILES,
-    ...workflowTiles.map((t) => ({ title: sentence(t.title), sub: t.sub, to: t.to, icon: WF_ICONS[t.to] ?? 'settings', tag: 'Workflow engine · Ops §14', action: 'Open' })),
+    ...workflowTiles.filter((t) => !ELSEWHERE.has(t.to)).map((t) => ({ title: WF_TITLES[t.to] ?? sentence(t.title), sub: t.sub, to: t.to, icon: WF_ICONS[t.to] ?? 'settings', tag: 'Workflow engine · Ops §14', action: 'Open' })),
   ]
   return (
     <div className="space-y-4">

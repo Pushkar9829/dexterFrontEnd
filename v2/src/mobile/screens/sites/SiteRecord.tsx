@@ -3,6 +3,7 @@ import { Calendar, ChevronRight, Mail, MapPin, Phone, UserRound } from 'lucide-r
 import { useSites } from '@/data/network'
 import { useProjects } from '@/data/projects'
 import { STAGES, currentStage, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { apiEnabled } from '@/lib/api'
 import { MHero, MList, MRow, MScreen, MSection, TONE, cx } from '../../ui'
 import { Progress, RecordBanner, StepDot, SubmitBox, fmt, frStatus } from './shared'
 
@@ -14,7 +15,9 @@ export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: Stag
   const site = sites.find((s) => s.siteId === r.siteId)
   const loi = projects.projects.find((p) => p.siteId === r.siteId)?.loiNumber ?? ''
   const st = frStatus(r)
-  const crmMail = `${r.crmExecutive.toLowerCase().replace(/\s+/g, '.')}@dexterindia.in`
+  // CRM e-mail / phone from the employee record (API); the offline demo keeps the generated address.
+  const crmMail = apiEnabled ? r.crmContact?.email || '' : `${r.crmExecutive.toLowerCase().replace(/\s+/g, '.')}@dexterindia.in`
+  const crmPhone = apiEnabled ? r.crmContact?.mobile || '' : '0120-4111111'
 
   return (
     <MScreen>
@@ -55,13 +58,17 @@ export function SiteRecord({ r, onStage }: { r: InstallRecord; onStage: (k: Stag
 
       <MSection title="Your CRM executive">
         <MList>
-          <MRow icon={UserRound} tone="brand" title={r.crmExecutive} subtitle="Dexter CRM" />
-          <a href="tel:01204111111" className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold text-[#1e3f95] active:bg-slate-50">
-            <Phone size={18} /> 0120-4111111
-          </a>
-          <a href={`mailto:${crmMail}`} className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold break-all text-[#1e3f95] active:bg-slate-50">
-            <Mail size={18} className="shrink-0" /> {crmMail}
-          </a>
+          <MRow icon={UserRound} tone="brand" title={r.crmContact?.name || r.crmExecutive} subtitle={r.crmContact?.designation || 'Dexter CRM'} />
+          {crmPhone ? (
+            <a href={`tel:${crmPhone.replace(/[^\d+]/g, '')}`} className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold text-[#1e3f95] active:bg-slate-50">
+              <Phone size={18} /> {crmPhone}
+            </a>
+          ) : null}
+          {crmMail ? (
+            <a href={`mailto:${crmMail}`} className="flex min-h-[52px] items-center gap-3 px-3.5 text-[14px] font-semibold break-all text-[#1e3f95] active:bg-slate-50">
+              <Mail size={18} className="shrink-0" /> {crmMail}
+            </a>
+          ) : null}
         </MList>
       </MSection>
 

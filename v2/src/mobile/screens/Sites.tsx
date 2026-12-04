@@ -3,11 +3,11 @@
 import { useMemo } from 'react'
 import { AlertTriangle, Calendar, CheckCircle2, ChevronRight, Clock, Mail, MapPin, Phone } from 'lucide-react'
 import { useChecklists } from '@/data/workflow'
-import { dossierFor, useFranchises } from '@/data/franchises'
+import { useFranchises } from '@/data/franchises'
 import { useSites } from '@/data/network'
 import { mobileFrStore } from '@/pages/operations/eod2/fmt'
 import { useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
-import { STAGES, activePhotos, installLoader, stageState, useSiteInstallations, type StageKey } from '@/data/siteInstallation'
+import { STAGES, activePhotos, franchiseContactOf, installLoader, stageState, useSiteInstallations, type StageKey } from '@/data/siteInstallation'
 import { useMobileNav, useView } from '../nav'
 import { MBanner, MButton, MCard, MEmpty, MField, MHero, MPill, MScreen, MSection, MSelect, MSkeleton, MStat } from '../ui'
 import { SiteRecord } from './sites/SiteRecord'
@@ -30,9 +30,11 @@ export default function Sites() {
 
   const franchiseIds = useMemo(() => [...new Set(inst.records.map((r) => r.frId))], [inst.records])
   const fr = frs.find((f) => f.id === frId)
-  const contact = fr ? dossierFor(fr) : undefined
   // record-level permission: only this franchise's assigned sites; problems first, approved last
   const mine = useMemo(() => inst.records.filter((r) => r.frId === frId).sort((a, b) => urgency(a) - urgency(b)), [inst.records, frId])
+  // FR contact from the backend franchise record (API mode); offline demo uses the local dossier
+  const fc = franchiseContactOf(fr, mine.find((r) => r.franchiseContact)?.franchiseContact)
+  const contact = { contactNumber: fc.mobile, email: fc.email }
 
   // inner views
   const [recId, stageKey] = (id ?? '').split(SEP) as [string, StageKey | undefined]

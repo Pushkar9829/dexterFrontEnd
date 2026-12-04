@@ -1,17 +1,22 @@
 // Operations master data (`/operations/masters`): the 15 operational masters with live record counts and a link
 // to each, the Site Master relationship chain and the funding-model separation. Same sources as the current page.
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { NAV, matchLink } from '~/shell/nav'
 import { fundingOf } from '@/data/workflow'
 import { useComplaintMaster } from '@/pages/operations/intel/opsData'
 import { useOpsSources } from '@/pages/operations/intel/sources'
 import { Badge } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
-import { MiniTable } from '../shared'
+import { Tabs } from '~/ds/kit'
 import { IntelFrame, Panel, SourceTag } from './common'
 
 type MasterRow = { no: number; name: string; purpose: string; linked: string; count: number; detail: string; to: string }
 
+const VIEWS = ['masters', 'relationship', 'funding'] as const
+
 export default function Masters() {
+  const [params] = useSearchParams()
+  const view = VIEWS.find((v) => v === params.get('view')) ?? 'masters'
   const s = useOpsSources()
   const categories = useComplaintMaster()
   const frs = s.franchises.filter((f) => f.tier === 'Franchise')
@@ -42,25 +47,41 @@ export default function Masters() {
       meta={<SourceTag kind="live" />}
       sub="Common entities (site, franchise, group) are referenced from the central masters; modules keep only their own transactions."
     >
-      <Panel title="Required master data · 15 masters" sub="Record counts are read live from each module" flush>
-        <MiniTable
-          heads={['S.N.', 'Master data', 'Purpose', 'Linked modules', 'Records', 'Detail', '']}
-          empty="No masters."
-          rows={rows.map((r) => [
-            <span className="text-muted">{r.no}</span>,
-            <span className="font-semibold text-ink">{r.name}</span>,
-            r.purpose,
-            <span className="text-ink-soft">{r.linked}</span>,
-            <span className="text-[14px] font-semibold text-brand-700 tabular-nums">{r.count.toLocaleString('en-IN')}</span>,
-            <span className="text-[12px] text-muted">{r.detail}</span>,
-            <Link to={r.to} className="inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap text-brand-700 hover:underline">
-              Open <Icon name="arrowRight" size={13} />
-            </Link>,
-          ])}
-        />
-      </Panel>
-
-      <div className="grid gap-3 lg:grid-cols-2">
+      <Tabs
+        param="view"
+        tabs={[
+          { value: 'masters', label: 'All masters', icon: 'database', count: rows.length },
+          { value: 'relationship', label: 'Site Master relationship', icon: 'layers' },
+          { value: 'funding', label: 'Funding model separation', icon: 'banknote' },
+        ]}
+      />
+      {view === 'masters' && (
+        <>
+          <p className="text-[12px] text-muted">Record counts are read live from each module. Each master is kept in the page named on its box; open that page from its own area in the sidebar.</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {rows.map((r) => (
+              <div key={r.no} className="flex min-w-0 flex-col rounded-lg border border-line bg-paper px-3.5 py-3 shadow-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-[13px] leading-snug font-semibold text-ink">
+                    <span className="mr-1 text-muted tabular-nums">{r.no}.</span>
+                    {r.name}
+                  </span>
+                </div>
+                <span className="mt-1.5 text-[20px] leading-none font-semibold text-brand-700 tabular-nums">{r.count.toLocaleString('en-IN')}</span>
+                <span className="mt-1 truncate text-[11.5px] text-muted">{r.detail}</span>
+                <span className="mt-2 truncate border-t border-line pt-1.5 text-[11.5px] text-ink-soft">
+                  {r.purpose} · <span className="text-muted">{r.linked}</span>
+                </span>
+                {(() => {
+                  const home = matchLink(NAV, r.to.split('?')[0])
+                  return home ? <span className="mt-1 truncate text-[11px] text-muted">Managed in {home.group.title} › {home.link.label}</span> : null
+                })()}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {view === 'relationship' && (
         <Panel title="Site Master: common data relationship" sub="Site ID / ATM ID is the primary reference; franchise ID, master franchise ID, funding model and operational status come from Site Master">
           <div className="flex flex-col items-start gap-1">
             {chain.map((c, i) => (
@@ -83,6 +104,8 @@ export default function Masters() {
           </div>
           <p className="mt-3 text-[12px] text-muted">When a site's franchise changes, historical transactions keep their original mapping (history preserved in Site Master).</p>
         </Panel>
+      )}
+      {view === 'funding' && (
         <Panel title="Funding model separation" sub="CBR and cash loading financial records never mix">
           <div className="mb-3 flex flex-wrap gap-2">
             {Object.entries(funding).map(([k, v]) => (
@@ -103,7 +126,7 @@ export default function Masters() {
             </div>
           </div>
         </Panel>
-      </div>
+      )}
     </IntelFrame>
   )
 }

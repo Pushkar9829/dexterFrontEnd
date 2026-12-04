@@ -124,7 +124,7 @@ export async function saveSite(siteId: string, patch: SitePatch, audit?: Audit):
 }
 
 /** New site: POST /sites (unique Site ID / ATM ID enforced by the server), then the site is read back. */
-export async function createSite(site: Site): Promise<Outcome> {
+export async function createSite(site: Site, extra: { loiNumber?: string; city?: string } = {}): Promise<Outcome> {
   if (!apiEnabled) {
     addSite(site)
     return OK
@@ -133,6 +133,7 @@ export async function createSite(site: Site): Promise<Outcome> {
     await post('/sites', {
       siteId: site.siteId, atmId: site.atmId, frId: site.frId, projectId: site.projectId || undefined, projectType: site.projectType, plan: site.plan, siteType: site.siteType,
       machineType: site.machineType, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
+      loiNumber: extra.loiNumber || undefined, city: extra.city || undefined,
     })
   } catch (e) {
     return fail(msg(e, 'The server rejected the new site.'))

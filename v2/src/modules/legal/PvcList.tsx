@@ -7,10 +7,15 @@ import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButt
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { PageSwitch } from '~/shell/PageSwitch'
 import { registerPath } from './data'
+import { PVC_PAGES } from './pvc'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, istDay, sentence, useLegalAccess, type PvcRec } from './shared'
 
 export const PVC_STATUSES = ['Active', 'Pending', 'Not Generated', 'Signature Pending']
+/** Active and Expired records are locked (server: PVC_LOCKED_STATUSES). Changes go through "Request modification". */
+export const PVC_LOCKED = ['Active', 'Expired']
+export const isPvcLocked = (status?: string) => !!status && PVC_LOCKED.includes(status)
 const FILTERS = ['q', 'status', 'franchise', 'model', 'pvcFrom', 'pvcTo', 'expFrom', 'expTo', 'expiring'] as const
 
 /** Police verification certificates register (GET /legal/pvc). */
@@ -73,7 +78,7 @@ export default function PvcList() {
             <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, mobile or record" aria-label="Search PVC records" />
             <Select className="w-40 shrink-0" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
               <option value="">Any status</option>
-              {PVC_STATUSES.map((s) => (
+              {[...PVC_STATUSES, 'Expired'].map((s) => (
                 <option key={s} value={s}>
                   {sentence(s)}
                 </option>
@@ -97,6 +102,7 @@ export default function PvcList() {
           </>
         }
       />
+      <PageSwitch items={PVC_PAGES} active="/legal/pvc" />
       <ViewOnlyNote />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
@@ -198,8 +204,11 @@ export default function PvcList() {
                 align: 'right',
                 cell: (r: PvcRec) => (
                   <span className="flex justify-end gap-1">
-                    {a.edit ? <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.pvcId}`} /> : null}
-                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={() => setDeleting(r)} /> : null}
+                    {isPvcLocked(r.status) ? (
+                      <Badge title="Approved records are locked. Open the record to request a modification.">Locked</Badge>
+                    ) : null}
+                    {a.edit && !isPvcLocked(r.status) ? <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.pvcId}`} /> : null}
+                    {a.remove && !isPvcLocked(r.status) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={() => setDeleting(r)} /> : null}
                   </span>
                 ),
               },

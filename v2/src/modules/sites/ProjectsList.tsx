@@ -6,7 +6,9 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LIFECYCLES, LIFECYCLE_MEANING, PENDING_CATEGORIES, exportSiteMaster, type Lifecycle, type SiteMasterRow } from '@/data/projects'
 import { can, masterAccess, routeBlock, usePerms, useRole } from '@/lib/rbac'
-import { isCrmRole } from '@/data/siteInstallation'
+import { canInstall, useAiSummary, useInstallAccess } from '@/data/siteInstallation'
+import { apiEnabled } from '@/lib/api'
+import { Link } from 'react-router-dom'
 import { useReportMode } from '@/hooks/useReportMode'
 import { siteIdsWithAging, useSiteMasterData } from '@/pages/projects/metrics'
 import { AGING, type AgingBucket } from '@/pages/projects/format'
@@ -38,6 +40,7 @@ export default function ProjectsList() {
   const toast = useToast()
   const role = useRole()
   usePerms()
+  useInstallAccess()
   const { isReport } = useReportMode()
   const { rows, tasks, installs } = useSiteMasterData()
   const sitesLoading = useSitesReady()
@@ -91,7 +94,7 @@ export default function ProjectsList() {
     update(Object.fromEntries(FILTERS.filter((k) => k !== 'status').map((k) => [k, ''])))
   }
   const canEdit = can('Edit') && !isReport
-  const mayStartInstall = !isReport && isCrmRole()
+  const mayStartInstall = !isReport && canInstall('Start')
   const installBlocked = Boolean(routeBlock('/projects/installation', role))
   const masterBlocked = Boolean(routeBlock('/master-data/sites', role))
   const mayAddSite = !isReport && can('Create') && !routeBlock('/master-data/sites/new', role) && ['full', 'project'].includes(masterAccess(role))
@@ -163,6 +166,8 @@ export default function ProjectsList() {
           </>
         }
       />
+
+      {!isOther ? <AiStrip rows={rows} isReport={isReport} /> : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
@@ -246,7 +251,16 @@ export default function ProjectsList() {
                   <span className="text-muted">—</span>
                 ),
             },
-            { key: 'target', header: 'Target', cell: (r: SiteMasterRow) => <span className="whitespace-nowrap text-muted">{dDate(r.p.targetDate) || '—'}</span> },
+            {
+              key: 'target',
+              header: 'Target',
+              cell: (r: SiteMasterRow) => (
+                <span className="block whitespace-nowrap">
+                  <span className="block text-muted">{dDate(r.p.targetDate) || '—'}</span>
+                  {r.overdue ? <Badge tone="danger">Overdue</Badge> : null}
+                </span>
+              ),
+            },
             {
               key: 'act',
               header: '',
@@ -362,5 +376,40 @@ function FiltersDialog({ values, opts, onApply, onClose }: { values: Record<FKey
         </Field>
       </div>
     </Modal>
+  )
+}
+
+/** AI summary strip (Site spec §4.3): rule-based headline for the sites I can see, linking to the full AI overview. */
+function AiStrip({ rows, isReport }: { rows: SiteMasterRow[]; isReport: boolean }) {
+  const ai = useAiSummary(90, { log: false })
+  const local = useMemo(() => {
+    const incomplete = rows.filter((r) => r.lifecycle === 'Incomplete')
+    const counts: Record<string, number> = {}
+    incomplete.forEach((r) => r.pending.forEach((p) => (counts[p.cat] = (counts[p.cat] ?? 0) + 1)))
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
+    return { total: rows.length, incomplete: incomplete.length, overdue: rows.filter((r) => r.overdue).length, top }
+  }, [rows])
+  const d = apiEnabled ? ai.data : null
+  const total = d?.total ?? local.total
+  const incomplete = d?.lifecycle.Incomplete ?? local.incomplete
+  const overdue = d?.overdue ?? local.overdue
+  const high = d ? d.recommendations.filter((r) => r.priority === 'High').length : null
+  const text = d?.summary ?? `${local.incomplete} of ${local.total} project(s) are incomplete${local.top ? `; the most common gap is ${local.top[0]} (${local.top[1]})` : ''}. ${local.overdue} project(s) are past their target date.`
+  return (
+    <Card className="mb-3 shrink-0">
+      <div className="flex flex-wrap items-center gap-3 px-3 py-2">
+        <Badge tone="info">AI summary</Badge>
+        <span className="min-w-0 flex-1 text-sm text-ink">{apiEnabled && ai.loading && !d ? 'Analysing projects…' : ai.error && apiEnabled ? `AI summary unavailable: ${ai.error}` : text}</span>
+        <span className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge>{total} total</Badge>
+          <Badge tone="warning">{incomplete} incomplete</Badge>
+          <Badge tone={overdue ? 'danger' : 'neutral'}>{overdue} overdue</Badge>
+          {high != null ? <Badge tone={high ? 'danger' : 'neutral'}>{high} high priority</Badge> : null}
+        </span>
+        <Link to={withReport('/projects/ai-overview', isReport)} className="text-sm font-medium text-brand-700 hover:underline">
+          Open AI overview
+        </Link>
+      </div>
+    </Card>
   )
 }

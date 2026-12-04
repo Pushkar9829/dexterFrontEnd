@@ -84,8 +84,5 @@ export const routes = (
 )
 
 export const nav: ModuleNav[] = [
-  { path: '/finance/payouts', label: 'Payouts', icon: 'wallet', group: 'Money', keywords: 'payout overview approvals commission franchise mf smf team leader analytics reconciliation' },
-  { path: '/finance/payouts/monthly', label: 'Payout runs', icon: 'banknote', group: 'Money', keywords: 'monthly payout batch release utr bank file upload manual auto reconciliation' },
-  { path: '/finance/payouts/plans', label: 'Payout plans', icon: 'layers', group: 'Money', keywords: 'plan mapping slabs incentives rental mg site-wise mapping' },
-  { path: '/finance/payouts/accounts/beneficiaries', label: 'Payout bank accounts', icon: 'landmark', group: 'Money', keywords: 'beneficiary account mapping ifsc kyc approvals' },
+  { path: '/finance/payouts', label: 'Payouts', icon: 'wallet', group: 'Money', keywords: 'payout runs monthly batch plans mapping slabs bank accounts beneficiary payout overview approvals commission franchise mf smf team leader analytics reconciliation' },
 ]

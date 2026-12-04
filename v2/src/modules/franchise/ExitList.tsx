@@ -88,7 +88,7 @@ function ExitList() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Exit management"
+        title="Franchise exits"
         breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
         meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
         singleLine

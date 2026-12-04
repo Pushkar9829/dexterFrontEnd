@@ -538,6 +538,9 @@ export const isOverdue = (g: Grievance, now: number) => !g.draft && OPEN_STATES.
 
 /** Escalate every overdue, not-yet-escalated grievance to the senior authority. Returns the count. */
 export function escalateOverdue(now: number) {
+  // API mode: the server escalates on its own schedule (backend jobs: privacy.escalateOverdue every 15 min), so
+  // opening a page never writes; the next load shows the escalations.
+  if (apiEnabled) return 0
   const s = privacyStore.get()
   const due = s.grievances.filter((g) => isOverdue(g, now) && !g.escalated)
   if (due.length === 0) return 0

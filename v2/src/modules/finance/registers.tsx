@@ -3,7 +3,7 @@
 // backend's own enums (finance/*/index.ts); free-text where the backend has no list.
 import type { ReactNode } from 'react'
 import { Badge } from '~/ds/ui'
-import { STATUS, currentFy, day, fyOptions, getPath, inr, monthLabel, type FinRec } from './lib'
+import { STATUS, statusLabel, currentFy, day, fyOptions, getPath, inr, monthLabel, type FinRec } from './lib'
 import type { SiteInfo } from './lookup'
 
 export type FieldType = 'text' | 'upper' | 'textarea' | 'number' | 'money' | 'date' | 'time' | 'month' | 'select' | 'combo' | 'bool' | 'employee' | 'file' | 'files' | 'kyc'
@@ -64,7 +64,7 @@ export type Column = {
   /** server sort path (`sort` query) */
   sortKey?: string
 }
-export type GroupKey = 'gst' | 'bank' | 'hr'
+export type GroupKey = 'gst' | 'bank' | 'hr' | 'tds'
 export type Kpi = { label: string; hint: string; icon: string; tone: 'warning' | 'info' | 'danger' | 'success' | 'brand' | 'neutral'; query: Record<string, string> }
 /** What auto-fill knows when an ATM / site / franchise is entered. */
 export type AutoCtx = { site?: SiteInfo | null; frName?: string; franchise?: { name?: string; state?: string; city?: string } | null; gst?: Record<string, any> | null; last?: FinRec | null }
@@ -169,7 +169,7 @@ const date = (key: string, header: string): Column => ({ key, header, cell: (r) 
 const plain = (key: string, header: string): Column => ({ key, header, cell: (r) => <span className="whitespace-nowrap">{d(r, key) || '—'}</span>, csv: txt(key), sortKey: `data.${key}` })
 const tone = (map: Record<string, string>) => (v: string) => map[v] ?? 'neutral'
 const badge = (key: string, header: string, toneOf: (v: string) => string): Column => ({ key, header, cell: (r) => (d(r, key) ? <Badge tone={toneOf(String(d(r, key)))}>{String(d(r, key))}</Badge> : '—'), csv: txt(key), sortKey: `data.${key}` })
-export const statusCol: Column = { key: 'status', header: 'Approval', cell: (r) => <Badge tone={STATUS[r.status].tone} dot>{STATUS[r.status].label}</Badge>, csv: (r) => STATUS[r.status].label }
+export const statusCol: Column = { key: 'status', header: 'Approval', cell: (r) => <Badge tone={STATUS[r.status].tone} dot>{statusLabel(r.status, r.module)}</Badge>, csv: (r) => statusLabel(r.status, r.module) }
 
 // ── backend enums ─────────────────────────────────────────────────────────
 const SD_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'Cheque', 'UPI', 'Direct Transfer', 'Cash'] as const
@@ -278,7 +278,7 @@ export const REGISTERS: Register[] = [
       ['FR IFSC', txt('frIfsc')],
       ['Branch', txt('branchName')],
     ],
-    serverFields: ['franchiseeName', 'franchiseeNo', 'receiptNo', 'sdStatus', 'refund', 'verifierRemarks'],
+    serverFields: ['franchiseeName', 'franchiseeNo', 'receiptNo', 'sdStatus', 'refund', 'verifierRemarks', 'groupId', 'pan', 'refundRequest'],
     summary: (r) => `${r.data.franchiseeName ?? ''} · ${inr(r.data.amount)}`,
     defaults: () => ({ paymentType: 'NEFT', depositCategory: 'Security Deposit' }),
     reportList: '/reports/financial/sd',
@@ -303,6 +303,8 @@ export const REGISTERS: Register[] = [
           { key: '@siteId', label: 'Site ID', half: true, hint: 'Optional when the ATM ID is given', lookup: 'site' },
           { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
           { key: 'franchiseeNo', label: 'Franchisee no.', computed: true, half: true },
+          { key: 'groupId', label: 'Franchise group ID', computed: true, half: true, hint: 'From the PAN group' },
+          { key: 'pan', label: 'Group PAN', computed: true, half: true },
           { key: 'hpyAccount', label: 'HPY account number', half: true },
           { key: 'cashLiveDate', label: 'Cash live date', type: 'date', half: true },
         ],
@@ -312,8 +314,9 @@ export const REGISTERS: Register[] = [
         fields: [
           { key: 'paymentType', label: 'Payment type', type: 'select', options: SD_PAYMENT_TYPES, required: true, half: true, hint: 'Cash above ₹2,00,000 is not accepted' },
           { key: 'depositCategory', label: 'Deposit category', type: 'select', options: DEPOSIT_CATEGORIES, required: true, half: true },
-          { key: 'amount', label: 'Amount', type: 'money', required: true, half: true },
-          { key: 'txnNumber', label: 'TXN number', type: 'upper', required: true, half: true },
+          { key: 'requiredSd', label: 'Required SD amount', type: 'money', half: true, hint: 'For this site; the pending balance is worked out from it' },
+          { key: 'amount', label: 'Amount received', type: 'money', required: true, half: true },
+          { key: 'txnNumber', label: 'TXN number / UTR', type: 'upper', required: true, half: true },
           { key: 'paymentDate', label: 'Payment date', type: 'date', required: true, half: true },
           { key: 'transactionDate', label: 'Transaction date', type: 'date', half: true },
           { key: 'transferTime', label: 'Transfer time', type: 'time', half: true, hint: '24-hour' },
@@ -327,7 +330,8 @@ export const REGISTERS: Register[] = [
           { key: 'frAccount', label: 'Account number', required: true, half: true, hint: '9–18 digits' },
           { key: 'frIfsc', label: 'IFSC', type: 'upper', required: true, half: true },
           { key: 'branchName', label: 'Branch', half: true },
-          { key: 'attachmentFileId', label: 'Payment proof', type: 'file', half: true },
+          { key: 'attachmentFileId', label: 'Payment proof', type: 'file', half: true, requiredIf: (d) => d.paymentType !== 'Cash', hint: 'Required (bank receipt or UTR screenshot)' },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
         ],
       },
     ],
@@ -377,7 +381,7 @@ export const REGISTERS: Register[] = [
       ['Sender account', txt('senderAccountNumber')],
       ['Sender IFSC', txt('senderIfsc')],
     ],
-    serverFields: ['franchiseeName', 'franchiseeNo'],
+    serverFields: ['franchiseeName', 'franchiseeNo', 'siteFundingType', 'groupId', 'groupPan'],
     summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.clfStatus ?? ''} CLF · ${inr(r.data.clfAmount)}`,
     defaults: () => ({ clfStatus: '1st', paymentType: 'NEFT' }),
     reportList: '/reports/financial/clf',
@@ -403,6 +407,8 @@ export const REGISTERS: Register[] = [
           { key: '@siteId', label: 'Site ID', half: true, hint: 'Optional when the ATM ID is given', lookup: 'site' },
           { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
           { key: 'franchiseeNo', label: 'Franchisee no.', computed: true, half: true },
+          { key: 'siteFundingType', label: 'Site funding type', computed: true, half: true, hint: 'From the Site Master; Self Funding CLF raises the cash-loading limit' },
+          { key: 'groupId', label: 'Franchise group ID', computed: true, half: true, hint: 'From the PAN group' },
           { key: 'hpyCode', label: 'HPY code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', hint: 'Picks the ATM when the code is known' },
           { key: 'hpyAccount', label: 'HPY account number', half: true },
           { key: 'cashLiveDate', label: 'Cash live date', type: 'date', half: true },
@@ -420,6 +426,7 @@ export const REGISTERS: Register[] = [
           { key: 'transferTime', label: 'Transfer time', type: 'time', half: true },
           { key: 'settlementBank', label: 'Settlement bank', type: 'combo', source: 'clfBanks', required: true, half: true },
           { key: 'receiptFileId', label: 'Receipt', type: 'file', half: true },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
         ],
       },
       {
@@ -457,15 +464,17 @@ export const REGISTERS: Register[] = [
       { key: 'fYear', label: 'Financial year', options: 'fy' },
       { key: 'month', label: 'Month', type: 'month', server: true },
       { key: 'invoiceStatus', label: 'Invoice status', options: INVOICE_STATUSES, server: true },
-      { key: 'paymentStatus', label: 'Payment', options: ['Pending', 'Paid'], server: true },
+      { key: 'paymentStatus', label: 'Payment', options: ['Unpaid', 'Partially paid', 'Paid'], server: true },
     ],
     kpis: [
       { label: 'Pending at franchise', hint: 'Invoice not yet received', icon: 'users', tone: 'warning', query: { invoiceStatus: 'Pending at Franchise' } },
-      { label: 'Pending at team', hint: 'Waiting for the finance team', icon: 'fileText', tone: 'info', query: { invoiceStatus: 'Pending at Team' } },
-      { label: 'Payment pending', hint: 'Not paid yet', icon: 'wallet', tone: 'danger', query: { paymentStatus: 'Pending' } },
+      { label: 'Pending at Finance', hint: 'Signed copy waiting for Finance verification', icon: 'fileText', tone: 'info', query: { status: 'Submitted' } },
+      { label: 'Pending at Admin', hint: 'Verified, waiting for the Admin approval', icon: 'shield', tone: 'info', query: { status: 'Verified' } },
+      { label: 'Unpaid', hint: 'Approved, nothing paid yet', icon: 'wallet', tone: 'danger', query: { paymentStatus: 'Unpaid' } },
+      { label: 'Partially paid', hint: 'Part of the net payable paid', icon: 'wallet', tone: 'warning', query: { paymentStatus: 'Partially paid' } },
       { label: 'Reconciled', hint: 'Matched and closed', icon: 'checkCircle', tone: 'success', query: { invoiceStatus: 'Reconciled' } },
     ],
-    payment: { statuses: ['Pending', 'Paid'], paid: 'Paid', unpaid: 'Pending', needsDate: false, needsUtr: false, amountKey: 'paidAmount' },
+    // no "Mark paid": payments (several, partial, with UTR + proof) are recorded on the GST › Payments tab
     fyKey: 'fYear',
     unique: { fields: ['gstNumber', 'fYear', 'invoiceNumber'], message: 'This invoice number is already recorded for this GSTIN and financial year' },
     columns: [
@@ -482,11 +491,34 @@ export const REGISTERS: Register[] = [
       },
       siteCell,
       two('fr', 'Franchisee', 'franchiseeName', 'gstNumber', ['Franchisee', 'GSTIN']),
-      two('inv', 'Invoice', 'invoiceNumber', 'invoiceDate', ['Invoice no.', 'Invoice date'], day),
+      two('inv', 'Billing serial', 'invoiceNumber', 'invoiceDate', ['Billing serial / invoice no.', 'Invoice date'], day),
       money('invoiceAmount', 'Invoice amount'),
       money('netAmount', 'Net payable'),
       badge('invoiceStatus', 'Invoice status', payTone),
-      badge('paymentStatus', 'Payment', payTone),
+      {
+        key: 'pay',
+        header: 'Payment',
+        cell: (r) => {
+          const st = r.data.paymentStatus === 'Pending' ? 'Unpaid' : String(r.data.paymentStatus ?? 'Unpaid')
+          const out = Math.max(0, (r.data.netAmount ?? 0) - (r.data.paidAmount ?? 0))
+          return (
+            <span className="block whitespace-nowrap">
+              <Badge tone={st === 'Paid' ? 'success' : st === 'Partially paid' ? 'warning' : 'neutral'}>{st}</Badge>
+              {r.status === 'Approved' && out > 0 ? <span className="block text-[11px] text-muted">Outstanding {inr(out)}</span> : null}
+            </span>
+          )
+        },
+        csv: (r) => (r.data.paymentStatus === 'Pending' ? 'Unpaid' : String(r.data.paymentStatus ?? '')),
+      },
+      {
+        key: 'email',
+        header: 'E-mail',
+        cell: (r) => {
+          const e = String(r.ext?.emailStatus ?? (r.status === 'Approved' ? 'Not sent' : '—'))
+          return <Badge tone={e === 'Sent' ? 'success' : e === 'Failed' ? 'danger' : e === 'Queued' ? 'warning' : 'neutral'}>{e}</Badge>
+        },
+        csv: (r) => String(r.ext?.emailStatus ?? ''),
+      },
       statusCol,
     ],
     csvExtra: [
@@ -495,6 +527,9 @@ export const REGISTERS: Register[] = [
       ['State', txt('state')],
       ['State code', txt('stateCode')],
       ['SAP code', txt('sapCode')],
+      ['Billing serial (system)', txt('billingSerial')],
+      ['PAN', txt('panNumber')],
+      ['Signed copy', (r) => (r.ext?.signed?.fileId ? 'Uploaded' : '')],
       ['Basic amount', (r) => String((r.data.basicAmount ?? 0) / 100)],
       ['CGST', (r) => String((r.data.cgst ?? 0) / 100)],
       ['SGST', (r) => String((r.data.sgst ?? 0) / 100)],
@@ -502,14 +537,16 @@ export const REGISTERS: Register[] = [
       ['Round off', (r) => String((r.data.roundOff ?? 0) / 100)],
       ['TDS', (r) => String((r.data.tds ?? 0) / 100)],
       ['Cash shortage', (r) => String((r.data.cashShortageDeduction ?? 0) / 100)],
+      ['Net payable', (r) => String((r.data.netAmount ?? 0) / 100)],
       ['Paid amount', (r) => String((r.data.paidAmount ?? 0) / 100)],
-      ['Payment date', txt('paymentDate')],
-      ['UTR', txt('utrNumber')],
+      ['Outstanding', (r) => String(Math.max(0, (r.data.netAmount ?? 0) - (r.data.paidAmount ?? 0)) / 100)],
+      ['Last payment date', txt('paymentDate')],
+      ['Last UTR', txt('utrNumber')],
       ['IRN', (r) => String(r.ext?.irn ?? '')],
     ],
-    serverFields: ['franchiseeName', 'cgst', 'sgst', 'igst', 'invoiceAmount', 'totalDeductions', 'netAmount'],
+    serverFields: ['franchiseeName', 'billingSerial', 'cgst', 'sgst', 'igst', 'invoiceAmount', 'totalDeductions', 'netAmount'],
     summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.invoiceNumber ?? ''} · ${inr(r.data.invoiceAmount)}`,
-    defaults: () => ({ fYear: fy[1], gstRatePct: 18, interState: false, invoiceStatus: 'Pending at Team', paymentStatus: 'Pending', roundOff: 0 }),
+    defaults: () => ({ fYear: fy[1], gstRatePct: 18, interState: false, invoiceStatus: 'Pending at Team', roundOff: 0 }),
     autofill: ({ site, frName, gst }) => ({
       franchiseeName: frName,
       locationName: site?.location,
@@ -544,7 +581,8 @@ export const REGISTERS: Register[] = [
         title: 'Invoice and tax',
         description: 'Taxes, invoice total and net payable are calculated live here and again by the server on save.',
         fields: [
-          { key: 'invoiceNumber', label: 'Invoice number', required: true, hint: 'Letters, digits, / and -, up to 16. Build it from a prefix and sequence, or type it.' },
+          { key: 'billingSerial', label: 'System billing serial', computed: true, half: true, hint: 'Given by the server per financial year' },
+          { key: 'invoiceNumber', label: 'Franchise billing serial / invoice no.', half: true, hint: 'As printed on the bill. Blank = the system billing serial. Letters, digits, / and -, up to 16.' },
           { key: 'invoiceDate', label: 'Invoice date', type: 'date', required: true, half: true },
           { key: 'basicAmount', label: 'Basic (taxable) amount', type: 'money', required: true, half: true },
           { key: 'gstRatePct', label: 'GST rate (%)', type: 'select', options: GST_RATES, half: true },
@@ -570,13 +608,12 @@ export const REGISTERS: Register[] = [
         ],
       },
       {
-        title: 'Status and payment',
+        title: 'Status',
+        description: 'Payments, outstanding amount and reconciliation are recorded on the GST › Payments tab after approval.',
         fields: [
-          { key: 'invoiceStatus', label: 'Invoice status', type: 'select', options: INVOICE_STATUSES, half: true },
-          { key: 'paymentStatus', label: 'Payment status', type: 'select', options: ['Pending', 'Paid'], half: true },
-          { key: 'paidAmount', label: 'Paid amount', type: 'money', half: true, hint: 'Not more than the net payable' },
-          { key: 'paymentDate', label: 'Payment date', type: 'date', half: true },
-          { key: 'utrNumber', label: 'UTR', type: 'upper', half: true, hint: 'Needed when paid', noBlank: true, requiredIf: (x) => x.paymentStatus === 'Paid' && Number(x.paidAmount) > 0 },
+          { key: 'invoiceStatus', label: 'Invoice status', type: 'select', options: INVOICE_STATUSES.filter((x) => x !== 'Reconciled'), half: true, hint: 'Reconciled is set when the invoice is fully paid' },
+          { key: 'paymentStatus', label: 'Payment status', computed: true, half: true },
+          { key: 'paidAmount', label: 'Paid so far', type: 'money', computed: true, half: true },
           { key: 'remark', label: 'Remark', type: 'textarea' },
         ],
       },
@@ -635,6 +672,7 @@ export const REGISTERS: Register[] = [
           { key: 'legalBusinessName', label: 'Legal business name', required: true, half: true },
           { key: 'tradeName', label: 'Trade name', half: true },
           { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
+          { key: 'changeReason', label: 'Reason for a new version', half: true, hint: 'When this mapping replaces an earlier one (GST registration change)' },
         ],
       },
       {
@@ -648,6 +686,7 @@ export const REGISTERS: Register[] = [
           { key: 'stateCode', label: 'State code', required: true, half: true, hint: '2 digits; the GSTIN starts with it' },
           { key: 'filingFrequency', label: 'Filing frequency', type: 'select', options: FILING, required: true, half: true },
           { key: 'reverseChargeApplicable', label: 'Reverse charge', type: 'select', options: ['No', 'Yes'], half: true },
+          { key: 'gstRatePct', label: 'GST rate for monthly invoices (%)', type: 'select', options: GST_RATES, half: true, hint: 'Used by the monthly GST run (Finance / Tax approved)' },
         ],
       },
       {
@@ -965,6 +1004,7 @@ export const REGISTERS: Register[] = [
   {
     key: 'tds-compliance',
     title: 'TDS compliance',
+    group: 'tds',
     singular: 'TDS compliance record',
     icon: 'fileText',
     list: '/finance/tds-compliance',
@@ -1213,8 +1253,17 @@ export const REGISTERS: Register[] = [
 export const reg = (key: string) => REGISTERS.find((r) => r.key === key)!
 
 export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }[]> = {
+  // TDS: the finance compliance register and the TDS letters uploaded in operations share one box.
+  tds: [
+    { label: 'TDS compliance', to: '/finance/tds-compliance', key: 'tds-compliance' },
+    { label: 'TDS letters', to: '/operations/tds', key: 'tds-letters' },
+  ],
   gst: [
     { label: 'Invoices', to: '/finance/gst/invoices', key: 'gst-invoices' },
+    { label: 'Monthly run', to: '/finance/gst/monthly-run', key: 'gst-monthly' },
+    { label: 'Exceptions', to: '/finance/gst/exceptions', key: 'gst-exceptions' },
+    { label: 'Payments', to: '/finance/gst/payments', key: 'gst-payments' },
+    { label: 'Dispatch log', to: '/finance/gst/dispatch-log', key: 'gst-dispatch' },
     { label: 'GST mapping', to: '/finance/gst/mapping', key: 'gst-mappings' },
   ],
   bank: [
@@ -1228,4 +1277,4 @@ export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }
     { label: 'Expenses', to: '/finance/hr-payments/expenses', key: 'staff-expenses' },
   ],
 }
-export const GROUP_TITLE: Record<GroupKey, string> = { gst: 'GST', bank: 'Bank & settlement', hr: 'HR payments' }
+export const GROUP_TITLE: Record<GroupKey, string> = { gst: 'GST', bank: 'Bank & settlement', hr: 'HR payments', tds: 'TDS' }

@@ -1,6 +1,7 @@
 // EOD history: CBR history (Full Funding) and Cash loading history (Self Funding) are separate ledgers (§19.1),
 // plus the daily EOD compliance check per site. Same data, filters and export as the current page.
 import { useMemo, useState } from 'react'
+import { EOD_PAGES, PageSwitch } from '~/shell/PageSwitch'
 import { Link } from 'react-router-dom'
 import { useSites } from '@/data/network'
 import { crmEodSites, dispenserEodSites, eodFundingOf, exportHistoryCsv, frNameOf, ledgerOf, useEod, type HistoryEntry } from '@/data/eodStore'
@@ -79,8 +80,7 @@ export default function EodHistory() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="EOD history"
-        breadcrumbs={[{ label: 'EOD', to: '/operations/eod' }]}
+        title="EOD"
         singleLine
         meta={<Badge>{marksThisMonth} NCR / Perto marks this month</Badge>}
         actions={
@@ -98,6 +98,7 @@ export default function EodHistory() {
           </>
         }
       />
+      <PageSwitch items={EOD_PAGES} active="/operations/eod/overview" />
 
       <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
         {kpis.map((k) =>

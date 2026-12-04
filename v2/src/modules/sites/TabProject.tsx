@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { COMPLETION_STEPS, agreementStatusOf, legalStatusOf, useNetwork } from '@/data/network'
-import { dossierFor } from '@/data/franchises'
+import { franchiseContactOf, useExecutives, useSiteInfo } from '@/data/siteInstallation'
 import { changeProjectOwnership, closeProjectAs, restoreProjectFrom, saveProjectFields } from './actions'
-import { LIFECYCLE_MEANING, PENDING_MODULE, PROJECT_EXECUTIVES, SITE_CATEGORIES, isLoiUnique, type OwnershipField, type SiteMasterRow } from '@/data/projects'
+import { LIFECYCLE_MEANING, PENDING_MODULE, SITE_CATEGORIES, isLoiUnique, type OwnershipField, type SiteMasterRow } from '@/data/projects'
 import { Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useReportMode } from '@/hooks/useReportMode'
@@ -15,7 +15,9 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
   const net = useNetwork()
   const { p, site } = row
   const node = net.nodes[site.frId]
-  const contact = row.fr ? dossierFor(row.fr) : undefined
+  // FR contact / e-mail from the backend franchise record (API mode)
+  const info = useSiteInfo(site.siteId)
+  const contact = franchiseContactOf(row.fr, info?.franchise)
   const { isReport } = useReportMode()
   const rl = (to: string) => withReport(to, isReport)
   const [editing, setEditing] = useState(false)
@@ -141,11 +143,11 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
             items={[
               { label: 'Parent franchise group', value: node ? `${node.parent.kind} · ${node.parent.name}` : '—', wide: true },
               { label: 'Site owner', value: p.siteOwner || '—' },
-              { label: 'Project executive', value: p.executive || '—' },
+              { label: 'Project executive', value: p.executiveId ? `${p.executive} · ${p.executiveId}` : p.executive || '—' },
               { label: 'Master franchise', value: row.hier.mf || 'Not applicable' },
               { label: 'Super master franchise', value: row.hier.smf || 'Not applicable' },
-              { label: 'Franchise contact', value: contact?.contactNumber || '—' },
-              { label: 'Franchise email', value: contact?.email || '—' },
+              { label: 'Franchise contact', value: contact.mobile || '—' },
+              { label: 'Franchise email', value: contact.email || '—' },
             ]}
           />
         </Panel>
@@ -279,6 +281,7 @@ function OwnershipModal({ row, initial, onClose }: { row: SiteMasterRow; initial
   const [to, setTo] = useState('')
   const [reason, setReason] = useState('')
   const cur = field === 'Project Executive' ? row.p.executive : row.p.siteOwner
+  const pes = useExecutives('Project Executive')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const submit = async () => {
@@ -322,8 +325,8 @@ function OwnershipModal({ row, initial, onClose }: { row: SiteMasterRow; initial
           <Field label="New project executive" required htmlFor="own-to">
             <Select id="own-to" value={to} onChange={(e: { target: { value: string } }) => setTo(e.target.value)}>
               <option value="">Choose</option>
-              {PROJECT_EXECUTIVES.filter((x) => x !== cur).map((x) => (
-                <option key={x}>{x}</option>
+              {pes.items.filter((x) => x.employeeId !== row.p.executiveId && x.name !== cur).map((x) => (
+                <option key={x.employeeId} value={x.employeeId}>{x.name} · {x.employeeId}{x.designation ? ` · ${x.designation}` : ''}</option>
               ))}
             </Select>
           </Field>

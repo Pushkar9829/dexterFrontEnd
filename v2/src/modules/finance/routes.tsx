@@ -6,6 +6,10 @@ const Overview = lazy(() => import('./FinanceOverview'))
 const List = lazy(() => import('./RegisterList'))
 const Record = lazy(() => import('./RegisterRecord'))
 const CompanySettings = lazy(() => import('./CompanySettings'))
+const GstMonthlyRun = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstMonthlyRun })))
+const GstExceptions = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstExceptions })))
+const GstPayments = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstPayments })))
+const GstDispatchLog = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstDispatchLog })))
 
 /** Old URL → new URL, keeping :id and the query string (plus `add`, e.g. mode=edit). */
 function Redirect({ to, add }: { to: string; add?: Record<string, string> }) {
@@ -41,6 +45,11 @@ export const routes = (
   <>
     <Route path="/finance" element={<Overview />} />
     <Route path="/finance/company-settings" element={<CompanySettings />} />
+    {/* GST engine tabs (beside Invoices and GST mapping) */}
+    <Route path="/finance/gst/monthly-run" element={<GstMonthlyRun />} />
+    <Route path="/finance/gst/exceptions" element={<GstExceptions />} />
+    <Route path="/finance/gst/payments" element={<GstPayments />} />
+    <Route path="/finance/gst/dispatch-log" element={<GstDispatchLog />} />
     {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
 
     {/* hubs of tiles → the first list of the group */}
@@ -74,6 +83,6 @@ export const routes = (
 )
 
 export const nav = [
-  { path: '/finance/tds-compliance', label: 'TDS compliance', icon: 'fileText', group: 'Money', keywords: '194n 194c form 15g challan bsr' },
-  { path: '/finance/company-settings', label: 'Company settings', icon: 'settings', group: 'Money', keywords: 'company gstin pan bill to invoice sac hsn bank accounts debit payout source financial year banks' },
+  { path: '/finance/tds-compliance', label: 'TDS', icon: 'fileText', group: 'Money', keywords: 'tds letters certificate form 16a upload compliance 194n 194c form 15g challan bsr' },
+  { path: '/finance/company-settings', label: 'Company settings', icon: 'settings', group: 'Settings', keywords: 'company gstin pan bill to invoice sac hsn bank accounts debit payout source financial year banks' },
 ]

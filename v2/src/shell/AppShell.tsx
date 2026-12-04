@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { getSession, patchSession, signOut } from '@/lib/auth'
 import { ApiError, apiEnabled, get, onSessionEnded, post } from '@/lib/api'
-import { applyServerRights, can, rbacChanged, routeBlock, useRole, type ServerRights } from '@/lib/rbac'
+import { applyServerRights, can, rbacChanged, routeBlock, usePerms, useRole, type ServerRights } from '@/lib/rbac'
 import { Card, EmptyState } from '~/ds/ui'
 import { policyStore, usePolicy } from '@/data/security'
 import { sessionFromUser, type ApiUser } from '@/pages/auth/apiFlow'
@@ -11,7 +11,11 @@ import { toast } from '@/components/ui/Toast'
 import { DeskFrame } from './DeskFrame'
 import { PageBoundary } from './PageBoundary'
 import { serverBlock } from './serverGates'
+import { opsAllows } from './opsGates'
+import { opsMeLoader } from '@/pages/operations/eod2/access'
+import { opsMeStore, usePermState } from '@/pages/operations/intel/opsData'
 import { NAV } from './nav'
+import { NavGroupsContext } from './navContext'
 import { refreshUnread, useUnread } from '~/lib/unread'
 
 /** Security policy watermark (user + time). Kept from the current app, drawn much lighter so it doesn't fight the content. */
@@ -96,22 +100,30 @@ export function AppShell() {
     }
   }, [policy.sessionIdleMinutes]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Only the links this role can open (same rules as the current app).
+  // Operations permissions arrive from the server after sign-in; re-filter the menu when they do.
+  const opsAccess = opsMeLoader.use()
+  const opsMe = opsMeStore.use()
+  const perms = usePermState()
+  const rolePerms = usePerms() // changes when the server rights (module rights included) arrive
+  // Only the links this role can open (same rules as the current app, plus the operations permission matrix).
   const groups = useMemo(
     () =>
       NAV.map((g) => ({
         ...g,
-        links: g.links.filter((l) => !l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))).map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)),
+        links: g.links.filter((l) => (!l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))) && opsAllows(l.to, role)).map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)),
       })).filter((g) => g.links.length > 0),
-    [role, unread],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [role, unread, opsAccess, opsMe, perms, rolePerms],
   )
 
-  const blocked = pathname === '/' ? null : routeBlock(pathname, role) || serverBlock(pathname, role)
+  // Group pages (/section/…) list only the boxes this role can open, so they are never blocked themselves.
+  const blocked = pathname === '/' || pathname.startsWith('/section/') ? null : routeBlock(pathname, role) || serverBlock(pathname, role)
   if (!session) return <Navigate to="/login" replace />
   const label = role === 'Franchisee' ? 'Franchise console' : 'Operations console'
   const mark = session.watermark ?? (policy.watermarkEnabled ? `${session.name} · ${session.email ?? session.userId ?? ''}` : null)
   return (
     <>
+      <NavGroupsContext.Provider value={groups}>
       <DeskFrame label={label} groups={groups}>
         {/* Same access rules and copy protection as the current app. */}
         <div className={can('Copy', role) ? 'contents' : 'contents select-none'}>
@@ -126,6 +138,7 @@ export function AppShell() {
           )}
         </div>
       </DeskFrame>
+      </NavGroupsContext.Provider>
       {mark ? <Watermark text={`${mark} · ${now}`} /> : null}
     </>
   )

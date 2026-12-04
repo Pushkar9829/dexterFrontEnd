@@ -8,7 +8,7 @@ import { DataTable, DateFilter, FilterSelect, HubLoad, PageShell, TableBar, type
 
 export default function AuditLog() {
   return (
-    <PageShell title="Master Data audit log" sub="Every master data change: who, date, time, what changed, old value and new value (§25.1). Records cannot be edited or deleted.">
+    <PageShell title="Master data audit log" sub="Every master data change: who, date, time, what changed, old value and new value (§25.1). Records cannot be edited or deleted.">
       <HubLoad which={['audit']}>
         <AuditTable />
       </HubLoad>

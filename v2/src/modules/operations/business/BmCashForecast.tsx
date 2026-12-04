@@ -215,8 +215,8 @@ export default function BmCashForecast() {
 
   return (
     <OpsFrame
-      title={`${kind} site cash forecast`}
-      crumb={`${kind} site cash forecast`}
+      title="Cash forecast"
+      crumb="Cash forecast"
       actions={
         <>
           {/* the ALF register holds the additional loading fund requests raised from these forecasts */}

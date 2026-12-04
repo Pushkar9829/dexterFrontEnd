@@ -89,7 +89,7 @@ async function find(id: string): Promise<Found | null> {
 
 export default function LinkedTaskRecord({ taskId }: { taskId: string }) {
   const r = useApi(() => find(taskId), [taskId])
-  const header = <PageHeader title={taskId} breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]} />
+  const header = <PageHeader title={taskId} breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]} />
   if (r.error && !r.data)
     return (
       <div className="flex flex-col gap-4">
@@ -123,7 +123,7 @@ export default function LinkedTaskRecord({ taskId }: { taskId: string }) {
     <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader
         title={`${taskId} · ${f.title}`}
-        breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
+        breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]}
         meta={<Badge tone={/done|completed/i.test(f.status) ? 'success' : 'info'} dot>{f.status}</Badge>}
         actions={
           f.link ? (

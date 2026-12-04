@@ -94,7 +94,7 @@ export default function Vendors() {
     { key: 'contact', label: 'Contact', value: (v) => v.contact, className: 'text-[11px] text-muted' },
   ]
   return (
-    <PageShell back="/governance/privacy" backLabel="Back to DPDP Compliance" Icon={Building} color="text-slate-600 bg-slate-50 border-slate-200" title="Vendors & Third Parties" sub="Cloud, hosting, SMS, email and other processors that handle personal data, with their data-protection agreement status." actions={<Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add vendor</Button>}>
+    <PageShell back="/governance/privacy" backLabel="Back to DPDP compliance" Icon={Building} color="text-slate-600 bg-slate-50 border-slate-200" title="Vendors & processors" sub="Cloud, hosting, SMS, email and other processors that handle personal data, with their data-protection agreement status." actions={<Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add vendor</Button>}>
       <StatRow>
         <Stat label="Vendors" value={p.vendors.length} />
         <Stat label="DPA signed" value={p.vendors.filter((v) => effective(v) === 'Signed').length} tone="green" />

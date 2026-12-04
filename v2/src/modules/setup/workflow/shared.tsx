@@ -42,7 +42,7 @@ export function FilterSelect({ label, value, onChange, options, all = 'All' }: {
 /** Search + filters + Reset / Download, in one card. */
 export function FilterBar({ search, onSearch, placeholder, onReset, onDownload, children }: { search: string; onSearch: (v: string) => void; placeholder: string; onReset: () => void; onDownload: () => void; children?: ReactNode }) {
   return (
-    <Card className="p-3">
+    <Card className="shrink-0 p-3">
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-56 flex-1 sm:max-w-80">
           <span className="mb-1 block text-xs font-medium text-ink-soft">Search</span>
@@ -74,8 +74,9 @@ export function ListCard({
   pg?: { page: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void }
 }) {
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <CardHeader title={title} description={description ?? `${total.toLocaleString('en-IN')} total`} action={action} />
+    // Fills the rest of the page (inside a data-fill root): the header stays, only the table rows scroll.
+    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <CardHeader className="shrink-0" title={title} description={description ?? `${total.toLocaleString('en-IN')} total`} action={action} />
       {children}
       {pg && total > 0 ? (
         <Pagination

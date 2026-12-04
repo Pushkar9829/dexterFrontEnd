@@ -413,9 +413,6 @@ export function FollowUpTasksCard({ c, local, canEdit, now }: { c: ApiComplaint;
                 Export
               </Button>
             ) : null}
-            <Link to="/tasks/my" className="self-center text-xs font-medium text-brand-700 hover:underline">
-              View all
-            </Link>
           </span>
         }
       />
@@ -471,9 +468,7 @@ export function LoggedEmailsCard({ local, canEdit, onCompose }: { local?: Compla
           {emails.map((e) => (
             <li key={e.id} className="flex items-center gap-2 px-4 py-2.5">
               <div className="min-w-0 flex-1">
-                <Link to="/email/inbox" className="block truncate text-[13px] font-medium text-ink hover:text-brand-700 hover:underline">
-                  {e.subject}
-                </Link>
+                <span className="block truncate text-[13px] font-medium text-ink">{e.subject}</span>
                 <p className="text-xs text-muted">
                   {e.route} · {fmtDateTime(e.at)} · {e.meta}
                 </p>

@@ -141,7 +141,7 @@ export default function AlfForecast() {
   const metaFor = (id: string) => metaOf(local, 'alfMeta', id)
 
   return (
-    <OpsFrame title="ALF forecast (additional loading funds)" crumb="ALF forecast" actions={<ForecastSwitch value="ALF" />}>
+    <OpsFrame title="Cash forecast" crumb="Cash forecast" actions={<ForecastSwitch value="ALF" />}>
       <Tabs
         value={tab}
         onChange={(v: Tab) => update({ tab: v === 'forecast' ? '' : v, q: '', hstatus: '' })}

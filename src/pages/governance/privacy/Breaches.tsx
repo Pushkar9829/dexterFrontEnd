@@ -27,7 +27,7 @@ import { terminateUserSessions } from '../security/ops'
 import { actor, fmtDT, useNow } from '../security/util'
 
 const BASE = '/governance/privacy/breaches'
-const shell = { back: '/governance/privacy', backLabel: 'Back to DPDP Compliance', Icon: ShieldAlert, color: 'text-rose-600 bg-rose-50 border-rose-200' }
+const shell = { back: '/governance/privacy', backLabel: 'Back to DPDP compliance', Icon: ShieldAlert, color: 'text-rose-600 bg-rose-50 border-rose-200' }
 const sevTone = (s: BreachSeverity): Tone => (s === 'Critical' || s === 'High' ? 'red' : s === 'Medium' ? 'amber' : 'blue')
 const stTone = (s: BreachStatus): Tone => (s === 'Closed' ? 'green' : s === 'Open' ? 'red' : 'amber')
 
@@ -186,7 +186,7 @@ function BreachForm({ initial, onDone, onBack }: { initial?: Breach; onDone: (b:
 export function BreachNew() {
   const nav = useNavigate()
   return (
-    <PageShell {...shell} back={BASE} backLabel="Back to Incidents" title="Register Security Incident">
+    <PageShell {...shell} back={BASE} backLabel="Back to Incidents" title="Register security incident">
       <BreachForm onBack={() => nav(BASE)} onDone={(b) => nav(b.draft ? BASE : `${BASE}/${b.id}`)} />
     </PageShell>
   )

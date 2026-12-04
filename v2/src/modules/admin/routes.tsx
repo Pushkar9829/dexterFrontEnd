@@ -63,5 +63,5 @@ export const nav = [
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },
-  { path: '/reports', label: 'Reports', icon: 'chart', group: 'Overview', keywords: 'mis export schedules saved views data reports' },
+  { path: '/reports', label: 'Reports', icon: 'chart', group: 'Reports', keywords: 'mis export schedules saved views data reports' },
 ]

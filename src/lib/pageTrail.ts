@@ -1,0 +1,26 @@
+import { createContext } from 'react'
+
+/**
+ * The v2 sidebar group the current page sits in ({ label: 'Finance & Accounts', to: '/section/finance-and-accounts', links }).
+ * Set only by the v2 shell; null in the current app. Page headers show it first, then only those of the page's own crumbs
+ * that are pages of the same group: every header reads  Group › [parent page in the group] › Page.
+ */
+export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[] }
+export const PageTrailContext = createContext<PageTrail | null>(null)
+
+/** The crumbs a header shows inside v2 for a page whose own path is `own` (old-app crumbs into other groups are dropped). */
+export function trailFor(section: PageTrail, own: { label: string; to?: string }[], title?: unknown, here?: string) {
+  const links = section.links ?? []
+  // A page that is itself a box of the group reads  Group › Page ; only deeper pages show their parent.
+  if (here && links.some((l) => l.to === here)) return [{ label: section.label, to: section.to }]
+  const keep = own
+    .filter((c) => !!c.to && c.label !== title && c.to !== section.to && c.label !== section.label)
+    .map((c) => {
+      // A crumb that is one of the group's pages uses the page's menu name, so a page is spelled the same everywhere.
+      const exact = links.find((l) => l.to === c.to || (l.also ?? []).includes(c.to!))
+      if (exact) return { label: exact.label, to: exact.to }
+      return links.some((l) => [l.to, ...(l.also ?? [])].some((to) => c.to!.startsWith(`${to}/`))) ? { label: c.label, to: c.to! } : null
+    })
+    .filter((c): c is { label: string; to: string } => !!c && c.label !== title)
+  return [{ label: section.label, to: section.to }, ...keep.slice(-1)]
+}

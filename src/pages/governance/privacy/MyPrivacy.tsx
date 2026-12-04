@@ -58,7 +58,7 @@ export default function MyPrivacy() {
   }
 
   return (
-    <PageShell back={back} backLabel={role === 'Franchisee' ? 'Back to Dashboard' : 'Back to DPDP Compliance'} Icon={ShieldCheck} color="text-emerald-600 bg-emerald-50 border-emerald-200" title="My Privacy" sub="See and withdraw your consents, exercise your data rights, raise a privacy complaint and track every request.">
+    <PageShell back={back} backLabel={role === 'Franchisee' ? 'Back to Dashboard' : 'Back to DPDP compliance'} Icon={ShieldCheck} color="text-emerald-600 bg-emerald-50 border-emerald-200" title="My privacy" sub="See and withdraw your consents, exercise your data rights, raise a privacy complaint and track every request.">
       <Note>
         Data protection contact: <strong>{p.settings.dpo.name}</strong> ({p.settings.dpo.designation}) — {p.settings.dpo.email}, {maskMobile(p.settings.dpo.phone)}. If you are not satisfied with our response you may approach the Data Protection Board of India.
       </Note>

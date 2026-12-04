@@ -170,9 +170,7 @@ function EmailAssist({ s }: { s: OpsSources }) {
           <pre className="mt-1 font-sans whitespace-pre-wrap text-ink-soft">{fill(tpl.body)}</pre>
           <p className="mt-2 text-violet-700">
             AI draft from approved template {tpl.code} v{tpl.version}. Not sent: a person must review and send it from{' '}
-            <Link to="/email/inbox/compose" className="underline">
-              Email
-            </Link>
+            Communications › Email
             .
           </p>
         </div>
@@ -201,9 +199,7 @@ function PostalSearch({ s }: { s: OpsSources }) {
       <ul className="mt-2 space-y-1">
         {hits.map((h) => (
           <li key={h.id} className="text-[12px] text-ink-soft">
-            <Link to="/operations/daak" className="font-medium text-brand-700 hover:underline">
-              {h.id}
-            </Link>{' '}
+            <span className="font-medium text-ink">{h.id}</span>{' '}
             · {h.dir} · {h.text}
           </li>
         ))}
@@ -234,7 +230,7 @@ export default function AiOverview() {
 
   if (!opsCan('AI Overview', 'View'))
     return (
-      <IntelFrame title="Operations AI overview" active="/operations/ai-overview">
+      <IntelFrame title="Operations MIS & AI" active="/operations/ai-overview">
         <AccessDenied what="Operations AI overview" />
       </IntelFrame>
     )
@@ -245,9 +241,9 @@ export default function AiOverview() {
     const p = `Live snapshot as of ${when(new Date(t).toISOString())}`
     logAiRun([
       { capability: 'AI Overview', period: p, inputs: analyses.reduce((a, x) => a + x.inputs, 0), outputs: analyses.reduce((a, x) => a + x.findings.length, 0) },
-      ...analyses.map((a) => ({ capability: a.title, period: p, inputs: a.inputs, outputs: a.findings.length })),
+      ...analyses.map((a) => ({ capability: a.title, period: p, inputs: a.inputs, outputs: a.findings.length, findings: a.findings.map((f) => ({ severity: f.severity, text: f.text })) })),
     ])
-    toast.success('AI analysis refreshed and logged')
+    toast.success(apiEnabled ? 'AI analysis refreshed and logged on the server' : 'AI analysis refreshed and logged')
   }
   // Without a backend (as in the current app): runs the escalation rules over the workflow tasks held in this browser.
   // API mode: POST /workflow/escalations/run (server: Super Admin / Admin only) after a confirm — the server really
@@ -297,7 +293,7 @@ export default function AiOverview() {
 
   return (
     <IntelFrame
-      title="Operations AI overview"
+      title="Operations MIS & AI"
       active="/operations/ai-overview"
       sub="Live ERP figures and rule-based AI observations for operations. Observations are suggestions only."
       actions={
@@ -313,14 +309,13 @@ export default function AiOverview() {
       <ServerOverview />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure label="Pending CBR" value={live.cbrPending} tone={live.cbrPending ? 'amber' : 'green'} to="/cbr" caption={`CBR records awaiting submit / verify / approve · ${live.uploadsMissing} franchise daily uploads missing`} />
-        <Figure label="Pending EOD" value={live.routine + live.audit + live.monthly} tone="amber" to="/operations/eod" caption={`Routine ${live.routine} · Cash audit ${live.audit} · Monthly ${live.monthly}`} />
-        <Figure label="Open disputes" value={live.field + live.cb} tone="amber" to="/operations/reconciliation" caption={`Field ${live.field} · Chargeback ${live.cb}`} />
+        <Figure label="Pending CBR" value={live.cbrPending} tone={live.cbrPending ? 'amber' : 'green'} caption={`CBR records awaiting submit / verify / approve · ${live.uploadsMissing} franchise daily uploads missing`} />
+        <Figure label="Pending EOD" value={live.routine + live.audit + live.monthly} tone="amber" caption={`Routine ${live.routine} · Cash audit ${live.audit} · Monthly ${live.monthly}`} />
+        <Figure label="Open disputes" value={live.field + live.cb} tone="amber" caption={`Field ${live.field} · Chargeback ${live.cb}`} />
         <Figure
           label="Overdue tasks"
           value={live.overdue}
           tone={live.overdue ? 'red' : 'green'}
-          to="/tasks/overdue"
           caption="Across operations (task management)"
           extra={
             canEscalate ? (

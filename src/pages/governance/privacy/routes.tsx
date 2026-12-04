@@ -28,7 +28,7 @@ export const privacyRoutes = [
   <Route key="dpdp-my" path={`${P}/my`} element={<MyPrivacy />} />,
 ]
 
-const D = ['Workspace', 'Governance', 'DPDP Compliance']
+const D = ['Workspace', 'Governance', 'DPDP compliance']
 /** Param routes are listed with their `:id` pattern; match them by prefix if the layout needs it. */
 export const privacyCrumbs: Record<string, string[]> = {
   [P]: D,
@@ -42,7 +42,7 @@ export const privacyCrumbs: Record<string, string[]> = {
   [`${P}/rights`]: [...D, 'User Rights'],
   [`${P}/retention`]: [...D, 'Retention & Deletion'],
   [`${P}/vendors`]: [...D, 'Vendors'],
-  [`${P}/my`]: ['Workspace', 'My Privacy'],
+  [`${P}/my`]: ['Workspace', 'My privacy'],
 }
 
 export const privacyTiles: { title: string; sub: string; to: string }[] = [

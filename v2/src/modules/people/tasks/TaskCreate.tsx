@@ -131,7 +131,7 @@ export default function TaskCreate() {
   if (!allow('Create'))
     return (
       <div>
-        <PageHeader title="Create task" breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]} />
+        <PageHeader title="Create task" breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]} />
         <Alert tone="warning">Your role cannot create tasks.</Alert>
       </div>
     )
@@ -140,7 +140,7 @@ export default function TaskCreate() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Create task"
-        breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
+        breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]}
         actions={
           <>
             <Button variant="secondary" size="sm" loading={busy === 'another'} disabled={!!busy} onClick={() => create(true)}>

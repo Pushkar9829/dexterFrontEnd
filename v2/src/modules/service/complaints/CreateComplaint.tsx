@@ -42,7 +42,7 @@ import { siteByAtm, useSites } from '@/data/network'
 import { getFranchise } from '@/data/franchises'
 import { emitWorkflow, fundingOf, logAudit, useHierarchy } from '@/data/workflow'
 import { evidenceKind, issueKey, opsCan, saveLink, useComplaintMaster, usePermState, type AssignTeam } from '@/pages/operations/intel/opsData'
-import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, closeComplaintAsync, createComplaintAsync, resolveComplaintAsync } from '@/data/complaintsApi'
+import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, createComplaintAsync, resolveComplaintAsync } from '@/data/complaintsApi'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -543,8 +543,9 @@ export default function CreateComplaint() {
         await assignComplaintAsync(created, assignee!.name, f.remark.trim() || undefined)
         if (f.remark.trim()) await addComplaintUpdateAsync(created.id, { kind: 'Note', text: f.remark.trim() })
         if (closed) {
+          // Resolved → CRM verify → Closed: the person who resolves cannot also close (maker-checker), so a complaint
+          // resolved at registration waits for CRM verification instead of closing here
           await resolveComplaintAsync(created.id, { outcome: 'Resolved', note: f.outcomeRemark.trim() || 'Resolved at registration' })
-          await closeComplaintAsync(created.id, { hdValidation: true, frSignOff: true, note: f.outcomeRemark.trim() || undefined })
         }
       } catch {
         followUpFailed = true // already toasted; the complaint itself is registered, continue to it

@@ -30,6 +30,10 @@ export default function SiteCreate() {
   const [form, setForm] = useState<SiteDraft>(() => (apiEnabled ? null : siteMasterStore.get().draft) ?? emptyDraft())
   useDraftRestore(DRAFT_KEY, true, (d) => setForm((f) => ({ ...f, ...d })))
   const [errors, setErrors] = useState<Errors>({})
+  // LOI number + City (Site spec §5) — sent with the create call; LOI is unique across sites.
+  const [loi, setLoi] = useState('')
+  const [city, setCity] = useState('')
+  const [loiError, setLoiError] = useState<string>()
 
   const frOnly = useMemo(() => franchises.filter((f) => f.tier === 'Franchise'), [franchises])
   const fr = useMemo(() => frOnly.find((f) => f.id === form.frId.trim()), [frOnly, form.frId])
@@ -100,10 +104,12 @@ export default function SiteCreate() {
     if (busy) return
     const e = validate()
     setErrors(e)
-    if (Object.keys(e).length) return toast.error('Fix the highlighted fields')
+    const le = !loi.trim() ? 'Enter the LOI number.' : !/^[A-Za-z0-9/_-]{2,40}$/.test(loi.trim()) ? 'Use 2–40 letters, digits, / - or _.' : undefined
+    setLoiError(le)
+    if (Object.keys(e).length || le) return toast.error('Fix the highlighted fields')
     const site = newSiteFrom(form)
     setBusy(true)
-    const res = await createSite(site)
+    const res = await createSite(site, { loiNumber: loi.trim(), city: city.trim() || undefined })
     setBusy(false)
     if (!res.ok) return toast.error(res.error)
     if (apiEnabled) void clearDraft(DRAFT_KEY)
@@ -162,6 +168,9 @@ export default function SiteCreate() {
             </Field>
             <Field label="Project ID" required {...err('projectId')}>
               <Input {...ctl('projectId')} onChange={on('projectId')} placeholder="PRJ-2026-…" />
+            </Field>
+            <Field label="LOI number" required error={loiError} htmlFor="s-loiNumber" hint="Letter of Intent number — unique per site">
+              <Input id="s-loiNumber" value={loi} invalid={!!loiError} onChange={(e: { target: { value: string } }) => { setLoi(e.target.value); setLoiError(undefined) }} placeholder="For example LOI/2026/0901" />
             </Field>
             <Field
               label="Franchise (FR)"
@@ -226,6 +235,9 @@ export default function SiteCreate() {
             </Field>
             <Field label="District" required {...err('district')}>
               <Input {...ctl('district')} list="v2-site-create-district" onChange={on('district')} />
+            </Field>
+            <Field label="City" htmlFor="s-city">
+              <Input id="s-city" value={city} onChange={(e: { target: { value: string } }) => setCity(e.target.value)} placeholder="For example Pune" />
             </Field>
             <datalist id="v2-site-create-district">
               {districts.map((d) => (

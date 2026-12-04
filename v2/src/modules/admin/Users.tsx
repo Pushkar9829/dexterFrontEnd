@@ -319,7 +319,7 @@ function RightsTab(p: { role: Role; perms: string[]; scope?: string; employeeId?
               ),
             },
             { label: 'Data scope', value: p.scope ?? '—' },
-            { label: 'Master Data', value: MASTER_ACCESS[p.role] ?? '—' },
+            { label: 'Master data', value: MASTER_ACCESS[p.role] ?? '—' },
           ]}
         />
       </Card>

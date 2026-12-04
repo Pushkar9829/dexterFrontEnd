@@ -68,11 +68,11 @@ function TransferRecord() {
   if (rec.error && !t)
     return (
       <div>
-        <PageHeader title={transferId} breadcrumbs={[{ label: 'Transfer & portability', to: '/franchise/transfers' }]} />
+        <PageHeader title={transferId} breadcrumbs={[{ label: 'Franchise transfers', to: '/franchise/transfers' }]} />
         <ErrorState title="Transfer request not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
         <p className="mt-3 text-center text-[13px]">
           <Link to="/franchise/transfers" className="text-brand-700 hover:underline">
-            Back to Transfer & portability
+            Back to Franchise transfers
           </Link>
         </p>
       </div>
@@ -131,7 +131,7 @@ function TransferRecord() {
     <div>
       <PageHeader
         title={t.transferId}
-        breadcrumbs={[{ label: 'Transfer & portability', to: '/franchise/transfers' }]}
+        breadcrumbs={[{ label: 'Franchise transfers', to: '/franchise/transfers' }]}
         meta={
           <>
             <ToneBadge map={TRANSFER_TONE} value={t.status} />

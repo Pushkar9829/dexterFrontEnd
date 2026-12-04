@@ -8,10 +8,11 @@ import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
 import { WF_MODULES } from '@/data/workflow'
-import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, StatCard } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { usePageSize } from '~/lib/listState'
 import { apiEnabled, contactApi, errMsg, isConfigAdmin, type ApiContact, type ContactBody } from './api'
 import { INITIAL_HIERARCHY, type EscalationLevel, type EscalationNode } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
@@ -63,8 +64,9 @@ export default function EscalationHierarchy() {
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [del, setDel] = useState<EscalationNode | null>(null)
 
-  const count = (l: EscalationLevel) => nodes.filter((n) => n.level === l).length
   const search = f.get('q')
+  const [limit, setLimit] = usePageSize(25)
+  const [page, setPage] = useState(1)
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
     const lvl = f.get('level'), cat = f.get('category')
@@ -75,6 +77,8 @@ export default function EscalationHierarchy() {
         (!cat || n.category === cat),
     )
   }, [nodes, search, f])
+  // A filter that shrinks the list never leaves the table on an empty page.
+  const pageNo = Math.min(page, Math.max(1, Math.ceil(filtered.length / limit)))
 
   const openCreate = () => {
     setEditing(null)
@@ -213,10 +217,10 @@ export default function EscalationHierarchy() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Escalation matrix hierarchy"
-        breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'Escalation matrix', to: '/setup/escalation-matrix' }, { label: 'Hierarchy' }]}
+        title="Escalation contacts"
+        breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Escalation contacts' }]}
         actions={
           <>
             <Tabs
@@ -233,7 +237,7 @@ export default function EscalationHierarchy() {
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
         Configure multi-level escalation hierarchy, incident routing paths and key operational contacts.
         {apiEnabled ? (
           <>
@@ -245,16 +249,8 @@ export default function EscalationHierarchy() {
       </p>
       {apiEnabled ? null : <SampleDataNote what="The escalation hierarchy" />}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Level 5 (management) is counted with Level 4 in the executive card. */}
-        <StatCard label="Level 1 · Field support" value={`${count('Level 1')} officers`} hint="CRA, custodians & engineers" tone="info" />
-        <StatCard label="Level 2 · Zonal management" value={`${count('Level 2')} managers`} hint="Area ops & OEM vendor leads" tone="violet" />
-        <StatCard label="Level 3 · Regional leadership" value={`${count('Level 3')} heads`} hint="Nodal officers & treasury leads" tone="warning" />
-        <StatCard label="Level 4-5 · Executive tier" value={`${count('Level 4') + count('Level 5')} executives`} hint="Vice President, directors & management" tone="brand" />
-      </div>
-
-      <Card className="flex min-h-0 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
           <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search contact, role, category…" />
           <Select className="w-full sm:w-56" value={f.get('level')} onChange={ev((v) => f.set('level', v))} aria-label="Escalation level">
             <option value="">All escalation levels</option>
@@ -271,14 +267,14 @@ export default function EscalationHierarchy() {
         ) : viewMode === 'table' ? (
           <DataTable
             columns={columns}
-            rows={filtered}
+            rows={filtered.slice((pageNo - 1) * limit, pageNo * limit)}
             rowKey={(n: EscalationNode) => n.id}
             loading={server.loading && !server.rows}
             minWidth={apiEnabled ? 1380 : 1180}
             empty={<EmptyState icon="users" title="No escalation contacts found" description="No contacts match the selected filters." />}
           />
         ) : (
-          <div className="space-y-3 p-4">
+          <div className="scrollbar-thin min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
             {/* Flow tree: grouped by level; follows the same filters as the table. */}
             {LEVELS.map((lvl) => {
               const inLevel = filtered.filter((n) => n.level === lvl)
@@ -318,6 +314,7 @@ export default function EscalationHierarchy() {
             })}
           </div>
         )}
+        {filtered.length && viewMode === 'table' ? <Pagination page={pageNo} limit={limit} total={filtered.length} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
       </Card>
 
       <Modal

@@ -8,7 +8,9 @@ import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
-import { STATUS, day, errText, getPath, inr, isDeletable, isMaker, monthLabel, todayIso, type FinRec, type Versions } from './lib'
+import { getSession } from '@/lib/auth'
+import { useStageRights } from './approvals'
+import { STATUS, statusLabel, day, errText, getPath, inr, isDeletable, isMaker, monthLabel, todayIso, type FinRec, type Versions } from './lib'
 import RecordForm, { DocumentTable, FileChip, blankErrors, buildBody, duplicateError, labelOf, newOverrides, savedOverrides, serverErrors, validateForm, type FormValue } from './RecordForm'
 import { GROUP_TITLE, type Field as FieldDef, type Register } from './registers'
 import { printGstInvoice } from './print'
@@ -345,7 +347,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   const hasEmp = cfg.sections.some((s) => s.fields.some((f) => f.type === 'employee'))
   const employees = useApi(() => (hasEmp ? loadEmployees() : Promise.resolve([])), [hasEmp])
   const [busy, setBusy] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<null | 'reject' | 'delete' | 'refund' | 'dispute' | 'approve'>(null)
+  const stageRights = useStageRights(cfg.key, allow)
+  const [dialog, setDialog] = useState<null | 'reject' | 'delete' | 'refund' | 'dispute' | 'approve' | 'refund-reject'>(null)
   const [text, setText] = useState('')
   const [refund, setRefund] = useState<{ amount: number | null; date: string; utr: string }>({ amount: null, date: todayIso(), utr: '' })
   const tab = params.get('tab') || 'details'
@@ -370,6 +373,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   if (mode !== 'view') return <Editor cfg={cfg} mode={mode} rec={r} onCancel={toView} onDone={(out) => (one.setData(out), toView())} />
 
   const maker = isMaker(r)
+  const sr = stageRights(r)
+  const me = getSession()?.userId
   const closeDialog = () => (setDialog(null), setText(''))
   const act = async (name: string, fn: () => Promise<FinRec | void>, done: string) => {
     setBusy(name)
@@ -426,22 +431,32 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
           Submit for approval
         </Button>
       ) : null}
-      {r.status === 'Submitted' && !maker && canReject ? (
+      {sr.can && canReject ? (
         <Button variant="secondary" size="sm" onClick={() => setDialog('reject')}>
           Reject
         </Button>
       ) : null}
-      {r.status === 'Submitted' && !maker && allow('Approve') ? (
+      {sr.can && (sr.stage === 'verify' || allow('Approve')) ? (
         <Button size="sm" icon="check" disabled={notVerified} title={notVerified ? 'The GST certificate is not verified yet' : undefined} onClick={() => setDialog('approve')}>
-          Approve
+          {sr.stage === 'verify' ? 'Verify' : 'Approve'}
         </Button>
+      ) : null}
+      {isSd && r.data.refundRequest && allow('Approve') && r.data.refundRequest.by !== me ? (
+        <>
+          <Button variant="secondary" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
+            Reject refund
+          </Button>
+          <Button size="sm" icon="check" loading={busy === 'refund-approve'} onClick={() => act('refund-approve', () => post<FinRec>(`${path}/refund/approve`, {}), `${r.recordId} refund approved`)}>
+            Approve refund
+          </Button>
+        </>
       ) : null}
       {isSd && r.status === 'Approved' && r.data.sdStatus !== 'Disputed' && allow('Edit') ? (
         <Button variant="secondary" size="sm" icon="alertTriangle" onClick={() => setDialog('dispute')}>
           Dispute
         </Button>
       ) : null}
-      {isSd && r.status === 'Approved' && r.data.sdStatus === 'Verified' && allow('Approve') ? (
+      {isSd && r.status === 'Approved' && r.data.sdStatus === 'Verified' && !r.data.refundRequest && allow('Edit') ? (
         <Button variant="secondary" size="sm" icon="wallet" onClick={() => (setRefund({ amount: null, date: todayIso(), utr: '' }), setText(''), setDialog('refund'))}>
           Refund
         </Button>
@@ -463,7 +478,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         meta={
           <>
             <Badge tone={STATUS[r.status].tone} dot>
-              {STATUS[r.status].label}
+              {statusLabel(r.status, cfg.key)}
             </Badge>
             {r.version > 1 ? <Badge>Version {r.version}</Badge> : null}
             {Object.keys(r.overrides ?? {}).length ? (
@@ -493,9 +508,19 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
             Approval needs certificate verification “Verified”. Reject it with a note so the maker can verify the certificate and resubmit.
           </Alert>
         ) : null}
-        {r.status === 'Submitted' && maker ? (
+        {(r.status === 'Submitted' || r.status === 'Verified') && maker ? (
           <Alert tone="info" title="Waiting for another approver">
             You created, corrected or submitted this record, so someone else approves it (maker-checker).
+          </Alert>
+        ) : null}
+        {r.status === 'Verified' && !report ? (
+          <Alert tone="info" title="Verified by Finance — pending at Admin">
+            {r.verifiedByName ?? 'Finance'} verified this{r.verifiedAt ? ` on ${fmtDateTime(r.verifiedAt)}` : ''}. An Admin gives the final approval{sr.reason === 'You verified it' ? ' (not you: you verified it)' : ''}.
+          </Alert>
+        ) : null}
+        {isSd && r.data.refundRequest ? (
+          <Alert tone="warning" title="Refund waiting for approval">
+            {inr(r.data.refundRequest.amount)} · UTR {r.data.refundRequest.utr} · {r.data.refundRequest.reason} — requested by {r.data.refundRequest.byName}. A different approver must approve it.
           </Alert>
         ) : null}
         {ext.irnStatus || ext.siteSync || ext.settlementSync || ext.payoutSync ? (
@@ -570,7 +595,9 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
               <CardHeader title="Record" tone="neutral" />
               <DetailList
                 items={[
-                  { label: 'Approval', value: <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+                  { label: 'Approval', value: <Badge tone={STATUS[r.status].tone}>{statusLabel(r.status, cfg.key)}</Badge> },
+                  r.verifiedByName ? { label: 'Verified by (Finance)', value: r.verifiedByName } : null,
+                  r.verifiedAt ? { label: 'Verified', value: fmtDateTime(r.verifiedAt) } : null,
                   isSd ? { label: 'Receipt no.', value: r.data.receiptNo } : null,
                   isSd ? { label: 'Deposit status', value: r.data.sdStatus } : null,
                   isSd && r.data.verifierRemarks ? { label: 'Verifier remarks', value: r.data.verifierRemarks } : null,
@@ -591,15 +618,15 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
       <Modal
         open={dialog === 'approve'}
         onClose={closeDialog}
-        title={`Approve ${r.recordId}`}
-        description={cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN).' : 'Approval locks the record; later changes go through a correction.'}
+        title={`${sr.stage === 'verify' ? 'Verify' : 'Approve'} ${r.recordId}`}
+        description={sr.stage === 'verify' ? 'Finance verification: the record then goes to an Admin for the final approval.' : cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN).' : 'Approval locks the record; later changes go through a correction.'}
         footer={
           <>
             <Button variant="secondary" onClick={closeDialog}>
               Cancel
             </Button>
-            <Button icon="check" loading={busy === 'approve'} onClick={() => act('approve', () => post<FinRec>(`${path}/approve`, text.trim() ? { note: text.trim() } : {}), `${r.recordId} approved`)}>
-              Approve
+            <Button icon="check" loading={busy === 'approve'} onClick={() => act('approve', () => post<FinRec>(`${path}/${sr.stage === 'verify' ? 'verify' : 'approve'}`, text.trim() ? { note: text.trim() } : {}), sr.stage === 'verify' ? `${r.recordId} verified — sent to Admin` : `${r.recordId} approved`)}>
+              {sr.stage === 'verify' ? 'Verify' : 'Approve'}
             </Button>
           </>
         }
@@ -609,9 +636,9 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         </Field>
       </Modal>
       <Modal
-        open={dialog === 'reject' || dialog === 'dispute'}
+        open={dialog === 'reject' || dialog === 'dispute' || dialog === 'refund-reject'}
         onClose={closeDialog}
-        title={dialog === 'dispute' ? `Dispute ${r.recordId}` : `Reject ${r.recordId}`}
+        title={dialog === 'dispute' ? `Dispute ${r.recordId}` : dialog === 'refund-reject' ? `Reject the refund on ${r.recordId}` : `Reject ${r.recordId}`}
         description={dialog === 'dispute' ? 'The deposit is marked Disputed as a new version; the reason is kept.' : 'The maker sees this reason and can correct and resubmit.'}
         footer={
           <>
@@ -625,6 +652,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
               onClick={() =>
                 dialog === 'dispute'
                   ? act('dispute', () => post<FinRec>(`${path}/dispute`, { reason: text.trim() }), `${r.recordId} marked disputed`)
+                  : dialog === 'refund-reject'
+                  ? act('refund-reject', () => post<FinRec>(`${path}/refund/reject`, { reason: text.trim() }), `${r.recordId}: refund request rejected`)
                   : act('reject', () => post<FinRec>(`${path}/reject`, { reason: text.trim() }), `${r.recordId} rejected`)
               }
             >
@@ -641,7 +670,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         open={dialog === 'refund'}
         onClose={closeDialog}
         title={`Refund ${r.recordId}`}
-        description={`Deposit ${inr(r.data.amount)}. The refund is recorded as a new version and audited.`}
+        description={`Deposit ${inr(r.data.amount)}. The refund request goes to a second approver; once approved it is recorded as a new version and audited.`}
         footer={
           <>
             <Button variant="secondary" onClick={closeDialog}>
@@ -650,9 +679,9 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
             <Button
               loading={busy === 'refund'}
               disabled={!refund.amount || refund.amount > r.data.amount || !refund.utr.trim() || text.trim().length < 3}
-              onClick={() => act('refund', () => post<FinRec>(`${path}/refund`, { amount: refund.amount, date: refund.date, utr: refund.utr.trim(), reason: text.trim() }), `${r.recordId} refunded`)}
+              onClick={() => act('refund', () => post<FinRec>(`${path}/refund`, { amount: refund.amount, date: refund.date, utr: refund.utr.trim(), reason: text.trim() }), `${r.recordId}: refund sent for approval`)}
             >
-              Record refund
+              Request refund
             </Button>
           </>
         }

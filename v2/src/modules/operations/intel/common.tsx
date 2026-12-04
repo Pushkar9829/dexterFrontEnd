@@ -9,11 +9,14 @@ import { Badge, Card, CardHeader, EmptyState, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 
-const INTEL_TABS = [
+// Tabs stay inside one sidebar group: reports (Reports & Analytics) and masters (System Configuration).
+// Permissions are edited in Identity & Access › Roles & permissions.
+const REPORT_TABS = [
   { value: '/operations/ai-overview', label: 'AI overview' },
   { value: '/operations/mis', label: 'MIS & reports' },
+]
+const MASTER_TABS = [
   { value: '/operations/masters', label: 'Master data' },
-  { value: '/operations/permissions', label: 'Permissions' },
   { value: '/operations/complaint-master', label: 'Complaint master' },
 ]
 
@@ -23,18 +26,30 @@ export function useOpsRights() {
   opsMeStore.use()
 }
 
-export function IntelFrame({ title, active, sub, meta, actions, children }: { title: string; active: string; sub?: ReactNode; meta?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+/** `fill`: the page fits the screen and only its table body scrolls. */
+export function IntelFrame({ title, active, sub, meta, actions, fill, children }: { title: string; active: string; sub?: ReactNode; meta?: ReactNode; actions?: ReactNode; fill?: boolean; children: ReactNode }) {
   const navigate = useNavigate()
   const role = useRole()
-  const tabs = INTEL_TABS.filter((t) => t.value === active || !routeBlock(t.value, role))
+  const set = MASTER_TABS.some((t) => t.value === active) ? MASTER_TABS : REPORT_TABS.some((t) => t.value === active) ? REPORT_TABS : []
+  const tabs = set.filter((t) => t.value === active || !routeBlock(t.value, role))
   return (
-    <div className="flex flex-col">
-      <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: title }]} meta={meta} actions={actions} />
-      {sub ? <p className="-mt-2 mb-3 text-[13px] text-muted">{sub}</p> : null}
-      <div className="mb-3">
-        <Tabs inline value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={tabs} />
-      </div>
-      <div className="space-y-3">{children}</div>
+    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
+      {/* The page switch sits in the header (one tab row on the page: the page's own view tabs stay below). */}
+      <PageHeader
+        title={title}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: title }]}
+        meta={meta}
+        actions={
+          tabs.length > 1 || actions ? (
+            <>
+              {tabs.length > 1 ? <Tabs inline value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={tabs} /> : null}
+              {actions}
+            </>
+          ) : undefined
+        }
+      />
+      {sub ? <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">{sub}</p> : null}
+      <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>{children}</div>
     </div>
   )
 }

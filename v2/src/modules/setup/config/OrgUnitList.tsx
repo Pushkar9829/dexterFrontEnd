@@ -5,8 +5,9 @@
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, StatCard } from '~/ds/ui'
+import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { usePageSize } from '~/lib/listState'
 import { ORG_ROOT, apiEnabled, errMsg, isConfigAdmin, unitApi, type ApiUnit, type UnitBody } from './api'
 import { INITIAL_UNITS, type OrgUnit, type OrgUnitType } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
@@ -36,16 +37,9 @@ export default function OrgUnitList() {
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [del, setDel] = useState<OrgUnit | null>(null)
 
-  const stats = useMemo(
-    () => ({
-      total: units.length,
-      zones: units.filter((u) => u.type === 'Zonal Office' || u.type === 'Corporate Headquarters').length,
-      departments: units.filter((u) => u.type === 'Functional Department').length,
-      staff: units.reduce((a, u) => a + u.staffCount, 0),
-    }),
-    [units],
-  )
   const search = f.get('q')
+  const [limit, setLimit] = usePageSize(25)
+  const [page, setPage] = useState(1)
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
     const t = f.get('type'), s = f.get('status')
@@ -56,6 +50,8 @@ export default function OrgUnitList() {
         (!s || u.status === s),
     )
   }, [units, search, f])
+  // A filter that shrinks the list never leaves the table on an empty page.
+  const pageNo = Math.min(page, Math.max(1, Math.ceil(filtered.length / limit)))
 
   const openCreate = () => {
     setEditing(null)
@@ -185,7 +181,7 @@ export default function OrgUnitList() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Organization units"
         breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'Business settings', to: '/setup/business-settings' }, { label: 'Organization unit' }]}
@@ -196,21 +192,14 @@ export default function OrgUnitList() {
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
         Manage corporate departments, branch divisions, regional hubs and operational hierarchy.
         {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change organization units.' : null}
       </p>
       {apiEnabled ? null : <SampleDataNote what="Organization unit management" />}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total business units" value={stats.total} icon="building" tone="brand" />
-        <StatCard label="Zonal & HQ hubs" value={stats.zones} hint="Corporate headquarters and zonal offices" icon="mapPin" tone="violet" />
-        <StatCard label="Functional departments" value={stats.departments} hint="CBR, finance, disputes" icon="layers" tone="warning" />
-        <StatCard label="Associated staff" value={stats.staff} hint="Sum of unit staff counts" icon="users" tone="success" />
-      </div>
-
-      <Card className="flex min-h-0 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
           <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search code, name, lead, city…" />
           <Select className="w-full sm:w-56" value={f.get('type')} onChange={ev((v) => f.set('type', v))} aria-label="Unit type">
             <option value="">All unit types</option>
@@ -228,17 +217,14 @@ export default function OrgUnitList() {
         ) : (
           <DataTable
             columns={columns}
-            rows={filtered}
+            rows={filtered.slice((pageNo - 1) * limit, pageNo * limit)}
             rowKey={(u: OrgUnit) => u.id}
             loading={server.loading && !server.rows}
             minWidth={1240}
             empty={<EmptyState icon="building" title="No organization units found" description={units.length ? 'No units match your search.' : 'No organization units yet.'} />}
           />
         )}
-        <div className="flex flex-col gap-1 border-t border-line px-4 py-2 text-xs text-muted sm:flex-row sm:justify-between">
-          <span>Showing <b className="text-ink tabular-nums">{filtered.length}</b> of <b className="text-ink tabular-nums">{units.length}</b> business units</span>
-          <span>Hierarchy governs access levels, territory assignments and reporting</span>
-        </div>
+        {filtered.length ? <Pagination page={pageNo} limit={limit} total={filtered.length} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
       </Card>
 
       <Modal

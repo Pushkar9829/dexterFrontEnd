@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
-import { routeBlock, useRole } from '@/lib/rbac'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -25,10 +24,9 @@ import { ViewOnlyNote } from './ViewOnlyNote'
 // are mapped once to the matching view and filters.
 
 const FILTERS = ['tab', 'view', 'status', 'q', 'segment', 'stage', 'source', 'month', 'mine', 'from', 'to', 'department', 'head', 'sstatus'] as const
-type View = 'claims' | 'overview' | 'summary' | 'master' | 'payments'
-const VIEWS: View[] = ['claims', 'overview', 'summary', 'master', 'payments']
-/** Finance › HR payments › Staff expenses (finance module register) — where claims are paid. */
-const PAYMENTS_REGISTER = '/finance/hr-payments/expenses'
+// Payment of approved claims lives in Finance › HR payments (its own sidebar group); old ?view=payments links open the claims.
+type View = 'claims' | 'overview' | 'summary' | 'master'
+const VIEWS: View[] = ['claims', 'overview', 'summary', 'master']
 
 /** v1 ?tab= → v2 view / filters (one URL update). */
 const TAB_MAP: Record<string, Record<string, string>> = {
@@ -38,7 +36,7 @@ const TAB_MAP: Record<string, Record<string, string>> = {
   field: { view: '', mine: '1', segment: 'Field', status: 'all' },
   other: { view: '', mine: '1', segment: 'Other', status: 'all' },
   approvals: { view: '', status: 'Pending', mine: '' },
-  payments: { view: 'payments' },
+  payments: { view: '', status: 'Approved' },
   reports: { view: 'summary' },
   master: { view: 'master' },
 }
@@ -123,7 +121,6 @@ export default function Expenses() {
                 { value: 'claims', label: 'Claims', icon: 'receipt' },
                 { value: 'summary', label: 'Summary by head', icon: 'chart' },
                 { value: 'master', label: 'Expense master', icon: 'settings' },
-                { value: 'payments', label: 'Payments', icon: 'banknote' },
               ]}
             />
             {approver && (view === 'claims' || view === 'overview') ? (
@@ -153,8 +150,6 @@ export default function Expenses() {
         <Summary values={values} update={update} canExport={allow('Export')} />
       ) : view === 'master' ? (
         <ExpenseMaster />
-      ) : view === 'payments' ? (
-        <Payments />
       ) : (
         <>
           {mine || !approver ? <MyTotals month={values.month} active={values.segment} onPick={(segment) => update({ segment: values.segment === segment ? '' : segment, status: 'all' })} /> : null}
@@ -313,30 +308,6 @@ function MyTotals({ month, active, onPick }: { month: string; active: string; on
         )
       })}
     </div>
-  )
-}
-
-/** Current "Payments" tab: its rows were sample data. Real disbursements are the Finance › HR payments register. */
-function Payments() {
-  const role = useRole()
-  const blocked = routeBlock(PAYMENTS_REGISTER, role)
-  return (
-    <Card className="self-start">
-      <CardHeader title="Payments" icon="banknote" description="Disbursement of approved claims" />
-      <div className="space-y-3 px-4 py-4 text-[13px] text-ink-soft">
-        <p>
-          Approved claims are paid from Finance. The disbursement register (payment status, UTR, bank, paid date) is <strong className="text-ink">Finance › HR payments › Staff expenses</strong>.
-          The sample payment rows of the old tab are not shown here.
-        </p>
-        {blocked ? (
-          <p className="text-muted">Your role cannot open the Finance register ({blocked}). Ask Finance for the payment status of a claim.</p>
-        ) : (
-          <LinkButton to={PAYMENTS_REGISTER} size="sm" icon="externalLink">
-            Open the staff expenses payment register
-          </LinkButton>
-        )}
-      </div>
-    </Card>
   )
 }
 

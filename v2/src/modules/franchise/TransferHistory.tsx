@@ -129,7 +129,7 @@ function TransferHistory() {
         title="Transfer history"
         breadcrumbs={[
           { label: 'Franchises', to: '/franchise' },
-          { label: 'Transfer & portability', to: '/franchise/transfers' },
+          { label: 'Franchise transfers', to: '/franchise/transfers' },
         ]}
         meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
         singleLine

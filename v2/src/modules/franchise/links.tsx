@@ -1,5 +1,7 @@
 // Small shared pieces: the "Go to" link strip that replaces the current app's hub tiles, and the view-only note.
+import { useContext } from 'react'
 import { Link } from 'react-router-dom'
+import { PageTrailContext } from '~/ds/pageTrail'
 import { routeBlock, useRole } from '@/lib/rbac'
 import { useCanIn, type AppModule } from '@/lib/guard'
 import { Alert } from '~/ds/ui'
@@ -9,7 +11,14 @@ export type QuickLink = { to: string; label: string }
 /** Destinations the current hub pages offered (tiles), as one line of links under the page header. Links the role cannot open are left out. */
 export function QuickLinks({ links, className = '' }: { links: QuickLink[]; className?: string }) {
   const role = useRole()
-  const shown = links.filter((l) => !routeBlock(l.to, role))
+  const trail = useContext(PageTrailContext)
+  // Only pages of the current sidebar group: links into other groups are left to the sidebar.
+  const inGroup = (to: string) => {
+    const path = to.split('?')[0]
+    if (!trail?.links) return true
+    return trail.links.some((l) => [l.to, ...(l.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`)))
+  }
+  const shown = links.filter((l) => !routeBlock(l.to, role) && inGroup(l.to))
   if (!shown.length) return null
   return (
     <nav aria-label="Related pages" className={`-mt-2 mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs ${className}`}>
@@ -44,7 +53,7 @@ export const FRANCHISE_LINKS: QuickLink[] = [
   { to: '/franchise/transfers', label: 'Transfers' },
   { to: '/franchise/transfers/history', label: 'Transfer history' },
   { to: '/franchise/exits', label: 'Exits' },
-  { to: '/franchise/apna-app', label: 'Apna app' },
+  { to: '/franchise/apna-app', label: 'Apna app registrations' },
   { to: '/master-data', label: 'Site master' },
 ]
 export const ONBOARDING_LINKS: QuickLink[] = [

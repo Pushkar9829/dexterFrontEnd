@@ -62,7 +62,7 @@ export default function Reports() {
       <PayoutDataNotice />
       {!report ? (
         <>
-          <PageHeader title="MIS & reports" meta={<Badge>{REPORTS.length}</Badge>} />
+          <PageHeader title="Payout reports" meta={<Badge>{REPORTS.length}</Badge>} />
           <p className="-mt-2 mb-3 text-[13px] text-muted">Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.</p>
           {id ? <Alert tone="warning" className="mb-3">Report “{id}” does not exist. Pick one from the catalogue.</Alert> : null}
           <Card className="mb-3 flex flex-wrap items-end gap-3 p-3">
@@ -72,7 +72,7 @@ export default function Reports() {
         </>
       ) : (
         <>
-          <PageHeader title={report.name} breadcrumbs={[{ label: 'MIS & reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} actions={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setParams({})}>All reports</Button>} />
+          <PageHeader title={report.name} breadcrumbs={[{ label: 'Payout reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} actions={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setParams({})}>All reports</Button>} />
           <Card className="mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-4 xl:grid-cols-8">
             <FSel label="Financial year" value={f.fy} onChange={set('fy')} options={m.fys} all="All years" />
             <FSel label="Month" value={f.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />

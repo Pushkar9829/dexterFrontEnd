@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Percent, PlusCircle } from 'lucide-react'
 import { MActionBar, MButton, MCard, MEmpty, MList, MPill, MRow, MScreen, MSearch, MSection, MSegment, MStat } from '../../ui'
 import { rs, type AccountsData, type AccountsNav, type GstStatus } from './shared'
+import GstReadyPopup from './GstReadyPopup'
 
 type F = 'all' | GstStatus
 const RANK: Record<GstStatus, number> = { 'Action Required': 0, Submitted: 1, 'Verified & Approved': 2 }
@@ -23,6 +24,7 @@ export default function Gst({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
 
   return (
     <MScreen>
+      <GstReadyPopup d={d} nav={nav} />
       <div className="flex items-center justify-between px-0.5">
         <h2 className="text-[15px] font-bold text-slate-900">GST invoices & filing</h2>
         <MPill tone="brand" dot={false}>FY {recs[0]?.fYear ?? '2026-27'}</MPill>

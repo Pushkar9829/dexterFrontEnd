@@ -52,7 +52,8 @@ export type Project = {
   siteName: string
   siteCategory: string
   siteOwner: string
-  executive: string // Assigned Project Executive
+  executive: string // Assigned Project Executive (name snapshot)
+  executiveId?: string // employee id (API mode)
   createdAt: string
   createdBy: string
   startDate?: string
@@ -158,18 +159,37 @@ export function pendingOf(site: Site, install?: InstallRecord): PendingItem[] {
   return out
 }
 
-export function lifecycleOf(p: Project, site: Site, install?: InstallRecord, now = Date.now()): Lifecycle {
+/**
+ * Completion against the configured mandatory dependencies (API: GET /installations/rules, per model; offline and
+ * before the rules load: the 11 Site Master steps).
+ */
+let completionRules: { default: string[]; byModel: Record<string, string[]> } | null = null
+export function completionFor(site: Site) {
+  const keys = (completionRules && (completionRules.byModel[site.siteType]?.length ? completionRules.byModel[site.siteType] : completionRules.default)) || null
+  if (!keys?.length) return completionOf(site)
+  const done = keys.filter((k) => site.steps[k]?.status === 'Completed').length
+  return { done, total: keys.length, pct: Math.round((done / keys.length) * 100), complete: done === keys.length }
+}
+
+/** Past the target date and not finished — shown as its own "Overdue" flag, not as a lifecycle. */
+export const isOverdueProject = (p: Project, now = Date.now()) => !!p.targetDate && new Date(p.targetDate).getTime() < now
+/** Blocked: step on hold, legal rejected, installation rejected / returned for correction. */
+export const isBlockedProject = (site: Site, install?: InstallRecord) =>
+  Object.values(site.steps).some((s) => s.status === 'On Hold') ||
+  Object.values(site.legal).some((l) => l.verification === 'Rejected' || l.verification === 'Re-upload Required') ||
+  install?.status === 'Rejected by Admin' ||
+  install?.status === 'Correction Requested'
+
+/**
+ * Lifecycle (§4.5): Incomplete = execution started and one or more mandatory activities or module approvals are
+ * pending (any pending category); Active = started with nothing mandatory pending; overdue is a separate flag.
+ */
+export function lifecycleOf(p: Project, site: Site, install?: InstallRecord): Lifecycle {
   if (p.closure?.status === 'Archived') return 'Archived'
   if (p.closure?.status === 'Closed') return 'Closed'
-  if (completionOf(site).complete && (!install || install.status === 'Approved')) return 'Completed'
+  if (completionFor(site).complete && (!install || install.status === 'Approved')) return 'Completed'
   if (!p.startDate && !install) return 'Pipeline'
-  const overdue = new Date(p.targetDate).getTime() < now
-  const blocked =
-    Object.values(site.steps).some((s) => s.status === 'On Hold') ||
-    Object.values(site.legal).some((l) => l.verification === 'Rejected' || l.verification === 'Re-upload Required') ||
-    install?.status === 'Rejected by Admin' ||
-    install?.status === 'Correction Requested'
-  return overdue || blocked ? 'Incomplete' : 'Active'
+  return pendingOf(site, install).length ? 'Incomplete' : 'Active'
 }
 /** Why a project is Incomplete — used by the AI delay analysis. */
 export function incompleteReason(p: Project, site: Site, install?: InstallRecord) {
@@ -178,7 +198,9 @@ export function incompleteReason(p: Project, site: Site, install?: InstallRecord
   const hold = Object.entries(site.steps).find(([, s]) => s.status === 'On Hold')
   if (hold) return `Step on hold: ${hold[1].remark ?? hold[0]}`
   if (Object.values(site.legal).some((l) => l.verification === 'Re-upload Required' || l.verification === 'Rejected')) return 'Legal document re-upload required'
-  if (new Date(p.targetDate).getTime() < Date.now()) return 'Target completion date passed'
+  const first = pendingOf(site, install)[0]
+  if (first) return `${first.cat.replace(' – Incomplete', '')} pending`
+  if (isOverdueProject(p)) return 'Target completion date passed'
   return ''
 }
 
@@ -211,6 +233,8 @@ export type SiteMasterRow = {
   install?: InstallRecord
   pct: number
   completedOn?: string
+  /** Past the target date and not finished (separate from the lifecycle). */
+  overdue: boolean
 }
 
 export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: InstallState, frs: Franchise[], net: NetworkState): SiteMasterRow[] {
@@ -232,8 +256,8 @@ export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: Insta
       hCache.set(site.frId, hier)
     }
     const fr = frMap.get(site.frId)
-    const lifecycle = lifecycleOf(p, site, install, now)
-    const comp = completionOf(site)
+    const lifecycle = lifecycleOf(p, site, install)
+    const comp = completionFor(site)
     const fin = site.steps.final
     return {
       p, site, fr, frName: fr?.name ?? site.frId, hier, install, lifecycle,
@@ -242,6 +266,7 @@ export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: Insta
       pending: lifecycle === 'Completed' || lifecycle === 'Closed' || lifecycle === 'Archived' ? [] : pendingOf(site, install),
       pct: comp.pct,
       completedOn: lifecycle === 'Completed' ? (fin?.updatedAt ?? fin?.since) : undefined,
+      overdue: !['Completed', 'Closed', 'Archived', 'Pipeline'].includes(lifecycle) && isOverdueProject(p, now),
     }
   })
 }
@@ -376,7 +401,7 @@ export function exportSiteMaster(rows: SiteMasterRow[], name: string) {
 
 type ApiClosure = { status: 'Closed' | 'Archived'; at: string; by: string; reason: string }
 type ApiProjectRow = {
-  projectId: string; siteId: string; loiNumber?: string; siteName?: string; siteCategory?: string; siteOwner?: string; executive?: string
+  projectId: string; siteId: string; loiNumber?: string; siteName?: string; siteCategory?: string; siteOwner?: string; executive?: string; executiveId?: string
   startDate?: string; targetDate?: string; closure?: ApiClosure | null; createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string
 }
 type ApiProjectDetail = ApiProjectRow & {
@@ -394,6 +419,7 @@ function projectFromApi(x: ApiProjectRow, prev?: Project): Project {
     siteCategory: x.siteCategory ?? '',
     siteOwner: x.siteOwner ?? '',
     executive: x.executive || 'Unassigned',
+    executiveId: x.executiveId ?? prev?.executiveId,
     createdAt: x.createdAt ? String(x.createdAt) : (prev?.createdAt ?? ''),
     createdBy: x.createdBy ?? prev?.createdBy ?? '',
     startDate: x.startDate ? String(x.startDate).slice(0, 10) : undefined,
@@ -409,7 +435,8 @@ function projectFromApi(x: ApiProjectRow, prev?: Project): Project {
 }
 
 export const projectLoader = createLoader('Site Master projects', async () => {
-  const rows = await fetchAll<ApiProjectRow>('/projects')
+  const [rows, rules] = await Promise.all([fetchAll<ApiProjectRow>('/projects'), get<{ completion: { default: string[]; byModel: Record<string, string[]> } }>('/installations/rules').catch(() => null)])
+  if (rules?.completion) completionRules = rules.completion
   const prev = new Map(projectStore.get().projects.map((p) => [p.siteId, p]))
   projectStore.set((s) => ({ ...s, projects: rows.map((r) => projectFromApi(r, prev.get(r.siteId))) }))
 })

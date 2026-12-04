@@ -4,6 +4,7 @@ import { myFinanceLoader } from '@/data/myFinanceApi'
 import { MBanner, MButton, MHero, MList, MPill, MRow, MScreen, MSection, MSkeleton, MStat } from '../../ui'
 import { lastMonth, rs, type AccountsData, type AccountsNav, type AccountsView } from './shared'
 import { periodLabel } from '@/data/wlaStatements'
+import GstReadyPopup from './GstReadyPopup'
 
 const MODULES = [
   ['gst-invoices', 'GST invoices'],
@@ -56,6 +57,7 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
 
   return (
     <MScreen>
+      <GstReadyPopup d={d} nav={nav} />
       <MHero
         icon={todo ? Clock : CheckCircle2}
         tone={todo ? 'brand' : 'emerald'}

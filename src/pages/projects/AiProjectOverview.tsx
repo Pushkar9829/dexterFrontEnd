@@ -1,7 +1,7 @@
 // Dexter AI – Site Master Agent overview (Project spec §4.3, §7.2, §7.3).
 // Mock "AI": every figure is computed from live ERP data the user's role can read. It is read-only —
 // recommendations link to the normal workflow; the AI never changes a record.
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronDown, ChevronUp, Clock, RefreshCw, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn'
 import { useRole } from '@/lib/rbac'
 import { employeeById, logAudit, type WfTask } from '@/data/workflow'
 import { LIFECYCLES, LIFECYCLE_COLOR, PENDING_CATEGORIES, incompleteReason, type Lifecycle, type SiteMasterRow } from '@/data/projects'
-import { STAGES, activePhotos, currentStage, isRunning, type InstallRecord } from '@/data/siteInstallation'
+import { STAGES, activePhotos, currentStage, isRunning, logAiRun, sendAiFeedback, type InstallRecord } from '@/data/siteInstallation'
 import { daysAgo, fmtD, fmtDT, isOpenTask, isoDaysAgo, isOverdueTask } from './format'
 import { employeePerf, franchisePerf, lifecycleCounts, pendingCounts, projectTasks } from './metrics'
 
@@ -26,6 +26,18 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
 
   const a = useMemo(() => analyse(rows, installs, tasks), [rows, installs, tasks])
   const period = `${fmtD(isoDaysAgo(90))} – ${fmtD(refreshedAt)}`
+  // Every run (open + each refresh) is written to the server AI log (Site spec §7.3, §10 AI_Overview_Log) in API mode.
+  const [runId, setRunId] = useState<string>()
+  useEffect(() => {
+    let live = true
+    setRunId(undefined)
+    setFeedback(null)
+    void logAiRun('site-master-overview-ui', { period, role, records: { sites: rows.length, installations: installs.length, tasks: tasks.length } }, { summary: a.summary, lifecycle: a.lc }, AI_MODEL).then((id) => live && setRunId(id))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshedAt])
 
   const refresh = () => {
     setRefreshedAt(new Date().toISOString())
@@ -34,6 +46,7 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
   }
   const sendFeedback = (v: 'up' | 'down') => {
     setFeedback(v)
+    if (runId) void sendAiFeedback(runId, v === 'up' ? 'Helpful' : 'Not helpful').catch(() => toast('Feedback could not be saved on the server', 'error'))
     logAudit('Dexter AI', 'SITE-MASTER-OVERVIEW', 'AI feedback', `${v === 'up' ? 'Helpful' : 'Not helpful'} · ${AI_MODEL}`)
     toast('Thanks — feedback logged with the model version')
   }

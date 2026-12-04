@@ -11,16 +11,28 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { FIN_STATUSES, STATUS, errText, fetchAllPages, fyOptions, getPath, inr, isDeletable, isMaker, sameFy, todayIso, type FinPage, type FinRec, type FinStatus } from './lib'
+import { useStageRights } from './approvals'
+import { FIN_STATUSES, STATUS, errText, isTwoStage, sentence, statusLabel, statusesOf, fetchAllPages, fyOptions, getPath, inr, isDeletable, isMaker, sameFy, todayIso, type FinPage, type FinRec, type FinStatus } from './lib'
 import { BANK_NAMES, CLF_BANKS, STATES, useDepartments } from './lookup'
 import { printGstInvoice } from './print'
 import { GROUPS, GROUP_TITLE, type Filter, type Kpi, type Register } from './registers'
+import { useSwitchItems } from '~/shell/PageSwitch'
 
 /** Group switch (GST, Bank & settlement, HR payments): one place per job instead of hub tiles. */
+/** A register's related Finance overview tab (SD ledger, CLF limits, GST approvals) — a link, not a new menu box. */
+const RELATED: Record<string, { label: string; to: string; icon: string }> = {
+  'security-deposits': { label: 'SD ledger', to: '/finance?tab=ledger', icon: 'wallet' },
+  clf: { label: 'CLF limits', to: '/finance?tab=limits', icon: 'banknote' },
+  'gst-invoices': { label: 'PAN groups', to: '/finance?tab=groups', icon: 'users' },
+}
+
 export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boolean }) {
   const navigate = useNavigate()
+  const own = cfg.group ? GROUPS[cfg.group].find((i) => i.key === cfg.key) : undefined
+  const allowed = useSwitchItems(cfg.group ? GROUPS[cfg.group] : [], own?.to ?? '')
   if (!cfg.group) return null
-  const items = GROUPS[cfg.group]
+  const items = GROUPS[cfg.group].filter((i) => allowed.some((a) => a.to === i.to))
+  if (items.length < 2) return null
   return <Tabs className="shrink-0" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
 }
 
@@ -132,6 +144,9 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
   const all = counts ? FIN_STATUSES.reduce((a, s) => a + (counts[s] ?? 0), 0) : undefined
   const filtered = keys.some((k) => k !== 'status' && k !== 'sort' && values[k] && values[k] !== 'all')
   const canApprove = !report && allow('Approve')
+  const stageRights = useStageRights(cfg.key, allow)
+  const twoStage = isTwoStage(cfg.key)
+  const waiting = (counts?.Submitted ?? 0) + (counts?.Verified ?? 0)
   // the server lets Finance 'Approve' or 'Reject' holders reject (engine canDecide)
   const canReject = !report && (allow('Reject') || allow('Approve'))
   const canDelete = !report && allow('Delete') && allow('Edit') // DELETE /finance/<key>/:id is checked against Edit on the server
@@ -236,7 +251,8 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       align: 'right' as const,
       cell: (r: FinRec) => {
         const b = (n: string) => busy === `${n}:${r.recordId}`
-        const decide = r.status === 'Submitted' && (canApprove || canReject)
+        const sr = stageRights(r)
+        const decide = !report && !!sr.stage && (canApprove || canReject)
         return (
           <span className="flex items-center justify-end gap-1">
             {cfg.key === 'gst-invoices' ? <Button size="icon-sm" variant="ghost" icon="printer" aria-label={`Print ${r.recordId}`} title="View / print invoice" onClick={() => print(r)} /> : null}
@@ -246,15 +262,15 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
               </Button>
             ) : null}
             {decide ? (
-              isMaker(r) ? (
-                <span className="text-[11px] whitespace-nowrap text-muted" title="Maker-checker: another user approves records you created or submitted">
-                  Your record
+              !sr.can ? (
+                <span className="text-[11px] whitespace-nowrap text-muted" title={isMaker(r) ? 'Maker-checker: another user approves records you created or submitted' : twoStage ? 'Finance verifies first, then an Admin gives the final approval' : undefined}>
+                  {sr.reason || (isMaker(r) ? 'Your record' : 'Waiting')}
                 </span>
               ) : (
                 <>
-                  {canApprove ? (
+                  {canApprove || sr.stage === 'verify' ? (
                     <Button size="sm" variant="secondary" icon="check" onClick={() => (setReason(''), setApproving(r))}>
-                      Approve
+                      {sr.stage === 'verify' ? 'Verify' : 'Approve'}
                     </Button>
                   ) : null}
                   {canReject ? (
@@ -329,13 +345,18 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       <PageHeader
         title={title}
         breadcrumbs={[report ? { label: 'Reports', to: '/reports' } : { label: 'Finance', to: '/finance' }]}
-        meta={list.data ? <Badge tone={counts?.Submitted ? 'warning' : 'neutral'}>{counts?.Submitted ? `${counts.Submitted} waiting for approval` : `${all} records`}</Badge> : null}
+        meta={list.data ? <Badge tone={waiting ? 'warning' : 'neutral'}>{waiting ? `${waiting} waiting for approval` : `${all} records`}</Badge> : null}
         singleLine
         actions={
           <>
             <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
               Refresh
             </Button>
+            {!report && RELATED[cfg.key] ? (
+              <LinkButton variant="ghost" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
+                {RELATED[cfg.key]!.label}
+              </LinkButton>
+            ) : null}
             {allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!list.data?.total}>
                 Export CSV
@@ -343,7 +364,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
             ) : null}
             {!report && allow('Create') ? (
               <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                New {cfg.singular.toLowerCase()}
+                New {sentence(cfg.singular)}
               </LinkButton>
             ) : null}
           </>
@@ -367,7 +388,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
             inline
             value={values.status || 'all'}
             onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: all }, ...FIN_STATUSES.map((s) => ({ value: s, label: STATUS[s].label, count: counts?.[s] }))]}
+            tabs={[{ value: 'all', label: 'All', count: all }, ...statusesOf(cfg.key).map((s) => ({ value: s, label: statusLabel(s, cfg.key), count: counts?.[s] }))]}
           />
           <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={cfg.search} aria-label={`Search ${cfg.title.toLowerCase()}`} />
           {cfg.site === 'required' ? (
@@ -394,7 +415,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
               <EmptyState
                 icon={filtered || values.status ? 'search' : cfg.icon}
                 title={filtered || values.status ? 'No matching records' : `No ${cfg.title.toLowerCase()} yet`}
-                description={filtered || values.status ? 'Try another search, filter or tab.' : report ? 'Nothing has been recorded yet.' : `Add the first ${cfg.singular.toLowerCase()}; it goes for approval when you submit it.`}
+                description={filtered || values.status ? 'Try another search, filter or tab.' : report ? 'Nothing has been recorded yet.' : `Add the first ${sentence(cfg.singular)}; it goes for approval when you submit it.`}
                 action={
                   filtered ? (
                     <Button variant="secondary" size="sm" onClick={clearAll}>
@@ -406,7 +427,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
                     </Button>
                   ) : !report && allow('Create') ? (
                     <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                      New {cfg.singular.toLowerCase()}
+                      New {sentence(cfg.singular)}
                     </LinkButton>
                   ) : null
                 }
@@ -421,16 +442,22 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       <Modal
         open={!!approving}
         onClose={() => setApproving(null)}
-        title={`Approve ${approving?.recordId ?? ''}?`}
-        description={cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN). Later changes need a correction, which cancels the IRN.' : 'Approval locks the record; later changes go through a correction with a reason.'}
+        title={`${approving && stageRights(approving).stage === 'verify' ? 'Verify' : 'Approve'} ${approving?.recordId ?? ''}?`}
+        description={approving && stageRights(approving).stage === 'verify' ? 'Finance verification: the record then goes to an Admin for the final approval.' : cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN). Later changes need a correction, which cancels the IRN.' : 'Approval locks the record; later changes go through a correction with a reason.'}
         footer={
           <>
             <Button variant="secondary" onClick={() => setApproving(null)}>
               Cancel
             </Button>
-            <Button icon="check" loading={!!approving && busy === `approve:${approving.recordId}`} onClick={() => approving && run(approving, 'approve', () => post(`${path(approving)}/approve`, reason.trim() ? { note: reason.trim() } : {}).then(() => undefined), `${approving.recordId} approved`, 'Could not approve')}>
-              Approve
-            </Button>
+            {(() => {
+              const verify = !!approving && stageRights(approving).stage === 'verify'
+              const act = verify ? 'verify' : 'approve'
+              return (
+                <Button icon="check" loading={!!approving && busy === `${act}:${approving.recordId}`} onClick={() => approving && run(approving, act, () => post(`${path(approving)}/${act}`, reason.trim() ? { note: reason.trim() } : {}).then(() => undefined), verify ? `${approving.recordId} verified — sent to Admin for approval` : `${approving.recordId} approved`, verify ? 'Could not verify' : 'Could not approve')}>
+                  {verify ? 'Verify' : 'Approve'}
+                </Button>
+              )
+            })()}
           </>
         }
       >

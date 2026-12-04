@@ -1,11 +1,13 @@
 // Copied from MealJi Admin src/components/Shell.jsx (DeskFrame + UserMenu). Only the brand, account source and an
 // extra "My account" and "Import browser-only data" menu items differ.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Icon, Logo } from "../ds/icons";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Icon } from "../ds/icons";
 import { cx } from "../ds/cx";
 import { Avatar } from "../ds/ui";
+import { PageTrailContext } from "../ds/pageTrail";
 import { useAccount } from "./account";
+import { hubPath, matchLink } from "./nav";
 
 function UserMenu({ compact = false }) {
   const { user, logout } = useAccount();
@@ -130,10 +132,12 @@ function filterGroups(groups, query) {
     .filter((group) => group.links.length);
 }
 
-/** Title of the menu section whose link matches the path (same rule NavLink uses for "active"). */
-function sectionFor(groups, pathname) {
-  const matches = (link) => (link.end ? pathname === link.to : pathname === link.to || pathname.startsWith(`${link.to}/`));
-  return groups.find((group) => group.links.some(matches))?.title || null;
+/** The sidebar group the current page belongs to: its own box page, or the group of the page's link. */
+function groupForPath(groups, pathname, previous) {
+  // A page listed in two groups (TDS) stays in the group it was opened from.
+  if (previous && groups.includes(previous) && matchLink([previous], pathname)) return previous;
+  // A screen no menu entry owns (a deeper page opened from inside a group) stays in the group it was opened from.
+  return groups.find((group) => pathname === hubPath(group) || (hubPath(group) !== "/" && pathname.startsWith(`${hubPath(group)}/`))) || matchLink(groups, pathname)?.group || (previous && groups.includes(previous) ? previous : null);
 }
 
 export function DeskFrame({ label, groups: sections, children }) {
@@ -197,28 +201,27 @@ export function DeskFrame({ label, groups: sections, children }) {
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const location = useLocation();
+  const navType = useNavigationType();
+  const mainRef = useRef(null);
+  // A new page starts at the top (clicking a box, a crumb or a menu item); Back/Forward keep the browser's position.
+  useEffect(() => {
+    if (navType !== "POP") mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname, navType]);
   const [lastPath, setLastPath] = useState(location.pathname);
 
-  // Menu sections start closed, except the one holding the current page.
-  const activeSection = sectionFor(sections, location.pathname);
-  const [openSections, setOpenSections] = useState(() => new Set(activeSection ? [activeSection] : []));
+  // The sidebar lists only the groups; a group opens its page of boxes. Menu search still lists the matching pages.
+  const lastGroup = useRef(null);
+  const activeGroup = groupForPath(sections, location.pathname, lastGroup.current);
+  lastGroup.current = activeGroup;
   const searching = Boolean(query.trim());
+  // Pages inside a group show the group first in their header path ("Money › GST"); the group's own page and the Dashboard don't.
+  const trail = activeGroup && location.pathname !== hubPath(activeGroup) ? { label: activeGroup.title, to: hubPath(activeGroup), links: activeGroup.links.map((link) => ({ to: link.to, label: link.label, also: link.also })) } : null;
 
-  function toggleSection(title) {
-    setOpenSections((current) => {
-      const next = new Set(current);
-      if (next.has(title)) next.delete(title);
-      else next.add(title);
-      return next;
-    });
-  }
-
-  // On navigation: close the mobile drawer, clear the menu search and open the new page's section.
+  // On navigation: close the mobile drawer and clear the menu search.
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname);
     if (open) setOpen(false);
     if (query) setQuery("");
-    if (activeSection && !openSections.has(activeSection)) setOpenSections(new Set([...openSections, activeSection]));
   }
 
   return (
@@ -227,12 +230,12 @@ export function DeskFrame({ label, groups: sections, children }) {
         <button type="button" className="fixed inset-0 z-30 animate-fade-in bg-ink/40 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)} />
       ) : null}
       {/* Holds the sidebar's width in the page layout, so the page shrinks as the sidebar opens instead of being covered. */}
-      <div aria-hidden="true" className={cx("hidden shrink-0 transition-[width] duration-200 lg:block", compact ? "w-14" : "w-48")} />
+      <div aria-hidden="true" className={cx("hidden shrink-0 transition-[width] duration-200 lg:block", compact ? "w-[72px]" : "w-60")} />
       <aside
         className={cx(
-          "fixed inset-y-0 left-0 z-40 flex w-48 flex-col border-r border-line bg-paper transition-[transform,width] duration-200 lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-line bg-paper transition-[transform,width] duration-200 lg:translate-x-0",
           open ? "translate-x-0 shadow-pop" : "-translate-x-full",
-          compact && "lg:w-14",
+          compact && "lg:w-[72px]",
         )}
         aria-label="Primary"
         inert={!isDesktop && !open}
@@ -254,9 +257,10 @@ export function DeskFrame({ label, groups: sections, children }) {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
         }}
       >
-        <div className={cx("flex shrink-0 items-center gap-2 overflow-hidden border-b border-line px-4 transition-[height]", compact ? "h-12" : "h-16")}>
+        <div className={cx("flex shrink-0 items-center gap-2 overflow-hidden border-b border-line transition-[height]", compact ? "h-12 justify-center px-1.5" : "h-16 px-4")}>
           {compact ? (
-            <Logo size={24} />
+            // The same Dexter India badge as the open sidebar, sized to the narrow rail.
+            <img src="/dexter-logo.png" alt="Dexter India" className="h-auto w-14 shrink-0 object-contain" title={label} />
           ) : (
             <>
               <img src="/dexter-logo.png" alt="Dexter India" className="h-11 w-auto shrink-0 object-contain" title={label} />
@@ -316,29 +320,50 @@ export function DeskFrame({ label, groups: sections, children }) {
           {query.trim() && !shown.length ? (
             <p className="px-2 py-2 text-[13px] text-muted">Nothing in the menu matches “{query.trim()}”.</p>
           ) : null}
-          {/* Section headings read as headings (dark, bold, set apart by a rule) and open or close their links. */}
-          {shown.map((section) => {
-            const expanded = searching || openSections.has(section.title);
-            const listId = `menu-${section.title.toLowerCase().replace(/\W+/g, "-")}`;
+          {/* Not searching: one link per group, which opens the group's page of boxes (Overview opens the Dashboard). */}
+          {!searching ? (
+            <ul className="space-y-0.5">
+              {shown.map((section) => {
+                const active = activeGroup?.title === section.title;
+                const badge = section.links.reduce((sum, link) => sum + (link.badge || 0), 0);
+                return (
+                  <li key={section.title}>
+                    <Link
+                      to={hubPath(section)}
+                      aria-label={compact ? section.title : undefined}
+                      aria-current={active ? "page" : undefined}
+                      className={cx(
+                        "group relative flex items-center gap-2.5 rounded-md px-2 py-[7px] text-[13.5px] whitespace-nowrap transition",
+                        active ? "bg-brand-50 font-medium text-brand-700" : "text-ink-soft hover:bg-sunken hover:text-ink",
+                      )}
+                    >
+                      {/* The group's coloured icon stays visible in the collapsed sidebar; its name fades out. */}
+                      <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-md text-white shadow-sm", section.tile || "bg-slate-500")}>
+                        <Icon name={section.icon || "layers"} size={14} />
+                      </span>
+                      <span className={cx("flex-1 transition-opacity", compact && "opacity-0")}>{section.title}</span>
+                      {badge ? (
+                        <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums", compact && "absolute left-6 -mt-4 ml-0")}>
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {/* Searching: the matching pages, under their group names. */}
+          {searching ? shown.map((section) => {
             return (
             <div key={section.title} className="mt-2 border-t border-line pt-2 first:mt-0 first:border-t-0 first:pt-0">
-              <button
-                type="button"
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1 text-left text-[12px] leading-4 font-semibold whitespace-nowrap text-ink transition hover:bg-sunken"
-                aria-expanded={expanded}
-                aria-controls={listId}
-                aria-label={compact ? section.title : undefined}
-                onClick={() => toggleSection(section.title)}
-                disabled={searching}
-              >
-                {/* The section's coloured icon stays visible in the collapsed sidebar; its name and arrow fade out. */}
+              <p className="flex w-full items-center gap-2 px-2.5 py-1 text-[12px] leading-4 font-semibold whitespace-nowrap text-ink">
                 <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md text-white shadow-sm", section.tile || "bg-slate-500")}>
                   <Icon name={section.icon || "layers"} size={12} />
                 </span>
                 <span className={cx("flex-1 transition-opacity", compact && "opacity-0")}>{section.title}</span>
-                <Icon name="chevronDown" size={13} className={cx("shrink-0 text-subtle transition-transform", !expanded && "-rotate-90", compact && "opacity-0")} />
-              </button>
-              <ul id={listId} className={cx("mt-1 space-y-0.5", !expanded && "hidden")}>
+              </p>
+              <ul className="mt-1 space-y-0.5">
                 {section.links.map((link) => (
                   <li key={link.to}>
                     <NavLink
@@ -368,7 +393,7 @@ export function DeskFrame({ label, groups: sections, children }) {
               </ul>
             </div>
             );
-          })}
+          }) : null}
         </nav>
         <div className="shrink-0 border-t border-line p-2">
           <UserMenu compact={compact} />
@@ -384,10 +409,10 @@ export function DeskFrame({ label, groups: sections, children }) {
             <img src="/dexter-logo.png" alt="Dexter India" className="h-8 w-auto object-contain" />
           </div>
         </header>
-        <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+        <main ref={mainRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex min-h-full w-full max-w-7xl min-w-0 flex-col px-4 py-4 sm:px-5 lg:px-6 lg:py-5 has-[[data-fill]]:h-full">
             {/* Pages marked data-fill size to the viewport so only their table scrolls. */}
-            {children}
+            <PageTrailContext.Provider value={trail}>{children}</PageTrailContext.Provider>
           </div>
         </main>
       </div>

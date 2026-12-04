@@ -106,7 +106,7 @@ export function Tabs({ tabs, value, onChange, param, inline = false, className =
     );
   }
   return (
-    <div role="tablist" className={cx("mb-3 flex gap-1 overflow-x-auto border-b border-line", className)}>
+    <div role="tablist" className={cx("mb-3 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-line)]", className)}>
       {tabs.map((tab) => (
         <button
           key={tab.value}
@@ -115,7 +115,7 @@ export function Tabs({ tabs, value, onChange, param, inline = false, className =
           aria-selected={current === tab.value}
           onClick={() => select(tab.value)}
           className={cx(
-            "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition",
+            "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition",
             current === tab.value ? "border-brand-600 text-brand-700" : "border-transparent text-muted hover:text-ink",
           )}
         >

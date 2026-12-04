@@ -313,11 +313,6 @@ export default function OperationsDashboard() {
         <Panel
           title="My tasks · due and overdue"
           icon="listChecks"
-          action={
-            <Link to="/tasks/my" className="text-xs font-medium text-brand-700 hover:underline">
-              View all {d.tasks.length}
-            </Link>
-          }
         >
           {d.tasks.length === 0 ? <Empty>No open tasks.</Empty> : null}
           {d.tasks.slice(0, 6).map(({ t, c }) => {

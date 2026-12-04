@@ -10,6 +10,8 @@ import MyWork from '~/pages/MyWork'
 import Notifications from '~/pages/Notifications'
 import Account from '~/pages/Account'
 import Classic from '~/pages/Classic'
+import GroupHub from '~/pages/GroupHub'
+import GroupOverview from '~/pages/overview/GroupOverview'
 import { classicRoutes, mobileRoutes } from '~/legacy/classicRoutes'
 import { moduleRoutes } from '~/modules'
 
@@ -54,6 +56,8 @@ export default function App() {
             <Route path="my-work" element={<MyWork />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="account" element={<Account />} />
+            <Route path="section/:slug" element={<GroupHub />} />
+            <Route path="section/:slug/overview" element={<GroupOverview />} />
             <Route path="classic/*" element={<Classic />} />
             {moduleRoutes.map((r, i) => (
               <Fragment key={i}>{r}</Fragment>

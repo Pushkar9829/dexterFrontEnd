@@ -11,11 +11,10 @@ import { usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
 import { useChecklists } from '@/data/workflow'
 import { useSites } from '@/data/network'
-import { dossierFor } from '@/data/franchises'
 import { findSite, startProject, suggestSites, useProjects, type SiteMasterRow } from '@/data/projects'
 import {
-  CRM_EXECUTIVES, DOC_FIELDS, DOC_STATUSES, PROJECT_EXECUTIVES, STAGES, canReopen, currentStage, installCompletion, isAdminRole, isCrmRole, isEditable, overallStatus,
-  installLoader, refreshInstall, stageState, startInstallationAsync, useSiteInstallations, validateForSubmission,
+  DOC_FIELDS, DOC_STATUSES, STAGES, canInstall, currentStage, franchiseContactOf, installCompletion, isEditable, overallStatus,
+  installLoader, refreshInstall, stageState, startInstallationAsync, useExecutives, useInstallAccess, useSiteInfo, useSiteInstallations, validateForSubmission,
   type ChecklistEntry, type EntryStage, type InstallRecord, type ItemReview, type StageKey,
 } from '@/data/siteInstallation'
 import { PhotoStrip } from './PhotoStrip'
@@ -121,12 +120,24 @@ function NewInstallation() {
 function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: string) => void }) {
   const toast = useToast()
   const { site, p } = row
-  const contact = row.fr ? dossierFor(row.fr) : undefined
+  useInstallAccess()
+  // FR contact / e-mail from the backend franchise record (API) — never the seeded browser dossier
+  const info = useSiteInfo(site.siteId)
+  const contact = franchiseContactOf(row.fr, info?.franchise)
   const inst = useSiteInstallations()
   const running = inst.records.find((r) => r.siteId === site.siteId && r.status !== 'Approved')
   const closed = row.lifecycle === 'Closed' || row.lifecycle === 'Archived'
-  const [exec, setExec] = useState(PROJECT_EXECUTIVES.includes(p.executive) ? p.executive : PROJECT_EXECUTIVES[0])
-  const [crm, setCrm] = useState(CRM_EXECUTIVES[0])
+  // executives are employees holding the functional role (value = employee id)
+  const pes = useExecutives('Project Executive')
+  const crms = useExecutives('CRM Executive')
+  const [exec, setExec] = useState('')
+  const [crm, setCrm] = useState('')
+  useEffect(() => {
+    if (!exec && pes.items.length) setExec((pes.items.find((e) => e.employeeId === (info?.executiveId || p.executiveId) || e.name === p.executive) ?? pes.items[0]!).employeeId)
+  }, [pes.items, exec, info?.executiveId, p.executive, p.executiveId])
+  useEffect(() => {
+    if (!crm && crms.items.length) setCrm(crms.items[0]!.employeeId)
+  }, [crms.items, crm])
   const [target, setTarget] = useState(() => (p.targetDate > todayIso() ? p.targetDate : isoDaysFromNow(45)))
   const [busy, setBusy] = useState(false)
   const start = async () => {
@@ -154,8 +165,8 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
             { label: 'LOI number', value: p.loiNumber },
             { label: 'ATM ID', value: site.atmId },
             { label: 'Franchise name', value: row.frName },
-            { label: 'FR contact number', value: contact?.contactNumber },
-            { label: 'FR email', value: contact?.email },
+            { label: 'FR contact number', value: contact.mobile },
+            { label: 'FR email', value: contact.email },
             { label: 'Site location', value: `${site.address}, ${site.district}, ${site.state} – ${site.pin}`, wide: true },
             { label: 'Model', value: row.model },
             { label: 'Master Franchise', value: row.hier.mf || 'Not applicable' },
@@ -178,18 +189,20 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
           </div>
         ) : closed ? (
           <Alert tone="info">This site is {row.lifecycle.toLowerCase()} in the Site Master. Restore it there before starting an installation.</Alert>
-        ) : !isCrmRole() ? (
-          <p className="text-[13px] text-muted">Your role cannot start an installation (Project Executive / Admin only).</p>
+        ) : !canInstall('Start') ? (
+          <p className="text-[13px] text-muted">Starting an installation needs the Project Executive role (or Admin / Project Head).</p>
         ) : (
           <div className="space-y-3">
             <Field label="Project Executive" required>
-              <Select value={exec} onChange={(e: Ev) => setExec(e.target.value)}>
-                {PROJECT_EXECUTIVES.map((x) => <option key={x}>{x}</option>)}
+              <Select value={exec} onChange={(e: Ev) => setExec(e.target.value)} disabled={pes.loading}>
+                {pes.items.length ? null : <option value="">{pes.loading ? 'Loading employees…' : 'No employee has the Project Executive role'}</option>}
+                {pes.items.map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name} · {x.employeeId}{x.designation ? ` · ${x.designation}` : ''}</option>)}
               </Select>
             </Field>
             <Field label="CRM Executive (verification)" required>
-              <Select value={crm} onChange={(e: Ev) => setCrm(e.target.value)}>
-                {CRM_EXECUTIVES.map((x) => <option key={x}>{x}</option>)}
+              <Select value={crm} onChange={(e: Ev) => setCrm(e.target.value)} disabled={crms.loading}>
+                {crms.items.length ? null : <option value="">{crms.loading ? 'Loading employees…' : 'No employee has the CRM Executive role'}</option>}
+                {crms.items.map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name} · {x.employeeId}{x.designation ? ` · ${x.designation}` : ''}</option>)}
               </Select>
             </Field>
             <Field label="Target / projection completion date" required>
@@ -232,6 +245,7 @@ function InstallationRecord({ id }: { id: string }) {
   const r = inst.records.find((x) => x.id === id)
   const row = r ? rows.find((x) => x.site.siteId === r.siteId) : undefined
   const load = installLoader.use()
+  useInstallAccess()
   const [picked, setPicked] = useState<StageKey | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
 
@@ -244,8 +258,10 @@ function InstallationRecord({ id }: { id: string }) {
     )
 
   const stage = picked ?? currentStage(r).key
-  const crm = isCrmRole() && !isReport
+  // functional roles (server): Project / CRM Executive edit; CRM Executive verifies and submits; Admin approves / reopens
+  const crm = canInstall('Edit') && !isReport
   const canEdit = crm && isEditable(r)
+  const canVerify = canInstall('Verify') && !isReport && isEditable(r)
   const pendingAdmin = r.status === 'Pending Admin Approval'
 
   return (
@@ -262,19 +278,15 @@ function InstallationRecord({ id }: { id: string }) {
         actions={
           <>
             <LinkButton to="/mobile" variant="secondary" icon="smartphone" title="Same record in the franchise mobile app">Franchise app</LinkButton>
-            {crm && canEdit ? (
-              <>
-                <Button variant="secondary" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button>
-                <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button>
-              </>
-            ) : null}
-            {pendingAdmin && isAdminRole() && !isReport ? (
+            {canVerify ? <Button variant="secondary" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button> : null}
+            {canEdit && canInstall('Submit') ? <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button> : null}
+            {pendingAdmin && canInstall('Approve') && !isReport ? (
               <>
                 <Button variant="danger-soft" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
                 <Button icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
               </>
             ) : null}
-            {r.locked && canReopen() && !isReport ? (
+            {r.locked && canInstall('Reopen') && !isReport ? (
               <Button variant="secondary" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button>
             ) : null}
           </>
@@ -285,7 +297,7 @@ function InstallationRecord({ id }: { id: string }) {
       <StatusBanner r={r} />
       <StageStepper r={r} active={stage} onPick={setPicked} />
 
-      {stage === 'info' ? <InfoStage r={r} row={row} crm={crm} onReassign={() => setDialog({ kind: 'reassign' })} /> : null}
+      {stage === 'info' ? <InfoStage r={r} row={row} crm={crm && canInstall('Assign')} onReassign={() => setDialog({ kind: 'reassign' })} /> : null}
       {stage === 'readiness' || stage === 'equipment' ? <ChecklistStage r={r} stage={stage} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage, key, label })} /> : null}
       {stage === 'activation' ? <ActivationStage r={r} canEdit={canEdit} onReview={() => setDialog({ kind: 'review', stage: 'activation', key: 'activation', label: 'Operational activation' })} /> : null}
       {stage === 'documentation' ? <DocStage r={r} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage: 'documentation', key, label })} /> : null}
@@ -374,7 +386,7 @@ function useEntryActions() {
 }
 
 function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMasterRow; crm: boolean; onReassign: () => void }) {
-  const contact = row.fr ? dossierFor(row.fr) : undefined
+  const contact = franchiseContactOf(row.fr, r.franchiseContact)
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
       <Card>
@@ -385,8 +397,8 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
             { label: 'Site / LOI number', value: `${r.siteId} · ${row.p.loiNumber}` },
             { label: 'ATM ID', value: row.site.atmId },
             { label: 'Franchise', value: row.frName },
-            { label: 'FR contact', value: contact?.contactNumber },
-            { label: 'FR email', value: contact?.email },
+            { label: 'FR contact', value: contact.mobile },
+            { label: 'FR email', value: contact.email },
             { label: 'Model', value: row.model },
             { label: 'Site address', value: `${row.site.address}, ${row.site.district}, ${row.site.state} – ${row.site.pin}`, wide: true },
             { label: 'Master / Super Master', value: [row.hier.mf, row.hier.smf].filter(Boolean).join(' / ') || 'Direct' },
@@ -402,8 +414,9 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
         <Facts
           cols={2}
           items={[
-            { label: 'Project Executive', value: r.executive },
-            { label: 'CRM Executive', value: r.crmExecutive },
+            { label: 'Project Executive', value: r.executiveId ? `${r.executive} · ${r.executiveId}` : r.executive },
+            { label: 'CRM Executive', value: r.crmExecutiveId ? `${r.crmExecutive} · ${r.crmExecutiveId}` : r.crmExecutive },
+            { label: 'CRM e-mail', value: r.crmContact?.email },
             { label: 'Started by', value: r.startedBy },
             { label: 'Started at', value: fmtDT(r.startedAt) },
             { label: 'Target date', value: fmtD(r.targetDate) },
@@ -444,6 +457,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                   <td className="px-3 py-2.5 font-medium text-ink">
                     {it.label}
                     {!it.mandatory ? <span className="ml-1 text-[11px] text-muted">(optional)</span> : null}
+                    {e.linked ? <div className="text-[11px] font-normal text-muted">Live from the {e.linked} (Site Master › TIS)</div> : null}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit ? (
@@ -462,8 +476,8 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                     )}
                   </td>
                   <td className="max-w-[180px] px-3 py-2.5 text-[12px] text-ink-soft">{e.franchiseRemark ?? '—'}</td>
-                  <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={stage} itemKey={it.key} canReview={canEdit} canUpload={canEdit} /> : <span className="text-muted">—</span>}</td>
-                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit} busy={busy} onVerify={() => verify(r, stage, it.key)} onCorrection={() => onReview(it.key, it.label)} /></td>
+                  <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={stage} itemKey={it.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /> : <span className="text-muted">—</span>}</td>
+                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, stage, it.key)} onCorrection={() => onReview(it.key, it.label)} /></td>
                   <td className="px-3 py-2.5 text-[11px] whitespace-nowrap text-muted">
                     {e.updatedBy ?? '—'}
                     <div>{fmtDT(e.updatedAt)}</div>
@@ -523,11 +537,11 @@ function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: 
         <div className="space-y-3">
           <div>
             <div className="mb-1.5 text-xs font-medium text-ink-soft">Activation proof <span className="text-danger-600">*</span></div>
-            <PhotoStrip r={r} stage="activation" itemKey="proof" canReview={canEdit} canUpload={canEdit} />
+            <PhotoStrip r={r} stage="activation" itemKey="proof" canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} />
           </div>
           <div>
             <div className="mb-1.5 text-xs font-medium text-ink-soft">CRM review</div>
-            <ReviewCell e={a} canEdit={canEdit} busy={reviewing} onVerify={() => verify(r, 'activation', 'activation')} onCorrection={onReview} />
+            <ReviewCell e={a} canEdit={canEdit && canInstall('Verify')} busy={reviewing} onVerify={() => verify(r, 'activation', 'activation')} onCorrection={onReview} />
           </div>
         </div>
       </div>
@@ -555,13 +569,14 @@ function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean
                 <tr key={d.key} className="align-top">
                   <td className="px-3 py-2.5 font-medium text-ink">{d.label}</td>
                   <td className="px-3 py-2.5">
-                    {canEdit ? (
+                    {canEdit && !e.linked ? (
                       <Select className="min-w-[140px]" value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, 'documentation', d.key, { status: ev.target.value })} aria-label={`${d.label} status`}>
                         {DOC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                       </Select>
                     ) : (
                       <Badge tone={toneOf(e.status)}>{e.status}</Badge>
                     )}
+                    {e.linked ? <div className="mt-1 text-[11px] text-muted">Live from {e.linked}</div> : null}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit ? (
@@ -570,8 +585,8 @@ function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean
                       (e.value ?? '—')
                     )}
                   </td>
-                  <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={canEdit} canUpload={canEdit} /></td>
-                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit} busy={busy} onVerify={() => verify(r, 'documentation', d.key)} onCorrection={() => onReview(d.key, d.label)} /></td>
+                  <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /></td>
+                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, 'documentation', d.key)} onCorrection={() => onReview(d.key, d.label)} /></td>
                 </tr>
               )
             })}
@@ -694,6 +709,8 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
   const [to, setTo] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const pes = useExecutives('Project Executive')
+  const crms = useExecutives('CRM Executive')
   const issues = dialog.kind === 'submit' ? validateForSubmission(r) : []
 
   if (dialog.kind === 'version') {
@@ -806,7 +823,7 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
           <Field label="New assignee">
             <Select value={to} onChange={(e: Ev) => setTo(e.target.value)}>
               <option value="">Select</option>
-              {(field === 'executive' ? PROJECT_EXECUTIVES : CRM_EXECUTIVES).filter((x) => x !== r[field]).map((x) => <option key={x}>{x}</option>)}
+              {(field === 'executive' ? pes : crms).items.filter((x) => x.employeeId !== r[field === 'executive' ? 'executiveId' : 'crmExecutiveId'] && x.name !== r[field]).map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name} · {x.employeeId}</option>)}
             </Select>
           </Field>
         </div>

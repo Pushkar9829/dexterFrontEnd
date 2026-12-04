@@ -1,5 +1,6 @@
 // Backup & recovery. Same behaviour as the current screen: the backend has no backup endpoints yet,
 // so runs and restores are kept in this browser's security store and written to the audit trail.
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { apiEnabled } from '@/lib/api'
 import { logSecurity, securityStore, sid, usePolicy, useSecurity, type BackupRun } from '@/data/security'
@@ -103,6 +104,9 @@ export default function BackupPage() {
                 { label: 'Failed runs', value: sec.backups.filter((b) => b.status === 'Failed').length, tone: 'danger' },
               ]}
             />
+            <p className="mt-2 text-[12px] text-muted">
+              Schedule and RPO / RTO are set in <Link to="/governance/security-admin" className="font-medium text-brand-700 hover:underline">Security policy › Audit retention &amp; backup schedule</Link>.
+            </p>
           </>
         }
         emptyTitle="No backups yet"

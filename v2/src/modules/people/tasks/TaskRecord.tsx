@@ -45,7 +45,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
   if (task.error && !t)
     return (
       <div>
-        <PageHeader title={taskId} breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]} />
+        <PageHeader title={taskId} breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]} />
         <Card>
           <ErrorState message={task.error} onRetry={task.reload} />
         </Card>
@@ -148,7 +148,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t.title}
-        breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
+        breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]}
         meta={
           <>
             <Badge tone={PRIORITY_TONE[t.priority]}>{t.priority}</Badge>

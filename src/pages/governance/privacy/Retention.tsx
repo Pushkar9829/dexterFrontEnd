@@ -121,10 +121,10 @@ export default function Retention() {
   return (
     <PageShell
       back="/governance/privacy"
-      backLabel="Back to DPDP Compliance"
+      backLabel="Back to DPDP compliance"
       Icon={Archive}
       color="text-teal-600 bg-teal-50 border-teal-200"
-      title="Data Retention & Deletion"
+      title="Data retention & deletion"
       sub="Keep personal data only for its purpose and legal period, then delete it securely — unless a legal hold applies."
       actions={tab === 'policy' && <Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add category</Button>}
     >

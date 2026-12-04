@@ -30,11 +30,6 @@ export default function ExpensesTab() {
     <div className="space-y-3">
       <Alert
         tone="info"
-        action={
-          <Link to="/hrms/expenses" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline">
-            Open HRMS expenses <Icon name="externalLink" size={12} />
-          </Link>
-        }
       >
         Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.
       </Alert>

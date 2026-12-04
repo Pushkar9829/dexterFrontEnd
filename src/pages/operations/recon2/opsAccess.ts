@@ -74,8 +74,8 @@ export function opsUser(role: Role, r: OpsRights | null = rights): OpsUser {
       designation: r?.opsRoles.join(', ') || role,
       isAdmin,
       isCrm: isAdmin || has(r, 'Field Transaction Dispute', 'Raise', 'Verify', 'Process') || has(r, 'Chargeback Dispute', 'Verify', 'Process'),
-      // backend: dak desk work = Operations Team / Sub-Admin staff + Admin
-      isPostal: isAdmin || role === 'Operations Team' || role === 'Sub-Admin',
+      // backend (§17 matrix, no role bypass): dak writes need Postal / Courier Create / Process
+      isPostal: isAdmin || has(r, 'Postal / Courier', 'Create', 'Process'),
       isFinance: role === 'Finance Team' || has(r, 'Chargeback Dispute', 'Review'),
     }
   }

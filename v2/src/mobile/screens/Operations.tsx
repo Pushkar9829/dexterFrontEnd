@@ -34,6 +34,7 @@ export default function Operations() {
     { id: 'eod', badge: d.eodAction.length + d.ncrDue.length, hint: 'Day closing' },
     { id: 'cash-balance', badge: bal.off.length, hint: 'Switch vs cash' },
     { id: 'indent-confirmation', badge: d.indentDue.length, hint: 'CBR linked' },
+    { id: 'alf', hint: 'ALF · indent' },
   ]
 
   return (

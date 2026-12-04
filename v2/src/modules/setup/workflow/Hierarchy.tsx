@@ -9,7 +9,7 @@ import {
   WF_MODULES, chainFor, changeEmployeeEmail, exitEmployee, hierarchyStore, logAudit, useHierarchy, useWorkflow, useWorkflowLoad, wfApi, wfStore,
   type Employee, type EscalationRule, type HierarchyState, type WfModule,
 } from '@/data/workflow'
-import { Button, Card, CardHeader, DataTable, Field, Input, Modal, PageHeader, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { Button, Card, CardHeader, DataTable, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -24,17 +24,13 @@ export default function Hierarchy() {
   const h = useHierarchy()
   useWorkflowLoad(['hierarchy', 'tasks']) // API mode: /employees + /workflow/config
   const active = h.employees.filter((e) => e.status === 'Active')
+  // The Employees tab is a list: it fills the screen and only its rows scroll. The other tabs keep page scrolling.
+  const fill = tab === 'Employees'
   return (
-    <div className="space-y-4">
+    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col gap-4' : 'space-y-4'}>
       <PageHeader title="Hierarchy & escalation matrix" breadcrumbs={crumbs()} />
-      <p className="-mt-2 text-xs text-muted">Who receives notifications for each module and who is escalated to when an action stays pending. Email recipients always resolve from here, never hard-coded.</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Active employees" value={active.length} tone="success" icon="users" />
-        <StatCard label="Exited / replaced" value={h.employees.length - active.length} tone="warning" />
-        <StatCard label="Modules with owner" value={`${Object.keys(h.moduleOwners).length} / ${WF_MODULES.length}`} tone="brand" />
-        <StatCard label="Escalation levels" value="L1 – L5" hint="Configurable per module" />
-      </div>
-      <Tabs tabs={TABS.map((t) => ({ value: t, label: t }))} value={tab} onChange={(v: Tab) => setTab(v)} />
+      <p className="-mt-2 shrink-0 text-xs text-muted">Who receives notifications for each module and who is escalated to when an action stays pending. Email recipients always resolve from here, never hard-coded.</p>
+      <Tabs className="shrink-0" tabs={TABS.map((t) => ({ value: t, label: t }))} value={tab} onChange={(v: Tab) => setTab(v)} />
       {tab === 'Employees' && <EmployeesTab h={h} />}
       {tab === 'Module Owners' && <OwnersTab h={h} />}
       {tab === 'Escalation Matrix' && <MatrixTab h={h} />}

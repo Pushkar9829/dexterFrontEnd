@@ -74,7 +74,7 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Disputes and charge-backs"
+        title="Disputes & charge-backs"
         meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : 'â€¦'}</Badge>}
         singleLine
         actions={

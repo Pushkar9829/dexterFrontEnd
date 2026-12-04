@@ -6,7 +6,8 @@ import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
 import { WF_MODULES } from '@/data/workflow'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
 import { apiEnabled, errMsg, isConfigAdmin, slaApi, type ApiSlaRule, type SlaBody } from './api'
 import { useComplaintMeta } from '~/modules/service/lib'
@@ -42,16 +43,8 @@ export default function SlaRules() {
   const [del, setDel] = useState<SlaRule | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const stats = useMemo(
-    () => ({
-      active: rules.filter((r) => r.status === 'Active').length,
-      critical: rules.filter((r) => r.severity === 'Critical' && r.status === 'Active').length,
-      high: rules.filter((r) => r.severity === 'High' && r.status === 'Active').length,
-      total: rules.length,
-    }),
-    [rules],
-  )
-
+  const [limit, setLimit] = usePageSize(25)
+  const [page, setPage] = useState(1)
   const filtered = useMemo(() => {
     const q = search.toLowerCase()
     const cat = f.get('category'), sev = f.get('severity'), st = f.get('status')
@@ -63,6 +56,8 @@ export default function SlaRules() {
         (!st || r.status === st),
     )
   }, [rules, search, f])
+  // A filter that shrinks the list never leaves the table on an empty page.
+  const pageNo = Math.min(page, Math.max(1, Math.ceil(filtered.length / limit)))
 
   const openCreate = () => {
     setEditing(null)
@@ -242,7 +237,7 @@ export default function SlaRules() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="SLA rules"
         breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'SLA rules' }]}
@@ -253,21 +248,15 @@ export default function SlaRules() {
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
         Define service level agreements, turnaround targets, warning thresholds and penalty triggers.
         {apiEnabled ? ' A rule linked to a workflow module sets the due time of that module’s new workflow tasks; overdue tasks are escalated by the escalation matrix.' : null}
         {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change SLA rules.' : null}
       </p>
       {apiEnabled ? null : <SampleDataNote what="SLA rule configuration" />}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Active SLA rules" value={stats.active} hint={`Of ${stats.total} total rules`} icon="checkCircle" tone="success" />
-        <StatCard label="Critical priority" value={stats.critical} hint="High-impact operational targets (active)" icon="shield" tone="warning" />
-        <StatCard label="High priority rules" value={stats.high} hint="Dispute & payout compliance (active)" icon="alertTriangle" tone="warning" />
-      </div>
-
-      <Card className="flex min-h-0 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
           <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search rule code, name, action…" />
           <Select className="w-full sm:w-56" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
             <option value="">All categories</option>
@@ -289,17 +278,14 @@ export default function SlaRules() {
         ) : (
           <DataTable
             columns={columns}
-            rows={filtered}
+            rows={filtered.slice((pageNo - 1) * limit, pageNo * limit)}
             rowKey={(r: SlaRule) => r.id}
             loading={server.loading && !server.rows}
             minWidth={apiEnabled ? 1360 : 1240}
             empty={<EmptyState icon="clock" title="No SLA rules found" description={rules.length ? 'No SLA rules match the selected filters.' : 'No SLA rules yet.'} />}
           />
         )}
-        <div className="flex flex-col gap-1 border-t border-line px-4 py-2 text-xs text-muted sm:flex-row sm:justify-between">
-          <span>Showing <b className="text-ink tabular-nums">{filtered.length}</b> of <b className="text-ink tabular-nums">{rules.length}</b> SLA rules</span>
-          <span>Rules trigger docket alerts on reaching warning thresholds</span>
-        </div>
+        {filtered.length ? <Pagination page={pageNo} limit={limit} total={filtered.length} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
       </Card>
 
       <Modal

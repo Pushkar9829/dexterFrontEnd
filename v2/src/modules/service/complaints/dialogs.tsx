@@ -575,7 +575,7 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
   )
 }
 
-/** Verify and close. Same closure rules as the current app; the request is the same POST /close. */
+/** CRM verify: close the resolved complaint (same closure rules) or return it to the owner (POST /verify). */
 export function CloseDialog({ c, onClose, onDone }: Props) {
   const local = useLocalComplaint(c.complaintId)
   const [hd, setHd] = useState(false)
@@ -599,7 +599,7 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
   const save = () => {
     if (blockers.length) return
     run(
-      () => post<ApiComplaint>(`/complaints/${enc(c.complaintId)}/close`, { hdValidation: hd, frSignOff: fr, note: note.trim() || undefined }),
+      () => post<ApiComplaint>(`/complaints/${enc(c.complaintId)}/verify`, { decision: 'Verified', hdValidation: hd, frSignOff: fr, note: note.trim() || undefined }),
       async (n) => {
         const outcomeDate = held?.outcomeDate || istDay(n.closedAt ?? new Date().toISOString())
         if (stateCtx) {
@@ -610,10 +610,12 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
       },
     )
   }
+  // CRM verify step (Resolved → CRM verify → Closed, or returned to the owner as Open)
+  const sendBack = () => run(() => post<ApiComplaint>(`/complaints/${enc(c.complaintId)}/verify`, { decision: 'Returned', note: note.trim() }))
   return (
     <Modal
       open
-      title="Verify and close"
+      title="CRM verify"
       description={`${c.complaintId} · resolved by ${c.resolution?.by ?? '—'} (${c.resolution?.outcome ?? '—'}). The SLA is judged on the resolution time.`}
       onClose={onClose}
       footer={
@@ -621,8 +623,11 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
+          <Button variant="danger-soft" disabled={busy || !!maker || !note.trim()} title={maker ?? (!note.trim() ? 'Write why the resolution is returned' : 'Send back to the owner as Open')} onClick={sendBack}>
+            Return to owner
+          </Button>
           <Button loading={busy} disabled={blockers.length > 0} title={blockers.join(' · ') || undefined} onClick={save}>
-            Close complaint
+            Verify and close
           </Button>
         </>
       }

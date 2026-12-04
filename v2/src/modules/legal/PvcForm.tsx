@@ -4,7 +4,7 @@ import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
-import { PVC_STATUSES } from './PvcList'
+import { PVC_STATUSES, isPvcLocked } from './PvcList'
 import { FilePicker, StatusPill, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type FileRef, type PvcRec, type SiteInfo } from './shared'
 
 const v = (e: { target: { value: string } }) => e.target.value
@@ -51,7 +51,8 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
     setSiteLoi((x) => x || `LOI-${resolved.siteId}`)
   }, [resolved, rec])
 
-  const allowed = rec ? a.edit : a.create
+  const locked = !!rec && isPvcLocked(rec.status)
+  const allowed = rec ? a.edit && !locked : a.create
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const x: Record<string, string> = {}
@@ -93,7 +94,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
-          { label: 'Police verification', to: '/legal/pvc' },
+          { label: 'Police verification (PVC)', to: '/legal/pvc' },
           ...(rec ? [{ label: rec.siteId, to: `/legal/pvc/${enc(rec.pvcId)}` }] : []),
         ]}
         title={rec ? (rec.status === 'Not Generated' ? 'Generate PVC' : 'Edit PVC') : 'New PVC'}
@@ -109,6 +110,11 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
         }
       />
       <ViewOnlyNote />
+      {locked ? (
+        <Alert tone="info" className="mb-3">
+          This PVC is {rec!.status === 'Expired' ? 'expired' : 'approved'} and locked. Open the record and use “Request modification” to change it.
+        </Alert>
+      ) : null}
       {err.form ? <Alert className="mb-3">{err.form}</Alert> : null}
       <div className="grid max-w-4xl gap-4">
         <Card>

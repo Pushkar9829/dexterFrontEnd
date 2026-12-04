@@ -4,9 +4,11 @@
 //   governance security pages -> requireSecurityAdmin (backend/src/middleware/rbac.ts)
 //   franchise uploads         -> UPLOAD_REVIEWERS (backend/src/modules/franuploads/routes.ts); Franchisee is already
 //                                blocked from the web portal by routeBlock.
-import type { Role } from '@/lib/rbac'
+import { getServerRights, type Role } from '@/lib/rbac'
 
 const SECURITY_ADMINS: Role[] = ['Super Admin', 'Admin']
+/** Privacy officers run the DPDP registers (officer guard in backend/src/modules/privacy/routes.ts). */
+const PRIVACY_OFFICERS: Role[] = ['Super Admin', 'Admin', 'Legal Team']
 const UPLOAD_REVIEWERS: Role[] = ['Super Admin', 'Admin', 'Sub-Admin', 'Operations Team']
 /** Roles the server lets read /payout/* (PAYOUT_VIEW in backend/src/modules/payout/common.ts). */
 export const PAYOUT_READERS: Role[] = ['Super Admin', 'Admin', 'Sub-Admin', 'Finance Team', 'MIS Team']
@@ -17,7 +19,7 @@ export const canReadPayout = (role: Role | null | undefined): boolean => !!role 
 /** Neutral note shown where payout-only figures are left out for the signed-in role. */
 export const PAYOUT_HIDDEN_NOTE = 'Payout figures are visible to Finance, MIS and admins.'
 
-const GATES: { prefix: string; roles: Role[]; why: string }[] = [
+const GATES: { prefix: string; roles: Role[]; why: string; exact?: boolean }[] = [
   ...['users-access', 'devices', 'live-sessions', 'login-history', 'alerts', 'security-audit'].map((p) => ({
     prefix: `/governance/${p}`,
     roles: SECURITY_ADMINS,
@@ -25,10 +27,41 @@ const GATES: { prefix: string; roles: Role[]; why: string }[] = [
   })),
   { prefix: '/operations/site-expenses', roles: PAYOUT_READERS, why: 'Site expenses use payout data, which the server limits to Super Admin, Admin, Sub-Admin, Finance Team and MIS Team.' },
   { prefix: '/operations/franchise-uploads', roles: UPLOAD_REVIEWERS, why: 'Franchise uploads are reviewed by Super Admin, Admin, Sub-Admin and the Operations Team.' },
+  // DPDP registers: everyone keeps My privacy (/governance/privacy/my); the rest is for privacy officers.
+  ...['/governance/compliance', '/governance/privacy/consent', '/governance/privacy/retention', '/governance/privacy/vendors', '/governance/privacy/grievances', '/governance/privacy/breaches', '/governance/privacy/rights'].map((prefix) => ({
+    prefix,
+    roles: PRIVACY_OFFICERS,
+    why: 'The privacy registers are run by the privacy officers (Super Admin, Admin and the Legal Team). Your own requests are under My privacy.',
+  })),
+  { prefix: '/governance/privacy', exact: true, roles: PRIVACY_OFFICERS, why: 'DPDP compliance is run by the privacy officers (Super Admin, Admin and the Legal Team). Your own requests are under My privacy.' },
 ]
+
+// Module rights (Identity & Access › Roles & permissions): a page whose module the role cannot View is hidden from
+// the menu and blocked, so the menu follows the rights the server enforces (backend/src/modules/rbac/defaults.ts).
+const MODULE_PAGES: { prefix: string; module: string }[] = [
+  { prefix: '/finance', module: 'Finance' },
+  { prefix: '/operations/site-expenses', module: 'Finance' },
+  { prefix: '/legal', module: 'Legal' },
+  { prefix: '/onboarding/applications', module: 'Onboarding' },
+  { prefix: '/kyc', module: 'Onboarding' },
+  { prefix: '/franchise', module: 'Franchise' },
+  { prefix: '/tasks', module: 'Tasks' },
+  { prefix: '/reports', module: 'Reports' },
+  { prefix: '/hrms', module: 'HRMS' },
+  { prefix: '/email', module: 'Email' },
+  { prefix: '/work-management/broadcast', module: 'Broadcast' },
+  // complaints themselves follow the Operations matrix (opsGates); only the Operations dashboard reads /ops-dash
+  { prefix: '/operations/complaints/operations', module: 'Complaints' },
+  { prefix: '/setup', module: 'Setup' },
+]
+const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)
 
 /** Reason the server will refuse this page for the role, or null. */
 export function serverBlock(pathname: string, role: Role): string | null {
-  const g = GATES.find((x) => pathname === x.prefix || pathname.startsWith(`${x.prefix}/`))
-  return g && !g.roles.includes(role) ? g.why : null
+  const g = GATES.find((x) => (x.exact ? pathname === x.prefix : under(pathname, x.prefix)))
+  if (g && !g.roles.includes(role)) return g.why
+  const rights = getServerRights()
+  const m = rights && rights.role === role ? MODULE_PAGES.find((x) => under(pathname, x.prefix)) : undefined
+  if (m && !(rights!.modules[m.module] ?? []).includes('View')) return `Your role does not have View rights on ${m.module}. Rights are set in Identity & Access › Roles & permissions.`
+  return null
 }

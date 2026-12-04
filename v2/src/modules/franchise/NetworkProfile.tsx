@@ -464,7 +464,7 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
               cell: (r: ChangeReq) =>
                 r.status === 'Pending' ? (
                   r.type !== 'mapping' ? (
-                    <Link to="/master-data/staff" className="text-[12px] text-brand-700 hover:underline">Decide in Master Data</Link>
+                    <span className="text-[12px] text-muted">Decided in System Configuration › Master data</span>
                   ) : canApprove ? (
                     <span className="flex justify-end gap-1.5">
                       <Button size="sm" onClick={() => setDecide({ kind: 'map', id: r.requestId, approve: true })}>Approve</Button>

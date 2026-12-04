@@ -10,6 +10,7 @@ import { Button, DataTable, Field, Input, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useReportMode } from '@/hooks/useReportMode'
 import { saveSite } from './actions'
+import { FundingChangePanel } from '../operations/FundingChangePanel'
 import { saveCustomValues, useSiteMetaLoad } from './siteMeta'
 import { Facts, Panel, Progress, RupeeInput, Status, Val, enc, inr, withReport } from './lib'
 
@@ -31,6 +32,7 @@ export function DetailsTab({ site, editBasic, editInvestment, editCustom, showIn
   return (
     <div className="space-y-4">
       <BasicPanel site={site} edit={editBasic} />
+      {apiEnabled ? <FundingChangePanel siteId={site.siteId} siteType={site.siteType} /> : null}
       {showInvestment ? <InvestmentPanel site={site} edit={editInvestment} /> : null}
       {showCustom ? <CustomPanel site={site} edit={editCustom} /> : null}
     </div>
@@ -135,8 +137,8 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
               {options(opts('plans', site.plan))}
             </Select>
           </Field>
-          <Field {...fld('siteType')}>
-            <Select {...ctl('siteType')}>
+          <Field {...fld('siteType')} hint={apiEnabled ? 'Changed through a funding-model change request (below)' : undefined}>
+            <Select {...ctl('siteType')} disabled={apiEnabled}>
               <option value="">Choose</option>
               {options(siteTypeOpts)}
             </Select>

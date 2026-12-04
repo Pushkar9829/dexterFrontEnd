@@ -36,17 +36,27 @@ export const fmtHours = (h?: number) => (h === undefined || h === null ? '—' :
 export function useUrlFilters<K extends string>(keys: readonly K[]) {
   const [sp, setSp] = useSearchParams()
   const get = (k: K) => sp.get(k) ?? ''
-  const set = (k: K, v: string) => {
-    const n = new URLSearchParams(sp)
-    if (v && v !== 'All') n.set(k, v)
-    else n.delete(k)
-    setSp(n, { replace: true })
-  }
-  const clear = () => {
-    const n = new URLSearchParams(sp)
-    keys.forEach((k) => n.delete(k))
-    setSp(n, { replace: true })
-  }
+  // Each change builds on the live URL (not this render's copy), so a quick change right after "Clear" (or two
+  // changes in one tick) never brings back a filter from an older render.
+  const set = (k: K, v: string) =>
+    setSp(
+      () => {
+        const n = new URLSearchParams(window.location.search)
+        if (v && v !== 'All') n.set(k, v)
+        else n.delete(k)
+        return n
+      },
+      { replace: true },
+    )
+  const clear = () =>
+    setSp(
+      () => {
+        const n = new URLSearchParams(window.location.search)
+        keys.forEach((k) => n.delete(k))
+        return n
+      },
+      { replace: true },
+    )
   const active = keys.some((k) => sp.get(k))
   return { get, set, clear, active }
 }

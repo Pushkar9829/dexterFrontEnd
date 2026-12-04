@@ -11,6 +11,7 @@ const ProjectAuditRedirect = lazy(() => import('./SiteRecord').then((m) => ({ de
 const ProjectsList = lazy(() => import('./ProjectsList'))
 const ProjectsInsights = lazy(() => import('./ProjectsInsights'))
 const MasterOverview = lazy(() => import('./hub/MasterOverview'))
+const SetupTracker = lazy(() => import('./hub/MasterOverview').then((m) => ({ default: m.SetupTracker })))
 const EngineerMapping = lazy(() => import('./hub/EngineerMapping'))
 const ManagerMapping = lazy(() => import('./hub/ManagerMapping'))
 const StaffMapping = lazy(() => import('./hub/StaffMapping'))
@@ -26,6 +27,7 @@ export const routes = (
   <>
     <Route path="/master-data" element={<MasterOverview />} />
     <Route path="/master-data/overview" element={<MasterOverview />} />
+    <Route path="/master-data/setup-tracker" element={<SetupTracker />} />
     <Route path="/master-data/engineers" element={<EngineerMapping />} />
     <Route path="/master-data/managers" element={<ManagerMapping />} />
     <Route path="/master-data/staff" element={<StaffMapping />} />

@@ -174,6 +174,12 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
         </div>
       ))}
       {photos.some((p) => p.review === 'Rejected') ? <p className="mt-1 text-[10.5px] text-danger-700">Rejected: {photos.find((p) => p.review === 'Rejected')?.rejectReason}</p> : null}
+      {/* server-side rule-based checks (file type / size / count / angles / duplicate) — they assist the CRM, never decide */}
+      {photos.some((p) => p.checks?.length) ? (
+        <ul className="mt-1 space-y-0.5 text-[10.5px] text-warning-700" aria-label="Automatic photo checks">
+          {photos.flatMap((p) => (p.checks ?? []).map((c) => <li key={`${p.id}-${c.code}`} title={c.code}>Auto-check · {p.name}: {c.message}</li>))}
+        </ul>
+      ) : null}
       {showAudit ? (
         <ul className="mt-1.5 space-y-1 rounded-md bg-sunken p-2 text-[10.5px] text-ink">
           {removed.map((p) => (

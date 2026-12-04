@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { del, get } from '@/lib/api'
-import { Button, Card, CardHeader, DetailList, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { del, get, post } from '@/lib/api'
+import { Alert, Badge, Button, Card, CardHeader, DetailList, ErrorState, Field, LinkButton, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { registerPath, rq } from './data'
-import { DeleteDialog, EventsCard, FileButton, StatusPill, ViewOnlyNote, day, enc, istDay, sizeLabel, useLegalAccess, when, type PvcRec } from './shared'
+import { isPvcLocked } from './PvcList'
+import { DeleteDialog, EventsCard, FileButton, StatusPill, ViewOnlyNote, day, enc, errText, istDay, sizeLabel, useLegalAccess, when, type PvcRec } from './shared'
 
 /** One PVC record: details, certificate and history (GET /legal/pvc/:id). */
 export default function PvcRecord() {
@@ -15,30 +16,39 @@ export default function PvcRecord() {
   const a = useLegalAccess()
   const res = useApi(() => get<PvcRec>(`${registerPath(a.franchisee, 'pvc')}/${enc(id)}`), [id, a.franchisee])
   const [deleting, setDeleting] = useState(false)
+  const [modifying, setModifying] = useState(false)
   // useApi keeps the previous record while the next id loads: only show the record the URL asks for.
   const r = res.data && res.data.pvcId === id ? res.data : null
   if (res.error && !r) return <ErrorState title="Could not load this PVC record" message={res.error} onRetry={res.reload} />
   if (!r) return <Loading />
   const back = a.report ? '/legal/pvc?source=report' : '/legal/pvc'
   const expired = !!r.expiryDate && r.expiryDate < istDay()
+  const locked = isPvcLocked(r.status)
+  const extra = r as PvcRec & { personId?: string; modificationReason?: string }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: rq('/legal', a.report) },
-          { label: 'Police verification', to: back },
+          { label: 'Police verification (PVC)', to: back },
         ]}
         title={`PVC · ${r.siteId}`}
         meta={<StatusPill status={r.status} />}
         actions={
           <>
             {a.download && r.fileName ? <FileButton file={{ fileId: r.fileId, name: r.fileName }} label="Download certificate" /> : null}
-            {a.remove ? (
+            {locked ? <Badge>Locked</Badge> : null}
+            {locked && a.approve ? (
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => setModifying(true)}>
+                Request modification
+              </Button>
+            ) : null}
+            {a.remove && !locked ? (
               <Button size="sm" variant="danger-soft" icon="trash" onClick={() => setDeleting(true)}>
                 Delete
               </Button>
             ) : null}
-            {a.edit ? (
+            {a.edit && !locked ? (
               <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" icon="edit">
                 {r.status === 'Not Generated' ? 'Generate' : 'Edit'}
               </LinkButton>
@@ -47,6 +57,11 @@ export default function PvcRecord() {
         }
       />
       <ViewOnlyNote />
+      {locked && !a.franchisee ? (
+        <Alert tone="info" className="mb-3 shrink-0">
+          This PVC is {r.status === 'Expired' ? 'expired' : 'approved'} and locked: it cannot be edited or deleted. A Legal approver can request a modification, which keeps the current version in the history and reopens the record.
+        </Alert>
+      ) : null}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <CardHeader title="Certificate details" icon="shield" description={r.pvcId} />
@@ -63,6 +78,8 @@ export default function PvcRecord() {
               { label: 'Expiry date', value: <span className={expired ? 'font-medium text-danger-700' : undefined}>{day(r.expiryDate)}{expired ? ' · expired' : ''}</span> },
               { label: 'Status', value: <StatusPill status={r.status} /> },
               { label: 'Remark', value: r.remark },
+              ...(extra.personId ? [{ label: 'Person PVC record', value: <Link to={`/legal/pvc/persons/${enc(extra.personId)}`} className="text-brand-700 hover:underline">{extra.personId}</Link> }] : []),
+              ...(extra.modificationReason ? [{ label: 'Last modification reason', value: extra.modificationReason }] : []),
               { label: 'Created', value: when(r.createdAt) },
               { label: 'Last updated', value: when(r.updatedAt) },
             ]}
@@ -90,6 +107,16 @@ export default function PvcRecord() {
           <EventsCard events={r.events ?? []} exportName={`${r.pvcId}-history`} showVersions={false} />
         </div>
       )}
+      <RequestModification
+        open={modifying}
+        pvcId={r.pvcId}
+        onClose={() => setModifying(false)}
+        onDone={() => {
+          setModifying(false)
+          toast.success('Modification requested: the record is open for correction')
+          res.reload()
+        }}
+      />
       <DeleteDialog
         open={deleting}
         what={`the PVC record for ${r.siteId}`}
@@ -101,5 +128,49 @@ export default function PvcRecord() {
         }}
       />
     </div>
+  )
+}
+
+/** Unlocks an Active / Expired record (POST /legal/pvc/:id/request-modification): the current values are kept as a version. */
+function RequestModification({ open, pvcId, onClose, onDone }: { open: boolean; pvcId: string; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const submit = async () => {
+    if (reason.trim().length < 3) return setErr('Give the reason for the modification')
+    setBusy(true)
+    setErr(null)
+    try {
+      await post(`/legal/pvc/${enc(pvcId)}/request-modification`, { reason: reason.trim() })
+      setReason('')
+      onDone()
+    } catch (e) {
+      setErr(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={busy ? undefined : onClose}
+      dismissible={!busy}
+      title="Request modification"
+      description={pvcId}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={submit}>
+            Request modification
+          </Button>
+        </>
+      }
+    >
+      <Field label="Reason" required htmlFor="pvc-mod-reason" error={err ?? undefined}>
+        <Textarea id="pvc-mod-reason" rows={3} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} placeholder="For example: wrong expiry date entered" />
+      </Field>
+    </Modal>
   )
 }

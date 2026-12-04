@@ -103,7 +103,7 @@ export default function SiteExpenses() {
   }
 
   return (
-    <OpsFrame title="Site expenses: Business Model sites" crumb="Site expenses" meta={<Badge tone="info">Business Model</Badge>}>
+    <OpsFrame title="Site expenses" crumb="Site expenses" meta={<Badge tone="info">Business Model</Badge>}>
       <Card>
         <CardHeader title="Site / ATM details" />
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(280px,1fr)_2fr]">

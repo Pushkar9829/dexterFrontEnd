@@ -1,7 +1,7 @@
 // Site record › Installation: the site's installation workflow at a glance, with a link into the
 // installation record (current screen) or a start button for CRM roles.
 import { useMemo } from 'react'
-import { STAGES, currentStage, installCompletion, isCrmRole, stageState, useSiteInstallations, type InstallRecord } from '@/data/siteInstallation'
+import { STAGES, currentStage, installCompletion, canInstall, useInstallAccess, stageState, useSiteInstallations, type InstallRecord } from '@/data/siteInstallation'
 import type { SiteMasterRow } from '@/data/projects'
 import { DataTable, EmptyState, LinkButton } from '~/ds/ui'
 import { Facts, Panel, Progress, Status, dDate, dTime, enc, withReport } from './lib'
@@ -9,9 +9,10 @@ import { pendingReviewCount, rejectedPhotoCount } from '@/pages/projects/metrics
 
 export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isReport: boolean }) {
   const inst = useSiteInstallations()
+  useInstallAccess()
   const records = useMemo(() => inst.records.filter((r) => r.siteId === row.site.siteId).sort((a, b) => b.startedAt.localeCompare(a.startedAt)), [inst.records, row.site.siteId])
   const r = row.install
-  const mayStart = !isReport && isCrmRole()
+  const mayStart = !isReport && canInstall('Start')
 
   if (!r)
     return (

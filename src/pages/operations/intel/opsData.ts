@@ -6,7 +6,8 @@ import { can, currentRole, type Action, type Role } from '@/lib/rbac'
 import { CATEGORIES, DEPARTMENT_FOR, PRIORITIES, SLA_HOURS, type Department, type Priority } from '@/data/complaints'
 import { actorName, hierarchyStore, nowIso, wid } from '@/data/workflow'
 import { api, get, post, put } from '@/lib/api'
-import { apiEnabled, apiCall, createLoader } from '@/data/opsApi'
+import { apiEnabled, apiCall, createLoader, toastError } from '@/data/opsApi'
+import { useEffect, useSyncExternalStore } from 'react'
 
 // ── Complaint Master (§12 "Configured Complaint Master") ─────────────────
 export type AssignTeam = 'CRM' | 'Field'
@@ -124,7 +125,8 @@ function seedMatrix(): Matrix {
   m['WLA Statement'] = row(['Upload', 'View Own'], ['Verify', 'View'], ['View', 'Process'], [], ['Control'])
   m['TDS Letter'] = row(['View Own', 'Download'], ['Upload', 'View'], ['Upload', 'Review', 'View'], [], ['Control'])
   m['Transaction Data'] = row(['View Own'], ['Create', 'View'], ['View'], ['View'], ['Control'])
-  m['Postal / Courier'] = row([], ['View'], ['View'], ['View'], ['Control'])
+  // dak desks (CRM / Operations) log and process inward / outward items; Finance views (same as the server matrix)
+  m['Postal / Courier'] = row([], ['View', 'Create', 'Process'], ['View'], ['View', 'Create', 'Process'], ['Control'])
   m['Field Transaction Dispute'] = row(['Raise', 'View Own'], ['Verify', 'View'], ['View'], ['Process', 'View'], ['Approve', 'View'])
   m['Chargeback Dispute'] = row(['Respond', 'View Own'], ['Verify', 'Process', 'View'], ['Review', 'View'], ['Process', 'View'], ['Approve', 'View'])
   m.Forecasting = row(['View Own'], ['View'], ['View', 'Analyze'], ['View'], ['Control'])
@@ -246,11 +248,37 @@ export function logPerm(text: string) {
 // ── AI output log (§15.3: model/version, rules, output logs) ─────────────
 export const AI_MODEL = 'Dexter AI rules v1'
 export type AiLog = { id: string; at: string; by: string; model: string; capability: string; period: string; inputs: number; outputs: number }
-export const aiLogStore = createStore<AiLog[]>('dexter.ops.aiLog.v1', () => [])
-export const useAiLog = () => aiLogStore.use()
-export function logAiRun(rows: Omit<AiLog, 'id' | 'at' | 'by' | 'model'>[]) {
+export const aiLogStore = createStore<AiLog[]>('dexter.ops.aiLog.v1', () => []) // demo mode only (no backend)
+// API mode: the audit trail lives on the server (§15.3 — GET / POST /ops-intel/ai-runs); this browser keeps no copy.
+type ServerAiRun = { runId: string; at: string; byName: string; model: string; ruleVersion?: string; capability: string; period?: string; inputCount: number; outputCount: number; source: 'Server' | 'Browser' }
+let serverRuns: AiLog[] = []
+const runListeners = new Set<() => void>()
+const subscribeRuns = (l: () => void) => (runListeners.add(l), () => void runListeners.delete(l))
+export const aiRunsLoader = createLoader('AI run log', async () => {
+  const r = await get<{ items: ServerAiRun[] }>('/ops-intel/ai-runs', { limit: 100 })
+  serverRuns = r.items.map((x) => ({ id: x.runId, at: x.at, by: x.byName, model: x.ruleVersion ? `${x.model} · ${x.ruleVersion}` : x.model, capability: x.source === 'Server' ? `${x.capability} (server)` : x.capability, period: x.period ?? '', inputs: x.inputCount, outputs: x.outputCount }))
+  runListeners.forEach((l) => l())
+})
+export function useAiLog(): AiLog[] {
+  const local = aiLogStore.use()
+  const remote = useSyncExternalStore(subscribeRuns, () => serverRuns)
+  useEffect(() => {
+    if (apiEnabled) void aiRunsLoader.load()
+  }, [])
+  return apiEnabled ? remote : local
+}
+export type AiRunRow = Omit<AiLog, 'id' | 'at' | 'by' | 'model'> & { findings?: { severity?: string; text: string }[] }
+export function logAiRun(rows: AiRunRow[]) {
+  if (apiEnabled) {
+    const runs = rows.slice(0, 20).map((r) => ({
+      module: 'AI Overview', capability: r.capability, period: r.period.slice(0, 60), model: AI_MODEL, ruleVersion: AI_MODEL, inputsSummary: `${r.inputs} record(s) read in this browser`, inputCount: r.inputs, outputCount: r.outputs,
+      outputs: (r.findings ?? []).slice(0, 200).map((f) => ({ severity: f.severity, text: f.text.slice(0, 1000) })),
+    }))
+    void post('/ops-intel/ai-runs', { runs }).then(() => aiRunsLoader.reload(), (e) => toastError(e, 'AI run not logged'))
+    return
+  }
   const at = nowIso()
-  aiLogStore.set((xs) => [...rows.map((r) => ({ ...r, id: wid('AIL'), at, by: actorName(), model: AI_MODEL })), ...xs].slice(0, 400))
+  aiLogStore.set((xs) => [...rows.map((r) => ({ capability: r.capability, period: r.period, inputs: r.inputs, outputs: r.outputs, id: wid('AIL'), at, by: actorName(), model: AI_MODEL })), ...xs].slice(0, 400))
 }
 
 export { PRIORITIES }

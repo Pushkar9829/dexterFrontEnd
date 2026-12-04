@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { WF_MODULES, useWorkflow, useWorkflowLoad, type EmailLog as Mail } from '@/data/workflow'
-import { DataTable, ErrorState, PageHeader, StatCard } from '~/ds/ui'
+import { DataTable, ErrorState, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { Empty, FilterBar, FilterSelect, ListCard, MailModal, StatusBadge, crumbs, fmtDT, usePaged } from './shared'
 
@@ -54,15 +54,9 @@ export default function EmailLog() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader title="Email log" breadcrumbs={crumbs({ label: 'Email templates', to: '/setup/email-templates' })} />
-      <p className="-mt-2 text-xs text-muted">Every delivery attempt by the workflow engine: recipient, template code and version, record and status (mock delivery, no real email is sent).</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total" value={emails.length} icon="mail" />
-        <StatCard label="Sent" value={count('Sent')} tone="success" />
-        <StatCard label="Failed" value={count('Failed')} tone="warning" hint="No recipient could be resolved" />
-        <StatCard label="Pending" value={count('Pending')} tone="info" />
-      </div>
+      <p className="-mt-2 shrink-0 text-xs text-muted">Every delivery attempt by the workflow engine: recipient, template code and version, record and status (mock delivery, no real email is sent).</p>
       <FilterBar
         search={q}
         onSearch={setQ}

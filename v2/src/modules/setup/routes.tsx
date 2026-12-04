@@ -3,10 +3,9 @@
 // checklists, workflow audit). Same paths as the current app, so links, bookmarks and lib/rbac routeBlock still apply.
 // Not here: /work-management/workflow-tasks (Work management area).
 import { lazy } from 'react'
-import { Route } from 'react-router-dom'
+import { Navigate, Route } from 'react-router-dom'
 
 const SetupHome = lazy(() => import('./config/SetupHome'))
-const EscalationMatrixHub = lazy(() => import('./config/SetupHome').then((m) => ({ default: m.EscalationMatrixHub })))
 const BusinessSettingsHub = lazy(() => import('./config/SetupHome').then((m) => ({ default: m.BusinessSettingsHub })))
 const SlaRules = lazy(() => import('./config/SlaRules'))
 const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
@@ -25,7 +24,7 @@ export const routes = (
   <>
     <Route path="/setup" element={<SetupHome />} />
     <Route path="/setup/sla-rules" element={<SlaRules />} />
-    <Route path="/setup/escalation-matrix" element={<EscalationMatrixHub />} />
+    <Route path="/setup/escalation-matrix" element={<Navigate to="/setup/escalation-matrix/hierarchy" replace />} />
     <Route path="/setup/escalation-matrix/hierarchy" element={<EscalationHierarchy />} />
     <Route path="/setup/business-settings" element={<BusinessSettingsHub />} />
     <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />

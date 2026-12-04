@@ -22,7 +22,7 @@ const TABS = [
   { value: 'actions', label: 'Action rights' },
   { value: 'modules', label: 'Module rights' },
   { value: 'scope', label: 'Data scope' },
-  { value: 'master', label: 'Master Data' },
+  { value: 'master', label: 'Master data' },
   { value: 'operations', label: 'Operations' },
 ]
 

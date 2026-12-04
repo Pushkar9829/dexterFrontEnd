@@ -30,7 +30,7 @@ import { GrievanceForm } from './GrievanceForm'
 const BASE = '/governance/privacy/grievances'
 const statusTone = (s: GrievanceStatus): Tone => (s === 'Closed' ? 'gray' : s === 'Resolved' ? 'green' : s === 'Open' ? 'blue' : 'amber')
 const prioTone = (p: Priority): Tone => (p === 'High' ? 'red' : p === 'Medium' ? 'amber' : 'blue')
-const shell = { back: '/governance/privacy', backLabel: 'Back to DPDP Compliance', Icon: MessageSquareWarning, color: 'text-amber-600 bg-amber-50 border-amber-200' }
+const shell = { back: '/governance/privacy', backLabel: 'Back to DPDP compliance', Icon: MessageSquareWarning, color: 'text-amber-600 bg-amber-50 border-amber-200' }
 
 function dueText(g: Grievance, now: number) {
   if (g.draft) return 'Draft'
@@ -76,7 +76,7 @@ export function GrievanceList() {
         <Stat label="Escalated" value={real.filter((g) => g.escalated).length} tone="amber" />
       </div>
       <Note>
-        Resolution timeline: High {p.settings.grievanceSlaDays.High}d · Medium {p.settings.grievanceSlaDays.Medium}d · Low {p.settings.grievanceSlaDays.Low}d. Overdue complaints are escalated automatically to <strong>{p.settings.escalationAuthority}</strong> (configure in DPDP Compliance).
+        Resolution timeline: High {p.settings.grievanceSlaDays.High}d · Medium {p.settings.grievanceSlaDays.Medium}d · Low {p.settings.grievanceSlaDays.Low}d. Overdue complaints are escalated automatically to <strong>{p.settings.escalationAuthority}</strong> (configure in DPDP compliance).
       </Note>
       <DataGrid
         rows={p.grievances}
@@ -101,7 +101,7 @@ export function GrievanceList() {
 export function GrievanceNew() {
   const nav = useNavigate()
   return (
-    <PageShell {...shell} back={BASE} backLabel="Back to Grievances" title="Register Data Privacy Complaint" sub="A unique complaint number is generated and an acknowledgement is sent to the complainant on submit.">
+    <PageShell {...shell} back={BASE} backLabel="Back to Grievances" title="Register privacy complaint" sub="A unique complaint number is generated and an acknowledgement is sent to the complainant on submit.">
       <GrievanceForm mode="admin" onBack={() => nav(BASE)} onDone={(g) => nav(g.draft ? BASE : `${BASE}/${g.id}`)} />
     </PageShell>
   )

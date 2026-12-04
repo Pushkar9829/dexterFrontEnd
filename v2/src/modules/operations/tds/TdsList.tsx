@@ -1,6 +1,7 @@
 // TDS letters (`/operations/tds`): TDS Document Master, access audit log and visibility check, with the same data,
 // rights (§17 matrix + backend overrides), review / withdraw / replace actions and CSV export as the current page.
 import { useEffect, useMemo, useState } from 'react'
+import { PageSwitch, TDS_PAGES } from '~/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
@@ -61,9 +62,8 @@ export default function TdsList() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="TDS letters"
+        title="TDS"
         singleLine
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS letters' }]}
         meta={<Badge>{docs.length} documents</Badge>}
         actions={
           <>
@@ -83,6 +83,7 @@ export default function TdsList() {
           </>
         }
       />
+      <PageSwitch items={TDS_PAGES} active="/operations/tds" />
       <p className="-mt-2 mb-3 text-[13px] text-muted">
         CRM / Finance upload TDS PDFs mapped to a franchise and financial year. Each document is visible only to its mapped franchise in the mobile app; every view and download is logged.
       </p>

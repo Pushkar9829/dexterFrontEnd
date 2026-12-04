@@ -79,7 +79,7 @@ export default function Rights() {
   ]
 
   return (
-    <PageShell back="/governance/privacy" backLabel="Back to DPDP Compliance" Icon={UserCheck} color="text-indigo-600 bg-indigo-50 border-indigo-200" title="User Rights Requests" sub="Track every data-principal request to completion within the configured timeline." actions={<Button icon={<Plus size={15} />} onClick={() => setCreating(true)}>New request</Button>}>
+    <PageShell back="/governance/privacy" backLabel="Back to DPDP compliance" Icon={UserCheck} color="text-indigo-600 bg-indigo-50 border-indigo-200" title="Rights requests" sub="Track every data-principal request to completion within the configured timeline." actions={<Button icon={<Plus size={15} />} onClick={() => setCreating(true)}>New request</Button>}>
       <StatRow>
         <Stat label="Open requests" value={open.length} tone="blue" />
         <Stat label="Overdue" value={p.rights.filter((r) => rightsOverdue(r, now)).length} tone="red" />

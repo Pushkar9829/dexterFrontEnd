@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { PageSwitch, REGISTRATION_PAGES } from '~/shell/PageSwitch'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { maskMobile } from '@/lib/mask'
@@ -95,8 +96,7 @@ function NetworkOnboarding() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Network registrations"
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
+        title="Franchise registrations"
         meta={counts ? <Badge>{counts.all}</Badge> : null}
         actions={
           <>
@@ -122,6 +122,7 @@ function NetworkOnboarding() {
           </>
         }
       />
+      <PageSwitch items={REGISTRATION_PAGES} active="/franchise/onboarding" />
       <p className="-mt-2 mb-3 text-xs text-muted">Manual registration form → CRM verification → Method A (mobile app link + self KYC) or Method B (CRM completes the form) → mandatory Admin approval. PAN, bank account and Aadhaar are masked in this list.</p>
       {net.error ? <Alert tone="warning" className="mb-3" title="Network not loaded">{net.error} Parent choices may be incomplete.</Alert> : null}
       {list.error ? (

@@ -26,7 +26,7 @@ import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad } 
 import { FIn, FSel, FileField } from './table'
 
 const BASE = '/finance/payouts/accounts'
-const CRUMBS = [{ label: 'Beneficiary accounts', to: `${BASE}/beneficiaries` }]
+const CRUMBS = [{ label: 'Payout bank accounts', to: `${BASE}/beneficiaries` }]
 
 type Form = {
   beneficiaryType: BeneficiaryType | ''

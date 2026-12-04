@@ -5,6 +5,7 @@
 // Workflow: franchise updates checklist + photos → CRM verifies / requests correction → CRM submits the
 // verified record → Admin approves / rejects → approved data is locked, versioned and synced to the
 // Site Master (siteStore) → task / email / notification via the central workflow engine.
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { currentRole, type Role } from '@/lib/rbac'
@@ -38,7 +39,10 @@ export type ChecklistEntry = {
   crmRemark?: string
   updatedBy?: string
   updatedAt?: string
+  /** API mode: status read live from its source module (Legal / Finance / TIS register). */
+  linked?: string
 }
+export type PhotoCheck = { code: string; level: 'error' | 'warning'; message: string }
 export type InstallPhoto = {
   id: string
   siteId: string
@@ -58,6 +62,9 @@ export type InstallPhoto = {
   deleted?: { by: string; at: string; reason: string }
   replacedById?: string
   replacesId?: string
+  /** Server-side rule-based checks (type / size / count / angles / duplicate). */
+  checks?: PhotoCheck[]
+  angle?: string
 }
 export type Activation = {
   techLive: 'Pending' | 'Live'
@@ -88,8 +95,17 @@ export type InstallRecord = {
   id: string
   siteId: string
   frId: string
-  executive: string // Project Executive who started the workflow
-  crmExecutive: string // CRM Executive (first-level verification)
+  executive: string // Project Executive who started the workflow (name snapshot)
+  crmExecutive: string // CRM Executive (first-level verification) (name snapshot)
+  /** Employee ids behind the names (API mode) — tasks, e-mails and record scope follow these. */
+  executiveId?: string
+  crmExecutiveId?: string
+  /** API mode: contacts from the employee / franchise master records. */
+  crmContact?: StaffContact | null
+  executiveContact?: StaffContact | null
+  franchiseContact?: FranchiseContact | null
+  /** API mode: mandatory stages for this site's model (settings). */
+  mandatoryStages?: string[]
   startedAt: string
   startedBy: string
   targetDate: string
@@ -213,9 +229,15 @@ export function validateForSubmission(r: InstallRecord): string[] {
 
 // ── Roles (§11) ──────────────────────────────────────────────────────────
 export const isAdminRole = (r: Role = currentRole()) => r === 'Super Admin' || r === 'Admin'
-/** Project Executive / CRM Executive rights (start, review, reject, submit verified stage). */
-export const isCrmRole = (r: Role = currentRole()) => isAdminRole(r) || r === 'Project Head' || r === 'Project Team' || r === 'Operations Team'
-export const canReopen = (r: Role = currentRole()) => r === 'Super Admin' || r === 'Admin'
+/**
+ * Project Executive / CRM Executive rights. API mode: the server's answer for the signed-in user (functional roles
+ * Project / CRM Executive + rights, GET /installations/access) once loaded; before that, and offline, by login role.
+ */
+export const isCrmRole = (r: Role = currentRole()) => {
+  const a = accessFor(r)
+  return a ? a.actions.Edit || a.actions.Verify || a.actions.Start : isAdminRole(r) || r === 'Project Head' || r === 'Project Team' || r === 'Operations Team'
+}
+export const canReopen = (r: Role = currentRole()) => accessFor(r)?.actions.Reopen ?? (r === 'Super Admin' || r === 'Admin')
 /** Data is editable when not locked and not waiting for Admin. */
 export const isEditable = (r: InstallRecord) => !r.locked && r.status !== 'Pending Admin Approval'
 /** Running list (§5.1): approved records leave the running list (Site Master + history keep them). */
@@ -271,8 +293,12 @@ export function readImage(file: File, max = 360): Promise<string> {
 const DAY = 86400_000
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString()
 const ymd = (daysFromNow: number) => new Date(Date.now() + daysFromNow * DAY).toISOString().slice(0, 10)
-export const PROJECT_EXECUTIVES = ['Arjun Sethi', 'Rohit Verma', 'Sneha Patil', 'Imran Khan']
-export const CRM_EXECUTIVES = ['Kiran Rao', 'Deepak Joshi', 'Sunil Yadav']
+/**
+ * Offline demo (no backend) only: seed names for the mock records. Screens pick executives from the employee master
+ * through useExecutives() (API: GET /installations/executives?role=…), never from these lists.
+ */
+export const PROJECT_EXECUTIVES = ['Arjun Sethi', 'Rohit Verma']
+export const CRM_EXECUTIVES = ['Kiran Rao', 'Sunil Yadav']
 const TONES = ['#1e3f95', '#0f766e', '#7c3aed', '#b45309']
 
 type Plan = { status: InstallStatus; level: number; pendingReview?: boolean; rejectPhoto?: boolean; approved?: boolean; reopened?: boolean }
@@ -807,6 +833,12 @@ function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
     frId: x.frId,
     executive: x.executive,
     crmExecutive: x.crmExecutive,
+    executiveId: x.executiveId,
+    crmExecutiveId: x.crmExecutiveId,
+    crmContact: x.crmContact ?? prev?.crmContact,
+    executiveContact: x.executiveContact ?? prev?.executiveContact,
+    franchiseContact: x.franchiseContact ?? prev?.franchiseContact,
+    mandatoryStages: x.mandatoryStages ?? prev?.mandatoryStages,
     startedAt: String(x.startedAt),
     startedBy: x.startedBy,
     targetDate: String(x.targetDate ?? '').slice(0, 10),
@@ -878,4 +910,162 @@ export async function startInstallationAsync(siteId: string, input: { executive:
   } catch (e) {
     return { error: `Could not start the installation: ${errMsg(e)}` }
   }
+}
+
+
+// ══════════════════════════════ Executives, access, contacts, AI (backend) ══════════════════════════════
+export type FunctionalRole = 'Project Executive' | 'CRM Executive' | 'Onboarding Executive'
+export const FUNCTIONAL_ROLES: FunctionalRole[] = ['Project Executive', 'CRM Executive', 'Onboarding Executive']
+export type StaffContact = { employeeId: string; name: string; email: string; mobile: string; designation?: string }
+export type FranchiseContact = { frId: string; name: string; contactMobile: string; contactEmail: string; mf: { frId: string; name: string } | null; smf: { frId: string; name: string } | null }
+export type Executive = { employeeId: string; name: string; designation?: string; department?: string; email?: string; mobile?: string; roles: FunctionalRole[] }
+export type InstallAction = 'View' | 'Start' | 'Edit' | 'Upload' | 'Verify' | 'Submit' | 'Assign' | 'Approve' | 'Reopen' | 'CreateSite'
+export type InstallAccess = { full: boolean; functionalRoles: FunctionalRole[]; actions: Record<InstallAction, boolean>; scope: 'All' | 'Assigned' }
+
+/** Offline demo mapping (mirrors the backend default DEFAULT_PROJECT_USER_ROLES). */
+const DEMO_ROLES: Record<string, FunctionalRole[]> = { 'EMP-009': ['Project Executive', 'CRM Executive', 'Onboarding Executive'], 'EMP-010': ['Project Executive', 'Onboarding Executive'], 'EMP-005': ['CRM Executive'], 'EMP-006': ['CRM Executive'] }
+
+const execCache = new Map<string, Promise<Executive[]>>()
+/** Employees holding a functional role — the Project / CRM Executive dropdowns. */
+export function loadExecutives(role?: FunctionalRole): Promise<Executive[]> {
+  if (!apiEnabled) {
+    return import('@/data/workflow').then(({ hierarchyStore }) =>
+      hierarchyStore.get().employees
+        .filter((e) => e.status === 'Active' && DEMO_ROLES[e.id] && (!role || DEMO_ROLES[e.id]!.includes(role)))
+        .map((e) => ({ employeeId: e.id, name: e.name, designation: e.designation, department: e.department, email: e.email, roles: DEMO_ROLES[e.id]! })),
+    )
+  }
+  const key = role ?? '*'
+  if (!execCache.has(key)) execCache.set(key, get<{ items: Executive[] }>('/installations/executives', role ? { role } : undefined).then((r) => r.items).catch((e) => (execCache.delete(key), Promise.reject(e))))
+  return execCache.get(key)!
+}
+export function useExecutives(role?: FunctionalRole) {
+  const [items, setItems] = useState<Executive[] | null>(null)
+  useEffect(() => {
+    let live = true
+    loadExecutives(role).then((x) => live && setItems(x)).catch(() => live && setItems([]))
+    return () => {
+      live = false
+    }
+  }, [role])
+  return { items: items ?? [], loading: items === null }
+}
+
+// access of the signed-in user (server-side functional roles + rights)
+let access: { role: Role; value: InstallAccess } | null = null
+let accessInflight: Promise<void> | null = null
+const accessListeners = new Set<() => void>()
+function accessFor(r: Role): InstallAccess | null {
+  return apiEnabled && access && access.role === r ? access.value : null
+}
+export function loadInstallAccess(force = false): Promise<void> {
+  if (!apiEnabled || currentRole() === 'Franchisee') return Promise.resolve()
+  const role = currentRole()
+  if (!force && access?.role === role) return Promise.resolve()
+  if (accessInflight) return accessInflight
+  accessInflight = get<InstallAccess>('/installations/access')
+    .then((value) => {
+      access = { role, value }
+      accessListeners.forEach((l) => l())
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      accessInflight = null
+    })
+  return accessInflight
+}
+/** Can the signed-in user do this installation step? (API: server answer; offline: by login role) */
+export function canInstall(action: InstallAction, r: Role = currentRole()): boolean {
+  const a = accessFor(r)
+  if (a) return a.actions[action]
+  if (action === 'Approve') return isAdminRole(r)
+  if (action === 'Reopen') return canReopen(r)
+  if (action === 'View') return r !== 'Franchisee'
+  if (action === 'CreateSite') return isAdminRole(r) || r === 'Project Head' || r === 'Project Team'
+  return isAdminRole(r) || r === 'Project Head' || r === 'Project Team' || r === 'Operations Team'
+}
+/** Re-render on access load; returns the access summary (null until loaded / offline). */
+export function useInstallAccess() {
+  useEffect(() => {
+    void loadInstallAccess()
+  }, [])
+  useSyncExternalStore(
+    (l) => (accessListeners.add(l), () => accessListeners.delete(l)),
+    () => access,
+  )
+  return accessFor(currentRole())
+}
+
+/** New Site Installation auto-fetch (§5.2) from the backend: Site Master basics, LOI, franchise contact (master record). */
+export type SiteInfo = { siteId: string; atmId: string; frId: string; model: string; location: string; city: string; district: string; state: string; pin: string; address: string; loiNumber: string; siteName: string; executive: string; executiveId: string; franchise: FranchiseContact | null; running: { installId: string; status: string } | null }
+export function useSiteInfo(ref?: string) {
+  const [info, setInfo] = useState<SiteInfo | null | undefined>(undefined)
+  useEffect(() => {
+    if (!ref || !apiEnabled) return setInfo(undefined)
+    let live = true
+    get<SiteInfo>('/installations/site-info', { ref })
+      .then((x) => live && setInfo(x))
+      .catch(() => live && setInfo(null))
+    return () => {
+      live = false
+    }
+  }, [ref])
+  return info
+}
+/** FR contact for a franchise: API → backend franchise record (contactMobile / contactEmail); offline demo → seeded dossier. */
+export function franchiseContactOf(fr: Parameters<typeof dossierFor>[0] | undefined, apiContact?: FranchiseContact | null): { mobile?: string; email?: string } {
+  if (apiEnabled) return { mobile: apiContact?.contactMobile || undefined, email: apiContact?.contactEmail || undefined }
+  const d = fr ? dossierFor(fr) : undefined
+  return { mobile: d?.contactNumber, email: d?.email }
+}
+
+// ── AI log (server) ──
+export type AiSummary = {
+  period: { from: string; to: string; days: number }
+  refreshedAt: string
+  source: string
+  scope: string
+  ruleVersion: string
+  total: number
+  lifecycle: Record<string, number>
+  overdue: number
+  blocked: number
+  pending: Record<string, number>
+  recommendations: { siteId: string; loiNumber: string; franchise: string; pending: string[]; module: string; nextAction: string; responsible: string; priority: 'High' | 'Medium' | 'Low'; daysLate: number }[]
+  trend: { monthly: { period: string; completed: number }[]; quarterly: { period: string; completed: number }[] }
+  kpis: { siteCompletionPct: number; installationCompletionPct: number | null; approvalTatDays: number | null; installTatDays: number | null; overdue: number; rejectionRatePct: number | null; completedInPeriod: number; startedInPeriod: number }
+  employees: { name: string; sites: number; completed: number; incomplete: number }[]
+  summary: string
+  runId?: string
+}
+/** Server-side AI overview for a reporting period (each call is logged in the AI log). Offline demo: null. */
+export function useAiSummary(days: number, opts: { log?: boolean } = {}) {
+  const log = opts.log !== false
+  const [state, setState] = useState<{ data: AiSummary | null; loading: boolean; error?: string }>({ data: null, loading: apiEnabled })
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!apiEnabled) return
+    let live = true
+    setState((s) => ({ ...s, loading: true }))
+    get<AiSummary>('/projects/ai-summary', log ? { days } : { days, log: 'false' })
+      .then((data) => live && setState({ data, loading: false }))
+      .catch((e) => live && setState({ data: null, loading: false, error: errMsg(e) }))
+    return () => {
+      live = false
+    }
+  }, [days, tick, log])
+  return { ...state, refresh: () => setTick((t) => t + 1) }
+}
+/** Persist a browser-side AI run in the server AI log (API mode); returns the run id. */
+export async function logAiRun(kind: string, inputs: Record<string, unknown>, outputs: Record<string, unknown>, version?: string): Promise<string | undefined> {
+  if (!apiEnabled) return undefined
+  try {
+    return (await post<{ runId: string }>('/projects/ai-log', { kind, inputs, outputs, version })).runId
+  } catch {
+    return undefined
+  }
+}
+export async function sendAiFeedback(runId: string, rating: 'Helpful' | 'Not helpful', comment?: string) {
+  if (!apiEnabled) return
+  await post(`/projects/ai-log/${encodeURIComponent(runId)}/feedback`, { rating, comment })
 }

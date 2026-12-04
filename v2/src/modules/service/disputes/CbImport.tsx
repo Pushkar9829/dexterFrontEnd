@@ -2,7 +2,7 @@
 // Current app: pages/operations/ChargeBackDisputeForm.tsx (ImportChargeback). Same extraction helpers and import call.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { apiEnabled } from '@/lib/api'
+import { api, apiEnabled } from '@/lib/api'
 import { resolveSite, siteAt } from '~/lib/siteRef'
 import { legacyCbrSite } from '@/data/cbrSites'
 import { EXTRACT_FIELDS, detectSource, extractFromCsv, extractFromText, importChargebacksAsync, type CbSource, type Extracted } from '@/data/chargeBackDisputes'
@@ -57,7 +57,8 @@ export default function CbImport() {
   const toast = useToast()
   const u = useOpsUser()
   const allowed = canCrmAct(u)
-  const [mode, setMode] = useState<'Email' | 'File'>('Email')
+  const [mode, setMode] = useState<'Email' | 'File' | 'Mailbox'>('Email')
+  const [eml, setEml] = useState<File | null>(null)
   const [text, setText] = useState('')
   const [fileName, setFileName] = useState('')
   const [source, setSource] = useState<CbSource>('NPCI')
@@ -92,7 +93,7 @@ export default function CbImport() {
     try {
       const { ids, errors } = await importChargebacksAsync(
         items.map((x) => x.e),
-        { kind: mode, fileName: fileName || undefined, raw: text },
+        { kind: mode === 'Mailbox' ? 'Email' : mode, fileName: fileName || undefined, raw: text },
         source,
         receivedAt,
       )
@@ -102,6 +103,31 @@ export default function CbImport() {
       navigate(rep(ids.length === 1 ? `${CB_BASE}/${encodeURIComponent(ids[0])}` : CB_BASE))
     } catch (e) {
       toast.error('Import failed', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  // Server mailbox ingest (API mode): the raw .eml goes to the server, which parses the MIME message, runs the
+  // configured extractor and creates the drafts (idempotent per Message-ID).
+  const ingestEml = async (dryRun: boolean) => {
+    if (!eml || busy) return
+    setBusy(true)
+    try {
+      const form = new FormData()
+      form.append('file', eml)
+      const r = await api<{ created: string[]; drafts: { errors: string[]; extracted: Extracted }[]; subject: string }>('/disputes/chargebacks/mailbox/ingest', { method: 'POST', form, query: { dryRun: dryRun ? 'true' : undefined, source } })
+      if (dryRun) {
+        const stamp = Date.now().toString(36)
+        setItems(null)
+        const errs = r.drafts.flatMap((d) => d.errors)
+        if (errs.length) toast.error('The email is missing data', errs[0])
+        else toast.info(`Server extraction: ATM ${r.drafts[0]?.extracted.atmId ?? '—'}, RRN ${r.drafts[0]?.extracted.rrn ?? '—'}`, `${stamp} · ${r.subject}`)
+        return
+      }
+      toast.success(`${r.created.length} draft dispute(s) created from the email`, 'Franchise notified; CRM verification task created.')
+      navigate(rep(r.created.length === 1 ? `${CB_BASE}/${encodeURIComponent(r.created[0]!)}` : CB_BASE))
+    } catch (e) {
+      toast.error('Email not ingested', errText(e))
     } finally {
       setBusy(false)
     }
@@ -126,10 +152,11 @@ export default function CbImport() {
           <Tabs
             inline
             value={mode}
-            onChange={(v: 'Email' | 'File') => setMode(v)}
+            onChange={(v: 'Email' | 'File' | 'Mailbox') => setMode(v)}
             tabs={[
               { value: 'Email', label: 'Paste email text', icon: 'mail' },
               { value: 'File', label: 'Upload file (CSV / TXT / EML)', icon: 'file' },
+              ...(apiEnabled ? [{ value: 'Mailbox' as const, label: 'Email file to server (.EML)', icon: 'inbox' as const }] : []),
             ]}
           />
           <Button
@@ -145,6 +172,25 @@ export default function CbImport() {
             Load sample {mode === 'Email' ? 'email' : 'CSV'}
           </Button>
         </div>
+        {mode === 'Mailbox' ? (
+          <div className="space-y-3 p-4">
+            <p className="text-[13px] text-muted">Upload the NPCI / bank email as saved from the mailbox (.EML). The server reads the message, extracts the dispute and creates the draft; the same email cannot be imported twice. Automatic mailbox polling is configured by Admin and is off by default.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="file" accept=".eml,.txt" aria-label="Email file" className="text-xs" onChange={(e) => (setEml(e.target.files?.[0] ?? null), (e.target.value = ''))} />
+              {eml ? <Badge tone="info">{eml.name}</Badge> : null}
+              <Select aria-label="Source" className="w-32!" value={source} onChange={(e: SelectEv) => setSource(e.target.value as CbSource)}>
+                <option>NPCI</option>
+                <option>Bank</option>
+              </Select>
+              <Button variant="secondary" icon="sparkles" disabled={!allowed || !eml || busy} onClick={() => void ingestEml(true)}>
+                Check extraction
+              </Button>
+              <Button disabled={!allowed || !eml} loading={busy} onClick={() => void ingestEml(false)}>
+                Create draft from email
+              </Button>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-3 p-4">
           {mode === 'File' ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -188,6 +234,7 @@ export default function CbImport() {
             </Button>
           </div>
         </div>
+        )}
       </Card>
 
       {items ? (

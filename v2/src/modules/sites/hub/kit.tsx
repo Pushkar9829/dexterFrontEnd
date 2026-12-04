@@ -16,7 +16,7 @@ export function PageShell({ title, sub, actions, children, back = true }: { titl
   return (
     <div className="space-y-4 pb-8">
       <div>
-        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master Data', to: '/master-data' }, { label: title }] : undefined} actions={actions} />
+        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={actions} />
         {sub ? <p className="-mt-2 max-w-4xl text-[13px] text-muted">{sub}</p> : null}
       </div>
       {children}

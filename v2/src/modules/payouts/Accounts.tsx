@@ -177,7 +177,7 @@ export default function Accounts() {
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
       <PageHeader
-        title="Beneficiary accounts"
+        title="Payout bank accounts"
         meta={
           <>
             <Badge>{accounts.length}</Badge>

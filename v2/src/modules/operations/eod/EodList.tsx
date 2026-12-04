@@ -1,6 +1,7 @@
 // EOD (Routine and Cash Audit, CRM machines): one list with the daily queues as tabs. Replaces the EOD hub,
 // the EOD master (/operations/eod/crm) and the exception review queue (/operations/eod/exceptions).
 import { useMemo, useState } from 'react'
+import { EOD_PAGES, PageSwitch } from '~/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
 import { actorName } from '@/data/workflow'
 import { COUNTER_SLIP_RULE, EOD_CATEGORIES, EOD_STAGES, eodLoader, exportEodCsv, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
@@ -96,9 +97,6 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
             <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
               Who can do what
             </Button>
-            <LinkButton to="/operations/eod/overview" variant="ghost" size="sm" icon="history">
-              EOD history
-            </LinkButton>
             <LinkButton to="/operations/eod/monthly" variant="ghost" size="sm" icon="calendar">
               Monthly EOD
             </LinkButton>
@@ -120,6 +118,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           </>
         }
       />
+      <PageSwitch items={EOD_PAGES} active="/operations/eod" />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-b border-line px-3 pt-2">

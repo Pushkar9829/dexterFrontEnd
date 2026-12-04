@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { PageSwitch, REGISTRATION_PAGES } from '~/shell/PageSwitch'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applicationLoader, getApplication, setStatus, useApplications } from '@/data/applicationStore'
 import type { Application } from '@/data/applications'
@@ -113,7 +114,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Applications"
+        title="Franchise registrations"
         meta={<Badge>{apps.length.toLocaleString('en-IN')}</Badge>}
         singleLine
         actions={
@@ -132,6 +133,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
           </>
         }
       />
+      <PageSwitch items={REGISTRATION_PAGES} active="/onboarding/applications" />
       <QuickLinks links={ONBOARDING_LINKS.filter((l) => !l.to.startsWith('/onboarding/applications'))} />
       <ViewOnlyNote module="Onboarding" />
       <div className="mb-3 grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">

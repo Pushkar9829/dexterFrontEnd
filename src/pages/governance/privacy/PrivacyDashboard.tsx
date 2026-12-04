@@ -12,7 +12,7 @@ import { boardDeadline, escalateOverdue, isOverdue, logPrivacy, privacyStore, ri
 import { DataGrid, FormActions, Note, PageShell, Section, Stat } from '../security/kit'
 import { actor, fmtDT, isEmail, isMobile, useNow } from '../security/util'
 
-type ModuleRow = { no: string; module: string; functions: string; priority: 'P1' | 'P2' | 'P3'; status: string; alert: boolean; to: string }
+type ModuleRow = { no: string; module: string; functions: string; priority: 'P1' | 'P2' | 'P3'; status: string; alert: boolean; to?: string; elsewhere?: string }
 
 const RESPONSIBILITIES = [
   ['IT Department', 'Database security, encryption, backup and access control'],
@@ -153,26 +153,26 @@ export default function PrivacyDashboard() {
   const notice = p.notices.find((n) => n.status === 'Published')
 
   const modules: ModuleRow[] = [
-    { no: '01', module: 'Consent Management', functions: 'Consent & withdrawal, consent history', priority: 'P1', status: `${p.consents.filter((c) => c.status === 'Active').length} active consents`, alert: false, to: '/governance/privacy/consent' },
-    { no: '02', module: 'Privacy Policy & Notices', functions: 'Versioned privacy notices', priority: 'P1', status: notice ? `Notice ${notice.version} published` : 'No published notice', alert: !notice, to: '/governance/privacy/consent' },
-    { no: '03', module: 'Data Security', functions: 'RBAC, MFA, encryption, masking', priority: 'P1', status: 'Security administration', alert: false, to: '/governance/security-admin' },
-    { no: '04', module: 'Complaint / Grievance', functions: 'Grievance, SLA & escalation', priority: 'P1', status: `${openG.length} pending · ${overdueG.length} overdue`, alert: overdueG.length > 0, to: '/governance/privacy/grievances' },
-    { no: '05', module: 'Data Breach', functions: 'Incident & Board reporting (72 h)', priority: 'P1', status: `${openB.length} open · ${lateB.length} report overdue`, alert: lateB.length > 0, to: '/governance/privacy/breaches' },
-    { no: '06', module: 'User Rights', functions: 'Access, correction, erasure, nominate', priority: 'P2', status: `${openR.length} open · ${p.rights.filter((r) => rightsOverdue(r, now)).length} overdue`, alert: p.rights.some((r) => rightsOverdue(r, now)), to: '/governance/privacy/rights' },
-    { no: '07', module: 'Data Retention', functions: 'Retention policy & secure deletion', priority: 'P2', status: `${dueDel.length} record(s) due for deletion`, alert: dueDel.length > 0, to: '/governance/privacy/retention' },
-    { no: '08', module: 'Audit & Compliance', functions: 'Logs & compliance reports', priority: 'P2', status: 'Append-only audit trail', alert: false, to: '/governance/security-audit' },
-    { no: '09', module: 'Vendor Compliance', functions: 'Third-party DPAs', priority: 'P3', status: `${vendorGap.length} vendor(s) without valid DPA`, alert: vendorGap.length > 0, to: '/governance/privacy/vendors' },
+    { no: '01', module: 'Consent', functions: 'Consent & withdrawal, consent history', priority: 'P1', status: `${p.consents.filter((c) => c.status === 'Active').length} active consents`, alert: false, to: '/governance/privacy/consent' },
+    { no: '02', module: 'Privacy notices', functions: 'Versioned privacy notices', priority: 'P1', status: notice ? `Notice ${notice.version} published` : 'No published notice', alert: !notice, to: '/governance/privacy/consent?tab=notices' },
+    { no: '03', module: 'Data security', functions: 'RBAC, MFA, encryption, masking', priority: 'P1', status: 'Security policy', alert: false, elsewhere: 'System Configuration' },
+    { no: '04', module: 'Privacy grievances', functions: 'Grievance, SLA & escalation', priority: 'P1', status: `${openG.length} pending · ${overdueG.length} overdue`, alert: overdueG.length > 0, to: '/governance/privacy/grievances' },
+    { no: '05', module: 'Data breaches', functions: 'Incident & Board reporting (72 h)', priority: 'P1', status: `${openB.length} open · ${lateB.length} report overdue`, alert: lateB.length > 0, to: '/governance/privacy/breaches' },
+    { no: '06', module: 'Rights requests', functions: 'Access, correction, erasure, nominate', priority: 'P2', status: `${openR.length} open · ${p.rights.filter((r) => rightsOverdue(r, now)).length} overdue`, alert: p.rights.some((r) => rightsOverdue(r, now)), to: '/governance/privacy/rights' },
+    { no: '07', module: 'Data retention & deletion', functions: 'Retention policy & secure deletion', priority: 'P2', status: `${dueDel.length} record(s) due for deletion`, alert: dueDel.length > 0, to: '/governance/privacy/retention' },
+    { no: '08', module: 'Audit & compliance', functions: 'Logs & compliance reports', priority: 'P2', status: 'Audit log', alert: false, elsewhere: 'Identity & Access' },
+    { no: '09', module: 'Vendors & processors', functions: 'Third-party DPAs', priority: 'P3', status: `${vendorGap.length} vendor(s) without valid DPA`, alert: vendorGap.length > 0, to: '/governance/privacy/vendors' },
   ]
 
   return (
     <PageShell
       Icon={Scale}
       color="text-rose-600 bg-rose-50 border-rose-200"
-      title="DPDP Compliance"
+      title="DPDP compliance"
       sub="Digital Personal Data Protection Act 2023 and DPDP Rules 2025 — integrated across admin, sub-admin, field team and the franchise app."
       actions={
         <>
-          <Link to="/governance/privacy/my" className="text-[12.5px] font-medium text-primary hover:underline">Self-service page →</Link>
+          <Link to="/governance/privacy/my" className="text-[12.5px] font-medium text-primary hover:underline">My privacy →</Link>
         </>
       }
     >
@@ -193,7 +193,7 @@ export default function PrivacyDashboard() {
         filters={[{ key: 'pr', label: 'Priorities', get: (m) => m.priority, options: ['P1', 'P2', 'P3'] }]}
         cols={[
           { key: 'no', label: 'No.', value: (m) => m.no, className: 'font-mono text-muted' },
-          { key: 'm', label: 'Module', value: (m) => m.module, render: (m) => <Link to={m.to} className="font-semibold text-[#0066FF] hover:underline">{m.module}</Link> },
+          { key: 'm', label: 'Module', value: (m) => m.module, render: (m) => (m.to ? <Link to={m.to} className="font-semibold text-[#0066FF] hover:underline">{m.module}</Link> : <><span className="font-semibold text-ink">{m.module}</span><span className="block text-[10.5px] text-muted">Managed in {m.elsewhere}</span></>) },
           { key: 'f', label: 'Key functions', value: (m) => m.functions, className: 'text-muted' },
           { key: 'pr', label: 'Priority', value: (m) => m.priority, render: (m) => <Badge tone={m.priority === 'P1' ? 'red' : m.priority === 'P2' ? 'amber' : 'blue'}>{m.priority}{m.priority === 'P1' ? ' — build first' : ' — next phase'}</Badge> },
           { key: 'st', label: 'Current status', value: (m) => m.status, render: (m) => <span className={m.alert ? 'font-semibold text-rose-600' : 'text-ink'}>{m.status}</span> },

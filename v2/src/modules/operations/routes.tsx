@@ -138,8 +138,7 @@ export const routes = (
 )
 
 export const nav = [
-  { path: '/cbr/replenishment', label: 'CBR register', icon: 'banknote', group: 'Cash & ATM operations', keywords: 'cbr cash balance report replenishment replacement full funding' },
+  { path: '/operations/cbr', label: 'CBR register', icon: 'banknote', group: 'Cash & ATM operations', keywords: 'cbr cash balance report replenishment replacement full funding' },
   { path: '/operations/cash-loading', label: 'Cash loading register', icon: 'wallet', group: 'Cash & ATM operations', keywords: 'cash loading self funding sf register' },
-  { path: '/operations/eod', label: 'EOD', icon: 'listChecks', group: 'Cash & ATM operations', keywords: 'eod end of day routine cash audit docket otc vault exception' },
-  { path: '/operations/eod/overview', label: 'EOD history', icon: 'history', group: 'Cash & ATM operations', keywords: 'eod history ledger compliance ncr perto' },
+  { path: '/operations/eod', label: 'EOD', icon: 'listChecks', group: 'Cash & ATM operations', keywords: 'eod end of day routine cash audit docket otc vault exception history ledger compliance ncr perto' },
 ]

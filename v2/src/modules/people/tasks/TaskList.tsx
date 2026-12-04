@@ -183,7 +183,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
   }
   const canAssign = allow('Assign')
   const selectable = rows.filter((t) => t.status !== 'Closed').map((t) => t.taskId)
-  const effTitle = kind === 'Daily Routine' ? 'Daily routine tasks' : kind === 'Monthly' ? 'Monthly tasks' : 'Tasks'
+  const effTitle = kind === 'Daily Routine' ? 'Daily routine tasks' : kind === 'Monthly' ? 'Monthly tasks' : 'Team tasks'
   const loadingTiles = mine.loading && !mine.data
 
   return (

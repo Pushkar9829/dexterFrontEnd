@@ -55,11 +55,11 @@ function ExitRecord() {
   if (rec.error && !e)
     return (
       <div>
-        <PageHeader title={exitId} breadcrumbs={[{ label: 'Exit management', to: '/franchise/exits' }]} />
+        <PageHeader title={exitId} breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]} />
         <ErrorState title="Exit request not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
         <p className="mt-3 text-center text-[13px]">
           <Link to="/franchise/exits" className="text-brand-700 hover:underline">
-            Back to Exit management
+            Back to Franchise exits
           </Link>
         </p>
       </div>
@@ -112,7 +112,7 @@ function ExitRecord() {
     <div>
       <PageHeader
         title={e.exitId}
-        breadcrumbs={[{ label: 'Exit management', to: '/franchise/exits' }]}
+        breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]}
         meta={<ToneBadge map={EXIT_TONE} value={e.status} />}
         actions={
           <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/exits')}>

@@ -147,7 +147,7 @@ export function routeBlock(pathname: string, role: Role = currentRole()): string
     const sub = pathname.split('/')[2] ?? ''
     if (ma === 'finance' && !['', 'sites', 'accounts'].includes(sub) && !pathname.startsWith('/master-data/sites/')) return 'Finance users can only work on Account Mapping.'
     if (ma === 'legal' && !['', 'sites', 'legal-tracking'].includes(sub) && !pathname.startsWith('/master-data/sites/')) return 'Legal users can only work on legal tracking.'
-    if (ma !== 'full' && (sub === '' || sub === 'overview' || sub === 'audit')) return 'The Master Data Overview and AI analysis are limited to Admin and Project Head.'
+    if (ma !== 'full' && (sub === '' || sub === 'overview' || sub === 'audit' || sub === 'setup-tracker')) return 'The Master Data Overview and AI analysis are limited to Admin and Project Head.'
     return null
   }
   if (pathname.startsWith('/governance/security-admin') || pathname.startsWith('/governance/roles') || pathname.startsWith('/governance/backup')) {

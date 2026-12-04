@@ -1,0 +1,566 @@
+// GST engine screens — tabs of the GST page next to Invoices and GST mapping (registers.tsx GROUPS.gst):
+//   Monthly run   fetch the month's approved payout (or upload the payout file + PDF statement) → invoices / exceptions
+//   Exceptions    failed match checks: re-check, override (with corrected amount) or dismiss, always with a reason
+//   Payments      approved invoices: several partial payments (UTR, date, amount, proof), outstanding, reversal
+//   Dispatch log  automatic GST invoice e-mails: recipients, CC, template version, status, failure, re-send
+// Rights mirror the server: Finance View to look, Create to run, Edit to record payments / re-check, Approve to
+// override, dismiss, reverse a payment or re-send an e-mail.
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { api, get, post, uploadFile } from '@/lib/api'
+import { useCanIn } from '@/lib/guard'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Select, StatCard, Textarea } from '~/ds/ui'
+import { MoneyInput } from '~/ds/kit'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { fmtDateTime } from '~/lib/dates'
+import { day, errText, inr, monthLabel, todayIso } from './lib'
+import { GroupTabs } from './RegisterList'
+import { reg } from './registers'
+
+type Issue = { kind: string; detail: string }
+type Run = { runId: string; month: string; fy: string; source: 'payout' | 'upload'; rows: number; generated: number; skipped: number; exceptions: number; invoiceIds: string[]; skippedRows: { atmId: string; reason: string }[]; byName: string; createdAt: string; payoutFileId?: string; statementFileId?: string }
+type Exc = { excId: string; runId: string; month: string; atmId: string; siteId?: string; frId?: string; frName?: string; issues: Issue[]; row: { amount?: number; pan?: string; gstin?: string }; status: 'Open' | 'Resolved' | 'Overridden' | 'Dismissed'; resolution?: { action: string; reason: string; byName: string; at: string; invoiceId?: string }; createdAt: string }
+type Pay = { paymentId: string; amount: number; date: string; utr: string; proofFileId?: string; note?: string; byName?: string; legacy?: boolean; voided?: { reason: string; byName: string; at: string } }
+type PayRow = { recordId: string; atmId?: string; frId?: string; data: Record<string, any>; ext?: Record<string, any>; payments: Pay[]; pay: { net: number; paid: number; outstanding: number; status: 'Unpaid' | 'Partially paid' | 'Paid'; reconciled: boolean; reconciledAt?: string; reconciledBy?: string } }
+type Dispatch = { dispatchId: string; recordId: string; version: number; trigger: 'Auto' | 'Resend'; reason?: string; atmId?: string; month?: string; to: string[]; cc: string[]; subject: string; templateCode: string; templateVersion: number; attachment?: { name: string; kind: string }; status: 'Queued' | 'Sent' | 'Failed'; error?: string; retryCount: number; sentAt?: string; byName: string; createdAt: string }
+type Summary = Record<string, number>
+
+const tone = (s: string) => (/^(Sent|Paid|Resolved|Reconciled)$/.test(s) ? 'success' : /^(Failed|Open|Unpaid)$/.test(s) ? 'danger' : /^(Queued|Partially paid|Overridden)$/.test(s) ? 'warning' : 'neutral')
+const prevMonth = () => {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+const invLink = (id: string) => (
+  <Link to={`/finance/gst/${encodeURIComponent(id)}`} className="font-medium tabular-nums text-brand hover:underline" onClick={(e) => e.stopPropagation()}>
+    {id}
+  </Link>
+)
+
+async function exportList(format: 'csv' | 'xlsx', query: Record<string, string>) {
+  const q = new URLSearchParams({ format, ...Object.fromEntries(Object.entries(query).filter(([, v]) => v)) }).toString()
+  const res = await api<Response>(`/finance/gst/export?${q}`, { raw: true })
+  if (!res.ok) throw new Error('Export failed')
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `gst-invoices${query.month ? `-${query.month}` : ''}.${format}`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+async function openFile(fileId: string) {
+  const res = await api<Response>(`/files/${encodeURIComponent(fileId)}/download`, { raw: true })
+  if (!res.ok) throw new Error('The file could not be opened')
+  window.open(URL.createObjectURL(await res.blob()), '_blank', 'noopener')
+}
+
+/** Header + the GST tabs + server CSV / Excel export of the GST list. */
+function Shell({ tabKey, title, meta, actions, exportQuery = {}, children }: { tabKey: string; title: string; meta?: ReactNode; actions?: ReactNode; exportQuery?: Record<string, string>; children: ReactNode }) {
+  const allow = useCanIn('Finance')
+  const toast = useToast()
+  const [busy, setBusy] = useState('')
+  const exp = (f: 'csv' | 'xlsx') => {
+    setBusy(f)
+    exportList(f, exportQuery)
+      .catch((e) => toast.error('Export failed', errText(e)))
+      .finally(() => setBusy(''))
+  }
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title={title}
+        breadcrumbs={[{ label: 'Finance', to: '/finance' }]}
+        meta={meta}
+        singleLine
+        actions={
+          <>
+            {actions}
+            {allow('View') ? (
+              <>
+                <Button variant="ghost" size="sm" icon="download" loading={busy === 'csv'} onClick={() => exp('csv')}>
+                  GST list CSV
+                </Button>
+                <Button variant="ghost" size="sm" icon="download" loading={busy === 'xlsx'} onClick={() => exp('xlsx')}>
+                  GST list Excel
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+      />
+      <GroupTabs cfg={{ ...reg('gst-invoices'), key: tabKey }} />
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3">{children}</div>
+    </div>
+  )
+}
+
+// ── Monthly run ──────────────────────────────────────────────────────────
+export function GstMonthlyRun() {
+  const allow = useCanIn('Finance')
+  const toast = useToast()
+  const [month, setMonth] = useState(prevMonth())
+  const runs = useApi(() => get<{ items: Run[] }>('/finance/gst/runs'))
+  const preview = useApi(() => get<{ rows: number; amount: number; franchises: number }>('/finance/gst/payout-preview', { month }), [month])
+  const sum = useApi(() => get<Summary>('/finance/gst/summary', { month }), [month])
+  const [source, setSource] = useState<'payout' | 'upload'>('payout')
+  const [payoutFile, setPayoutFile] = useState<File | null>(null)
+  const [statement, setStatement] = useState<File | null>(null)
+  const [busy, setBusy] = useState('')
+  const [last, setLast] = useState<Run | null>(null)
+
+  const run = async () => {
+    setBusy('run')
+    try {
+      let body: Record<string, unknown> = { month, source }
+      if (source === 'upload') {
+        if (!payoutFile) throw new Error('Choose the payout file (CSV)')
+        const up = await uploadFile(payoutFile, { purpose: 'payout-file', entity: 'FinanceRecord', ref: `GST ${month}` })
+        body = { ...body, csv: await payoutFile.text(), payoutFileId: up.fileId }
+      }
+      if (statement) body.statementFileId = (await uploadFile(statement, { purpose: 'payout-file', entity: 'FinanceRecord', ref: `GST ${month}` })).fileId
+      const r = await post<Run>('/finance/gst/runs', body)
+      setLast(r)
+      toast.success(`GST run ${r.runId}`, `${r.generated} invoice(s) generated, ${r.exceptions} exception(s), ${r.skipped} skipped`)
+      runs.reload()
+      sum.reload()
+    } catch (e) {
+      toast.error('GST run failed', errText(e))
+    } finally {
+      setBusy('')
+    }
+  }
+  const task = async () => {
+    setBusy('task')
+    try {
+      const r = await post<{ created: boolean; taskId?: string }>('/finance/gst/tasks', { month })
+      toast.success(r.created ? `Task ${r.taskId ?? ''} created` : 'The task for this month already exists')
+    } catch (e) {
+      toast.error('Could not create the task', errText(e))
+    } finally {
+      setBusy('')
+    }
+  }
+  const s = sum.data
+  return (
+    <Shell tabKey="gst-monthly" title="GST · Monthly run" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
+      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+        <StatCard label="GST invoices" icon="fileText" value={s ? String(s.total) : '—'} loading={sum.loading && !s} />
+        <StatCard label="Pending at franchise" icon="users" value={s ? String(s.pendingAtFranchise) : '—'} />
+        <StatCard label="Pending at Finance" icon="clock" value={s ? String(s.pendingAtFinance) : '—'} />
+        <StatCard label="Pending at Admin" icon="shield" value={s ? String(s.pendingAtAdmin) : '—'} />
+        <StatCard label="Open exceptions" icon="alertTriangle" to="/finance/gst/exceptions" value={s ? String(s.openExceptions) : '—'} />
+        <StatCard label="E-mail sent / failed" icon="mail" to="/finance/gst/dispatch-log" value={s ? `${s.emailSent} / ${s.emailFailed}` : '—'} />
+        <StatCard label="Partially paid" icon="wallet" to="/finance/gst/payments" value={s ? String(s.partiallyPaid) : '—'} />
+        <StatCard label="Outstanding" icon="banknote" value={s ? inr(s.outstanding) : '—'} />
+      </div>
+      <Card className="shrink-0 p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Billing month" htmlFor="gst-month">
+            <Input id="gst-month" type="month" className="w-44!" value={month} max={todayIso().slice(0, 7)} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} />
+          </Field>
+          <Field label="Payout data" htmlFor="gst-src">
+            <Select id="gst-src" className="w-64" value={source} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSource(e.target.value as 'payout' | 'upload')}>
+              <option value="payout">Fetch from Payout Management</option>
+              <option value="upload">Upload the payout file (CSV)</option>
+            </Select>
+          </Field>
+          {source === 'upload' ? (
+            <Field label="Payout file" hint="Columns: ATM ID, Franchise ID, PAN, GSTIN, Month, Amount (₹), TDS (₹)" htmlFor="gst-file">
+              <Input id="gst-file" type="file" accept=".csv" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPayoutFile(e.target.files?.[0] ?? null)} />
+            </Field>
+          ) : null}
+          <Field label="PDF statement" hint="Optional — kept with the run" htmlFor="gst-stmt">
+            <Input id="gst-stmt" type="file" accept=".pdf" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStatement(e.target.files?.[0] ?? null)} />
+          </Field>
+          <div className="ml-auto flex gap-2">
+            {allow('Create') ? (
+              <>
+                <Button variant="secondary" icon="listChecks" loading={busy === 'task'} onClick={task}>
+                  Create monthly task
+                </Button>
+                <Button icon="play" loading={busy === 'run'} disabled={!month || (source === 'upload' && !payoutFile)} onClick={run}>
+                  Run {monthLabel(month)}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </div>
+        <p className="mt-2 text-[12px] text-muted">
+          {preview.data
+            ? `Payout Management has ${preview.data.rows} approved line(s) for ${monthLabel(month)} (${preview.data.franchises} franchise(s), ${inr(preview.data.amount)} taxable).`
+            : preview.loading
+              ? 'Checking the payout data…'
+              : ''}{' '}
+          Each row is checked for site / ATM, franchise, period, approved GST mapping, GSTIN, PAN, amount and duplicates; clean rows become invoices waiting for the franchise's signed copy.
+        </p>
+      </Card>
+      {last ? (
+        <Alert tone={last.exceptions ? 'warning' : 'success'} title={`Run ${last.runId}: ${last.generated} invoice(s), ${last.exceptions} exception(s), ${last.skipped} skipped`}>
+          {last.skippedRows.length ? last.skippedRows.slice(0, 5).map((r) => `${r.atmId}: ${r.reason}`).join(' · ') : null}
+          {last.exceptions ? (
+            <>
+              {' '}
+              <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
+                Open the exceptions
+              </Link>
+            </>
+          ) : null}
+        </Alert>
+      ) : null}
+      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+        {runs.error && !runs.data ? (
+          <ErrorState message={runs.error} onRetry={runs.reload} />
+        ) : (
+          <DataTable
+            loading={runs.loading && !runs.data}
+            rows={runs.data?.items ?? []}
+            rowKey={(r: Run) => r.runId}
+            empty={<EmptyState icon="calendar" title="No GST runs yet" description="Run the month once the payout is approved." />}
+            minWidth={820}
+            columns={[
+              { key: 'id', header: 'Run', cell: (r: Run) => <span className="font-medium tabular-nums">{r.runId}</span> },
+              { key: 'm', header: 'Month', cell: (r: Run) => `${monthLabel(r.month)} · FY ${r.fy}` },
+              { key: 'src', header: 'Source', cell: (r: Run) => (r.source === 'payout' ? 'Payout Management' : 'Uploaded file') },
+              { key: 'rows', header: 'Rows', align: 'right', cell: (r: Run) => r.rows },
+              { key: 'gen', header: 'Invoices', align: 'right', cell: (r: Run) => r.generated },
+              { key: 'ex', header: 'Exceptions', align: 'right', cell: (r: Run) => (r.exceptions ? <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${r.runId}`}>{r.exceptions}</Link> : 0) },
+              { key: 'sk', header: 'Skipped', align: 'right', cell: (r: Run) => r.skipped },
+              { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block"><span className="block">{r.byName}</span><span className="block text-[11px] text-muted">{fmtDateTime(r.createdAt)}</span></span> },
+              { key: 'files', header: 'Files', cell: (r: Run) => (
+                <span className="flex gap-2">
+                  {r.payoutFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(r.payoutFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>Payout file</button> : null}
+                  {r.statementFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(r.statementFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>Statement</button> : null}
+                </span>
+              ) },
+            ]}
+          />
+        )}
+      </Card>
+    </Shell>
+  )
+}
+
+// ── Exceptions ───────────────────────────────────────────────────────────
+export function GstExceptions() {
+  const allow = useCanIn('Finance')
+  const toast = useToast()
+  const runId = new URLSearchParams(window.location.search).get('runId') ?? ''
+  const [status, setStatus] = useState(runId ? '' : 'Open')
+  const list = useApi(() => get<{ items: Exc[]; counts: Record<string, number> }>('/finance/gst/exceptions', { status: status || undefined, runId: runId || undefined }), [status, runId])
+  const [acting, setActing] = useState<{ e: Exc; action: 'recheck' | 'override' | 'dismiss' } | null>(null)
+  const [reason, setReason] = useState('')
+  const [amount, setAmount] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (!acting) return
+    setBusy(true)
+    try {
+      const r = await post<{ exception: Exc; invoice: { recordId: string } | null }>(`/finance/gst/exceptions/${acting.e.excId}/resolve`, { action: acting.action, reason: reason.trim(), ...(acting.action === 'override' && amount !== null ? { basicAmount: amount } : {}) })
+      toast.success(r.invoice ? `${r.invoice.recordId} generated` : `Exception ${r.exception.status.toLowerCase()}`, r.exception.status === 'Open' ? r.exception.issues.map((i) => i.detail).join('; ') : undefined)
+      setActing(null)
+      list.reload()
+    } catch (e) {
+      toast.error('Could not resolve', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const c = list.data?.counts
+  return (
+    <Shell tabKey="gst-exceptions" title="GST · Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Select className="w-44" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+          <option value="">All statuses</option>
+          {['Open', 'Resolved', 'Overridden', 'Dismissed'].map((s) => (
+            <option key={s} value={s}>
+              {s} {c ? `(${c[s] ?? 0})` : ''}
+            </option>
+          ))}
+        </Select>
+        {runId ? <Badge tone="info">Run {runId}</Badge> : null}
+      </div>
+      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={list.data?.items ?? []}
+            rowKey={(r: Exc) => r.excId}
+            empty={<EmptyState icon="checkCircle" title="No exceptions" description="Every checked row became an invoice." />}
+            minWidth={1000}
+            columns={[
+              { key: 'id', header: 'Exception', cell: (r: Exc) => <span className="block"><span className="block font-medium tabular-nums">{r.excId}</span><span className="block text-[11px] text-muted">{r.runId}</span></span> },
+              { key: 'm', header: 'Month', cell: (r: Exc) => monthLabel(r.month) },
+              { key: 'site', header: 'ATM / franchise', cell: (r: Exc) => <span className="block"><span className="block tabular-nums">{r.atmId}</span><span className="block text-[11px] text-muted">{r.frName ?? r.frId ?? ''}</span></span> },
+              { key: 'amt', header: 'Amount', align: 'right', cell: (r: Exc) => (r.row.amount !== undefined ? inr(r.row.amount) : '—') },
+              { key: 'iss', header: 'Failed checks', cell: (r: Exc) => (
+                <span className="block space-y-0.5">
+                  {r.issues.map((i, n) => (
+                    <span key={n} className="block text-[12px]"><span className="font-medium">{i.kind}</span> <span className="text-muted">— {i.detail}</span></span>
+                  ))}
+                </span>
+              ) },
+              { key: 'st', header: 'Status', cell: (r: Exc) => (
+                <span className="block">
+                  <Badge tone={tone(r.status)}>{r.status}</Badge>
+                  {r.resolution ? <span className="mt-0.5 block text-[11px] text-muted">{r.resolution.byName}: {r.resolution.reason}{r.resolution.invoiceId ? ` → ${r.resolution.invoiceId}` : ''}</span> : null}
+                </span>
+              ) },
+              { key: 'act', header: '', align: 'right', cell: (r: Exc) => r.status !== 'Open' ? (r.resolution?.invoiceId ? invLink(r.resolution.invoiceId) : null) : (
+                <span className="flex justify-end gap-1">
+                  {allow('Edit') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'recheck' }), setReason(''))}>Re-check</Button> : null}
+                  {allow('Approve') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'override' }), setReason(''), setAmount(r.row.amount ?? null))}>Override</Button> : null}
+                  {allow('Approve') ? <Button size="sm" variant="ghost" onClick={() => (setActing({ e: r, action: 'dismiss' }), setReason(''))}>Dismiss</Button> : null}
+                </span>
+              ) },
+            ]}
+          />
+        )}
+      </Card>
+      <Modal
+        open={!!acting}
+        onClose={() => setActing(null)}
+        title={acting ? `${acting.action === 'recheck' ? 'Re-check' : acting.action === 'override' ? 'Override' : 'Dismiss'} ${acting.e.excId}` : ''}
+        description={acting?.action === 'recheck' ? 'Runs the checks again (after the GST mapping or payout was fixed). A clean row becomes an invoice.' : acting?.action === 'override' ? 'Generates the invoice despite the failed checks. A missing site or an existing invoice cannot be overridden.' : 'Closes the exception without an invoice.'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setActing(null)}>Cancel</Button>
+            <Button variant={acting?.action === 'dismiss' ? 'danger' : 'primary'} loading={busy} disabled={reason.trim().length < 5} onClick={submit}>
+              {acting?.action === 'recheck' ? 'Re-check' : acting?.action === 'override' ? 'Override and generate' : 'Dismiss'}
+            </Button>
+          </>
+        }
+      >
+        {acting?.action === 'override' ? (
+          <Field label="Basic (taxable) amount" hint="Leave as is, or correct it to the approved payout basis" htmlFor="exc-amt">
+            <MoneyInput id="exc-amt" value={amount} onChange={(p: number | null) => setAmount(p)} />
+          </Field>
+        ) : null}
+        <Field label="Reason" required hint="At least 5 characters" htmlFor="exc-reason">
+          <Textarea id="exc-reason" rows={3} maxLength={500} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+        </Field>
+      </Modal>
+    </Shell>
+  )
+}
+
+// ── Payments ─────────────────────────────────────────────────────────────
+export function GstPayments() {
+  const allow = useCanIn('Finance')
+  const toast = useToast()
+  const [month, setMonth] = useState('')
+  const [status, setStatus] = useState('')
+  const [q, setQ] = useState('')
+  const list = useApi(() => get<{ items: PayRow[]; totals: { net: number; paid: number; outstanding: number } }>('/finance/gst/payments', { month: month || undefined, paymentStatus: status || undefined, q: q.trim() || undefined }), [month, status, q])
+  const [open, setOpen] = useState<PayRow | null>(null)
+  const [form, setForm] = useState<{ amount: number | null; date: string; utr: string; note: string; proof: File | null }>({ amount: null, date: todayIso(), utr: '', note: '', proof: null })
+  const [reversing, setReversing] = useState<{ row: PayRow; p: Pay } | null>(null)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const utrOk = /^[A-Z0-9]{8,22}$/.test(form.utr)
+  const save = async () => {
+    if (!open || form.amount === null) return
+    setBusy(true)
+    try {
+      const proofFileId = form.proof ? (await uploadFile(form.proof, { entity: 'FinanceRecord', purpose: 'gst-payment-proof', ref: open.recordId })).fileId : undefined
+      const r = await post<{ summary: PayRow['pay'] }>(`/finance/gst/invoices/${open.recordId}/payments`, { amount: form.amount, date: form.date, utr: form.utr, note: form.note.trim() || undefined, proofFileId })
+      toast.success(`Payment recorded on ${open.recordId}`, `${r.summary.status} · outstanding ${inr(r.summary.outstanding)}${r.summary.reconciled ? ' · reconciled' : ''}`)
+      setOpen(null)
+      list.reload()
+    } catch (e) {
+      toast.error('Could not record the payment', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const reverse = async () => {
+    if (!reversing) return
+    setBusy(true)
+    try {
+      await post(`/finance/gst/invoices/${reversing.row.recordId}/payments/${reversing.p.paymentId}/reverse`, { reason: reason.trim() })
+      toast.success(`Payment ${reversing.p.paymentId} reversed`)
+      setReversing(null)
+      list.reload()
+    } catch (e) {
+      toast.error('Could not reverse', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const t = list.data?.totals
+  return (
+    <Shell tabKey="gst-payments" title="GST · Payments" exportQuery={{ month, paymentStatus: status }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Input type="month" className="w-44!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Month" />
+        <Select className="w-44" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Payment status">
+          <option value="">All payment statuses</option>
+          {['Unpaid', 'Partially paid', 'Paid'].map((s) => <option key={s}>{s}</option>)}
+        </Select>
+        <Input className="w-56!" value={q} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} placeholder="Invoice, ATM, franchise or bill no." aria-label="Search" />
+        {t ? <span className="ml-auto text-[12px] text-muted">Net {inr(t.net)} · paid {inr(t.paid)} · outstanding <span className="font-medium text-ink">{inr(t.outstanding)}</span></span> : null}
+      </div>
+      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={list.data?.items ?? []}
+            rowKey={(r: PayRow) => r.recordId}
+            empty={<EmptyState icon="wallet" title="No approved GST invoices" description="Payments are recorded once an invoice is approved." />}
+            minWidth={1100}
+            columns={[
+              { key: 'id', header: 'Invoice', cell: (r: PayRow) => <span className="block">{invLink(r.recordId)}<span className="block text-[11px] text-muted">{r.data.invoiceNumber}</span></span> },
+              { key: 'm', header: 'Month / ATM', cell: (r: PayRow) => <span className="block"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId}</span></span> },
+              { key: 'fr', header: 'Franchisee', cell: (r: PayRow) => r.data.franchiseeName ?? r.frId },
+              { key: 'net', header: 'Net payable', align: 'right', cell: (r: PayRow) => inr(r.pay.net) },
+              { key: 'paid', header: 'Paid', align: 'right', cell: (r: PayRow) => inr(r.pay.paid) },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: PayRow) => <span className="font-medium">{inr(r.pay.outstanding)}</span> },
+              { key: 'st', header: 'Payment', cell: (r: PayRow) => <span className="block"><Badge tone={tone(r.pay.status)}>{r.pay.status}</Badge>{r.pay.reconciled ? <span className="mt-0.5 block text-[11px] text-muted">Reconciled{r.pay.reconciledBy ? ` · ${r.pay.reconciledBy}` : ''}{r.pay.reconciledAt ? ` · ${day(r.pay.reconciledAt)}` : ''}</span> : null}</span> },
+              { key: 'list', header: 'Payments (UTR)', cell: (r: PayRow) => (
+                <span className="block space-y-0.5 text-[12px]">
+                  {r.payments.map((p) => (
+                    <span key={p.paymentId} className={`flex items-center gap-1.5 ${p.voided ? 'text-subtle line-through' : ''}`} title={p.voided ? `Reversed by ${p.voided.byName}: ${p.voided.reason}` : p.note}>
+                      <span className="tabular-nums">{day(p.date)} · {inr(p.amount)} · {p.utr || '—'}</span>
+                      {p.legacy ? <Badge tone="neutral">old entry</Badge> : null}
+                      {p.proofFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(p.proofFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>proof</button> : null}
+                      {!p.voided && allow('Approve') ? <button type="button" className="text-danger hover:underline" onClick={() => (setReversing({ row: r, p }), setReason(''))}>reverse</button> : null}
+                    </span>
+                  ))}
+                </span>
+              ) },
+              { key: 'act', header: '', align: 'right', cell: (r: PayRow) => (allow('Edit') && r.pay.outstanding > 0 ? <Button size="sm" icon="plus" onClick={() => (setOpen(r), setForm({ amount: r.pay.outstanding, date: todayIso(), utr: '', note: '', proof: null }))}>Payment</Button> : null) },
+            ]}
+          />
+        )}
+      </Card>
+      <Modal
+        open={!!open}
+        onClose={() => setOpen(null)}
+        title={`Record a payment on ${open?.recordId ?? ''}`}
+        description={open ? `Outstanding ${inr(open.pay.outstanding)} of ${inr(open.pay.net)}. Partial payments are allowed; the status and reconciliation follow the payments.` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(null)}>Cancel</Button>
+            <Button icon="wallet" loading={busy} disabled={!form.amount || form.amount > (open?.pay.outstanding ?? 0) || !utrOk || !form.date} onClick={save}>
+              Record payment
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount" required htmlFor="gp-amt">
+            <MoneyInput id="gp-amt" value={form.amount} onChange={(p: number | null) => setForm((f) => ({ ...f, amount: p }))} />
+          </Field>
+          <Field label="Payment date" required htmlFor="gp-date">
+            <Input id="gp-date" type="date" value={form.date} max={todayIso()} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, date: e.target.value }))} />
+          </Field>
+          <Field label="UTR" required hint="8–22 letters or digits" htmlFor="gp-utr">
+            <Input id="gp-utr" value={form.utr} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, utr: e.target.value.toUpperCase() }))} />
+          </Field>
+          <Field label="Payment proof" hint="PDF / JPG / PNG, optional" htmlFor="gp-proof">
+            <Input id="gp-proof" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, proof: e.target.files?.[0] ?? null }))} />
+          </Field>
+        </div>
+        <Field label="Note" htmlFor="gp-note">
+          <Textarea id="gp-note" rows={2} maxLength={300} value={form.note} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setForm((f) => ({ ...f, note: e.target.value }))} />
+        </Field>
+      </Modal>
+      <Modal
+        open={!!reversing}
+        onClose={() => setReversing(null)}
+        title={`Reverse ${reversing?.p.paymentId ?? ''}?`}
+        description="The payment stays in the history, struck through; paid, outstanding and reconciliation are recalculated."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setReversing(null)}>Cancel</Button>
+            <Button variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={reverse}>Reverse payment</Button>
+          </>
+        }
+      >
+        <Field label="Reason" required hint="At least 5 characters" htmlFor="gp-rev">
+          <Textarea id="gp-rev" rows={3} maxLength={500} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+        </Field>
+      </Modal>
+    </Shell>
+  )
+}
+
+// ── Dispatch log ─────────────────────────────────────────────────────────
+export function GstDispatchLog() {
+  const allow = useCanIn('Finance')
+  const toast = useToast()
+  const [status, setStatus] = useState('')
+  const [month, setMonth] = useState('')
+  const list = useApi(() => get<{ items: Dispatch[] }>('/finance/gst/dispatches', { status: status || undefined, month: month || undefined }), [status, month])
+  const [resending, setResending] = useState<Dispatch | null>(null)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const resend = async () => {
+    if (!resending) return
+    setBusy(true)
+    try {
+      await post(`/finance/gst/invoices/${resending.recordId}/dispatch`, { reason: reason.trim() })
+      toast.success(`E-mail of ${resending.recordId} queued again`)
+      setResending(null)
+      list.reload()
+    } catch (e) {
+      toast.error('Could not re-send', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Shell tabKey="gst-dispatch" title="GST · Dispatch log" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Input type="month" className="w-44!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Invoice month" />
+        <Select className="w-40" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+          <option value="">All statuses</option>
+          {['Queued', 'Sent', 'Failed'].map((s) => <option key={s}>{s}</option>)}
+        </Select>
+        <span className="text-[12px] text-muted">The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.</span>
+      </div>
+      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={list.data?.items ?? []}
+            rowKey={(r: Dispatch) => r.dispatchId}
+            empty={<EmptyState icon="mail" title="No GST e-mails yet" description="Invoices are e-mailed when an Admin approves them." />}
+            minWidth={1100}
+            columns={[
+              { key: 'id', header: 'Dispatch', cell: (r: Dispatch) => <span className="block"><span className="block font-medium tabular-nums">{r.dispatchId}</span><span className="block text-[11px] text-muted">{r.trigger === 'Auto' ? 'Automatic' : `Re-send${r.retryCount ? ` #${r.retryCount}` : ''}`}</span></span> },
+              { key: 'inv', header: 'Invoice', cell: (r: Dispatch) => <span className="block">{invLink(r.recordId)}<span className="block text-[11px] text-muted">v{r.version} · {r.atmId} · {monthLabel(r.month)}</span></span> },
+              { key: 'to', header: 'To / CC', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.to.join(', ') || '—'}</span><span className="block text-muted">CC {r.cc.join(', ') || '—'}</span></span> },
+              { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
+              { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-[11px] text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-[11px] text-muted">{r.reason}</span> : null}</span> },
+              { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
+              { key: 'act', header: '', align: 'right', cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
+            ]}
+          />
+        )}
+      </Card>
+      <Modal
+        open={!!resending}
+        onClose={() => setResending(null)}
+        title={`Re-send the e-mail of ${resending?.recordId ?? ''}?`}
+        description="Refused while a send is in progress or within 10 minutes of the last one."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setResending(null)}>Cancel</Button>
+            <Button icon="send" loading={busy} disabled={reason.trim().length < 5} onClick={resend}>Re-send</Button>
+          </>
+        }
+      >
+        <Field label="Reason" required hint="At least 5 characters" htmlFor="gd-reason">
+          <Textarea id="gd-reason" rows={3} maxLength={500} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
+        </Field>
+      </Modal>
+    </Shell>
+  )
+}

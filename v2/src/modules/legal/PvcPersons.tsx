@@ -1,0 +1,279 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, get, post } from '@/lib/api'
+import { useCanIn } from '@/lib/guard'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { PageSwitch } from '~/shell/PageSwitch'
+import { COMPLIANCE_LABEL, ComplianceBadge, PERSON_TYPES, PVC_API, PVC_PAGES, PvcPill, REASON_TEXT, daysLabel, type PersonRow } from './pvc'
+import { day, enc, errText } from './shared'
+
+const FILTERS = ['q', 'personType', 'compliance', 'reason', 'status', 'frId'] as const
+
+/** PVC master (spec §33 PVC compliance master report): one row per applicable person with the evaluated compliance. */
+export default function PvcPersons() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const allow = useCanIn('Legal')
+  const { values, page, update, clear } = useUrlFilters(FILTERS)
+  const [limit, setLimit] = usePageSize(25)
+  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
+  const [adding, setAdding] = useState(false)
+  const query = { q: values.q || undefined, personType: values.personType || undefined, compliance: values.compliance || undefined, reason: values.reason || undefined, status: values.status || undefined, frId: values.frId || undefined }
+  const list = useApi(() => get<{ items: PersonRow[] }>(`${PVC_API}/persons`, query), [JSON.stringify(query)])
+  const rows = list.data?.items ?? []
+  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const filtered = FILTERS.some((k) => values[k])
+  const clearAll = () => {
+    search.reset()
+    clear()
+  }
+  const exportCsv = async () => {
+    try {
+      const res = await api<Response>(`${PVC_API}/persons/export.csv`, { raw: true, query })
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'pvc-compliance-master.csv'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 5000)
+    } catch (e) {
+      toast.error('Export failed', errText(e))
+    }
+  }
+  const rec = (r: PersonRow) => `/legal/pvc/persons/${enc(r.personId)}`
+
+  return (
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
+        title="PVC person register"
+        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'person' : 'persons'}</Badge> : null}
+        singleLine
+        actions={
+          <>
+            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, employee, franchise or ID" aria-label="Search persons" />
+            {allow('Export') ? (
+              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+                Export CSV
+              </Button>
+            ) : null}
+            {allow('Create') ? (
+              <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+                New PVC record
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <PageSwitch items={PVC_PAGES} active="/legal/pvc/persons" />
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <Select className="w-44" value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
+            <option value="">Any compliance</option>
+            {Object.entries(COMPLIANCE_LABEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-52" value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
+            <option value="">Any reason</option>
+            {Object.entries(REASON_TEXT).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-44" value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
+            <option value="">Any person type</option>
+            {PERSON_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
+            <option value="">Active and exited</option>
+            <option value="Active">Active</option>
+            <option value="Exited">Exited</option>
+          </Select>
+          {values.frId ? <Badge tone="brand">Franchise {values.frId}</Badge> : null}
+          {filtered ? (
+            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+        {list.error && !list.data ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : (
+          <DataTable
+            loading={list.loading && !list.data}
+            rows={pageRows}
+            rowKey={(r: PersonRow) => r.personId}
+            onRowClick={(r: PersonRow) => navigate(rec(r))}
+            minWidth={1180}
+            empty={<EmptyState icon={filtered ? 'search' : 'shield'} title={filtered ? 'No matching persons' : 'No PVC records yet'} description={filtered ? 'Try another search or filter.' : 'Add employees, field staff and franchise persons who need a valid PVC.'} />}
+            columns={[
+              {
+                key: 'p',
+                header: 'Person',
+                cell: (r: PersonRow) => (
+                  <span className="block">
+                    <Link to={rec(r)} className="block font-medium text-ink hover:text-brand-700">
+                      {r.name}
+                    </Link>
+                    <span className="text-[11px] text-muted tabular-nums">
+                      {r.personId}
+                      {r.employeeId ? ` · ${r.employeeId}` : ''}
+                    </span>
+                  </span>
+                ),
+              },
+              { key: 't', header: 'Type', cell: (r: PersonRow) => <span className="whitespace-nowrap">{r.personType}</span> },
+              { key: 'f', header: 'Franchise', cell: (r: PersonRow) => <span className="block max-w-[13rem] truncate">{r.franchiseName ?? r.frId ?? <span className="text-subtle">—</span>}</span> },
+              { key: 'c', header: 'Compliance', cell: (r: PersonRow) => (r.status === 'Exited' ? <PvcPill status="Person exited" /> : <ComplianceBadge c={r.compliance} />) },
+              { key: 's', header: 'PVC status', cell: (r: PersonRow) => <PvcPill status={r.compliance.status} /> },
+              { key: 'n', header: 'Certificate', cell: (r: PersonRow) => <span className="text-xs text-muted tabular-nums">{r.current?.certificateNumber || r.pending?.certificateNumber || '—'}</span> },
+              {
+                key: 'e',
+                header: 'Expiry',
+                cell: (r: PersonRow) => {
+                  const d = r.compliance.daysRemaining
+                  return r.compliance.expiryDate ? (
+                    <span className={`whitespace-nowrap ${d !== null && d < 0 ? 'font-medium text-danger-700' : d !== null && d <= 30 ? 'font-medium text-warning-700' : ''}`}>
+                      {day(r.compliance.expiryDate)}
+                      <span className="block text-[11px] text-muted">{d !== null && d < 0 ? `expired ${daysLabel(d)}` : `${daysLabel(d)} left`}</span>
+                    </span>
+                  ) : (
+                    <span className="text-subtle">—</span>
+                  )
+                },
+              },
+              { key: 'v', header: 'Verified / approved', cell: (r: PersonRow) => { const c = r.pending ?? r.current; return c ? <span className="text-xs whitespace-nowrap">{c.verificationStatus} / {c.approvalStatus}</span> : <span className="text-subtle">—</span> } },
+              { key: 'l', header: 'Block level', cell: (r: PersonRow) => (r.compliance.level === 'None' ? <span className="text-subtle">—</span> : <Badge tone={r.compliance.level === 'Warning' ? 'warning' : 'danger'}>{r.compliance.level}</Badge>) },
+              { key: 'a', header: 'Reminders', align: 'right', cell: (r: PersonRow) => (r.ackPending ? <Badge tone="warning">{r.ackPending} not acknowledged</Badge> : <span className="text-subtle">—</span>) },
+            ]}
+          />
+        )}
+        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+      </Card>
+      <NewPersonDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onDone={(id) => {
+          setAdding(false)
+          toast.success('PVC record created')
+          navigate(`/legal/pvc/persons/${enc(id)}`)
+        }}
+      />
+    </div>
+  )
+}
+
+type Emp = { employeeId: string; name: string; designation?: string; status?: string }
+
+/** Add a person to PVC compliance: from the employee master, or a franchise / other person by name. */
+function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (personId: string) => void }) {
+  const [personType, setPersonType] = useState<string>('Field Executive')
+  const [employeeId, setEmployeeId] = useState('')
+  const [name, setName] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [frId, setFrId] = useState('')
+  const [mandatory, setMandatory] = useState<boolean | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const emps = useApi(() => (open ? get<{ items: Emp[] } | Emp[]>('/employees', { limit: 500 }).then((r) => (Array.isArray(r) ? r : r.items)).catch(() => [] as Emp[]) : Promise.resolve([] as Emp[])), [open])
+  const staffType = ['Employee', 'Team Member', 'Field Executive', 'Service Personnel'].includes(personType)
+  const frType = ['Master Franchisee', 'Franchisee', 'Franchise Staff'].includes(personType)
+  useEffect(() => {
+    if (!open) return
+    setEmployeeId('')
+    setName('')
+    setMobile('')
+    setFrId('')
+    setMandatory(null)
+    setErr(null)
+  }, [open])
+  const active = useMemo(() => (emps.data ?? []).filter((e) => e.status !== 'Exited'), [emps.data])
+  const submit = async () => {
+    if (staffType && !employeeId && name.trim().length < 2) return setErr('Pick the employee, or enter the name')
+    if (!staffType && name.trim().length < 2) return setErr('Enter the name')
+    if (frType && !frId.trim()) return setErr('Enter the franchise ID (for example FR-UP-00305)')
+    if (mobile && !/^[6-9]\d{9}$/.test(mobile)) return setErr('Mobile: 10 digits starting 6-9')
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await post<{ personId: string }>(`${PVC_API}/persons`, { personType, employeeId: staffType && employeeId ? employeeId : undefined, name: name.trim() || undefined, mobile: mobile || undefined, frId: frType ? frId.trim() : undefined, pvcMandatory: mandatory ?? undefined })
+      onDone(r.personId)
+    } catch (e) {
+      setErr(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open={open}
+      onClose={busy ? undefined : onClose}
+      dismissible={!busy}
+      title="New PVC record"
+      description="The PVC policy decides whether the person type is PVC-mandatory; management can change it per person."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button icon="plus" loading={busy} onClick={submit}>
+            Create
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        {err ? <Alert>{err}</Alert> : null}
+        <Field label="Person type" required htmlFor="np-type">
+          <Select id="np-type" value={personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPersonType(e.target.value)}>
+            {PERSON_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+        </Field>
+        {staffType ? (
+          <Field label="Employee" htmlFor="np-emp" hint="Name, email and manager come from the employee master">
+            <Select id="np-emp" value={employeeId} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEmployeeId(e.target.value)}>
+              <option value="">Not in the employee master</option>
+              {active.map((e) => (
+                <option key={e.employeeId} value={e.employeeId}>
+                  {e.name} · {e.employeeId}
+                  {e.designation ? ` · ${e.designation}` : ''}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {!staffType || !employeeId ? (
+          <Field label="Full name" required htmlFor="np-name">
+            <Input id="np-name" value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)} maxLength={200} />
+          </Field>
+        ) : null}
+        {frType ? (
+          <Field label="Franchise ID" required htmlFor="np-fr">
+            <Input id="np-fr" value={frId} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFrId(e.target.value.toUpperCase())} placeholder="FR-UP-00305" maxLength={40} />
+          </Field>
+        ) : null}
+        <Field label="Mobile" htmlFor="np-mob">
+          <Input id="np-mob" inputMode="numeric" value={mobile} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))} />
+        </Field>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-[13px]">
+          <span>
+            <span className="block font-medium text-ink">PVC mandatory</span>
+            <span className="text-xs text-muted">{mandatory === null ? 'From the policy for this person type' : mandatory ? 'Marked mandatory by management' : 'Marked not mandatory'}</span>
+          </span>
+          <Switch checked={mandatory ?? true} onChange={(v: boolean) => setMandatory(v)} label="PVC mandatory" />
+        </div>
+      </div>
+    </Modal>
+  )
+}

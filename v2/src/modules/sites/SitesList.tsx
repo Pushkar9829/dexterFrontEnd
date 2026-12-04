@@ -215,11 +215,6 @@ export default function SitesList() {
             <Button variant="secondary" size="sm" icon="filter" onClick={() => setFiltersOpen(true)}>
               Filters{active.length ? ` (${active.length})` : ''}
             </Button>
-            {access === 'full' ? (
-              <LinkButton to="/master-data" variant="ghost" size="sm" icon="chart">
-                Overview
-              </LinkButton>
-            ) : null}
             {admin ? (
               <Button variant="ghost" size="sm" icon="layers" onClick={() => setColsOpen(true)}>
                 Columns

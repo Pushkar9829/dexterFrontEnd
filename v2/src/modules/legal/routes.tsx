@@ -12,6 +12,13 @@ const DocumentAuditRedirect = lazy(() => import('./DocumentRecord').then((m) => 
 const PvcList = lazy(() => import('./PvcList'))
 const PvcRecord = lazy(() => import('./PvcRecord'))
 const PvcForm = lazy(() => import('./PvcForm'))
+const PvcCompliance = lazy(() => import('./PvcCompliance'))
+const PvcPersons = lazy(() => import('./PvcPersons'))
+const PvcPersonRecord = lazy(() => import('./PvcPersonRecord'))
+const PvcReminders = lazy(() => import('./PvcReminders'))
+const PvcOverrides = lazy(() => import('./PvcOverrides'))
+const PvcPolicy = lazy(() => import('./PvcPolicy'))
+const MyPvc = lazy(() => import('./MyPvc'))
 const ChequeList = lazy(() => import('./ChequeList'))
 const ChequeRecord = lazy(() => import('./ChequeRecord'))
 const ChequeForm = lazy(() => import('./ChequeForm'))
@@ -58,6 +65,13 @@ export const routes = (
     ])}
 
     <Route path="/legal/pvc" element={<PvcList />} />
+    <Route path="/legal/pvc/compliance" element={<PvcCompliance />} />
+    <Route path="/legal/pvc/persons" element={<PvcPersons />} />
+    <Route path="/legal/pvc/persons/:personId" element={<PvcPersonRecord />} />
+    <Route path="/legal/pvc/reminders" element={<PvcReminders />} />
+    <Route path="/legal/pvc/overrides" element={<PvcOverrides />} />
+    <Route path="/legal/pvc/policy" element={<PvcPolicy />} />
+    <Route path="/my-pvc" element={<MyPvc />} />
     <Route path="/legal/pvc/new" element={<PvcForm />} />
     <Route path="/legal/pvc/add" element={<PvcForm />} />
     <Route path="/legal/pvc/:id" element={<PvcRecord />} />
@@ -79,6 +93,7 @@ export const nav = [
   { path: '/legal', label: 'Legal documents', icon: 'scale', group: 'Legal', keywords: 'loi affidavit agreement kyc bank mandate signed upload review approve reject courier revision' },
   { path: '/legal/data', label: 'Legal sites', icon: 'building', group: 'Legal', keywords: 'legal data register readiness compliance cleared site record' },
   { path: '/legal/fm-checks', label: 'Cheques (FM checks)', icon: 'banknote', group: 'Legal', keywords: 'fm cheques pod hitachi dexter acknowledgement' },
-  { path: '/legal/pvc', label: 'Police verification', icon: 'shield', group: 'Legal', keywords: 'pvc police verification certificate expiry' },
+  { path: '/legal/pvc', label: 'Police verification (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification certificate expiry' },
+  { path: '/my-pvc', label: 'My PVC', icon: 'shield', group: 'Overview', keywords: 'pvc police verification my certificate upload renewal' },
   { path: '/legal/other-documents', label: 'Other legal documents', icon: 'folder', group: 'Legal', keywords: 'bank mandate power of attorney noc indemnity rent deed board resolution' },
 ]

@@ -4,7 +4,12 @@
 import { api, get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 
-export const FIN_STATUSES = ['Draft', 'Submitted', 'Approved', 'Rejected'] as const
+export const FIN_STATUSES = ['Draft', 'Submitted', 'Verified', 'Approved', 'Rejected'] as const
+/** Registers with Finance verification before the Admin approval (SD, CLF, GST invoices). */
+export const TWO_STAGE = ['security-deposits', 'clf', 'gst-invoices']
+export const isTwoStage = (key: string) => TWO_STAGE.includes(key)
+/** Statuses a register uses (single-stage registers never have Verified). */
+export const statusesOf = (key: string) => FIN_STATUSES.filter((s) => s !== 'Verified' || isTwoStage(key))
 export type FinStatus = (typeof FIN_STATUSES)[number]
 
 export type Override = { value: number; computed: number | null; reason: string; by?: string; byName?: string; at?: string }
@@ -27,6 +32,9 @@ export type FinRec = {
   createdBy?: string
   createdByName?: string
   submittedBy?: string
+  verifiedBy?: string
+  verifiedByName?: string
+  verifiedAt?: string
   approvedBy?: string
   approvedByName?: string
   approvedAt?: string
@@ -43,9 +51,16 @@ export type Versions = { recordId: string; current: { version: number; status: F
 export const STATUS: Record<FinStatus, { label: string; tone: string }> = {
   Draft: { label: 'Draft', tone: 'neutral' },
   Submitted: { label: 'Waiting for approval', tone: 'warning' },
+  Verified: { label: 'Pending at Admin', tone: 'info' },
   Approved: { label: 'Approved', tone: 'success' },
   Rejected: { label: 'Rejected', tone: 'danger' },
 }
+
+/** Status words for a register: two-stage registers say where the record waits. */
+export const statusLabel = (status: FinStatus, key: string) => (isTwoStage(key) && status === 'Submitted' ? 'Pending at Finance' : STATUS[status].label)
+
+/** Sentence-case a label but keep acronyms ("CLF payment", "GST invoice", "TDS compliance record"). */
+export const sentence = (s: string) => s.split(' ').map((w, i) => (/^[A-Z0-9/&-]{2,}$/.test(w) ? w : i === 0 ? w.toLowerCase() : w.toLowerCase())).join(' ')
 
 /** Read a dotted path ("settlementNew.bankName"). */
 export function getPath(obj: Record<string, any> | undefined, path: string): any {

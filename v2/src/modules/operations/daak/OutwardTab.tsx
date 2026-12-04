@@ -282,7 +282,6 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
                 </span>
                 <Badge tone={expenseTone(exp.status)}>{exp.status}</Badge>
                 <Link to={`${BASE}/expenses`} className="text-brand-700 hover:underline">Linked expenses</Link>
-                <Link to="/hrms/expenses" className="text-brand-700 hover:underline">HRMS expense list</Link>
               </div>
             ) : (
               <p className="text-[13px] text-muted">

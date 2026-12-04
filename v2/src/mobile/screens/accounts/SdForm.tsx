@@ -31,6 +31,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
   const check = () => {
     if (!site || !num(amount) || !utr.trim()) return setError('Select the ATM and enter the amount and UTR number.'), false
     if (d.apiFin && (!/^\d{9,18}$/.test(account.trim()) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.trim().toUpperCase()))) return setError('Enter the account number (9–18 digits) and IFSC the deposit was paid from.'), false
+    if (d.apiFin && !file) return setError('Upload the payment slip: Finance cannot verify a bank deposit without proof.'), false
     setError('')
     return true
   }
@@ -117,7 +118,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
           </MField>
         </div>
       ) : null}
-      <MField label="Confirmation slip">
+      <MField label="Confirmation slip" required={d.apiFin}>
         <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="image/*,application/pdf" hint="Photo or PDF" label="Upload the slip" />
       </MField>
       <MActionBar>

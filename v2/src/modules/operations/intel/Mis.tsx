@@ -1,9 +1,10 @@
 // Operations MIS & reports (`/operations/mis`): three summary charts and the four report categories with their
 // detailed reports. Same report definitions (misReports.ts), same sources, same rights ("MIS & Reports › View",
 // "Export"; each report needs View on its own module) and the same server CSV export for the audited reports.
-// Category, report, filters, page and rows per page live in the URL.
+// Category, report, filters, page and rows per page live in the URL. API mode: reports the server builds (approved /
+// locked data, server pagination, CSV + Excel export) render through ServerMisReport.
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { NAV, matchLink } from '~/shell/nav'
 import { apiEnabled } from '@/lib/api'
 import { downloadAuthed } from '@/data/docsApi'
 import { downloadCsv } from '@/lib/export'
@@ -11,11 +12,11 @@ import { opsCan } from '@/pages/operations/intel/opsData'
 import { CATEGORIES, REPORTS, type Cell as RCell, type ReportDef, type Row } from '@/pages/operations/intel/misReports'
 import { CBR_SITES, EOD_DATES, PENDING_CASH, toIso, uploadKey, useOpsSources, type OpsSources } from '@/pages/operations/intel/sources'
 import { Alert, Button, EmptyState, Input, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { AccessDenied, IntelFrame, Panel, useOpsRights } from './common'
+import { ServerMisReport, serverReportKey } from './ServerMisReport'
 
 /** Reports the backend can export itself (audited, full data set): GET /ops-intel/mis/reports/:key?format=csv. */
 const SERVER_CSV = new Set(['txn', 'field-dispute', 'chargeback', 'complaint', 'wla', 'tds', 'postal-in', 'postal-out', 'task'])
@@ -244,10 +245,12 @@ function ReportView({ def, s, now, values, page, update }: { def: ReportDef; s: 
       sub={
         <>
           {def.funding ? `Funding model: ${def.funding} only · ` : def.fundingFilter ? 'Funding model filter is mandatory · ' : ''}
-          {rows.length.toLocaleString('en-IN')} records ·{' '}
-          <Link to={def.link} className="inline-flex items-center gap-0.5 text-brand-700 hover:underline">
-            Open module <Icon name="externalLink" size={11} />
-          </Link>
+          {rows.length.toLocaleString('en-IN')} records
+          {(() => {
+            // Source register is named, not linked: it lives in its own sidebar group.
+            const home = matchLink(NAV, def.link.split('?')[0])
+            return home ? <span className="text-muted"> · from {home.group.title} › {home.link.label}</span> : null
+          })()}
         </>
       }
       action={
@@ -375,12 +378,12 @@ export default function Mis() {
 
   if (!opsCan('MIS & Reports', 'View'))
     return (
-      <IntelFrame title="MIS & reports" active="/operations/mis">
+      <IntelFrame title="Operations MIS & AI" active="/operations/mis">
         <AccessDenied what="Operations MIS & reports" />
       </IntelFrame>
     )
   return (
-    <IntelFrame title="MIS & reports" active="/operations/mis" sub="Consolidated operations reporting: summary charts plus detailed, transaction-level reports from the live masters.">
+    <IntelFrame title="Operations MIS & AI" active="/operations/mis" sub="Consolidated operations reporting: summary charts plus detailed, transaction-level reports from the live masters.">
       <div className="grid gap-3 lg:grid-cols-3">
         <SubmissionTrend s={s} kind={values.trend === 'cl' ? 'Cash Loading' : 'CBR'} onKind={(k) => upd({ trend: k === 'Cash Loading' ? 'cl' : '' }, { replace: true })} />
         <EodPie s={s} />
@@ -415,7 +418,7 @@ export default function Mis() {
         ))}
       </div>
 
-      <ReportView key={def.key} def={def} s={s} now={now} values={values} page={page} update={upd} />
+      {apiEnabled && serverReportKey(def.key) ? <ServerMisReport key={def.key} def={def} /> : <ReportView key={def.key} def={def} s={s} now={now} values={values} page={page} update={upd} />}
       <p className="text-[11px] text-muted">Each module also keeps its own detailed reports. Downloads follow the MIS “Export” permission; the server applies the same access rules to report exports.</p>
     </IntelFrame>
   )

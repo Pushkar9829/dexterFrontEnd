@@ -646,9 +646,9 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
                 key: 's',
                 header: 'Subject',
                 cell: (e: Email) => (
-                  <Link to="/email/inbox" className="block max-w-[28rem] truncate text-ink hover:text-brand-700 hover:underline" title={e.subject}>
+                  <span className="block max-w-[28rem] truncate text-ink" title={e.subject}>
                     {e.subject}
-                  </Link>
+                  </span>
                 ),
               },
               { key: 't', header: 'To', cell: (e: Email) => <span className="block max-w-[14rem] truncate text-ink-soft">{e.to.join(', ') || '—'}</span> },

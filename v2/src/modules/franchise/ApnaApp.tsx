@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PageSwitch, REGISTRATION_PAGES } from '~/shell/PageSwitch'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
@@ -172,8 +173,8 @@ export function ApnaAppList() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={isReport ? 'Apna app registration report' : 'Apna app registrations'}
-        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : [{ label: 'Franchises', to: '/franchise' }]}
+        title={isReport ? 'Apna app registration report' : 'Franchise registrations'}
+        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : undefined}
         meta={!apiEnabled || server.data ? <Badge>{apiEnabled ? total : local.length}</Badge> : null}
         singleLine
         actions={
@@ -189,6 +190,7 @@ export function ApnaAppList() {
           </>
         }
       />
+      {isReport ? null : <PageSwitch items={REGISTRATION_PAGES} active="/franchise/apna-app" />}
       <p className="-mt-2 mb-3 text-xs text-muted">
         {isReport ? 'Apna app user registration report for site, franchise and master franchise.' : 'Apna app user registration details for site, franchise and master franchise.'}
       </p>
@@ -321,7 +323,7 @@ export function ApnaAppRecord() {
 function NotFound({ local }: { local?: boolean }) {
   return (
     <div>
-      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app', to: '/franchise/apna-app' }]} />
+      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
       <EmptyState icon="search" title="No Apna app registration with this ID" description={local ? 'It may have been deleted, or it was saved in another browser (these entries are stored locally).' : 'It may have been deleted.'} action={<Link to="/franchise/apna-app" className="text-[13px] text-brand-700 hover:underline">Back to Apna app registrations</Link>} />
     </div>
   )
@@ -333,7 +335,7 @@ function ServerApnaRecord({ id, isNew }: { id: string; isNew: boolean }) {
     if (/not found/i.test(rec.error)) return <NotFound />
     return (
       <div>
-        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app', to: '/franchise/apna-app' }]} />
+        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
         <ErrorState message={rec.error} onRetry={rec.reload} />
       </div>
     )
@@ -434,7 +436,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
     <div>
       <PageHeader
         title={isReport ? 'Apna app user details' : isNew ? 'New Apna app registration' : `Apna app registration · S.N. ${initial.sn}`}
-        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Franchises', to: '/franchise' }, { label: 'Apna app', to: listUrl }]}
+        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Franchises', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
         meta={isReport ? <Badge tone="info">View only (report)</Badge> : ro ? <Badge tone="neutral">View only</Badge> : null}
         actions={
           <>

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
 import { WF_EVENTS, WF_MODULES, useTemplates, useWorkflow, useWorkflowLoad, type EmailTemplate } from '@/data/workflow'
-import { Button, DataTable, ErrorState, LinkButton, PageHeader, StatCard } from '~/ds/ui'
+import { Button, DataTable, ErrorState, LinkButton, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { Empty, FilterBar, FilterSelect, ListCard, StatusBadge, crumbs, fmtDT, usePaged } from './shared'
 
@@ -79,7 +79,7 @@ export default function EmailTemplates() {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Email templates"
         breadcrumbs={crumbs()}
@@ -96,13 +96,7 @@ export default function EmailTemplates() {
           </>
         }
       />
-      <p className="-mt-2 text-xs text-muted">Pre-set templates for every ERP module. Recipients resolve from the hierarchy, never fixed email IDs. Every change creates a new version.</p>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Templates" value={templates.length} icon="mail" />
-        <StatCard label="Active" value={templates.filter((t) => t.status === 'Active').length} tone="success" />
-        <StatCard label="Inactive" value={templates.filter((t) => t.status === 'Inactive').length} tone="warning" />
-        <StatCard label="Modules covered" value={new Set(templates.map((t) => t.module)).size} tone="brand" />
-      </div>
+      <p className="-mt-2 shrink-0 text-xs text-muted">Pre-set templates for every ERP module. Recipients resolve from the hierarchy, never fixed email IDs. Every change creates a new version.</p>
       <FilterBar search={q} onSearch={setQ} placeholder="Code, name, subject…" onReset={reset} onDownload={download}>
         <FilterSelect label="Module" value={mod} onChange={setMod} options={WF_MODULES} all="All modules" />
         <FilterSelect label="Trigger event" value={ev} onChange={setEv} options={WF_EVENTS} all="All events" />
