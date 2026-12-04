@@ -42,8 +42,10 @@ export function ViewOnlyBanner() {
   const role = useRole()
   if (allow('Create') || allow('Edit') || allow('Approve')) return null
   return (
-    <Alert tone="warning" className="mb-3 shrink-0" title="View only">
-      Your role ({role}) cannot create, edit or approve in Finance.
+    <Alert tone="warning" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+      <span className="block truncate" title={`Your role (${role}) cannot create, edit or approve in Finance.`}>
+        View only: your role ({role}) cannot create, edit or approve in Finance.
+      </span>
     </Alert>
   )
 }
@@ -54,23 +56,14 @@ const isClient = (f: Filter) => !f.server
 const fieldValue = (r: FinRec, path: string) => (path === '@atmId' ? r.atmId : path === '@siteId' ? r.siteId : getPath(r.data, path))
 const contains = (v: unknown, q: string) => String(v ?? '').toLowerCase().includes(q.toLowerCase())
 
-function KpiTile({ kpi, count, active, loading, onClick }: { kpi: Kpi; count?: number; active: boolean; loading: boolean; onClick: () => void }) {
-  const toneClass = { warning: 'bg-warning-50 text-warning-700', info: 'bg-info-50 text-info-700', danger: 'bg-danger-50 text-danger-700', success: 'bg-success-50 text-success-700', brand: 'bg-brand-50 text-brand-700', neutral: 'bg-sunken text-ink-soft' }[kpi.tone]
+/** A register KPI as a small header badge; still a click filter (click again to clear). Hidden while zero. */
+function KpiBadge({ kpi, count, active, onClick }: { kpi: Kpi; count?: number; active: boolean; onClick: () => void }) {
+  if (!count) return null
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`rounded-lg border bg-paper p-3.5 text-left shadow-card transition hover:shadow-md ${active ? 'border-brand-500 ring-2 ring-brand-100' : 'border-line hover:border-line-strong'}`}
-    >
-      <span className="flex items-start justify-between gap-3">
-        <span className="text-xs font-medium text-muted">{kpi.label}</span>
-        <span className={`grid h-7 w-7 place-items-center rounded-md ${toneClass}`}>
-          <Icon name={kpi.icon} size={14} />
-        </span>
-      </span>
-      <span className="mt-0.5 block text-[22px] leading-7 font-semibold tracking-tight text-ink tabular-nums">{loading ? '…' : (count ?? '—')}</span>
-      <span className="mt-1 block text-[11px] text-muted">{active ? 'Showing these · click to clear' : kpi.hint}</span>
+    <button type="button" aria-pressed={active} title={active ? `${kpi.hint} · showing these, click to clear` : `${kpi.hint} · click to show these`} onClick={onClick} className={`rounded-full ${active ? 'ring-2 ring-brand-500' : 'hover:opacity-80'}`}>
+      <Badge tone={kpi.tone}>
+        {count} {kpi.label.toLowerCase()}
+      </Badge>
     </button>
   )
 }
@@ -97,6 +90,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
   const [busy, setBusy] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [tick, setTick] = useState(0)
+  const [moreOpen, setMoreOpen] = useState(false)
 
   // A filter with an opening value (TDS: current financial year) uses it until the URL says otherwise ('all' = none).
   const eff = (f: Filter) => {
@@ -300,15 +294,20 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     update(kpiActive(k) || !Object.keys(k.query).length ? reset : { ...reset, ...k.query })
   }
 
-  const filterControl = (f: Filter) => {
+  /** `inline` = in the one-line filter row (no widths: the row sizes them); otherwise inside "More filters". */
+  // one filter row: the first few list filters inline, the rest (date ranges, extra text fields) under "More"
+  const inlineFilters = cfg.filters.filter((f) => f.type !== 'dateRange').slice(0, cfg.site === 'required' ? 3 : 4)
+  const moreFilters = cfg.filters.filter((f) => !inlineFilters.includes(f))
+  const moreActive = moreFilters.filter((f) => (f.type === 'dateRange' ? rangeKeys(f).some((k) => values[k]) : !!values[f.key] && values[f.key] !== 'all')).length
+
+  const filterControl = (f: Filter, inline = false) => {
     if (f.type === 'dateRange') {
       const [fk, tk] = rangeKeys(f)
       return (
-        <span key={f.key} className="flex flex-wrap items-center gap-1 text-xs text-muted">
-          {f.label}
-          <Input type="date" className="w-36!" aria-label={`${f.label} from`} value={values[fk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [fk]: e.target.value })} />
+        <span key={f.key} className="flex items-center gap-1 text-xs text-muted">
+          <Input type="date" className="min-w-0 flex-1" aria-label={`${f.label} from`} title={`${f.label} from`} value={values[fk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [fk]: e.target.value })} />
           –
-          <Input type="date" className="w-36!" aria-label={`${f.label} to`} value={values[tk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [tk]: e.target.value })} />
+          <Input type="date" className="min-w-0 flex-1" aria-label={`${f.label} to`} title={`${f.label} to`} value={values[tk]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ [tk]: e.target.value })} />
         </span>
       )
     }
@@ -317,7 +316,8 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         <Input
           key={`${f.key}:${values[f.key]}`}
           type={f.type === 'month' ? 'month' : 'text'}
-          className="w-36!"
+          className={inline && f.type === 'month' ? '!min-w-0 !flex-none w-36!' : undefined}
+          title={f.label}
           defaultValue={values[f.key]}
           placeholder={f.label}
           aria-label={f.label}
@@ -328,7 +328,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     const opts = optionsOf(f)
     const v = eff(f)
     return (
-      <Select key={f.key} className="w-40" value={values[f.key] === 'all' ? 'all' : v} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value === '' && f.initial ? 'all' : e.target.value })} aria-label={f.label}>
+      <Select key={f.key} value={values[f.key] === 'all' ? 'all' : v} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value === '' && f.initial ? 'all' : e.target.value })} aria-label={f.label}>
         {f.initial ? <option value="all">{f.allLabel ?? `Any ${f.label.toLowerCase()}`}</option> : <option value="">{f.allLabel ?? `Any ${f.label.toLowerCase()}`}</option>}
         {v && !opts.includes(v) ? <option value={v}>{v}</option> : null}
         {opts.map((o) => (
@@ -345,7 +345,14 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       <PageHeader
         title={title}
         breadcrumbs={[report ? { label: 'Reports', to: '/reports' } : { label: 'Finance', to: '/finance' }]}
-        meta={list.data ? <Badge tone={waiting ? 'warning' : 'neutral'}>{waiting ? `${waiting} waiting for approval` : `${all} records`}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5">
+              <Badge tone={waiting ? 'warning' : 'neutral'}>{waiting ? `${waiting} waiting for approval` : `${all} records`}</Badge>
+              {(cfg.kpis ?? []).map((k, i) => (Object.keys(k.query).length ? <KpiBadge key={k.label} kpi={k} count={kpis.data?.[i]} active={kpiActive(k)} onClick={() => toggleKpi(k)} /> : null))}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
@@ -370,33 +377,37 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
           </>
         }
       />
-      {report && cfg.reportSubtitle ? <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">{cfg.reportSubtitle}</p> : null}
+      {report && cfg.reportSubtitle ? (
+        <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title={cfg.reportSubtitle}>
+          {cfg.reportSubtitle}
+        </p>
+      ) : null}
       {!report ? <ViewOnlyBanner /> : null}
       <GroupTabs cfg={cfg} report={report} />
 
-      {cfg.kpis?.length ? (
-        <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
-          {cfg.kpis.map((k, i) => (
-            <KpiTile key={k.label} kpi={k} count={kpis.data?.[i]} loading={kpis.loading && !kpis.data} active={kpiActive(k)} onClick={() => toggleKpi(k)} />
-          ))}
-        </div>
-      ) : null}
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.status || 'all'}
-            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: all }, ...statusesOf(cfg.key).map((s) => ({ value: s, label: statusLabel(s, cfg.key), count: counts?.[s] }))]}
-          />
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={cfg.search} aria-label={`Search ${cfg.title.toLowerCase()}`} />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.status || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">All statuses{all != null ? ` (${all})` : ''}</option>
+            {statusesOf(cfg.key).map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s, cfg.key)}
+                {counts ? ` (${counts[s] ?? 0})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder={cfg.search} aria-label={`Search ${cfg.title.toLowerCase()}`} />
           {cfg.site === 'required' ? (
-            <Input className="w-32!" value={atm.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atm.onChange(e.target.value.toUpperCase())} placeholder="ATM ID" aria-label="ATM ID (part of it is enough)" />
+            <Input value={atm.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atm.onChange(e.target.value.toUpperCase())} placeholder="ATM ID" aria-label="ATM ID (part of it is enough)" title="ATM ID (part of it is enough)" />
           ) : null}
-          {cfg.filters.map(filterControl)}
+          {inlineFilters.map((f) => filterControl(f, true))}
+          {moreFilters.length ? (
+            <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
+              More{moreActive ? ` (${moreActive})` : ''}
+            </Button>
+          ) : null}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -484,6 +495,22 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         <Field label="Reason" required hint="At least 3 characters" htmlFor="rej-reason">
           <Textarea id="rej-reason" rows={3} value={reason} maxLength={500} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
         </Field>
+      </Modal>
+      <Modal
+        open={moreOpen}
+        size="sm"
+        onClose={() => setMoreOpen(false)}
+        title="More filters"
+        description="Applied as you change them."
+        footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}
+      >
+        <div className="space-y-3">
+          {moreFilters.map((f) => (
+            <Field key={f.key} label={f.label}>
+              {filterControl(f)}
+            </Field>
+          ))}
+        </div>
       </Modal>
       <ConfirmDialog
         open={!!deleting}

@@ -7,8 +7,9 @@ import { Modal } from '@/components/ui/Modal'
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Form'
 import { toast } from '@/components/ui/Toast'
 import { logPrivacy, patchItem, privacyStore, shortId, usePrivacy, type Vendor } from '@/data/privacy'
-import { DataGrid, FormActions, Note, PageShell, Stat, StatRow, type Col } from '../security/kit'
+import { FormActions } from '../security/kit'
 import { actor, fmtD, useNow } from '../security/util'
+import { PrivacyGrid, PrivacyPage, SlimNote, Trunc, type GCol } from './Consent'
 
 const SERVICES: Vendor['service'][] = ['Cloud', 'Hosting', 'SMS Gateway', 'Email', 'Payment', 'Analytics', 'Backup / DR', 'Other']
 const DPA: Vendor['dpaStatus'][] = ['Signed', 'Pending', 'Expired', 'Not required']
@@ -83,26 +84,36 @@ export default function Vendors() {
   const [editing, setEditing] = useState<Vendor | null | 'new'>(null)
   const expired = (v: Vendor) => v.dpaStatus === 'Expired' || (v.dpaStatus === 'Signed' && !!v.dpaExpiry && new Date(v.dpaExpiry).getTime() < now)
   const effective = (v: Vendor) => (expired(v) ? 'Expired' : v.dpaStatus)
-  const cols: Col<Vendor>[] = [
-    { key: 'name', label: 'Vendor', value: (v) => v.name, render: (v) => (<><span className="font-medium text-ink">{v.name}</span>{v.notes && <span className="block max-w-[220px] text-[10.5px] text-muted">{v.notes}</span>}</>) },
-    { key: 'svc', label: 'Service', value: (v) => v.service },
-    { key: 'data', label: 'Personal data shared', value: (v) => v.dataShared, className: 'max-w-[220px] text-muted' },
-    { key: 'loc', label: 'Location', value: (v) => v.location, className: 'text-[11.5px]' },
-    { key: 'dpa', label: 'DPA status', value: effective, render: (v) => <Badge tone={effective(v) === 'Signed' ? 'green' : effective(v) === 'Pending' ? 'amber' : effective(v) === 'Expired' ? 'red' : 'gray'}>{effective(v)}</Badge> },
+  const cols: GCol<Vendor>[] = [
+    { key: 'name', label: 'Vendor', value: (v) => v.name, render: (v) => (<><Trunc text={v.name} w={190} className="font-medium text-ink" />{v.notes && <Trunc text={v.notes} w={190} className="text-[10.5px] text-muted" />}</>) },
+    { key: 'svc', label: 'Service', value: (v) => v.service, className: 'whitespace-nowrap' },
+    { key: 'data', label: 'Personal data shared', value: (v) => v.dataShared, truncate: 180, className: 'text-muted' },
+    { key: 'loc', label: 'Location', value: (v) => v.location, truncate: 130, className: 'text-[11.5px]' },
+    { key: 'dpa', label: 'DPA status', value: effective, className: 'whitespace-nowrap', render: (v) => <Badge tone={effective(v) === 'Signed' ? 'green' : effective(v) === 'Pending' ? 'amber' : effective(v) === 'Expired' ? 'red' : 'gray'}>{effective(v)}</Badge> },
     { key: 'exp', label: 'DPA expiry', value: (v) => fmtD(v.dpaExpiry), className: 'whitespace-nowrap text-muted' },
     { key: 'rev', label: 'Last review', value: (v) => fmtD(v.lastReview), className: 'whitespace-nowrap text-muted' },
-    { key: 'contact', label: 'Contact', value: (v) => v.contact, className: 'text-[11px] text-muted' },
+    { key: 'contact', label: 'Contact', value: (v) => v.contact, truncate: 150, className: 'text-[11px] text-muted' },
   ]
   return (
-    <PageShell back="/governance/privacy" backLabel="Back to DPDP compliance" Icon={Building} color="text-slate-600 bg-slate-50 border-slate-200" title="Vendors & processors" sub="Cloud, hosting, SMS, email and other processors that handle personal data, with their data-protection agreement status." actions={<Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add vendor</Button>}>
-      <StatRow>
-        <Stat label="Vendors" value={p.vendors.length} />
-        <Stat label="DPA signed" value={p.vendors.filter((v) => effective(v) === 'Signed').length} tone="green" />
-        <Stat label="DPA pending" value={p.vendors.filter((v) => effective(v) === 'Pending').length} tone="amber" />
-        <Stat label="DPA expired" value={p.vendors.filter(expired).length} tone="red" />
-      </StatRow>
-      <Note>Priority P3. A vendor without a signed DPA should not receive personal data — e.g. SMS OTP stays off until the SMS gateway DPA is signed.</Note>
-      <DataGrid
+    <PrivacyPage
+      back="/governance/privacy"
+      backLabel="Back to DPDP compliance"
+      Icon={Building}
+      color="text-slate-600 bg-slate-50 border-slate-200"
+      title="Vendors & processors"
+      sub="Cloud, hosting, SMS, email and other processors that handle personal data, with their data-protection agreement status."
+      meta={
+        <>
+          <Badge tone="gray">{p.vendors.length} vendors</Badge>
+          <Badge tone="green">{p.vendors.filter((v) => effective(v) === 'Signed').length} DPA signed</Badge>
+          <Badge tone="amber">{p.vendors.filter((v) => effective(v) === 'Pending').length} DPA pending</Badge>
+          <Badge tone="red">{p.vendors.filter(expired).length} DPA expired</Badge>
+        </>
+      }
+      actions={<Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add vendor</Button>}
+    >
+      <SlimNote text="Priority P3. A vendor without a signed DPA should not receive personal data — e.g. SMS OTP stays off until the SMS gateway DPA is signed." />
+      <PrivacyGrid
         rows={p.vendors}
         cols={cols}
         rowKey={(v) => v.id}
@@ -112,9 +123,10 @@ export default function Vendors() {
           { key: 'svc', label: 'Services', get: (v) => v.service, options: SERVICES },
           { key: 'dpa', label: 'DPA statuses', get: effective, options: DPA },
         ]}
+        minWidth={980}
         actions={(v) => <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditing(v)}>Edit</Button>}
       />
       {editing && <VendorForm initial={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-    </PageShell>
+    </PrivacyPage>
   )
 }

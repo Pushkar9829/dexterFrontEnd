@@ -13,7 +13,6 @@ import {
   type AlfRecord, type AlfResult,
 } from '@/pages/operations/alf/alfData'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, day, inr, onSelect, todayIso, when } from '../shared'
@@ -117,15 +116,26 @@ function RegisterList() {
         title="ALF register"
         singleLine
         breadcrumbs={[...CRUMBS, { label: 'ALF register' }]}
-        meta={<Badge tone="warning">Self Funding only</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge tone="warning">Self Funding only</Badge>
+            {kpi.requested ? (
+              <span title="Awaiting verification / approval">
+                <Badge tone="info">{kpi.requested} awaiting</Badge>
+              </span>
+            ) : null}
+            <span title={`Outstanding (approved ALF not yet recovered) · total disbursed ${inr(kpi.disbursed)} · recovered / adjusted ${inr(kpi.recovered)}`}>
+              <Badge tone={kpi.outstanding ? 'danger' : 'success'}>{inr(kpi.outstanding)} outstanding</Badge>
+            </span>
+            {kpi.overdue ? <Badge tone="danger">{kpi.overdue} recovery overdue</Badge> : null}
+          </span>
+        }
         actions={
           <>
             <LinkButton to="/operations/alf-forecast" variant="ghost" size="sm" icon="trendingUp">
               ALF forecast
             </LinkButton>
-            <Button variant="ghost" size="sm" icon="info" onClick={() => setAbout(true)}>
-              About this register
-            </Button>
+            <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
             <Button variant="secondary" size="sm" icon="download" disabled={!shown.length} onClick={view === 'register' ? exportRegister : exportOutstanding}>
               Export CSV
             </Button>
@@ -137,46 +147,35 @@ function RegisterList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.</p>
-
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-5">
-        <Stat label="Awaiting verification / approval" value={kpi.requested} />
-        <Stat label="Total disbursed" value={inr(kpi.disbursed)} />
-        <Stat label="Recovered / adjusted" value={inr(kpi.recovered)} />
-        <Stat label="Outstanding" value={inr(kpi.outstanding)} />
-        <Stat label="Recovery overdue" value={kpi.overdue} />
-      </div>
+      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title="Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.">
+        Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.
+      </p>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={view}
-            onChange={(v: string) => update({ view: v === 'register' ? '' : v })}
-            tabs={[
-              { value: 'register', label: 'Register', count: list.length },
-              { value: 'outstanding', label: 'Outstanding report', count: outstandingAll },
-            ]}
-          />
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ALF ID, ATM ID, site ID, franchise" aria-label="Search ALF requests" />
-          <Select className="w-48!" value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={view} onChange={onSelect((v) => update({ view: v === 'register' ? '' : v }))} aria-label="View">
+            <option value="register">Register ({list.length})</option>
+            <option value="outstanding">Outstanding report ({outstandingAll})</option>
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ALF ID, ATM ID, site ID, franchise" aria-label="Search ALF requests" />
+          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
             <option value="">All franchises</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </Select>
           {view === 'register' ? (
-            <Select className="w-40!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
-              <option value="">All statuses</option>
+            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+              <option value="">All statuses ({list.length})</option>
               {ALF_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>
+                  {s} ({list.filter((r) => r.status === s).length})
+                </option>
               ))}
             </Select>
           ) : null}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -197,31 +196,29 @@ function RegisterList() {
             minWidth={1150}
             empty={<EmptyState icon={filtered ? 'search' : 'wallet'} title={filtered ? 'No ALF requests match these filters' : 'No ALF requests'} action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null} />}
             columns={[
-              { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium text-brand-700">{r.id}</span> },
+              { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.id}</span> },
               { key: 'date', header: 'Request date', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{day(r.requestDate)}</span> },
-              { key: 'atm', header: 'ATM / site', cell: (r: AlfRecord) => <span className="block"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+              { key: 'atm', header: 'ATM / site', cell: (r: AlfRecord) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
               { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-              { key: 'req', header: 'Requested', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(r.requestedAmount)}</span> },
-              { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{r.approvedAmount != null ? inr(r.approvedAmount) : '—'}</span> },
+              { key: 'req', header: 'Requested', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.requestedAmount)}</span> },
+              { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{r.approvedAmount != null ? inr(r.approvedAmount) : '—'}</span> },
               { key: 'purpose', header: 'Purpose', cell: (r: AlfRecord) => <span className="block max-w-[14rem] truncate" title={r.purpose}>{r.purpose}</span> },
-              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{r.approvedAmount != null ? inr(outstandingOf(r)) : '—'}</span> },
-              { key: 'cl', header: 'CL mapping', cell: (r: AlfRecord) => <span className="text-[12px]">{r.clRefs.join(', ') || '—'}</span> },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{r.approvedAmount != null ? inr(outstandingOf(r)) : '—'}</span> },
+              { key: 'cl', header: 'CL mapping', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate text-[12px]" title={r.clRefs.join(', ') || undefined}>{r.clRefs.join(', ') || '—'}</span> },
               { key: 'st', header: 'Status', cell: (r: AlfRecord) => <AlfStatus status={r.status} /> },
             ]}
           />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="grid shrink-0 gap-2 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
+            {/* outstanding by franchise: one slim strip */}
+            <div className="flex shrink-0 items-center gap-x-5 overflow-x-auto border-b border-line bg-sunken px-3 py-1.5 text-[12px] whitespace-nowrap text-muted">
               {byFranchise.map(([name, x]) => (
-                <div key={name} className="rounded-lg border border-line px-3 py-2">
-                  <div className="text-[13px] font-medium text-ink">{name}</div>
-                  <div className="text-[12px] text-muted">
-                    {x.count} open ALF · <span className="font-medium text-danger-700">{inr(x.amount)}</span>
-                    {x.overdue > 0 ? <span className="text-danger-700"> · {x.overdue} overdue</span> : null}
-                  </div>
-                </div>
+                <span key={name} title={`${name}: ${x.count} open ALF · ${inr(x.amount)}${x.overdue > 0 ? ` · ${x.overdue} overdue` : ''}`}>
+                  <span className="text-ink">{name}</span> {x.count} · <span className="font-medium text-danger-700 tabular-nums">{inr(x.amount)}</span>
+                  {x.overdue > 0 ? <span className="text-danger-700"> · {x.overdue} overdue</span> : null}
+                </span>
               ))}
-              {!byFranchise.length ? <p className="text-[13px] text-muted">Nothing outstanding.</p> : null}
+              {!byFranchise.length ? <span>Nothing outstanding.</span> : null}
             </div>
             <DataTable
               rows={outstanding.slice((page - 1) * limit, page * limit)}
@@ -230,14 +227,14 @@ function RegisterList() {
               minWidth={950}
               empty={<EmptyState icon="checkCircle" title="Nothing outstanding" />}
               columns={[
-                { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium text-brand-700">{r.id}</span> },
-                { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => r.franchiseName },
-                { key: 'site', header: 'Site / ATM', cell: (r: AlfRecord) => `${r.siteId} / ${r.atmId}` },
-                { key: 'dis', header: 'Disbursed', cell: (r: AlfRecord) => (r.disbursementDate ? day(r.disbursementDate) : '—') },
-                { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(r.approvedAmount ?? 0)}</span> },
-                { key: 'rec', header: 'Recovered', align: 'right', cell: (r: AlfRecord) => <span className="tabular-nums">{inr(recoveredOf(r))}</span> },
-                { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="font-medium text-danger-700 tabular-nums">{inr(outstandingOf(r))}</span> },
-                { key: 'exp', header: 'Expected recovery', cell: (r: AlfRecord) => (r.expectedRecoveryDate ? day(r.expectedRecoveryDate) : '—') },
+                { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.id}</span> },
+                { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+                { key: 'site', header: 'Site / ATM', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{`${r.siteId} / ${r.atmId}`}</span> },
+                { key: 'dis', header: 'Disbursed', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{r.disbursementDate ? day(r.disbursementDate) : '—'}</span> },
+                { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.approvedAmount ?? 0)}</span> },
+                { key: 'rec', header: 'Recovered', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{inr(recoveredOf(r))}</span> },
+                { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="font-medium whitespace-nowrap text-danger-700 tabular-nums">{inr(outstandingOf(r))}</span> },
+                { key: 'exp', header: 'Expected recovery', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{r.expectedRecoveryDate ? day(r.expectedRecoveryDate) : '—'}</span> },
                 { key: 'od', header: 'Overdue', cell: (r: AlfRecord) => (overdueDays(r) > 0 ? <Badge tone="danger">{overdueDays(r)} d</Badge> : <Badge tone="success">On time</Badge>) },
               ]}
             />

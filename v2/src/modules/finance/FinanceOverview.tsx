@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, LinkButton, Modal, PageHeader, Select, StatCard, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, LinkButton, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -11,6 +11,7 @@ import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { FIN_STATUSES, STATUS, errText, inr, statusLabel, statusesOf, type FinStatus } from './lib'
 import { GROUP_TITLE, REGISTERS, type Register } from './registers'
+import { Strip, StripItem } from './strip'
 
 // Finance hub (spec §8.1 dashboard, §7 approval management, Part 2 PAN groups, §4.6-4.7 CLF limits, §3.6 SD ledger).
 // One page, tabs in the URL (?tab=…): reached from the Finance & Accounts overview and the register pages.
@@ -85,13 +86,14 @@ function DashboardTab({ sum }: { sum: ReturnType<typeof useApi<Summary>> }) {
   const total = (r: Register) => FIN_STATUSES.reduce((a, s) => a + (counts(r)?.[s] ?? 0), 0)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {dash.error ? <Alert tone="error">{dash.error}</Alert> : null}
-      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-        {KPIS.map(([k, label, icon, kind, to]) => (
-          <StatCard key={k} label={label} icon={icon} to={to} loading={dash.loading && !dash.data} value={dash.data ? (kind === 'money' ? inr(dash.data.kpis[k] ?? 0) : String(dash.data.kpis[k] ?? 0)) : '—'} />
+      {dash.error ? <Alert tone="error" className="shrink-0 !py-1.5">{dash.error}</Alert> : null}
+      {/* the finance figures: one slim strip (wraps to a second line rather than scrolling) */}
+      <Strip wrap>
+        {KPIS.map(([k, label, , kind, to]) => (
+          <StripItem key={k} label={label} to={to} value={dash.data ? (kind === 'money' ? inr(dash.data.kpis[k] ?? 0) : String(dash.data.kpis[k] ?? 0)) : dash.loading ? '…' : '—'} />
         ))}
-        {dash.data?.overLimitFranchises ? <StatCard label="Franchises over CLF limit" icon="alertTriangle" tone="warning" to="/finance?tab=limits" value={String(dash.data.overLimitFranchises)} /> : null}
-      </div>
+        {dash.data?.overLimitFranchises ? <StripItem label="Franchises over CLF limit" to="/finance?tab=limits" value={String(dash.data.overLimitFranchises)} warn /> : null}
+      </Strip>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         {sum.error && !sum.data ? (
           <ErrorState message={sum.error} onRetry={sum.reload} />
@@ -107,7 +109,7 @@ function DashboardTab({ sum }: { sum: ReturnType<typeof useApi<Summary>> }) {
                 key: 'name',
                 header: 'Register',
                 cell: (r: Register) => (
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
                     <Icon name={r.icon} size={15} className="text-muted" />
                     <span className="block">
                       <span className="block font-medium text-ink">{r.title}</span>
@@ -151,18 +153,15 @@ function Approvals() {
   const rows = (q.data?.items ?? []).filter((i) => !stage || i.stage === stage)
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <Tabs
-          inline
-          value={stage || 'all'}
-          onChange={(v: string) => setStage(v === 'all' ? '' : (v as 'verify' | 'approve'))}
-          tabs={[
-            { value: 'all', label: 'All', count: q.data?.items.length },
-            { value: 'verify', label: 'Pending at Finance', count: q.data?.atFinance },
-            { value: 'approve', label: 'Pending at Admin', count: q.data?.atAdmin },
-          ]}
-        />
-        <span className="text-[12px] text-muted">Security deposits, CLF and GST invoices: Finance verifies, then an Admin gives the final approval. Maker, verifier and approver are different people.</span>
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+        <Select className="!max-w-64" value={stage} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStage(e.target.value as '' | 'verify' | 'approve')} aria-label="Waiting for">
+          <option value="">All{q.data ? ` (${q.data.items.length})` : ''}</option>
+          <option value="verify">Pending at Finance{q.data ? ` (${q.data.atFinance})` : ''}</option>
+          <option value="approve">Pending at Admin{q.data ? ` (${q.data.atAdmin})` : ''}</option>
+        </Select>
+        <span className="!min-w-0 !flex-[3] truncate text-[12px] text-muted" title="Security deposits, CLF and GST invoices: Finance verifies, then an Admin gives the final approval. Maker, verifier and approver are different people.">
+          Security deposits, CLF and GST invoices: Finance verifies, then an Admin gives the final approval. Maker, verifier and approver are different people.
+        </span>
       </div>
       {q.error ? (
         <ErrorState message={q.error} onRetry={q.reload} />
@@ -175,15 +174,15 @@ function Approvals() {
           minWidth={900}
           empty={<EmptyState icon="checkCircle" title="Nothing waiting" description="No security deposit, CLF or GST invoice is waiting for a decision." />}
           columns={[
-            { key: 'rec', header: 'Record', cell: (r: Approval) => <span className="font-medium text-ink">{r.recordId}</span> },
-            { key: 'reg', header: 'Register', cell: (r: Approval) => r.label },
+            { key: 'rec', header: 'Record', cell: (r: Approval) => <span className="font-medium whitespace-nowrap text-ink">{r.recordId}</span> },
+            { key: 'reg', header: 'Register', cell: (r: Approval) => <span className="whitespace-nowrap">{r.label}</span> },
             { key: 'stage', header: 'Waiting for', cell: (r: Approval) => <Badge tone={r.stage === 'verify' ? 'warning' : 'info'}>{r.stage === 'verify' ? 'Finance verification' : 'Admin approval'}</Badge> },
-            { key: 'site', header: 'ATM / site', cell: (r: Approval) => r.atmId ?? r.siteId ?? '—' },
-            { key: 'fr', header: 'Franchise', cell: (r: Approval) => r.frId ?? '—' },
-            { key: 'amt', header: 'Amount', align: 'right' as const, cell: (r: Approval) => <span className="tabular-nums">{inr(r.amount)}</span> },
-            { key: 'by', header: 'Made / verified by', cell: (r: Approval) => [r.createdByName, r.verifiedByName].filter(Boolean).join(' → ') },
-            { key: 'since', header: 'Waiting since', cell: (r: Approval) => fmtDateTime(r.waitingSince) },
-            { key: 'me', header: '', align: 'right' as const, cell: (r: Approval) => (r.canAct ? <Badge tone="success">You can act</Badge> : <span className="text-[11px] text-muted">Someone else</span>) },
+            { key: 'site', header: 'ATM / site', cell: (r: Approval) => <span className="whitespace-nowrap">{r.atmId ?? r.siteId ?? '—'}</span> },
+            { key: 'fr', header: 'Franchise', cell: (r: Approval) => <span className="whitespace-nowrap">{r.frId ?? '—'}</span> },
+            { key: 'amt', header: 'Amount', align: 'right' as const, cell: (r: Approval) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
+            { key: 'by', header: 'Made / verified by', cell: (r: Approval) => { const t = [r.createdByName, r.verifiedByName].filter(Boolean).join(' → '); return <span className="block max-w-56 truncate" title={t}>{t}</span> } },
+            { key: 'since', header: 'Waiting since', cell: (r: Approval) => <span className="whitespace-nowrap">{fmtDateTime(r.waitingSince)}</span> },
+            { key: 'me', header: '', align: 'right' as const, cell: (r: Approval) => (r.canAct ? <Badge tone="success">You can act</Badge> : <span className="text-[11px] whitespace-nowrap text-muted">Someone else</span>) },
           ]}
         />
       )}
@@ -212,21 +211,21 @@ function Groups() {
   }
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <Tabs
-          inline
-          value={status || 'all'}
-          onChange={(v: string) => setStatus(v === 'all' ? '' : v)}
-          tabs={[
-            { value: 'all', label: 'All' },
-            { value: 'Pending verification', label: 'Pending verification', count: list.data?.counts['Pending verification'] },
-            { value: 'Verified', label: 'Verified', count: list.data?.counts.Verified },
-            { value: 'Rejected', label: 'Rejected', count: list.data?.counts.Rejected },
-          ]}
-        />
-        <span className="flex-1 text-[12px] text-muted">Franchises sharing one PAN form a group. New or changed groupings wait for manual verification.</span>
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+        <Select className="!max-w-64" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+          <option value="">All statuses</option>
+          {['Pending verification', 'Verified', 'Rejected'].map((s) => (
+            <option key={s} value={s}>
+              {s}
+              {list.data ? ` (${list.data.counts[s] ?? 0})` : ''}
+            </option>
+          ))}
+        </Select>
+        <span className="!min-w-0 !flex-[3] truncate text-[12px] text-muted" title="Franchises sharing one PAN form a group. New or changed groupings wait for manual verification.">
+          Franchises sharing one PAN form a group. New or changed groupings wait for manual verification.
+        </span>
         {allow('Edit') ? (
-          <Button size="sm" variant="secondary" icon="refresh" loading={busy} onClick={rebuild}>
+          <Button className="!min-w-0 !flex-none" size="sm" variant="secondary" icon="refresh" loading={busy} onClick={rebuild}>
             Rebuild from PANs
           </Button>
         ) : null}
@@ -242,9 +241,9 @@ function Groups() {
           minWidth={760}
           empty={<EmptyState icon="users" title="No franchise groups" description="Rebuild from PANs to propose groups from the franchise master." />}
           columns={[
-            { key: 'id', header: 'Group ID', cell: (g: Group) => <span className="font-medium text-ink">{g.groupId}</span> },
-            { key: 'name', header: 'Group', cell: (g: Group) => g.name },
-            { key: 'pan', header: 'PAN', cell: (g: Group) => <span className="font-mono text-[12px]">{g.pan}</span> },
+            { key: 'id', header: 'Group ID', cell: (g: Group) => <span className="font-medium whitespace-nowrap text-ink">{g.groupId}</span> },
+            { key: 'name', header: 'Group', cell: (g: Group) => <span className="block max-w-64 truncate" title={g.name}>{g.name}</span> },
+            { key: 'pan', header: 'PAN', cell: (g: Group) => <span className="font-mono text-[12px] whitespace-nowrap">{g.pan}</span> },
             { key: 'n', header: 'Franchises', align: 'right' as const, cell: (g: Group) => g.members.length },
             { key: 'dir', header: 'Director', cell: (g: Group) => g.directorFrIds.join(', ') || '—' },
             { key: 'st', header: 'Status', cell: (g: Group) => <Badge tone={g.status === 'Verified' ? 'success' : g.status === 'Rejected' ? 'danger' : 'warning'}>{g.status}</Badge> },
@@ -357,11 +356,13 @@ function Limits() {
   }
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <span className="flex-1 text-[12px] text-muted">Self Funding sites: limit = approved CLF; utilized = cash loading in progress (not yet approved). Kept apart from the ATM's physical cash balance. Every change is logged.</span>
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+        <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title="Self Funding sites: limit = approved CLF; utilized = cash loading in progress (not yet approved). Kept apart from the ATM's physical cash balance. Every change is logged.">
+          Self Funding sites: limit = approved CLF; utilized = cash loading in progress (not yet approved). Kept apart from the ATM's physical cash balance. Every change is logged.
+        </span>
         {q.data?.overLimit ? <Badge tone="warning">{q.data.overLimit} over limit</Badge> : null}
         {allow('Approve') && role !== 'Franchisee' ? (
-          <Button size="sm" variant="secondary" icon="alertTriangle" onClick={check}>
+          <Button className="shrink-0" size="sm" variant="secondary" icon="alertTriangle" onClick={check}>
             Raise over-limit alerts
           </Button>
         ) : null}
@@ -377,11 +378,11 @@ function Limits() {
           minWidth={720}
           empty={<EmptyState icon="banknote" title="No Self Funding sites" description="Limits apply to franchises with Self Funding sites." />}
           columns={[
-            { key: 'fr', header: 'Franchise', cell: (l: Limit) => <span className="font-medium text-ink">{l.frId}</span> },
+            { key: 'fr', header: 'Franchise', cell: (l: Limit) => <span className="font-medium whitespace-nowrap text-ink">{l.frId}</span> },
             { key: 'sites', header: 'Self Funding sites', align: 'right' as const, cell: (l: Limit) => l.sites.length },
-            { key: 'lim', header: 'Limit (approved CLF)', align: 'right' as const, cell: (l: Limit) => inr(l.limit) },
-            { key: 'use', header: 'Utilized', align: 'right' as const, cell: (l: Limit) => inr(l.utilized) },
-            { key: 'av', header: 'Available', align: 'right' as const, cell: (l: Limit) => inr(l.available) },
+            { key: 'lim', header: 'Limit (approved CLF)', align: 'right' as const, cell: (l: Limit) => <span className="whitespace-nowrap tabular-nums">{inr(l.limit)}</span> },
+            { key: 'use', header: 'Utilized', align: 'right' as const, cell: (l: Limit) => <span className="whitespace-nowrap tabular-nums">{inr(l.utilized)}</span> },
+            { key: 'av', header: 'Available', align: 'right' as const, cell: (l: Limit) => <span className="whitespace-nowrap tabular-nums">{inr(l.available)}</span> },
             { key: 'st', header: '', cell: (l: Limit) => (l.overLimit ? <Badge tone="danger">Over limit</Badge> : <Badge tone="success">Within limit</Badge>) },
           ]}
         />
@@ -410,13 +411,13 @@ function Ledger() {
   const k = q.data?.kpis
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Required SD" icon="shield" loading={q.loading && !q.data} value={k ? inr(k.required) : '—'} />
-        <StatCard label="Received (approved)" icon="checkCircle" loading={q.loading && !q.data} value={k ? inr(k.received) : '—'} />
-        <StatCard label="Pending balance" icon="clock" tone="warning" loading={q.loading && !q.data} value={k ? inr(k.pending) : '—'} />
-        <StatCard label="Pending at Finance / Admin" icon="listChecks" loading={q.loading && !q.data} value={k ? `${k.pendingAtFinance} / ${k.pendingAtAdmin}` : '—'} />
-        <StatCard label="Refunds waiting" icon="wallet" loading={q.loading && !q.data} value={k ? String(k.refundsWaiting) : '—'} />
-      </div>
+      <Strip>
+        <StripItem label="Required SD" value={k ? inr(k.required) : q.loading ? '…' : '—'} />
+        <StripItem label="Received (approved)" value={k ? inr(k.received) : '—'} />
+        <StripItem label="Pending balance" value={k ? inr(k.pending) : '—'} warn={!!k?.pending} />
+        <StripItem label="Pending at Finance / Admin" value={k ? `${k.pendingAtFinance} / ${k.pendingAtAdmin}` : '—'} warn={!!(k?.pendingAtFinance || k?.pendingAtAdmin)} />
+        <StripItem label="Refunds waiting" value={k ? String(k.refundsWaiting) : '—'} warn={!!k?.refundsWaiting} />
+      </Strip>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         {q.error ? (
           <ErrorState message={q.error} onRetry={q.reload} />
@@ -428,14 +429,14 @@ function Ledger() {
             onRowClick={(r: LedgerRow) => navigate(`/finance/security-deposits?siteId=${encodeURIComponent(r.siteId)}`)}
             minWidth={900}
             columns={[
-              { key: 'site', header: 'Site / ATM', cell: (r: LedgerRow) => `${r.siteId}${r.atmId ? ` · ${r.atmId}` : ''}` },
-              { key: 'fr', header: 'Franchise', cell: (r: LedgerRow) => r.franchiseeName ?? r.frId ?? '—' },
-              { key: 'grp', header: 'Group', cell: (r: LedgerRow) => r.groupId ?? '—' },
-              { key: 'req', header: 'Required', align: 'right' as const, cell: (r: LedgerRow) => inr(r.required) },
-              { key: 'rec', header: 'Received', align: 'right' as const, cell: (r: LedgerRow) => inr(r.received) },
-              { key: 'ref', header: 'Refunded', align: 'right' as const, cell: (r: LedgerRow) => inr(r.refunded) },
+              { key: 'site', header: 'Site / ATM', cell: (r: LedgerRow) => <span className="whitespace-nowrap">{`${r.siteId}${r.atmId ? ` · ${r.atmId}` : ''}`}</span> },
+              { key: 'fr', header: 'Franchise', cell: (r: LedgerRow) => <span className="block max-w-56 truncate" title={r.franchiseeName ?? r.frId}>{r.franchiseeName ?? r.frId ?? '—'}</span> },
+              { key: 'grp', header: 'Group', cell: (r: LedgerRow) => <span className="whitespace-nowrap">{r.groupId ?? '—'}</span> },
+              { key: 'req', header: 'Required', align: 'right' as const, cell: (r: LedgerRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.required)}</span> },
+              { key: 'rec', header: 'Received', align: 'right' as const, cell: (r: LedgerRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.received)}</span> },
+              { key: 'ref', header: 'Refunded', align: 'right' as const, cell: (r: LedgerRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.refunded)}</span> },
               { key: 'pen', header: 'Pending', align: 'right' as const, cell: (r: LedgerRow) => (r.pending ? <Badge tone="warning">{inr(r.pending)}</Badge> : <span className="text-subtle">{inr(0)}</span>) },
-              { key: 'wait', header: 'Awaiting approval', align: 'right' as const, cell: (r: LedgerRow) => inr(r.waiting) },
+              { key: 'wait', header: 'Awaiting approval', align: 'right' as const, cell: (r: LedgerRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.waiting)}</span> },
               { key: 'n', header: 'Entries', align: 'right' as const, cell: (r: LedgerRow) => r.entries },
             ]}
           />

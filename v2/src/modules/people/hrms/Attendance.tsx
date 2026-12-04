@@ -3,13 +3,11 @@ import { get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { fetchAll } from '@/data/bizApi'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select, StatCard } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { errMsg, fmtDay, fmtTime, istIso, istToday, type InputEv, type SelectEv } from '../lib'
-import { Toolbar } from '../ui'
 
 // Same data and actions as the current HRMS › Attendance screen: GET /hrms/attendance?date= (server limits roles
 // without HRMS Edit to their own rows), stats, punch in / out, HR "mark attendance", shift / status filters, CSV export.
@@ -64,6 +62,14 @@ export default function Attendance() {
     [list.data, values.shift, values.status],
   )
   const stats = list.data?.stats
+  // counts for the status dropdown: the loaded day (search applied server-side), within the chosen shift
+  const statusCounts = useMemo(() => {
+    const c: Record<string, number> = {}
+    ;(list.data?.rows ?? []).forEach((r) => {
+      if (!values.shift || (r.shift ?? 'General').toLowerCase().includes(values.shift.toLowerCase())) c[r.status] = (c[r.status] ?? 0) + 1
+    })
+    return c
+  }, [list.data, values.shift])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
   // the day and the status tab are the view: Clear resets search and shift only, in one URL update
   const filtered = Boolean(values.q || values.shift)
@@ -98,7 +104,23 @@ export default function Attendance() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Attendance"
-        meta={list.data ? <Badge>{rows.length} records</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Badge>{rows.length} records</Badge>
+              {stats ? (
+                <>
+                  <Badge tone="success">
+                    {stats.present} present{stats.total ? ` · ${Math.round((stats.present / stats.total) * 100)}%` : ''}
+                  </Badge>
+                  {stats.late ? <Badge tone="warning">{stats.late} late</Badge> : null}
+                  {stats.onLeave ? <Badge tone="violet">{stats.onLeave} on leave</Badge> : null}
+                  {stats.halfDay ? <Badge tone="info">{stats.halfDay} half day</Badge> : null}
+                </>
+              ) : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
@@ -125,36 +147,19 @@ export default function Attendance() {
         }
       />
 
-      <div className="mb-3 grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Staff on roster" value={stats?.total} hint={fmtDay(date)} icon="users" loading={list.loading && !stats} />
-        <StatCard
-          label="Present"
-          value={stats?.present}
-          hint={stats?.total ? `${Math.round((stats.present / stats.total) * 100)}% attendance rate` : '—'}
-          icon="checkCircle"
-          tone="success"
-          loading={list.loading && !stats}
-        />
-        <StatCard label="Late punches" value={stats?.late} hint="Punched in after shift start" icon="clock" tone="warning" loading={list.loading && !stats} />
-        <StatCard
-          label="On leave / half day"
-          value={stats ? stats.onLeave + stats.halfDay : undefined}
-          hint={stats ? `${stats.onLeave} on leave · ${stats.halfDay} half day` : undefined}
-          icon="calendar"
-          loading={list.loading && !stats}
-        />
-      </div>
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <Toolbar>
-          <Tabs
-            inline
-            value={values.status || 'all'}
-            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All' }, ...STATUSES.map((s) => ({ value: s, label: s }))]}
-          />
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search attendance" />
-          <Select className="w-48" value={values.shift} onChange={(e: SelectEv) => update({ shift: e.target.value })} aria-label="Shift">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.status || 'all'} onChange={(e: SelectEv) => update({ status: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+            <option value="all">All{list.data ? ` (${Object.values(statusCounts).reduce((a, b) => a + b, 0)})` : ''}</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+                {list.data ? ` (${statusCounts[s] ?? 0})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search attendance" />
+          <Select value={values.shift} onChange={(e: SelectEv) => update({ shift: e.target.value })} aria-label="Shift">
             <option value="">Any shift</option>
             {SHIFTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -163,11 +168,11 @@ export default function Attendance() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-        </Toolbar>
+        </div>
 
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -197,17 +202,17 @@ export default function Attendance() {
                 key: 'dept',
                 header: 'Department and role',
                 cell: (r: ApiRow) => (
-                  <span className="block">
-                    <span className="block text-ink-soft">{r.department}</span>
-                    <span className="block text-[11px] text-muted">{r.designation ?? '—'}</span>
+                  <span className="block max-w-[14rem]">
+                    <span className="block truncate text-ink-soft" title={r.department}>{r.department}</span>
+                    <span className="block truncate text-[11px] text-muted" title={r.designation}>{r.designation ?? '—'}</span>
                   </span>
                 ),
               },
               { key: 'shift', header: 'Shift', cell: (r: ApiRow) => <span className="whitespace-nowrap text-ink-soft">{r.shift ?? 'General (09:30–18:30)'}</span> },
-              { key: 'in', header: 'Punch in', cell: (r: ApiRow) => <span className="tabular-nums">{fmtTime(r.punchIn)}</span> },
-              { key: 'out', header: 'Punch out', cell: (r: ApiRow) => <span className="tabular-nums">{fmtTime(r.punchOut)}</span> },
+              { key: 'in', header: 'Punch in', cell: (r: ApiRow) => <span className="whitespace-nowrap tabular-nums">{fmtTime(r.punchIn)}</span> },
+              { key: 'out', header: 'Punch out', cell: (r: ApiRow) => <span className="whitespace-nowrap tabular-nums">{fmtTime(r.punchOut)}</span> },
               { key: 'work', header: 'Work hours', cell: (r: ApiRow) => <span className="whitespace-nowrap text-ink-soft tabular-nums">{workText(r)}</span> },
-              { key: 'status', header: 'Status', cell: (r: ApiRow) => <Badge tone={ATT_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge> },
+              { key: 'status', header: 'Status', cell: (r: ApiRow) => <span className="whitespace-nowrap"><Badge tone={ATT_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge></span> },
             ]}
           />
         )}

@@ -7,7 +7,6 @@ import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
 import { TXN_VERIFICATION, editTxnAsync, exportTxnCsv, fetchTxnDetail, returnTxnAsync, txnLoader, useTxnStore, verifyTxnAsync, type ImportBatch, type TxnInput, type TxnRecord } from '@/data/txnData'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, day, inr, onSelect, when } from '../shared'
@@ -30,6 +29,7 @@ export default function TxnList() {
   const [sel, setSel] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [roles, setRoles] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [dialog, setDialog] = useState<{ kind: 'edit' | 'return' | 'history'; r: TxnRecord } | null>(null)
   const tab = values.tab === 'batches' ? 'batches' : 'records'
   const rows = useMemo(
@@ -68,6 +68,9 @@ export default function TxnList() {
     else toast.success(`${res.done} record(s) verified`)
   }
   const sum = rows.reduce((s, r) => s + r.amount, 0)
+  const pendingAll = records.filter((r) => r.verification === 'Pending Verification').length
+  const returnedAll = records.filter((r) => r.verification === 'Returned for Correction').length
+  const moreActive = [values.batch, values.from || values.to].filter(Boolean).length
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -75,7 +78,18 @@ export default function TxnList() {
         title="Transaction data"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data' }]}
-        meta={<Badge>{records.length} records</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge>{records.length} records</Badge>
+            <span title={`Filtered: ${rows.length.toLocaleString('en-IN')} records · ${rows.reduce((s, r) => s + r.txnCount, 0).toLocaleString('en-IN')} transactions · ${inr(sum)}`}>
+              <Badge tone="brand">
+                {rows.reduce((s, r) => s + r.txnCount, 0).toLocaleString('en-IN')} txns · {inr(sum)}
+              </Badge>
+            </span>
+            {pendingAll ? <Badge tone="warning">{pendingAll} pending verification</Badge> : null}
+            {returnedAll ? <Badge tone="danger">{returnedAll} returned</Badge> : null}
+          </span>
+        }
         actions={
           <>
             <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
@@ -94,37 +108,54 @@ export default function TxnList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">
-        Entered, imported or updated only by CRM executives or authorised users. Franchises see their own mapped sites read-only in the mobile app.
-      </p>
-      {!rights.create && !rights.edit ? (
-        <Alert tone="info" className="mb-3 shrink-0">
-          View and analyse access only for your role ({role}).
-        </Alert>
-      ) : null}
-
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-5">
-        <Stat label="Records (filtered)" value={rows.length.toLocaleString('en-IN')} />
-        <Stat label="Transactions" value={rows.reduce((s, r) => s + r.txnCount, 0).toLocaleString('en-IN')} />
-        <Stat label="Amount" value={inr(sum)} />
-        {(['Pending Verification', 'Returned for Correction'] as const).map((v) => (
-          <button key={v} type="button" className="rounded-lg text-left hover:shadow-card" aria-pressed={values.ver === v} onClick={() => update({ tab: '', ver: v })}>
-            <Stat label={v === 'Pending Verification' ? 'Pending verification' : 'Returned'} value={records.filter((r) => r.verification === v).length} className={values.ver === v ? 'border-brand-500' : ''} />
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const note = `Entered, imported or updated only by CRM executives or authorised users. Franchises see their own mapped sites read-only in the mobile app.${!rights.create && !rights.edit ? ` View and analyse access only for your role (${role}).` : ''}`
+        return (
+          <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
+            {note}
+          </p>
+        )
+      })()}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={tab}
-            onChange={(v: string) => update({ tab: v === 'records' ? '' : v })}
-            tabs={[
-              { value: 'records', label: 'Transaction records', count: rows.length },
-              { value: 'batches', label: 'Import batches', count: batches.length },
-            ]}
-          />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab} onChange={onSelect((v) => update({ tab: v === 'records' ? '' : v }))} aria-label="View">
+            <option value="records">Transaction records ({rows.length})</option>
+            <option value="batches">Import batches ({batches.length})</option>
+          </Select>
+          {tab === 'records' ? (
+            <>
+              <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM, site, franchise, source" aria-label="Search records" />
+              <Select value={values.ver} onChange={onSelect((ver) => update({ ver }))} aria-label="Verification">
+                <option value="">All verification ({records.length})</option>
+                {TXN_VERIFICATION.map((v) => (
+                  <option key={v} value={v}>
+                    {v} ({records.filter((r) => r.verification === v).length})
+                  </option>
+                ))}
+              </Select>
+              <Select value={values.mode} onChange={onSelect((mode) => update({ mode }))} aria-label="Entry mode">
+                <option value="">All entry modes</option>
+                <option>Manual</option>
+                <option>Import</option>
+              </Select>
+              <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
+                More{moreActive ? ` (${moreActive})` : ''}
+              </Button>
+              {filtered ? (
+                <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
+                  Clear
+                </Button>
+              ) : null}
+              {rights.verify ? (
+                <Button size="sm" className="!min-w-0 !flex-none" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
+                  Verify selected ({sel.length})
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <span className="!flex-[3]" />
+          )}
         </div>
         {load.error ? (
           <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void txnLoader.reload()}>Retry</Button>}>
@@ -134,41 +165,6 @@ export default function TxnList() {
 
         {tab === 'records' ? (
           <>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-              <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM, site, franchise, source" aria-label="Search records" />
-              <Select className="w-48!" value={values.ver} onChange={onSelect((ver) => update({ ver }))} aria-label="Verification">
-                <option value="">All verification</option>
-                {TXN_VERIFICATION.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </Select>
-              <Select className="w-36!" value={values.mode} onChange={onSelect((mode) => update({ mode }))} aria-label="Entry mode">
-                <option value="">All entry modes</option>
-                <option>Manual</option>
-                <option>Import</option>
-              </Select>
-              <Select className="w-40!" value={values.batch} onChange={onSelect((batch) => update({ batch }))} aria-label="Import batch">
-                <option value="">All batches</option>
-                {batches.map((b) => (
-                  <option key={b.id}>{b.id}</option>
-                ))}
-              </Select>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
-                <span className="text-muted">–</span>
-                <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
-              </span>
-              {filtered ? (
-                <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                  Clear
-                </Button>
-              ) : null}
-              {rights.verify ? (
-                <Button size="sm" className="ml-auto" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
-                  Verify selected ({sel.length})
-                </Button>
-              ) : null}
-            </div>
             {load.error && !records.length ? (
               <ErrorState message={load.error} onRetry={() => void txnLoader.reload()} />
             ) : (
@@ -198,21 +194,21 @@ export default function TxnList() {
                         },
                       ]
                     : []),
-                  { key: 'id', header: 'Record', cell: (r: TxnRecord) => <span className="font-medium text-ink">{r.id}</span> },
+                  { key: 'id', header: 'Record', cell: (r: TxnRecord) => <span className="font-medium whitespace-nowrap text-ink">{r.id}</span> },
                   { key: 'date', header: 'Date', cell: (r: TxnRecord) => <span className="whitespace-nowrap">{day(r.txnDate)}</span> },
-                  { key: 'atm', header: 'ATM / site', cell: (r: TxnRecord) => <span className="block"><span className="block">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+                  { key: 'atm', header: 'ATM / site', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><span className="block">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
                   { key: 'fr', header: 'Franchise', cell: (r: TxnRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-                  { key: 'cnt', header: 'Txn count', align: 'right', cell: (r: TxnRecord) => <span className="tabular-nums">{r.txnCount.toLocaleString('en-IN')}</span> },
-                  { key: 'wd', header: 'W / D', align: 'right', cell: (r: TxnRecord) => <span className="tabular-nums">{r.withdrawalCount} / {r.depositCount}</span> },
-                  { key: 'amt', header: 'Amount', align: 'right', cell: (r: TxnRecord) => <span className="tabular-nums">{inr(r.amount)}</span> },
-                  { key: 'src', header: 'Source / batch', cell: (r: TxnRecord) => <span className="block max-w-[200px]"><span className="block truncate" title={r.sourceRef}>{r.sourceRef}</span><span className="block text-[11px] text-muted">{r.importBatch ?? r.entryMode}</span></span> },
-                  { key: 'ver', header: 'Verification', cell: (r: TxnRecord) => <span className="block"><Badge tone={verTone(r.verification)} dot>{r.verification}</Badge>{r.verifiedBy ? <span className="block text-[11px] text-muted">{r.verifiedBy}</span> : null}</span> },
-                  { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
+                  { key: 'cnt', header: 'Txn count', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.txnCount.toLocaleString('en-IN')}</span> },
+                  { key: 'wd', header: 'W / D', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.withdrawalCount} / {r.depositCount}</span> },
+                  { key: 'amt', header: 'Amount', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
+                  { key: 'src', header: 'Source / batch', cell: (r: TxnRecord) => <span className="block max-w-[200px]"><span className="block truncate" title={r.sourceRef}>{r.sourceRef}</span><span className="block text-[11px] whitespace-nowrap text-muted">{r.importBatch ?? r.entryMode}</span></span> },
+                  { key: 'ver', header: 'Verification', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><Badge tone={verTone(r.verification)} dot>{r.verification}</Badge>{r.verifiedBy ? <span className="block text-[11px] text-muted">{r.verifiedBy}</span> : null}</span> },
+                  { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
                   {
                     key: 'act',
                     header: '',
                     cell: (r: TxnRecord) => (
-                      <span className="flex justify-end gap-1">
+                      <span className="flex justify-end gap-1 whitespace-nowrap">
                         {rights.edit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog({ kind: 'edit', r })}>Edit</Button> : null}
                         {rights.verify && r.verification === 'Pending Verification' ? (
                           <Button size="sm" variant="ghost" disabled={r.trail.createdBy === actorName()} title={r.trail.createdBy === actorName() ? 'You created this record' : undefined} onClick={() => setDialog({ kind: 'return', r })}>
@@ -235,19 +231,38 @@ export default function TxnList() {
             minWidth={1000}
             empty={<EmptyState icon="file" title="No import batches" description="Each imported file becomes a batch with its accepted and rejected rows." />}
             columns={[
-              { key: 'id', header: 'Batch', cell: (b: ImportBatch) => <span className="font-medium">{b.id}</span> },
-              { key: 'file', header: 'File', cell: (b: ImportBatch) => b.fileName },
-              { key: 'by', header: 'Imported', cell: (b: ImportBatch) => <span className="block"><span className="block">{b.by}</span><span className="block text-[11px] text-muted">{when(b.at)}</span></span> },
+              { key: 'id', header: 'Batch', cell: (b: ImportBatch) => <span className="font-medium whitespace-nowrap">{b.id}</span> },
+              { key: 'file', header: 'File', cell: (b: ImportBatch) => <span className="block max-w-56 truncate" title={b.fileName}>{b.fileName}</span> },
+              { key: 'by', header: 'Imported', cell: (b: ImportBatch) => <span className="block"><span className="block">{b.by}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(b.at)}</span></span> },
               { key: 'tot', header: 'Rows', align: 'right', cell: (b: ImportBatch) => b.total },
               { key: 'acc', header: 'Accepted', align: 'right', cell: (b: ImportBatch) => <span className="text-success-700">{b.accepted}</span> },
               { key: 'rej', header: 'Rejected', align: 'right', cell: (b: ImportBatch) => <span className={b.rejected ? 'text-danger-700' : ''}>{b.rejected}</span> },
-              { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] text-[11px] whitespace-normal text-muted">{b.errors.join(' · ') || '—'}</span> },
+              { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] truncate text-[11px] text-muted" title={b.errors.join(' · ') || undefined}>{b.errors.join(' · ') || '—'}</span> },
               { key: 'act', header: '', cell: (b: ImportBatch) => <Button size="sm" variant="secondary" onClick={() => update({ tab: '', batch: b.id })}>View rows</Button> },
             ]}
           />
         )}
       </Card>
 
+      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied as you change them." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
+        <div className="space-y-3">
+          <Field label="Import batch">
+            <Select value={values.batch} onChange={onSelect((batch) => update({ batch }))} aria-label="Import batch">
+              <option value="">All batches</option>
+              {batches.map((b) => (
+                <option key={b.id}>{b.id}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Transaction date">
+            <span className="flex items-center gap-1.5">
+              <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
+              <span className="text-muted">–</span>
+              <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
+            </span>
+          </Field>
+        </div>
+      </Modal>
       <RolesModal open={roles} modules={['Transaction Data']} onClose={() => setRoles(false)} />
       {dialog?.kind === 'edit' ? <EditModal key={`e-${dialog.r.id}`} r={dialog.r} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'return' ? <ReturnModal key={`r-${dialog.r.id}`} r={dialog.r} onClose={() => setDialog(null)} /> : null}

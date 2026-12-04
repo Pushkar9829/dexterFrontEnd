@@ -59,28 +59,28 @@ export function GrievancesPage() {
   const real = p.grievances.filter((g) => !g.draft)
   const status = (g: Grievance) => (g.draft ? 'Draft' : g.status)
   const columns: Col<Grievance>[] = [
-    { key: 'id', header: 'Complaint', cell: (g) => <span className="font-mono text-[12px] font-medium text-ink">{g.id}</span>, csv: (g) => g.id },
+    { key: 'id', header: 'Complaint', cell: (g) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{g.id}</span>, csv: (g) => g.id },
     { key: 'at', header: 'Registered', cell: (g) => <span className="whitespace-nowrap text-muted">{fmtDT(g.createdAt)}</span>, csv: (g) => fmtDT(g.createdAt) },
     {
       key: 'who',
       header: 'Complainant',
       cell: (g) => (
         <span className="block">
-          <span className="block text-ink">{g.complainant.name}</span>
+          <span className="block whitespace-nowrap text-ink">{g.complainant.name}</span>
           <span className="block text-[11px] text-muted">{g.source}</span>
         </span>
       ),
       csv: (g) => g.complainant.name,
     },
-    { key: 'cat', header: 'Category', cell: (g) => g.category || '—', csv: (g) => g.category },
+    { key: 'cat', header: 'Category', cell: (g) => <span className="whitespace-nowrap">{g.category || '—'}</span>, csv: (g) => g.category },
     { key: 'subj', header: 'Subject', cell: (g) => <span className="block max-w-[16rem] truncate text-ink-soft" title={g.subject}>{g.subject}</span>, csv: (g) => g.subject },
     { key: 'pri', header: 'Priority', cell: (g) => <Badge tone={PRIO_TONE[g.priority]}>{g.priority}</Badge>, csv: (g) => g.priority },
-    { key: 'dept', header: 'Assigned to', cell: (g) => <span className="text-[12px] text-ink-soft">{g.department || 'Unassigned'}{g.officer ? ` · ${g.officer}` : ''}</span>, csv: (g) => `${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}` },
+    { key: 'dept', header: 'Assigned to', cell: (g) => <span className="block max-w-[14rem] truncate text-[12px] whitespace-nowrap text-ink-soft" title={`${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}`}>{g.department || 'Unassigned'}{g.officer ? ` · ${g.officer}` : ''}</span>, csv: (g) => `${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}` },
     {
       key: 'st',
       header: 'Status',
       cell: (g) => (
-        <span className="flex flex-wrap items-center gap-1">
+        <span className="flex items-center gap-1 whitespace-nowrap">
           <Badge tone={G_TONE[status(g)]} dot>
             {status(g)}
           </Badge>
@@ -138,6 +138,7 @@ export function GrievancesPage() {
       emptyTitle="No complaints in this list"
       emptyText="Personal-data complaints registered here or by users in My privacy show up in this list."
       minWidth={1200}
+      oneLine
     />
   )
 }
@@ -152,7 +153,7 @@ export function BreachesPage() {
   const reportState = (b: Breach) => (b.draft ? 'Draft' : b.boardDetailed ? 'Detailed report sent' : boardDeadline(b, hours) < now ? 'Report overdue' : 'Report pending')
   const realB = p.breaches.filter((b) => !b.draft)
   const columns: Col<Breach>[] = [
-    { key: 'id', header: 'Incident', cell: (b) => <span className="font-mono text-[12px] font-medium text-ink">{b.id}</span>, csv: (b) => b.id },
+    { key: 'id', header: 'Incident', cell: (b) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{b.id}</span>, csv: (b) => b.id },
     {
       key: 'title',
       header: 'Title',
@@ -168,10 +169,10 @@ export function BreachesPage() {
     },
     { key: 'det', header: 'Detected', cell: (b) => <span className="whitespace-nowrap text-muted">{fmtDT(b.detectedAt)}</span>, csv: (b) => fmtDT(b.detectedAt) },
     { key: 'sev', header: 'Severity', cell: (b) => <Badge tone={b.severity === 'Critical' || b.severity === 'High' ? 'danger' : b.severity === 'Medium' ? 'warning' : 'info'}>{b.severity}</Badge>, csv: (b) => b.severity },
-    { key: 'types', header: 'Affected data', cell: (b) => <span className="block max-w-[14rem] text-[12px] text-ink-soft">{b.dataTypes.join(', ')}</span>, csv: (b) => b.dataTypes.join(', ') },
+    { key: 'types', header: 'Affected data', cell: (b) => <span className="block max-w-[14rem] truncate text-[12px] text-ink-soft" title={b.dataTypes.join(', ')}>{b.dataTypes.join(', ')}</span>, csv: (b) => b.dataTypes.join(', ') },
     { key: 'users', header: 'Affected users', align: 'right', cell: (b) => <span className="tabular-nums">{b.affectedUsers.length}</span>, csv: (b) => String(b.affectedUsers.length) },
     { key: 'st', header: 'Status', cell: (b) => <Badge tone={B_TONE[b.draft ? 'Draft' : b.status]} dot>{b.draft ? 'Draft' : b.status}</Badge>, csv: (b) => (b.draft ? 'Draft' : b.status) },
-    { key: 'board', header: 'Board report', cell: (b) => <span className={reportState(b) === 'Report overdue' ? 'font-medium text-danger-700' : 'text-muted'}>{reportState(b)}</span>, csv: reportState },
+    { key: 'board', header: 'Board report', cell: (b) => <span className={reportState(b) === 'Report overdue' ? 'font-medium whitespace-nowrap text-danger-700' : 'whitespace-nowrap text-muted'}>{reportState(b)}</span>, csv: reportState },
   ]
   return (
     <ClientList
@@ -215,15 +216,19 @@ export function BreachesPage() {
               { label: 'Closed', value: realB.filter((b) => b.status === 'Closed').length, tone: 'success' },
             ]}
           />
-          <Alert tone="warning" className="mb-3">
-            DPDP Rules 2025, Rule 7: tell affected people and the Data Protection Board without delay, and send the detailed report to the Board within {hours} hours of becoming aware (unless the Board allows more time in writing).
-          </Alert>
+          <p
+            className="mb-2 truncate rounded-md border border-line bg-warning-50 px-3 py-1.5 text-[12px] text-warning-700"
+            title={`DPDP Rules 2025, Rule 7: tell affected people and the Data Protection Board without delay, and send the detailed report to the Board within ${hours} hours of becoming aware (unless the Board allows more time in writing).`}
+          >
+            <b>Rule 7:</b> tell affected people and the Board without delay; detailed report to the Board within {hours} hours of becoming aware.
+          </p>
         </>
       }
       onRowClick={(b) => navigate(`${P}/breaches/${b.id}`)}
       emptyTitle="No incidents in this list"
       emptyText="Record every unauthorised access, data theft, leak or accidental disclosure here."
       minWidth={1150}
+      oneLine
     />
   )
 }
@@ -243,7 +248,7 @@ export function RightsPage() {
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<RightsRequest | null>(null)
   const columns: Col<RightsRequest>[] = [
-    { key: 'id', header: 'Request', cell: (r) => <span className="font-mono text-[12px] font-medium text-ink">{r.id}</span>, csv: (r) => r.id },
+    { key: 'id', header: 'Request', cell: (r) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{r.id}</span>, csv: (r) => r.id },
     { key: 'at', header: 'Received', cell: (r) => <span className="whitespace-nowrap text-muted">{fmtDT(r.createdAt)}</span>, csv: (r) => fmtDT(r.createdAt) },
     {
       key: 'who',
@@ -310,6 +315,7 @@ export function RightsPage() {
         emptyTitle="No requests in this list"
         emptyText="Access, correction, erasure, grievance, consent withdrawal and nomination requests show up here."
         minWidth={1100}
+        oneLine
       />
       <NewRightsRequest open={creating} onClose={() => setCreating(false)} />
       <RightsDialog r={open ? (p.rights.find((x) => x.id === open.id) ?? open) : null} onClose={() => setOpen(null)} />

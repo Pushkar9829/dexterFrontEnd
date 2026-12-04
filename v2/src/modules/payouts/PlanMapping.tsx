@@ -19,7 +19,7 @@ import {
 } from '@/pages/payout/plans/model'
 import { Alert, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
-import { AreaTabs, PayoutDataNotice, Status, type SelectEvent } from './shared'
+import { AreaTabs, PayoutDataNotice, Status, type SelectEvent, FILTER_ROW } from './shared'
 import { FIn, FSel } from './table'
 import { decideMappings } from './actions'
 
@@ -81,9 +81,15 @@ export default function PlanMapping() {
         }
       />
       <div className="space-y-3">
-        <p className="-mt-2 text-[13px] text-muted">Map approved plan versions to ATM sites and beneficiaries. One plan per site, beneficiary and period; every mapping needs a checker.</p>
-        <Tabs inline value={mode} onChange={(v: Mode) => setMode(v)} tabs={[{ value: 'Individual', label: 'Individual mapping' }, { value: 'Bulk', label: 'Bulk mapping' }, { value: 'Rule-based', label: 'Rule-based mapping' }]} />
-        <Alert tone="info">Only Active (approved) plan versions can be mapped and the version is stored on the mapping for historical calculations. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites.</Alert>
+        <div className="-mt-1 flex items-center gap-3">
+          <Tabs inline value={mode} onChange={(v: Mode) => setMode(v)} tabs={[{ value: 'Individual', label: 'Individual mapping' }, { value: 'Bulk', label: 'Bulk mapping' }, { value: 'Rule-based', label: 'Rule-based mapping' }]} />
+          <p
+            className="min-w-0 flex-1 truncate text-[12px] text-muted"
+            title="Map approved plan versions to ATM sites and beneficiaries. One plan per site, beneficiary and period; every mapping needs a checker. Only Active (approved) plan versions can be mapped and the version is stored on the mapping for historical calculations. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites."
+          >
+            Only Active (approved) plan versions can be mapped; one plan per site, beneficiary and period; every mapping needs a checker. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites.
+          </p>
+        </div>
         {mode === 'Individual' ? <IndividualMapping /> : mode === 'Bulk' ? <BulkMapping /> : <RuleMapping />}
         <MappingList />
       </div>
@@ -368,22 +374,22 @@ function BulkMapping() {
         <PlanPicker d={d} set={(p) => { set(p); setPicked(new Set()); setPage(1) }} errors={show ? errors : {}} />
         <BeneficiaryAndDates d={d} set={set} errors={show ? errors : {}} n0={4} />
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-y border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-56" value={f.q} onChange={(v: string) => setFilter({ q: v })} placeholder="ATM / Site / city / MF" aria-label="Search sites" />
-        <Select className="w-44" value={f.state} onChange={(e: SelectEvent) => setFilter({ state: e.target.value })} aria-label="State">
+      <div className={`${FILTER_ROW} border-t`}>
+        <SearchInput className="!min-w-44 !flex-[1.6]" value={f.q} onChange={(v: string) => setFilter({ q: v })} placeholder="ATM / Site / city / MF" aria-label="Search sites" />
+        <Select value={f.state} onChange={(e: SelectEvent) => setFilter({ state: e.target.value })} aria-label="State">
           <option value="">All states</option>
           {states.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <Select className="w-40" value={f.type} onChange={(e: SelectEvent) => setFilter({ type: e.target.value })} aria-label="Site type">
+        <Select value={f.type} onChange={(e: SelectEvent) => setFilter({ type: e.target.value })} aria-label="Site type">
           <option value="">All site types</option>
           {types.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <label className="flex items-center gap-1.5 text-[13px] text-ink">
+        <label className="!min-w-0 !flex-none flex items-center gap-1.5 text-[13px] whitespace-nowrap text-ink">
           <input type="checkbox" className="accent-brand-600" checked={f.operational} onChange={(e) => setFilter({ operational: e.target.checked })} />
           Operational only
         </label>
-        <span className="ml-auto text-[12px] text-muted">{picked.size} selected · {rows.length} matching</span>
-        <Button size="sm" icon="send" loading={busy} onClick={mapAll}>Map selected ({picked.size})</Button>
+        <span className="!min-w-0 !flex-none text-[12px] whitespace-nowrap text-muted">{picked.size} selected · {rows.length} matching</span>
+        <Button className="!min-w-0 !flex-none" size="sm" icon="send" loading={busy} onClick={mapAll}>Map selected ({picked.size})</Button>
       </div>
       <DataTable
         rows={pageRows}
@@ -547,22 +553,22 @@ function MappingList() {
   return (
     <Card className="flex flex-col overflow-hidden">
       <CardHeader title="Mapping list" description={`${all.filter((m) => m.status === 'Pending Approval').length} waiting for approval`} icon="list" />
-      <div className="flex flex-wrap items-center gap-2 border-y border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-60" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="ATM / Site / Plan / Beneficiary" aria-label="Search mappings" />
-        <Select className="w-44" value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
+      <div className={`${FILTER_ROW} border-t`}>
+        <Select value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
           <option value="">All status</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <Select className="w-48" value={vertical} onChange={(e: SelectEvent) => { setVertical(e.target.value); setPage(1) }} aria-label="Vertical">
+        <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="ATM / Site / Plan / Beneficiary" aria-label="Search mappings" />
+        <Select value={vertical} onChange={(e: SelectEvent) => { setVertical(e.target.value); setPage(1) }} aria-label="Vertical">
           <option value="">All business verticals</option>
           {VERTICALS.map((v) => <option key={v} value={v}>{v}</option>)}
         </Select>
-        <Select className="w-40" value={source} onChange={(e: SelectEvent) => { setSource(e.target.value); setPage(1) }} aria-label="Source">
+        <Select value={source} onChange={(e: SelectEvent) => { setSource(e.target.value); setPage(1) }} aria-label="Source">
           <option value="">All sources</option>
           {SOURCES.map((v) => <option key={v} value={v}>{v}</option>)}
         </Select>
-        {filtered ? <Button variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button> : null}
-        <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportCsv}>Download</Button>
+        {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button> : null}
+        <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={exportCsv}>Download</Button>
       </div>
       {selected.length ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-50 px-3 py-2 text-[13px]">
@@ -580,17 +586,17 @@ function MappingList() {
         columns={[
           { key: 'sel', header: <input type="checkbox" className="accent-brand-600" checked={allOn} onChange={toggleAll} disabled={!pendingRows.length} aria-label="Select all pending" />, cell: (m: MappingX) => (m.status === 'Pending Approval' ? <input type="checkbox" className="accent-brand-600" checked={picked.has(m.id)} onChange={() => toggle(m.id)} aria-label={`Select ${m.atmId}`} /> : null) },
           { key: 'sn', header: 'S.N.', cell: (m: MappingX) => <span className="text-muted tabular-nums">{(page - 1) * size + pageRows.indexOf(m) + 1}</span> },
-          { key: 'atm', header: 'ATM ID', cell: (m: MappingX) => <span className="font-medium">{m.atmId}</span> },
-          { key: 'site', header: 'Site ID', cell: (m: MappingX) => m.siteId },
-          { key: 'v', header: 'Vertical', cell: (m: MappingX) => m.vertical },
+          { key: 'atm', header: 'ATM ID', cell: (m: MappingX) => <span className="font-medium whitespace-nowrap">{m.atmId}</span> },
+          { key: 'site', header: 'Site ID', cell: (m: MappingX) => <span className="whitespace-nowrap">{m.siteId}</span> },
+          { key: 'v', header: 'Vertical', cell: (m: MappingX) => <span className="whitespace-nowrap">{m.vertical}</span> },
           { key: 'cat', header: 'Site category', cell: (m: MappingX) => m.siteCategory },
           { key: 'plan', header: 'Plan', cell: (m: MappingX) => <Link to={`/finance/payouts/plans/${m.planCode}?v=${m.planVersion}`} className="font-medium text-brand-700 hover:underline">{m.planCode}</Link> },
           { key: 'ver', header: 'Version', cell: (m: MappingX) => `v${m.planVersion}` },
-          { key: 'ben', header: 'Beneficiary', cell: (m: MappingX) => <span><b className="font-semibold">{m.beneficiaryType}</b> · {m.beneficiaryName}</span> },
-          { key: 'from', header: 'Effective from', cell: (m: MappingX) => fmtDate(m.effectiveFrom) },
-          { key: 'to', header: 'Effective to', cell: (m: MappingX) => (m.effectiveTo ? fmtDate(m.effectiveTo) : 'Open') },
+          { key: 'ben', header: 'Beneficiary', cell: (m: MappingX) => <span className="block max-w-56 truncate" title={`${m.beneficiaryType} · ${m.beneficiaryName}`}><b className="font-semibold">{m.beneficiaryType}</b> · {m.beneficiaryName}</span> },
+          { key: 'from', header: 'Effective from', cell: (m: MappingX) => <span className="whitespace-nowrap">{fmtDate(m.effectiveFrom)}</span> },
+          { key: 'to', header: 'Effective to', cell: (m: MappingX) => <span className="whitespace-nowrap">{m.effectiveTo ? fmtDate(m.effectiveTo) : 'Open'}</span> },
           { key: 'src', header: 'Source', cell: (m: MappingX) => <span title={m.rule}>{m.source ?? 'Individual'}</span> },
-          { key: 'maker', header: 'Maker', cell: (m: MappingX) => m.maker },
+          { key: 'maker', header: 'Maker', cell: (m: MappingX) => <span className="whitespace-nowrap">{m.maker}</span> },
           { key: 'checker', header: 'Checker', cell: (m: MappingX) => <span title={m.remarks}>{m.checker ?? '—'}</span> },
           { key: 'st', header: 'Status', cell: (m: MappingX) => <Status value={mappingStatus(m)} /> },
           {

@@ -4,7 +4,6 @@ import { get, patch, post, uploadFile } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime, timeAgo } from '~/lib/dates'
@@ -102,11 +101,18 @@ export function KycQueue() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="KYC queue"
-        meta={total != null ? <Badge>{total.toLocaleString('en-IN')}</Badge> : null}
+        meta={
+          total != null ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{total.toLocaleString('en-IN')}</Badge>
+              {counts?.open ? <Badge tone="warning">{counts.open.toLocaleString('en-IN')} awaiting check</Badge> : null}
+              {counts?.resubmit ? <Badge tone="danger">{counts.resubmit.toLocaleString('en-IN')} resubmission requested</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Case, applicant, franchise, LOI or region" aria-label="Search KYC cases" />
             <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
               Export CSV
             </Button>
@@ -120,14 +126,24 @@ export function KycQueue() {
       />
       <QuickLinks links={ONBOARDING_LINKS.filter((l) => l.to !== '/kyc')} />
       {mockMode ? (
-        <Alert tone="info" className="mb-3 shrink-0">
-          No backend is connected: these are the demo KYC cases kept in this browser.
+        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+          <span className="block truncate" title="No backend is connected: these are the demo KYC cases kept in this browser.">
+            No backend is connected: these are the demo KYC cases kept in this browser.
+          </span>
         </Alert>
       ) : null}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value={tab.value} onChange={(v: string) => update({ tab: v === 'all' ? '' : v })} tabs={TABS.map((t) => ({ value: t.value, label: t.label, count: counts?.[t.value] }))} />
-          <Select className="w-44" value={values.region} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ region: e.target.value })} aria-label="Region" disabled={!regions.length && !values.region}>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.value === 'all' ? 'All cases' : t.label}
+                {counts?.[t.value] != null ? ` (${counts[t.value].toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Case, applicant, franchise, LOI or region" aria-label="Search KYC cases" />
+          <Select value={values.region} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ region: e.target.value })} aria-label="Region" disabled={!regions.length && !values.region}>
             <option value="">All regions</option>
             {[...new Set([...(values.region ? [values.region] : []), ...regions])].map((r) => (
               <option key={r} value={r}>
@@ -136,7 +152,7 @@ export function KycQueue() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -174,10 +190,10 @@ export function KycQueue() {
                 header: 'Case',
                 cell: (c: KycCase) => (
                   <span className="block">
-                    <Link to={`/kyc/verification/${encodeURIComponent(c.caseId)}`} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={`/kyc/verification/${encodeURIComponent(c.caseId)}`} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {c.caseId}
                     </Link>
-                    <span className="block text-[11px] text-muted">{c.loi || '—'}</span>
+                    <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={c.loi || undefined}>{c.loi || '—'}</span>
                   </span>
                 ),
               },
@@ -189,12 +205,12 @@ export function KycQueue() {
                     <span className="block max-w-[18rem] truncate text-ink" title={c.applicant}>
                       {c.applicant}
                     </span>
-                    <span className="block text-[11px] text-muted tabular-nums">{c.franchiseId ?? c.applicationId ?? '—'}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{c.franchiseId ?? c.applicationId ?? '—'}</span>
                   </span>
                 ),
               },
-              { key: 'region', header: 'Region', cell: (c: KycCase) => <span className="block max-w-[14rem] truncate text-ink-soft">{c.region || '—'}</span> },
-              { key: 'pan', header: 'PAN', cell: (c: KycCase) => <span className="tabular-nums">{c.fields?.pan || '—'}</span> },
+              { key: 'region', header: 'Region', cell: (c: KycCase) => <span className="block max-w-[14rem] truncate text-ink-soft" title={c.region || undefined}>{c.region || '—'}</span> },
+              { key: 'pan', header: 'PAN', cell: (c: KycCase) => <span className="whitespace-nowrap tabular-nums">{c.fields?.pan || '—'}</span> },
               {
                 key: 'docs',
                 header: 'Documents',
@@ -202,7 +218,7 @@ export function KycQueue() {
                   const up = (c.docs ?? []).filter((d) => d.versions?.length).length
                   const ok = (c.docs ?? []).filter((d) => d.checked).length
                   return (
-                    <span className="block text-[12px]">
+                    <span className="block text-[12px] whitespace-nowrap">
                       <span className="block">{up} of {KYC_DOCS.length} uploaded</span>
                       <span className="block text-[11px] text-muted">{ok} checked</span>
                     </span>

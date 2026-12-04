@@ -25,6 +25,8 @@ export default function PvcPersons() {
   const list = useApi(() => get<{ items: PersonRow[] }>(`${PVC_API}/persons`, query), [JSON.stringify(query)])
   const rows = list.data?.items ?? []
   const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const nonCompliant = rows.filter((r) => r.status !== 'Exited' && r.compliance.complianceStatus === 'NON_COMPLIANT').length
+  const ackPending = rows.filter((r) => r.ackPending).length
   const filtered = FILTERS.some((k) => values[k])
   const clearAll = () => {
     search.reset()
@@ -50,11 +52,18 @@ export default function PvcPersons() {
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
         title="PVC person register"
-        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'person' : 'persons'}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{rows.length} {rows.length === 1 ? 'person' : 'persons'}</Badge>
+              {nonCompliant ? <Badge tone="danger">{nonCompliant} non-compliant</Badge> : null}
+              {ackPending ? <Badge tone="warning">{ackPending} reminders not acknowledged</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, employee, franchise or ID" aria-label="Search persons" />
             {allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
                 Export CSV
@@ -70,8 +79,8 @@ export default function PvcPersons() {
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/persons" />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Select className="w-44" value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
             <option value="">Any compliance</option>
             {Object.entries(COMPLIANCE_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -79,7 +88,8 @@ export default function PvcPersons() {
               </option>
             ))}
           </Select>
-          <Select className="w-52" value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee, franchise or ID" aria-label="Search persons" />
+          <Select value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
             <option value="">Any reason</option>
             {Object.entries(REASON_TEXT).map(([k, v]) => (
               <option key={k} value={k}>
@@ -87,20 +97,24 @@ export default function PvcPersons() {
               </option>
             ))}
           </Select>
-          <Select className="w-44" value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
+          <Select value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
             <option value="">Any person type</option>
             {PERSON_TYPES.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </Select>
-          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
             <option value="">Active and exited</option>
             <option value="Active">Active</option>
             <option value="Exited">Exited</option>
           </Select>
-          {values.frId ? <Badge tone="brand">Franchise {values.frId}</Badge> : null}
+          {values.frId ? (
+            <span className="!min-w-0 !flex-none whitespace-nowrap">
+              <Badge tone="brand">Franchise {values.frId}</Badge>
+            </span>
+          ) : null}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -121,10 +135,10 @@ export default function PvcPersons() {
                 header: 'Person',
                 cell: (r: PersonRow) => (
                   <span className="block">
-                    <Link to={rec(r)} className="block font-medium text-ink hover:text-brand-700">
+                    <Link to={rec(r)} className="block max-w-[14rem] truncate font-medium text-ink hover:text-brand-700" title={r.name}>
                       {r.name}
                     </Link>
-                    <span className="text-[11px] text-muted tabular-nums">
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
                       {r.personId}
                       {r.employeeId ? ` · ${r.employeeId}` : ''}
                     </span>
@@ -132,10 +146,10 @@ export default function PvcPersons() {
                 ),
               },
               { key: 't', header: 'Type', cell: (r: PersonRow) => <span className="whitespace-nowrap">{r.personType}</span> },
-              { key: 'f', header: 'Franchise', cell: (r: PersonRow) => <span className="block max-w-[13rem] truncate">{r.franchiseName ?? r.frId ?? <span className="text-subtle">—</span>}</span> },
-              { key: 'c', header: 'Compliance', cell: (r: PersonRow) => (r.status === 'Exited' ? <PvcPill status="Person exited" /> : <ComplianceBadge c={r.compliance} />) },
-              { key: 's', header: 'PVC status', cell: (r: PersonRow) => <PvcPill status={r.compliance.status} /> },
-              { key: 'n', header: 'Certificate', cell: (r: PersonRow) => <span className="text-xs text-muted tabular-nums">{r.current?.certificateNumber || r.pending?.certificateNumber || '—'}</span> },
+              { key: 'f', header: 'Franchise', cell: (r: PersonRow) => <span className="block max-w-[13rem] truncate" title={r.franchiseName ?? r.frId}>{r.franchiseName ?? r.frId ?? <span className="text-subtle">—</span>}</span> },
+              { key: 'c', header: 'Compliance', cell: (r: PersonRow) => <span className="whitespace-nowrap">{r.status === 'Exited' ? <PvcPill status="Person exited" /> : <ComplianceBadge c={r.compliance} />}</span> },
+              { key: 's', header: 'PVC status', cell: (r: PersonRow) => <span className="whitespace-nowrap"><PvcPill status={r.compliance.status} /></span> },
+              { key: 'n', header: 'Certificate', cell: (r: PersonRow) => <span className="text-xs whitespace-nowrap text-muted tabular-nums">{r.current?.certificateNumber || r.pending?.certificateNumber || '—'}</span> },
               {
                 key: 'e',
                 header: 'Expiry',
@@ -153,7 +167,7 @@ export default function PvcPersons() {
               },
               { key: 'v', header: 'Verified / approved', cell: (r: PersonRow) => { const c = r.pending ?? r.current; return c ? <span className="text-xs whitespace-nowrap">{c.verificationStatus} / {c.approvalStatus}</span> : <span className="text-subtle">—</span> } },
               { key: 'l', header: 'Block level', cell: (r: PersonRow) => (r.compliance.level === 'None' ? <span className="text-subtle">—</span> : <Badge tone={r.compliance.level === 'Warning' ? 'warning' : 'danger'}>{r.compliance.level}</Badge>) },
-              { key: 'a', header: 'Reminders', align: 'right', cell: (r: PersonRow) => (r.ackPending ? <Badge tone="warning">{r.ackPending} not acknowledged</Badge> : <span className="text-subtle">—</span>) },
+              { key: 'a', header: 'Reminders', align: 'right', cell: (r: PersonRow) => (r.ackPending ? <span className="whitespace-nowrap"><Badge tone="warning">{r.ackPending} not acknowledged</Badge></span> : <span className="text-subtle">—</span>) },
             ]}
           />
         )}

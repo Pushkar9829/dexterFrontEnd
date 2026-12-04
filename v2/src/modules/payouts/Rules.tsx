@@ -9,7 +9,7 @@ import { useRole } from '@/lib/rbac'
 import { toast } from '@/components/ui/Toast'
 import { actor, inr2, rs } from '@/pages/payout/overview/compute'
 import { Alert, Badge, Button, Field, Modal, PageHeader, Textarea } from '~/ds/ui'
-import { AreaTabs, PayoutDataNotice, dateTime } from './shared'
+import { AreaTabs, PayoutDataNotice, dateTime, NoteLine } from './shared'
 import { FIn, FSel, XTable, type XCol, type XFilter } from './table'
 
 type Key = keyof typeof RULE_LABELS | 'tdsRates'
@@ -143,8 +143,8 @@ export default function Rules() {
   const cols = useMemo<XCol<Row>[]>(
     () => [
       { label: 'Business rule (§21)', value: (r) => r.label, cell: (r) => <span className="font-medium text-ink">{r.label}</span> },
-      { label: 'Current value', value: (r) => r.value ?? 'Pending Finance decision', cell: (r) => (r.value === null ? <Badge tone="warning">Pending Finance decision</Badge> : <span className="font-semibold text-ink">{r.value}</span>), className: 'max-w-[360px] whitespace-normal' },
-      { label: 'Affects', value: (r) => r.affects },
+      { label: 'Current value', value: (r) => r.value ?? 'Pending Finance decision', cell: (r) => (r.value === null ? <Badge tone="warning">Pending Finance decision</Badge> : <span className="block max-w-[360px] truncate font-semibold text-ink" title={r.value}>{r.value}</span>) },
+      { label: 'Affects', value: (r) => r.affects, cell: (r) => <span className="block max-w-[420px] truncate" title={r.affects}>{r.affects}</span> },
       {
         label: 'Action',
         value: () => '',
@@ -156,19 +156,26 @@ export default function Rules() {
   const filters = useMemo<XFilter<Row>[]>(() => [{ label: 'Status', get: (r) => (r.value === null ? 'Pending' : 'Set') }], [])
   const pending = pendingRuleCount(rules)
   return (
-    <div className="flex flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <AreaTabs current="" />
       <PayoutDataNotice />
       <PageHeader
         title="Finance sign-off rules"
+        singleLine
         breadcrumbs={[{ label: 'Payouts', to: '/finance/payouts' }]}
-        meta={pending ? <Badge tone="warning">{pending} pending</Badge> : <Badge tone="success">All set</Badge>}
+        meta={pending ? <Badge tone="warning">{pending} of {Object.keys(RULE_LABELS).length} pending</Badge> : <Badge tone="success">All set</Badge>}
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded.</p>
-      <Alert tone="warning" className="mb-3">
-        <b>{pending} of {Object.keys(RULE_LABELS).length} rules are pending.</b> Until a rule is set, every calculation that depends on it stays <b>provisional</b>: no commercial percentage or default formula is assumed (e.g. no TL share is computed, MF tax is not applied, reconciliation uses an exact ₹0 tolerance). Sample workbook values are not production rules.
-      </Alert>
+      <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title="Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded.">
+        Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded.
+      </p>
+      {pending ? (
+        <NoteLine
+          tone="warning"
+          text={`${pending} of ${Object.keys(RULE_LABELS).length} rules are pending. Until a rule is set, every calculation that depends on it stays provisional: no commercial percentage or default formula is assumed (e.g. no TL share is computed, MF tax is not applied, reconciliation uses an exact ₹0 tolerance). Sample workbook values are not production rules.`}
+        />
+      ) : null}
       <XTable
+        fill
         title="Rules"
         cols={cols}
         rows={rows}
@@ -180,7 +187,7 @@ export default function Rules() {
         minWidth={820}
         onExport={(n) => logPayout({ by: actor(), area: 'Finance Rules', ref: 'Rules', action: `Exported ${n} rows (CSV)` })}
       />
-      <p className="mt-2 text-[12px] text-muted">
+      <p className="mt-1.5 shrink-0 truncate text-[12px] text-muted">
         Last updated by {rules.updatedBy} on {dateTime(rules.updatedAt)}. Only Admin and Finance can set values; every change is logged with before / after values.
       </p>
       {edit ? <EditRule key={edit} k={edit} rules={rules} onClose={() => setEdit(null)} /> : null}

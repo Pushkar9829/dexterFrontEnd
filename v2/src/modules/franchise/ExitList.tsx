@@ -4,7 +4,6 @@ import { apiEnabled } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -85,16 +84,24 @@ function ExitList() {
   const tabs = [{ value: 'all', label: 'All exits', count: list.data ? all.length : undefined }, ...EXIT_STATUSES.map((s) => ({ value: s, label: s, count: list.data ? all.filter((e) => e.status === s).length : undefined }))]
   const open = (e: ApiExit) => navigate(`/franchise/exits/${encodeURIComponent(e.exitId)}`)
 
+  const waiting = all.filter((e) => e.status === 'Requested' || e.status === 'Under Review').length
+
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Franchise exits"
         breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
-        meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{all.length.toLocaleString('en-IN')}</Badge>
+              {waiting ? <Badge tone="warning">{waiting.toLocaleString('en-IN')} awaiting decision</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Exit ID, party, reason…" aria-label="Search exits" />
             <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
               Export CSV
             </Button>
@@ -106,12 +113,22 @@ function ExitList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.</p>
+      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.">
+        One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.
+      </p>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value={tab} onChange={(v: string) => update({ tab: v === 'all' ? '' : v })} tabs={tabs} />
-          <Select className="w-36" value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="View">
+            {tabs.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+                {t.count != null ? ` (${t.count.toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Exit ID, party, reason…" aria-label="Search exits" />
+          <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
             <option value="">All tiers</option>
             {TIERS.map((t) => (
               <option key={t} value={t}>
@@ -119,7 +136,7 @@ function ExitList() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">All status</option>
             {EXIT_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -127,7 +144,7 @@ function ExitList() {
               </option>
             ))}
           </Select>
-          <Select className="w-40" value={values.handover} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ handover: e.target.value })} aria-label="Network hand-over">
+          <Select value={values.handover} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ handover: e.target.value })} aria-label="Network hand-over">
             <option value="">Any hand-over</option>
             {HANDOVER.map((s) => (
               <option key={s} value={s}>
@@ -135,14 +152,13 @@ function ExitList() {
               </option>
             ))}
           </Select>
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            Requested
+          <span className="flex !min-w-0 !flex-none items-center gap-1.5 text-xs whitespace-nowrap text-muted" title="Request date">
             <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Request date from" />
             –
             <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Request date to" />
           </span>
           {filteredOn || tab !== 'all' ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -177,10 +193,10 @@ function ExitList() {
                 header: 'Exit',
                 cell: (e: ApiExit) => (
                   <span className="block">
-                    <Link to={`/franchise/exits/${encodeURIComponent(e.exitId)}`} className="font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={`/franchise/exits/${encodeURIComponent(e.exitId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {e.exitId}
                     </Link>
-                    <span className="block text-[11px] text-muted">{fmtDate(e.requestedOn)}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted">{fmtDate(e.requestedOn)}</span>
                   </span>
                 ),
               },
@@ -189,17 +205,20 @@ function ExitList() {
                 header: 'Party',
                 cell: (e: ApiExit) => (
                   <span className="block">
-                    <span className="block max-w-[16rem] truncate font-medium">{nameFrom(names, e.frId)}</span>
-                    <span className="block text-[11px] text-muted tabular-nums">{e.frId}</span>
+                    <span className="block max-w-[16rem] truncate font-medium" title={nameFrom(names, e.frId)}>{nameFrom(names, e.frId)}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{e.frId}</span>
                   </span>
                 ),
               },
               { key: 'tier', header: 'Tier', cell: (e: ApiExit) => <span className="whitespace-nowrap">{e.tier}</span> },
               { key: 'reason', header: 'Reason', cell: (e: ApiExit) => <span className="block max-w-[14rem] truncate" title={e.reason}>{e.reason}</span> },
               { key: 'eff', header: 'Effective', cell: (e: ApiExit) => <span className="whitespace-nowrap text-muted">{e.effectiveDate ? fmtDate(e.effectiveDate) : '—'}</span> },
-              { key: 'ho', header: 'Network hand-over', cell: (e: ApiExit) => (e.networkTo ? `${e.networkTo.name || e.networkTo.id} (${e.networkTo.kind})` : '—') },
+              { key: 'ho', header: 'Network hand-over', cell: (e: ApiExit) => {
+                  const ho = e.networkTo ? `${e.networkTo.name || e.networkTo.id} (${e.networkTo.kind})` : '—'
+                  return <span className="block max-w-[14rem] truncate" title={ho}>{ho}</span>
+                } },
               { key: 'chk', header: 'Checklist', cell: (e: ApiExit) => <span className="tabular-nums">{[e.settlementCleared, e.documentsReturned, e.nocIssued].filter(Boolean).length}/3</span> },
-              { key: 'status', header: 'Status', cell: (e: ApiExit) => <ToneBadge map={EXIT_TONE} value={e.status} /> },
+              { key: 'status', header: 'Status', cell: (e: ApiExit) => <span className="whitespace-nowrap"><ToneBadge map={EXIT_TONE} value={e.status} /></span> },
               {
                 key: 'act',
                 header: '',

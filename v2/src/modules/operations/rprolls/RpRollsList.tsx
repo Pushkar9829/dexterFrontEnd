@@ -83,6 +83,8 @@ export default function RpRollsList() {
   }, [records, values.q, values.state, values.status, values.courier, values.pin, values.from, values.to, sortField, sortDir])
 
   const total = filtered.length
+  const sheetRows = records.filter((r) => r.atmId || r.franchiseeName || r.despatchChallanNo)
+  const statusCount = (s: string) => (s === 'All Status' ? sheetRows.length : sheetRows.filter((r) => statusOf(r).toLowerCase() === s.toLowerCase()).length)
   const rows = filtered.slice((page - 1) * limit, page * limit)
   const hasFilter = Boolean(values.q || values.state || values.status || values.courier || values.pin || values.from || values.to)
   const extraCount = (values.courier ? 1 : 0) + (values.pin ? 1 : 0)
@@ -141,7 +143,12 @@ export default function RpRollsList() {
         title="RP rolls"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls' }]}
-        meta={<Badge>{total} records</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge>{total} records</Badge>
+            {!apiEnabled ? <Badge tone="warning">Sample data</Badge> : null}
+          </span>
+        }
         actions={
           <>
             <Button variant="secondary" size="sm" icon="download" disabled={!total} onClick={() => exportCsv('csv')}>
@@ -162,40 +169,43 @@ export default function RpRollsList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Manage RP roll dispatch, courier and delivery details.</p>
-      {!apiEnabled ? (
-        <Alert tone="warning" className="mb-3 shrink-0" title="Sample data — not saved to the server">
-          Without a server connection this register is a demo sheet kept in this browser only.
-        </Alert>
-      ) : null}
+      {(() => {
+        const note = `Manage RP roll dispatch, courier and delivery details.${!apiEnabled ? ' Sample data — not saved to the server: without a server connection this register is a demo sheet kept in this browser only.' : ''}`
+        return (
+          <div className="-mt-1 mb-2 flex shrink-0 items-center gap-3 text-[12px]">
+            <p className={`min-w-0 flex-1 truncate ${apiEnabled ? 'text-muted' : 'text-warning-700'}`} title={note}>
+              {note}
+            </p>
+            <button type="button" className="shrink-0 whitespace-nowrap text-muted underline hover:text-brand-700" onClick={restore}>
+              {apiEnabled ? 'Reload from the server' : 'Restore initial template data'}
+            </button>
+          </div>
+        )
+      })()}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="ATM ID, franchisee, FR, challan, docket…" aria-label="Search" />
-          <Select className="w-44!" value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery status">
+            {DELIVERY_STATUSES.map((s) => (
+              <option key={s} value={s === 'All Status' ? '' : s}>
+                {s === 'All Status' ? 'All statuses' : s} ({statusCount(s)})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM ID, franchisee, FR, challan, docket…" aria-label="Search" />
+          <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
             {STATES_LIST.map((s) => (
               <option key={s} value={s === 'All States' ? '' : s}>
                 {s === 'All States' ? 'All states' : s}
               </option>
             ))}
           </Select>
-          <Select className="w-40!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery status">
-            {DELIVERY_STATUSES.map((s) => (
-              <option key={s} value={s === 'All Status' ? '' : s}>
-                {s === 'All Status' ? 'All statuses' : s}
-              </option>
-            ))}
-          </Select>
-          <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
-            Dispatched
-            <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }, { replace: true }))} aria-label="Dispatch date from" />
-            to
-            <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }, { replace: true }))} aria-label="Dispatch date to" />
-          </span>
-          <Button variant="secondary" size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
-            More filters{extraCount ? ` (${extraCount})` : ''}
+          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }, { replace: true }))} aria-label="Dispatch date from" title="Dispatched from" />
+          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }, { replace: true }))} aria-label="Dispatch date to" title="Dispatched to" />
+          <Button className="!min-w-0 !flex-none" variant={extraCount ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
+            More{extraCount ? ` (${extraCount})` : ''}
           </Button>
           {hasFilter ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -217,17 +227,17 @@ export default function RpRollsList() {
             empty={<EmptyState icon="search" title="No RP rolls records" description={hasFilter ? 'No records match the current filters.' : 'No dispatches recorded yet.'} action={hasFilter ? <Button size="sm" variant="secondary" onClick={clearAll}>Clear filters</Button> : undefined} />}
             columns={[
               { key: 'sn', header: head('S.N.', 'sn'), cell: (r: RpRollRecord) => <span className="tabular-nums">{(page - 1) * limit + rows.indexOf(r) + 1}</span> },
-              { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => <span className="font-mono font-medium text-brand-700">{r.atmId}</span> },
-              { key: 'fr', header: head('Franchisee name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="font-medium">{r.franchiseeName}</span> },
-              { key: 'hub', header: head('Hub location', 'hubLocations'), cell: (r: RpRollRecord) => r.hubLocations },
-              { key: 'frName', header: head('FR name', 'frName'), cell: (r: RpRollRecord) => r.frName },
+              { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => <span className="font-mono font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+              { key: 'fr', header: head('Franchisee name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
+              { key: 'hub', header: head('Hub location', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
+              { key: 'frName', header: head('FR name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
               { key: 'addr', header: 'FR address with PIN', cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
-              { key: 'num', header: 'FR number', cell: (r: RpRollRecord) => <span className="font-mono">{r.frNumber}</span> },
-              { key: 'state', header: head('State', 'state'), cell: (r: RpRollRecord) => r.state },
+              { key: 'num', header: 'FR number', cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{r.frNumber}</span> },
+              { key: 'state', header: head('State', 'state'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.state}</span> },
               { key: 'pin', header: 'PIN', cell: (r: RpRollRecord) => <span className="font-mono">{r.pinCode}</span> },
-              { key: 'challan', header: head('Despatch challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => r.despatchChallanNo },
-              { key: 'courier', header: head('Courier', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => r.dispatchedViaCourierName },
-              { key: 'docket', header: 'Docket no.', cell: (r: RpRollRecord) => <span className="font-mono text-[12px]">{r.docketNo}</span> },
+              { key: 'challan', header: head('Despatch challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.despatchChallanNo}</span> },
+              { key: 'courier', header: head('Courier', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
+              { key: 'docket', header: 'Docket no.', cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
               { key: 'disp', header: head('Dispatch date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
               { key: 'del', header: head('Delivery date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
               { key: 'status', header: head('Status / remarks', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
@@ -236,7 +246,7 @@ export default function RpRollsList() {
                 header: '',
                 align: 'right',
                 cell: (r: RpRollRecord) => (
-                  <span className="inline-flex gap-1">
+                  <span className="inline-flex gap-1 whitespace-nowrap">
                     <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={() => setViewing(r)} />
                     <Button size="sm" variant="ghost" icon="edit" aria-label="New entry" title="Open the entry form" onClick={() => navigate('/operations/rp-rolls/entry')} />
                     <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={() => askDelete(r)} />
@@ -248,11 +258,6 @@ export default function RpRollsList() {
         )}
         {total ? <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
-      <div className="mt-2 text-right">
-        <button type="button" className="text-[12px] text-muted underline hover:text-brand-700" onClick={restore}>
-          {apiEnabled ? 'Reload from the server' : 'Restore initial template data'}
-        </button>
-      </div>
 
       {viewing ? <ViewModal record={viewing} onClose={() => setViewing(null)} onEdit={() => navigate('/operations/rp-rolls/entry')} /> : null}
       {emailOpen ? <EmailModal onClose={() => setEmailOpen(false)} /> : null}

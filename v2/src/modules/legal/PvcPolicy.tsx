@@ -90,11 +90,17 @@ export default function PvcPolicy() {
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
         title="PVC compliance policy"
-        meta={f.updatedAt ? <span className="text-xs text-muted">Last changed {when(f.updatedAt)}{f.updatedBy ? ` by ${f.updatedBy}` : ''}</span> : null}
+        meta={f.updatedAt ? <span className="truncate text-xs text-muted">Last changed {when(f.updatedAt)}{f.updatedBy ? ` by ${f.updatedBy}` : ''}</span> : null}
         actions={can.admin ? <Button size="sm" icon="check" loading={busy} onClick={save}>Save policy</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/policy" />
-      {ro ? <Alert tone="info" className="mb-3">View only: the PVC policy is changed by Super Admin and Admin.</Alert> : null}
+      {ro ? (
+        <Alert tone="info" className="mb-2 shrink-0 !py-1 text-[12px]">
+          <span className="block truncate" title="View only: the PVC policy is changed by Super Admin and Admin.">
+            View only: the PVC policy is changed by Super Admin and Admin.
+          </span>
+        </Alert>
+      ) : null}
       {err ? <Alert className="mb-3">{err}</Alert> : null}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>

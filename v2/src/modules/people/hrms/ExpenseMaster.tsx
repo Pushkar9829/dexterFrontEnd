@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { errMsg, inr, type InputEv, type SelectEv, type TextEv } from '../lib'
@@ -37,15 +37,19 @@ export default function ExpenseMaster() {
 
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      {masterOnServer ? (
-        <Alert tone="info" className="m-3 mb-0 shrink-0">
-          Claims can only use active heads. The receipt rule and the per-line limit are checked by the server on every claim line; the monthly cap per employee is checked when a claim is submitted (drafts may go over it).
-        </Alert>
-      ) : (
-        <Alert tone="info" className="m-3 mb-0 shrink-0">
-          Stored in this browser (no backend). These heads, limits and receipt rules only guide the claim form on this device.
-        </Alert>
-      )}
+      {/* one-line note (full text on hover) */}
+      <p
+        className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1.5 text-[12px] text-brand-800"
+        title={
+          masterOnServer
+            ? 'Claims can only use active heads. The receipt rule and the per-line limit are checked by the server on every claim line; the monthly cap per employee is checked when a claim is submitted (drafts may go over it).'
+            : 'Stored in this browser (no backend). These heads, limits and receipt rules only guide the claim form on this device.'
+        }
+      >
+        {masterOnServer
+          ? 'Only active heads can be claimed · receipt rule and per-line limit checked on every line · monthly cap checked on submit.'
+          : 'Stored in this browser only — these heads guide the claim form on this device.'}
+      </p>
       <Toolbar>
         <SearchInput className="w-full sm:w-60" value={q} onChange={setQ} placeholder="Expense head" aria-label="Search heads" />
         <Select className="w-48" value={cat} onChange={(e: SelectEv) => setCat(e.target.value)} aria-label="Category">

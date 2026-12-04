@@ -9,12 +9,11 @@ import { planMappingStore, usePlans, VERTICALS, type PayoutPlan } from '@/data/p
 import { activeVersionOf, latestByCode, PLAN_STATUSES, planKey, planTotal, versionsOf, type PlanX } from '@/pages/payout/plans/model'
 import { toast } from '@/components/ui/Toast'
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { planActionOn } from './actions'
 import { usePendingReactivations } from './pendingReactivation'
-import { AreaTabs, PayoutDataNotice, Status, inr, labelOf, useFirstLoad, type SelectEvent } from './shared'
+import { AreaTabs, PayoutDataNotice, Status, inr, labelOf, useFirstLoad, type SelectEvent, FILTER_ROW } from './shared'
 
 const FILTERS = ['q', 'status', 'vertical'] as const
 
@@ -72,7 +71,7 @@ export default function Plans() {
         title="Payout plans"
         meta={
           <>
-            <Badge>{latest.length}</Badge>
+            <Badge>{latest.length} plans</Badge>
             <Badge tone="success">{activeVersions} active versions</Badge>
           </>
         }
@@ -93,15 +92,17 @@ export default function Plans() {
       />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.status || 'all'}
-            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: base.length }, ...PLAN_STATUSES.map((s) => ({ value: s, label: labelOf(s), count: base.filter((p) => p.status === s).length }))]}
-          />
-          <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder="Plan name or code" aria-label="Search plans" />
-          <Select className="w-44" value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
+        <div className={FILTER_ROW}>
+          <Select value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">All statuses ({base.length})</option>
+            {PLAN_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {labelOf(s)} ({base.filter((p) => p.status === s).length})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Plan name or code" aria-label="Search plans" />
+          <Select value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
             <option value="">All verticals</option>
             {VERTICALS.map((v) => (
               <option key={v} value={v}>
@@ -110,7 +111,7 @@ export default function Plans() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -145,19 +146,19 @@ export default function Plans() {
               key: 'name',
               header: 'Plan',
               cell: (p: PayoutPlan) => (
-                <span className="block">
-                  <span className="block font-medium text-ink">{p.name || <span className="text-muted">Untitled draft</span>}</span>
-                  <span className="block text-[11px] text-muted tabular-nums">
+                <span className="block max-w-72">
+                  <span className="block truncate font-medium text-ink" title={p.name}>{p.name || <span className="text-muted">Untitled draft</span>}</span>
+                  <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
                     {p.code} · v{p.version}
                   </span>
                 </span>
               ),
             },
-            { key: 'vert', header: 'Vertical', cell: (p: PayoutPlan) => (p.vertical === 'Business Model' ? 'Business model' : 'Franchise model') },
+            { key: 'vert', header: 'Vertical', cell: (p: PayoutPlan) => <span className="whitespace-nowrap">{p.vertical === 'Business Model' ? 'Business model' : 'Franchise model'}</span> },
             { key: 'cat', header: 'Site category', cell: (p: PayoutPlan) => p.siteCategory || '—' },
             { key: 'type', header: 'Plan type', cell: (p: PayoutPlan) => <span className="whitespace-nowrap">{p.planType}</span> },
             { key: 'model', header: 'Model', cell: (p: PayoutPlan) => p.modelType },
-            { key: 'inv', header: 'Total investment', align: 'right', cell: (p: PayoutPlan) => <span className="tabular-nums">{inr(planTotal(p))}</span> },
+            { key: 'inv', header: 'Total investment', align: 'right', cell: (p: PayoutPlan) => <span className="whitespace-nowrap tabular-nums">{inr(planTotal(p))}</span> },
             {
               key: 'status',
               header: 'Status',

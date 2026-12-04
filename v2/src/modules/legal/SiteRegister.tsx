@@ -144,6 +144,8 @@ export default function SiteRegister() {
     )
     return sortBy(out, sort, colValue)
   }, [all, values.clearance, values.state, values.city, values.agreement, values.franchise, values.model, values.mf, values.q, values.sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const clearedCount = all.filter((r) => r.cleared).length
+  const pendingCount = all.length - clearedCount
   const sh = (label: string, k: string) => <SortHeader label={label} k={k} sort={sort} onSort={setSort} />
   const pageRows = rows.slice((page - 1) * limit, page * limit)
   const filtered = FILTER_KEYS.some((k) => values[k])
@@ -185,7 +187,14 @@ export default function SiteRegister() {
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: rq('/legal', a.report) }]}
         title="Legal sites"
-        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'site' : 'sites'}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{rows.length} {rows.length === 1 ? 'site' : 'sites'}</Badge>
+              {pendingCount ? <Badge tone="warning">{pendingCount} compliance pending</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
@@ -199,39 +208,39 @@ export default function SiteRegister() {
       />
       <ViewOnlyNote />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, location or franchisee" aria-label="Search sites" />
-          <Select className="w-40 shrink-0" value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Compliance">
-            <option value="">All sites</option>
-            <option value="pending">Compliance pending</option>
-            <option value="cleared">Legally cleared</option>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Compliance">
+            <option value="">All sites{list.data ? ` (${all.length})` : ''}</option>
+            <option value="pending">Compliance pending{list.data ? ` (${pendingCount})` : ''}</option>
+            <option value="cleared">Legally cleared{list.data ? ` (${clearedCount})` : ''}</option>
           </Select>
-          <Select className="w-36 shrink-0" value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, location or franchisee" aria-label="Search sites" />
+          <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
             <option value="">All states</option>
             {states.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </Select>
-          <Select className="w-36 shrink-0" value={values.city} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ city: e.target.value })} aria-label="City">
+          <Select value={values.city} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ city: e.target.value })} aria-label="City">
             <option value="">All cities</option>
             {cities.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Select>
-          <Select className="w-44 shrink-0" value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee">
+          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee">
             <option value="">All franchisees</option>
             {franchiseOpts.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </Select>
-          <Select className="w-32 shrink-0" value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
+          <Select value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
             <option value="">All models</option>
             {modelOpts.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </Select>
           {net ? (
-            <Select className="w-40 shrink-0" value={values.mf} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ mf: e.target.value })} aria-label="MF">
+            <Select value={values.mf} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ mf: e.target.value })} aria-label="MF">
               <option value="">All MFs</option>
               <option value="-">Not under an MF</option>
               {mfOpts.map((m) => (
@@ -239,7 +248,7 @@ export default function SiteRegister() {
               ))}
             </Select>
           ) : null}
-          <Select className="w-44 shrink-0" value={values.agreement} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ agreement: e.target.value })} aria-label="Agreement status">
+          <Select value={values.agreement} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ agreement: e.target.value })} aria-label="Agreement status">
             <option value="">Any agreement status</option>
             {[...LEGAL_STATUSES, 'Not started'].map((s) => (
               <option key={s} value={s}>
@@ -248,7 +257,7 @@ export default function SiteRegister() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -310,7 +319,7 @@ export default function SiteRegister() {
                     <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="text-[11px] text-muted tabular-nums">
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
                       {r.loi ? `${r.loi} · ` : ''}ATM {r.atmId || '—'}
                     </span>
                   </span>
@@ -321,7 +330,7 @@ export default function SiteRegister() {
                 header: sh('Location', 'loc'),
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
-                    <span className="block truncate text-ink">{r.location || '—'}</span>
+                    <span className="block truncate text-ink" title={r.location}>{r.location || '—'}</span>
                     <span className="block truncate text-[11px] text-muted">{[r.city, r.state].filter(Boolean).join(', ')}</span>
                   </span>
                 ),
@@ -331,13 +340,13 @@ export default function SiteRegister() {
                 header: sh('Name of franchisee', 'fr'),
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
-                    <span className="block truncate text-ink">{r.franchiseName}</span>
-                    <span className="text-[11px] text-muted tabular-nums">{r.frId}</span>
+                    <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.frId}</span>
                   </span>
                 ),
               },
               { key: 'ph', header: sh('Contact number', 'ph'), cell: (r: R) => <span className="whitespace-nowrap tabular-nums">{r.contact || <span className="text-subtle">—</span>}</span> },
-              { key: 'md', header: sh('Model', 'md'), cell: (r: R) => r.model || <span className="text-subtle">—</span> },
+              { key: 'md', header: sh('Model', 'md'), cell: (r: R) => (r.model ? <span className="whitespace-nowrap">{r.model}</span> : <span className="text-subtle">—</span>) },
               {
                 key: 'mf',
                 header: sh('MF', 'mf'),
@@ -374,7 +383,7 @@ export default function SiteRegister() {
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
-        {list.data && missing.length ? <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] text-muted">{missing.join(' and ')} not provided for some sites (— in the table).</p> : null}
+        {list.data && missing.length ? <p className="shrink-0 truncate border-t border-line px-4 py-1 text-[11px] text-muted">{missing.join(' and ')} not provided for some sites (— in the table).</p> : null}
       </Card>
     </div>
   )

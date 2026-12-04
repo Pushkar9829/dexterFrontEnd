@@ -9,13 +9,14 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, get, post, uploadFile } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Select, StatCard, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { day, errText, inr, monthLabel, todayIso } from './lib'
 import { GroupTabs } from './RegisterList'
+import { Strip, StripItem } from './strip'
 import { reg } from './registers'
 
 type Issue = { kind: string; detail: string }
@@ -145,17 +146,18 @@ export function GstMonthlyRun() {
   const s = sum.data
   return (
     <Shell tabKey="gst-monthly" title="GST · Monthly run" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
-      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
-        <StatCard label="GST invoices" icon="fileText" value={s ? String(s.total) : '—'} loading={sum.loading && !s} />
-        <StatCard label="Pending at franchise" icon="users" value={s ? String(s.pendingAtFranchise) : '—'} />
-        <StatCard label="Pending at Finance" icon="clock" value={s ? String(s.pendingAtFinance) : '—'} />
-        <StatCard label="Pending at Admin" icon="shield" value={s ? String(s.pendingAtAdmin) : '—'} />
-        <StatCard label="Open exceptions" icon="alertTriangle" to="/finance/gst/exceptions" value={s ? String(s.openExceptions) : '—'} />
-        <StatCard label="E-mail sent / failed" icon="mail" to="/finance/gst/dispatch-log" value={s ? `${s.emailSent} / ${s.emailFailed}` : '—'} />
-        <StatCard label="Partially paid" icon="wallet" to="/finance/gst/payments" value={s ? String(s.partiallyPaid) : '—'} />
-        <StatCard label="Outstanding" icon="banknote" value={s ? inr(s.outstanding) : '—'} />
-      </div>
-      <Card className="shrink-0 p-4">
+      {/* the month's figures: one slim strip */}
+      <Strip>
+        <StripItem label="GST invoices" value={s ? String(s.total) : sum.loading ? '…' : '—'} />
+        <StripItem label="Pending at franchise" value={s ? String(s.pendingAtFranchise) : '—'} warn={!!s?.pendingAtFranchise} />
+        <StripItem label="Pending at Finance" value={s ? String(s.pendingAtFinance) : '—'} warn={!!s?.pendingAtFinance} />
+        <StripItem label="Pending at Admin" value={s ? String(s.pendingAtAdmin) : '—'} warn={!!s?.pendingAtAdmin} />
+        <StripItem label="Open exceptions" to="/finance/gst/exceptions" value={s ? String(s.openExceptions) : '—'} danger={!!s?.openExceptions} />
+        <StripItem label="E-mail sent / failed" to="/finance/gst/dispatch-log" value={s ? `${s.emailSent} / ${s.emailFailed}` : '—'} danger={!!s?.emailFailed} />
+        <StripItem label="Partially paid" to="/finance/gst/payments" value={s ? String(s.partiallyPaid) : '—'} />
+        <StripItem label="Outstanding" value={s ? inr(s.outstanding) : '—'} />
+      </Strip>
+      <Card className="shrink-0 p-3">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Billing month" htmlFor="gst-month">
             <Input id="gst-month" type="month" className="w-44!" value={month} max={todayIso().slice(0, 7)} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} />
@@ -187,26 +189,37 @@ export function GstMonthlyRun() {
             ) : null}
           </div>
         </div>
-        <p className="mt-2 text-[12px] text-muted">
-          {preview.data
-            ? `Payout Management has ${preview.data.rows} approved line(s) for ${monthLabel(month)} (${preview.data.franchises} franchise(s), ${inr(preview.data.amount)} taxable).`
-            : preview.loading
-              ? 'Checking the payout data…'
-              : ''}{' '}
-          Each row is checked for site / ATM, franchise, period, approved GST mapping, GSTIN, PAN, amount and duplicates; clean rows become invoices waiting for the franchise's signed copy.
-        </p>
+        {(() => {
+          const note = `${preview.data ? `Payout Management has ${preview.data.rows} approved line(s) for ${monthLabel(month)} (${preview.data.franchises} franchise(s), ${inr(preview.data.amount)} taxable).` : preview.loading ? 'Checking the payout data…' : ''} Each row is checked for site / ATM, franchise, period, approved GST mapping, GSTIN, PAN, amount and duplicates; clean rows become invoices waiting for the franchise's signed copy.`.trim()
+          return (
+            <p className="mt-2 truncate text-[12px] text-muted" title={note}>
+              {note}
+            </p>
+          )
+        })()}
       </Card>
       {last ? (
-        <Alert tone={last.exceptions ? 'warning' : 'success'} title={`Run ${last.runId}: ${last.generated} invoice(s), ${last.exceptions} exception(s), ${last.skipped} skipped`}>
-          {last.skippedRows.length ? last.skippedRows.slice(0, 5).map((r) => `${r.atmId}: ${r.reason}`).join(' · ') : null}
-          {last.exceptions ? (
-            <>
-              {' '}
-              <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
+        <Alert
+          tone={last.exceptions ? 'warning' : 'success'}
+          className="shrink-0 !py-1.5"
+          action={
+            last.exceptions ? (
+              <Link className="shrink-0 text-[12px] whitespace-nowrap text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
                 Open the exceptions
               </Link>
-            </>
-          ) : null}
+            ) : null
+          }
+        >
+          {(() => {
+            const head = `Run ${last.runId}: ${last.generated} invoice(s), ${last.exceptions} exception(s), ${last.skipped} skipped`
+            const skipped = last.skippedRows.length ? last.skippedRows.slice(0, 5).map((r) => `${r.atmId}: ${r.reason}`).join(' · ') : ''
+            return (
+              <span className="block truncate" title={skipped ? `${head} — ${skipped}` : head}>
+                <span className="font-semibold">{head}</span>
+                {skipped ? <span className="opacity-90"> — {skipped}</span> : null}
+              </span>
+            )
+          })()}
         </Alert>
       ) : null}
       <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
@@ -220,14 +233,14 @@ export function GstMonthlyRun() {
             empty={<EmptyState icon="calendar" title="No GST runs yet" description="Run the month once the payout is approved." />}
             minWidth={820}
             columns={[
-              { key: 'id', header: 'Run', cell: (r: Run) => <span className="font-medium tabular-nums">{r.runId}</span> },
-              { key: 'm', header: 'Month', cell: (r: Run) => `${monthLabel(r.month)} · FY ${r.fy}` },
+              { key: 'id', header: 'Run', cell: (r: Run) => <span className="font-medium whitespace-nowrap tabular-nums">{r.runId}</span> },
+              { key: 'm', header: 'Month', cell: (r: Run) => <span className="whitespace-nowrap">{`${monthLabel(r.month)} · FY ${r.fy}`}</span> },
               { key: 'src', header: 'Source', cell: (r: Run) => (r.source === 'payout' ? 'Payout Management' : 'Uploaded file') },
               { key: 'rows', header: 'Rows', align: 'right', cell: (r: Run) => r.rows },
               { key: 'gen', header: 'Invoices', align: 'right', cell: (r: Run) => r.generated },
               { key: 'ex', header: 'Exceptions', align: 'right', cell: (r: Run) => (r.exceptions ? <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${r.runId}`}>{r.exceptions}</Link> : 0) },
               { key: 'sk', header: 'Skipped', align: 'right', cell: (r: Run) => r.skipped },
-              { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block"><span className="block">{r.byName}</span><span className="block text-[11px] text-muted">{fmtDateTime(r.createdAt)}</span></span> },
+              { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block whitespace-nowrap"><span className="block">{r.byName}</span><span className="block text-[11px] text-muted">{fmtDateTime(r.createdAt)}</span></span> },
               { key: 'files', header: 'Files', cell: (r: Run) => (
                 <span className="flex gap-2">
                   {r.payoutFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(r.payoutFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>Payout file</button> : null}
@@ -270,18 +283,22 @@ export function GstExceptions() {
   const c = list.data?.counts
   return (
     <Shell tabKey="gst-exceptions" title="GST · Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Select className="w-44" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
-          <option value="">All statuses</option>
-          {['Open', 'Resolved', 'Overridden', 'Dismissed'].map((s) => (
-            <option key={s} value={s}>
-              {s} {c ? `(${c[s] ?? 0})` : ''}
-            </option>
-          ))}
-        </Select>
-        {runId ? <Badge tone="info">Run {runId}</Badge> : null}
-      </div>
-      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select className="!max-w-64" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+            <option value="">All statuses</option>
+            {['Open', 'Resolved', 'Overridden', 'Dismissed'].map((s) => (
+              <option key={s} value={s}>
+                {s} {c ? `(${c[s] ?? 0})` : ''}
+              </option>
+            ))}
+          </Select>
+          {runId ? (
+            <span className="!min-w-0 !flex-none">
+              <Badge tone="info">Run {runId}</Badge>
+            </span>
+          ) : null}
+        </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : (
@@ -292,10 +309,10 @@ export function GstExceptions() {
             empty={<EmptyState icon="checkCircle" title="No exceptions" description="Every checked row became an invoice." />}
             minWidth={1000}
             columns={[
-              { key: 'id', header: 'Exception', cell: (r: Exc) => <span className="block"><span className="block font-medium tabular-nums">{r.excId}</span><span className="block text-[11px] text-muted">{r.runId}</span></span> },
-              { key: 'm', header: 'Month', cell: (r: Exc) => monthLabel(r.month) },
-              { key: 'site', header: 'ATM / franchise', cell: (r: Exc) => <span className="block"><span className="block tabular-nums">{r.atmId}</span><span className="block text-[11px] text-muted">{r.frName ?? r.frId ?? ''}</span></span> },
-              { key: 'amt', header: 'Amount', align: 'right', cell: (r: Exc) => (r.row.amount !== undefined ? inr(r.row.amount) : '—') },
+              { key: 'id', header: 'Exception', cell: (r: Exc) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.excId}</span><span className="block text-[11px] text-muted">{r.runId}</span></span> },
+              { key: 'm', header: 'Month', cell: (r: Exc) => <span className="whitespace-nowrap">{monthLabel(r.month)}</span> },
+              { key: 'site', header: 'ATM / franchise', cell: (r: Exc) => <span className="block"><span className="block whitespace-nowrap tabular-nums">{r.atmId}</span><span className="block max-w-48 truncate text-[11px] text-muted" title={r.frName ?? r.frId ?? ''}>{r.frName ?? r.frId ?? ''}</span></span> },
+              { key: 'amt', header: 'Amount', align: 'right', cell: (r: Exc) => <span className="whitespace-nowrap tabular-nums">{r.row.amount !== undefined ? inr(r.row.amount) : '—'}</span> },
               { key: 'iss', header: 'Failed checks', cell: (r: Exc) => (
                 <span className="block space-y-0.5">
                   {r.issues.map((i, n) => (
@@ -392,17 +409,30 @@ export function GstPayments() {
   }
   const t = list.data?.totals
   return (
-    <Shell tabKey="gst-payments" title="GST · Payments" exportQuery={{ month, paymentStatus: status }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Input type="month" className="w-44!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Month" />
-        <Select className="w-44" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Payment status">
-          <option value="">All payment statuses</option>
-          {['Unpaid', 'Partially paid', 'Paid'].map((s) => <option key={s}>{s}</option>)}
-        </Select>
-        <Input className="w-56!" value={q} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} placeholder="Invoice, ATM, franchise or bill no." aria-label="Search" />
-        {t ? <span className="ml-auto text-[12px] text-muted">Net {inr(t.net)} · paid {inr(t.paid)} · outstanding <span className="font-medium text-ink">{inr(t.outstanding)}</span></span> : null}
-      </div>
-      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+    <Shell
+      tabKey="gst-payments"
+      title="GST · Payments"
+      exportQuery={{ month, paymentStatus: status }}
+      meta={
+        t ? (
+          <span className="flex items-center gap-1.5">
+            <Badge>Net {inr(t.net)}</Badge>
+            <Badge tone="success">Paid {inr(t.paid)}</Badge>
+            <Badge tone={t.outstanding ? 'warning' : 'neutral'}>Outstanding {inr(t.outstanding)}</Badge>
+          </span>
+        ) : null
+      }
+      actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}
+    >
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Payment status">
+            <option value="">All payment statuses</option>
+            {['Unpaid', 'Partially paid', 'Paid'].map((s) => <option key={s}>{s}</option>)}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={setQ} placeholder="Invoice, ATM, franchise or bill no." aria-label="Search" />
+          <Input type="month" className="!min-w-0 !flex-none w-40!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Month" title="Month" />
+        </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : (
@@ -413,18 +443,18 @@ export function GstPayments() {
             empty={<EmptyState icon="wallet" title="No approved GST invoices" description="Payments are recorded once an invoice is approved." />}
             minWidth={1100}
             columns={[
-              { key: 'id', header: 'Invoice', cell: (r: PayRow) => <span className="block">{invLink(r.recordId)}<span className="block text-[11px] text-muted">{r.data.invoiceNumber}</span></span> },
-              { key: 'm', header: 'Month / ATM', cell: (r: PayRow) => <span className="block"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId}</span></span> },
-              { key: 'fr', header: 'Franchisee', cell: (r: PayRow) => r.data.franchiseeName ?? r.frId },
-              { key: 'net', header: 'Net payable', align: 'right', cell: (r: PayRow) => inr(r.pay.net) },
-              { key: 'paid', header: 'Paid', align: 'right', cell: (r: PayRow) => inr(r.pay.paid) },
-              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: PayRow) => <span className="font-medium">{inr(r.pay.outstanding)}</span> },
+              { key: 'id', header: 'Invoice', cell: (r: PayRow) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-[11px] text-muted">{r.data.invoiceNumber}</span></span> },
+              { key: 'm', header: 'Month / ATM', cell: (r: PayRow) => <span className="block whitespace-nowrap"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId}</span></span> },
+              { key: 'fr', header: 'Franchisee', cell: (r: PayRow) => <span className="block max-w-56 truncate" title={r.data.franchiseeName ?? r.frId}>{r.data.franchiseeName ?? r.frId}</span> },
+              { key: 'net', header: 'Net payable', align: 'right', cell: (r: PayRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.pay.net)}</span> },
+              { key: 'paid', header: 'Paid', align: 'right', cell: (r: PayRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.pay.paid)}</span> },
+              { key: 'out', header: 'Outstanding', align: 'right', cell: (r: PayRow) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(r.pay.outstanding)}</span> },
               { key: 'st', header: 'Payment', cell: (r: PayRow) => <span className="block"><Badge tone={tone(r.pay.status)}>{r.pay.status}</Badge>{r.pay.reconciled ? <span className="mt-0.5 block text-[11px] text-muted">Reconciled{r.pay.reconciledBy ? ` · ${r.pay.reconciledBy}` : ''}{r.pay.reconciledAt ? ` · ${day(r.pay.reconciledAt)}` : ''}</span> : null}</span> },
               { key: 'list', header: 'Payments (UTR)', cell: (r: PayRow) => (
                 <span className="block space-y-0.5 text-[12px]">
                   {r.payments.map((p) => (
                     <span key={p.paymentId} className={`flex items-center gap-1.5 ${p.voided ? 'text-subtle line-through' : ''}`} title={p.voided ? `Reversed by ${p.voided.byName}: ${p.voided.reason}` : p.note}>
-                      <span className="tabular-nums">{day(p.date)} · {inr(p.amount)} · {p.utr || '—'}</span>
+                      <span className="whitespace-nowrap tabular-nums">{day(p.date)} · {inr(p.amount)} · {p.utr || '—'}</span>
                       {p.legacy ? <Badge tone="neutral">old entry</Badge> : null}
                       {p.proofFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(p.proofFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>proof</button> : null}
                       {!p.voided && allow('Approve') ? <button type="button" className="text-danger hover:underline" onClick={() => (setReversing({ row: r, p }), setReason(''))}>reverse</button> : null}
@@ -515,15 +545,17 @@ export function GstDispatchLog() {
   }
   return (
     <Shell tabKey="gst-dispatch" title="GST · Dispatch log" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Input type="month" className="w-44!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Invoice month" />
-        <Select className="w-40" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
-          <option value="">All statuses</option>
-          {['Queued', 'Sent', 'Failed'].map((s) => <option key={s}>{s}</option>)}
-        </Select>
-        <span className="text-[12px] text-muted">The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.</span>
-      </div>
-      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select className="!max-w-56" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+            <option value="">All statuses</option>
+            {['Queued', 'Sent', 'Failed'].map((s) => <option key={s}>{s}</option>)}
+          </Select>
+          <Input type="month" className="!min-w-0 !flex-none w-40!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Invoice month" title="Invoice month" />
+          <span className="!min-w-0 !flex-[3] truncate text-[12px] text-muted" title="The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.">
+            The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.
+          </span>
+        </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : (
@@ -534,12 +566,12 @@ export function GstDispatchLog() {
             empty={<EmptyState icon="mail" title="No GST e-mails yet" description="Invoices are e-mailed when an Admin approves them." />}
             minWidth={1100}
             columns={[
-              { key: 'id', header: 'Dispatch', cell: (r: Dispatch) => <span className="block"><span className="block font-medium tabular-nums">{r.dispatchId}</span><span className="block text-[11px] text-muted">{r.trigger === 'Auto' ? 'Automatic' : `Re-send${r.retryCount ? ` #${r.retryCount}` : ''}`}</span></span> },
-              { key: 'inv', header: 'Invoice', cell: (r: Dispatch) => <span className="block">{invLink(r.recordId)}<span className="block text-[11px] text-muted">v{r.version} · {r.atmId} · {monthLabel(r.month)}</span></span> },
-              { key: 'to', header: 'To / CC', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.to.join(', ') || '—'}</span><span className="block text-muted">CC {r.cc.join(', ') || '—'}</span></span> },
-              { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
+              { key: 'id', header: 'Dispatch', cell: (r: Dispatch) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.dispatchId}</span><span className="block text-[11px] text-muted">{r.trigger === 'Auto' ? 'Automatic' : `Re-send${r.retryCount ? ` #${r.retryCount}` : ''}`}</span></span> },
+              { key: 'inv', header: 'Invoice', cell: (r: Dispatch) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-[11px] text-muted">v{r.version} · {r.atmId} · {monthLabel(r.month)}</span></span> },
+              { key: 'to', header: 'To / CC', cell: (r: Dispatch) => <span className="block max-w-56 text-[12px]"><span className="block truncate" title={r.to.join(', ')}>{r.to.join(', ') || '—'}</span><span className="block truncate text-muted" title={r.cc.join(', ')}>CC {r.cc.join(', ') || '—'}</span></span> },
+              { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block max-w-72 text-[12px]"><span className="block truncate" title={r.subject}>{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
               { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-[11px] text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-[11px] text-muted">{r.reason}</span> : null}</span> },
-              { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-[12px]"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
+              { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-[12px] whitespace-nowrap"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
               { key: 'act', header: '', align: 'right', cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
             ]}
           />

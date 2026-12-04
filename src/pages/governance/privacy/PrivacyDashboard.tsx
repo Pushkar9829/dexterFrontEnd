@@ -9,9 +9,11 @@ import { TextAreaField, TextField } from '@/components/ui/Form'
 import { toast } from '@/components/ui/Toast'
 import { maskMobile } from '@/lib/mask'
 import { boardDeadline, escalateOverdue, isOverdue, logPrivacy, privacyStore, rightsOverdue, usePrivacy, type PrivacySettings } from '@/data/privacy'
-import { DataGrid, FormActions, Note, PageShell, Section, Stat } from '../security/kit'
+import { FormActions, Section } from '../security/kit'
 import { actor, fmtDT, isEmail, isMobile, useNow } from '../security/util'
+import { CardTabs, FillCard, PrivacyGrid, PrivacyPage, SlimNote } from './Consent'
 
+type Tab = 'modules' | 'contact' | 'departments' | 'penalties'
 type ModuleRow = { no: string; module: string; functions: string; priority: 'P1' | 'P2' | 'P3'; status: string; alert: boolean; to?: string; elsewhere?: string }
 
 const RESPONSIBILITIES = [
@@ -137,6 +139,7 @@ export default function PrivacyDashboard() {
   const now = useNow(60_000)
   const [editContact, setEditContact] = useState(false)
   const [editTimes, setEditTimes] = useState(false)
+  const [tab, setTab] = useState<Tab>('modules')
 
   useEffect(() => {
     escalateOverdue(now)
@@ -164,90 +167,125 @@ export default function PrivacyDashboard() {
     { no: '09', module: 'Vendors & processors', functions: 'Third-party DPAs', priority: 'P3', status: `${vendorGap.length} vendor(s) without valid DPA`, alert: vendorGap.length > 0, to: '/governance/privacy/vendors' },
   ]
 
+  const tabs = (
+    <CardTabs
+      tabs={[
+        { value: 'modules', label: 'Compliance modules', count: modules.length },
+        { value: 'contact', label: 'Contact & timelines' },
+        { value: 'departments', label: 'Department responsibilities', count: RESPONSIBILITIES.length },
+        { value: 'penalties', label: 'Penalties', count: PENALTIES.length },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  )
+
   return (
-    <PageShell
+    <PrivacyPage
       Icon={Scale}
       color="text-rose-600 bg-rose-50 border-rose-200"
       title="DPDP compliance"
       sub="Digital Personal Data Protection Act 2023 and DPDP Rules 2025 — integrated across admin, sub-admin, field team and the franchise app."
+      meta={
+        <>
+          <Badge tone="blue">{openG.length} pending complaints</Badge>
+          <Badge tone={overdueG.length ? 'red' : 'gray'}>{overdueG.length} overdue</Badge>
+          <Badge tone={openB.length ? 'red' : 'gray'}>{openB.length} open incidents</Badge>
+          <Badge tone="purple">{openR.length} rights requests</Badge>
+          <Badge tone="amber">{dueDel.length} due for deletion</Badge>
+        </>
+      }
       actions={
         <>
-          <Link to="/governance/privacy/my" className="text-[12.5px] font-medium text-primary hover:underline">My privacy →</Link>
+          <Link to="/governance/privacy/my" className="text-[12.5px] font-medium whitespace-nowrap text-primary hover:underline">My privacy →</Link>
         </>
       }
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat label="Pending complaints" value={openG.length} tone="blue" />
-        <Stat label="Overdue complaints" value={overdueG.length} tone="red" />
-        <Stat label="Open incidents" value={openB.length} tone="red" />
-        <Stat label="Open rights requests" value={openR.length} tone="purple" />
-        <Stat label="Due for deletion" value={dueDel.length} tone="amber" />
-      </div>
-      {lateB.length > 0 && <Note tone="red">{lateB.length} incident(s) have passed the {p.settings.breachDetailedReportHours}-hour deadline for the detailed Data Protection Board report.</Note>}
+      {lateB.length > 0 && <SlimNote tone="red" text={`${lateB.length} incident(s) have passed the ${p.settings.breachDetailedReportHours}-hour deadline for the detailed Data Protection Board report.`} />}
 
-      <DataGrid
-        rows={modules}
-        rowKey={(m) => m.no}
-        fileName="dpdp-compliance-modules"
-        searchPlaceholder="Search module…"
-        filters={[{ key: 'pr', label: 'Priorities', get: (m) => m.priority, options: ['P1', 'P2', 'P3'] }]}
-        cols={[
-          { key: 'no', label: 'No.', value: (m) => m.no, className: 'font-mono text-muted' },
-          { key: 'm', label: 'Module', value: (m) => m.module, render: (m) => (m.to ? <Link to={m.to} className="font-semibold text-[#0066FF] hover:underline">{m.module}</Link> : <><span className="font-semibold text-ink">{m.module}</span><span className="block text-[10.5px] text-muted">Managed in {m.elsewhere}</span></>) },
-          { key: 'f', label: 'Key functions', value: (m) => m.functions, className: 'text-muted' },
-          { key: 'pr', label: 'Priority', value: (m) => m.priority, render: (m) => <Badge tone={m.priority === 'P1' ? 'red' : m.priority === 'P2' ? 'amber' : 'blue'}>{m.priority}{m.priority === 'P1' ? ' — build first' : ' — next phase'}</Badge> },
-          { key: 'st', label: 'Current status', value: (m) => m.status, render: (m) => <span className={m.alert ? 'font-semibold text-rose-600' : 'text-ink'}>{m.status}</span> },
-        ]}
-        pageSize={10}
-      />
+      {tab === 'modules' && (
+        <PrivacyGrid
+          key="modules"
+          head={tabs}
+          rows={modules}
+          rowKey={(m) => m.no}
+          fileName="dpdp-compliance-modules"
+          searchPlaceholder="Search module…"
+          filters={[{ key: 'pr', label: 'Priorities', get: (m) => m.priority, options: ['P1', 'P2', 'P3'] }]}
+          cols={[
+            { key: 'no', label: 'No.', value: (m) => m.no, className: 'font-mono whitespace-nowrap text-muted' },
+            { key: 'm', label: 'Module', value: (m) => m.module, className: 'whitespace-nowrap', render: (m) => (m.to ? <Link to={m.to} className="font-semibold text-[#0066FF] hover:underline">{m.module}</Link> : <><span className="font-semibold text-ink">{m.module}</span><span className="block text-[10.5px] text-muted">Managed in {m.elsewhere}</span></>) },
+            { key: 'f', label: 'Key functions', value: (m) => m.functions, truncate: 300, className: 'text-muted' },
+            { key: 'pr', label: 'Priority', value: (m) => m.priority, className: 'whitespace-nowrap', render: (m) => <Badge tone={m.priority === 'P1' ? 'red' : m.priority === 'P2' ? 'amber' : 'blue'}>{m.priority}{m.priority === 'P1' ? ' — build first' : ' — next phase'}</Badge> },
+            { key: 'st', label: 'Current status', value: (m) => m.status, className: 'whitespace-nowrap', render: (m) => <span className={m.alert ? 'font-semibold text-rose-600' : 'text-ink'}>{m.status}</span> },
+          ]}
+        />
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Data protection contact" sub="Parameter 19 — published to data principals." aside={<Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditContact(true)}>Edit</Button>}>
-          <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-[12.5px]">
-            <dt className="text-muted">Name</dt><dd className="font-medium text-ink">{p.settings.dpo.name}</dd>
-            <dt className="text-muted">Designation</dt><dd>{p.settings.dpo.designation}</dd>
-            <dt className="text-muted">Email</dt><dd>{p.settings.dpo.email}</dd>
-            <dt className="text-muted">Phone</dt><dd>{maskMobile(p.settings.dpo.phone)}</dd>
-            <dt className="text-muted">Address</dt><dd>{p.settings.dpo.address}</dd>
-          </dl>
-        </Section>
-        <Section title="Legal timelines & notifications" sub={`Updated ${fmtDT(p.settings.updatedAt)} by ${p.settings.updatedBy}`} aside={<Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditTimes(true)}>Edit</Button>}>
-          <dl className="grid grid-cols-[180px_1fr] gap-y-1.5 text-[12.5px]">
-            <dt className="text-muted">Grievance resolution</dt><dd>High {p.settings.grievanceSlaDays.High}d · Medium {p.settings.grievanceSlaDays.Medium}d · Low {p.settings.grievanceSlaDays.Low}d</dd>
-            <dt className="text-muted">Escalation authority</dt><dd>{p.settings.escalationAuthority}</dd>
-            <dt className="text-muted">Rights requests</dt><dd>{p.settings.rightsSlaDays} days</dd>
-            <dt className="text-muted">Board detailed report</dt><dd>{p.settings.breachDetailedReportHours} hours from detection</dd>
-            <dt className="text-muted">Breach alert to</dt><dd>{p.settings.breachAlertRecipients.join(', ')}</dd>
-          </dl>
-        </Section>
-      </div>
+      {tab === 'contact' && (
+        <FillCard>
+          {tabs}
+          <div className="min-h-0 flex-1 overflow-auto p-4">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Section title="Data protection contact" sub="Parameter 19 — published to data principals." aside={<Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditContact(true)}>Edit</Button>}>
+                <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-[12.5px]">
+                  <dt className="text-muted">Name</dt><dd className="font-medium text-ink">{p.settings.dpo.name}</dd>
+                  <dt className="text-muted">Designation</dt><dd>{p.settings.dpo.designation}</dd>
+                  <dt className="text-muted">Email</dt><dd>{p.settings.dpo.email}</dd>
+                  <dt className="text-muted">Phone</dt><dd>{maskMobile(p.settings.dpo.phone)}</dd>
+                  <dt className="text-muted">Address</dt><dd>{p.settings.dpo.address}</dd>
+                </dl>
+              </Section>
+              <Section title="Legal timelines & notifications" sub={`Updated ${fmtDT(p.settings.updatedAt)} by ${p.settings.updatedBy}`} aside={<Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditTimes(true)}>Edit</Button>}>
+                <dl className="grid grid-cols-[180px_1fr] gap-y-1.5 text-[12.5px]">
+                  <dt className="text-muted">Grievance resolution</dt><dd>High {p.settings.grievanceSlaDays.High}d · Medium {p.settings.grievanceSlaDays.Medium}d · Low {p.settings.grievanceSlaDays.Low}d</dd>
+                  <dt className="text-muted">Escalation authority</dt><dd>{p.settings.escalationAuthority}</dd>
+                  <dt className="text-muted">Rights requests</dt><dd>{p.settings.rightsSlaDays} days</dd>
+                  <dt className="text-muted">Board detailed report</dt><dd>{p.settings.breachDetailedReportHours} hours from detection</dd>
+                  <dt className="text-muted">Breach alert to</dt><dd>{p.settings.breachAlertRecipients.join(', ')}</dd>
+                </dl>
+              </Section>
+            </div>
+          </div>
+        </FillCard>
+      )}
 
-      <DataGrid
-        rows={RESPONSIBILITIES}
-        rowKey={(r) => r[0]}
-        fileName="dpdp-department-responsibilities"
-        searchPlaceholder="Search department or responsibility…"
-        filters={[{ key: 'd', label: 'Departments', get: (r) => r[0] }]}
-        cols={[
-          { key: 'd', label: 'Department', value: (r) => r[0], className: 'font-medium text-ink' },
-          { key: 'r', label: 'Compliance responsibility', value: (r) => r[1], className: 'text-muted' },
-        ]}
-      />
+      {tab === 'departments' && (
+        <PrivacyGrid
+          key="departments"
+          head={tabs}
+          rows={RESPONSIBILITIES}
+          rowKey={(r) => r[0]}
+          fileName="dpdp-department-responsibilities"
+          searchPlaceholder="Search department or responsibility…"
+          filters={[{ key: 'd', label: 'Departments', get: (r) => r[0] }]}
+          minWidth={700}
+          cols={[
+            { key: 'd', label: 'Department', value: (r) => r[0], className: 'font-medium whitespace-nowrap text-ink' },
+            { key: 'r', label: 'Compliance responsibility', value: (r) => r[1], truncate: 640, className: 'text-muted' },
+          ]}
+        />
+      )}
 
-      <DataGrid
-        rows={PENALTIES}
-        rowKey={(r) => r[0]}
-        fileName="dpdp-penalties"
-        searchPlaceholder="Search violation…"
-        filters={[{ key: 'm', label: 'Penalties', get: (r) => r[1] }]}
-        cols={[
-          { key: 'v', label: 'Violation (DPDP Act Schedule)', value: (r) => r[0] },
-          { key: 'm', label: 'Maximum penalty', value: (r) => r[1], className: 'font-semibold text-rose-600' },
-        ]}
-      />
+      {tab === 'penalties' && (
+        <PrivacyGrid
+          key="penalties"
+          head={tabs}
+          rows={PENALTIES}
+          rowKey={(r) => r[0]}
+          fileName="dpdp-penalties"
+          searchPlaceholder="Search violation…"
+          filters={[{ key: 'm', label: 'Penalties', get: (r) => r[1] }]}
+          minWidth={700}
+          cols={[
+            { key: 'v', label: 'Violation (DPDP Act Schedule)', value: (r) => r[0], truncate: 640 },
+            { key: 'm', label: 'Maximum penalty', value: (r) => r[1], className: 'font-semibold whitespace-nowrap text-rose-600' },
+          ]}
+        />
+      )}
 
       {editContact && <ContactForm s={p.settings} onClose={() => setEditContact(false)} />}
       {editTimes && <TimelineForm s={p.settings} onClose={() => setEditTimes(false)} />}
-    </PageShell>
+    </PrivacyPage>
   )
 }

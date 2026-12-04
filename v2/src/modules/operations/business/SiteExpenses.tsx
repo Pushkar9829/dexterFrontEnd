@@ -106,7 +106,7 @@ export default function SiteExpenses() {
     <OpsFrame title="Site expenses" crumb="Site expenses" meta={<Badge tone="info">Business Model</Badge>}>
       <Card>
         <CardHeader title="Site / ATM details" />
-        <div className="grid gap-4 p-4 lg:grid-cols-[minmax(280px,1fr)_2fr]">
+        <div className="grid items-start gap-4 p-3 lg:grid-cols-[minmax(280px,1fr)_2.5fr]">
           <Field label="ATM ID" required error={siteErr && !site ? siteErr : undefined} hint={siteErr && site ? siteErr : undefined}>
             <div className="flex gap-2">
               <SearchInput className="flex-1" value={atmQuery} onChange={setAtmQuery} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && search()} placeholder="e.g. ATM008763" aria-label="ATM ID" />
@@ -119,7 +119,7 @@ export default function SiteExpenses() {
             </div>
           </Field>
           <DetailList
-            className="rounded-lg border border-line sm:grid sm:grid-cols-2 sm:divide-y-0"
+            className="rounded-lg border border-line sm:grid sm:grid-cols-4 sm:divide-y-0"
             items={[
               { label: 'Site ID', value: site?.siteId },
               { label: 'Site name', value: site?.location },
@@ -128,7 +128,13 @@ export default function SiteExpenses() {
             ]}
           />
         </div>
-        {siteErr && site ? <Alert tone="warning" className="mx-4 mb-4">{siteErr}</Alert> : null}
+        {siteErr && site ? (
+          <Alert tone="warning" className="mx-3 mb-3 !py-1.5 text-[12px]">
+            <span className="block truncate" title={siteErr}>
+              {siteErr}
+            </span>
+          </Alert>
+        ) : null}
       </Card>
 
       <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} />
@@ -149,11 +155,14 @@ export default function SiteExpenses() {
             </div>
           }
         />
-        <Alert tone={rules.expenseApprovalLimit === null ? 'warning' : 'info'} className="m-3">
-          {rules.expenseApprovalLimit === null
-            ? 'The expense approval limit is pending Finance: any authorised approver (not the submitter) can approve.'
-            : `Monthly totals above ${rs(rules.expenseApprovalLimit)} need Super Admin / Admin approval.`}
-        </Alert>
+        {(() => {
+          const note = rules.expenseApprovalLimit === null ? 'The expense approval limit is pending Finance: any authorised approver (not the submitter) can approve.' : `Monthly totals above ${rs(rules.expenseApprovalLimit)} need Super Admin / Admin approval.`
+          return (
+            <p className={`shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] ${rules.expenseApprovalLimit === null ? 'bg-warning-50 text-warning-700' : 'bg-info-50 text-info-700'}`} title={note}>
+              {note}
+            </p>
+          )
+        })()}
         <DataTable
           rows={shown}
           rowKey={(h: Hist) => h.key}
@@ -162,22 +171,22 @@ export default function SiteExpenses() {
           empty={<EmptyState icon="receipt" title="No expense history" />}
           columns={[
             { key: 'sn', header: 'S.No.', cell: (h: Hist) => shown.indexOf(h) + 1 },
-            ...(site ? [] : [{ key: 'atm', header: 'ATM ID', cell: (h: Hist) => <span className="font-mono font-medium">{h.atmId}</span> }]),
-            { key: 'm', header: 'Expense month', cell: (h: Hist) => monthLabel(h.month) },
-            { key: 't', header: 'Total amount', align: 'right', cell: (h: Hist) => <span className="font-semibold">{tableNum(h.total)}</span> },
+            ...(site ? [] : [{ key: 'atm', header: 'ATM ID', cell: (h: Hist) => <span className="font-mono font-medium whitespace-nowrap">{h.atmId}</span> }]),
+            { key: 'm', header: 'Expense month', cell: (h: Hist) => <span className="whitespace-nowrap">{monthLabel(h.month)}</span> },
+            { key: 't', header: 'Total amount', align: 'right', cell: (h: Hist) => <span className="font-semibold whitespace-nowrap">{tableNum(h.total)}</span> },
             { key: 'c', header: 'No. of expenses', align: 'right', cell: (h: Hist) => h.count },
             {
               key: 's',
               header: 'Status',
               cell: (h: Hist) => (
-                <span className="flex flex-wrap items-center gap-1">
+                <span className="flex items-center gap-1 whitespace-nowrap">
                   <StatusTag status={h.status} />
                   {h.pending > 0 && h.status !== 'Recorded' ? <span className="text-[11px] text-info-700">{h.pending} awaiting approval</span> : null}
                 </span>
               ),
             },
-            { key: 'so', header: 'Submitted on', cell: (h: Hist) => (h.submittedOn ? (h.submittedOn.length > 10 ? dmyTime(h.submittedOn) : dmy(h.submittedOn)) : '—') },
-            { key: 'ao', header: 'Approved on', cell: (h: Hist) => (h.approvedOn ? dmyTime(h.approvedOn) : '—') },
+            { key: 'so', header: 'Submitted on', cell: (h: Hist) => <span className="whitespace-nowrap">{h.submittedOn ? (h.submittedOn.length > 10 ? dmyTime(h.submittedOn) : dmy(h.submittedOn)) : '—'}</span> },
+            { key: 'ao', header: 'Approved on', cell: (h: Hist) => <span className="whitespace-nowrap">{h.approvedOn ? dmyTime(h.approvedOn) : '—'}</span> },
             {
               key: 'act',
               header: 'Action',
@@ -190,7 +199,7 @@ export default function SiteExpenses() {
             },
           ]}
         />
-        {!site && history.length > 30 ? <p className="px-4 py-2 text-[12px] text-muted">Showing the latest 30 of {history.length}. Use Export for the full list or search an ATM.</p> : null}
+        {!site && history.length > 30 ? <p className="truncate border-t border-line px-4 py-1.5 text-[12px] text-muted">Showing the latest 30 of {history.length}. Use Export for the full list or search an ATM.</p> : null}
       </Card>
 
       {values.open ? <ExpenseGroupModal key={values.open} groupKey={values.open} limit={rules.expenseApprovalLimit} onClose={() => update({ open: '', atm: values.atm, month: values.month }, { replace: true })} /> : null}

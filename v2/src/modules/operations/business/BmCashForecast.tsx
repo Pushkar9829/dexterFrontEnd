@@ -9,7 +9,7 @@ import { downloadCsv } from '@/lib/export'
 import { useSites } from '@/data/network'
 import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type ForecastRow, nowIso } from '@/data/payout'
 import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
@@ -47,6 +47,7 @@ export default function BmCashForecast() {
   const [entryErr, setEntryErr] = useState<Record<string, string>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState('')
+  const [entryOpen, setEntryOpen] = useState(false)
 
   // The BM site register (/payout/bm/sites) is payout data. Roles that cannot read it use the Site Master type,
   // which is the rule the server applies when a forecast is saved (forecast/service.ts eligibleSite).
@@ -154,7 +155,10 @@ export default function BmCashForecast() {
       if (ok) toast.success(`Forecast for ${entry.atmId} added as Draft`)
     }
     setBusy('')
-    if (ok) setEntry(EMPTY_ENTRY)
+    if (ok) {
+      if (entry.id) setEntryOpen(false)
+      setEntry(EMPTY_ENTRY)
+    }
   }
 
   const edit = (r: ForecastRow) => {
@@ -164,7 +168,7 @@ export default function BmCashForecast() {
     }
     setEntry({ id: r.id, atmId: r.atmId, cra: r.craFeasibility, morning: rupeesInput(r.morningBalance), dispensed: rupeesInput(r.dispensed), today: rupeesInput(r.todaysIndent), required: rupeesInput(r.requiredIndent), reason: r.reason })
     setEntryErr({})
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setEntryOpen(true)
   }
 
   const bulk = async (to: 'Submitted' | 'Approved' | 'Rejected') => {
@@ -213,134 +217,83 @@ export default function BmCashForecast() {
   const setE = (k: keyof Entry) => (v: string) => setEntry((x) => ({ ...x, [k]: v }))
   const visible = rows.slice((page - 1) * limit, page * limit)
 
+  const closeEntry = () => {
+    setEntry(EMPTY_ENTRY)
+    setEntryErr({})
+    setEntryOpen(false)
+  }
+
   return (
     <OpsFrame
       title="Cash forecast"
       crumb="Cash forecast"
+      fill
+      meta={
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
+          <Badge>{kpi.siteCount} {kind} sites</Badge>
+          <span title={`Forecast date ${dmy(applied.date)}`}>
+            <Badge tone="brand">{dmy(applied.date)}</Badge>
+          </span>
+          <span title="Total fund required (required revised indent) for the filtered forecasts">
+            <Badge tone="success">{rs(kpi.required)} required</Badge>
+          </span>
+        </span>
+      }
       actions={
         <>
           {/* the ALF register holds the additional loading fund requests raised from these forecasts */}
-          <Link to="/operations/alf" className="text-[13px] font-medium text-brand-700 hover:underline">
+          <Link to="/operations/alf" className="text-[13px] font-medium whitespace-nowrap text-brand-700 hover:underline">
             ALF register
           </Link>
           <ForecastSwitch value={kind} onChange={switchKind} />
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+            Export Excel
+          </Button>
+          <Button size="sm" icon="plus" onClick={() => (setEntry(EMPTY_ENTRY), setEntryErr({}), setEntryOpen(true))}>
+            Add forecast
+          </Button>
         </>
       }
     >
-      <Card className="flex flex-wrap items-end gap-3 p-3">
-        <Field label="Forecast date" required error={dateErr}>
-          <Input type="date" className="w-40!" value={pending.date} invalid={!!dateErr} onChange={onSelect((date) => setPending((p) => ({ ...p, date })))} />
-        </Field>
-        <Field label="Bank">
-          <Select className="w-40!" value={pending.bank} onChange={onSelect((bank) => setPending((p) => ({ ...p, bank })))}>
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Input
+            type="date"
+            className="!min-w-0 !flex-none w-36!"
+            value={pending.date}
+            invalid={!!dateErr}
+            title={dateErr || 'Forecast date (required)'}
+            aria-label="Forecast date"
+            onChange={onSelect((date) => setPending((p) => ({ ...p, date })))}
+          />
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search forecasts" />
+          <Select value={pending.bank} aria-label="Bank" onChange={onSelect((bank) => setPending((p) => ({ ...p, bank })))}>
             <option value="all">All banks</option>
             {opts.banks.map((o) => <option key={o}>{o}</option>)}
           </Select>
-        </Field>
-        <Field label="State">
-          <Select className="w-40!" value={pending.state} onChange={onSelect((state) => setPending((p) => ({ ...p, state, city: 'all' })))}>
+          <Select value={pending.state} aria-label="State" onChange={onSelect((state) => setPending((p) => ({ ...p, state, city: 'all' })))}>
             <option value="all">All states</option>
             {opts.states.map((o) => <option key={o}>{o}</option>)}
           </Select>
-        </Field>
-        <Field label="City">
-          <Select className="w-40!" value={pending.city} onChange={onSelect((city) => setPending((p) => ({ ...p, city })))}>
+          <Select value={pending.city} aria-label="City" onChange={onSelect((city) => setPending((p) => ({ ...p, city })))}>
             <option value="all">All cities</option>
             {opts.cities.map((o) => <option key={o}>{o}</option>)}
           </Select>
-        </Field>
-        <Field label="ATM ID">
-          <Input className="w-40!" value={pending.atm} placeholder="Search ATM ID" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
-        </Field>
-        <Field label="Forecast status">
-          <Select className="w-36!" value={pending.status} onChange={onSelect((status) => setPending((p) => ({ ...p, status })))}>
+          <Input value={pending.atm} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (press Enter or Search)" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
+          <Select value={pending.status} aria-label="Forecast status" onChange={onSelect((status) => setPending((p) => ({ ...p, status })))}>
             <option value="all">All status</option>
             {STATUSES.map((o) => <option key={o}>{o}</option>)}
           </Select>
-        </Field>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button icon="search" onClick={runSearch}>
+          <Button className="!min-w-0 !flex-none" size="sm" icon="search" onClick={runSearch}>
             Search
           </Button>
-          <Button variant="secondary" icon="refresh" onClick={reset}>
+          <Button className="!min-w-0 !flex-none" size="sm" variant="ghost" icon="refresh" onClick={reset}>
             Reset
           </Button>
         </div>
-      </Card>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={`Total ${kind} sites`} value={kpi.siteCount} icon="building" />
-        <StatCard label="Total morning balance" value={rs(kpi.morning)} icon="wallet" />
-        <StatCard label="Total cash dispensed" value={rs(kpi.dispensed)} icon="banknote" />
-        <StatCard label="Total fund required" value={rs(kpi.required)} icon="trendingUp" tone="success" />
-      </div>
-
-      <Card>
-        <CardHeader
-          title={`Daily ${kind} site cash forecast`}
-          description={`${entry.id ? 'Editing' : 'New entry'} for ${dmy(applied.date)}`}
-          action={
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-              Export Excel
-            </Button>
-          }
-        />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="ATM ID" required error={entryErr.atmId}>
-            <Input list="fc-atms" value={entry.atmId} disabled={!!entry.id} invalid={!!entryErr.atmId} placeholder={`${kind} ATM`} onChange={onSelect((v) => setE('atmId')(v.trim()))} />
-          </Field>
-          <datalist id="fc-atms">
-            {eligibleAtms.slice(0, 200).map((a) => <option key={a} value={a} />)}
-          </datalist>
-          <Field label="CRA feasibility">
-            <Select value={entry.cra} onChange={onSelect(setE('cra'))}>
-              {CRA.map((c) => <option key={c}>{c}</option>)}
-            </Select>
-          </Field>
-          <div className="grid grid-cols-2 gap-2 text-[12px] sm:col-span-2">
-            <span><span className="text-muted">State</span> <span className="block text-ink">{entryBm?.state ?? entrySite?.state ?? '—'}</span></span>
-            <span><span className="text-muted">City</span> <span className="block text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
-            <span><span className="text-muted">Bank</span> <span className="block text-ink">{entrySite?.account?.bank ?? (entry.atmId ? 'Axis Bank' : '—')}</span></span>
-            <span><span className="text-muted">Nodal branch</span> <span className="block text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
-          </div>
-          <Field label="Morning balance" error={entryErr.morning}>
-            <RupeeInput aria-label="Morning balance" value={entry.morning} invalid={!!entryErr.morning} onChange={setE('morning')} />
-          </Field>
-          <Field label="Cash dispensed" error={entryErr.dispensed}>
-            <RupeeInput aria-label="Cash dispensed" value={entry.dispensed} invalid={!!entryErr.dispensed} onChange={setE('dispensed')} />
-          </Field>
-          <Field label="Today's indent" error={entryErr.today}>
-            <RupeeInput aria-label="Today's indent" value={entry.today} invalid={!!entryErr.today} onChange={setE('today')} />
-          </Field>
-          <Field label="Required revised indent" required error={entryErr.required}>
-            <RupeeInput aria-label="Required revised indent" value={entry.required} invalid={!!entryErr.required} onChange={setE('required')} />
-          </Field>
-          <Field label="Reason for revised indent" hint="Required when the revised indent differs from today's indent." error={entryErr.reason} className="sm:col-span-2 lg:col-span-3">
-            <Textarea rows={2} value={entry.reason} invalid={!!entryErr.reason} onChange={onSelect(setE('reason'))} />
-          </Field>
-          <div className="flex items-end gap-2">
-            <Button loading={busy === 'save'} icon={entry.id ? 'check' : 'plus'} onClick={() => void saveEntry()}>
-              {entry.id ? 'Update' : 'Add'}
-            </Button>
-            {entry.id || entry.atmId ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setEntry(EMPTY_ENTRY)
-                  setEntryErr({})
-                }}
-              >
-                Clear
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </Card>
-
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <span className="text-[13px] font-semibold text-ink">Daily forecast list</span>
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search forecasts" />
+        {dateErr ? <p className="shrink-0 border-b border-line bg-danger-50 px-3 py-1 text-[12px] text-danger-700">{dateErr}</p> : null}
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-1.5 whitespace-nowrap">
+          <span className="text-[13px] font-semibold text-ink">Daily {kind} forecast list</span>
           <span className="ml-auto text-[12px] text-muted">{sel.size} selected</span>
           <Button size="sm" variant="secondary" icon="send" loading={busy === 'Submitted'} onClick={() => void bulk('Submitted')}>
             Submit
@@ -351,7 +304,7 @@ export default function BmCashForecast() {
           <Button size="sm" variant="danger" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
             Reject
           </Button>
-          <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
+          <Button size="sm" variant="ghost" icon="download" onClick={exportCsv}>
             Download
           </Button>
         </div>
@@ -362,17 +315,17 @@ export default function BmCashForecast() {
           empty={<EmptyState icon="search" title={`No ${kind} forecasts for ${dmy(applied.date)} with these filters`} />}
           columns={[
             selectColumn(rows, sel, setSel, (r) => r.atmId),
-            { key: 'atm', header: 'ATM ID', cell: (r: ForecastRow) => <span className="font-mono font-medium">{r.atmId}</span> },
-            { key: 'st', header: 'State', cell: (r: ForecastRow) => r.state },
-            { key: 'city', header: 'City', cell: (r: ForecastRow) => r.city },
-            { key: 'bank', header: 'Bank', cell: (r: ForecastRow) => r.bank },
-            { key: 'nb', header: 'Nodal branch', cell: (r: ForecastRow) => r.nodalBranch },
-            { key: 'cra', header: 'CRA feasibility', cell: (r: ForecastRow) => r.craFeasibility },
+            { key: 'atm', header: 'ATM ID', cell: (r: ForecastRow) => <span className="font-mono font-medium whitespace-nowrap">{r.atmId}</span> },
+            { key: 'st', header: 'State', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.state}</span> },
+            { key: 'city', header: 'City', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.city}</span> },
+            { key: 'bank', header: 'Bank', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.bank}</span> },
+            { key: 'nb', header: 'Nodal branch', cell: (r: ForecastRow) => <span className="block max-w-40 truncate" title={r.nodalBranch}>{r.nodalBranch}</span> },
+            { key: 'cra', header: 'CRA feasibility', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.craFeasibility}</span> },
             { key: 'mb', header: 'Morning balance', align: 'right', cell: (r: ForecastRow) => tableNum(r.morningBalance) },
             { key: 'cd', header: 'Cash dispensed', align: 'right', cell: (r: ForecastRow) => tableNum(r.dispensed) },
             { key: 'ti', header: "Today's indent", align: 'right', cell: (r: ForecastRow) => tableNum(r.todaysIndent) },
             { key: 'ri', header: 'Required revised indent', align: 'right', cell: (r: ForecastRow) => <span className="font-semibold">{tableNum(r.requiredIndent)}</span> },
-            { key: 'rs', header: 'Reason for revised indent', cell: (r: ForecastRow) => <span className="line-clamp-2 max-w-[240px]">{r.reason || '—'}</span> },
+            { key: 'rs', header: 'Reason for revised indent', cell: (r: ForecastRow) => <span className="block max-w-[240px] truncate" title={r.reason || undefined}>{r.reason || '—'}</span> },
             { key: 'status', header: 'Status', cell: (r: ForecastRow) => <StatusTag status={r.status} /> },
             {
               key: 'act',
@@ -398,6 +351,70 @@ export default function BmCashForecast() {
         ) : null}
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
+
+      <Modal
+        open={entryOpen}
+        size="lg"
+        onClose={closeEntry}
+        title={`${entry.id ? 'Edit' : 'Add'} ${kind} site cash forecast`}
+        description={`${entry.id ? 'Editing' : 'New entry'} for ${dmy(applied.date)}`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeEntry}>
+              Close
+            </Button>
+            {entry.id || entry.atmId ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEntry(EMPTY_ENTRY)
+                  setEntryErr({})
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+            <Button loading={busy === 'save'} icon={entry.id ? 'check' : 'plus'} onClick={() => void saveEntry()}>
+              {entry.id ? 'Update' : 'Add'}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="ATM ID" required error={entryErr.atmId}>
+            <Input list="fc-atms" value={entry.atmId} disabled={!!entry.id} invalid={!!entryErr.atmId} placeholder={`${kind} ATM`} onChange={onSelect((v) => setE('atmId')(v.trim()))} />
+          </Field>
+          <datalist id="fc-atms">
+            {eligibleAtms.slice(0, 200).map((a) => <option key={a} value={a} />)}
+          </datalist>
+          <Field label="CRA feasibility">
+            <Select value={entry.cra} onChange={onSelect(setE('cra'))}>
+              {CRA.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </Field>
+          <div className="grid grid-cols-4 gap-2 text-[12px] sm:col-span-2">
+            <span><span className="text-muted">State</span> <span className="block truncate text-ink">{entryBm?.state ?? entrySite?.state ?? '—'}</span></span>
+            <span><span className="text-muted">City</span> <span className="block truncate text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
+            <span><span className="text-muted">Bank</span> <span className="block truncate text-ink">{entrySite?.account?.bank ?? (entry.atmId ? 'Axis Bank' : '—')}</span></span>
+            <span><span className="text-muted">Nodal branch</span> <span className="block truncate text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
+          </div>
+          <Field label="Morning balance" error={entryErr.morning}>
+            <RupeeInput aria-label="Morning balance" value={entry.morning} invalid={!!entryErr.morning} onChange={setE('morning')} />
+          </Field>
+          <Field label="Cash dispensed" error={entryErr.dispensed}>
+            <RupeeInput aria-label="Cash dispensed" value={entry.dispensed} invalid={!!entryErr.dispensed} onChange={setE('dispensed')} />
+          </Field>
+          <Field label="Today's indent" error={entryErr.today}>
+            <RupeeInput aria-label="Today's indent" value={entry.today} invalid={!!entryErr.today} onChange={setE('today')} />
+          </Field>
+          <Field label="Required revised indent" required error={entryErr.required}>
+            <RupeeInput aria-label="Required revised indent" value={entry.required} invalid={!!entryErr.required} onChange={setE('required')} />
+          </Field>
+          <Field label="Reason for revised indent" hint="Required when the revised indent differs from today's indent." error={entryErr.reason} className="sm:col-span-2">
+            <Textarea rows={2} value={entry.reason} invalid={!!entryErr.reason} onChange={onSelect(setE('reason'))} />
+          </Field>
+        </div>
+      </Modal>
     </OpsFrame>
   )
 }

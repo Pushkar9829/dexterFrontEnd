@@ -222,12 +222,20 @@ export function useLegalAccess() {
 
 export function ViewOnlyNote() {
   const a = useLegalAccess()
-  if (a.report) return <Alert tone="info" className="mb-3 shrink-0">Report view: records are read-only here.</Alert>
-  if (a.franchisee) return <Alert tone="info" className="mb-3 shrink-0">Your franchise's legal records. Ask the legal team for any correction.</Alert>
-  if (!a.viewOnly) return null
+  const text = a.report
+    ? 'Report view: records are read-only here.'
+    : a.franchisee
+      ? "Your franchise's legal records. Ask the legal team for any correction."
+      : a.viewOnly
+        ? 'View only: your role cannot create, edit or approve in Legal.'
+        : null
+  if (!text) return null
+  // One slim line (full text in the tooltip when it is cut).
   return (
-    <Alert tone="info" className="mb-3 shrink-0">
-      View only: your role cannot create, edit or approve in Legal.
+    <Alert tone="info" className="mb-2 shrink-0 !py-1 text-[12px]">
+      <span className="block truncate" title={text}>
+        {text}
+      </span>
     </Alert>
   )
 }

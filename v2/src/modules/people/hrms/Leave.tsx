@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
+import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { errMsg, fmtDay, fmtTime, istIso, istToday, me, type InputEv, type SelectEv, type TextEv } from '../lib'
-import { DecisionDialog, Toolbar } from '../ui'
+import { DecisionDialog } from '../ui'
 
 // Same data and rules as the current HRMS › Leave & regularisation screen: /hrms/leaves (+ balance, decision, cancel)
 // and /hrms/attendance/regularisations. Approvers (HRMS Approve) see everyone's requests; nobody decides their own.
@@ -99,7 +99,7 @@ export default function Leave() {
     if (isOwn(r)) return <span className="text-[12px] text-muted">Your request: another approver decides</span>
     if (!approver) return <span className="text-[12px] text-muted">Awaiting approver</span>
     return (
-      <span className="flex gap-1">
+      <span className="flex gap-1 whitespace-nowrap">
         <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Approved' })}>
           Approve
         </Button>
@@ -115,7 +115,7 @@ export default function Leave() {
   const empCol = { key: 'emp', header: 'Employee', cell: (r: Base) => <PersonCell name={r.empName} secondary={`${r.employeeId} · ${r.department}`} /> }
   const tail = [
     { key: 'reason', header: 'Reason', cell: (r: Base) => <span className="block max-w-[14rem] truncate text-ink-soft" title={r.reason}>{r.reason}</span> },
-    { key: 'status', header: 'Status', cell: (r: Base) => <Badge tone={REQ_TONE[r.status]} dot>{r.status}</Badge> },
+    { key: 'status', header: 'Status', cell: (r: Base) => <span className="whitespace-nowrap"><Badge tone={REQ_TONE[r.status]} dot>{r.status}</Badge></span> },
     { key: 'decision', header: 'Decision', cell: decisionCell },
     {
       key: 'act',
@@ -152,7 +152,7 @@ export default function Leave() {
     empCol,
     { key: 'date', header: 'Date', cell: (r: RegReq) => <span className="whitespace-nowrap tabular-nums">{fmtDay(r.date)}</span> },
     { key: 'punch', header: 'Punch in – out', cell: (r: RegReq) => <span className="whitespace-nowrap tabular-nums">{fmtTime(r.punchIn)}–{fmtTime(r.punchOut)}</span> },
-    { key: 'req', header: 'Requested', cell: (r: RegReq) => r.requestedStatus },
+    { key: 'req', header: 'Requested', cell: (r: RegReq) => <span className="whitespace-nowrap">{r.requestedStatus}</span> },
     ...tail,
   ]
 
@@ -224,24 +224,33 @@ export default function Leave() {
       />
 
       {balance.data ? (
-        <div className="mb-3 grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="text-muted">My balance · FY {balance.data.fy}</span>
           {balance.data.types.map((t) => (
-            <Stat
+            <span
               key={t.type}
-              label={t.type}
-              value={t.available == null ? 'Unlimited' : `${t.available} available`}
-              hint={`Entitled ${t.entitled ?? 'unlimited'} · used ${t.used} · pending ${t.pending} · FY ${balance.data!.fy}`}
-            />
+              title={`Entitled ${t.entitled ?? 'unlimited'} · used ${t.used} · pending ${t.pending}`}
+              className="flex h-6 items-center gap-1.5 rounded-md border border-line bg-paper px-2 text-ink-soft"
+            >
+              {t.type}
+              <b className="text-ink tabular-nums">{t.available == null ? '∞' : t.available}</b>
+            </span>
           ))}
         </div>
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <Toolbar>
-          <Tabs inline value={status} onChange={(v: string) => update({ status: v === 'Pending' ? '' : v })} tabs={STATUS_TABS} />
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search requests" />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select className="!max-w-52" value={status} onChange={(e: SelectEv) => update({ status: e.target.value === 'Pending' ? '' : e.target.value })} aria-label="Status">
+            {STATUS_TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search requests" />
           {view === 'leave' ? (
-            <Select className="w-44" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Leave type">
+            <Select className="!max-w-56" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Leave type">
               <option value="">Any leave type</option>
               {LEAVE_TYPES.map((t) => (
                 <option key={t}>{t}</option>
@@ -249,11 +258,11 @@ export default function Leave() {
             </Select>
           ) : null}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-        </Toolbar>
+        </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : (

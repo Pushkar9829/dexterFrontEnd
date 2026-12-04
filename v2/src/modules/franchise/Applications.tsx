@@ -5,8 +5,7 @@ import { applicationLoader, getApplication, setStatus, useApplications } from '@
 import type { Application } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -68,7 +67,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
   const now = Date.now()
   const late = (a: Application) => !!a.submittedAt && now - new Date(a.submittedAt).getTime() > SLA_MS
   const overdue = apps.filter((a) => (a.status === 'Under review' || a.status === 'KYC pending') && late(a)).length
-  // KPI tiles from the loaded applications only (the current page showed invented trend lines and percentages).
+  // Header counts from the loaded applications only (the current page showed invented trend lines and percentages).
   const month = istDay(new Date().toISOString()).slice(0, 7)
   const kpis = {
     newThisMonth: apps.filter((a) => istDay(a.submittedAt).slice(0, 7) === month && a.status !== 'Draft').length,
@@ -76,7 +75,6 @@ export default function Applications({ creating = false }: { creating?: boolean 
     kycLate: apps.filter((a) => a.status === 'KYC pending' && late(a)).length,
     approvedThisMonth: apps.filter((a) => a.status === 'Approved' && istDay(a.updatedAt || a.submittedAt).slice(0, 7) === month).length,
   }
-  const kpiLoading = load.loading && !apps.length
   const filtered = Boolean(values.q || values.type || values.from || values.to)
   const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.includes(r.id))
   // Clears the filters only; the status tab stays (current "Clear filters" kept the tab). One URL update.
@@ -115,11 +113,26 @@ export default function Applications({ creating = false }: { creating?: boolean 
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Franchise registrations"
-        meta={<Badge>{apps.length.toLocaleString('en-IN')}</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span title={`${kpis.newThisMonth} submitted this month`}><Badge>{apps.length.toLocaleString('en-IN')}</Badge></span>
+            {counts['Under review'] ? (
+              <span title={kpis.reviewLate ? `${kpis.reviewLate} waiting more than 48 hours` : 'None waiting more than 48 hours'}><Badge tone="info">
+                {counts['Under review'].toLocaleString('en-IN')} under review
+              </Badge></span>
+            ) : null}
+            {counts['KYC pending'] ? (
+              <span title={kpis.kycLate ? `${kpis.kycLate} waiting more than 48 hours` : 'None waiting more than 48 hours'}><Badge tone="warning">
+                {counts['KYC pending'].toLocaleString('en-IN')} KYC pending
+              </Badge></span>
+            ) : null}
+            {kpis.approvedThisMonth ? <span title={`${(counts.Approved ?? 0).toLocaleString('en-IN')} approved in all`}><Badge tone="success">{kpis.approvedThisMonth.toLocaleString('en-IN')} approved this month</Badge></span> : null}
+            {overdue ? <Badge tone="danger" title="Review SLA 48 h: under review or KYC pending for longer">{overdue} past 48 h SLA</Badge> : null}
+          </span>
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Applicant, email, city or App ID" aria-label="Search applications" />
             {allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
                 Export CSV
@@ -136,29 +149,18 @@ export default function Applications({ creating = false }: { creating?: boolean 
       <PageSwitch items={REGISTRATION_PAGES} active="/onboarding/applications" />
       <QuickLinks links={ONBOARDING_LINKS.filter((l) => !l.to.startsWith('/onboarding/applications'))} />
       <ViewOnlyNote module="Onboarding" />
-      <div className="mb-3 grid shrink-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total applications" value={apps.length.toLocaleString('en-IN')} icon="copy" tone="brand" loading={kpiLoading} hint={`${kpis.newThisMonth} submitted this month`} to="/onboarding/applications" />
-        <StatCard label="Under review" value={(counts['Under review'] ?? 0).toLocaleString('en-IN')} icon="listChecks" tone="info" loading={kpiLoading} hint={kpis.reviewLate ? `${kpis.reviewLate} waiting more than 48 hours` : 'None waiting more than 48 hours'} to="/onboarding/applications?tab=Under%20review" />
-        <StatCard label="KYC pending" value={(counts['KYC pending'] ?? 0).toLocaleString('en-IN')} icon="shield" tone="warning" loading={kpiLoading} hint={kpis.kycLate ? `${kpis.kycLate} waiting more than 48 hours` : 'None waiting more than 48 hours'} to="/onboarding/applications?tab=KYC%20pending" />
-        <StatCard label="Approved this month" value={kpis.approvedThisMonth.toLocaleString('en-IN')} icon="checkCircle" tone="success" loading={kpiLoading} hint={`${(counts.Approved ?? 0).toLocaleString('en-IN')} approved in all`} to="/onboarding/applications?tab=Approved" />
-      </div>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={tab}
-            onChange={(v: string) => (update({ tab: v === 'all' ? '' : v }), setSelected([]))}
-            tabs={[{ value: 'all', label: 'All', count: counts.all }, ...APP_STATUSES.map((s) => ({ value: s, label: s === 'Draft' ? 'Drafts' : s, count: counts[s] ?? 0 }))]}
-          />
-          <Select className="w-44" value={tab === 'all' ? '' : tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (update({ tab: e.target.value }), setSelected([]))} aria-label="Status">
-            <option value="">Any status</option>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab === 'all' ? '' : tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (update({ tab: e.target.value }), setSelected([]))} aria-label="Status">
+            <option value="">All statuses ({counts.all.toLocaleString('en-IN')})</option>
             {APP_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {s === 'Draft' ? 'Drafts' : s} ({(counts[s] ?? 0).toLocaleString('en-IN')})
               </option>
             ))}
           </Select>
-          <Select className="w-48" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Applicant type">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Applicant, email, city or App ID" aria-label="Search applications" />
+          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Applicant type">
             <option value="">Any applicant type</option>
             {APPLICANT_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -166,20 +168,15 @@ export default function Applications({ creating = false }: { creating?: boolean 
               </option>
             ))}
           </Select>
-          <span className="flex flex-wrap items-center gap-1.5">
+          <span className="flex !min-w-0 !flex-none items-center gap-1.5">
             <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Submitted from" />
             <span className="text-muted">–</span>
             <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Submitted to" />
           </span>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
-          ) : null}
-          {overdue ? (
-            <span className="ml-auto text-xs text-muted">
-              Review SLA 48 h · <span className="font-medium text-danger-700">{overdue} waiting longer</span>
-            </span>
           ) : null}
         </div>
 
@@ -240,15 +237,18 @@ export default function Applications({ creating = false }: { creating?: boolean 
                     <Link to={`/onboarding/applications/${encodeURIComponent(a.id)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={a.applicantName}>
                       {a.applicantName}
                     </Link>
-                    <span className="block text-[11px] text-muted">
+                    <span className="block max-w-[22rem] truncate text-[11px] whitespace-nowrap text-muted" title={a.applicantEmail || undefined}>
                       <span className="tabular-nums">{a.id}</span> · {a.applicantEmail}
                     </span>
                   </span>
                 ),
               },
-              { key: 'type', header: 'Type', cell: (a: Application) => <span className="text-ink-soft">{a.type}</span> },
-              { key: 'loc', header: 'Location', cell: (a: Application) => [a.form?.city, a.form?.state].filter(Boolean).join(', ') || '—' },
-              { key: 'status', header: 'Status', cell: (a: Application) => <ToneBadge map={APP_TONE} value={a.status} /> },
+              { key: 'type', header: 'Type', cell: (a: Application) => <span className="whitespace-nowrap text-ink-soft">{a.type}</span> },
+              { key: 'loc', header: 'Location', cell: (a: Application) => {
+                  const loc = [a.form?.city, a.form?.state].filter(Boolean).join(', ')
+                  return <span className="block max-w-[14rem] truncate" title={loc || undefined}>{loc || '—'}</span>
+                } },
+              { key: 'status', header: 'Status', cell: (a: Application) => <span className="whitespace-nowrap"><ToneBadge map={APP_TONE} value={a.status} /></span> },
               {
                 key: 'sub',
                 header: 'Submitted',

@@ -10,9 +10,10 @@ import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
 import { EXPENSE_HEADS, businessStore, logPayout, useBusiness, useFinanceRules, type BmCategory, type FranchiseCategory } from '@/data/payout'
 import { actor, clearDraft, getDraft, saveDraft, touchMeta } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { BmFrame } from './bm'
-import { dateOnly, type SelectEvent } from './shared'
+import { dateOnly, type SelectEvent, FILTER_ROW, NoteLine } from './shared'
+import { Tabs } from '~/ds/kit'
 import { FIn, FSel } from './table'
 
 const SHARE_RULES = ['None', 'As per agreement', 'Fixed amount per month', 'Percentage of gross payout', 'Percentage of post-rent payout', 'Percentage of post-expense profit']
@@ -26,6 +27,7 @@ export default function BmCategories() {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [model, setModel] = useState('')
+  const [view, setView] = useState<'bm' | 'fr'>('bm')
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
   const [frPage, setFrPage] = useState(1)
@@ -72,26 +74,41 @@ export default function BmCategories() {
   return (
     <BmFrame
       current="categories"
+      fill
       title="BM site categories"
-      meta={<Badge>{b.bmCategories.length}</Badge>}
+      meta={<Badge>{b.bmCategories.length} categories</Badge>}
       sub="Separate category master for Business Model sites. Franchise and BM categories never share a mapping."
       actions={canEdit ? <Button size="sm" icon="plus" onClick={openNew}>Add BM category</Button> : null}
     >
-      {rules.partnerShareBasis === null ? <Alert tone="warning">Partner share basis is a pending Finance decision (§21-08). Categories record the agreed rule text; P&L uses the Partner Share expense actually recorded for the site.</Alert> : null}
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-56" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Code, name, model…" aria-label="Search categories" />
-          <Select className="w-44" value={model} onChange={(e: SelectEvent) => { setModel(e.target.value); setPage(1) }} aria-label="Business model">
-            <option value="">Any business model</option>
-            {models.map((m) => <option key={m} value={m}>{m}</option>)}
-          </Select>
-          <Select className="w-36" value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
+      {rules.partnerShareBasis === null ? <NoteLine className="" tone="warning" text="Partner share basis is a pending Finance decision (§21-08). Categories record the agreed rule text; P&L uses the Partner Share expense actually recorded for the site." /> : null}
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        {/* BM categories and the read-only franchise categories: two tables, one card */}
+        <div className="shrink-0 border-b border-line px-3 pt-1">
+          <Tabs
+            className="mb-0! border-b-0!"
+            value={view}
+            onChange={(v: 'bm' | 'fr') => setView(v)}
+            tabs={[
+              { value: 'bm', label: 'BM categories', count: b.bmCategories.length },
+              { value: 'fr', label: 'Franchise categories (read-only)', count: b.franchiseCategories.length },
+            ]}
+          />
+        </div>
+        {view === 'bm' ? (
+        <>
+        <div className={FILTER_ROW}>
+          <Select value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
             <option value="">Any status</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
           </Select>
-          {filtered ? <Button variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setStatus(''); setModel(''); setPage(1) }}>Clear</Button> : null}
-          <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Code, name, model…" aria-label="Search categories" />
+          <Select value={model} onChange={(e: SelectEvent) => { setModel(e.target.value); setPage(1) }} aria-label="Business model">
+            <option value="">Any business model</option>
+            {models.map((m) => <option key={m} value={m}>{m}</option>)}
+          </Select>
+          {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setStatus(''); setModel(''); setPage(1) }}>Clear</Button> : null}
+          <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
         </div>
         <DataTable
           rows={pageRows}
@@ -99,13 +116,13 @@ export default function BmCategories() {
           minWidth={1250}
           empty={<EmptyState icon={filtered ? 'search' : 'tag'} title={filtered ? 'No categories match' : 'No BM categories yet'} />}
           columns={[
-            { key: 'code', header: 'Code', cell: (r: BmCategory) => <span className="font-semibold text-ink">{r.code}</span> },
-            { key: 'name', header: 'Category name', cell: (r: BmCategory) => r.name },
-            { key: 'model', header: 'Business model', cell: (r: BmCategory) => r.businessModel },
-            { key: 'desc', header: 'Description', cell: (r: BmCategory) => <span className="line-clamp-2 max-w-[220px]">{r.description}</span> },
+            { key: 'code', header: 'Code', cell: (r: BmCategory) => <span className="font-semibold whitespace-nowrap text-ink">{r.code}</span> },
+            { key: 'name', header: 'Category name', cell: (r: BmCategory) => <span className="block max-w-48 truncate" title={r.name}>{r.name}</span> },
+            { key: 'model', header: 'Business model', cell: (r: BmCategory) => <span className="whitespace-nowrap">{r.businessModel}</span> },
+            { key: 'desc', header: 'Description', cell: (r: BmCategory) => <span className="block max-w-[220px] truncate" title={r.description}>{r.description}</span> },
             { key: 'pay', header: 'Applicable payout', cell: (r: BmCategory) => (r.applicablePayout ? 'Yes' : 'No') },
-            { key: 'heads', header: 'Expense heads', cell: (r: BmCategory) => <div className="flex max-w-[260px] flex-wrap gap-1">{r.expenseRules.map((h) => <Badge key={h} tone="info">{h}</Badge>)}</div> },
-            { key: 'share', header: 'Partner share rule', cell: (r: BmCategory) => r.partnerShareRule },
+            { key: 'heads', header: 'Expense heads', cell: (r: BmCategory) => <span className="flex items-center gap-1 whitespace-nowrap" title={r.expenseRules.join(', ')}>{r.expenseRules.slice(0, 2).map((h) => <Badge key={h} tone="info">{h}</Badge>)}{r.expenseRules.length > 2 ? <span className="text-[11px] text-muted">+{r.expenseRules.length - 2}</span> : null}</span> },
+            { key: 'share', header: 'Partner share rule', cell: (r: BmCategory) => <span className="block max-w-56 truncate" title={r.partnerShareRule}>{r.partnerShareRule}</span> },
             { key: 'eff', header: 'Effective', cell: (r: BmCategory) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)}</span> },
             { key: 'sites', header: 'Sites', align: 'right', cell: (r: BmCategory) => b.bmSites.filter((s) => s.category === r.code).length },
             { key: 'st', header: 'Status', cell: (r: BmCategory) => <Badge tone={r.status === 'Active' ? 'success' : 'neutral'} dot>{r.status}</Badge> },
@@ -123,10 +140,12 @@ export default function BmCategories() {
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={(n: number) => { setLimit(n); setPage(1) }} /> : null}
-      </Card>
-
-      <Card className="flex flex-col overflow-hidden">
-        <CardHeader title="Franchise site categories (read-only)" description="Maintained in the Franchise Model vertical; cannot be selected for BM sites." icon="lock" />
+        </>
+        ) : (
+        <>
+        <p className="shrink-0 truncate border-b border-line px-3 py-1.5 text-[12px] text-muted" title="Maintained in the Franchise Model vertical; cannot be selected for BM sites.">
+          Maintained in the Franchise Model vertical; cannot be selected for BM sites.
+        </p>
         <DataTable
           rows={b.franchiseCategories.slice((frPage - 1) * 5, frPage * 5)}
           rowKey={(r: FranchiseCategory) => r.code}
@@ -135,12 +154,14 @@ export default function BmCategories() {
           columns={[
             { key: 'code', header: 'Code', cell: (r: FranchiseCategory) => r.code },
             { key: 'name', header: 'Name', cell: (r: FranchiseCategory) => r.name },
-            { key: 'desc', header: 'Description', cell: (r: FranchiseCategory) => r.description },
+            { key: 'desc', header: 'Description', cell: (r: FranchiseCategory) => <span className="block max-w-96 truncate" title={r.description}>{r.description}</span> },
             { key: 'v', header: 'Vertical', cell: () => <Badge tone="violet">Franchise Model</Badge> },
             { key: 'st', header: 'Status', cell: (r: FranchiseCategory) => <Badge tone={r.status === 'Active' ? 'success' : 'neutral'} dot>{r.status}</Badge> },
           ]}
         />
         {b.franchiseCategories.length > 5 ? <Pagination page={frPage} limit={5} total={b.franchiseCategories.length} onPage={setFrPage} /> : null}
+        </>
+        )}
       </Card>
 
       {edit ? <CategoryModal key={edit.form.code} initial={edit.form} isNew={edit.isNew} existing={b.bmCategories} franchise={b.franchiseCategories} onClose={() => setEdit(null)} /> : null}

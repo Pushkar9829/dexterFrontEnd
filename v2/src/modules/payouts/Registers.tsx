@@ -13,10 +13,10 @@ import { useRole } from '@/lib/rbac'
 import { toast } from '@/components/ui/Toast'
 import { frLink, mfLink, MONTHLY_LINK } from '@/pages/payout/overview/ai'
 import { actor, buildMfRows, buildSmfRows, emptyFilters, filterBm, filterFr, groupBm, inr2, logExport, mfAdjStore, mfKey, rs, signed, useModel, type FrRow, type MfAdj, type MfRow, type SmfRow } from '@/pages/payout/overview/compute'
-import { Alert, Button, Card, Modal, PageHeader } from '~/ds/ui'
+import { Button, Card, Input, Modal, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
-import { AreaTabs, PayoutDataNotice, dateTime } from './shared'
-import { FIn, FSel, Kv, Pill, XTable, type XCol, type XFilter } from './table'
+import { AreaTabs, NoteLine, PayoutDataNotice, dateTime } from './shared'
+import { BAR, FIn, FSel, Kv, Pill, RowSel, XTable, type XCol, type XFilter } from './table'
 
 const FIN_ROLES = ['Super Admin', 'Admin', 'Finance Team']
 const ml = (m: string) => (m ? monthLabel(m) : 'All months')
@@ -49,18 +49,20 @@ function useRegisterFilters() {
 function Frame({ current, title, sub, children }: { current: string; title: string; sub: string; children: React.ReactNode }) {
   const navigate = useNavigate()
   return (
-    <div className="flex flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <AreaTabs current="/finance/payouts/franchise" />
       <PayoutDataNotice />
-      <PageHeader title={title} actions={<Tabs inline value={current} onChange={(v: string) => v !== current && navigate(v)} tabs={REGISTERS} />} />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">{sub}</p>
-      <div className="space-y-3">{children}</div>
+      <PageHeader title={title} singleLine actions={<Tabs inline value={current} onChange={(v: string) => v !== current && navigate(v)} tabs={REGISTERS} />} />
+      <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title={sub}>
+        {sub}
+      </p>
+      <div className="flex min-h-0 flex-1 flex-col gap-2">{children}</div>
     </div>
   )
 }
 
 function MonthSelect({ m, value, onChange }: { m: ReturnType<typeof useModel>; value: string; onChange: (v: string) => void }) {
-  return <FSel label="Payout month" value={value} onChange={onChange} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" className="w-44" />
+  return <RowSel label="Payout month" value={value} onChange={onChange} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />
 }
 
 // ── every source of one franchise site-month, side by side ──────────────
@@ -209,16 +211,18 @@ export function FranchiseRegister() {
   const opts = useMemo(() => ({ mf: [...new Set(m.frAll.map((r) => r.mfName))].sort(), smf: [...new Set(m.frAll.map((r) => r.smfName))].sort() }), [m])
   return (
     <Frame current="/finance/payouts/franchise" title="Franchisee payout register" sub="Every franchisee payout line with all 19 calculation components. Formula, tax treatment and rounding are provisional until Finance approval.">
-      <Card className="flex flex-wrap items-end gap-3 p-3">
+      <Card className={BAR}>
+        <RowSel label="Payout status" value={status} onChange={set('status')} options={['Pending', 'Paid', 'Hold', 'Failed']} all="Any payout status" />
         <MonthSelect m={m} value={month} onChange={set('month')} />
-        <FSel label="Source" value={source} onChange={set('source')} options={['Payable', 'Manual', 'File-Based', 'Auto']} all={null} className="w-40" />
-        <FIn label="ATM ID / Site ID" value={atm} onChange={set('atm')} placeholder="Search" className="w-44" />
-        <FSel label="Master franchise" value={mf} onChange={set('mf')} options={opts.mf} className="w-56" />
-        <FSel label="Super MF" value={smf} onChange={set('smf')} options={opts.smf} className="w-56" />
-        <FSel label="Payout status" value={status} onChange={set('status')} options={['Pending', 'Paid', 'Hold', 'Failed']} className="w-40" />
+        <RowSel label="Source" value={source} onChange={set('source')} options={['Payable', 'Manual', 'File-Based', 'Auto']} all={null} />
+        <Input value={atm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atm')(e.target.value)} placeholder="ATM ID / Site ID" aria-label="ATM ID / Site ID" title="ATM ID / Site ID" />
+        <RowSel label="Master franchise" value={mf} onChange={set('mf')} options={opts.mf} all="All master franchises" />
+        <RowSel label="Super MF" value={smf} onChange={set('smf')} options={opts.smf} all="All super MFs" />
       </Card>
-      <p className="text-[12px] text-muted">“Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.</p>
-      <XTable title={`Franchisee payout lines · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(x) => x.l.id} onRowClick={(x) => setOpen(x.r)} fileName={`Franchisee_Payout_${month || 'all'}_${source}`} onExport={logExport('Franchisee payout register')} pageSize={25} minWidth={3200} />
+      <p className="shrink-0 truncate text-[12px] text-muted" title="“Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.">
+        “Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.
+      </p>
+      <XTable fill title={`Franchisee payout lines · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(x) => x.l.id} onRowClick={(x) => setOpen(x.r)} fileName={`Franchisee_Payout_${month || 'all'}_${source}`} onExport={logExport('Franchisee payout register')} pageSize={25} minWidth={3200} />
       {open ? <FrDetail row={open} onClose={() => setOpen(null)} /> : null}
     </Frame>
   )
@@ -380,13 +384,13 @@ export function MfRegister() {
   const opts = useMemo(() => ({ mf: [...new Set(m.frAll.map((r) => r.mfName))].sort(), smf: [...new Set(m.frAll.map((r) => r.smfName))].sort() }), [m])
   return (
     <Frame current="/finance/payouts/mf" title="Master franchise payout" sub="Net MF aggregated from the payable lines of each MF’s franchise sites; hold, recovery, debit, credit and payment details are recorded separately and audited.">
-      <Card className="flex flex-wrap items-end gap-3 p-3">
+      <Card className={BAR}>
         <MonthSelect m={m} value={month} onChange={set('month')} />
-        <FSel label="Master franchise" value={mfSel} onChange={set('mf')} options={opts.mf} className="w-60" />
-        <FSel label="Super MF" value={smfSel} onChange={set('smf')} options={opts.smf} className="w-60" />
+        <RowSel label="Master franchise" value={mfSel} onChange={set('mf')} options={opts.mf} all="All master franchises" />
+        <RowSel label="Super MF" value={smfSel} onChange={set('smf')} options={opts.smf} all="All super MFs" />
       </Card>
-      <Alert tone="warning">Net MF uses the plan’s MF revenue rates. The approved MF / Super MF commercial sharing rule (§21-04: {m.snap.rules.mfShareRule ?? 'pending'}) and MF TDS/GST treatment must be signed off by Finance — no tax is applied until a rate is set per MF.</Alert>
-      <XTable title={`MF payouts · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(r) => r.key} onRowClick={setView} fileName={`MF_Payout_${month || 'all'}`} onExport={logExport('MF payout register')} minWidth={1700} />
+      <NoteLine className="" tone="warning" text={`Net MF uses the plan’s MF revenue rates. The approved MF / Super MF commercial sharing rule (§21-04: ${m.snap.rules.mfShareRule ?? 'pending'}) and MF TDS/GST treatment must be signed off by Finance — no tax is applied until a rate is set per MF.`} />
+      <XTable fill title={`MF payouts · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(r) => r.key} onRowClick={setView} fileName={`MF_Payout_${month || 'all'}`} onExport={logExport('MF payout register')} minWidth={1700} />
       {edit ? <AdjustModal key={mfKey(edit.month, edit.mf)} row={edit} onClose={() => setEdit(null)} /> : null}
       {view ? <MfView view={view} onClose={() => setView(null)} /> : null}
     </Frame>
@@ -432,13 +436,13 @@ export function SmfRegister() {
   const opts = useMemo(() => [...new Set([...m.frAll.map((r) => r.smfName), ...m.snap.business.bmSites.map((b) => b.superMf)])].sort(), [m])
   return (
     <Frame current="/finance/payouts/smf" title="Super master franchise — consolidated" sub="Sum of each Super MF’s master franchises. Every site belongs to one MF and every MF to one Super MF, so nothing is counted twice. Franchise payout and BM operating profit are kept in separate tables.">
-      <Card className="flex flex-wrap items-end gap-3 p-3">
+      <Card className={BAR}>
         <MonthSelect m={m} value={month} onChange={set('month')} />
-        <FSel label="Super MF" value={smf} onChange={set('smf')} options={opts} className="w-64" />
+        <RowSel label="Super MF" value={smf} onChange={set('smf')} options={opts} all="All super MFs" />
       </Card>
-      <Alert tone="warning">The system does not assume that MF profit becomes Super MF profit (§2.3). Contractual Super MF share: {m.snap.rules.superMfBmShare ?? 'pending Finance decision §21-06'}.</Alert>
-      <XTable title={`Franchise model · MF payouts by Super MF · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(r) => r.key} onRowClick={setView} fileName={`SuperMF_Payout_${month || 'all'}`} onExport={logExport('Super MF payout')} minWidth={1200} />
-      <XTable title={`Business model · operating P&L by Super MF · ${ml(month)}`} cols={bmCols} rows={bm} rowKey={(r) => r.name} fileName={`SuperMF_BM_${month || 'all'}`} onExport={logExport('Super MF BM P&L')} />
+      <NoteLine className="" tone="warning" text={`The system does not assume that MF profit becomes Super MF profit (§2.3). Contractual Super MF share: ${m.snap.rules.superMfBmShare ?? 'pending Finance decision §21-06'}.`} />
+      <XTable fill title={`Franchise model · MF payouts by Super MF · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(r) => r.key} onRowClick={setView} fileName={`SuperMF_Payout_${month || 'all'}`} onExport={logExport('Super MF payout')} minWidth={1200} />
+      <XTable fill title={`Business model · operating P&L by Super MF · ${ml(month)}`} cols={bmCols} rows={bm} rowKey={(r) => r.name} fileName={`SuperMF_BM_${month || 'all'}`} onExport={logExport('Super MF BM P&L')} />
       {view ? (
         <Modal title={view.smf} description={`${ml(view.month)} · ${view.mfs.length} MFs · ${view.sites} sites`} onClose={() => setView(null)} size="xl">
           <div className="scrollbar-thin max-h-[50vh] overflow-auto rounded-lg border border-line">

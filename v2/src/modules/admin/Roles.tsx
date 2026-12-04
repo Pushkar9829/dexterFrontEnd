@@ -115,9 +115,9 @@ export default function RolesPage() {
   }
 
   const toolbar = (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+    <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
       <SearchInput
-        className="w-full sm:w-56"
+        className="!min-w-44 !flex-[1.6]"
         value={q}
         onChange={(v: string) => {
           setQ(v)
@@ -128,7 +128,7 @@ export default function RolesPage() {
       />
       {tab === 'master' ? (
         <Select
-          className="w-56"
+          className="!min-w-48"
           value={accessFilter}
           onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
             setAccessFilter(e.target.value)
@@ -145,7 +145,7 @@ export default function RolesPage() {
         </Select>
       ) : null}
       {tab === 'actions' ? (
-        <Select className="w-44" value={actionFilter} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setActionFilter(e.target.value as Action | '')} aria-label="Filter by right">
+        <Select className="!min-w-40" value={actionFilter} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setActionFilter(e.target.value as Action | '')} aria-label="Filter by right">
           <option value="">Any right</option>
           {ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -155,7 +155,7 @@ export default function RolesPage() {
         </Select>
       ) : null}
       {tab !== 'modules' ? (
-        <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={download}>
+        <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download}>
           Export CSV
         </Button>
       ) : null}
@@ -164,14 +164,17 @@ export default function RolesPage() {
   const noRoles = <EmptyState icon="search" title="No roles match" description="Try another search." />
 
   return (
-    <div className="flex flex-col">
-      <PageHeader title="Roles & permissions" meta={<Badge>{ROLES.length} roles</Badge>} />
-      {loadError ? <Alert tone="error" className="mb-3">{loadError}</Alert> : null}
-      {loading ? <p className="mb-2 text-[12px] text-muted">Loading roles from the server…</p> : null}
-      <Tabs param="tab" tabs={TABS} />
+    // Matrix tabs fill the viewport so only the table rows scroll; the long Operations editor scrolls as a page.
+    <div data-fill={tab === 'operations' ? undefined : ''} className={tab === 'operations' ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
+      <PageHeader title="Roles & permissions" meta={<Badge>{ROLES.length} roles</Badge>} singleLine />
+      {loadError ? <Alert tone="error" className="mb-3 shrink-0">{loadError}</Alert> : null}
+      {loading ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading roles from the server…</p> : null}
+      <div className="shrink-0">
+        <Tabs param="tab" tabs={TABS} />
+      </div>
 
       {tab === 'actions' ? (
-        <Card className="overflow-hidden">
+        <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
           {toolbar}
           <DataTable
             rows={roles}
@@ -195,8 +198,8 @@ export default function RolesPage() {
               })),
             ]}
           />
-          <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5">
-            <p className="flex-1 text-[12px] text-muted">{permChanges.length ? `${permChanges.length} role(s) changed (highlighted).` : 'No unsaved changes.'}</p>
+          <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
+            <p className="min-w-0 flex-1 truncate text-[12px] text-muted">{permChanges.length ? `${permChanges.length} role(s) changed (highlighted).` : 'No unsaved changes.'}</p>
             <Button variant="ghost" onClick={() => setDraft(getRolePerms())} disabled={!permChanges.length}>
               Discard changes
             </Button>
@@ -210,7 +213,7 @@ export default function RolesPage() {
       {tab === 'modules' ? <ModuleRights q={q} setQ={setQ} /> : null}
 
       {tab === 'scope' ? (
-        <Card className="overflow-hidden">
+        <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
           {toolbar}
           <DataTable
             rows={roles}
@@ -218,7 +221,7 @@ export default function RolesPage() {
             minWidth={720}
             empty={noRoles}
             columns={[
-              { key: 'role', header: 'Role', cell: (r: Role) => <span className="font-medium text-ink">{r}</span> },
+              { key: 'role', header: 'Role', cell: (r: Role) => <span className="font-medium whitespace-nowrap text-ink">{r}</span> },
               {
                 key: 'scope',
                 header: 'Data access scope',
@@ -230,11 +233,11 @@ export default function RolesPage() {
                   </Select>
                 ),
               },
-              { key: 'm', header: 'Meaning', cell: (r: Role) => <span className="text-muted">Sees records of {scopeDraft[r] === 'Company' ? 'the whole company' : `their own ${scopeDraft[r]?.toLowerCase()}`} only.</span> },
+              { key: 'm', header: 'Meaning', cell: (r: Role) => <span className="whitespace-nowrap text-muted">Sees records of {scopeDraft[r] === 'Company' ? 'the whole company' : `their own ${scopeDraft[r]?.toLowerCase()}`} only.</span> },
             ]}
           />
-          <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5">
-            <p className="flex-1 text-[12px] text-muted">{scopeChanges.length ? `${scopeChanges.length} role(s) changed.` : 'No unsaved changes.'}</p>
+          <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
+            <p className="min-w-0 flex-1 truncate text-[12px] text-muted">{scopeChanges.length ? `${scopeChanges.length} role(s) changed.` : 'No unsaved changes.'}</p>
             <Button variant="ghost" onClick={() => setScopeDraft(scopeStore.get())} disabled={!scopeChanges.length}>
               Discard changes
             </Button>
@@ -246,16 +249,18 @@ export default function RolesPage() {
       ) : null}
 
       {tab === 'master' ? (
-        <Card className="overflow-hidden">
+        <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
           {toolbar}
-          <p className="border-b border-line px-4 py-2 text-[12px] text-muted">Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.</p>
+          <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title="Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.">
+            Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.
+          </p>
           <DataTable
             rows={masterRows}
             rowKey={(r: Role) => r}
             minWidth={600}
             empty={noRoles}
             columns={[
-              { key: 'role', header: 'Role', cell: (r: Role) => <span className="font-medium text-ink">{r}</span> },
+              { key: 'role', header: 'Role', cell: (r: Role) => <span className="font-medium whitespace-nowrap text-ink">{r}</span> },
               {
                 key: 'acc',
                 header: 'Master Data access',
@@ -323,28 +328,28 @@ function ModuleRights({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   }
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <Select className="w-44" value={mod} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMod(e.target.value as AppModule)} aria-label="Module">
+    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+        <Select className="!min-w-40" value={mod} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMod(e.target.value as AppModule)} aria-label="Module">
           {APP_MODULES.map((m) => (
             <option key={m} value={m}>
               {m}
             </option>
           ))}
         </Select>
-        <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="Search role" aria-label="Search role" />
-        <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={download}>
+        <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={setQ} placeholder="Search role" aria-label="Search role" />
+        <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download}>
           Export CSV
         </Button>
         {editable ? (
-          <Button variant="ghost" size="sm" icon="refresh" onClick={() => setConfirmReset(true)}>
+          <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={() => setConfirmReset(true)}>
             Reset to defaults
           </Button>
         ) : null}
       </div>
-      <p className="border-b border-line px-4 py-2 text-[12px] text-muted">
-        Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right.{' '}
-        {editable ? 'Changes save immediately and are audited.' : <strong>View only: only Super Admin and Admin can change module rights.</strong>}
+      <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title={`Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right. ${editable ? 'Changes save immediately and are audited.' : 'View only: only Super Admin and Admin can change module rights.'}`}>
+        {editable ? null : <strong>View only: only Super Admin and Admin can change module rights. </strong>}
+        Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally; “capped” cells are blocked by it. Super Admin always has every right.{editable ? ' Changes save immediately and are audited.' : ''}
       </p>
       <DataTable
         rows={roles}

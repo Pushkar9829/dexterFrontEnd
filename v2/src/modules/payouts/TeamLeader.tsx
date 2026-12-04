@@ -17,25 +17,26 @@ import { franchiseSites, isBmSite, me, metaOf, newRuleId, ruleStatus, tlConflict
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
-import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad, type SelectEvent } from './shared'
+import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad, type SelectEvent, FILTER_ROW } from './shared'
 import { FIn, FSel } from './table'
 import { decideTlRuleOn } from './actions'
 
 const BASE = '/finance/payouts/team-leader'
 
-export function TlFrame({ current, title, meta, actions, breadcrumbs, children }: { current?: 'rules' | 'calc'; title: string; meta?: React.ReactNode; actions?: React.ReactNode; breadcrumbs?: { label: string; to: string }[]; children: React.ReactNode }) {
+/** `fill`: list screens — the page stays put and only the table rows scroll. */
+export function TlFrame({ current, title, meta, actions, breadcrumbs, fill = false, children }: { current?: 'rules' | 'calc'; title: string; meta?: React.ReactNode; actions?: React.ReactNode; breadcrumbs?: { label: string; to: string }[]; fill?: boolean; children: React.ReactNode }) {
   const navigate = useNavigate()
   return (
-    <div className="flex flex-col">
+    <div data-fill={fill || undefined} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
       <AreaTabs current="/finance/payouts/team-leader" />
       <PayoutDataNotice />
       {current ? (
-        <div className="mb-3">
+        <div className={fill ? 'mb-2 shrink-0' : 'mb-3'}>
           <Tabs inline value={current} onChange={(v: string) => v !== current && navigate(v === 'calc' ? `${BASE}/calculation` : BASE)} tabs={[{ value: 'rules', label: 'Sharing rules' }, { value: 'calc', label: 'Monthly calculation' }]} />
         </div>
       ) : null}
-      <PageHeader title={title} meta={meta} actions={actions} breadcrumbs={breadcrumbs} />
-      <div className="space-y-3">{children}</div>
+      <PageHeader title={title} meta={meta} actions={actions} breadcrumbs={breadcrumbs} singleLine={fill} />
+      <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-2' : 'space-y-3'}>{children}</div>
     </div>
   )
 }
@@ -75,8 +76,14 @@ export function TlRules() {
   return (
     <TlFrame
       current="rules"
+      fill
       title="Team leader profit sharing"
-      meta={<Badge>{rules.length}</Badge>}
+      meta={
+        <span className="flex items-center gap-1.5">
+          <Badge>{rules.length} rules</Badge>
+          {rules.some((r) => ruleStatus(r, metaOf(meta, r.id)) === 'Pending') ? <Badge tone="warning">{rules.filter((r) => ruleStatus(r, metaOf(meta, r.id)) === 'Pending').length} pending</Badge> : null}
+        </span>
+      }
       actions={
         <>
           <Button variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
@@ -84,25 +91,27 @@ export function TlRules() {
         </>
       }
     >
-      <p className="-mt-2 text-[13px] text-muted">Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.</p>
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-56" value={q} onChange={(v: string) => reset(() => setQ(v))} placeholder="Rule, TL, MF, ATM ID" aria-label="Search rules" />
-          <Select className="w-36" value={fStatus} onChange={(e: SelectEvent) => reset(() => setFStatus(e.target.value))} aria-label="Status">
+      <p className="-mt-2 shrink-0 truncate text-[12px] text-muted" title="Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.">
+        Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.
+      </p>
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className={FILTER_ROW}>
+          <Select value={fStatus} onChange={(e: SelectEvent) => reset(() => setFStatus(e.target.value))} aria-label="Status">
             <option value="">Any status</option>
             {['Draft', 'Pending', 'Approved', 'Rejected'].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          <Select className="w-36" value={fType} onChange={(e: SelectEvent) => reset(() => setFType(e.target.value))} aria-label="Sharing type">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={(v: string) => reset(() => setQ(v))} placeholder="Rule, TL, MF, ATM ID" aria-label="Search rules" />
+          <Select value={fType} onChange={(e: SelectEvent) => reset(() => setFType(e.target.value))} aria-label="Sharing type">
             <option value="">Any type</option>
             <option value="Percentage">Percentage</option>
             <option value="Fixed">Fixed</option>
           </Select>
-          <Select className="w-48" value={fTl} onChange={(e: SelectEvent) => reset(() => setFTl(e.target.value))} aria-label="Team leader">
+          <Select value={fTl} onChange={(e: SelectEvent) => reset(() => setFTl(e.target.value))} aria-label="Team leader">
             <option value="">Any team leader</option>
             {[...new Set(rules.map((r) => r.tlName))].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          {filtered ? <Button variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFStatus(''); setFType(''); setFTl('') })}>Clear</Button> : null}
-          <span className="ml-auto text-[12px] text-muted">{rows.length} of {rules.length} rules</span>
+          {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFStatus(''); setFType(''); setFTl('') })}>Clear</Button> : null}
+          <span className="!min-w-0 !flex-none text-[12px] whitespace-nowrap text-muted">{rows.length} of {rules.length} rules</span>
         </div>
         <DataTable
           loading={loading && !rules.length}
@@ -112,15 +121,15 @@ export function TlRules() {
           minWidth={1100}
           empty={<EmptyState icon={filtered ? 'search' : 'users'} title={filtered ? 'No rules match' : 'No TL sharing rules yet'} />}
           columns={[
-            { key: 'id', header: 'Rule ID', cell: (r: TlRule) => <Link to={`${BASE}/${r.id}`} className="font-medium text-brand-700 hover:underline">{r.id}</Link> },
-            { key: 'tl', header: 'Team leader', cell: (r: TlRule) => <span className="block"><span className="block font-medium text-ink">{r.tlName}</span><span className="block text-[11px] text-muted">{r.tlId}</span></span> },
+            { key: 'id', header: 'Rule ID', cell: (r: TlRule) => <Link to={`${BASE}/${r.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.id}</Link> },
+            { key: 'tl', header: 'Team leader', cell: (r: TlRule) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.tlName}</span><span className="block text-[11px] text-muted">{r.tlId}</span></span> },
             { key: 'mf', header: 'Reporting MF / SMF', cell: (r: TlRule) => <span className="block max-w-[260px] truncate" title={r.reportingMf}>{r.reportingMf}</span> },
             { key: 'sites', header: 'Sites', align: 'right', cell: (r: TlRule) => r.siteAtmIds.length },
             { key: 'type', header: 'Type', cell: (r: TlRule) => r.type },
-            { key: 'val', header: 'Share', cell: (r: TlRule) => (r.value ? valueLabel(r) : <span className="text-warning-700">Pending Finance</span>) },
+            { key: 'val', header: 'Share', cell: (r: TlRule) => <span className="whitespace-nowrap">{r.value ? valueLabel(r) : <span className="text-warning-700">Pending Finance</span>}</span> },
             { key: 'eff', header: 'Effective', cell: (r: TlRule) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)} → {r.effectiveTo ? dateOnly(r.effectiveTo) : 'open'}</span> },
             { key: 'st', header: 'Status', cell: (r: TlRule) => <Status value={ruleStatus(r, metaOf(meta, r.id))} /> },
-            { key: 'maker', header: 'Maker', cell: (r: TlRule) => metaOf(meta, r.id).maker },
+            { key: 'maker', header: 'Maker', cell: (r: TlRule) => <span className="whitespace-nowrap">{metaOf(meta, r.id).maker}</span> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={(n: number) => { setLimit(n); setPage(1) }} /> : null}

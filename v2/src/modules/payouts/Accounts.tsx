@@ -16,7 +16,7 @@ import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { decideAccountOn } from './actions'
-import { AreaTabs, PayoutDataNotice, Status, dateOnly, today, useFirstLoad, type InputEvent, type SelectEvent } from './shared'
+import { AreaTabs, PayoutDataNotice, Status, dateOnly, today, useFirstLoad, type InputEvent, type SelectEvent, FILTER_ROW, NoteLine } from './shared'
 
 const CSV_HEAD = ['Account ID', 'Beneficiary Type', 'Beneficiary ID', 'Beneficiary', 'Vertical', 'ATM ID', 'Bank', 'Holder', 'Account No. (masked)', 'IFSC', 'Account Type', 'Effective From', 'Status', 'KYC Verified', 'Payment Eligible', 'Maker', 'Checker']
 const csvRow = (a: BeneficiaryAccount) => [a.id, a.beneficiaryType, a.beneficiaryId, a.name, a.vertical, a.atmId ?? '', a.bank, a.holder, maskAccount(a.accountNo), a.ifsc, a.accountType, a.effectiveFrom, a.status, a.kycVerified ? 'Yes' : 'No', paymentEligible(a) ? 'Yes' : 'No', a.maker, a.checker ?? '']
@@ -117,10 +117,10 @@ export default function Accounts() {
       ),
     },
     { key: 'vert', header: 'Vertical', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.vertical === 'Business Model' ? 'Business model' : 'Franchise model'}</span> },
-    { key: 'atm', header: 'ATM ID', cell: (a: BeneficiaryAccount) => a.atmId || '—' },
+    { key: 'atm', header: 'ATM ID', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.atmId || '—'}</span> },
     { key: 'bank', header: 'Bank', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.bank}</span> },
-    { key: 'acc', header: 'Account no.', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs">{maskAccount(a.accountNo)}</span> },
-    { key: 'ifsc', header: 'IFSC', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs">{a.ifsc}</span> },
+    { key: 'acc', header: 'Account no.', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs whitespace-nowrap">{maskAccount(a.accountNo)}</span> },
+    { key: 'ifsc', header: 'IFSC', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs whitespace-nowrap">{a.ifsc}</span> },
     { key: 'eff', header: 'Effective from', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{dateOnly(a.effectiveFrom)}</span> },
     { key: 'st', header: 'Status', cell: (a: BeneficiaryAccount) => <Status value={a.status} /> },
     {
@@ -150,8 +150,8 @@ export default function Accounts() {
     },
     { key: 'req', header: 'Request', cell: (a: BeneficiaryAccount) => (isChange(a) ? <Badge tone="violet">Account change</Badge> : <Badge tone="info">New account</Badge>) },
     { key: 'bank', header: 'Bank', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.bank}</span> },
-    { key: 'acc', header: 'Account no.', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs">{maskAccount(a.accountNo)}</span> },
-    { key: 'ifsc', header: 'IFSC', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs">{a.ifsc}</span> },
+    { key: 'acc', header: 'Account no.', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs whitespace-nowrap">{maskAccount(a.accountNo)}</span> },
+    { key: 'ifsc', header: 'IFSC', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs whitespace-nowrap">{a.ifsc}</span> },
     { key: 'eff', header: 'Effective from', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{dateOnly(a.effectiveFrom)}</span> },
     { key: 'kyc', header: 'KYC', cell: (a: BeneficiaryAccount) => kycOf(a.beneficiaryType, a.beneficiaryId).status },
     { key: 'maker', header: 'Maker', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.maker}{a.maker === user ? <span className="ml-1 text-[11px] text-warning-700">(you)</span> : null}</span> },
@@ -180,7 +180,8 @@ export default function Accounts() {
         title="Payout bank accounts"
         meta={
           <>
-            <Badge>{accounts.length}</Badge>
+            <Badge>{accounts.length} accounts</Badge>
+            {pending.length ? <Badge tone="warning">{pending.length} waiting for approval</Badge> : null}
             <Badge tone="success">{kpi.eligible} payment-eligible</Badge>
           </>
         }
@@ -205,14 +206,13 @@ export default function Accounts() {
         }
       />
       {queue && !can('Approve', role) ? (
-        <Alert tone="warning" className="mb-3 shrink-0">
-          Your role ({role}) can see this queue but cannot approve account changes.
-        </Alert>
+        <NoteLine tone="warning" text={`Your role (${role}) can see this queue but cannot approve account changes.`} />
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <div className={FILTER_ROW}>
           <Tabs
+            className="!min-w-0 !flex-none"
             inline
             value={queue ? 'approvals' : 'beneficiaries'}
             onChange={switchTab}
@@ -222,13 +222,13 @@ export default function Accounts() {
             ]}
           />
           <SearchInput
-            className="w-full sm:w-60"
+            className="!min-w-44 !flex-[1.6]"
             value={search.draft}
             onChange={search.onChange}
             placeholder={queue ? 'ID, beneficiary, bank, maker' : 'ID, name, ATM, bank, IFSC, last digits'}
             aria-label="Search accounts"
           />
-          <Select className="w-40" value={values.type} onChange={(e: SelectEvent) => update({ type: e.target.value })} aria-label="Beneficiary type">
+          <Select value={values.type} onChange={(e: SelectEvent) => update({ type: e.target.value })} aria-label="Beneficiary type">
             <option value="">All types</option>
             {BENEFICIARY_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -237,7 +237,7 @@ export default function Accounts() {
             ))}
           </Select>
           {queue ? (
-            <Select className="w-40" value={values.maker} onChange={(e: SelectEvent) => update({ maker: e.target.value })} aria-label="Maker">
+            <Select value={values.maker} onChange={(e: SelectEvent) => update({ maker: e.target.value })} aria-label="Maker">
               <option value="">Any maker</option>
               {makers.map((m) => (
                 <option key={m} value={m}>
@@ -247,7 +247,7 @@ export default function Accounts() {
             </Select>
           ) : (
             <>
-              <Select className="w-40" value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
+              <Select value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
                 <option value="">Any status</option>
                 {ACCOUNT_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -256,7 +256,7 @@ export default function Accounts() {
                   </option>
                 ))}
               </Select>
-              <Select className="w-44" value={values.bank} onChange={(e: SelectEvent) => update({ bank: e.target.value })} aria-label="Bank">
+              <Select value={values.bank} onChange={(e: SelectEvent) => update({ bank: e.target.value })} aria-label="Bank">
                 <option value="">Any bank</option>
                 {bankChoices.map((b) => (
                   <option key={b} value={b}>
@@ -264,7 +264,7 @@ export default function Accounts() {
                   </option>
                 ))}
               </Select>
-              <Select className="w-44" value={values.elig} onChange={(e: SelectEvent) => update({ elig: e.target.value })} aria-label="Payment eligibility">
+              <Select value={values.elig} onChange={(e: SelectEvent) => update({ elig: e.target.value })} aria-label="Payment eligibility">
                 <option value="">Any eligibility</option>
                 <option value="yes">Payment-eligible</option>
                 <option value="no">Not eligible</option>
@@ -272,7 +272,7 @@ export default function Accounts() {
             </>
           )}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}

@@ -12,7 +12,6 @@ import {
   type MonthlyRow, type MonthlyStatus,
 } from '@/pages/operations/eod2/monthly'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { NoAccess, contains, day, inr, onSelect, signedInr } from '../shared'
@@ -49,7 +48,17 @@ export default function MonthlyEod() {
         title="Monthly EOD"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'Monthly EOD' }]}
-        meta={<Badge>CRM</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge>CRM</Badge>
+            <span title={`${monthLabel(month)} · ${funding} · vs ${sourceOf(funding)}`}>
+              <Badge tone="brand">{inModel.length} sites · {monthLabel(month)}</Badge>
+            </span>
+            {cnt('Mismatch') ? <Badge tone="danger">{cnt('Mismatch')} mismatch</Badge> : null}
+            {cnt('Under Review') ? <Badge tone="warning">{cnt('Under Review')} under review</Badge> : null}
+            {cnt('Approved') ? <Badge tone="success">{cnt('Approved')} approved</Badge> : null}
+          </span>
+        }
         actions={
           <>
             <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
@@ -63,51 +72,42 @@ export default function MonthlyEod() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Monthly EOD data is matched against the consolidated cash of the site's own funding model. Mismatches are highlighted for review and correction.</p>
-      <div className="mb-3 grid shrink-0 gap-2 md:grid-cols-2">
-        <Alert tone="info">{BUSINESS_CLOSE_NOTE}</Alert>
-        <Alert tone="warning">{FORMULA_PENDING_NOTE}</Alert>
-      </div>
-      {loadState === 'loading' ? <Alert tone="info" className="mb-3 shrink-0">Loading Monthly EOD for {monthLabel(month)}…</Alert> : null}
-      {loadState === 'error' ? <Alert tone="error" className="mb-3 shrink-0">Could not load Monthly EOD for {monthLabel(month)}.</Alert> : null}
-
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-7">
-        {STATUSES.map((s) => (
-          <button key={s} type="button" aria-pressed={values.status === s} className="rounded-lg text-left hover:shadow-card" onClick={() => update({ status: values.status === s ? '' : s })}>
-            <Stat label={s} value={cnt(s)} className={values.status === s ? 'border-brand-500' : ''} />
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const note = `Monthly EOD data is matched against the consolidated cash of the site's own funding model. Mismatches are highlighted for review and correction. ${BUSINESS_CLOSE_NOTE} ${FORMULA_PENDING_NOTE}`
+        return (
+          <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
+            {note}
+          </p>
+        )
+      })()}
+      {loadState === 'loading' ? <Alert tone="info" className="mb-2 shrink-0">Loading Monthly EOD for {monthLabel(month)}…</Alert> : null}
+      {loadState === 'error' ? <Alert tone="error" className="mb-2 shrink-0">Could not load Monthly EOD for {monthLabel(month)}.</Alert> : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={funding === 'Self Funding' ? 'sf' : 'ff'}
-            onChange={(v: string) => update({ fund: v === 'ff' ? '' : v, status: '' })}
-            tabs={[
-              { value: 'ff', label: `Full Funding → ${sourceOf('Full Funding')}`, count: all.filter((r) => r.funding === 'Full Funding').length },
-              { value: 'sf', label: `Self Funding → ${sourceOf('Self Funding')}`, count: all.filter((r) => r.funding === 'Self Funding').length },
-            ]}
-          />
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ATM, site or franchise" aria-label="Search sites" />
-          <Select className="w-40!" value={month} onChange={onSelect((m) => update({ month: m === DEFAULT_MONTH ? '' : m }))} aria-label="Month">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={funding === 'Self Funding' ? 'sf' : 'ff'} onChange={onSelect((v) => update({ fund: v === 'ff' ? '' : v, status: '' }))} aria-label="Funding model">
+            <option value="ff">Full Funding → {sourceOf('Full Funding')} ({all.filter((r) => r.funding === 'Full Funding').length})</option>
+            <option value="sf">Self Funding → {sourceOf('Self Funding')} ({all.filter((r) => r.funding === 'Self Funding').length})</option>
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM, site or franchise" aria-label="Search sites" />
+          <Select value={month} onChange={onSelect((m) => update({ month: m === DEFAULT_MONTH ? '' : m }))} aria-label="Month">
             {MONTHS.map((m) => (
               <option key={m} value={m}>
                 {monthLabel(m)}
               </option>
             ))}
           </Select>
-          <Select className="w-40!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
-            <option value="">All statuses</option>
+          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+            <option value="">All statuses ({inModel.length})</option>
             {STATUSES.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {s} ({cnt(s)})
+              </option>
             ))}
           </Select>
           {filtered ? (
             <Button
+              className="!min-w-0 !flex-none"
               variant="ghost"
               size="sm"
               icon="x"
@@ -119,9 +119,6 @@ export default function MonthlyEod() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-[12px] text-muted">
-            {monthLabel(month)} · {funding} · {rows.length} CRM site(s) · vs {sourceOf(funding)}
-          </span>
         </div>
         <DataTable
           rows={rows.slice((page - 1) * limit, page * limit)}
@@ -130,22 +127,22 @@ export default function MonthlyEod() {
           minWidth={1250}
           empty={<EmptyState icon={filtered ? 'search' : 'calendar'} title={filtered ? 'No matching sites' : 'No CRM sites for this funding model and month'} />}
           columns={[
-            { key: 'atm', header: 'ATM / site', cell: (r: MonthlyRow) => <span className="block"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+            { key: 'atm', header: 'ATM / site', cell: (r: MonthlyRow) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
             { key: 'fr', header: 'Franchise', cell: (r: MonthlyRow) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-            { key: 'src', header: 'Source', cell: (r: MonthlyRow) => <span className="block"><span className="block">{r.source}</span><span className="block max-w-[200px] truncate text-[11px] text-muted" title={r.sourceOrigin}>{r.sourceOrigin}</span></span> },
-            { key: 'sc', header: 'Source closing', align: 'right', cell: (r: MonthlyRow) => <span className="tabular-nums">{inr(r.totals.source.closing)}</span> },
-            { key: 'ec', header: 'EOD closing', align: 'right', cell: (r: MonthlyRow) => <span className="tabular-nums">{inr(r.totals.eod.closing)}</span> },
+            { key: 'src', header: 'Source', cell: (r: MonthlyRow) => <span className="block"><span className="block whitespace-nowrap">{r.source}</span><span className="block max-w-[200px] truncate text-[11px] text-muted" title={r.sourceOrigin}>{r.sourceOrigin}</span></span> },
+            { key: 'sc', header: 'Source closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.source.closing)}</span> },
+            { key: 'ec', header: 'EOD closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.eod.closing)}</span> },
             {
               key: 'dc',
               header: 'Δ closing',
               align: 'right',
               cell: (r: MonthlyRow) => {
                 const d = r.totals.eod.closing - r.totals.source.closing
-                return <span className={`tabular-nums ${d !== 0 ? 'font-medium text-danger-700' : ''}`}>{signedInr(d)}</span>
+                return <span className={`whitespace-nowrap tabular-nums ${d !== 0 ? 'font-medium text-danger-700' : ''}`}>{signedInr(d)}</span>
               },
             },
-            { key: 'sl', header: 'Source loaded', align: 'right', cell: (r: MonthlyRow) => <span className="tabular-nums">{inr(r.totals.source.loaded)}</span> },
-            { key: 'el', header: 'EOD loaded', align: 'right', cell: (r: MonthlyRow) => <span className={`tabular-nums ${r.totals.eod.loaded !== r.totals.source.loaded ? 'font-medium text-danger-700' : ''}`}>{inr(r.totals.eod.loaded)}</span> },
+            { key: 'sl', header: 'Source loaded', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.source.loaded)}</span> },
+            { key: 'el', header: 'EOD loaded', align: 'right', cell: (r: MonthlyRow) => <span className={`whitespace-nowrap tabular-nums ${r.totals.eod.loaded !== r.totals.source.loaded ? 'font-medium text-danger-700' : ''}`}>{inr(r.totals.eod.loaded)}</span> },
             { key: 'md', header: 'Mismatch days', align: 'right', cell: (r: MonthlyRow) => <span className={r.mismatchDays > 0 ? 'font-semibold text-danger-700' : ''}>{r.mismatchDays}</span> },
             { key: 'st', header: 'Status', cell: (r: MonthlyRow) => <Badge tone={tone(r.status)} dot>{r.status}</Badge> },
           ]}

@@ -8,10 +8,10 @@ import { useRole } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { bmPnl, monthLabel, sumP, useBusiness, type BmSite } from '@/data/payout'
 import { metaOf, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { AreaTabs, PayoutDataNotice, Status, dateOnly, inr, monthName, useFirstLoad, type SelectEvent } from './shared'
+import { AreaTabs, PayoutDataNotice, Status, dateOnly, inr, monthName, useFirstLoad, type SelectEvent, FILTER_ROW, MetaBadge, NoteLine } from './shared'
 
 const FILTERS = ['q', 'approval', 'status', 'cat'] as const
 // The current app has no exported option lists for BM site approval / status (its screens inline them); these are
@@ -93,8 +93,26 @@ export default function Business() {
         title="Business model sites"
         meta={
           <>
-            <Badge>{b.bmSites.length}</Badge>
+            <Badge>{b.bmSites.length} sites</Badge>
             {stats.pending ? <Badge tone="warning">{stats.pending} waiting for approval</Badge> : null}
+            <MetaBadge tone={stats.net < 0 ? 'danger' : 'brand'} to="/finance/payouts/business/pnl" title={stats.latest ? `Net P&L · latest month with payouts (${monthLabel(stats.latest)})` : 'No site payouts yet'}>
+              P&L {inr(stats.net)}{stats.latest ? ` · ${monthName(stats.latest)}` : ''}
+            </MetaBadge>
+            {stats.loss ? (
+              <MetaBadge tone="danger" to="/finance/payouts/business/pnl" title="Loss-making sites: open the P&L register">
+                {stats.loss} loss-making
+              </MetaBadge>
+            ) : null}
+            {stats.incomplete ? (
+              <MetaBadge tone="warning" to="/operations/site-expenses" title="Sites with incomplete expenses: enter rent, electricity and staff costs">
+                {stats.incomplete} incomplete expenses
+              </MetaBadge>
+            ) : null}
+            {stats.draftForecast ? (
+              <MetaBadge tone="warning" to="/operations/bm-cash-forecast" title="Draft cash forecasts (cash forecast and ALF)">
+                {stats.draftForecast} draft forecasts
+              </MetaBadge>
+            ) : null}
           </>
         }
         singleLine
@@ -110,21 +128,15 @@ export default function Business() {
         }
       />
 
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={stats.latest ? `Net P&L · ${monthName(stats.latest)}` : 'Net P&L'} value={inr(stats.net)} icon="wallet" to="/finance/payouts/business/pnl" hint={stats.latest ? `Latest month with payouts (${monthLabel(stats.latest)})` : 'No site payouts yet'} />
-        <StatCard label="Loss-making sites" value={stats.loss} icon="trendingUp" to="/finance/payouts/business/pnl" hint="Open the P&L register" />
-        <StatCard label="Sites with incomplete expenses" value={stats.incomplete} icon="receipt" to="/operations/site-expenses" hint="Enter rent, electricity and staff costs" />
-        <StatCard label="Draft cash forecasts" value={stats.draftForecast} icon="banknote" to="/operations/bm-cash-forecast" hint="Cash forecast and ALF" />
+      <NoteLine text="Business model sites are a separate vertical. Only eligible master franchisees and super MFs can hold them (never a franchisee), they use their own categories, and BM profit never enters franchisee payout or team leader sharing. A changed mapping never deletes the old one; it goes back for approval." />
+      <div className="mb-2 shrink-0">
+        <Tabs inline value="sites" onChange={(v: string) => v !== 'sites' && navigate(BM_SCREENS.find((s) => s.value === v)!.to)} tabs={BM_SCREENS.map((s) => ({ ...s, count: tabCount[s.value] }))} />
       </div>
-      <Alert tone="info" className="mb-3 shrink-0">
-        Business model sites are a separate vertical. Only eligible master franchisees and super MFs can hold them (never a franchisee), they use their own categories, and BM profit never enters franchisee payout or team leader sharing. A changed mapping never deletes the old one; it goes back for approval.
-      </Alert>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value="sites" onChange={(v: string) => v !== 'sites' && navigate(BM_SCREENS.find((s) => s.value === v)!.to)} tabs={BM_SCREENS.map((s) => ({ ...s, count: tabCount[s.value] }))} />
-          <SearchInput className="w-full sm:w-56" value={search.draft} onChange={search.onChange} placeholder="Code, ATM, MF, city" aria-label="Search BM sites" />
-          <Select className="w-40" value={values.approval} onChange={(e: SelectEvent) => update({ approval: e.target.value })} aria-label="Approval">
+        <div className={FILTER_ROW}>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Code, ATM, MF, city" aria-label="Search BM sites" />
+          <Select value={values.approval} onChange={(e: SelectEvent) => update({ approval: e.target.value })} aria-label="Approval">
             <option value="">Any approval</option>
             {APPROVALS.map((a) => (
               <option key={a} value={a}>
@@ -132,7 +144,7 @@ export default function Business() {
               </option>
             ))}
           </Select>
-          <Select className="w-32" value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
+          <Select value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
             <option value="">Any status</option>
             {SITE_STATUSES.map((v) => (
               <option key={v} value={v}>
@@ -140,7 +152,7 @@ export default function Business() {
               </option>
             ))}
           </Select>
-          <Select className="w-44" value={values.cat} onChange={(e: SelectEvent) => update({ cat: e.target.value })} aria-label="BM category">
+          <Select value={values.cat} onChange={(e: SelectEvent) => update({ cat: e.target.value })} aria-label="BM category">
             <option value="">Any category</option>
             {b.bmCategories.map((c) => (
               <option key={c.code} value={c.code}>
@@ -149,7 +161,7 @@ export default function Business() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -183,7 +195,7 @@ export default function Business() {
               key: 'code',
               header: 'BM site',
               cell: (r: BmSite) => (
-                <span className="block">
+                <span className="block whitespace-nowrap">
                   <span className="block font-medium text-ink">{r.atmId}</span>
                   <span className="block text-[11px] text-muted">
                     {r.code} · site {r.siteId}
@@ -191,13 +203,13 @@ export default function Business() {
                 </span>
               ),
             },
-            { key: 'cat', header: 'Category', cell: (r: BmSite) => catName.get(r.category) ?? r.category },
-            { key: 'smf', header: 'Super MF', cell: (r: BmSite) => r.superMf || '—' },
-            { key: 'mf', header: 'Master franchise', cell: (r: BmSite) => r.mf || '—' },
-            { key: 'model', header: 'Business model', cell: (r: BmSite) => r.businessModel },
+            { key: 'cat', header: 'Category', cell: (r: BmSite) => <span className="block max-w-44 truncate" title={catName.get(r.category) ?? r.category}>{catName.get(r.category) ?? r.category}</span> },
+            { key: 'smf', header: 'Super MF', cell: (r: BmSite) => <span className="whitespace-nowrap">{r.superMf || '—'}</span> },
+            { key: 'mf', header: 'Master franchise', cell: (r: BmSite) => <span className="whitespace-nowrap">{r.mf || '—'}</span> },
+            { key: 'model', header: 'Business model', cell: (r: BmSite) => <span className="whitespace-nowrap">{r.businessModel}</span> },
             { key: 'loc', header: 'City', cell: (r: BmSite) => <span className="whitespace-nowrap">{r.city}, {r.state}</span> },
             { key: 'eff', header: 'Effective', cell: (r: BmSite) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)} – {r.effectiveTo ? dateOnly(r.effectiveTo) : 'open'}</span> },
-            { key: 'maker', header: 'Maker', cell: (r: BmSite) => metaOf(local, 'siteMeta', r.code).maker },
+            { key: 'maker', header: 'Maker', cell: (r: BmSite) => <span className="whitespace-nowrap">{metaOf(local, 'siteMeta', r.code).maker}</span> },
             { key: 'appr', header: 'Approval', cell: (r: BmSite) => <Status value={r.approval} /> },
             { key: 'st', header: 'Status', cell: (r: BmSite) => <Status value={r.status} dot={false} /> },
           ]}

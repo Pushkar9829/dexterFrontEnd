@@ -1,6 +1,7 @@
 // Shared pieces for the v2 Payouts area. Business rules, stores and API calls are the current app's own
 // (`@/data/payout`, `@/data/payoutApi`, `@/pages/payout/*/model|lib`); only the screens are new.
-import { useNavigate } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Badge } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { apiEnabled, usePayoutData } from '@/data/payoutApi'
@@ -96,13 +97,15 @@ export function LoadNotice({ state: st }: { state: LoadState }) {
   if (!apiEnabled) return null
   if (st.error)
     return (
-      <Alert tone="error" className="mb-3 shrink-0">
-        Some payout data could not be loaded: {st.error}
+      <Alert tone="error" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+        <span className="block truncate" title={`Some payout data could not be loaded: ${st.error}`}>
+          Some payout data could not be loaded: {st.error}
+        </span>
       </Alert>
     )
   if (st.loading && !st.loaded)
     return (
-      <Alert tone="info" className="mb-3 shrink-0">
+      <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
         Loading payout data from the server…
       </Alert>
     )
@@ -117,3 +120,29 @@ export const isFirstLoad = (st: LoadState) => apiEnabled && !st.loaded && st.loa
 
 export type SelectEvent = React.ChangeEvent<HTMLSelectElement>
 export type InputEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+
+/** One-line filter row inside a table card (search, selects, buttons). */
+export const FILTER_ROW = 'flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1'
+
+/** A small header figure (PageHeader `meta`), optionally a link, with the long explanation in `title`. */
+export function MetaBadge({ tone = 'neutral', to, title, children }: { tone?: Tone; to?: string; title?: string; children: ReactNode }) {
+  const b = <Badge tone={tone}>{children}</Badge>
+  if (to)
+    return (
+      <Link to={to} title={title} className="rounded-full hover:opacity-80">
+        {b}
+      </Link>
+    )
+  return title ? <span title={title}>{b}</span> : b
+}
+
+/** A long notice cut to one line (full text in the tooltip); `action` stays at the right. */
+export function NoteLine({ tone = 'info', text, action, className = 'mb-2' }: { tone?: 'info' | 'warning' | 'error' | 'success'; text: string; action?: ReactNode; className?: string }) {
+  return (
+    <Alert tone={tone} className={`${className} shrink-0 !items-center !py-1 text-[12px]`} action={action}>
+      <span className="block truncate" title={text}>
+        {text}
+      </span>
+    </Alert>
+  )
+}

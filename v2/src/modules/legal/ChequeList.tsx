@@ -4,11 +4,10 @@ import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { DatePair } from './PvcList'
+import { DateFilter } from './PvcList'
 import { registerPath } from './data'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type ChequeRec } from './shared'
 
@@ -68,17 +67,18 @@ export default function ChequeList() {
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title={a.report ? 'FM cheques report' : 'Cheques (FM checks)'}
-        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'record' : 'records'}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{rows.length} {rows.length === 1 ? 'record' : 'records'}</Badge>
+              {count('Pending') ? <Badge tone="warning">{count('Pending')} pending</Badge> : null}
+              {count('Rejected') ? <Badge tone="danger">{count('Rejected')} rejected</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
-            <Select className="w-36 shrink-0" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
-              <option value="">Any type</option>
-              {CHEQUE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </Select>
             {a.exportCsv ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
                 Export CSV
@@ -94,29 +94,43 @@ export default function ChequeList() {
       />
       <ViewOnlyNote />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.ack || 'all'}
-            onChange={(v: string) => update({ ack: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All', count: all.length }, ...CHEQUE_ACK.map((s) => ({ value: s, label: s, count: count(s) }))]}
-          />
-          <Select className="w-44" value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.ack} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ ack: e.target.value })} aria-label="Acknowledgement">
+            <option value="">All ({all.length})</option>
+            {CHEQUE_ACK.map((s) => (
+              <option key={s} value={s}>
+                {s} ({count(s)})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
+          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
+            <option value="">Any type</option>
+            {CHEQUE_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
             <option value="">Any franchise</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </Select>
-          <Select className="w-40" value={values.bank} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ bank: e.target.value })} aria-label="FR bank">
+          <Select value={values.bank} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ bank: e.target.value })} aria-label="FR bank">
             <option value="">Any FR bank</option>
             {banks.map((b) => (
               <option key={b}>{b}</option>
             ))}
           </Select>
-          <DatePair label="FR POD" from={values.frFrom} to={values.frTo} onChange={(f, t) => update({ frFrom: f, frTo: t })} />
-          <DatePair label="Bank POD" from={values.bankFrom} to={values.bankTo} onChange={(f, t) => update({ bankFrom: f, bankTo: t })} />
+          <DateFilter
+            fields={[
+              { key: 'fr', label: 'FR POD', from: values.frFrom, to: values.frTo },
+              { key: 'bank', label: 'Bank POD', from: values.bankFrom, to: values.bankTo },
+            ]}
+            onChange={(k, f, t) => update(k === 'fr' ? { frFrom: f, frTo: t } : { bankFrom: f, bankTo: t })}
+          />
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -148,7 +162,7 @@ export default function ChequeList() {
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'} · {r.chequeId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'} · {r.chequeId}</span>
                   </span>
                 ),
               },
@@ -157,13 +171,13 @@ export default function ChequeList() {
                 header: 'FR name',
                 cell: (r: ChequeRec) => (
                   <span className="block max-w-[13rem]">
-                    <span className="block truncate text-ink">{r.franchiseeName || '—'}</span>
-                    <span className="text-[11px] text-muted">{[r.mobileNumber, r.model].filter(Boolean).join(' · ')}</span>
+                    <span className="block truncate text-ink" title={r.franchiseeName}>{r.franchiseeName || '—'}</span>
+                    <span className="block truncate text-[11px] text-muted">{[r.mobileNumber, r.model].filter(Boolean).join(' · ')}</span>
                   </span>
                 ),
               },
-              { key: 'type', header: 'Type', cell: (r: ChequeRec) => <Badge tone="indigo">{r.type}</Badge> },
-              { key: 'bank', header: 'FR bank', cell: (r: ChequeRec) => <span className="whitespace-nowrap">{r.frBankName || '—'}</span> },
+              { key: 'type', header: 'Type', cell: (r: ChequeRec) => <span className="whitespace-nowrap"><Badge tone="indigo">{r.type}</Badge></span> },
+              { key: 'bank', header: 'FR bank', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate whitespace-nowrap" title={r.frBankName}>{r.frBankName || '—'}</span> },
               {
                 key: 'frpod',
                 header: 'FR POD',
@@ -195,14 +209,14 @@ export default function ChequeList() {
                 ),
               },
               { key: 'n', header: 'Cheques', align: 'right', cell: (r: ChequeRec) => <span className="tabular-nums">{r.chequeEntries.length}</span> },
-              { key: 'ack', header: 'Acknowledgement', cell: (r: ChequeRec) => <StatusPill status={r.acknowledgement} /> },
+              { key: 'ack', header: 'Acknowledgement', cell: (r: ChequeRec) => <span className="whitespace-nowrap"><StatusPill status={r.acknowledgement} /></span> },
               { key: 'rm', header: 'Remark', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate text-muted" title={r.remark}>{r.remark || '—'}</span> },
               {
                 key: 'act',
                 header: '',
                 align: 'right',
                 cell: (r: ChequeRec) => (
-                  <span className="flex justify-end gap-1">
+                  <span className="flex justify-end gap-1 whitespace-nowrap">
                     {a.edit ? <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.chequeId}`} /> : null}
                     {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={() => setDeleting(r)} /> : null}
                   </span>

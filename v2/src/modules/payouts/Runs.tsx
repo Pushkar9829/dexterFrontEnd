@@ -15,10 +15,9 @@ import { withPayoutData } from '@/pages/payout/PayoutShell'
 import { exportBatch, extStore } from '@/pages/payout/monthly/lib'
 import { toast } from '@/components/ui/Toast'
 import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { AreaTabs, LoadNotice, Status, dateOnly, inr, isFirstLoad, monthName, type SelectEvent } from './shared'
+import { AreaTabs, FILTER_ROW, LoadNotice, Status, dateOnly, inr, isFirstLoad, monthName, type SelectEvent } from './shared'
 import { loadRunLines, useRunHeaders } from './data'
 
 const TYPE_SHORT: Record<PayoutBatch['type'], string> = { 'File-Based Payout': 'File upload', 'Manual Payout': 'Manual entry', 'Auto Reconciliation': 'Auto reconciliation' }
@@ -104,7 +103,12 @@ function RunList() {
       <LoadNotice state={state} />
       <PageHeader
         title="Payout runs"
-        meta={<Badge>{batches.length}</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5">
+            <Badge>{batches.length} runs</Badge>
+            {batches.some((b) => b.status === 'Pending Approval') ? <Badge tone="warning">{batches.filter((b) => b.status === 'Pending Approval').length} waiting for approval</Badge> : null}
+          </span>
+        }
         singleLine
         actions={
           <>
@@ -122,15 +126,16 @@ function RunList() {
       />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={group}
-            onChange={(v: string) => update({ status: v === 'all' ? '' : v })}
-            tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ value: g, label: GROUPS[g].label, count: base.filter((b) => GROUPS[g].has(b.status)).length }))}
-          />
-          <SearchInput className="w-full sm:w-56" value={search.draft} onChange={search.onChange} placeholder="Run name, file or maker" aria-label="Search payout runs" />
-          <Select className="w-40" value={values.type} onChange={(e: SelectEvent) => update({ type: e.target.value })} aria-label="Payout type">
+        <div className={FILTER_ROW}>
+          <Select value={group} onChange={(e: SelectEvent) => update({ status: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+            {(Object.keys(GROUPS) as Group[]).map((g) => (
+              <option key={g} value={g}>
+                {GROUPS[g].label} ({base.filter((b) => GROUPS[g].has(b.status)).length})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Run name, file or maker" aria-label="Search payout runs" />
+          <Select value={values.type} onChange={(e: SelectEvent) => update({ type: e.target.value })} aria-label="Payout type">
             <option value="">All types</option>
             {(Object.keys(TYPE_SHORT) as PayoutBatch['type'][]).map((t) => (
               <option key={t} value={t}>
@@ -138,7 +143,7 @@ function RunList() {
               </option>
             ))}
           </Select>
-          <Select className="w-32" value={values.month} onChange={(e: SelectEvent) => update({ month: e.target.value })} aria-label="Payout month">
+          <Select value={values.month} onChange={(e: SelectEvent) => update({ month: e.target.value })} aria-label="Payout month">
             <option value="">All months</option>
             {months.map((m) => (
               <option key={m} value={m}>
@@ -146,7 +151,7 @@ function RunList() {
               </option>
             ))}
           </Select>
-          <Select className="w-40" value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
+          <Select value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
             <option value="">All verticals</option>
             {VERTICALS.map((v) => (
               <option key={v} value={v}>
@@ -155,7 +160,7 @@ function RunList() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -191,9 +196,9 @@ function RunList() {
               key: 'name',
               header: 'Run',
               cell: (b: PayoutBatch) => (
-                <span className="block">
-                  <span className="block font-medium text-ink">{b.name}</span>
-                  <span className="block text-[11px] text-muted tabular-nums">
+                <span className="block max-w-72">
+                  <span className="block truncate font-medium text-ink" title={b.name}>{b.name}</span>
+                  <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
                     {b.id} · {verticalLabel(b.vertical)}
                   </span>
                 </span>
@@ -203,7 +208,7 @@ function RunList() {
             { key: 'type', header: 'Type', cell: (b: PayoutBatch) => <span className="whitespace-nowrap text-ink-soft">{TYPE_SHORT[b.type]}</span> },
             { key: 'file', header: 'File', cell: (b: PayoutBatch) => <span className="block max-w-52 truncate text-ink-soft" title={b.fileName}>{b.fileName ?? '—'}</span> },
             { key: 'rec', header: 'Lines', align: 'right', cell: (b: PayoutBatch) => <span className="tabular-nums">{b.records.toLocaleString('en-IN')}</span> },
-            { key: 'net', header: 'Net payout', align: 'right', cell: (b: PayoutBatch) => <span className="font-medium tabular-nums">{inr(netOf(b))}</span> },
+            { key: 'net', header: 'Net payout', align: 'right', cell: (b: PayoutBatch) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(netOf(b))}</span> },
             { key: 'paid', header: 'Payment date', cell: (b: PayoutBatch) => <span className="whitespace-nowrap text-muted">{dateOnly(b.paymentDate)}</span> },
             { key: 'status', header: 'Status', cell: (b: PayoutBatch) => <Status value={b.status} /> },
             {

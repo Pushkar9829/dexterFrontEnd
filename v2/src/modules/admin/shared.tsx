@@ -52,6 +52,8 @@ type ListProps<T> = {
   minWidth?: number
   /** Render inside another page (no PageHeader, no data-fill root). */
   embedded?: boolean
+  /** One filter line: tabs become a dropdown (with counts), search moves into the row, everything shrinks to fit. */
+  oneLine?: boolean
 }
 
 /** MealJi list page: header with count + search + actions, one card with tabs and filters, sticky table, pagination. */
@@ -103,7 +105,7 @@ export function ClientList<T>(p: ListProps<T>) {
       singleLine
       actions={
         <>
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
+          {p.oneLine ? null : <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />}
           {p.onRetry ? (
             <Button variant="ghost" size="sm" icon="refresh" onClick={p.onRetry}>
               Refresh
@@ -122,6 +124,42 @@ export function ClientList<T>(p: ListProps<T>) {
 
   const card = (
     <Card className={p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'}>
+      {p.oneLine ? (
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          {p.tabs ? (
+            <Select className="!min-w-40" value={tab?.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === p.tabs![0].value ? '' : e.target.value })} aria-label="View">
+              {p.tabs.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label} ({all.filter(t.match).length})
+                </option>
+              ))}
+            </Select>
+          ) : null}
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
+          {(p.filters ?? []).map((f) => (
+            <Select key={f.key} value={values[f.key]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value })} aria-label={f.label}>
+              <option value="">Any {f.label.toLowerCase()}</option>
+              {f.options.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </Select>
+          ))}
+          {p.dateOf ? (
+            <span className="!min-w-0 !flex-none flex items-center gap-1 text-[12px] text-muted">
+              <Input type="date" className="w-[8.5rem]!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" title="From date" />
+              –
+              <Input type="date" className="w-[8.5rem]!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" title="To date" />
+            </span>
+          ) : null}
+          {filtered ? (
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+      ) : (
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
         {p.tabs ? (
           <Tabs
@@ -160,6 +198,7 @@ export function ClientList<T>(p: ListProps<T>) {
           </Button>
         ) : null}
       </div>
+      )}
       {p.error && !p.rows?.length ? (
         <ErrorState message={p.error} onRetry={p.onRetry} />
       ) : (

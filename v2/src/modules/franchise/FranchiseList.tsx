@@ -6,7 +6,6 @@ import { STATES } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
@@ -130,11 +129,18 @@ export default function FranchiseList() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Franchises"
-        meta={total != null ? <Badge>{total.toLocaleString('en-IN')}</Badge> : null}
+        meta={
+          total != null ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{total.toLocaleString('en-IN')}</Badge>
+              {counts?.['kyc-pending'] ? <Badge tone="warning">{counts['kyc-pending'].toLocaleString('en-IN')} pending KYC</Badge> : null}
+              {counts?.['kyc-review'] ? <Badge tone="info">{counts['kyc-review'].toLocaleString('en-IN')} KYC in review</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, ID, code, city, state or owner" aria-label="Search franchises" />
             {allowFr('Create') ? (
               <Button variant="secondary" size="sm" icon="file" onClick={importer.pick}>
                 Import
@@ -158,9 +164,17 @@ export default function FranchiseList() {
       <QuickLinks links={FRANCHISE_LINKS} />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value={tab} onChange={pickTab} tabs={TABS.map((t) => ({ ...t, count: counts?.[t.value] }))} />
-          <Select className="w-40" value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickTab(e.target.value)} aria-label="View">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.value === 'all' ? 'All franchises' : t.label}
+                {counts?.[t.value] != null ? ` (${counts[t.value]!.toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, ID, code, city, state or owner" aria-label="Search franchises" />
+          <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
             <option value="">All tiers</option>
             {TIERS.map((t) => (
               <option key={t} value={t}>
@@ -168,7 +182,7 @@ export default function FranchiseList() {
               </option>
             ))}
           </Select>
-          <Select className="w-40" value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
+          <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
             <option value="">All states</option>
             {STATES.map((s) => (
               <option key={s} value={s}>
@@ -176,7 +190,7 @@ export default function FranchiseList() {
               </option>
             ))}
           </Select>
-          <Select className="w-40" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickStatus(e.target.value)} aria-label="Status">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickStatus(e.target.value)} aria-label="Status">
             <option value="">Any status</option>
             {NETWORK_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -184,14 +198,14 @@ export default function FranchiseList() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.kyc} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickKyc(e.target.value)} aria-label="KYC status">
+          <Select value={values.kyc} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickKyc(e.target.value)} aria-label="KYC status">
             <option value="">Any KYC</option>
             <option value="Verified">Verified</option>
             <option value="Pending">Pending</option>
             <option value="In review">In review</option>
           </Select>
           {filtered || tab !== 'all' ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -229,28 +243,28 @@ export default function FranchiseList() {
                     <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
                       {f.name}
                     </Link>
-                    <span className="block text-[11px] text-muted tabular-nums">
+                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
                       {f.frId}
                       {f.code ? ` · ${f.code}` : ''}
                     </span>
                   </span>
                 ),
               },
-              { key: 'tier', header: 'Tier', cell: (f: ApiFranchise) => <Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge> },
+              { key: 'tier', header: 'Tier', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge></span> },
               { key: 'parent', header: 'Parent', cell: (f: ApiFranchise) => <span className="block max-w-[14rem] truncate text-ink-soft" title={parentText(f.parent)}>{f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '—'}</span> },
               {
                 key: 'loc',
                 header: 'Location',
                 cell: (f: ApiFranchise) => (
-                  <span className="block">
-                    <span className="block text-ink-soft">{f.city}</span>
-                    <span className="block text-[11px] text-muted">{f.state}</span>
+                  <span className="block max-w-[12rem]">
+                    <span className="block truncate text-ink-soft" title={f.city || undefined}>{f.city}</span>
+                    <span className="block truncate text-[11px] text-muted" title={f.state || undefined}>{f.state}</span>
                   </span>
                 ),
               },
               { key: 'atms', header: 'ATMs', align: 'right', cell: (f: ApiFranchise) => <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
-              { key: 'kyc', header: 'KYC', cell: (f: ApiFranchise) => <ToneBadge map={FR_KYC_TONE} value={f.kyc} /> },
-              { key: 'status', header: 'Status', cell: (f: ApiFranchise) => <ToneBadge map={NETWORK_TONE} value={f.status} /> },
+              { key: 'kyc', header: 'KYC', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
+              { key: 'status', header: 'Status', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><ToneBadge map={NETWORK_TONE} value={f.status} /></span> },
               { key: 'updated', header: 'Updated', cell: (f: ApiFranchise) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
               {
                 key: 'act',

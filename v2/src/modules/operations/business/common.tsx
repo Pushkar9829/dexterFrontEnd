@@ -24,7 +24,9 @@ function ForecastOnlyNotice() {
   return (
     <>
       <LoadNotice state={forecastLoader.use()} />
-      <p className="mb-3 text-[12px] text-muted">{PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.</p>
+      <p className="mb-2 shrink-0 truncate text-[12px] text-muted" title={`${PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.`}>
+        {PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.
+      </p>
     </>
   )
 }
@@ -32,7 +34,7 @@ function ForecastOnlyNotice() {
 export { inrP }
 /** Whole-rupee amount from paise ("₹1,24,560"). */
 export const rs = (p: number) => inrP(p, 0)
-export const tableNum = (p: number) => <span className="tabular-nums">{inrP(p)}</span>
+export const tableNum = (p: number) => <span className="whitespace-nowrap tabular-nums">{inrP(p)}</span>
 
 /** "24 Nov 2026" for yyyy-mm-dd or an ISO time. */
 export const dmy = (d?: string) => {
@@ -96,15 +98,20 @@ export function ForecastSwitch({ value, onChange }: { value: 'BM' | 'FFM' | 'ALF
   )
 }
 
-/** Page frame: Operations breadcrumb, title, actions, payout data notice (API mode). */
-export function OpsFrame({ title, crumb, meta, actions, sub, children }: { title: ReactNode; crumb: string; meta?: ReactNode; actions?: ReactNode; sub?: ReactNode; children: ReactNode }) {
+/** Page frame: Operations breadcrumb, title, actions, payout data notice (API mode).
+ *  `fill`: list layout — the page fills the viewport and the last child (a table card) takes the rest, so only its rows scroll. */
+export function OpsFrame({ title, crumb, meta, actions, sub, fill = false, children }: { title: ReactNode; crumb: string; meta?: ReactNode; actions?: ReactNode; sub?: ReactNode; fill?: boolean; children: ReactNode }) {
   const payout = useCanReadPayout()
   return (
-    <div className="flex flex-col">
+    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
       {payout ? <PayoutDataNotice /> : <ForecastOnlyNotice />}
-      <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} meta={meta} actions={actions} />
-      {sub ? <p className="-mt-2 mb-3 text-[13px] text-muted">{sub}</p> : null}
-      <div className="space-y-3">{children}</div>
+      <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} meta={meta} actions={actions} singleLine={fill} />
+      {sub ? (
+        <p className={fill ? '-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted' : '-mt-2 mb-3 text-[13px] text-muted'} title={fill && typeof sub === 'string' ? sub : undefined}>
+          {sub}
+        </p>
+      ) : null}
+      <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>{children}</div>
     </div>
   )
 }
@@ -134,7 +141,7 @@ export function selectColumn<T extends { id: string }>(rows: T[], sel: Set<strin
 /** Totals strip shown under a table (the current screens show these in a table footer row). */
 export function TotalsBar({ items }: { items: [string, ReactNode][] }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1 border-t border-brand-100 bg-brand-50 px-4 py-2 text-[12px] font-semibold text-brand-800">
+    <div className="flex shrink-0 items-center gap-x-6 overflow-x-auto border-t border-brand-100 bg-brand-50 px-4 py-1.5 text-[12px] font-semibold whitespace-nowrap text-brand-800">
       {items.map(([l, v]) => (
         <span key={l}>
           {l}: <span className="tabular-nums text-ink">{v}</span>

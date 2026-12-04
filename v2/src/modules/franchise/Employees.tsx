@@ -5,7 +5,6 @@ import { DEPARTMENTS, DESIGNATIONS, ORG_UNITS, type Employee } from '@/data/empl
 import { downloadCsv } from '@/lib/export'
 import { apiEnabled } from '@/lib/api'
 import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -75,11 +74,17 @@ export default function Employees() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Employees"
-        meta={<Badge>{employees.length.toLocaleString('en-IN')}</Badge>}
+        meta={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge>{employees.length.toLocaleString('en-IN')}</Badge>
+            {counts.Active ? <Badge tone="success">{counts.Active.toLocaleString('en-IN')} active</Badge> : null}
+            {counts.Pending ? <Badge tone="warning">{counts.Pending.toLocaleString('en-IN')} pending approval</Badge> : null}
+            {counts.Probation ? <Badge tone="info">{counts.Probation.toLocaleString('en-IN')} on probation</Badge> : null}
+          </span>
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Name, code, phone or email" aria-label="Search employees" />
             {allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
                 Export CSV
@@ -95,9 +100,16 @@ export default function Employees() {
       />
       <ViewOnlyNote module="Users" />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value={tab} onChange={(v: string) => update({ tab: v === 'all' ? '' : v })} tabs={TABS.map((t) => ({ ...t, count: counts[t.value] ?? 0 }))} />
-          <Select className="w-40" value={values.dept} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ dept: e.target.value })} aria-label="Department">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label} ({(counts[t.value] ?? 0).toLocaleString('en-IN')})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, code, phone or email" aria-label="Search employees" />
+          <Select value={values.dept} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ dept: e.target.value })} aria-label="Department">
             <option value="">All departments</option>
             {opts(DEPARTMENTS, employees.map((e) => e.department)).map((d) => (
               <option key={d} value={d}>
@@ -105,12 +117,12 @@ export default function Employees() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.job} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ job: e.target.value })} aria-label="Job type">
+          <Select value={values.job} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ job: e.target.value })} aria-label="Job type">
             <option value="">All job types</option>
             <option value="Permanent">Permanent</option>
             <option value="Contractual">Contractual</option>
           </Select>
-          <Select className="w-44" value={values.unit} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ unit: e.target.value })} aria-label="Org unit">
+          <Select value={values.unit} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ unit: e.target.value })} aria-label="Org unit">
             <option value="">All org units</option>
             {opts(ORG_UNITS, employees.map((e) => e.orgUnitName)).map((u) => (
               <option key={u} value={u}>
@@ -118,7 +130,7 @@ export default function Employees() {
               </option>
             ))}
           </Select>
-          <Select className="w-44" value={values.desig} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ desig: e.target.value })} aria-label="Designation">
+          <Select value={values.desig} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ desig: e.target.value })} aria-label="Designation">
             <option value="">All designations</option>
             {opts(DESIGNATIONS, employees.map((e) => e.designation)).map((d) => (
               <option key={d} value={d}>
@@ -127,7 +139,7 @@ export default function Employees() {
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -170,7 +182,7 @@ export default function Employees() {
                       <Link to={`/onboarding/users/${encodeURIComponent(e.id)}`} className="block max-w-[16rem] truncate font-medium text-ink hover:text-brand-700">
                         {e.fullName}
                       </Link>
-                      <span className="block text-[11px] text-muted tabular-nums">
+                      <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
                         {e.employeeCode}
                         {e.tpCode ? ` · ${e.tpCode}` : ''}
                       </span>
@@ -182,9 +194,9 @@ export default function Employees() {
                 key: 'role',
                 header: 'Department',
                 cell: (e: Employee) => (
-                  <span className="block">
-                    <span className="block text-ink-soft">{e.department || '—'}</span>
-                    <span className="block text-[11px] text-muted">{e.designation || '—'}</span>
+                  <span className="block max-w-[13rem]">
+                    <span className="block truncate text-ink-soft" title={e.department || undefined}>{e.department || '—'}</span>
+                    <span className="block truncate text-[11px] text-muted" title={e.designation || undefined}>{e.designation || '—'}</span>
                   </span>
                 ),
               },
@@ -193,15 +205,15 @@ export default function Employees() {
                 header: 'Contact',
                 cell: (e: Employee) => (
                   <span className="block">
-                    <span className="block tabular-nums">{e.mobile || '—'}</span>
-                    <span className="block max-w-[14rem] truncate text-[11px] text-muted">{e.email || '—'}</span>
+                    <span className="block whitespace-nowrap tabular-nums">{e.mobile || '—'}</span>
+                    <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={e.email || undefined}>{e.email || '—'}</span>
                   </span>
                 ),
               },
-              { key: 'job', header: 'Job type', cell: (e: Employee) => e.jobType || e.onboardAs || '—' },
-              { key: 'unit', header: 'Org unit', cell: (e: Employee) => <span className="block max-w-[12rem] truncate text-ink-soft" title={e.orgUnitName}>{e.orgUnitName || '—'}</span> },
+              { key: 'job', header: 'Job type', cell: (e: Employee) => <span className="whitespace-nowrap">{e.jobType || e.onboardAs || '—'}</span> },
+              { key: 'unit', header: 'Org unit', cell: (e: Employee) => <span className="block max-w-[12rem] truncate text-ink-soft" title={e.orgUnitName || undefined}>{e.orgUnitName || '—'}</span> },
               { key: 'doj', header: 'Joined', cell: (e: Employee) => <span className="whitespace-nowrap">{e.dateOfJoining ? fmtDate(e.dateOfJoining) : '—'}</span> },
-              { key: 'status', header: 'Status', cell: (e: Employee) => <ToneBadge map={EMP_TONE} value={e.status} label={e.status === 'Pending' ? 'Pending approval' : e.status} /> },
+              { key: 'status', header: 'Status', cell: (e: Employee) => <span className="whitespace-nowrap"><ToneBadge map={EMP_TONE} value={e.status} label={e.status === 'Pending' ? 'Pending approval' : e.status} /></span> },
               {
                 key: 'act',
                 header: '',

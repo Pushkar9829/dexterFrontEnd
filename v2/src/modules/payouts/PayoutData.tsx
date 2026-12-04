@@ -11,12 +11,27 @@ import { downloadCsv } from '@/lib/export'
 import { toast } from '@/components/ui/Toast'
 import { apiEnabled, finDelete } from '@/data/financeApi'
 import { PAYOUT_STATUSES, maskAcc, payoutAccCfg, payoutStore, type PayoutRecord } from '@/data/financePayout'
-import { Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, LinkButton, Modal, PageHeader, Pagination } from '~/ds/ui'
-import { AreaTabs, PayoutDataNotice, dateTime } from './shared'
-import { FIn, FSel } from './table'
+import { Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, Input, LinkButton, Modal, PageHeader, Pagination, Select } from '~/ds/ui'
+import { AreaTabs, FILTER_ROW, PayoutDataNotice, dateTime } from './shared'
 
 type Filters = { atmId: string; loiCode: string; panName: string; panNo: string; bankName: string; status: string; accNo: string; ifsc: string }
 const NONE: Filters = { atmId: '', loiCode: '', panName: '', panNo: '', bankName: '', status: '', accNo: '', ifsc: '' }
+/** Filter-row controls (no field label: aria-label / title instead). */
+function RowSel({ label, value, onChange, options, all }: { label: string; value: string; onChange: (v: string) => void; options: readonly string[]; all: string }) {
+  return (
+    <Select value={value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)} aria-label={label} title={label}>
+      <option value="">{all}</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </Select>
+  )
+}
+function RowIn({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder: string }) {
+  return <Input value={value} placeholder={placeholder} aria-label={label} title={label} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} />
+}
 const tone = (s: string) => (s === 'Active' || !s ? 'success' : s === 'Pending verification' ? 'warning' : 'neutral')
 
 export default function PayoutData() {
@@ -88,13 +103,14 @@ export default function PayoutData() {
   }
 
   return (
-    <div className="flex flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
       <PageHeader
         title={isReport ? 'Payout report' : 'Payout data'}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : [{ label: 'Payout bank accounts', to: '/finance/payouts/accounts/beneficiaries' }]}
-        meta={<Badge>{records.length}</Badge>}
+        meta={<Badge>{anyApplied ? `${filtered.length} of ${records.length}` : records.length} records</Badge>}
+        singleLine
         actions={
           <>
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!filtered.length}>Export CSV</Button>
@@ -103,26 +119,22 @@ export default function PayoutData() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">{isReport ? 'View' : 'Manage'} settlement accounts, PAN verification, bank routing and disbursement records.</p>
-
-      <Card className="mb-3 p-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <FSel label="ATM ID" value={draft.atmId} onChange={set('atmId')} options={atmOptions} all="Select ATM ID" />
-          <FSel label="LOI code" value={draft.loiCode} onChange={set('loiCode')} options={loiOptions} all="Select LOI code" />
-          <FIn label="PAN name" value={draft.panName} onChange={set('panName')} placeholder="Name on PAN" />
-          <FIn label="PAN no." value={draft.panNo} onChange={set('panNo')} placeholder="AAAAA9999A" />
-          <FSel label="Bank" value={draft.bankName} onChange={set('bankName')} options={bankOptions} all="Select bank" />
-          <FSel label="Status" value={draft.status} onChange={set('status')} options={statusOptions} all="Select status" />
-          <FIn label="Account no." value={draft.accNo} onChange={set('accNo')} placeholder="Digits" />
-          <FIn label="IFSC" value={draft.ifsc} onChange={set('ifsc')} placeholder="IFSC" />
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        {/* one filter row; applied with Search (Enter in a text box), cleared with Reset, as before */}
+        <div className={FILTER_ROW} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT' && search()}>
+          <RowSel label="Status" value={draft.status} onChange={set('status')} options={statusOptions} all="Any status" />
+          <RowSel label="ATM ID" value={draft.atmId} onChange={set('atmId')} options={atmOptions} all="Any ATM ID" />
+          <RowSel label="LOI code" value={draft.loiCode} onChange={set('loiCode')} options={loiOptions} all="Any LOI code" />
+          <RowIn label="PAN name" value={draft.panName} onChange={set('panName')} placeholder="PAN name" />
+          <RowIn label="PAN no." value={draft.panNo} onChange={set('panNo')} placeholder="PAN no." />
+          <RowSel label="Bank" value={draft.bankName} onChange={set('bankName')} options={bankOptions} all="Any bank" />
+          <RowIn label="Account no." value={draft.accNo} onChange={set('accNo')} placeholder="Account no." />
+          <RowIn label="IFSC" value={draft.ifsc} onChange={set('ifsc')} placeholder="IFSC" />
+          <span className="!min-w-0 !flex-none flex gap-1">
+            <Button variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button>
+            <Button size="sm" icon="search" onClick={search}>Search</Button>
+          </span>
         </div>
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>Reset</Button>
-          <Button size="sm" icon="search" onClick={search}>Search</Button>
-        </div>
-      </Card>
-
-      <Card className="flex flex-col overflow-hidden">
         <DataTable
           rows={pageRows}
           rowKey={(r: PayoutRecord) => r.id}
@@ -131,15 +143,15 @@ export default function PayoutData() {
           empty={<EmptyState icon={anyApplied ? 'search' : 'fileText'} title="No records found" description={isReport ? 'No matching payout records found for the applied report filters.' : 'Try adjusting your filters.'} action={anyApplied ? <Button variant="secondary" size="sm" onClick={reset}>Reset filters</Button> : null} />}
           columns={[
             { key: 'sn', header: 'S.N.', cell: (r: PayoutRecord) => <span className="text-muted tabular-nums">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
-            { key: 'atm', header: 'ATM ID', cell: (r: PayoutRecord) => <span className="font-semibold text-brand-700">{r.atmId || '—'}</span> },
-            { key: 'loi', header: 'LOI code', cell: (r: PayoutRecord) => <span className="font-mono text-xs">{r.loiCode || '—'}</span> },
-            { key: 'pn', header: 'PAN name', cell: (r: PayoutRecord) => r.panName || '—' },
-            { key: 'pan', header: 'PAN no.', cell: (r: PayoutRecord) => <span className="font-mono text-xs">{r.panNo || '—'}</span> },
-            { key: 'an', header: 'Acc. name (settlement)', cell: (r: PayoutRecord) => r.accName || '—' },
-            { key: 'acc', header: 'Acc. no. (settlement)', cell: (r: PayoutRecord) => <span className="font-mono text-xs">{maskAcc(r.accNo) || '—'}</span> },
-            { key: 'bank', header: 'Bank', cell: (r: PayoutRecord) => r.bankName || '—' },
-            { key: 'ifsc', header: 'IFSC', cell: (r: PayoutRecord) => <span className="font-mono text-xs uppercase">{r.ifsc || '—'}</span> },
-            { key: 'mail', header: 'Email subject', cell: (r: PayoutRecord) => <span className="block max-w-[220px] truncate">{r.emailSubject || '—'}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (r: PayoutRecord) => <span className="font-semibold whitespace-nowrap text-brand-700">{r.atmId || '—'}</span> },
+            { key: 'loi', header: 'LOI code', cell: (r: PayoutRecord) => <span className="font-mono text-xs whitespace-nowrap">{r.loiCode || '—'}</span> },
+            { key: 'pn', header: 'PAN name', cell: (r: PayoutRecord) => <span className="block max-w-48 truncate" title={r.panName}>{r.panName || '—'}</span> },
+            { key: 'pan', header: 'PAN no.', cell: (r: PayoutRecord) => <span className="font-mono text-xs whitespace-nowrap">{r.panNo || '—'}</span> },
+            { key: 'an', header: 'Acc. name (settlement)', cell: (r: PayoutRecord) => <span className="block max-w-48 truncate" title={r.accName}>{r.accName || '—'}</span> },
+            { key: 'acc', header: 'Acc. no. (settlement)', cell: (r: PayoutRecord) => <span className="font-mono text-xs whitespace-nowrap">{maskAcc(r.accNo) || '—'}</span> },
+            { key: 'bank', header: 'Bank', cell: (r: PayoutRecord) => <span className="whitespace-nowrap">{r.bankName || '—'}</span> },
+            { key: 'ifsc', header: 'IFSC', cell: (r: PayoutRecord) => <span className="font-mono text-xs whitespace-nowrap uppercase">{r.ifsc || '—'}</span> },
+            { key: 'mail', header: 'Email subject', cell: (r: PayoutRecord) => <span className="block max-w-[220px] truncate" title={r.emailSubject}>{r.emailSubject || '—'}</span> },
             { key: 'st', header: 'Status', cell: (r: PayoutRecord) => <Badge tone={tone(r.status)} dot>{r.status || 'Active'}</Badge> },
             {
               key: 'act',

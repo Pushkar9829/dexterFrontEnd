@@ -5,10 +5,10 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { FY_OPTIONS, fromPaise, monthLabel, sumP, useBusiness, useFinanceRules, type BmPayout } from '@/data/payout'
-import { Alert, Badge, Button, Card, EmptyState, LinkButton, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Badge, Button, Card, EmptyState, LinkButton, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { BmFrame } from './bm'
-import { dateOnly, inr, useFirstLoad, type SelectEvent } from './shared'
+import { dateOnly, inr, useFirstLoad, type SelectEvent, FILTER_ROW, NoteLine } from './shared'
 
 export default function BmPayouts() {
   const b = useBusiness()
@@ -62,37 +62,39 @@ export default function BmPayouts() {
   return (
     <BmFrame
       current="payouts"
+      fill
       title="Site-wise payout"
-      meta={<Badge>{b.bmPayouts.length}</Badge>}
+      meta={<Badge>{b.bmPayouts.length} payouts</Badge>}
       sub="Business Model payout capture: gross business payout, source-level deductions and the actual amount received per BM site."
       actions={<LinkButton to="/finance/payouts/business/payouts/new" size="sm" icon="plus">Capture payout</LinkButton>}
     >
-      <Alert tone={rules.rentAlreadyDeducted === null ? 'warning' : 'info'}>
-        When the payout statement already deducts rent, record it here as <b>Rent deducted at source</b>. The BM P&L then does not deduct rent again from the site's expenses.
-        {rules.rentAlreadyDeducted === null && ' (Finance rule §21-07 “Rent already deducted from received payout?” is still pending — capture per statement.)'}
-      </Alert>
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-56" value={q} onChange={(v: string) => reset(() => setQ(v))} placeholder="ATM, site, reference, MF…" aria-label="Search payouts" />
-          <Select className="w-32" value={fy} onChange={(e: SelectEvent) => reset(() => setFy(e.target.value))} aria-label="FY">
+      <NoteLine
+        className=""
+        tone={rules.rentAlreadyDeducted === null ? 'warning' : 'info'}
+        text={`When the payout statement already deducts rent, record it here as “Rent deducted at source”. The BM P&L then does not deduct rent again from the site's expenses.${rules.rentAlreadyDeducted === null ? ' (Finance rule §21-07 “Rent already deducted from received payout?” is still pending — capture per statement.)' : ''}`}
+      />
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className={FILTER_ROW}>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={(v: string) => reset(() => setQ(v))} placeholder="ATM, site, reference, MF…" aria-label="Search payouts" />
+          <Select value={fy} onChange={(e: SelectEvent) => reset(() => setFy(e.target.value))} aria-label="FY">
             <option value="">Any FY</option>
             {FY_OPTIONS.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          <Select className="w-36" value={month} onChange={(e: SelectEvent) => reset(() => setMonth(e.target.value))} aria-label="Month">
+          <Select value={month} onChange={(e: SelectEvent) => reset(() => setMonth(e.target.value))} aria-label="Month">
             <option value="">Any month</option>
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </Select>
-          <Select className="w-48" value={mf} onChange={(e: SelectEvent) => reset(() => setMf(e.target.value))} aria-label="Master franchise">
+          <Select value={mf} onChange={(e: SelectEvent) => reset(() => setMf(e.target.value))} aria-label="Master franchise">
             <option value="">Any master franchise</option>
             {mfs.map((m) => <option key={m} value={m}>{m}</option>)}
           </Select>
-          <Select className="w-44" value={rent} onChange={(e: SelectEvent) => reset(() => setRent(e.target.value))} aria-label="Rent at source">
+          <Select value={rent} onChange={(e: SelectEvent) => reset(() => setRent(e.target.value))} aria-label="Rent at source">
             <option value="">Rent at source: any</option>
             <option value="yes">Deducted at source</option>
             <option value="no">Not deducted</option>
           </Select>
-          {filtered ? <Button variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFy(''); setMonth(''); setMf(''); setRent('') })}>Clear</Button> : null}
-          <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
+          {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFy(''); setMonth(''); setMf(''); setRent('') })}>Clear</Button> : null}
+          <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
         </div>
         {loading && !b.bmPayouts.length ? (
           <EmptyState icon="refresh" title="Loading site payouts…" />
@@ -103,7 +105,7 @@ export default function BmPayouts() {
             action={!filtered ? <LinkButton to="/finance/payouts/business/payouts/new" size="sm" icon="plus">Capture payout</LinkButton> : null}
           />
         ) : (
-          <div className="scrollbar-thin min-h-0 overflow-auto">
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[1500px] border-separate border-spacing-0 text-left text-[13px]">
               <thead>
                 <tr>
@@ -117,17 +119,17 @@ export default function BmPayouts() {
                   const s = siteOf.get(r.atmId)
                   return (
                     <tr key={r.id} className="cursor-pointer hover:bg-brand-50/50" onClick={() => navigate(`/finance/payouts/business/payouts/${r.id}`)}>
-                      <td className="px-3 py-2">{r.fy}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{r.fy}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{monthLabel(r.month)}</td>
-                      <td className="px-3 py-2">{s?.superMf ?? '—'}</td>
-                      <td className="px-3 py-2">{s?.mf ?? '—'}</td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2 whitespace-nowrap">{s?.superMf ?? '—'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{s?.mf ?? '—'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
                         <span className="block font-medium text-ink">{r.atmId}</span>
                         <span className="block text-[11px] text-muted">{s?.siteId ?? '—'}</span>
                       </td>
                       <td className="px-3 py-2">{catName.get(s?.category ?? '') ?? '—'}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{inr(r.gross)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{inr(r.gross)}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                         {r.rentDeductedAtSource > 0 ? (
                           <span className="flex flex-col items-end gap-1">
                             {inr(r.rentDeductedAtSource)}
@@ -135,18 +137,18 @@ export default function BmPayouts() {
                           </span>
                         ) : inr(0)}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{inr(r.otherSourceDeductions)}</td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{inr(r.received)}</td>
-                      <td className="px-3 py-2">{r.reference}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{inr(r.otherSourceDeductions)}</td>
+                      <td className="px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums">{inr(r.received)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{r.reference}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{dateOnly(r.date)}</td>
-                      <td className="px-3 py-2">{r.document ? <span className="inline-flex items-center gap-1 text-brand-700"><Icon name="file" size={12} />{r.document}</span> : '—'}</td>
+                      <td className="px-3 py-2">{r.document ? <span className="inline-flex max-w-48 items-center gap-1 text-brand-700" title={r.document}><Icon name="file" size={12} /><span className="truncate">{r.document}</span></span> : '—'}</td>
                       <td className="px-3 py-2"><LinkButton to={`/finance/payouts/business/payouts/${r.id}`} variant="ghost" size="icon-sm" icon="edit" aria-label={`Edit ${r.id}`} title="Edit" /></td>
                     </tr>
                   )
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-sunken font-semibold">
+                <tr className="sticky bottom-0 bg-sunken font-semibold whitespace-nowrap">
                   <td className="px-3 py-2" colSpan={6}>Total ({rows.length})</td>
                   <td className="px-3 py-2 text-right tabular-nums">{inr(tot.gross)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{inr(tot.rent)}</td>

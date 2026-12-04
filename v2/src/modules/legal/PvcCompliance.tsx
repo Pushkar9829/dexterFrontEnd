@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { get, post } from '@/lib/api'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, PageHeader, StatCard } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { PageSwitch } from '~/shell/PageSwitch'
@@ -51,60 +51,71 @@ export default function PvcCompliance() {
   }
   if (res.error && !d) return <ErrorState title="Could not load the PVC dashboard" message={res.error} onRetry={res.reload} />
   const groupCols = (label: string, link: (g: Group) => string | null) => [
-    { key: 'l', header: label, cell: (g: Group) => (link(g) ? <Link to={link(g)!} className="font-medium text-ink hover:text-brand-700">{g.label}</Link> : <span className="font-medium text-ink">{g.label}</span>) },
+    { key: 'l', header: label, cell: (g: Group) => (link(g) ? <Link to={link(g)!} className="block max-w-[16rem] truncate font-medium text-ink hover:text-brand-700" title={g.label}>{g.label}</Link> : <span className="block max-w-[16rem] truncate font-medium text-ink" title={g.label}>{g.label}</span>) },
     { key: 't', header: 'Total', align: 'right', cell: (g: Group) => <span className="tabular-nums">{g.total}</span> },
     { key: 'c', header: 'Compliant', align: 'right', cell: (g: Group) => <span className="tabular-nums text-success-700">{g.compliant}</span> },
     { key: 'n', header: 'Non-compliant', align: 'right', cell: (g: Group) => <span className="tabular-nums text-danger-700">{g.nonCompliant}</span> },
     { key: 'e', header: 'Expiring', align: 'right', cell: (g: Group) => <span className="tabular-nums">{g.expiring}</span> },
     { key: 'x', header: 'Expired', align: 'right', cell: (g: Group) => <span className="tabular-nums">{g.expired}</span> },
-    { key: 'r', header: 'Rate', align: 'right', cell: (g: Group) => <Badge tone={g.rate >= 95 ? 'success' : g.rate >= 80 ? 'warning' : 'danger'}>{g.rate.toFixed(1)}%</Badge> },
+    { key: 'r', header: 'Rate', align: 'right', cell: (g: Group) => <span className="whitespace-nowrap"><Badge tone={g.rate >= 95 ? 'success' : g.rate >= 80 ? 'warning' : 'danger'}>{g.rate.toFixed(1)}%</Badge></span> },
   ]
+  // One slim KPI strip (each cell opens the matching filtered list); red / amber only when the number is not zero.
+  const kpis: { label: string; value?: number; to: string; tone?: 'success' | 'warning' | 'danger'; hint?: string }[] = [
+    { label: 'Compliant', value: d?.compliant, to: `${P}?compliance=COMPLIANT`, tone: 'success', hint: d ? `of ${d.applicable} PVC-mandatory persons` : undefined },
+    { label: 'Non-compliant', value: d?.nonCompliant, to: `${P}?compliance=NON_COMPLIANT`, tone: 'danger', hint: 'Missing, pending, rejected or expired' },
+    { label: 'Expiring ≤ 30 days', value: d?.expiring, to: `${P}?reason=PVC_EXPIRING_SOON`, tone: 'warning' },
+    { label: 'Expired', value: d?.expired, to: `${P}?reason=PVC_EXPIRED`, tone: 'danger' },
+    { label: 'Pending upload', value: d?.pendingUpload, to: `${P}?reason=PVC_NOT_SUBMITTED` },
+    { label: 'Pending verification', value: d?.pendingVerification, to: `${P}?reason=PVC_PENDING_VERIFICATION` },
+    { label: 'Approval pending', value: d?.pendingApproval, to: `${P}?reason=PVC_PENDING_APPROVAL` },
+    { label: 'Modification required', value: d?.modificationRequired, to: `${P}?reason=PVC_MODIFICATION_REQUIRED` },
+    { label: '7-day critical', value: d?.critical7, to: `${P}?reason=PVC_EXPIRING_SOON`, tone: 'danger' },
+    { label: 'Acknowledgement pending', value: d?.ackPending, to: '/legal/pvc/reminders?open=1', tone: 'warning' },
+    { label: 'Escalated', value: d?.escalated, to: '/legal/pvc/reminders?escalated=true', tone: 'danger' },
+    { label: 'Active overrides', value: d?.overridesActive, to: '/legal/pvc/overrides?status=Active' },
+  ]
+  const toneText = { success: 'text-success-700', warning: 'text-warning-700', danger: 'text-danger-700' }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
         title="PVC compliance"
         meta={d ? <Badge tone={d.rate >= 95 ? 'success' : d.rate >= 80 ? 'warning' : 'danger'}>{d.rate.toFixed(2)}% compliant</Badge> : null}
+        singleLine
         actions={can.admin ? <Button variant="secondary" size="sm" icon="refresh" onClick={runNow}>Run PVC check now</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/compliance" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard loading={loading} label="Compliant" value={d?.compliant} icon="checkCircle" tone="success" to={`${P}?compliance=COMPLIANT`} hint={d ? `of ${d.applicable} PVC-mandatory persons` : undefined} />
-        <StatCard loading={loading} label="Non-compliant" value={d?.nonCompliant} icon="alertTriangle" to={`${P}?compliance=NON_COMPLIANT`} hint="Missing, pending, rejected or expired" />
-        <StatCard loading={loading} label="Expiring (≤ 30 days)" value={d?.expiring} icon="clock" tone="warning" to={`${P}?reason=PVC_EXPIRING_SOON`} />
-        <StatCard loading={loading} label="Expired" value={d?.expired} icon="ban" to={`${P}?reason=PVC_EXPIRED`} />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-        <StatCard loading={loading} label="Pending upload" value={d?.pendingUpload} to={`${P}?reason=PVC_NOT_SUBMITTED`} />
-        <StatCard loading={loading} label="Pending verification" value={d?.pendingVerification} to={`${P}?reason=PVC_PENDING_VERIFICATION`} />
-        <StatCard loading={loading} label="Approval pending" value={d?.pendingApproval} to={`${P}?reason=PVC_PENDING_APPROVAL`} />
-        <StatCard loading={loading} label="Modification required" value={d?.modificationRequired} to={`${P}?reason=PVC_MODIFICATION_REQUIRED`} />
-        <StatCard loading={loading} label="7-day critical" value={d?.critical7} to={`${P}?reason=PVC_EXPIRING_SOON`} />
-        <StatCard loading={loading} label="Acknowledgement pending" value={d?.ackPending} to="/legal/pvc/reminders?open=1" />
-        <StatCard loading={loading} label="Escalated" value={d?.escalated} to="/legal/pvc/reminders?escalated=true" />
-        <StatCard loading={loading} label="Active overrides" value={d?.overridesActive} to="/legal/pvc/overrides?status=Active" />
-      </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Card>
-          <CardHeader title="Expiry report" icon="calendar" description="Current approved PVCs by days left" />
+      <Card className="mb-3 grid shrink-0 grid-cols-6 divide-x divide-line overflow-hidden xl:grid-cols-12">
+        {kpis.map((k) => (
+          <Link key={k.label} to={k.to} title={k.hint ? `${k.label} · ${k.hint}` : k.label} className="min-w-0 px-2.5 py-1.5 transition hover:bg-sunken">
+            <span className="block truncate text-[11px] text-muted">{k.label}</span>
+            <span className={`block text-[15px] leading-5 font-semibold tabular-nums ${k.value && k.tone ? toneText[k.tone] : 'text-ink'}`}>{loading ? '—' : (k.value ?? '—')}</span>
+          </Link>
+        ))}
+      </Card>
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <Card className="self-start">
+          <CardHeader title="Expiry report" icon="calendar" description="Approved PVCs by days left" />
           <ul className="divide-y divide-line text-[13px]">
             {(['0-7', '8-15', '16-30', '31-60', 'expired'] as const).map((b) => (
-              <li key={b} className="flex items-center justify-between px-4 py-2">
+              <li key={b} className="flex items-center justify-between px-4 py-1.5">
                 <span className="text-ink-soft">{b === 'expired' ? 'Expired' : `${b} days`}</span>
-                <span className={`font-semibold tabular-nums ${b === 'expired' || b === '0-7' ? 'text-danger-700' : 'text-ink'}`}>{d ? d.buckets[b] : '—'}</span>
+                <span className={`font-semibold tabular-nums ${(b === 'expired' || b === '0-7') && d?.buckets[b] ? 'text-danger-700' : 'text-ink'}`}>{d ? d.buckets[b] : '—'}</span>
               </li>
             ))}
           </ul>
         </Card>
-        <Card className="overflow-hidden">
-          <CardHeader title="Compliance by franchise" icon="building" description="Franchisee, master franchisee and franchise staff records" />
-          <DataTable loading={loading} rows={d?.byFranchise ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="building" title="No franchise persons yet" />} columns={groupCols('Franchise', (g) => `${P}?frId=${enc(g.key)}`)} />
-        </Card>
+        <div className="grid min-h-0 gap-3 lg:grid-rows-2">
+          <Card className="flex min-h-56 flex-col overflow-hidden">
+            <CardHeader title="Compliance by franchise" icon="building" description="Franchisee, master franchisee and franchise staff records" />
+            <DataTable loading={loading} rows={d?.byFranchise ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="building" title="No franchise persons yet" />} columns={groupCols('Franchise', (g) => `${P}?frId=${enc(g.key)}`)} />
+          </Card>
+          <Card className="flex min-h-56 flex-col overflow-hidden">
+            <CardHeader title="Compliance by person type" icon="users" />
+            <DataTable loading={loading} rows={d?.byPersonType ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="users" title="No PVC-mandatory persons yet" />} columns={groupCols('Person type', (g) => `${P}?personType=${enc(g.key)}`)} />
+          </Card>
+        </div>
       </div>
-      <Card className="mt-4 overflow-hidden">
-        <CardHeader title="Compliance by person type" icon="users" />
-        <DataTable loading={loading} rows={d?.byPersonType ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="users" title="No PVC-mandatory persons yet" />} columns={groupCols('Person type', (g) => `${P}?personType=${enc(g.key)}`)} />
-      </Card>
     </div>
   )
 }

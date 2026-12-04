@@ -19,16 +19,16 @@ import {
   type EmailLog, type HierarchyState, type Priority, type WfEvent, type WfModule, type WfTask,
 } from '@/data/workflow'
 import { empLabel, fmtDT } from '@/pages/setup/workflow/helpers'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { screenFor } from '~/lib/modules'
+import { useColumns } from '~/ds/columns'
 
 const CSV_HEAD = ['Task ID', 'Module', 'Reference', 'Site', 'Task Title', 'Assigned To', 'Assigned By', 'Created', 'Due', 'Priority', 'Status', 'Esc. Level', 'Remarks', 'Completed', 'Email Ref.']
 const STATUSES = ['Pending', 'In Progress', 'Overdue', 'Completed', 'Cancelled']
 const PRIORITIES: Priority[] = ['Low', 'Medium', 'High', 'Critical']
 const LEVELS = ['L1', 'L2', 'L3', 'L4', 'L5']
-const FLOW = ['Module event occurs', 'Workflow engine', 'Create / update task + fetch email template', 'Fetch assignee, due date, hierarchy & escalation matrix', 'Determine recipient', 'Send email / notification', 'Monitor task status']
 const FILTERS = ['q', 'module', 'status', 'priority', 'who', 'level'] as const
 const isOpen = (t: WfTask) => t.status !== 'Completed' && t.status !== 'Cancelled'
 const msg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
@@ -131,13 +131,13 @@ export default function WorkflowTasks() {
   const sel_ = (k: (typeof FILTERS)[number]) => (e: React.ChangeEvent<HTMLSelectElement>) => update({ [k]: e.target.value })
 
   const columns = [
-    { key: 'id', header: 'Task ID', cell: (t: WfTask) => <span className="font-semibold text-brand-700">{t.id}</span> },
-    { key: 'mod', header: 'Module', cell: (t: WfTask) => t.module },
-    { key: 'ref', header: 'Reference', cell: (t: WfTask) => t.refId },
-    { key: 'site', header: 'Site', cell: (t: WfTask) => t.siteId ?? '—' },
+    { key: 'id', header: 'Task ID', cell: (t: WfTask) => <span className="font-semibold whitespace-nowrap text-brand-700">{t.id}</span> },
+    { key: 'mod', header: 'Module', cell: (t: WfTask) => <span className="whitespace-nowrap">{t.module}</span> },
+    { key: 'ref', header: 'Reference', cell: (t: WfTask) => <span className="whitespace-nowrap">{t.refId}</span> },
+    { key: 'site', header: 'Site', cell: (t: WfTask) => <span className="whitespace-nowrap">{t.siteId ?? '—'}</span> },
     { key: 'title', header: 'Task title', cell: (t: WfTask) => <span className="block max-w-60 truncate" title={t.title}>{t.title}</span> },
-    { key: 'to', header: 'Assigned to', cell: (t: WfTask) => empLabel(t.assignedTo) },
-    { key: 'by', header: 'Assigned by', cell: (t: WfTask) => t.assignedBy },
+    { key: 'to', header: 'Assigned to', cell: (t: WfTask) => <span className="block max-w-48 truncate" title={empLabel(t.assignedTo)}>{empLabel(t.assignedTo)}</span> },
+    { key: 'by', header: 'Assigned by', cell: (t: WfTask) => <span className="whitespace-nowrap">{t.assignedBy}</span> },
     { key: 'created', header: 'Created', cell: (t: WfTask) => <span className="whitespace-nowrap">{fmtDT(t.createdAt)}</span> },
     {
       key: 'due',
@@ -149,26 +149,51 @@ export default function WorkflowTasks() {
     },
     { key: 'pr', header: 'Priority', cell: (t: WfTask) => <Badge tone={PRIORITY_TONE[t.priority]}>{t.priority}</Badge> },
     { key: 'st', header: 'Status', cell: (t: WfTask) => <StatusBadge s={t.status} /> },
-    { key: 'lvl', header: 'Esc. level', cell: (t: WfTask) => `L${t.escalationLevel}` },
+    { key: 'lvl', header: 'Esc. level', cell: (t: WfTask) => <span className="whitespace-nowrap">L{t.escalationLevel}</span> },
     { key: 'rem', header: 'Remarks', cell: (t: WfTask) => <span className="block max-w-44 truncate" title={t.remarks}>{t.remarks ?? '—'}</span> },
     { key: 'done', header: 'Completed', cell: (t: WfTask) => <span className="whitespace-nowrap">{fmtDT(t.completedAt)}</span> },
-    { key: 'mail', header: 'Email ref.', cell: (t: WfTask) => (t.emailRefs.length ? t.emailRefs[0] + (t.emailRefs.length > 1 ? ` +${t.emailRefs.length - 1}` : '') : '—') },
+    { key: 'mail', header: 'Email ref.', cell: (t: WfTask) => <span className="whitespace-nowrap">{t.emailRefs.length ? t.emailRefs[0] + (t.emailRefs.length > 1 ? ` +${t.emailRefs.length - 1}` : '') : '—'}</span> },
     {
       key: 'x',
       header: '',
       cell: () => (
-        <span className="inline-flex items-center gap-1 font-medium text-brand-700">
+        <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap text-brand-700">
           <Icon name="eye" size={13} /> Open
         </span>
       ),
     },
   ]
 
+  // column chooser: Task ID, title and the Open link always show; the less-used ones start hidden
+  const cols = useColumns('workflow-tasks', columns, { fixed: ['id', 'title', 'x'], defaultHidden: ['by', 'rem', 'done', 'mail'] })
+  const openN = tasks.filter(isOpen).length
+  const overdueN = tasks.filter((t) => t.status === 'Overdue').length
+  const escN = tasks.filter((t) => isOpen(t) && t.escalationLevel >= 2).length
+  const doneN = tasks.filter((t) => t.status === 'Completed').length
+  const checkHint = apiEnabled
+    ? last
+      ? `Last manual check ${fmtDT(last.at)} · the server checks every 15 min`
+      : 'The server checks every 15 min'
+    : last
+      ? `Last check ${fmtDT(last.at)} (${last.auto ? 'auto' : 'manual'}) · auto every 60 s`
+      : 'Auto check every 60 s'
+
   return (
-    <div className="space-y-4">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
       <PageHeader
         title="Workflow tasks"
+        singleLine
         breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
+        meta={
+          tasks.length ? (
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="brand">{openN} open</Badge>
+              {overdueN ? <Badge tone="danger">{overdueN} overdue</Badge> : null}
+              {escN ? <Badge tone="violet">{escN} escalated</Badge> : null}
+              <Badge tone="success">{doneN} completed</Badge>
+            </span>
+          ) : null
+        }
         actions={
           <>
             {canEdit ? (
@@ -176,64 +201,49 @@ export default function WorkflowTasks() {
                 Simulate module event
               </Button>
             ) : null}
-            <Button size="sm" icon="refresh" loading={running} onClick={runManual}>
-              Run escalation check
-            </Button>
+            <span title={checkHint}>
+              <Button size="sm" icon="refresh" loading={running} onClick={runManual}>
+                Run escalation check
+              </Button>
+            </span>
           </>
         }
       />
-      <p className="-mt-2 text-xs text-muted">One task list for every ERP module: what action is pending, with whom, by when, and the escalation level. Emails and notifications come from the same engine.</p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Open tasks" value={tasks.filter(isOpen).length} icon="listChecks" tone="brand" loading={load.loading && !tasks.length} />
-        <StatCard label="Overdue" value={tasks.filter((t) => t.status === 'Overdue').length} icon="alertTriangle" tone="warning" loading={load.loading && !tasks.length} />
-        <StatCard label="Escalated (L2+)" value={tasks.filter((t) => isOpen(t) && t.escalationLevel >= 2).length} icon="trendingUp" tone="violet" loading={load.loading && !tasks.length} />
-        <StatCard
-          label="Completed"
-          value={tasks.filter((t) => t.status === 'Completed').length}
-          icon="checkCircle"
-          tone="success"
-          loading={load.loading && !tasks.length}
-          hint={apiEnabled ? (last ? `Last manual check ${fmtDT(last.at)} · server checks every 15 min` : 'The server checks every 15 min') : last ? `Last check ${fmtDT(last.at)} (${last.auto ? 'auto' : 'manual'}) · auto every 60 s` : 'Auto check every 60 s'}
-        />
-      </div>
-
-      <FlowLegend />
-
-      <Card className="p-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block min-w-56 flex-1 sm:max-w-80">
-            <span className="mb-1 block text-xs font-medium text-ink-soft">Search</span>
-            <SearchInput value={search.draft} onChange={search.onChange} placeholder="Task ID, reference, site, title…" aria-label="Search tasks" />
-          </label>
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        {/* one filter row */}
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Task ID, reference, site, title…" aria-label="Search tasks" />
           <FilterSelect label="Module" value={f.module} onChange={sel_('module')} options={WF_MODULES} all="All modules" />
           <FilterSelect label="Status" value={f.status} onChange={sel_('status')} options={STATUSES} all="All statuses" />
           <FilterSelect label="Priority" value={f.priority} onChange={sel_('priority')} options={PRIORITIES} all="All priorities" />
           <FilterSelect label="Assigned to" value={f.who} onChange={sel_('who')} options={assignees} all="Everyone" />
           <FilterSelect label="Escalation level" value={f.level} onChange={sel_('level')} options={LEVELS} all="All levels" />
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Button variant="secondary" icon="refresh" disabled={!filtered} onClick={reset}>
-              Reset
+          {filtered ? (
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={reset}>
+              Clear
             </Button>
-            <Button variant="secondary" icon="download" onClick={exportCsv}>
+          ) : null}
+          <span className="!min-w-0 !flex-none flex items-center gap-2">
+            <span className="text-[12px] whitespace-nowrap text-muted tabular-nums">
+              {rows.length.toLocaleString('en-IN')} {filtered ? 'matching' : 'tasks'}
+            </span>
+            {cols.picker}
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
               Download
             </Button>
-          </div>
+          </span>
         </div>
-      </Card>
-
-      <Card className="flex flex-col overflow-hidden">
-        <CardHeader title="Workflow tasks" description={`${rows.length.toLocaleString('en-IN')} ${filtered ? 'matching' : 'total'}`} />
         {load.error && !tasks.length ? (
           <ErrorState message={load.error} onRetry={() => window.location.reload()} />
         ) : (
           <DataTable
-            columns={columns}
+            columns={cols.visible}
             rows={pageRows}
             rowKey={(t: WfTask) => t.id}
             loading={load.loading && !tasks.length}
             onRowClick={(t: WfTask) => setSel(t.id)}
-            minWidth={1900}
+            minWidth={Math.max(900, cols.visible.length * 120)}
             empty={
               <EmptyState
                 icon="listChecks"
@@ -255,43 +265,14 @@ export default function WorkflowTasks() {
 
 function FilterSelect({ label, value, onChange, options, all }: { label: string; value: string; onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void; options: readonly string[]; all: string }) {
   return (
-    <label className="block min-w-40">
-      <span className="mb-1 block text-xs font-medium text-ink-soft">{label}</span>
-      <Select value={value} onChange={onChange} aria-label={label}>
-        <option value="">{all}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </Select>
-    </label>
-  )
-}
-
-function FlowLegend() {
-  return (
-    <Card className="p-4">
-      <p className="mb-3 text-sm font-semibold text-ink">Integrated task + email workflow (§14.4)</p>
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        {FLOW.map((s, i) => (
-          <span key={s} className="flex items-center gap-1.5">
-            {i > 0 ? <Icon name="arrowRight" size={12} className="text-subtle" /> : null}
-            <span className="rounded-md border border-brand-100 bg-brand-50 px-2 py-1 font-medium text-brand-700">{s}</span>
-          </span>
-        ))}
-        <Icon name="arrowRight" size={12} className="text-subtle" />
-        <span className="rounded-md border border-line bg-sunken px-2 py-1 font-semibold text-ink-soft">Completed within SLA?</span>
-      </div>
-      <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-2">
-        <div className="rounded-md bg-success-50 px-3 py-2 text-success-700">
-          <b>Yes:</b> close task &amp; log email → audit trail
-        </div>
-        <div className="rounded-md bg-danger-50 px-3 py-2 text-danger-700">
-          <b>No:</b> reminder &amp; escalation → assign / notify next level (L2…L5) → audit trail
-        </div>
-      </div>
-    </Card>
+    <Select value={value} onChange={onChange} aria-label={label}>
+      <option value="">{all}</option>
+      {options.map((o) => (
+        <option key={o} value={o}>
+          {o}
+        </option>
+      ))}
+    </Select>
   )
 }
 

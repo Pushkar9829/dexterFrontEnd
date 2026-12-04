@@ -8,7 +8,6 @@ import { apiEnabled } from '@/data/opsApi'
 import { actorName, useWorkflow } from '@/data/workflow'
 import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, exportWlaCsv, logWlaAccessAsync, periodLabel, processWlaAsync, reviewWlaAsync, useWlaStatements, wlaLoader, withdrawWlaAsync, type WlaReviewCheck, type WlaStatement } from '@/data/wlaStatements'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, fmtSize, onSelect, when } from '../shared'
@@ -71,7 +70,22 @@ export default function WlaList() {
         title="WLA statements"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA statements' }]}
-        meta={<Badge>{list.length} uploads</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <Badge>{list.length} uploads</Badge>
+            {WLA_STATUSES.map((st) => {
+              const n = list.filter((x) => x.status === st).length
+              if (!n || !['Pending Verification', 'Returned', 'Rejected'].includes(st)) return null
+              return (
+                <button key={st} type="button" title={`Show ${st.toLowerCase()} statements`} className="rounded-full hover:opacity-80" onClick={() => update({ tab: 'all', status: st })}>
+                  <Badge tone={st === 'Pending Verification' ? 'warning' : tone(st)}>
+                    {n} {st.toLowerCase()}
+                  </Badge>
+                </button>
+              )
+            })}
+          </span>
+        }
         actions={
           <>
             <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
@@ -90,30 +104,21 @@ export default function WlaList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">
+      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title="Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master.">
         Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master.
       </p>
 
-      <div className={`mb-3 grid shrink-0 grid-cols-2 gap-2 ${WLA_STATUSES.length > 6 ? 'lg:grid-cols-7' : 'lg:grid-cols-6'}`}>
-        {WLA_STATUSES.map((s) => (
-          <button key={s} type="button" className="rounded-lg text-left hover:shadow-card" onClick={() => update({ tab: 'all', status: s })}>
-            <Stat label={s} value={list.filter((x) => x.status === s).length} className={tab.value === 'all' && values.status === s ? 'border-brand-500' : ''} />
-          </button>
-        ))}
-      </div>
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={tab.value}
-            onChange={(v: string) => update({ tab: v === 'queue' ? '' : v, status: '' })}
-            tabs={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === 'all' ? undefined : list.filter(t.match).length }))}
-          />
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Statement ID, franchise, ATM, account, file" aria-label="Search statements" />
-          <Select className="w-36!" value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Period">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab.value} onChange={onSelect((v) => update({ tab: v === 'queue' ? '' : v, status: '' }))} aria-label="View">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label} ({list.filter(t.match).length})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Statement ID, franchise, ATM, account, file" aria-label="Search statements" />
+          <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Period">
             <option value="">All periods</option>
             {periods.map((p) => (
               <option key={p} value={p}>
@@ -122,15 +127,17 @@ export default function WlaList() {
             ))}
           </Select>
           {tab.value === 'all' ? (
-            <Select className="w-44!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
               <option value="">All statuses</option>
               {WLA_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>
+                  {s} ({list.filter((x) => x.status === s).length})
+                </option>
               ))}
             </Select>
           ) : null}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -155,26 +162,26 @@ export default function WlaList() {
                 key: 'id',
                 header: 'ID / version',
                 cell: (x: WlaStatement) => (
-                  <span className="block">
+                  <span className="block whitespace-nowrap">
                     <span className="block font-medium text-brand-700">{x.id}</span>
                     <span className="block text-[11px] text-muted">v{x.version}{x.replaces ? ` · replaces ${x.replaces}` : ''}</span>
                   </span>
                 ),
               },
               { key: 'fr', header: 'Franchise', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={x.franchiseName}>{x.franchiseName}</span> },
-              { key: 'atm', header: 'ATM / site', cell: (x: WlaStatement) => <span className="block"><span className="block">{x.atmId}</span><span className="block text-[11px] text-muted">{x.siteId}</span></span> },
-              { key: 'acc', header: 'WLA account', cell: (x: WlaStatement) => <span className="block"><span className="block">{x.wlaAccount}</span><span className="block text-[11px] text-muted">{x.bank}</span></span> },
+              { key: 'atm', header: 'ATM / site', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.atmId}</span><span className="block text-[11px] text-muted">{x.siteId}</span></span> },
+              { key: 'acc', header: 'WLA account', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.wlaAccount}</span><span className="block text-[11px] text-muted">{x.bank}</span></span> },
               { key: 'period', header: 'Period', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
-              { key: 'file', header: 'File', cell: (x: WlaStatement) => <span className="block"><span className="block max-w-[11rem] truncate" title={x.file.name}>{x.file.name}</span><span className="block text-[11px] text-muted">{fmtSize(x.file.size)}{x.passwordProtected ? ' · password' : ''}</span></span> },
+              { key: 'file', header: 'File', cell: (x: WlaStatement) => <span className="block"><span className="block max-w-[11rem] truncate" title={x.file.name}>{x.file.name}</span><span className="block text-[11px] whitespace-nowrap text-muted">{fmtSize(x.file.size)}{x.passwordProtected ? ' · password' : ''}</span></span> },
               { key: 'up', header: 'Uploaded', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{when(x.uploadedAt)}</span><span className="block text-[11px] text-muted">{x.channel}</span></span> },
               { key: 'val', header: 'Validation', cell: (x: WlaStatement) => (x.checks.every((c) => c.ok) ? <Badge tone="success">All checks passed</Badge> : <Badge tone="danger">{x.checks.filter((c) => !c.ok).length} failed</Badge>) },
               { key: 'st', header: 'Status', cell: (x: WlaStatement) => <WlaStatus status={x.status} /> },
-              { key: 'ver', header: 'Verifier', cell: (x: WlaStatement) => <span className="text-[12px]">{x.verifiedBy ? `${x.verifiedBy} · ${when(x.verifiedAt)}` : '—'}</span> },
+              { key: 'ver', header: 'Verifier', cell: (x: WlaStatement) => <span className="text-[12px] whitespace-nowrap">{x.verifiedBy ? `${x.verifiedBy} · ${when(x.verifiedAt)}` : '—'}</span> },
               {
                 key: 'act',
                 header: '',
                 cell: (x: WlaStatement) => (
-                  <span className="flex flex-wrap justify-end gap-1">
+                  <span className="flex justify-end gap-1 whitespace-nowrap">
                     {x.status === 'Pending Verification' && rights.verify ? (
                       <Button size="sm" disabled={x.uploadedBy === actorName()} title={x.uploadedBy === actorName() ? 'The uploader cannot verify their own statement' : undefined} onClick={() => setReviewId(x.id)}>
                         Review

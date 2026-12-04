@@ -4,7 +4,6 @@ import { apiEnabled } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -88,16 +87,24 @@ function TransferList() {
 
   const tabs = [{ value: 'all', label: 'All requests', count: list.data ? all.length : undefined }, ...TRANSFER_STATUSES.map((s) => ({ value: s, label: s, count: list.data ? all.filter((t) => t.status === s).length : undefined }))]
 
+  const waiting = all.filter((t) => t.status === 'Pending' || t.status === 'Under Review').length
+
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Franchise transfers"
         breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
-        meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{all.length.toLocaleString('en-IN')}</Badge>
+              {waiting ? <Badge tone="warning">{waiting.toLocaleString('en-IN')} awaiting decision</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ID, party, parent, reason…" aria-label="Search transfers" />
             <Button variant="secondary" size="sm" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
               Transfer history
             </Button>
@@ -112,12 +119,22 @@ function TransferList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted.</p>
+      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted.">
+        NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted.
+      </p>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs inline value={tab} onChange={(v: string) => update({ tab: v === 'all' ? '' : v })} tabs={tabs} />
-          <Select className="w-44" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="View">
+            {tabs.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+                {t.count != null ? ` (${t.count.toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ID, party, parent, reason…" aria-label="Search transfers" />
+          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
             <option value="">All types</option>
             {TRANSFER_TYPE_LIST.map((t) => (
               <option key={t} value={t}>
@@ -125,7 +142,7 @@ function TransferList() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">All status</option>
             {TRANSFER_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -133,7 +150,7 @@ function TransferList() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
+          <Select value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
             <option value="">All scopes</option>
             {ALL_SCOPES.map((s) => (
               <option key={s} value={s}>
@@ -141,14 +158,13 @@ function TransferList() {
               </option>
             ))}
           </Select>
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            Requested
+          <span className="flex !min-w-0 !flex-none items-center gap-1.5 text-xs whitespace-nowrap text-muted" title="Request date">
             <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Request date from" />
             –
             <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Request date to" />
           </span>
           {filteredOn || tab !== 'all' ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -183,10 +199,10 @@ function TransferList() {
                 header: 'Request',
                 cell: (t: ApiTransfer) => (
                   <span className="block">
-                    <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {t.transferId}
                     </Link>
-                    <span className="block text-[11px] text-muted">{fmtDate(t.requestedOn)}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted">{fmtDate(t.requestedOn)}</span>
                   </span>
                 ),
               },
@@ -197,7 +213,7 @@ function TransferList() {
               { key: 'next', header: 'New parent', cell: (t: ApiTransfer) => <span className="block max-w-[12rem] truncate text-ink-soft" title={refLabel(t.next)}>{t.next?.name || t.next?.id || '—'}</span> },
               { key: 'stage', header: 'Stage', cell: (t: ApiTransfer) => <span className="whitespace-nowrap text-ink-soft">{stageText(t)}</span> },
               { key: 'eff', header: 'Effective', cell: (t: ApiTransfer) => <span className="whitespace-nowrap text-muted">{t.effectiveDate ? fmtDate(t.effectiveDate) : '—'}</span> },
-              { key: 'status', header: 'Status', cell: (t: ApiTransfer) => <ToneBadge map={TRANSFER_TONE} value={t.status} /> },
+              { key: 'status', header: 'Status', cell: (t: ApiTransfer) => <span className="whitespace-nowrap"><ToneBadge map={TRANSFER_TONE} value={t.status} /></span> },
               {
                 key: 'act',
                 header: '',

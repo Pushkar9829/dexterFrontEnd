@@ -119,7 +119,7 @@ const recordCell: Column = {
   key: 'id',
   header: 'Record',
   cell: (r) => (
-    <span className="block">
+    <span className="block whitespace-nowrap">
       <span className="block font-medium text-ink tabular-nums">{r.recordId}</span>
       {r.version > 1 ? <span className="block text-[11px] text-muted">Version {r.version}</span> : null}
     </span>
@@ -153,7 +153,7 @@ const two = (key: string, header: string, a: string, b: string, labels: [string,
   cell: (r) => (
     <span className="block">
       <span className="block max-w-[16rem] truncate text-ink" title={String(d(r, a) ?? '')}>{d(r, a) || '—'}</span>
-      <span className="block text-[11px] text-muted tabular-nums">{fmtB(d(r, b))}</span>
+      <span className="block max-w-[16rem] truncate text-[11px] text-muted tabular-nums" title={fmtB(d(r, b))}>{fmtB(d(r, b))}</span>
     </span>
   ),
   csv: (r) => String(d(r, a) ?? ''),
@@ -816,7 +816,7 @@ export const REGISTERS: Register[] = [
       two('fr', 'Franchisee', 'franchiseeName', 'mobileNo', ['Franchisee', 'Mobile'], undefined, true),
       two('old', 'Existing settlement', 'settlementExisting.bankName', 'settlementExisting.accountNumber', ['Existing settlement bank', 'Existing settlement account'], undefined, true),
       two('new', 'New settlement', 'settlementNew.bankName', 'settlementNew.accountNumber', ['New settlement bank', 'New settlement account'], undefined, true),
-      { key: 'payout', header: 'Payout A/C', cell: (r) => (r.data.hasPayoutChange ? <Badge tone="info">Changing</Badge> : <span className="text-muted">No change</span>), csv: (r) => (r.data.hasPayoutChange ? 'Changing' : 'No change') },
+      { key: 'payout', header: 'Payout A/C', cell: (r) => (r.data.hasPayoutChange ? <Badge tone="info">Changing</Badge> : <span className="whitespace-nowrap text-muted">No change</span>), csv: (r) => (r.data.hasPayoutChange ? 'Changing' : 'No change') },
       date('requestDate', 'Requested'),
       statusCol,
     ],

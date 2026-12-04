@@ -135,7 +135,6 @@ function TransferHistory() {
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="TRF no, party, parent…" aria-label="Search transfer history" />
             <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/transfers')}>
               Back
             </Button>
@@ -145,11 +144,14 @@ function TransferHistory() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.</p>
+      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.">
+        Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.
+      </p>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Select className="w-44" value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="TRF no, party, parent…" aria-label="Search transfer history" />
+          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
             <option value="">All types</option>
             {TRANSFER_TYPE_LIST.map((t) => (
               <option key={t} value={t}>
@@ -157,7 +159,7 @@ function TransferHistory() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">All status</option>
             {HIST_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -165,7 +167,7 @@ function TransferHistory() {
               </option>
             ))}
           </Select>
-          <Select className="w-36" value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
+          <Select value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
             <option value="">All scopes</option>
             {ALL_SCOPES.map((s) => (
               <option key={s} value={s}>
@@ -173,14 +175,13 @@ function TransferHistory() {
               </option>
             ))}
           </Select>
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            Decided
+          <span className="flex !min-w-0 !flex-none items-center gap-1.5 text-xs whitespace-nowrap text-muted" title="Decision date">
             <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Decision date from" />
             –
             <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Decision date to" />
           </span>
           {filteredOn ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -223,13 +224,13 @@ function TransferHistory() {
               { key: 'new', header: 'New parent', cell: ({ t }: { t: ApiTransfer }) => <IdName id={t.next?.id} name={t.next?.name} /> },
               { key: 'oldsm', header: 'Old SMF / MF', cell: ({ v }: { v: ReturnType<typeof mappingView> }) => <SmfMf smf={v.curSmf?.name} mf={v.curMf?.name} /> },
               { key: 'newsm', header: 'New SMF / MF', cell: ({ v }: { v: ReturnType<typeof mappingView> }) => <SmfMf smf={v.newSmf?.name} mf={v.newMf?.name} /> },
-              { key: 'noc', header: 'NOC', cell: ({ t }: { t: ApiTransfer }) => t.documents?.noc ?? (t.nocOverride ? <Badge tone="violet">Override</Badge> : '—') },
-              { key: 'email', header: 'Email communication', cell: ({ t }: { t: ApiTransfer }) => t.emailRef || '—' },
-              { key: 'by', header: 'Approved by', cell: ({ t }: { t: ApiTransfer }) => (t.adminApproval?.decision === 'Approved' ? t.adminApproval.by : '—') },
+              { key: 'noc', header: 'NOC', cell: ({ t }: { t: ApiTransfer }) => (t.documents?.noc ? <span className="block max-w-[10rem] truncate" title={t.documents.noc}>{t.documents.noc}</span> : t.nocOverride ? <Badge tone="violet">Override</Badge> : '—') },
+              { key: 'email', header: 'Email communication', cell: ({ t }: { t: ApiTransfer }) => <span className="block max-w-[10rem] truncate" title={t.emailRef || undefined}>{t.emailRef || '—'}</span> },
+              { key: 'by', header: 'Approved by', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.adminApproval?.decision === 'Approved' ? t.adminApproval.by : '—'}</span> },
               { key: 'at', header: 'Approval date', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.adminApproval?.decision === 'Approved' ? fmtDate(t.adminApproval.at) : '—'}</span> },
               { key: 'eff', header: 'Effective', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap">{t.effectiveDate ? fmtDate(t.effectiveDate) : '—'}</span> },
               { key: 'reason', header: 'Reason', cell: ({ t }: { t: ApiTransfer }) => <span className="block max-w-[14rem] truncate" title={t.reason}>{t.reason}</span> },
-              { key: 'status', header: 'Status', cell: ({ t }: { t: ApiTransfer }) => <ToneBadge map={TRANSFER_TONE} value={t.status} /> },
+              { key: 'status', header: 'Status', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap"><ToneBadge map={TRANSFER_TONE} value={t.status} /></span> },
               {
                 key: 'act',
                 header: '',
@@ -253,14 +254,14 @@ function TransferHistory() {
 
 const IdName = ({ id, name }: { id?: string; name?: string }) => (
   <span className="block">
-    <span className="block font-medium tabular-nums">{id || '—'}</span>
-    <span className="block max-w-[12rem] truncate text-[11px] text-muted">{name}</span>
+    <span className="block font-medium whitespace-nowrap tabular-nums">{id || '—'}</span>
+    <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={name}>{name}</span>
   </span>
 )
 const SmfMf = ({ smf, mf }: { smf?: string; mf?: string }) => (
-  <span className="block text-[12px]">
-    <span className="block">SMF: {smf ?? '—'}</span>
-    <span className="block">MF: {mf ?? '—'}</span>
+  <span className="block max-w-[12rem] text-[12px]">
+    <span className="block truncate" title={smf}>SMF: {smf ?? '—'}</span>
+    <span className="block truncate" title={mf}>MF: {mf ?? '—'}</span>
   </span>
 )
 

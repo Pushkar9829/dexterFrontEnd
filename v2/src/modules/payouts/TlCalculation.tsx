@@ -13,9 +13,10 @@ import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
 import { inrP, logPayout, monthLabel, nowIso, pctOf, sumP, tlStore, useFinanceRules, usePayout, useTl, type Paise, type PayoutBatch, type TlRule, type TlShare } from '@/data/payout'
 import { isBmSite, me, metaOf, newShareId, ruleActiveIn, tlMetaStore, tlShareMetaStore, valueLabel, type TlShareMeta } from '@/pages/payout/accounts/model'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Modal, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Modal, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
-import { Status, type SelectEvent } from './shared'
+import { FILTER_ROW, Status, type SelectEvent } from './shared'
+import { Tabs } from '~/ds/kit'
 import { FIn, FSel } from './table'
 import { TlFrame } from './TeamLeader'
 import { decideTlShareOn, tlSharePayment } from './actions'
@@ -30,7 +31,7 @@ type StepState = 'done' | 'warn' | 'todo'
 
 function Steps({ steps }: { steps: { label: string; state: StepState; note?: string }[] }) {
   return (
-    <Card className="p-3">
+    <Card className="px-3 py-2">
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         {steps.map((s, i) => (
           <li key={s.label} className="flex gap-2">
@@ -39,7 +40,7 @@ function Steps({ steps }: { steps: { label: string; state: StepState; note?: str
             </span>
             <span className="min-w-0">
               <span className="block text-[12px] font-medium leading-tight text-ink">{s.label}</span>
-              {s.note ? <span className="block text-[11px] text-muted">{s.note}</span> : null}
+              {s.note ? <span className="block truncate text-[11px] text-muted" title={s.note}>{s.note}</span> : null}
             </span>
           </li>
         ))}
@@ -155,6 +156,7 @@ export default function TlCalculation() {
   }
 
   // calculation table
+  const [view, setView] = useState<'calc' | 'shares'>('calc')
   const [q1, setQ1] = useState('')
   const [fState, setFState] = useState('')
   const calcRows = rows.filter((r) => (!q1.trim() || [r.rule.id, r.rule.tlName, r.rule.tlId].some((v) => v.toLowerCase().includes(q1.trim().toLowerCase()))) && (!fState || r.state === fState))
@@ -172,34 +174,61 @@ export default function TlCalculation() {
   const dShare = dialog ? shares.find((s) => s.id === dialog.id) : undefined
 
   return (
-    <TlFrame current="calc" title="Team leader profit sharing">
-      <p className="-mt-2 text-[13px] text-muted">Monthly TL share from Franchise Model site profit. BM sites are never included.</p>
-      <Steps steps={steps} />
+    <TlFrame current="calc" fill title="Team leader profit sharing" meta={<Badge>{rows.length} rule(s) active · {month ? monthLabel(month) : '—'}</Badge>}>
+      <p className="-mt-2 shrink-0 truncate text-[12px] text-muted">Monthly TL share from Franchise Model site profit. BM sites are never included.</p>
+      <div className="shrink-0">
+        <Steps steps={steps} />
+      </div>
 
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <FSel label="Payout month" required value={month} all={null} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} onChange={(v) => { setMonth(v); setBatchSel('') }} />
-          <FSel label="Source payout batch" value={batch?.id ?? ''} all={batches.length ? null : 'No batch for this month'} options={batches.map((b) => b.id)} onChange={setBatchSel} hint={batch ? `${batch.name} · ${batch.type} · ${batch.status}` : undefined} />
-          <div className="flex items-end justify-end gap-2 sm:col-span-2">
-            <Button icon="percent" disabled={!batch || !computable.length || !can('Create', role)} loading={busy} onClick={saveShares}>Calculate &amp; save for approval</Button>
-          </div>
+      {/* run: month + source batch on one line, the basis notice as one line under it */}
+      <Card className="shrink-0 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <Select className="w-40 shrink-0" value={month} onChange={(e: SelectEvent) => { setMonth(e.target.value); setBatchSel('') }} aria-label="Payout month" title="Payout month">
+            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          </Select>
+          <Select className="w-56 shrink-0" value={batch?.id ?? ''} onChange={(e: SelectEvent) => setBatchSel(e.target.value)} aria-label="Source payout batch" title="Source payout batch">
+            {batches.length ? null : <option value="">No batch for this month</option>}
+            {batches.map((b) => <option key={b.id} value={b.id}>{b.id}</option>)}
+          </Select>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={batch ? `${batch.name} · ${batch.type} · ${batch.status}` : undefined}>
+            {batch ? `${batch.name} · ${batch.type} · ${batch.status}` : ''}
+          </span>
+          <Button className="shrink-0" size="sm" icon="percent" disabled={!batch || !computable.length || !can('Create', role)} loading={busy} onClick={saveShares}>Calculate &amp; save for approval</Button>
         </div>
-        <Alert tone={provisional ? 'warning' : 'info'} className="mt-3">
-          <b>{provisional ? 'Provisional' : 'Approved'} eligible-profit basis.</b> {basisLabel}. Shares are never computed from an assumed default — a rule without a Finance-approved value shows “Rule pending Finance approval”.
-        </Alert>
+        {(() => {
+          const note = `${provisional ? 'Provisional' : 'Approved'} eligible-profit basis. ${basisLabel}. Shares are never computed from an assumed default — a rule without a Finance-approved value shows “Rule pending Finance approval”.`
+          return (
+            <p className={`mt-1.5 truncate text-[12px] ${provisional ? 'text-warning-700' : 'text-info-700'}`} title={note}>
+              <b>{provisional ? 'Provisional' : 'Approved'} eligible-profit basis.</b> {basisLabel}. Shares are never computed from an assumed default — a rule without a Finance-approved value shows “Rule pending Finance approval”.
+            </p>
+          )
+        })()}
       </Card>
 
-      <Card className="flex flex-col overflow-hidden">
-        <CardHeader title={`TL share calculation · ${month ? monthLabel(month) : '—'}`} description={`${rows.length} rule(s) active in the month`} />
-        <div className="flex flex-wrap items-center gap-2 border-y border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-56" value={q1} onChange={setQ1} placeholder="Rule, TL" aria-label="Search calculation" />
-          <Select className="w-60" value={fState} onChange={(e: SelectEvent) => setFState(e.target.value)} aria-label="Calculation state">
+      {/* the two tables: real section tabs, only the rows scroll */}
+      <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
+        <div className="shrink-0 border-b border-line px-3 pt-1">
+          <Tabs
+            className="mb-0! border-b-0!"
+            value={view}
+            onChange={(v: 'calc' | 'shares') => setView(v)}
+            tabs={[
+              { value: 'calc', label: `Calculation · ${month ? monthLabel(month) : '—'}`, count: rows.length },
+              { value: 'shares', label: 'Share records — approval, payment & UTR', count: shareRows.length },
+            ]}
+          />
+        </div>
+        {view === 'calc' ? (
+        <>
+        <div className={FILTER_ROW}>
+          <Select value={fState} onChange={(e: SelectEvent) => setFState(e.target.value)} aria-label="Calculation state">
             <option value="">Any calculation state</option>
             {STATES.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          {q1 || fState ? <Button variant="ghost" size="sm" icon="x" onClick={() => { setQ1(''); setFState('') }}>Clear</Button> : null}
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q1} onChange={setQ1} placeholder="Rule, TL" aria-label="Search calculation" />
+          {q1 || fState ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ1(''); setFState('') }}>Clear</Button> : null}
           <Button
-            className="ml-auto"
+            className="!min-w-0 !flex-none"
             variant="secondary"
             size="sm"
             icon="download"
@@ -218,8 +247,8 @@ export default function TlCalculation() {
           minWidth={1050}
           empty={<EmptyState icon="users" title={batch ? 'No TL rules are active for this month.' : 'No Franchise payout batch exists for this month.'} />}
           columns={[
-            { key: 'rule', header: 'Rule', cell: (r: CalcRow) => <Link to={`/finance/payouts/team-leader/${r.rule.id}`} className="font-medium text-brand-700 hover:underline">{r.rule.id}</Link> },
-            { key: 'tl', header: 'Team leader', cell: (r: CalcRow) => <span className="block"><span className="block font-medium text-ink">{r.rule.tlName}</span><span className="block text-[11px] text-muted">{r.rule.tlId}</span></span> },
+            { key: 'rule', header: 'Rule', cell: (r: CalcRow) => <Link to={`/finance/payouts/team-leader/${r.rule.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.rule.id}</Link> },
+            { key: 'tl', header: 'Team leader', cell: (r: CalcRow) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.rule.tlName}</span><span className="block text-[11px] text-muted">{r.rule.tlId}</span></span> },
             {
               key: 'sites',
               header: 'Sites (FR)',
@@ -229,10 +258,10 @@ export default function TlCalculation() {
                 </span>
               ),
             },
-            { key: 'elig', header: 'Eligible franchise profit', align: 'right', cell: (r: CalcRow) => <span className="tabular-nums">{inrP(r.eligible)}{provisional ? <span className="ml-1 text-[10px] font-semibold text-warning-700">PROVISIONAL</span> : null}</span> },
+            { key: 'elig', header: 'Eligible franchise profit', align: 'right', cell: (r: CalcRow) => <span className="whitespace-nowrap tabular-nums">{inrP(r.eligible)}{provisional ? <span className="ml-1 text-[10px] font-semibold text-warning-700">PROVISIONAL</span> : null}</span> },
             { key: 'val', header: 'Sharing', cell: (r: CalcRow) => valueLabel(r.rule) },
-            { key: 'share', header: 'TL share', align: 'right', cell: (r: CalcRow) => (r.state === 'Computed' ? <b className="tabular-nums">{inrP(r.share)}</b> : <span className="text-warning-700">{r.state === 'Rule pending Finance approval' ? 'Rule pending Finance approval' : '—'}</span>) },
-            { key: 'rem', header: 'Remaining eligible profit', align: 'right', cell: (r: CalcRow) => <span className={`tabular-nums ${r.remaining < 0 ? 'text-danger-700' : ''}`}>{r.state === 'Computed' ? inrP(r.remaining) : '—'}</span> },
+            { key: 'share', header: 'TL share', align: 'right', cell: (r: CalcRow) => (r.state === 'Computed' ? <b className="whitespace-nowrap tabular-nums">{inrP(r.share)}</b> : <span className="text-warning-700">{r.state === 'Rule pending Finance approval' ? 'Rule pending Finance approval' : '—'}</span>) },
+            { key: 'rem', header: 'Remaining eligible profit', align: 'right', cell: (r: CalcRow) => <span className={`whitespace-nowrap tabular-nums ${r.remaining < 0 ? 'text-danger-700' : ''}`}>{r.state === 'Computed' ? inrP(r.remaining) : '—'}</span> },
             {
               key: 'st',
               header: 'State',
@@ -245,27 +274,26 @@ export default function TlCalculation() {
             },
           ]}
         />
-      </Card>
-
-      <Card className="flex flex-col overflow-hidden">
-        <CardHeader title="TL share records — approval, payment & UTR" description="Separate TL approval, payment and UTR records" />
-        <div className="flex flex-wrap items-center gap-2 border-y border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-56" value={q2} onChange={setQ2} placeholder="Share ID, TL, UTR" aria-label="Search share records" />
-          <Select className="w-40" value={fAll} onChange={(e: SelectEvent) => setFAll(e.target.value)} aria-label="Period">
-            <option value="">Selected month</option>
-            <option value="All months">All months</option>
-          </Select>
-          <Select className="w-36" value={fAppr} onChange={(e: SelectEvent) => setFAppr(e.target.value)} aria-label="Approval">
+        </>
+        ) : (
+        <>
+        <div className={FILTER_ROW}>
+          <Select value={fAppr} onChange={(e: SelectEvent) => setFAppr(e.target.value)} aria-label="Approval">
             <option value="">Any approval</option>
             {['Pending', 'Approved', 'Rejected'].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          <Select className="w-36" value={fPay} onChange={(e: SelectEvent) => setFPay(e.target.value)} aria-label="Payment">
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={q2} onChange={setQ2} placeholder="Share ID, TL, UTR" aria-label="Search share records" />
+          <Select value={fAll} onChange={(e: SelectEvent) => setFAll(e.target.value)} aria-label="Period">
+            <option value="">Selected month</option>
+            <option value="All months">All months</option>
+          </Select>
+          <Select value={fPay} onChange={(e: SelectEvent) => setFPay(e.target.value)} aria-label="Payment">
             <option value="">Any payment</option>
             {['Pending', 'Paid', 'Hold'].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          {q2 || fAll || fAppr || fPay ? <Button variant="ghost" size="sm" icon="x" onClick={() => { setQ2(''); setFAll(''); setFAppr(''); setFPay('') }}>Clear</Button> : null}
+          {q2 || fAll || fAppr || fPay ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ2(''); setFAll(''); setFAppr(''); setFPay('') }}>Clear</Button> : null}
           <Button
-            className="ml-auto"
+            className="!min-w-0 !flex-none"
             variant="secondary"
             size="sm"
             icon="download"
@@ -287,16 +315,16 @@ export default function TlCalculation() {
           minWidth={1100}
           empty={<EmptyState icon="inbox" title="No TL share records yet" description="Calculate and save above." />}
           columns={[
-            { key: 'id', header: 'Share ID', cell: (s: TlShare) => <span className="font-mono text-[12px]">{s.id}</span> },
-            { key: 'm', header: 'Month', cell: (s: TlShare) => monthLabel(s.month) },
-            { key: 'tl', header: 'Team leader', cell: (s: TlShare) => <span className="block"><span className="block font-medium text-ink">{s.tlName}</span><span className="block text-[11px] text-muted">{s.tlId}</span></span> },
-            { key: 'el', header: 'Eligible profit', align: 'right', cell: (s: TlShare) => <span className="tabular-nums">{inrP(s.eligibleProfit)}</span> },
-            { key: 'sh', header: 'TL share', align: 'right', cell: (s: TlShare) => <b className="tabular-nums">{inrP(s.share)}</b> },
-            { key: 'rem', header: 'Remaining', align: 'right', cell: (s: TlShare) => <span className="tabular-nums">{inrP(s.eligibleProfit - s.share)}</span> },
+            { key: 'id', header: 'Share ID', cell: (s: TlShare) => <span className="font-mono text-[12px] whitespace-nowrap">{s.id}</span> },
+            { key: 'm', header: 'Month', cell: (s: TlShare) => <span className="whitespace-nowrap">{monthLabel(s.month)}</span> },
+            { key: 'tl', header: 'Team leader', cell: (s: TlShare) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{s.tlName}</span><span className="block text-[11px] text-muted">{s.tlId}</span></span> },
+            { key: 'el', header: 'Eligible profit', align: 'right', cell: (s: TlShare) => <span className="whitespace-nowrap tabular-nums">{inrP(s.eligibleProfit)}</span> },
+            { key: 'sh', header: 'TL share', align: 'right', cell: (s: TlShare) => <b className="whitespace-nowrap tabular-nums">{inrP(s.share)}</b> },
+            { key: 'rem', header: 'Remaining', align: 'right', cell: (s: TlShare) => <span className="whitespace-nowrap tabular-nums">{inrP(s.eligibleProfit - s.share)}</span> },
             { key: 'ap', header: 'Approval', cell: (s: TlShare) => <Status value={s.approval} /> },
             { key: 'pay', header: 'Payment', cell: (s: TlShare) => <Badge tone={s.payment === 'Paid' ? 'success' : s.payment === 'Hold' ? 'danger' : 'warning'}>{s.payment}</Badge> },
-            { key: 'utr', header: 'UTR', cell: (s: TlShare) => <span className="font-mono text-[12px]">{s.utr ?? '—'}</span> },
-            { key: 'mc', header: 'Maker / checker', cell: (s: TlShare) => `${shareMeta[s.id]?.maker ?? '—'} / ${shareMeta[s.id]?.checker ?? '—'}` },
+            { key: 'utr', header: 'UTR', cell: (s: TlShare) => <span className="font-mono text-[12px] whitespace-nowrap">{s.utr ?? '—'}</span> },
+            { key: 'mc', header: 'Maker / checker', cell: (s: TlShare) => <span className="whitespace-nowrap">{`${shareMeta[s.id]?.maker ?? '—'} / ${shareMeta[s.id]?.checker ?? '—'}`}</span> },
             {
               key: 'act',
               header: 'Action',
@@ -306,11 +334,13 @@ export default function TlCalculation() {
                 ) : s.approval === 'Approved' ? (
                   <Button variant="secondary" size="sm" disabled={!can('Edit', role)} onClick={() => setDialog({ id: s.id, kind: 'pay' })}>Payment / UTR</Button>
                 ) : (
-                  <span className="text-[11px] text-muted">Recalculate to resubmit</span>
+                  <span className="text-[11px] whitespace-nowrap text-muted">Recalculate to resubmit</span>
                 ),
             },
           ]}
         />
+        </>
+        )}
       </Card>
 
       {dialog && dShare ? <ShareDialog key={`${dialog.id}-${dialog.kind}`} share={dShare} kind={dialog.kind} meta={shareMeta[dShare.id]} onClose={() => setDialog(null)} /> : null}

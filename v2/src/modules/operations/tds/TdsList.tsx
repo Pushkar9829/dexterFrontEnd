@@ -8,7 +8,7 @@ import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
 import { FINANCIAL_YEARS, TDS_DOC_TYPES, exportTdsCsv, loadTdsAccessLog, loadTdsAccessLogs, openTdsAsync, reviewTdsAsync, tdsLoader, useTdsLetters, withdrawTdsAsync, type TdsDoc } from '@/data/tdsLetters'
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
+import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { NoAccess, contains, fmtSize, inr, onSelect, when } from '../shared'
@@ -64,7 +64,17 @@ export default function TdsList() {
       <PageHeader
         title="TDS"
         singleLine
-        meta={<Badge>{docs.length} documents</Badge>}
+        meta={
+          <span className="flex items-center gap-1.5">
+            <Badge>{docs.length} documents</Badge>
+            <Badge tone="success">{docs.filter((d) => d.status === 'Active').length} active</Badge>
+            <Badge tone="brand">{new Set(docs.map((d) => d.frId)).size} franchises</Badge>
+            <span title="Franchise views / downloads">
+              <Badge tone="info">{docs.reduce((s, d) => s + d.access.length, 0)} views / downloads</Badge>
+            </span>
+            {docs.some((d) => d.status !== 'Active') ? <Badge>{docs.filter((d) => d.status !== 'Active').length} superseded / withdrawn</Badge> : null}
+          </span>
+        }
         actions={
           <>
             <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
@@ -84,21 +94,14 @@ export default function TdsList() {
         }
       />
       <PageSwitch items={TDS_PAGES} active="/operations/tds" />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">
-        CRM / Finance upload TDS PDFs mapped to a franchise and financial year. Each document is visible only to its mapped franchise in the mobile app; every view and download is logged.
-      </p>
-
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label="Active documents" value={docs.filter((d) => d.status === 'Active').length} />
-        <Stat label="Franchises mapped" value={new Set(docs.map((d) => d.frId)).size} />
-        <Stat label="Franchise views / downloads" value={docs.reduce((s, d) => s + d.access.length, 0)} />
-        <Stat label="Superseded / withdrawn" value={docs.filter((d) => d.status !== 'Active').length} />
-      </div>
-      {apiEnabled ? (
-        <Alert tone="info" className="mb-3 shrink-0">
-          Access logs come from the server: open the Access audit log tab or use Log on a row. Reading the log does not count as a view.
-        </Alert>
-      ) : null}
+      {(() => {
+        const note = `CRM / Finance upload TDS PDFs mapped to a franchise and financial year. Each document is visible only to its mapped franchise in the mobile app; every view and download is logged.${apiEnabled ? ' Access logs come from the server: open the Access audit log tab or use Log on a row. Reading the log does not count as a view.' : ''}`
+        return (
+          <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
+            {note}
+          </p>
+        )
+      })()}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-b border-line px-3 pt-2">
@@ -114,32 +117,36 @@ export default function TdsList() {
           />
         </div>
         {tab !== 'visibility' ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={tab === 'log' ? 'Document, franchise, user' : 'Document ID, franchise, file'} aria-label="Search" />
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+            {tab === 'master' ? (
+              <Select value={values.status || 'Active'} onChange={onSelect((v) => update({ status: v === 'Active' ? '' : v }))} aria-label="Status">
+                <option value="all">All statuses ({docs.length})</option>
+                {['Active', 'Superseded', 'Withdrawn'].map((f) => (
+                  <option key={f} value={f}>
+                    {f} ({docs.filter((d) => d.status === f).length})
+                  </option>
+                ))}
+              </Select>
+            ) : null}
+            <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder={tab === 'log' ? 'Document, franchise, user' : 'Document ID, franchise, file'} aria-label="Search" />
             {tab === 'master' ? (
               <>
-                <Select className="w-36!" value={values.fy} onChange={onSelect((fy) => update({ fy }))} aria-label="Financial year">
+                <Select value={values.fy} onChange={onSelect((fy) => update({ fy }))} aria-label="Financial year">
                   <option value="">All years</option>
                   {FINANCIAL_YEARS.map((f) => (
                     <option key={f}>{f}</option>
                   ))}
                 </Select>
-                <Select className="w-56!" value={values.type} onChange={onSelect((type) => update({ type }))} aria-label="Document type">
+                <Select value={values.type} onChange={onSelect((type) => update({ type }))} aria-label="Document type">
                   <option value="">All document types</option>
                   {TDS_DOC_TYPES.map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
-                </Select>
-                <Select className="w-36!" value={values.status || 'Active'} onChange={onSelect((v) => update({ status: v === 'Active' ? '' : v }))} aria-label="Status">
-                  <option value="all">All statuses</option>
-                  {['Active', 'Superseded', 'Withdrawn'].map((f) => (
                     <option key={f}>{f}</option>
                   ))}
                 </Select>
               </>
             ) : null}
             {filtered ? (
-              <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
                 Clear
               </Button>
             ) : null}
@@ -168,35 +175,35 @@ export default function TdsList() {
                     key: 'id',
                     header: 'Document',
                     cell: (d: TdsDoc) => (
-                      <span className="block">
+                      <span className="block whitespace-nowrap">
                         <span className="block font-medium text-ink">{d.id}</span>
                         <span className="block text-[11px] text-muted">v{d.version}{d.replaces ? ` · replaces ${d.replaces}` : ''}</span>
                       </span>
                     ),
                   },
-                  { key: 'fr', header: 'Mapped franchise (only viewer)', cell: (d: TdsDoc) => <span className="block"><span className="block">{d.franchiseName}</span><span className="block text-[11px] text-muted">{d.frId}</span></span> },
+                  { key: 'fr', header: 'Mapped franchise (only viewer)', cell: (d: TdsDoc) => <span className="block max-w-56"><span className="block truncate" title={d.franchiseName}>{d.franchiseName}</span><span className="block text-[11px] whitespace-nowrap text-muted">{d.frId}</span></span> },
                   { key: 'fy', header: 'FY / period', cell: (d: TdsDoc) => <span className="block whitespace-nowrap"><span className="block">FY {d.fy}</span><span className="block text-[11px] text-muted">{d.period}</span></span> },
-                  { key: 'type', header: 'Type', cell: (d: TdsDoc) => d.docType },
-                  { key: 'amt', header: 'TDS amount', align: 'right', cell: (d: TdsDoc) => <span className="tabular-nums">{d.tdsAmount == null ? '—' : inr(d.tdsAmount)}</span> },
+                  { key: 'type', header: 'Type', cell: (d: TdsDoc) => <span className="block max-w-44 truncate" title={d.docType}>{d.docType}</span> },
+                  { key: 'amt', header: 'TDS amount', align: 'right', cell: (d: TdsDoc) => <span className="whitespace-nowrap tabular-nums">{d.tdsAmount == null ? '—' : inr(d.tdsAmount)}</span> },
                   { key: 'file', header: 'File', cell: (d: TdsDoc) => <span className="block"><span className="block max-w-[12rem] truncate" title={d.file.name}>{d.file.name}</span><span className="block text-[11px] text-muted">{fmtSize(d.file.size)}</span></span> },
-                  { key: 'up', header: 'Uploaded', cell: (d: TdsDoc) => <span className="block"><span className="block">{d.uploadedBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{d.uploaderRole} · {when(d.uploadedAt)}</span></span> },
+                  { key: 'up', header: 'Uploaded', cell: (d: TdsDoc) => <span className="block"><span className="block whitespace-nowrap">{d.uploadedBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{d.uploaderRole} · {when(d.uploadedAt)}</span></span> },
                   {
                     key: 'st',
                     header: 'Status',
                     cell: (d: TdsDoc) => (
                       <span className="block">
                         <Badge tone={d.status === 'Active' ? 'success' : 'neutral'} dot>{d.status}</Badge>
-                        {d.withdrawnReason ? <span className="block text-[11px] text-muted">{d.withdrawnReason}</span> : null}
+                        {d.withdrawnReason ? <span className="block max-w-44 truncate text-[11px] text-muted" title={d.withdrawnReason}>{d.withdrawnReason}</span> : null}
                         {d.reviewedBy ? <span className="block text-[11px] text-muted">Reviewed by {d.reviewedBy}</span> : null}
                       </span>
                     ),
                   },
-                  { key: 'views', header: 'Views / downloads', align: 'right', cell: (d: TdsDoc) => <span className="tabular-nums">{d.access.filter((a) => a.action === 'View').length} / {d.access.filter((a) => a.action === 'Download').length}</span> },
+                  { key: 'views', header: 'Views / downloads', align: 'right', cell: (d: TdsDoc) => <span className="whitespace-nowrap tabular-nums">{d.access.filter((a) => a.action === 'View').length} / {d.access.filter((a) => a.action === 'Download').length}</span> },
                   {
                     key: 'act',
                     header: '',
                     cell: (d: TdsDoc) => (
-                      <span className="flex flex-wrap justify-end gap-1">
+                      <span className="flex justify-end gap-1 whitespace-nowrap">
                         {apiEnabled ? (
                           <>
                             <Button size="sm" variant="ghost" onClick={() => logAndToast(loadTdsAccessLog(d.id))}>
@@ -244,9 +251,9 @@ export default function TdsList() {
                 { key: 'by', header: 'Who', cell: (a: LogRow) => a.by },
                 { key: 'action', header: 'Action', cell: (a: LogRow) => <Badge tone={a.action === 'Download' ? 'info' : 'neutral'}>{a.action}</Badge> },
                 { key: 'ch', header: 'Channel', cell: (a: LogRow) => a.channel },
-                { key: 'doc', header: 'Document', cell: (a: LogRow) => a.doc.id },
-                { key: 'fr', header: 'Franchise', cell: (a: LogRow) => a.doc.franchiseName },
-                { key: 'fy', header: 'FY / period', cell: (a: LogRow) => `${a.doc.fy} · ${a.doc.period}` },
+                { key: 'doc', header: 'Document', cell: (a: LogRow) => <span className="whitespace-nowrap">{a.doc.id}</span> },
+                { key: 'fr', header: 'Franchise', cell: (a: LogRow) => <span className="block max-w-56 truncate" title={a.doc.franchiseName}>{a.doc.franchiseName}</span> },
+                { key: 'fy', header: 'FY / period', cell: (a: LogRow) => <span className="whitespace-nowrap">{`${a.doc.fy} · ${a.doc.period}`}</span> },
               ]}
             />
             {log.length ? <Pagination page={page} limit={limit} total={log.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

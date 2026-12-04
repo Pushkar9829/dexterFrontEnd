@@ -28,11 +28,12 @@ import {
   ALERT_TRIGGER, BM_LINK, EXAMPLE_QUERIES, MONTHLY_LINK, askAi, bmFeatures, buildAlerts, franchiseFeatures, mfLink, reconInsights,
   type AiAlert, type AiAnswer, type Feature, type Finding,
 } from '@/pages/payout/overview/ai'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, LinkButton, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, LinkButton, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
-import { AreaTabs, PayoutDataNotice } from './shared'
-import { FIn, FSel, Kv, Pill, ResultTable, XTable, type XCol, type XFilter } from './table'
+import { AreaTabs, NoteLine, PayoutDataNotice } from './shared'
+import { Strip } from '~/modules/finance/strip'
+import { BAR, FSel, Kv, Pill, ResultTable, RowSel, XTable, type XCol, type XFilter } from './table'
 import { FrDetail } from './Registers'
 import { ReportCatalogue } from './Reports'
 import { Bars, C, Donut, HBars, Lines } from './charts'
@@ -58,6 +59,7 @@ export default function Analytics() {
   const [draft, setDraft] = useState<Filters>(init)
   const [f, setF] = useState<Filters>(init)
   // a figure arriving after the first render (API mode) fills the month / FY once, as long as nothing was applied yet
+  const [moreOpen, setMoreOpen] = useState(false)
   const [seeded, setSeeded] = useState(Boolean(m.latestMonth))
   if (!seeded && m.latestMonth) {
     setSeeded(true)
@@ -114,13 +116,18 @@ export default function Analytics() {
   const goAi = () => setTab('insights')
   const frReg = `/finance/payouts/franchise?month=${f.month}`
 
+  const subtitle = 'Consolidated view of file payout, manual payout and auto reconciliation with cross-checks, variance analysis, P&L and rule-based insights — Franchise model and Business model reported separately.'
+  const moreKeys: (keyof Filters)[] = ['businessModel', 'state', 'city', 'smf', 'mf', 'batch', 'franchisee', 'tl', 'payoutStatus', 'reconStatus']
+  const moreN = moreKeys.filter((x) => draft[x]).length
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div>
         <AreaTabs current="/finance/payouts/analytics" />
         <PayoutDataNotice />
         <PageHeader
           title="Payout analytics & reconciliation"
+          singleLine
           breadcrumbs={[{ label: 'Payouts', to: '/finance/payouts' }]}
           meta={<Badge tone="violet">Rule-based insights</Badge>}
           actions={
@@ -131,20 +138,25 @@ export default function Analytics() {
             </>
           }
         />
-        <p className="-mt-2 text-xs text-muted">Consolidated view of file payout, manual payout and auto reconciliation with cross-checks, variance analysis, P&amp;L and rule-based insights — Franchise model and Business model reported separately.</p>
+        <p className="-mt-2 truncate text-xs text-muted" title={subtitle}>{subtitle}</p>
       </div>
 
-      {/* global filters §4.1 — dynamic per vertical */}
-      <Card className="p-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <FSel label="Financial year" required value={draft.fy} onChange={set('fy')} options={m.fys.length ? m.fys : ['2026-27']} all="All years" />
-          <FSel label="Payout month" required value={draft.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />
-          <FSel label="Business vertical" value={dv} onChange={set('vertical')} options={['Consolidated', 'Franchise Model', 'Business Model'] as VerticalSel[]} all={null} />
-          <FSel label="Site category" value={draft.category} onChange={set('category')} options={cats} all="All categories" />
+      {/* global filters §4.1 — dynamic per vertical; the main ones on one line, the rest in "More filters" */}
+      <Card className={BAR}>
+        <RowSel label="Financial year" value={draft.fy} onChange={set('fy')} options={m.fys.length ? m.fys : ['2026-27']} all="All years" />
+        <RowSel label="Payout month" value={draft.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />
+        <RowSel label="Business vertical" value={dv} onChange={set('vertical')} options={['Consolidated', 'Franchise Model', 'Business Model'] as VerticalSel[]} all={null} />
+        <RowSel label="Site category" value={draft.category} onChange={set('category')} options={cats} all="All categories" />
+        <Input value={draft.atm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atm')(e.target.value)} placeholder="ATM ID / Site ID" aria-label="ATM ID / Site ID" title="ATM ID / Site ID" />
+        <Button variant="secondary" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen(true)}>More{moreN ? ` (${moreN})` : ''}</Button>
+        <Button className="!min-w-0 !flex-none" onClick={() => setF(draft)}>Apply</Button>
+        <Button variant="secondary" size="icon" icon="refresh" className="!min-w-0 !flex-none" onClick={reset} aria-label="Reset filters" title="Reset filters" />
+      </Card>
+      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied with the Apply button." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
+        <div className="grid gap-3 sm:grid-cols-2">
           {dv !== 'Franchise Model' ? <FSel label="Business model" value={draft.businessModel} onChange={set('businessModel')} options={opts.businessModels} /> : null}
           <FSel label="State" value={draft.state} onChange={set('state')} options={opts.states} />
           <FSel label="City" value={draft.city} onChange={set('city')} options={opts.citiesFor(draft.state)} />
-          <FIn label="ATM ID / Site ID" value={draft.atm} onChange={set('atm')} placeholder="e.g. MPZA1234" />
           <FSel label="Super MF" value={draft.smf} onChange={set('smf')} options={smfs} />
           <FSel label="Master franchise" value={draft.mf} onChange={set('mf')} options={mfs} />
           {dv !== 'Business Model' ? (
@@ -156,24 +168,23 @@ export default function Analytics() {
             </>
           ) : null}
           <FSel label="Reconciliation status" value={draft.reconStatus} onChange={set('reconStatus')} options={dv === 'Business Model' ? ['Matched', 'Pending'] : ['Matched', 'Variance', 'Pending']} />
-          <div className="flex flex-wrap items-end gap-2">
-            <Button icon="filter" onClick={() => setF(draft)}>Apply filter</Button>
-            <Button variant="secondary" size="icon" icon="refresh" onClick={reset} aria-label="Reset filters" title="Reset filters" />
-          </div>
         </div>
         {dv === 'Consolidated' ? (
-          <p className="mt-2 text-[11px] text-muted">Consolidated view: Franchise-only filters (batch, franchisee, team leader, payout status, FR category) exclude Business model records, and BM-only filters exclude Franchise records — verticals are never cross-included.</p>
+          <p className="mt-3 text-[11px] text-muted">Consolidated view: Franchise-only filters (batch, franchisee, team leader, payout status, FR category) exclude Business model records, and BM-only filters exclude Franchise records — verticals are never cross-included.</p>
         ) : null}
-      </Card>
+      </Modal>
 
       {pendingRules > 0 ? (
-        <Alert tone="warning" action={<LinkButton to="/finance/payouts/rules" variant="secondary" size="sm">Review Finance rules</LinkButton>}>
-          {pendingRules} business rules are pending Finance sign-off (§21). Affected figures are provisional.
-        </Alert>
+        <NoteLine
+          tone="warning"
+          className=""
+          text={`${pendingRules} business rules are pending Finance sign-off (§21). Affected figures are provisional.`}
+          action={<LinkButton to="/finance/payouts/rules" variant="secondary" size="sm">Review Finance rules</LinkButton>}
+        />
       ) : null}
 
-      {/* 12 KPIs §4.2 — kept as separate figures, never merged */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      {/* 12 KPIs §4.2 — kept as separate figures, never merged; one slim strip */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] whitespace-nowrap text-muted">
         <Kpi n="01" label="Total active sites" value={k.frSites + k.bmSites} caption={`${k.frSites} FR + ${k.bmSites} BM`} onClick={() => setTab('consolidated')} />
         <Kpi n="02" label="Franchise model sites" value={isFr ? k.frSites : '—'} caption="Sites with payout records" to={frReg} />
         <Kpi n="03" label="Business model sites" value={isBm ? k.bmSites : '—'} caption="Active BM sites" onClick={() => setTab('business')} />
@@ -211,31 +222,25 @@ export default function Analytics() {
 
 // ── small pieces ───────────────────────────────────────────────────────────
 type Tone = 'blue' | 'green' | 'red' | 'amber' | 'gray' | 'purple'
-const BAR: Record<Tone, string> = { blue: 'bg-brand-500', green: 'bg-success-600', red: 'bg-danger-600', amber: 'bg-warning-500', gray: 'bg-line-strong', purple: 'bg-violet-500' }
 const VAL: Record<Tone, string> = { blue: 'text-ink', green: 'text-success-700', red: 'text-danger-700', amber: 'text-warning-700', gray: 'text-ink-soft', purple: 'text-violet-700' }
 
-/** KPI tile; clicking opens its tab or the source register. */
-function Kpi({ n, label, value, caption, tone = 'blue', to, onClick }: { n: string; label: string; value: ReactNode; caption?: ReactNode; tone?: Tone; to?: string; onClick?: () => void }) {
+/** KPI figure in the slim strip; clicking opens its tab or the source register. The caption is in the tooltip. */
+function Kpi({ n, label, value, caption, tone = 'blue', to, onClick }: { n: string; label: string; value: ReactNode; caption?: string; tone?: Tone; to?: string; onClick?: () => void }) {
   const body = (
     <>
-      <span className={`absolute inset-y-3 left-0 w-1 rounded-r ${BAR[tone]}`} />
-      <span className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted">
-        <span className="truncate">{label}</span>
-        <span className="shrink-0 text-[10px] text-subtle">{n}</span>
-      </span>
-      <span className={`mt-1 block truncate text-[20px] leading-tight font-semibold tabular-nums ${VAL[tone]}`}>{value}</span>
-      {caption ? <span className="mt-0.5 block truncate text-[10.5px] text-muted">{caption}</span> : null}
+      {label} <span className={`font-semibold tabular-nums ${VAL[tone]}`}>{value}</span>
     </>
   )
-  const cls = 'relative block rounded-lg border border-line bg-paper px-3.5 py-3 text-left shadow-card transition hover:border-line-strong hover:shadow-md'
+  const title = `${n} · ${label}${caption ? ` — ${caption}` : ''}`
+  const cls = 'hover:text-brand-700'
   if (to)
     return (
-      <Link to={to} className={cls}>
+      <Link to={to} className={cls} title={title}>
         {body}
       </Link>
     )
   return (
-    <button type="button" onClick={onClick} className={cls}>
+    <button type="button" onClick={onClick} className={cls} title={title}>
       {body}
     </button>
   )
@@ -330,7 +335,13 @@ function ReconTable({ rows, onAnalyze }: { rows: FrRow[]; onAnalyze?: () => void
         minWidth={1400}
         toolbar={
           <>
-            <Tabs inline value={chip} onChange={(c: Chip) => setChip(c)} tabs={(['All', 'Matched', 'Variance', 'Pending'] as Chip[]).map((c) => ({ value: c, label: c, count: count(c) }))} />
+            <Select value={chip} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setChip(e.target.value as Chip)} aria-label="Reconciliation status" title="Reconciliation status">
+              {(['All', 'Matched', 'Variance', 'Pending'] as Chip[]).map((c) => (
+                <option key={c} value={c}>
+                  {c === 'All' ? 'All statuses' : c} ({count(c)})
+                </option>
+              ))}
+            </Select>
             {onAnalyze ? <Button variant="secondary" size="sm" icon="sparkles" onClick={onAnalyze}>Analyse</Button> : null}
           </>
         }
@@ -411,14 +422,13 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
   ]
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+      <Strip wrap>
         {stats.map(([l, val, t]) => (
-          <div key={l} className="rounded-lg border border-line bg-paper px-3 py-2.5">
-            <div className={`truncate text-lg font-semibold tabular-nums ${VAL[t]}`}>{val}</div>
-            <div className="truncate text-[11px] text-muted">{l}</div>
-          </div>
+          <span key={l}>
+            {l} <span className={`font-semibold tabular-nums ${VAL[t]}`}>{val}</span>
+          </span>
         ))}
-      </div>
+      </Strip>
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr_1fr]">
         <Panel title="Three-way payout comparison" sub={`Franchise model · ${ml(month)}`} icon="scale">
           <div className="overflow-x-auto">
@@ -699,15 +709,13 @@ function PnlSection({ m, v }: { m: Model; v: View }) {
   const rules = m.snap.rules
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Strip wrap>
         {tiles.map(([l, val, cls, cap]) => (
-          <div key={l} className="rounded-lg border border-line bg-paper px-4 py-3">
-            <div className="text-[11px] font-medium text-muted">{l}</div>
-            <div className={`mt-1 text-[20px] font-semibold tabular-nums ${cls}`}>{inr0(val)}</div>
-            <div className="text-[10.5px] text-muted">{cap}</div>
-          </div>
+          <span key={l} title={cap}>
+            {l} <span className={`font-semibold tabular-nums ${cls}`}>{inr0(val)}</span>
+          </span>
         ))}
-      </div>
+      </Strip>
       <p className="text-[11px] text-muted">§12.3 — operating profitability is shown separately from available cash; accrual vs cash treatment {rules.expenseAccounting ? `is "${rules.expenseAccounting}"` : 'is pending Finance decision §21-10'}.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartBox title="Business model profit vs loss" empty={!d.trend.length}>

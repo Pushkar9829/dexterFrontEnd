@@ -5,7 +5,6 @@ import { getSession } from '@/lib/auth'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, timeAgo } from '~/lib/dates'
@@ -117,12 +116,8 @@ export default function LegalDocuments() {
     return { byKind, byStatus, all: Object.values(byKind).reduce((n, c) => n + c, 0), overdue: overdueCount, ready: fr ? !!mine.data : !!overview.data }
   }, [fr, mine.data, overview.data, kind])
   const kindTotal = kind ? (counts.byKind[kind] ?? 0) : counts.all
-  const tiles = [
-    { value: '', label: kind ? `${DOC_META[kind].short} documents` : 'Total documents', count: kindTotal, tone: 'text-ink' },
-    { value: 'Approved', label: 'Approved', count: counts.byStatus.Approved ?? 0, tone: 'text-success-700' },
-    { value: 'Under Review', label: 'Under review', count: counts.byStatus['Under Review'] ?? 0, tone: 'text-info-700' },
-    { value: NEEDS, label: 'Action required', count: (counts.byStatus['Action Required'] ?? 0) + (counts.byStatus['Resubmission Required'] ?? 0), tone: 'text-warning-700', hint: `incl. ${counts.byStatus['Resubmission Required'] ?? 0} resubmission` },
-  ]
+  const needsCount = (counts.byStatus['Action Required'] ?? 0) + (counts.byStatus['Resubmission Required'] ?? 0)
+  const n = (v: number) => (counts.ready ? ` (${v})` : '')
 
   const filtered = Boolean(q || status || values.due)
   // One update (react-router 7: two setSearchParams calls in one tick overwrite each other): empty the filters, keep the tab.
@@ -153,36 +148,29 @@ export default function LegalDocuments() {
   }
 
   const closeUpload = () => update({ upload: '' }, { replace: true })
-  const tabs = [{ value: 'all', label: 'All', count: counts.ready ? counts.all : undefined }, ...DOC_KINDS.map((k) => ({ value: k, label: DOC_META[k].short, count: counts.ready ? (counts.byKind[k] ?? 0) : undefined }))]
   const open = (d: LegalDoc) => rq(docPath(d), a.report)
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={a.report ? 'Legal documents report' : fr ? 'My legal documents' : 'Legal documents'}
-        meta={loaded ? <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge> : null}
+        meta={
+          loaded ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>
+              {counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
+              {counts.ready && needsCount ? (
+                <span title={`incl. ${counts.byStatus['Resubmission Required'] ?? 0} resubmission`}>
+                  <Badge tone="warning">{needsCount} need action</Badge>
+                </span>
+              ) : null}
+              {counts.ready && counts.overdue ? <Badge tone="danger">{counts.overdue} overdue</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, city, signatory or ID" aria-label="Search documents" />
-            <Select className="w-44 shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-              <option value="">Any status</option>
-              <option value={NEEDS}>Needs action (action required or resubmission)</option>
-              {LEGAL_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s.charAt(0) + s.slice(1).toLowerCase()}
-                </option>
-              ))}
-            </Select>
-            <Select className="w-36 shrink-0" value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Due date">
-              <option value="">Any due date</option>
-              <option value="overdue">Overdue{counts.ready ? ` (${counts.overdue})` : ''}</option>
-            </Select>
-            {filtered ? (
-              <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                Clear
-              </Button>
-            ) : null}
             <LinkButton to={rq('/legal/data', a.report)} variant="ghost" size="sm" icon="building">
               Sites
             </LinkButton>
@@ -206,28 +194,37 @@ export default function LegalDocuments() {
       />
       <ViewOnlyNote />
 
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map((t) => {
-          const active = status === t.value
-          return (
-            <button
-              key={t.label}
-              type="button"
-              aria-pressed={active}
-              onClick={() => update({ status: active && t.value ? '' : t.value })}
-              className={`rounded-lg border bg-paper p-3.5 text-left shadow-card transition hover:border-line-strong hover:shadow-md ${active ? 'border-brand-300 ring-1 ring-brand-200' : 'border-line'}`}
-            >
-              <span className="block text-xs font-medium text-muted">{t.label}</span>
-              <span className={`mt-0.5 block text-[22px] leading-7 font-semibold tracking-tight tabular-nums ${t.tone}`}>{counts.ready ? t.count : '—'}</span>
-              {t.hint && counts.ready ? <span className="mt-0.5 block text-[11px] text-muted">{t.hint}</span> : null}
-            </button>
-          )
-        })}
-      </div>
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 py-2">
-          <Tabs inline tabs={tabs} value={kind || 'all'} onChange={(v: string) => update({ kind: v === 'all' ? '' : v })} />
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">Any status{n(kindTotal)}</option>
+            <option value={NEEDS}>Needs action{n(needsCount)}</option>
+            {LEGAL_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s.charAt(0) + s.slice(1).toLowerCase()}
+                {n(counts.byStatus[s] ?? 0)}
+              </option>
+            ))}
+          </Select>
+          <Select value={kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Document">
+            <option value="">All documents{n(counts.all)}</option>
+            {DOC_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {DOC_META[k].short}
+                {n(counts.byKind[k] ?? 0)}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, city, signatory or ID" aria-label="Search documents" />
+          <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Due date">
+            <option value="">Any due date</option>
+            <option value="overdue">Overdue{n(counts.overdue)}</option>
+          </Select>
+          {filtered ? (
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
+          ) : null}
         </div>
         {error && !loaded ? (
           <ErrorState message={error} onRetry={reload} />
@@ -262,8 +259,8 @@ export default function LegalDocuments() {
                 header: 'Document',
                 cell: (d: LegalDoc) => (
                   <span className="block min-w-0">
-                    <span className="block font-medium text-ink">{DOC_META[d.kind].title}</span>
-                    <span className="block text-[11px] text-muted tabular-nums">{d.docId}</span>
+                    <span className="block max-w-[14rem] truncate font-medium text-ink" title={DOC_META[d.kind].title}>{DOC_META[d.kind].title}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{d.docId}</span>
                   </span>
                 ),
               },
@@ -277,7 +274,7 @@ export default function LegalDocuments() {
                       <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                         {d.siteId}
                       </Link>
-                      <span className="block max-w-[16rem] truncate text-[11px] text-muted">
+                      <span className="block max-w-[16rem] truncate text-[11px] text-muted" title={s ? [s.location, s.district, s.state].filter(Boolean).join(', ') : undefined}>
                         ATM {d.atmId || '—'}
                         {s ? ` · ${[s.location, s.district, s.state].filter(Boolean).join(', ')}` : ''}
                       </span>
@@ -296,14 +293,14 @@ export default function LegalDocuments() {
                       <span className="block truncate text-ink" title={name}>
                         {name || '—'}
                       </span>
-                      <span className="text-[11px] text-muted tabular-nums">{id || ''}</span>
+                      <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{id || ''}</span>
                     </span>
                   )
                 },
               },
-              { key: 'sig', header: 'Signatory', cell: (d: LegalDoc) => <span className="block max-w-[12rem] truncate text-ink-soft">{(fr ? getSession()?.name : d.signatory) || '—'}</span> },
-              { key: 'ver', header: 'Version', cell: (d: LegalDoc) => <span className="tabular-nums">{d.version}</span> },
-              { key: 'status', header: 'Status', cell: (d: LegalDoc) => <StatusPill status={d.status} /> },
+              { key: 'sig', header: 'Signatory', cell: (d: LegalDoc) => <span className="block max-w-[12rem] truncate text-ink-soft" title={(fr ? getSession()?.name : d.signatory) || undefined}>{(fr ? getSession()?.name : d.signatory) || '—'}</span> },
+              { key: 'ver', header: 'Version', cell: (d: LegalDoc) => <span className="whitespace-nowrap tabular-nums">{d.version}</span> },
+              { key: 'status', header: 'Status', cell: (d: LegalDoc) => <span className="whitespace-nowrap"><StatusPill status={d.status} /></span> },
               {
                 key: 'due',
                 header: 'Due',

@@ -2,13 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Select, StatCard } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useUrlFilters } from '~/lib/listState'
 import { toggleIn, type SelectEv } from '../lib'
-import { Toolbar } from '../ui'
 import { DEPTS, REGIONS } from './taskTypes'
 import { RebalanceDialog } from './RebalanceDialog'
 
@@ -38,6 +36,26 @@ const PERIODS = [
 ]
 const csv = (v?: string) => (v ? v.split(',').filter(Boolean) : [])
 const pctTone = (p: number) => (p >= 90 ? 'success' : p >= 75 ? 'warning' : 'danger')
+const PCT_TEXT: Record<string, string> = { success: 'text-success-700', warning: 'text-warning-700', danger: 'text-danger-700' }
+
+/** One cell of the KPI strip; a link when `to` is given. */
+function Kpi({ label, value, hint, tone, to }: { label: string; value?: string | number; hint?: string; tone?: string; to?: string }) {
+  const body = (
+    <>
+      <span className="block text-[11px] font-medium text-muted">{label}</span>
+      <span className={`block text-lg leading-6 font-semibold tabular-nums ${tone ?? 'text-ink'}`}>{value ?? '—'}</span>
+      {hint ? <span className="block truncate text-[11px] text-muted">{hint}</span> : null}
+    </>
+  )
+  const cls = 'min-w-0 border-r border-b border-line px-3.5 py-2.5 last:border-r-0'
+  return to ? (
+    <Link to={to} className={`${cls} transition hover:bg-sunken`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  )
+}
 
 export default function CommandCenter() {
   const allow = useCanIn('Tasks')
@@ -79,7 +97,7 @@ export default function CommandCenter() {
     )
 
   return (
-    <div data-fill className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title="Task command centre"
         singleLine
@@ -102,20 +120,26 @@ export default function CommandCenter() {
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="Tasks in period" value={d?.total ?? '—'} hint={d ? `${d.open} open · ${d.closed} closed` : undefined} icon="listChecks" to="/tasks?tab=all" loading={cc.loading && !d} />
-        <StatCard label="Overdue (open)" value={d?.overdueOpen ?? '—'} hint="Past their SLA" icon="alertTriangle" tone="danger" to="/tasks?tab=overdue" loading={cc.loading && !d} />
-        <StatCard label="Awaiting approval" value={d?.pendingApproval ?? '—'} icon="shield" tone="warning" to="/tasks?tab=approval" loading={cc.loading && !d} />
-        <StatCard label="Waiting / blocked" value={d?.blocked ?? '—'} icon="pause" tone="danger" to="/tasks?tab=blocked" loading={cc.loading && !d} />
-        <StatCard label="Completion" value={d ? `${d.completionPct}%` : '—'} icon="checkCircle" tone="success" loading={cc.loading && !d} />
-        <StatCard label="SLA compliance" value={d ? `${d.slaCompliancePct}%` : '—'} hint="Tasks without a breach" icon="clock" tone={d ? pctTone(d.slaCompliancePct) : undefined} loading={cc.loading && !d} />
-        <StatCard label="Average TAT" value={d ? `${d.avgTatHours}h` : '—'} hint="Closed tasks" icon="history" loading={cc.loading && !d} />
-        <StatCard label="Open" value={d?.open ?? '—'} icon="inbox" to="/tasks" loading={cc.loading && !d} />
+      {/* compact KPI strip (one row) */}
+      <div className="grid shrink-0 grid-cols-2 overflow-hidden rounded-xl border border-line bg-paper sm:grid-cols-4 xl:grid-cols-7">
+        <Kpi label="Tasks in period" value={d?.total} hint={d ? `${d.open} open · ${d.closed} closed` : undefined} to="/tasks?tab=all" />
+        <Kpi label="Overdue (open)" value={d?.overdueOpen} tone={d?.overdueOpen ? 'text-danger-700' : undefined} to="/tasks?tab=overdue" />
+        <Kpi label="Awaiting approval" value={d?.pendingApproval} tone={d?.pendingApproval ? 'text-warning-700' : undefined} to="/tasks?tab=approval" />
+        <Kpi label="Waiting / blocked" value={d?.blocked} tone={d?.blocked ? 'text-danger-700' : undefined} to="/tasks?tab=blocked" />
+        <Kpi label="Completion" value={d ? `${d.completionPct}%` : undefined} />
+        <Kpi label="SLA compliance" value={d ? `${d.slaCompliancePct}%` : undefined} tone={d ? PCT_TEXT[pctTone(d.slaCompliancePct)] : undefined} />
+        <Kpi label="Average TAT" value={d ? `${d.avgTatHours}h` : undefined} hint="Closed tasks" />
       </div>
 
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <Tabs param="period" tabs={PERIODS} />
-        <Toolbar>
+      <Card className="flex flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:shrink-0">
+          <Select className="w-40" value={period} onChange={(e: SelectEv) => update({ period: e.target.value === 'month' ? '' : e.target.value })} aria-label="Period">
+            {PERIODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
           <Select className="w-44" value="" onChange={(e: SelectEv) => e.target.value && update({ departments: toggleIn(depts, e.target.value).join(',') })} aria-label="Add department">
             <option value="">Departments…</option>
             {DEPTS.map((x) => (
@@ -142,8 +166,8 @@ export default function CommandCenter() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-[12px] text-muted">Closed / total per cell</span>
-        </Toolbar>
+          <span className="ml-auto text-[12px] whitespace-nowrap text-muted">Closed / total per cell</span>
+        </div>
         {cc.error && !d ? (
           <ErrorState message={cc.error} onRetry={cc.reload} />
         ) : (

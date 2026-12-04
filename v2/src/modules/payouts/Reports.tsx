@@ -7,10 +7,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { logPayout, monthLabel } from '@/data/payout'
 import { actor, buildView, emptyFilters, fyOfMonth, optionLists, useModel, type Filters, type VerticalSel } from '@/pages/payout/overview/compute'
 import { REPORTS, type ReportGroup } from '@/pages/payout/overview/reportDefs'
-import { Alert, Badge, Button, Card, CardHeader, PageHeader } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, Input, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
-import { AreaTabs, PayoutDataNotice } from './shared'
-import { FIn, FSel, ResultTable } from './table'
+import { AreaTabs, NoteLine, PayoutDataNotice } from './shared'
+import { BAR, ResultTable, RowSel } from './table'
 
 const GROUPS: ReportGroup[] = ['Franchise Model', 'Business Model', 'Consolidated']
 
@@ -57,41 +57,48 @@ export default function Reports() {
   const smfs = vertical === 'Business Model' ? opts.smfBm : vertical === 'Franchise Model' ? opts.smfFr : [...new Set([...opts.smfFr, ...opts.smfBm])].sort()
 
   return (
-    <div className="flex flex-col">
+    <div data-fill={report ? true : undefined} className={report ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
       <AreaTabs current="/finance/payouts/reports" />
       <PayoutDataNotice />
       {!report ? (
         <>
-          <PageHeader title="Payout reports" meta={<Badge>{REPORTS.length}</Badge>} />
-          <p className="-mt-2 mb-3 text-[13px] text-muted">Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.</p>
-          {id ? <Alert tone="warning" className="mb-3">Report “{id}” does not exist. Pick one from the catalogue.</Alert> : null}
-          <Card className="mb-3 flex flex-wrap items-end gap-3 p-3">
-            <FSel label="Vertical" value={vf} onChange={setVf} options={GROUPS} all="All verticals" className="w-56" />
-          </Card>
+          <PageHeader
+            title="Payout reports"
+            meta={<Badge>{REPORTS.length} reports</Badge>}
+            singleLine
+            actions={
+              <span className="w-56">
+                <RowSel label="Vertical" value={vf} onChange={setVf} options={GROUPS} all="All verticals" />
+              </span>
+            }
+          />
+          <p className="-mt-2 mb-2 truncate text-[12px] text-muted" title="Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.">
+            Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.
+          </p>
+          {id ? <NoteLine tone="warning" text={`Report “${id}” does not exist. Pick one from the catalogue.`} /> : null}
           <ReportCatalogue group={vf} />
         </>
       ) : (
         <>
-          <PageHeader title={report.name} breadcrumbs={[{ label: 'Payout reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} actions={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setParams({})}>All reports</Button>} />
-          <Card className="mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-4 xl:grid-cols-8">
-            <FSel label="Financial year" value={f.fy} onChange={set('fy')} options={m.fys} all="All years" />
-            <FSel label="Month" value={f.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />
+          <PageHeader title={report.name} singleLine breadcrumbs={[{ label: 'Payout reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} actions={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setParams({})}>All reports</Button>} />
+          <Card className={`${BAR} mb-2`}>
+            <RowSel label="Financial year" value={f.fy} onChange={set('fy')} options={m.fys} all="All years" />
+            <RowSel label="Month" value={f.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />
             {report.group === 'Consolidated' ? (
-              <FSel label="Vertical" value={vf} onChange={setVf} options={['Franchise Model', 'Business Model']} all="Consolidated" />
+              <RowSel label="Vertical" value={vf} onChange={setVf} options={['Franchise Model', 'Business Model']} all="Consolidated" />
             ) : (
-              <FIn label="Vertical" value={report.group} onChange={() => undefined} readOnly />
+              <Input value={report.group} readOnly aria-label="Vertical" title="Vertical" />
             )}
-            <FSel label="Site category" value={f.category} onChange={set('category')} options={cats} />
-            <FIn label="ATM ID / Site ID" value={f.atm} onChange={set('atm')} placeholder="Search" />
-            <FSel label="Master franchise" value={f.mf} onChange={set('mf')} options={mfs} />
-            <FSel label="Super MF" value={f.smf} onChange={set('smf')} options={smfs} />
-            <div className="flex items-end">
-              <Button variant="secondary" icon="refresh" onClick={() => { setF(fresh()); setVf('') }}>Reset</Button>
-            </div>
+            <RowSel label="Site category" value={f.category} onChange={set('category')} options={cats} all="All site categories" />
+            <Input value={f.atm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atm')(e.target.value)} placeholder="ATM ID / Site ID" aria-label="ATM ID / Site ID" title="ATM ID / Site ID" />
+            <RowSel label="Master franchise" value={f.mf} onChange={set('mf')} options={mfs} all="All master franchises" />
+            <RowSel label="Super MF" value={f.smf} onChange={set('smf')} options={smfs} all="All super MFs" />
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={() => { setF(fresh()); setVf('') }}>Reset</Button>
           </Card>
-          {data?.note ? <Alert tone="warning" className="mb-3">{data.note}</Alert> : null}
+          {data?.note ? <NoteLine tone="warning" text={data.note} /> : null}
           {data ? (
             <ResultTable
+              fill
               key={report.id}
               title={`${report.name} · ${f.month ? monthLabel(f.month) : 'All months'}`}
               data={data}

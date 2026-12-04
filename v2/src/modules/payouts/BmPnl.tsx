@@ -7,12 +7,13 @@ import { downloadCsv } from '@/lib/export'
 import { EXPENSE_HEADS, FY_OPTIONS, fromPaise, inrP, monthLabel, sumP, useBusiness, useFinanceRules, type ExpenseHead, type Paise } from '@/data/payout'
 import { fyOf, today } from '@/pages/payout/business/bmStore'
 import { buildRow, type PnlRow } from '@/pages/payout/business/pnlModel'
-import { Alert, Badge, Button, SearchInput, StatCard } from '~/ds/ui'
+import { Badge, Button, SearchInput, Select } from '~/ds/ui'
+import { Strip, StripItem } from '~/modules/finance/strip'
 import { Tabs } from '~/ds/kit'
 import { BmFrame } from './bm'
-import { inr } from './shared'
+import { NoteLine, inr, type SelectEvent } from './shared'
 import { ExpBadge, PnlBadge, SiteDetail } from './SiteDetail'
-import { FSel, GridTable, type GCol } from './table'
+import { GridTable, type GCol } from './table'
 
 type View = 'register' | 'accrual' | 'mf' | 'smf'
 const RECON_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { Reconciled: 'success', 'Reconciliation Pending': 'warning', Incomplete: 'neutral', 'Mapping Pending Approval': 'warning' }
@@ -103,31 +104,60 @@ export default function BmPnl() {
     )
 
   return (
-    <BmFrame current="pnl" title="Business Model P&L" sub="Site-wise P&L register, accrual vs actual and MF / Super MF consolidation. BM profit is never used in franchisee or team leader calculations.">
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-paper p-3 shadow-card">
-        <FSel label="Financial year" value={fy} onChange={(v) => { const m = months.find((x) => fyOf(x) === v); if (m) setMonth(m) }} options={FY_OPTIONS} all="—" className="w-36" />
-        <FSel label="Month" required value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} all={months.length ? null : 'No months yet'} className="w-36" />
-        <FSel label="Super MF" value={smf} onChange={setSmf} options={smfs} className="w-48" />
-        <FSel label="Master franchise" value={mf} onChange={setMf} options={mfs} className="w-48" />
-        <FSel label="BM category" value={cat} onChange={setCat} options={b.bmCategories.map((c) => ({ value: c.code, label: c.name }))} className="w-44" />
-        <FSel label="P&L status" value={status} onChange={setStatus} options={['Profitable', 'Loss Making', 'Break-even', 'Incomplete', 'Reconciliation Pending']} className="w-48" />
+    <BmFrame
+      current="pnl"
+      fill
+      title="Business Model P&L"
+      sub="Site-wise P&L register, accrual vs actual and MF / Super MF consolidation. BM profit is never used in franchisee or team leader calculations."
+      meta={
+        <span className="flex items-center gap-1.5">
+          <Badge tone="success">Profitable {totals.profitable}</Badge>
+          {totals.loss ? <Badge tone="danger">Loss making {totals.loss}</Badge> : null}
+          {totals.even ? <Badge tone="warning">Break-even {totals.even}</Badge> : null}
+          {totals.incomplete ? <Badge>Incomplete {totals.incomplete}</Badge> : null}
+          {totals.pending ? <Badge tone="warning">Reconciliation pending {totals.pending}</Badge> : null}
+        </span>
+      }
+    >
+      {/* filters: one line, no field labels */}
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto rounded-lg border border-line bg-paper px-3 py-2 shadow-card [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+        <Select value={fy} onChange={(e: SelectEvent) => { const m = months.find((x) => fyOf(x) === e.target.value); if (m) setMonth(m) }} aria-label="Financial year" title="Financial year">
+          <option value="">FY —</option>
+          {FY_OPTIONS.map((o) => <option key={o} value={o}>FY {o}</option>)}
+        </Select>
+        <Select value={month} onChange={(e: SelectEvent) => setMonth(e.target.value)} aria-label="Month" title="Month">
+          {months.length ? null : <option value="">No months yet</option>}
+          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </Select>
+        <Select value={smf} onChange={(e: SelectEvent) => setSmf(e.target.value)} aria-label="Super MF" title="Super MF">
+          <option value="">All super MFs</option>
+          {smfs.map((o) => <option key={o} value={o}>{o}</option>)}
+        </Select>
+        <Select value={mf} onChange={(e: SelectEvent) => setMf(e.target.value)} aria-label="Master franchise" title="Master franchise">
+          <option value="">All master franchises</option>
+          {mfs.map((o) => <option key={o} value={o}>{o}</option>)}
+        </Select>
+        <Select value={cat} onChange={(e: SelectEvent) => setCat(e.target.value)} aria-label="BM category" title="BM category">
+          <option value="">All BM categories</option>
+          {b.bmCategories.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </Select>
+        <Select value={status} onChange={(e: SelectEvent) => setStatus(e.target.value)} aria-label="P&L status" title="P&L status">
+          <option value="">All P&L statuses</option>
+          {['Profitable', 'Loss Making', 'Break-even', 'Incomplete', 'Reconciliation Pending'].map((o) => <option key={o} value={o}>{o}</option>)}
+        </Select>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Business payout received" value={inrP(totals.received, 0)} icon="banknote" hint={`${rows.filter((r) => r.pay).length} of ${rows.length} sites received`} />
-        <StatCard label="Total expenses (accrued)" value={inrP(totals.total, 0)} icon="wallet" tone="warning" hint="Rent at source not deducted again" />
-        <StatCard label="Net BM profit / loss" value={<span className={totals.net < 0 ? 'text-danger-700' : 'text-success-700'}>{inr(totals.net)}</span>} icon="trendingUp" tone={totals.net >= 0 ? 'success' : 'warning'} hint={totals.received ? `Margin ${margin}` : undefined} />
-        <StatCard label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} icon="alertTriangle" tone="warning" hint="Unpaid approved / due / overdue" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Badge tone="success">Profitable {totals.profitable}</Badge>
-        <Badge tone="danger">Loss making {totals.loss}</Badge>
-        <Badge tone="warning">Break-even {totals.even}</Badge>
-        <Badge>Incomplete {totals.incomplete}</Badge>
-        <Badge tone="warning">Reconciliation pending {totals.pending}</Badge>
-      </div>
+      {/* the month's figures: one slim strip */}
+      <Strip>
+        <StripItem label="Payout received" value={inrP(totals.received, 0)} title={`${rows.filter((r) => r.pay).length} of ${rows.length} sites received`} />
+        <StripItem label="Expenses (accrued)" value={inrP(totals.total, 0)} title="Rent at source not deducted again" />
+        <StripItem label="Net BM profit / loss" value={<span className={totals.net < 0 ? 'text-danger-700' : 'text-success-700'}>{inr(totals.net)}</span>} title={totals.received ? `Margin ${margin}` : undefined} />
+        {totals.received ? <StripItem label="Margin" value={margin} /> : null}
+        <StripItem label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} warn={totals.outstanding > 0} title="Unpaid approved / due / overdue" />
+      </Strip>
 
       <Tabs
+        className="mb-0! shrink-0"
         value={view}
         onChange={(v: View) => setView(v)}
         tabs={[
@@ -144,13 +174,14 @@ export default function BmPnl() {
           rows={rows}
           rowKey={(r) => r.site.code}
           footer
+          fill
           minWidth={2100}
           empty="No BM sites for the selected filters."
           toolbar={
             <>
-              <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="ATM, site, MF, code…" aria-label="Search BM sites" />
-              <span className="text-[12px] text-muted">Missing mandatory expense ⇒ Incomplete (never Profitable)</span>
-              <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportRegister} disabled={!rows.length}>Export CSV</Button>
+              <SearchInput className="w-64 shrink-0" value={q} onChange={setQ} placeholder="ATM, site, MF, code…" aria-label="Search BM sites" />
+              <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title="Missing mandatory expense ⇒ Incomplete (never Profitable)">Missing mandatory expense ⇒ Incomplete (never Profitable)</span>
+              <Button className="shrink-0" variant="secondary" size="sm" icon="download" onClick={exportRegister} disabled={!rows.length}>Export CSV</Button>
             </>
           }
         />
@@ -171,7 +202,7 @@ function AccrualView({ rows, totals, month }: { rows: PnlRow[]; totals: { receiv
     return rows.filter((r) => !s || `${r.site.atmId} ${r.site.mf}`.toLowerCase().includes(s))
   }, [rows, q])
   const cols: GCol<PnlRow>[] = [
-    { key: 'atm', header: 'ATM / site', cell: (r) => <span className="block"><span className="block font-semibold">{r.site.atmId}</span><span className="block text-[11px] text-muted">{r.site.mf}</span></span>, footer: 'Total' },
+    { key: 'atm', header: 'ATM / site', cell: (r) => <span className="block whitespace-nowrap"><span className="block font-semibold">{r.site.atmId}</span><span className="block text-[11px] text-muted">{r.site.mf}</span></span>, footer: 'Total' },
     { key: 'rec', header: 'Payout (accrual)', right: true, cell: (r) => <Money p={r.pnl.received} />, footer: <Money p={totals.received} /> },
     { key: 'acc', header: 'Accrued expenses', right: true, cell: (r) => <Money p={r.pnl.total} />, footer: <Money p={totals.total} /> },
     { key: 'op', header: 'Operating P&L', right: true, cell: (r) => <Money p={r.pnl.net} className="font-semibold" />, footer: <Money p={totals.net} /> },
@@ -182,25 +213,26 @@ function AccrualView({ rows, totals, month }: { rows: PnlRow[]; totals: { receiv
     { key: 'st', header: 'Expense status', cell: (r) => <ExpBadge status={r.expenseStatus} /> },
   ]
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCard label="Operating P&L (accrual)" value={inr(totals.net)} icon="scale" tone={totals.net >= 0 ? 'success' : 'warning'} hint="Payout − applicable accrued expenses" />
-        <StatCard label="Cash position (actual)" value={inr(totals.cashIn - totals.cashOut)} icon="landmark" hint={`Receipts ${inrP(totals.cashIn, 0)} − payments ${inrP(totals.cashOut, 0)}`} />
-        <StatCard label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} icon="alertTriangle" tone="warning" hint="Unpaid approved expenses" />
-      </div>
-      <Alert tone="info">Accounting profitability and available cash are shown separately. Rejected expenses are excluded; rent deducted at source is excluded from both expenses and payments. Month: {month ? monthLabel(month) : '—'}.</Alert>
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <Strip>
+        <StripItem label="Operating P&L (accrual)" value={<span className={totals.net < 0 ? 'text-danger-700' : ''}>{inr(totals.net)}</span>} title="Payout − applicable accrued expenses" />
+        <StripItem label="Cash position (actual)" value={inr(totals.cashIn - totals.cashOut)} title={`Receipts ${inrP(totals.cashIn, 0)} − payments ${inrP(totals.cashOut, 0)}`} />
+        <StripItem label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} warn={totals.outstanding > 0} title="Unpaid approved expenses" />
+      </Strip>
+      <NoteLine className="" text={`Accounting profitability and available cash are shown separately. Rejected expenses are excluded; rent deducted at source is excluded from both expenses and payments. Month: ${month ? monthLabel(month) : '—'}.`} />
       <GridTable
         cols={cols}
         rows={list}
         rowKey={(r) => r.site.code}
         footer
+        fill
         minWidth={1200}
         empty="No sites."
         toolbar={
           <>
-            <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="ATM or MF" aria-label="Search sites" />
+            <SearchInput className="w-64 shrink-0" value={q} onChange={setQ} placeholder="ATM or MF" aria-label="Search sites" />
             <Button
-              className="ml-auto"
+              className="ml-auto shrink-0"
               variant="secondary"
               size="sm"
               icon="download"
@@ -247,36 +279,37 @@ function Consolidation({ rows, level, shareRule, totalNet, month }: { rows: PnlR
   const sumSites = useMemo(() => groups.reduce((a, g) => a + g.sites, 0), [groups])
   const who = level === 'mf' ? 'MF' : 'Super MF'
   const cols: GCol<Group>[] = [
-    { key: 'k', header: level === 'mf' ? 'Master franchise' : 'Super master franchise', cell: (g) => <span className="font-semibold text-ink">{g.key}</span>, footer: 'Total' },
+    { key: 'k', header: level === 'mf' ? 'Master franchise' : 'Super master franchise', cell: (g) => <span className="font-semibold whitespace-nowrap text-ink">{g.key}</span>, footer: 'Total' },
     level === 'mf' ? { key: 'p', header: 'Super MF', cell: (g) => g.parent } : { key: 'mfs', header: 'MFs', right: true, cell: (g) => g.mfs },
     { key: 's', header: 'BM sites', right: true, cell: (g) => g.sites, footer: sumSites },
     { key: 'r', header: 'Total BM payout', right: true, cell: (g) => <Money p={g.received} />, footer: <Money p={sumP(groups.map((g) => g.received))} /> },
     ...EXPENSE_HEADS.map((h): GCol<Group> => ({ key: h, header: h, right: true, cell: (g) => <Money p={g.heads[h]} /> })),
     { key: 't', header: 'Total expenses', right: true, cell: (g) => <Money p={g.total} />, footer: <Money p={sumP(groups.map((g) => g.total))} /> },
     { key: 'n', header: 'BM operating net', right: true, cell: (g) => <Money p={g.net} className="font-semibold" />, footer: <Money p={sumNet} /> },
-    { key: 'f', header: 'Loss / incomplete', cell: (g) => <span className="text-[12px]">{g.loss} loss · {g.incomplete} incomplete</span> },
+    { key: 'f', header: 'Loss / incomplete', cell: (g) => <span className="text-[12px] whitespace-nowrap">{g.loss} loss · {g.incomplete} incomplete</span> },
     { key: 'share', header: `Contractual ${who} share`, cell: () => (shareRule ? <span className="text-[12px]">{shareRule} <span className="text-subtle">(calculated separately)</span></span> : <Badge tone="warning">Pending Finance rule</Badge>) },
   ]
   const ok = sumNet === totalNet && sumSites === rows.length
   return (
-    <div className="space-y-3">
-      <Alert tone={ok ? 'info' : 'error'}>
-        {ok ? `No double counting: ${sumSites} sites counted once each; ${who} totals (${inrP(sumNet, 0)}) equal the site-wise total.` : `Consolidation mismatch — group total ${inrP(sumNet, 0)} vs site total ${inrP(totalNet, 0)}.`}{' '}
-        BM operating profit is shown separately from any contractual {who} share; the system never assumes the whole MF profit belongs to the Super MF.
-        {!shareRule && ` Share rule §21-${level === 'mf' ? '04' : '06'} is pending Finance approval.`}
-      </Alert>
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <NoteLine
+        className=""
+        tone={ok ? 'info' : 'error'}
+        text={`${ok ? `No double counting: ${sumSites} sites counted once each; ${who} totals (${inrP(sumNet, 0)}) equal the site-wise total.` : `Consolidation mismatch — group total ${inrP(sumNet, 0)} vs site total ${inrP(totalNet, 0)}.`} BM operating profit is shown separately from any contractual ${who} share; the system never assumes the whole MF profit belongs to the Super MF.${!shareRule ? ` Share rule §21-${level === 'mf' ? '04' : '06'} is pending Finance approval.` : ''}`}
+      />
       <GridTable
         cols={cols}
         rows={list}
         rowKey={(g) => g.key}
         footer
+        fill
         minWidth={1700}
         empty={`No ${level === 'mf' ? 'MFs' : 'Super MFs'}.`}
         toolbar={
           <>
-            <SearchInput className="w-full sm:w-56" value={q} onChange={setQ} placeholder="Search" aria-label={`Search ${who}`} />
+            <SearchInput className="w-64 shrink-0" value={q} onChange={setQ} placeholder="Search" aria-label={`Search ${who}`} />
             <Button
-              className="ml-auto"
+              className="ml-auto shrink-0"
               variant="secondary"
               size="sm"
               icon="download"

@@ -4,13 +4,34 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAlert } from '@/data/security'
 import { Badge, Button } from '~/ds/ui'
-import { ClientList, Facts, ReasonDialog, fmtDT, type Col } from './shared'
+import { ClientList, ReasonDialog, fmtDT, type Col } from './shared'
 import { ALERT_TONE, SEVERITY_TONE, runAlertAction, type AlertAction, type DeviceAction } from './securityActions'
 import { DeviceButtons, DeviceDialog, deviceColumns, deviceCsv, loginColumns, loginCsv, maskedImei, sessionColumns, sessionCsv, SessionDialog } from './Users'
 
 const USER = (id: string) => `/governance/users-access/${encodeURIComponent(id)}`
 const asCols = <T,>(cols: { key: string; header: React.ReactNode; cell: (r: T) => React.ReactNode; align?: 'right' }[], csv: Record<string, (r: T) => string> = {}): Col<T>[] =>
   cols.map((c) => ({ ...c, csv: csv[c.key] }))
+
+/** One slim line of "label value" policy facts (no wrapping; the full text is in the tooltip). */
+function Strip({ items }: { items: { label: string; value: React.ReactNode; tone?: string }[] }) {
+  return (
+    <p className="mb-2 flex shrink-0 items-center gap-3 overflow-hidden text-[12px] whitespace-nowrap text-muted" title={items.map((i) => `${i.label}: ${typeof i.value === 'string' || typeof i.value === 'number' ? i.value : ''}`).join(' · ')}>
+      {items.map((i) => (
+        <span key={i.label} className="inline-flex shrink-0 items-center gap-1.5">
+          {i.label}
+          <Badge tone={i.tone ?? 'neutral'}>{i.value}</Badge>
+        </span>
+      ))}
+    </p>
+  )
+}
+
+/** One truncated muted note line; the full text is in the tooltip. */
+const Note = ({ text }: { text: string }) => (
+  <p className="mb-2 shrink-0 truncate text-[12px] text-muted" title={text}>
+    {text}
+  </p>
+)
 
 export function DevicesPage() {
   const sec = useSecurity()
@@ -48,7 +69,7 @@ export function DevicesPage() {
         ]}
         exportName="device-registry"
         banner={
-          <Facts
+          <Strip
             items={[
               { label: 'Device binding', value: policy.deviceBinding ? 'On' : 'Off', tone: policy.deviceBinding ? 'success' : 'neutral' },
               { label: 'Device change needs approval', value: policy.deviceChangeNeedsApproval ? 'Yes' : 'No' },
@@ -59,6 +80,7 @@ export function DevicesPage() {
         emptyTitle="No devices registered"
         emptyText="Mobile app accounts work only from their registered device. Devices show up here when they first sign in."
         minWidth={1100}
+        oneLine
       />
       <DeviceDialog act={act} userName={act ? nameOf(act.d.accountId) : ''} onClose={() => setAct(null)} />
     </>
@@ -80,9 +102,9 @@ export function SessionsPage() {
       align: 'right',
       cell: (s) =>
         s.status === 'Terminated' ? (
-          <span className="text-[11px] text-muted">Ended</span>
+          <span className="text-[11px] whitespace-nowrap text-muted">Ended</span>
         ) : (
-          <span className="flex justify-end gap-1">
+          <span className="flex justify-end gap-1 whitespace-nowrap">
             <Button size="sm" variant="secondary" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
               End
             </Button>
@@ -116,7 +138,7 @@ export function SessionsPage() {
         dateOf={(s) => s.startedAt}
         exportName="live-sessions"
         banner={
-          <Facts
+          <Strip
             items={[
               { label: 'Idle timeout', value: `${policy.sessionIdleMinutes} min` },
               { label: 'Second system', value: policy.secondSystem },
@@ -128,6 +150,7 @@ export function SessionsPage() {
         emptyTitle="No sessions"
         emptyText="One active session per user. All browser tabs on the same system share it."
         minWidth={1100}
+        oneLine
       />
       <SessionDialog target={target} onClose={() => setTarget(null)} />
     </>
@@ -165,10 +188,11 @@ export function LoginHistoryPage() {
       ]}
       dateOf={(l) => l.at}
       exportName="login-history"
-      banner={<p className="mb-2 text-[12px] text-muted">Location comes from the device when the browser or phone allows it; otherwise from the IP address.</p>}
+      banner={<Note text="Location comes from the device when the browser or phone allows it; otherwise from the IP address." />}
       emptyTitle="No sign-ins recorded"
       emptyText="Every sign-in attempt on the web portal and the mobile app shows up here."
       minWidth={1100}
+      oneLine
     />
   )
 }
@@ -186,8 +210,8 @@ export function AlertsPage() {
       header: 'Alert',
       cell: (a) => (
         <span className="block">
-          <span className="block font-medium text-ink">{a.kind}</span>
-          <span className="block font-mono text-[11px] text-muted">{a.id}</span>
+          <span className="block font-medium whitespace-nowrap text-ink">{a.kind}</span>
+          <span className="block font-mono text-[11px] whitespace-nowrap text-muted">{a.id}</span>
         </span>
       ),
       csv: (a) => `${a.kind} (${a.id})`,
@@ -198,22 +222,22 @@ export function AlertsPage() {
       header: 'User',
       cell: (a) => (
         <Link to={USER(a.accountId)} className="block hover:text-brand-700">
-          <span className="block text-ink">{a.name}</span>
-          <span className="block text-[11px] text-muted">Account {accountStatus(a.accountId)?.toLowerCase() ?? 'unknown'}</span>
+          <span className="block whitespace-nowrap text-ink">{a.name}</span>
+          <span className="block text-[11px] whitespace-nowrap text-muted">Account {accountStatus(a.accountId)?.toLowerCase() ?? 'unknown'}</span>
         </Link>
       ),
       csv: (a) => a.name,
     },
-    { key: 'detail', header: 'Detail', cell: (a) => <span className="block max-w-[22rem] text-ink-soft">{a.detail}</span>, csv: (a) => a.detail },
+    { key: 'detail', header: 'Detail', cell: (a) => <span className="block max-w-[22rem] truncate text-ink-soft" title={a.detail}>{a.detail}</span>, csv: (a) => a.detail },
     { key: 'sev', header: 'Severity', cell: (a) => <Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge>, csv: (a) => a.severity },
-    { key: 'notified', header: 'Notified', cell: (a) => <span className="block max-w-[12rem] text-[11px] text-muted">{a.notified.join(', ')}</span>, csv: (a) => a.notified.join(', ') },
+    { key: 'notified', header: 'Notified', cell: (a) => <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={a.notified.join(', ')}>{a.notified.join(', ')}</span>, csv: (a) => a.notified.join(', ') },
     { key: 'st', header: 'Status', cell: (a) => <Badge tone={ALERT_TONE[a.status]} dot>{a.status}</Badge>, csv: (a) => a.status },
     {
       key: 'act',
       header: '',
       align: 'right',
       cell: (a) => (
-        <span className="flex justify-end gap-1">
+        <span className="flex justify-end gap-1 whitespace-nowrap">
           {a.status === 'Open' ? (
             <Button size="sm" variant="secondary" icon="eye" onClick={() => setAct({ kind: 'ack', a })}>
               Acknowledge
@@ -259,10 +283,11 @@ export function AlertsPage() {
         ]}
         dateOf={(a) => a.at}
         exportName="security-alerts"
-        banner={<p className="mb-2 text-[12px] text-muted">Alerts go to the affected user and to {policy.alertRecipients.join(', ') || 'nobody (set recipients in Security policy)'}.</p>}
+        banner={<Note text={`Alerts go to the affected user and to ${policy.alertRecipients.join(', ') || 'nobody (set recipients in Security policy)'}.`} />}
         emptyTitle="No alerts"
         emptyText="New devices, unusual IPs or locations, repeated failures and suspicious sessions raise alerts here."
         minWidth={1200}
+        oneLine
       />
       <ReasonDialog
         open={!!act}
@@ -295,17 +320,17 @@ export function AuditPage() {
   const actors = useMemo(() => [...new Set(rows.map((r) => r.actor))].sort(), [rows])
   const columns: Col<AuditRow>[] = [
     { key: 'at', header: 'When', cell: (r) => <span className="whitespace-nowrap text-muted">{fmtDT(r.at)}</span>, csv: (r) => fmtDT(r.at) },
-    { key: 'actor', header: 'User', cell: (r) => <span className="font-medium text-ink">{r.actor}</span>, csv: (r) => r.actor },
+    { key: 'actor', header: 'User', cell: (r) => <span className="font-medium whitespace-nowrap text-ink">{r.actor}</span>, csv: (r) => r.actor },
     {
       key: 'action',
       header: 'Action',
-      cell: (r) => <span className="block text-ink">{r.action}</span>,
+      cell: (r) => <span className="block max-w-[16rem] truncate text-ink" title={r.action}>{r.action}</span>,
       csv: (r) => r.action,
     },
-    { key: 'target', header: 'Target', cell: (r) => <span className="text-[12px] font-medium text-ink-soft">{r.target || '—'}</span>, csv: (r) => r.target },
-    { key: 'detail', header: 'Detail', cell: (r) => <span className="block max-w-[24rem] text-ink-soft">{r.detail || '—'}</span>, csv: (r) => r.detail },
-    { key: 'ip', header: 'IP', cell: (r) => <span className="font-mono text-[11px] text-muted">{r.ip || '—'}</span>, csv: (r) => r.ip },
-    { key: 'id', header: 'Event ID', cell: (r) => <span className="font-mono text-[11px] text-muted">{r.id}</span>, csv: (r) => r.id },
+    { key: 'target', header: 'Target', cell: (r) => <span className="block max-w-[14rem] truncate text-[12px] font-medium text-ink-soft" title={r.target}>{r.target || '—'}</span>, csv: (r) => r.target },
+    { key: 'detail', header: 'Detail', cell: (r) => <span className="block max-w-[24rem] truncate text-ink-soft" title={r.detail}>{r.detail || '—'}</span>, csv: (r) => r.detail },
+    { key: 'ip', header: 'IP', cell: (r) => <span className="font-mono text-[11px] whitespace-nowrap text-muted">{r.ip || '—'}</span>, csv: (r) => r.ip },
+    { key: 'id', header: 'Event ID', cell: (r) => <span className="font-mono text-[11px] whitespace-nowrap text-muted">{r.id}</span>, csv: (r) => r.id },
   ]
   return (
     <ClientList
@@ -325,10 +350,11 @@ export function AuditPage() {
       ]}
       dateOf={(r) => r.at}
       exportName="security-audit-trail"
-      banner={<p className="mb-2 text-[12px] text-muted">Append-only: entries cannot be edited or deleted. Kept for {policy.auditRetentionDays} days (about {Math.round(policy.auditRetentionDays / 365)} years).</p>}
+      banner={<Note text={`Append-only: entries cannot be edited or deleted. Kept for ${policy.auditRetentionDays} days (about ${Math.round(policy.auditRetentionDays / 365)} years).`} />}
       emptyTitle="No audit events"
       emptyText="Account and session actions, device, permission and policy changes are recorded here. Sign-ins are in Login history."
       minWidth={1100}
+      oneLine
     />
   )
 }

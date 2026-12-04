@@ -13,10 +13,9 @@ import { approvedLike } from '@/pages/payout/monthly/lib'
 import { makerOf, type PlanX } from '@/pages/payout/plans/model'
 import { metaOf as tlMetaOf, ruleStatus, tlMetaStore } from '@/pages/payout/accounts/model'
 import { metaOf as bmMetaOf, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, StatCard } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { AreaTabs, LoadNotice, dateTime, inr, isFirstLoad, monthName } from './shared'
+import { AreaTabs, FILTER_ROW, LoadNotice, MetaBadge, NoteLine, dateTime, inr, isFirstLoad, monthName } from './shared'
 import { OVERVIEW_LOADERS, combine, useRunHeaders, useRunSignals } from './data'
 
 type Kind = 'run' | 'adjustment' | 'failure' | 'plan' | 'mapping' | 'account' | 'tlRule' | 'tlShare' | 'bmSite'
@@ -175,7 +174,28 @@ export default function Overview() {
       <LoadNotice state={loadState} />
       <PageHeader
         title="Payouts"
-        meta={items.length ? <Badge tone="warning">{items.length} waiting</Badge> : null}
+        meta={
+          <span className="flex items-center gap-1.5">
+            {items.length ? (
+              <MetaBadge tone="warning" title={items.filter((i) => i.own).length ? `${items.filter((i) => i.own).length} raised by you` : 'Across all payout areas'}>
+                {items.length} waiting
+              </MetaBadge>
+            ) : null}
+            <MetaBadge
+              tone="brand"
+              to={figures.latest ? `/finance/payouts/monthly?month=${figures.latest}` : '/finance/payouts/monthly'}
+              title={`Approved net payout${figures.latest ? ` · ${monthName(figures.latest)}` : ''}: ${figures.runs} approved or released run(s), after approved adjustments. Drafts, pending and on-hold runs not counted.`}
+            >
+              {inr(figures.net)} approved{figures.latest ? ` · ${monthName(figures.latest)}` : ''}
+            </MetaBadge>
+            <MetaBadge tone={figures.toRelease ? 'warning' : 'neutral'} to="/finance/payouts/monthly?status=approved" title="Runs ready to release to the bank">
+              {figures.toRelease} to release
+            </MetaBadge>
+            <MetaBadge tone={figures.utrPending ? 'warning' : 'neutral'} to="/finance/payouts/monthly?status=released" title="Released lines waiting for a bank UTR">
+              {figures.utrPending} UTR pending
+            </MetaBadge>
+          </span>
+        }
         singleLine
         actions={
           <>
@@ -195,43 +215,31 @@ export default function Overview() {
         }
       />
 
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          label={figures.latest ? `Approved net payout · ${monthName(figures.latest)}` : 'Approved net payout'}
-          value={inr(figures.net)}
-          icon="wallet"
-          to={figures.latest ? `/finance/payouts/monthly?month=${figures.latest}` : '/finance/payouts/monthly'}
-          hint={`${figures.runs} approved or released run(s), after approved adjustments. Drafts, pending and on-hold runs not counted.`}
-        />
-        <StatCard label="Waiting for approval" value={items.length} icon="listChecks" hint={items.filter((i) => i.own).length ? `${items.filter((i) => i.own).length} raised by you` : 'Across all payout areas'} />
-        <StatCard label="Approved, not released" value={figures.toRelease} icon="send" to="/finance/payouts/monthly?status=approved" hint="Runs ready to release to the bank" />
-        <StatCard label="Released, UTR pending" value={figures.utrPending} icon="clock" to="/finance/payouts/monthly?status=released" hint="Lines waiting for a bank UTR" />
-      </div>
       {pendingRules > 0 ? (
-        <Alert
+        <NoteLine
           tone="warning"
-          className="mb-3 shrink-0"
+          text={`${pendingRules} business rules are waiting for Finance sign-off. Figures that depend on them are provisional.`}
           action={
-            <LinkButton to="/finance/payouts/rules" variant="secondary" size="sm">
+            <LinkButton to="/finance/payouts/rules" variant="ghost" size="sm">
               Review rules
             </LinkButton>
           }
-        >
-          {pendingRules} business rules are waiting for Finance sign-off. Figures that depend on them are provisional.
-        </Alert>
+        />
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.kind || 'all'}
-            onChange={(v: string) => update({ kind: v === 'all' ? '' : v })}
-            tabs={[{ value: 'all', label: 'All waiting', count: base.length }, ...kinds.map((k) => ({ value: k, label: KIND[k].label, count: base.filter((i) => i.kind === k).length }))]}
-          />
-          <SearchInput className="w-full sm:w-56" value={search.draft} onChange={search.onChange} placeholder="Reference, name or maker" aria-label="Search approvals" />
+        <div className={FILTER_ROW}>
+          <Select className="!max-w-72" value={values.kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Type">
+            <option value="">All waiting ({base.length})</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {KIND[k].label} ({base.filter((i) => i.kind === k).length})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Reference, name or maker" aria-label="Search approvals" />
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -267,7 +275,7 @@ export default function Overview() {
               header: 'Waiting for approval',
               cell: (i: Item) => (
                 <span className="block min-w-0">
-                  <span className="block max-w-[30rem] truncate font-medium text-ink">{i.title}</span>
+                  <span className="block max-w-[30rem] truncate font-medium text-ink" title={i.title}>{i.title}</span>
                   <span className="block max-w-[30rem] truncate text-[11px] text-muted" title={i.sub}>
                     {i.sub}
                   </span>
@@ -285,7 +293,7 @@ export default function Overview() {
               ),
             },
             { key: 'at', header: 'When', cell: (i: Item) => <span className="whitespace-nowrap text-muted">{i.at ? dateTime(i.at) : '—'}</span> },
-            { key: 'amt', header: 'Amount', align: 'right', cell: (i: Item) => <span className="tabular-nums">{i.amount == null ? '—' : inr(i.amount)}</span> },
+            { key: 'amt', header: 'Amount', align: 'right', cell: (i: Item) => <span className="whitespace-nowrap tabular-nums">{i.amount == null ? '—' : inr(i.amount)}</span> },
             {
               key: 'open',
               header: '',

@@ -10,7 +10,7 @@ import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { downloadServerCsv, errMsg, inr, me, type InputEv, type SelectEv } from '../lib'
-import { DecisionDialog, Toolbar } from '../ui'
+import { DecisionDialog } from '../ui'
 import ExpenseMaster from './ExpenseMaster'
 import ExpenseOverview, { monthRange, type Head } from './ExpenseOverview'
 import { useExpenseMaster } from './expenseHeads'
@@ -154,27 +154,27 @@ export default function Expenses() {
         <>
           {mine || !approver ? <MyTotals month={values.month} active={values.segment} onPick={(segment) => update({ segment: values.segment === segment ? '' : segment, status: 'all' })} /> : null}
           <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-            <Toolbar>
-              <Tabs
-                inline
+            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+              <Select
+                className="!min-w-44"
                 value={status}
-                onChange={(v: string) => update({ status: v === (approver ? 'Pending' : 'all') ? '' : v })}
-                tabs={[
-                  { value: 'Pending', label: 'Awaiting approval', count: pendingCount.data || undefined },
-                  { value: 'Draft', label: 'Drafts' },
-                  { value: 'Approved', label: 'Approved' },
-                  { value: 'Rejected', label: 'Rejected' },
-                  { value: 'all', label: 'All' },
-                ]}
-              />
-              <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder="Claim, employee or reference" aria-label="Search claims" />
-              <Select className="w-36" value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Claim type">
+                onChange={(e: SelectEv) => update({ status: e.target.value === (approver ? 'Pending' : 'all') ? '' : e.target.value })}
+                aria-label="Status"
+              >
+                <option value="Pending">Awaiting approval{pendingCount.data ? ` (${pendingCount.data})` : ''}</option>
+                <option value="Draft">Drafts</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+                <option value="all">All</option>
+              </Select>
+              <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Claim, employee or reference" aria-label="Search claims" />
+              <Select value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Claim type">
                 <option value="">Any type</option>
                 {SEGMENTS.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </Select>
-              <Select className="w-36" value={values.stage} onChange={(e: SelectEv) => update({ stage: e.target.value })} aria-label="Approval stage">
+              <Select value={values.stage} onChange={(e: SelectEv) => update({ stage: e.target.value })} aria-label="Approval stage">
                 <option value="">Any stage</option>
                 {STAGES.map((s) => (
                   <option key={s} value={s}>
@@ -182,19 +182,21 @@ export default function Expenses() {
                   </option>
                 ))}
               </Select>
-              <Select className="w-36" value={values.source} onChange={(e: SelectEv) => update({ source: e.target.value })} aria-label="Source">
+              <Select value={values.source} onChange={(e: SelectEv) => update({ source: e.target.value })} aria-label="Source">
                 <option value="">Any source</option>
                 {SOURCES.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </Select>
-              <Input type="month" className="w-36!" value={values.month} onChange={(e: InputEv) => update({ month: e.target.value })} aria-label="Month" />
+              <span className="!min-w-0 !flex-none">
+                <Input type="month" className="w-36!" value={values.month} onChange={(e: InputEv) => update({ month: e.target.value })} aria-label="Month" title="Month" />
+              </span>
               {filtered ? (
-                <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+                <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
                   Clear
                 </Button>
               ) : null}
-            </Toolbar>
+            </div>
             {list.error && !list.data ? (
               <ErrorState message={list.error} onRetry={list.reload} />
             ) : (
@@ -240,7 +242,7 @@ export default function Expenses() {
                   { key: 'type', header: 'Type', cell: (c: Claim) => <Badge tone={SEGMENT_TONE[c.segment]}>{c.segment}</Badge> },
                   { key: 'items', header: 'Items', align: 'right', cell: (c: Claim) => <span className="tabular-nums">{c.items.length}</span> },
                   { key: 'amt', header: 'Amount', align: 'right', cell: (c: Claim) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(c.amountPaise)}</span> },
-                  { key: 'status', header: 'Status', cell: (c: Claim) => <Badge tone={CLAIM_TONE[c.status]} dot>{claimStatusLabel(c)}</Badge> },
+                  { key: 'status', header: 'Status', cell: (c: Claim) => <span className="whitespace-nowrap"><Badge tone={CLAIM_TONE[c.status]} dot>{claimStatusLabel(c)}</Badge></span> },
                   { key: 'sub', header: 'Submitted', cell: (c: Claim) => <span className="whitespace-nowrap text-muted">{c.submittedAt ? fmtDateTime(c.submittedAt) : '—'}</span> },
                   {
                     key: 'act',
@@ -248,7 +250,7 @@ export default function Expenses() {
                     align: 'right',
                     cell: (c: Claim) =>
                       c.status === 'Pending' && approver && !isOwnClaim(c) ? (
-                        <span className="flex justify-end gap-1">
+                        <span className="flex justify-end gap-1 whitespace-nowrap">
                           <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
                             Approve
                           </Button>
@@ -285,7 +287,8 @@ function MyTotals({ month, active, onPick }: { month: string; active: string; on
   }, [month])
   if (data.error) return null
   return (
-    <div className="mb-3 grid shrink-0 gap-3 sm:grid-cols-3">
+    <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-[12px]">
+      <span className="text-muted">My claims{month ? ` · ${month}` : ''}</span>
       {SEGMENTS.map((s, i) => {
         const paise = (data.data?.sum.heads ?? []).reduce((a, h) => a + (s === 'Office' ? h.officePaise : s === 'Field' ? h.fieldPaise : h.otherPaise), 0)
         return (
@@ -294,16 +297,12 @@ function MyTotals({ month, active, onPick }: { month: string; active: string; on
             type="button"
             onClick={() => onPick(s)}
             aria-pressed={active === s}
-            className={`rounded-lg border bg-paper px-3.5 py-2.5 text-left shadow-card transition hover:border-line-strong ${active === s ? 'border-brand-500 ring-1 ring-brand-100' : 'border-line'}`}
+            title={active === s ? 'Showing these claims (click to show all)' : 'Show only these claims'}
+            className={`flex h-6 items-center gap-1.5 rounded-md border px-2 transition ${active === s ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-line bg-paper text-ink-soft hover:bg-sunken'}`}
           >
-            <span className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-ink">{SEGMENT_LABEL[s]}</span>
-              <span className="text-[15px] font-semibold text-ink tabular-nums">{data.data ? inr(paise) : '…'}</span>
-            </span>
-            <span className="mt-0.5 block text-[12px] text-muted">
-              {data.data ? `${data.data.counts[i]} claim${data.data.counts[i] === 1 ? '' : 's'}` : 'Loading'}
-              {month ? ` in ${month}` : ''} · {active === s ? 'showing these' : 'show these claims'}
-            </span>
+            {SEGMENT_LABEL[s]}
+            <b className="text-ink tabular-nums">{data.data ? inr(paise) : '…'}</b>
+            <span className="text-muted tabular-nums">{data.data ? `· ${data.data.counts[i]}` : ''}</span>
           </button>
         )
       })}
@@ -356,14 +355,14 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
   const filtered = Boolean(values.from || values.to || values.department || values.segment || values.head || values.sstatus)
   return (
     <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <Toolbar>
-        <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+        <span className="!min-w-0 !flex-none flex items-center gap-1.5 text-[13px] whitespace-nowrap text-muted">
           Claims raised
           <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: InputEv) => update({ from: e.target.value })} aria-label="From date" />
           –
           <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: InputEv) => update({ to: e.target.value })} aria-label="To date" />
         </span>
-        <Select className="w-44" value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Employee type">
+        <Select value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Employee type">
           <option value="">All employee types</option>
           {SEGMENTS.map((s) => (
             <option key={s} value={s}>
@@ -371,30 +370,30 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
             </option>
           ))}
         </Select>
-        <Select className="w-52" value={values.head} onChange={(e: SelectEv) => update({ head: e.target.value })} aria-label="Expense head">
+        <Select className="!min-w-44" value={values.head} onChange={(e: SelectEv) => update({ head: e.target.value })} aria-label="Expense head">
           <option value="">All expense heads ({headOptions.length})</option>
           {headOptions.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </Select>
-        <Select className="w-40" value={values.sstatus} onChange={(e: SelectEv) => update({ sstatus: e.target.value })} aria-label="Claim status">
+        <Select value={values.sstatus} onChange={(e: SelectEv) => update({ sstatus: e.target.value })} aria-label="Claim status">
           <option value="">Any claim status</option>
           {['Draft', 'Pending', 'Approved', 'Rejected'].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </Select>
-        <Input className="w-44!" placeholder="Department" value={values.department} onChange={(e: InputEv) => update({ department: e.target.value })} aria-label="Department" />
+        <Input placeholder="Department" value={values.department} onChange={(e: InputEv) => update({ department: e.target.value })} aria-label="Department" />
         {filtered ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={() => update({ from: '', to: '', department: '', segment: '', head: '', sstatus: '' })}>
+          <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => update({ from: '', to: '', department: '', segment: '', head: '', sstatus: '' })}>
             Clear
           </Button>
         ) : null}
         {canExport ? (
-          <Button className="ml-auto" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!heads.length}>
+          <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!heads.length}>
             Export CSV
           </Button>
         ) : null}
-      </Toolbar>
+      </div>
       {data.error && !data.data ? (
         <ErrorState message={data.error} onRetry={data.reload} />
       ) : (

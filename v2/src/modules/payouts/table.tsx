@@ -45,6 +45,7 @@ export function XTable<T>({
   empty = 'No records for the selected filters.',
   minWidth = 900,
   className = '',
+  fill = false,
 }: {
   title?: ReactNode
   description?: ReactNode
@@ -61,6 +62,8 @@ export function XTable<T>({
   empty?: string
   minWidth?: number
   className?: string
+  /** list screens: the card takes the free height, title + filters on one line, only the rows scroll */
+  fill?: boolean
 }) {
   const [q, setQ] = useState('')
   const [fv, setFv] = useState<Record<string, string>>({})
@@ -81,12 +84,17 @@ export function XTable<T>({
   }
   const filtered = Boolean(q.trim() || Object.values(fv).some(Boolean))
   return (
-    <Card className={`flex min-w-0 flex-col overflow-hidden ${className}`}>
-      {title ? <CardHeader title={title} description={description} /> : null}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-52" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Search…" aria-label="Search rows" />
+    <Card className={`flex min-w-0 flex-col overflow-hidden ${fill ? 'min-h-60 flex-1' : ''} ${className}`}>
+      {title && !fill ? <CardHeader title={title} description={description} /> : null}
+      <div className={fill ? 'flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2' : 'flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2'}>
+        {title && fill ? (
+          <span className="max-w-[22rem] min-w-0 shrink truncate text-[13px] font-semibold text-ink" title={typeof description === 'string' ? description : undefined}>
+            {title}
+          </span>
+        ) : null}
+        <SearchInput className={fill ? 'w-52 shrink-0' : 'w-full sm:w-52'} value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Search…" aria-label="Search rows" />
         {filters.map((f, i) => (
-          <Select key={f.label} className="w-44" value={fv[f.label] ?? ''} aria-label={f.label} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setFv((x) => ({ ...x, [f.label]: e.target.value })); setPage(1) }}>
+          <Select key={f.label} className={fill ? 'w-44 shrink-0' : 'w-44'} value={fv[f.label] ?? ''} aria-label={f.label} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setFv((x) => ({ ...x, [f.label]: e.target.value })); setPage(1) }}>
             <option value="">{f.label}: all</option>
             {filterOpts[i].map((o) => (
               <option key={o} value={o}>{o}</option>
@@ -94,15 +102,15 @@ export function XTable<T>({
           </Select>
         ))}
         {filtered ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setFv({}); setPage(1) }}>Clear</Button>
+          <Button className={fill ? 'shrink-0' : undefined} variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setFv({}); setPage(1) }}>Clear</Button>
         ) : null}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className={fill ? 'ml-auto flex shrink-0 items-center gap-2' : 'ml-auto flex flex-wrap items-center gap-2'}>
           {toolbar}
           <Button variant="secondary" size="sm" icon="download" onClick={download} title="Download the filtered rows as CSV">Download</Button>
         </div>
       </div>
       {slice.length ? (
-        <div className="scrollbar-thin min-h-0 overflow-auto">
+        <div className={fill ? 'scrollbar-thin min-h-0 flex-1 overflow-auto' : 'scrollbar-thin min-h-0 overflow-auto'}>
           <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth }}>
             <thead>
               <tr>
@@ -129,7 +137,7 @@ export function XTable<T>({
             </tbody>
             {totals && sums.some((x) => x !== null) ? (
               <tfoot>
-                <tr className="bg-sunken font-semibold">
+                <tr className={fill ? 'sticky bottom-0 bg-sunken font-semibold' : 'bg-sunken font-semibold'}>
                   {cols.map((c, i) => (
                     <td key={c.label} className={`border-t border-line px-3 py-2 whitespace-nowrap ${isNumeric(c.kind) ? 'text-right tabular-nums' : ''}`}>
                       {i === 0 ? 'Total (filtered)' : sums[i] !== null ? cellText(sums[i]!, 'money') : ''}
@@ -149,7 +157,7 @@ export function XTable<T>({
 }
 
 /** Generic report / answer payload through XTable (first two status or named columns become filters). */
-export function ResultTable({ data, title, fileName, onExport, filterCols = [] }: { data: TableData; title?: ReactNode; fileName: string; onExport?: (n: number) => void; filterCols?: string[] }) {
+export function ResultTable({ data, title, fileName, onExport, filterCols = [], fill = false }: { data: TableData; title?: ReactNode; fileName: string; onExport?: (n: number) => void; filterCols?: string[]; fill?: boolean }) {
   type R = { i: number; c: Cell[] }
   const rows = useMemo<R[]>(() => data.rows.map((c, i) => ({ i, c })), [data])
   const cols = useMemo<XCol<R>[]>(() => data.columns.map((col, j) => ({ label: col.label, kind: col.kind, value: (r: R) => r.c[j] })), [data])
@@ -157,7 +165,25 @@ export function ResultTable({ data, title, fileName, onExport, filterCols = [] }
     const idx = data.columns.map((c, j) => ({ c, j })).filter(({ c }) => c.kind === 'status' || filterCols.includes(c.label))
     return idx.slice(0, 2).map(({ c, j }) => ({ label: c.label, get: (r: R) => String(r.c[j]) }))
   }, [data, filterCols])
-  return <XTable title={title} cols={cols} rows={rows} filters={filters} fileName={fileName} onExport={onExport} rowKey={(r) => String(r.i)} />
+  return <XTable fill={fill} title={title} cols={cols} rows={rows} filters={filters} fileName={fileName} onExport={onExport} rowKey={(r) => String(r.i)} />
+}
+
+/** One-line filter bar (a Card) above a register / report table: no field labels (aria-label / title instead). */
+export const BAR = 'flex shrink-0 items-center gap-2 overflow-x-auto px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1'
+export function RowSel({ label, value, onChange, options, all }: { label: string; value: string; onChange: (v: string) => void; options: readonly Opt[]; all: string | null }) {
+  return (
+    <Select value={value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)} aria-label={label} title={label}>
+      {all !== null ? <option value="">{all}</option> : null}
+      {options.map((o) => {
+        const v = typeof o === 'string' ? o : o.value
+        return (
+          <option key={v} value={v}>
+            {typeof o === 'string' ? o : o.label}
+          </option>
+        )
+      })}
+    </Select>
+  )
 }
 
 /** Label / value pairs in two columns (drill-down dialogs). */
@@ -260,7 +286,8 @@ export type GCol<T> = { key: string; header: ReactNode; cell: (r: T) => ReactNod
  * Plain table with an optional footer row (totals) and built-in paging, for lists whose filters live outside the
  * table (as the current Business Model screens' DataTable with `showFooter`).
  */
-export function GridTable<T>({ cols, rows, rowKey, onRowClick, footer = false, minWidth = 900, empty = 'No records for the selected filters.', pageSize = 10, toolbar }: { cols: GCol<T>[]; rows: T[]; rowKey: (r: T) => string; onRowClick?: (r: T) => void; footer?: boolean; minWidth?: number; empty?: ReactNode; pageSize?: number; toolbar?: ReactNode }) {
+/** `fill`: the card takes the free height and only the rows scroll; the toolbar is one line. */
+export function GridTable<T>({ cols, rows, rowKey, onRowClick, footer = false, minWidth = 900, empty = 'No records for the selected filters.', pageSize = 10, toolbar, fill = false }: { cols: GCol<T>[]; rows: T[]; rowKey: (r: T) => string; onRowClick?: (r: T) => void; footer?: boolean; minWidth?: number; empty?: ReactNode; pageSize?: number; toolbar?: ReactNode; fill?: boolean }) {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(pageSize)
   const pages = Math.max(1, Math.ceil(rows.length / limit))
@@ -268,10 +295,10 @@ export function GridTable<T>({ cols, rows, rowKey, onRowClick, footer = false, m
   const slice = rows.slice((cur - 1) * limit, cur * limit)
   const th = 'sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
   return (
-    <Card className="flex min-w-0 flex-col overflow-hidden">
-      {toolbar ? <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">{toolbar}</div> : null}
+    <Card className={fill ? 'flex min-h-60 min-w-0 flex-1 flex-col overflow-hidden' : 'flex min-w-0 flex-col overflow-hidden'}>
+      {toolbar ? <div className={fill ? 'flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2' : 'flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2'}>{toolbar}</div> : null}
       {rows.length ? (
-        <div className="scrollbar-thin min-h-0 overflow-auto">
+        <div className={fill ? 'scrollbar-thin min-h-0 flex-1 overflow-auto' : 'scrollbar-thin min-h-0 overflow-auto'}>
           <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth }}>
             <thead>
               <tr>
@@ -284,14 +311,14 @@ export function GridTable<T>({ cols, rows, rowKey, onRowClick, footer = false, m
               {slice.map((r) => (
                 <tr key={rowKey(r)} onClick={onRowClick ? (e) => { if ((e.target as HTMLElement).closest('a, button, input, select')) return; onRowClick(r) } : undefined} className={onRowClick ? 'cursor-pointer hover:bg-brand-50/50' : 'hover:bg-brand-50/30'}>
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-3 py-2 align-middle ${c.right ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}>{c.cell(r)}</td>
+                    <td key={c.key} className={`px-3 py-2 align-middle whitespace-nowrap ${c.right ? 'text-right tabular-nums' : ''} ${c.className ?? ''}`}>{c.cell(r)}</td>
                   ))}
                 </tr>
               ))}
             </tbody>
             {footer ? (
               <tfoot>
-                <tr className="bg-sunken font-semibold">
+                <tr className={fill ? 'sticky bottom-0 bg-sunken font-semibold' : 'bg-sunken font-semibold'}>
                   {cols.map((c) => (
                     <td key={c.key} className={`px-3 py-2 whitespace-nowrap ${c.right ? 'text-right tabular-nums' : ''}`}>{c.footer ?? ''}</td>
                   ))}

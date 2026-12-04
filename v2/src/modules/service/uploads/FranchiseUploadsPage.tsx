@@ -6,7 +6,7 @@ import { downloadAuthed } from '@/data/docsApi'
 import { fetchAll } from '@/data/bizApi'
 import type { FranchiseUpload } from '@/data/franchiseUploads'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
-import { DateRange, Tabs } from '~/ds/kit'
+import { DateRange } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime, timeAgo } from '~/lib/dates'
@@ -124,22 +124,21 @@ export default function FranchiseUploadsPage() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Franchise uploads"
-        meta={tabCounts ? <Badge tone={tabCounts[0] ? 'warning' : 'neutral'}>{tabCounts[0]} to review</Badge> : null}
+        meta={
+          tabCounts ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge tone={tabCounts[0] ? 'warning' : 'neutral'}>{tabCounts[0]} to review</Badge>
+              {local && all.data ? (
+                <span title={`Search and dates are applied in this browser over all ${all.data.length.toLocaleString('en-IN')} loaded uploads${values.kind ? ' of this type' : ''}, because the server can't search FR ID, remarks or file name or filter by date.${truncated ? ' Only the latest 5,000 were loaded; narrow the type to see older ones.' : ''}`}>
+                  <Badge tone={truncated ? 'warning' : 'neutral'}>{truncated ? 'Latest 5,000 searched' : `Searched in browser (${all.data.length.toLocaleString('en-IN')})`}</Badge>
+                </span>
+              ) : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Upload, franchise, FR ID, site, ATM, type, file, remarks" aria-label="Search uploads" />
-            <Select className="w-36 shrink-0" value={values.kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Type">
-              <option value="">Any type</option>
-              <option value="Upload">Photos and documents</option>
-              <option value="KYC">KYC{kyc.data != null ? ` (${kyc.data})` : ''}</option>
-            </Select>
-            <DateRange className="shrink-0" />
-            {filtered ? (
-              <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                Clear
-              </Button>
-            ) : null}
             <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
               Refresh
             </Button>
@@ -151,19 +150,34 @@ export default function FranchiseUploadsPage() {
       />
 
       {!canReview ? (
-        <Alert tone="info" className="mb-3">
-          View only. CRM, Operations and Admin users verify franchise uploads.
+        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+          <span className="block truncate" title="View only. CRM, Operations and Admin users verify franchise uploads.">
+            View only. CRM, Operations and Admin users verify franchise uploads.
+          </span>
         </Alert>
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 py-2">
-          <Tabs inline value={tab.value} onChange={(v: string) => update({ tab: v === 'pending' ? '' : v })} tabs={TABS.map((t, i) => ({ value: t.value, label: t.label, count: tabCounts?.[i] }))} />
-          {local && all.data ? (
-            <p className="mt-1.5 text-[11px] text-muted">
-              Search and dates are applied in this browser over all {all.data.length.toLocaleString('en-IN')} loaded uploads{values.kind ? ' of this type' : ''}, because the server can't search FR ID, remarks or file name or filter by date.
-              {truncated ? ' Only the latest 5,000 were loaded; narrow the type to see older ones.' : ''}
-            </p>
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'pending' ? '' : e.target.value })} aria-label="Status">
+            {TABS.map((t, i) => (
+              <option key={t.value} value={t.value}>
+                {t.value === 'all' ? 'All statuses' : t.label}
+                {tabCounts?.[i] != null ? ` (${tabCounts[i]!.toLocaleString('en-IN')})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Upload, franchise, FR ID, site, ATM, type, file, remarks" aria-label="Search uploads" />
+          <Select value={values.kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Type">
+            <option value="">Any type</option>
+            <option value="Upload">Photos and documents</option>
+            <option value="KYC">KYC{kyc.data != null ? ` (${kyc.data})` : ''}</option>
+          </Select>
+          <DateRange className="!min-w-0 !flex-none !flex-nowrap" />
+          {filtered ? (
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
+              Clear
+            </Button>
           ) : null}
         </div>
         {src.error && !hasData ? (
@@ -189,8 +203,8 @@ export default function FranchiseUploadsPage() {
                 header: 'Upload',
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
-                    <span className="block font-medium text-ink tabular-nums">{u.uploadId}</span>
-                    <span className="block text-[11px] text-muted" title={fmtDateTime(u.uploadedAt)}>
+                    <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{u.uploadId}</span>
+                    <span className="block text-[11px] whitespace-nowrap text-muted" title={fmtDateTime(u.uploadedAt)}>
                       {timeAgo(u.uploadedAt)}
                     </span>
                   </span>
@@ -201,8 +215,8 @@ export default function FranchiseUploadsPage() {
                 header: 'Franchise',
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
-                    <span className="block max-w-[14rem] truncate font-medium text-ink">{u.franchiseName}</span>
-                    <span className="block text-[11px] text-muted">
+                    <span className="block max-w-[14rem] truncate font-medium text-ink" title={u.franchiseName}>{u.franchiseName}</span>
+                    <span className="block max-w-[14rem] truncate text-[11px] whitespace-nowrap text-muted" title={`${u.frId} · ${u.uploadedByName}`}>
                       {u.frId} · {u.uploadedByName}
                     </span>
                   </span>
@@ -213,7 +227,7 @@ export default function FranchiseUploadsPage() {
                 header: 'Site / ATM',
                 cell: (u: FranchiseUpload) =>
                   u.siteId ? (
-                    <span className="block tabular-nums">
+                    <span className="block whitespace-nowrap tabular-nums">
                       <span className="block">{u.siteId}</span>
                       <span className="block text-[11px] text-muted">{u.atmId}</span>
                     </span>
@@ -226,7 +240,7 @@ export default function FranchiseUploadsPage() {
                 header: 'Type',
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
-                    <span className="block font-medium text-ink">{what(u)}</span>
+                    <span className="block font-medium whitespace-nowrap text-ink">{what(u)}</span>
                     <span className="block max-w-[14rem] truncate text-[11px] text-muted">{u.title || u.docNumber || ''}</span>
                   </span>
                 ),
@@ -248,7 +262,7 @@ export default function FranchiseUploadsPage() {
                     <Badge tone={TONE[u.status]} dot>
                       {u.status === 'Pending Verification' ? 'To review' : u.status}
                     </Badge>
-                    {u.reviewedByName ? <span className="mt-0.5 block max-w-[12rem] truncate text-[11px] text-muted">{u.reviewedByName}{u.reviewRemark ? ` · ${u.reviewRemark}` : ''}</span> : null}
+                    {u.reviewedByName ? <span className="mt-0.5 block max-w-[12rem] truncate text-[11px] text-muted" title={`${u.reviewedByName}${u.reviewRemark ? ` · ${u.reviewRemark}` : ''}`}>{u.reviewedByName}{u.reviewRemark ? ` · ${u.reviewRemark}` : ''}</span> : null}
                   </span>
                 ),
               },

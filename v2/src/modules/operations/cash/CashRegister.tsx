@@ -10,7 +10,6 @@ import { KIND_META, canCreateRole, cbrMaster, clBalance, type CashKind, type Cas
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import type { OpsStatus } from '@/data/workflow'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, StatusPill, day, inr, onSelect, todayIso } from '../shared'
@@ -78,16 +77,11 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
     search.reset()
     update({ q: '', fr: '', from: '', to: '' })
   }
+  // Workflow status of the whole master (not filtered)
   const kpis = useMemo(() => {
     const count = (t: string) => list.filter(TABS.find((x) => x.value === t)!.match).length
-    return [
-      { tab: 'pv', label: 'Pending verification', value: String(count('pv')) },
-      { tab: 'pa', label: 'Pending approval', value: String(count('pa')) },
-      { tab: 'ret', label: 'Returned for correction', value: String(count('ret')) },
-      { tab: 'master', label: `${m.master} (approved and locked)`, value: String(count('master')) },
-      { tab: 'master', label: `Approved ${m.amountLabel.toLowerCase()}`, value: inr(list.filter((r) => r.locked).reduce((s, r) => s + r.amount, 0)) },
-    ]
-  }, [list, m.master, m.amountLabel])
+    return { pv: count('pv'), pa: count('pa'), ret: count('ret'), master: count('master'), amount: list.filter((r) => r.locked).reduce((s, r) => s + r.amount, 0) }
+  }, [list])
   const exportCsv = () => {
     downloadCsv(
       `${m.master.toLowerCase().replace(/\s+/g, '-')}-${todayIso()}`,
@@ -107,10 +101,18 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         title={reg.title}
         singleLine
         meta={
-          <>
-            <Badge>{list.length} records</Badge>
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <span title={`${kpis.master} approved and locked in the ${m.master} · approved ${m.amountLabel.toLowerCase()} ${inr(kpis.amount)}`}>
+              <Badge>{list.length} records</Badge>
+            </span>
             <Badge tone={isCl ? 'warning' : 'violet'}>{m.funding} only</Badge>
-          </>
+            {kpis.pv + kpis.pa ? (
+              <span title={`${kpis.pv} pending verification · ${kpis.pa} pending approval`}>
+                <Badge tone="warning">{kpis.pv + kpis.pa} pending</Badge>
+              </span>
+            ) : null}
+            {kpis.ret ? <Badge tone="danger">{kpis.ret} returned</Badge> : null}
+          </span>
         }
         actions={
           <>
@@ -133,9 +135,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                 </LinkButton>
               </>
             )}
-            <Button variant="ghost" size="sm" icon="info" onClick={() => setAbout(true)}>
-              About this register
-            </Button>
+            <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
             <Button variant="ghost" size="sm" icon="chart" onClick={() => setSummary(true)}>
               Summary
             </Button>
@@ -151,45 +151,26 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         }
       />
 
-      {/* Workflow status of the whole master (not filtered); a tile opens its tab */}
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-5">
-        {kpis.map((k) => (
-          <button
-            key={k.label}
-            type="button"
-            onClick={() => update({ tab: k.tab })}
-            aria-pressed={tab.value === k.tab}
-            className={`rounded-lg text-left transition focus-visible:outline-2 focus-visible:outline-brand-500 ${tab.value === k.tab ? 'ring-2 ring-brand-200' : 'hover:shadow-card'}`}
-          >
-            <Stat label={k.label} value={k.value} className={tab.value === k.tab ? 'border-brand-500' : ''} />
-          </button>
-        ))}
-      </div>
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={tab.value}
-            onChange={(v: string) => update({ tab: v === 'all' ? '' : v })}
-            tabs={TABS.map((t) => ({ value: t.value, label: t.label, count: base.filter(t.match).length }))}
-          />
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM ID, site ID, franchise" aria-label="Search records" />
-          <Select className="w-48" value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={tab.value} onChange={onSelect((v) => update({ tab: v === 'all' ? '' : v }))} aria-label="Status">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.value === 'all' ? 'All statuses' : t.label} ({base.filter(t.match).length})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM ID, site ID, franchise" aria-label="Search records" />
+          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
             <option value="">All franchises</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </Select>
-          <span className="flex flex-wrap items-center gap-1.5">
-            <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
-            <span className="text-muted">–</span>
-            <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
-          </span>
+          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" title="From date" />
+          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" title="To date" />
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -226,31 +207,31 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
               />
             }
             columns={[
-              { key: 'id', header: 'Record', cell: (r: CashRecord) => <span className="font-medium text-brand-700 tabular-nums">{r.id}</span> },
+              { key: 'id', header: 'Record', cell: (r: CashRecord) => <span className="font-medium whitespace-nowrap text-brand-700 tabular-nums">{r.id}</span> },
               { key: 'date', header: 'Date', cell: (r: CashRecord) => <span className="whitespace-nowrap">{day(r.date)}</span> },
               {
                 key: 'atm',
                 header: 'ATM / site',
                 cell: (r: CashRecord) => (
-                  <span className="block">
+                  <span className="block whitespace-nowrap">
                     <span className="block font-medium text-ink">{r.atmId}</span>
                     <span className="block text-[11px] text-muted">{r.siteId}</span>
                   </span>
                 ),
               },
               { key: 'fr', header: 'Franchise', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-              { key: 'form', header: 'Form', cell: (r: CashRecord) => r.formName },
-              { key: 'amt', header: m.amountLabel, align: 'right', cell: (r: CashRecord) => <span className="tabular-nums">{inr(r.amount)}</span> },
-              { key: 'ind', header: 'Daily indent', align: 'right', cell: (r: CashRecord) => <span className="tabular-nums">{inr(r.dailyIndent)}</span> },
-              { key: 'wd', header: 'Withdrawal', align: 'right', cell: (r: CashRecord) => <span className="tabular-nums">{inr(r.cashWithdrawal)}</span> },
-              ...(isCl ? [{ key: 'bal', header: 'Balance*', align: 'right', cell: (r: CashRecord) => <span className="tabular-nums">{inr(clBalance(r))}</span> }] : []),
+              { key: 'form', header: 'Form', cell: (r: CashRecord) => <span className="block max-w-40 truncate" title={r.formName}>{r.formName}</span> },
+              { key: 'amt', header: m.amountLabel, align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
+              { key: 'ind', header: 'Daily indent', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.dailyIndent)}</span> },
+              { key: 'wd', header: 'Withdrawal', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.cashWithdrawal)}</span> },
+              ...(isCl ? [{ key: 'bal', header: 'Balance*', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(clBalance(r))}</span> }] : []),
               { key: 'st', header: 'Status', cell: (r: CashRecord) => <StatusPill status={r.status} locked={r.locked} /> },
-              { key: 'ch', header: 'Channel', cell: (r: CashRecord) => <span className="text-xs text-muted">{r.channel}</span> },
+              { key: 'ch', header: 'Channel', cell: (r: CashRecord) => <span className="text-xs whitespace-nowrap text-muted">{r.channel}</span> },
             ]}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
-        {isCl && rows.length > 0 ? <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] text-muted">* Balance = opening + loading − withdrawal (provisional; formula to be frozen with Finance and Operations).</p> : null}
+        {isCl && rows.length > 0 ? <p className="shrink-0 truncate border-t border-line px-4 py-1.5 text-[11px] text-muted" title="Balance = opening + loading − withdrawal (provisional; formula to be frozen with Finance and Operations).">* Balance = opening + loading − withdrawal (provisional; formula to be frozen with Finance and Operations).</p> : null}
       </Card>
 
       {summary ? <SummaryModal open initial={kind} onClose={() => setSummary(false)} /> : null}

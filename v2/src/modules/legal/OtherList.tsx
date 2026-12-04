@@ -4,11 +4,10 @@ import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { DatePair } from './PvcList'
+import { DateFilter } from './PvcList'
 import { registerPath } from './data'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type OtherRec } from './shared'
 
@@ -46,6 +45,7 @@ export default function OtherList() {
     })
   }, [all, values])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const count = (st: string) => all.filter((r) => r.status === st).length
   const filtered = Boolean(values.q || values.category || values.franchise || values.from || values.to)
   // One update (react-router 7: two setSearchParams calls in one tick overwrite each other): empty the filters, keep the tab.
   const clearAll = () => {
@@ -67,17 +67,19 @@ export default function OtherList() {
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title="Other legal documents"
-        meta={list.data ? <Badge>{rows.length} {rows.length === 1 ? 'document' : 'documents'}</Badge> : null}
+        meta={
+          list.data ? (
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge>{rows.length} {rows.length === 1 ? 'document' : 'documents'}</Badge>
+              {count('Pending Review') ? <Badge tone="warning">{count('Pending Review')} pending review</Badge> : null}
+              {count('Action Required') ? <Badge tone="warning">{count('Action Required')} returned</Badge> : null}
+              {count('Expired') ? <Badge tone="danger">{count('Expired')} expired</Badge> : null}
+            </span>
+          ) : null
+        }
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, title, reference or authority" aria-label="Search documents" />
-            <Select className="w-40 shrink-0" value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
-              <option value="">Any category</option>
-              {OTHER_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
             {a.exportCsv ? (
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
                 Export CSV
@@ -93,22 +95,31 @@ export default function OtherList() {
       />
       <ViewOnlyNote />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Tabs
-            inline
-            value={values.status || 'all'}
-            onChange={(val: string) => update({ status: val === 'all' ? '' : val })}
-            tabs={[{ value: 'all', label: 'All', count: all.length }, ...OTHER_STATUSES.map((s) => ({ value: s, label: otherStatusLabel(s), count: all.filter((r) => r.status === s).length }))]}
-          />
-          <Select className="w-44" value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+            <option value="">All ({all.length})</option>
+            {OTHER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {otherStatusLabel(s)} ({count(s)})
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, title, reference or authority" aria-label="Search documents" />
+          <Select value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
+            <option value="">Any category</option>
+            {OTHER_CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
+          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
             <option value="">Any franchise</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </Select>
-          <DatePair label="Issued" from={values.from} to={values.to} onChange={(f, t) => update({ from: f, to: t })} />
+          <DateFilter fields={[{ key: 'iss', label: 'Issued', from: values.from, to: values.to }]} onChange={(_k, f, t) => update({ from: f, to: t })} />
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -140,7 +151,7 @@ export default function OtherList() {
                     <Link to={rec(r)} className="block truncate font-medium text-ink hover:text-brand-700" title={r.docTitle}>
                       {r.docTitle}
                     </Link>
-                    <span className="text-[11px] text-muted">{r.category} · {r.otherId}</span>
+                    <span className="block truncate text-[11px] text-muted">{r.category} · {r.otherId}</span>
                   </span>
                 ),
               },
@@ -149,32 +160,32 @@ export default function OtherList() {
                 header: 'Site',
                 cell: (r: OtherRec) => (
                   <span className="block">
-                    <span className="block tabular-nums">{r.siteId}</span>
-                    <span className="text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'}</span>
+                    <span className="block whitespace-nowrap tabular-nums">{r.siteId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'}</span>
                   </span>
                 ),
               },
-              { key: 'fr', header: 'Franchisee', cell: (r: OtherRec) => <span className="block max-w-[12rem] truncate">{r.franchiseeName || '—'}</span> },
+              { key: 'fr', header: 'Franchisee', cell: (r: OtherRec) => <span className="block max-w-[12rem] truncate" title={r.franchiseeName}>{r.franchiseeName || '—'}</span> },
               {
                 key: 'ref',
                 header: 'Reference',
                 cell: (r: OtherRec) => (
                   <span className="block max-w-[12rem]">
-                    <span className="block truncate tabular-nums">{r.docRefNumber || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted">{r.issuingAuthority}</span>
+                    <span className="block truncate tabular-nums" title={r.docRefNumber}>{r.docRefNumber || '—'}</span>
+                    <span className="block truncate text-[11px] text-muted" title={r.issuingAuthority}>{r.issuingAuthority}</span>
                   </span>
                 ),
               },
               { key: 'iss', header: 'Issued', cell: (r: OtherRec) => <span className="whitespace-nowrap">{day(r.issueDate)}</span> },
               { key: 'exp', header: 'Expires', cell: (r: OtherRec) => <span className="whitespace-nowrap">{day(r.expiryDate)}</span> },
-              { key: 'st', header: 'Status', cell: (r: OtherRec) => <StatusPill status={r.status} /> },
+              { key: 'st', header: 'Status', cell: (r: OtherRec) => <span className="whitespace-nowrap"><StatusPill status={r.status} /></span> },
               { key: 'vb', header: 'Verified by', cell: (r: OtherRec) => <span className="whitespace-nowrap text-muted">{r.verifiedBy || '—'}</span> },
               {
                 key: 'act',
                 header: '',
                 align: 'right',
                 cell: (r: OtherRec) => (
-                  <span className="flex justify-end gap-1">
+                  <span className="flex justify-end gap-1 whitespace-nowrap">
                     {r.status === 'Pending Review' && a.approve ? (
                       <LinkButton to={rec(r)} size="sm" variant="secondary">
                         Verify

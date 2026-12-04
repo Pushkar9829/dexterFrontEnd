@@ -7,8 +7,9 @@ import { Modal } from '@/components/ui/Modal'
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Form'
 import { toast } from '@/components/ui/Toast'
 import { DEPARTMENTS, logPrivacy, nextId, patchItem, privacyStore, shortId, usePrivacy, type DeletionItem, type RetentionPolicy } from '@/data/privacy'
-import { ConfirmModal, DataGrid, FormActions, Note, PageShell, Stat, StatRow, Tabs, type Col } from '../security/kit'
+import { ConfirmModal, FormActions } from '../security/kit'
 import { actor, fmtD, useNow } from '../security/util'
+import { CardTabs, PrivacyGrid, PrivacyPage, Trunc, type GCol } from './Consent'
 
 type Tab = 'policy' | 'queue'
 const AFTER: RetentionPolicy['afterExpiry'][] = ['Secure delete', 'Anonymise', 'Archive (encrypted)', 'Review']
@@ -99,51 +100,58 @@ export default function Retention() {
     setAct(null)
   }
 
-  const policyCols: Col<RetentionPolicy>[] = [
-    { key: 'cat', label: 'Data category', value: (r) => r.category, className: 'font-medium text-ink' },
-    { key: 'purpose', label: 'Purpose', value: (r) => r.purpose, className: 'max-w-[200px] text-muted' },
-    { key: 'basis', label: 'Legal retention basis', value: (r) => r.legalBasis, className: 'max-w-[240px] text-[11.5px] text-muted' },
+  const policyCols: GCol<RetentionPolicy>[] = [
+    { key: 'cat', label: 'Data category', value: (r) => r.category, truncate: 220, className: 'font-medium text-ink' },
+    { key: 'purpose', label: 'Purpose', value: (r) => r.purpose, truncate: 240, className: 'text-muted' },
+    { key: 'basis', label: 'Legal retention basis', value: (r) => r.legalBasis, truncate: 280, className: 'text-[11.5px] text-muted' },
     { key: 'period', label: 'Period', value: (r) => (r.periodMonths % 12 === 0 ? `${r.periodMonths / 12} yr` : `${r.periodMonths} mo`), className: 'whitespace-nowrap font-semibold' },
-    { key: 'after', label: 'After expiry', value: (r) => r.afterExpiry, render: (r) => <Badge tone={r.afterExpiry === 'Secure delete' ? 'red' : r.afterExpiry === 'Review' ? 'amber' : 'blue'}>{r.afterExpiry}</Badge> },
-    { key: 'owner', label: 'Owner', value: (r) => r.owner, className: 'text-[11.5px]' },
+    { key: 'after', label: 'After expiry', value: (r) => r.afterExpiry, className: 'whitespace-nowrap', render: (r) => <Badge tone={r.afterExpiry === 'Secure delete' ? 'red' : r.afterExpiry === 'Review' ? 'amber' : 'blue'}>{r.afterExpiry}</Badge> },
+    { key: 'owner', label: 'Owner', value: (r) => r.owner, className: 'whitespace-nowrap text-[11.5px]' },
   ]
-  const queueCols: Col<DeletionItem>[] = [
-    { key: 'ref', label: 'Record', value: (d) => d.recordRef, render: (d) => (<><span className="font-mono text-[11.5px] font-semibold">{d.recordRef}</span><span className="block text-[10.5px] text-muted">{d.id}</span></>) },
-    { key: 'cat', label: 'Category', value: (d) => d.category },
-    { key: 'who', label: 'Data principal', value: (d) => d.principal },
+  const queueCols: GCol<DeletionItem>[] = [
+    { key: 'ref', label: 'Record', value: (d) => d.recordRef, className: 'whitespace-nowrap', render: (d) => (<><span className="font-mono text-[11.5px] font-semibold">{d.recordRef}</span><span className="block text-[10.5px] text-muted">{d.id}</span></>) },
+    { key: 'cat', label: 'Category', value: (d) => d.category, truncate: 200 },
+    { key: 'who', label: 'Data principal', value: (d) => d.principal, truncate: 200 },
     { key: 'col', label: 'Collected', value: (d) => fmtD(d.collectedOn), className: 'whitespace-nowrap text-muted' },
-    { key: 'exp', label: 'Retention expired', value: (d) => fmtD(d.expiresOn), render: (d) => <span className={new Date(d.expiresOn).getTime() < now && (d.status === 'Due' || d.status === 'Approved') ? 'font-semibold text-rose-600' : 'text-muted'}>{fmtD(d.expiresOn)}</span> },
-    { key: 'st', label: 'Status', value: (d) => d.status, render: (d) => (<><Badge tone={d.status === 'Deleted' ? 'green' : d.status === 'Legal Hold' ? 'purple' : d.status === 'Approved' ? 'blue' : 'amber'}>{d.status}</Badge>{d.hold && <span className="mt-0.5 block max-w-[180px] text-[10.5px] text-muted">{d.hold.reason}</span>}</>) },
-    { key: 'trail', label: 'Approved / deleted', value: (d) => [d.approvedBy && `approved ${d.approvedBy}`, d.deletedBy && `deleted ${d.deletedBy}`, d.certificate].filter(Boolean).join(' · '), className: 'text-[11px] text-muted' },
+    { key: 'exp', label: 'Retention expired', value: (d) => fmtD(d.expiresOn), className: 'whitespace-nowrap', render: (d) => <span className={new Date(d.expiresOn).getTime() < now && (d.status === 'Due' || d.status === 'Approved') ? 'font-semibold text-rose-600' : 'text-muted'}>{fmtD(d.expiresOn)}</span> },
+    { key: 'st', label: 'Status', value: (d) => d.status, className: 'whitespace-nowrap', render: (d) => (<><Badge tone={d.status === 'Deleted' ? 'green' : d.status === 'Legal Hold' ? 'purple' : d.status === 'Approved' ? 'blue' : 'amber'}>{d.status}</Badge>{d.hold && <Trunc text={d.hold.reason} w={150} className="mt-0.5 text-[10.5px] text-muted" />}</>) },
+    { key: 'trail', label: 'Approved / deleted', value: (d) => [d.approvedBy && `approved ${d.approvedBy}`, d.deletedBy && `deleted ${d.deletedBy}`, d.certificate].filter(Boolean).join(' · '), truncate: 170, className: 'text-[11px] text-muted' },
   ]
   const due = p.deletion.filter((d) => d.status === 'Due' || d.status === 'Approved')
+  const tabs = (
+    <CardTabs
+      tabs={[
+        { value: 'policy', label: 'Retention policy', count: p.retention.length },
+        { value: 'queue', label: 'Secure deletion queue', count: due.length },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  )
+  const queueNote = 'Two-step deletion: an approver releases the record, then secure deletion runs (primary store + backup purge) and a deletion certificate is issued. Legal hold blocks deletion until released.'
 
   return (
-    <PageShell
+    <PrivacyPage
       back="/governance/privacy"
       backLabel="Back to DPDP compliance"
       Icon={Archive}
       color="text-teal-600 bg-teal-50 border-teal-200"
       title="Data retention & deletion"
       sub="Keep personal data only for its purpose and legal period, then delete it securely — unless a legal hold applies."
+      meta={
+        <>
+          <Badge tone="gray">{p.retention.length} categories</Badge>
+          <Badge tone="amber">{due.length} due for deletion</Badge>
+          <Badge tone="purple">{p.deletion.filter((d) => d.status === 'Legal Hold').length} on legal hold</Badge>
+          <Badge tone="green">{p.deletion.filter((d) => d.status === 'Deleted').length} deleted</Badge>
+        </>
+      }
       actions={tab === 'policy' && <Button icon={<Plus size={15} />} onClick={() => setEditing('new')}>Add category</Button>}
     >
-      <StatRow>
-        <Stat label="Data categories" value={p.retention.length} />
-        <Stat label="Due for deletion" value={due.length} tone="amber" />
-        <Stat label="On legal hold" value={p.deletion.filter((d) => d.status === 'Legal Hold').length} tone="purple" />
-        <Stat label="Securely deleted" value={p.deletion.filter((d) => d.status === 'Deleted').length} tone="green" />
-      </StatRow>
-      <Tabs
-        tabs={[
-          { value: 'policy', label: 'Retention policy', count: p.retention.length },
-          { value: 'queue', label: 'Secure deletion queue', count: due.length },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
       {tab === 'policy' ? (
-        <DataGrid
+        <PrivacyGrid
+          key="policy"
+          head={tabs}
           rows={p.retention}
           cols={policyCols}
           rowKey={(r) => r.id}
@@ -153,41 +161,47 @@ export default function Retention() {
             { key: 'after', label: 'Expiry actions', get: (r) => r.afterExpiry, options: AFTER },
             { key: 'owner', label: 'Owners', get: (r) => r.owner },
           ]}
+          minWidth={1000}
           actions={(r) => <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setEditing(r)}>Edit</Button>}
         />
       ) : (
-        <>
-          <Note>Two-step deletion: an approver releases the record, then secure deletion runs (primary store + backup purge) and a deletion certificate is issued. Legal hold blocks deletion until released.</Note>
-          <DataGrid
-            rows={p.deletion}
-            cols={queueCols}
-            rowKey={(d) => d.id}
-            fileName="secure-deletion-queue"
-            searchPlaceholder="Search record, principal…"
-            filters={[
-              { key: 'st', label: 'Statuses', get: (d) => d.status, options: ['Due', 'Approved', 'Legal Hold', 'Deleted'] },
-              { key: 'cat', label: 'Categories', get: (d) => d.category },
-            ]}
-            date={(d) => d.expiresOn}
-            actions={(d) =>
-              d.status === 'Due' ? (
-                <>
-                  <Button size="sm" onClick={() => setAct({ kind: 'approve', d })}>Approve deletion</Button>
-                  <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'hold', d })}>Legal hold</Button>
-                </>
-              ) : d.status === 'Approved' ? (
-                <>
-                  <Button size="sm" variant="danger" onClick={() => setAct({ kind: 'delete', d })}>Delete securely</Button>
-                  <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'hold', d })}>Legal hold</Button>
-                </>
-              ) : d.status === 'Legal Hold' ? (
-                <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'release', d })}>Release hold</Button>
-              ) : (
-                <span className="text-[11px] text-muted">{fmtD(d.deletedAt)}</span>
-              )
-            }
-          />
-        </>
+        <PrivacyGrid
+          key="queue"
+          head={
+            <>
+              {tabs}
+              <p className="shrink-0 truncate border-b border-line bg-blue-50 px-4 py-1.5 text-[12px] text-blue-800" title={queueNote}>{queueNote}</p>
+            </>
+          }
+          rows={p.deletion}
+          cols={queueCols}
+          rowKey={(d) => d.id}
+          fileName="secure-deletion-queue"
+          searchPlaceholder="Search record, principal…"
+          filters={[
+            { key: 'st', label: 'Statuses', get: (d) => d.status, options: ['Due', 'Approved', 'Legal Hold', 'Deleted'] },
+            { key: 'cat', label: 'Categories', get: (d) => d.category },
+          ]}
+          date={(d) => d.expiresOn}
+          minWidth={1000}
+          actions={(d) =>
+            d.status === 'Due' ? (
+              <>
+                <Button size="sm" onClick={() => setAct({ kind: 'approve', d })}>Approve deletion</Button>
+                <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'hold', d })}>Legal hold</Button>
+              </>
+            ) : d.status === 'Approved' ? (
+              <>
+                <Button size="sm" variant="danger" onClick={() => setAct({ kind: 'delete', d })}>Delete securely</Button>
+                <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'hold', d })}>Legal hold</Button>
+              </>
+            ) : d.status === 'Legal Hold' ? (
+              <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'release', d })}>Release hold</Button>
+            ) : (
+              <span className="text-[11px] whitespace-nowrap text-muted">{fmtD(d.deletedAt)}</span>
+            )
+          }
+        />
       )}
       {editing && <PolicyForm initial={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {act && (
@@ -202,6 +216,6 @@ export default function Retention() {
           onClose={() => setAct(null)}
         />
       )}
-    </PageShell>
+    </PrivacyPage>
   )
 }

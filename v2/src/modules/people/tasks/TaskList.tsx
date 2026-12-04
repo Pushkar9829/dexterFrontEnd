@@ -3,14 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { fetchAll } from '@/data/bizApi'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select, StatCard } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { downloadServerCsv, errMsg, istToday, type InputEv, type SelectEv } from '../lib'
-import { SelectionBar, Toolbar, selectColumn } from '../ui'
+import { SelectionBar, selectColumn } from '../ui'
 import { DEPTS, KINDS, PRIORITIES, PRIORITY_TONE, REGIONS, STATUS_LABEL, STATUS_TONE, STATUSES, loadPeople, slaLine, slaTone, type Employee, type Task } from './taskTypes'
 import { DUE_FILTERS, dueParam, istDay, riskOf, riskTone, type DueFilter } from './taskExtras'
 import { QuickCreateDialog } from './QuickCreateDialog'
@@ -194,7 +193,6 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
         singleLine
         actions={
           <>
-            <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Task ID, title, entity or assignee" aria-label="Search tasks" />
             <LinkButton to="/tasks/command-center" variant="secondary" size="sm" icon="chart">
               Command centre
             </LinkButton>
@@ -218,60 +216,10 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
         }
       />
 
-      <div className="mb-3 grid shrink-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="My open tasks" value={mine.data ? tiles.open : '—'} hint={`${tiles.assigned} new or assigned`} icon="inbox" to="/tasks/my" loading={loadingTiles} />
-        <StatCard label="Due today" value={mine.data ? tiles.today : '—'} hint={`${tiles.approaching} due within 4 hours`} icon="clock" tone="warning" to="/tasks/my?due=today" loading={loadingTiles} />
-        <StatCard label="Overdue" value={mine.data ? tiles.overdue : '—'} hint={tiles.overdue ? 'Escalation needed' : 'No escalations'} icon="alertTriangle" tone={tiles.overdue ? 'warning' : 'success'} to="/tasks/my?due=overdue" loading={loadingTiles} />
-        <StatCard label="Waiting / blocked" value={mine.data ? tiles.waiting : '—'} hint={`${tiles.pending} awaiting approval`} icon="pause" to="/tasks/my?status=Waiting%2FBlocked" loading={loadingTiles} />
-        <Card className="flex flex-col p-3.5">
-          <p className="text-xs font-medium text-muted">My monthly tasks</p>
-          <p className="mt-0.5 text-[13px] text-ink">
-            {monthly.data ? (
-              <>
-                <span className="font-semibold tabular-nums">{monthRows.filter((t) => t.status === 'Closed').length}</span> of <span className="tabular-nums">{monthRows.length}</span> done this month
-              </>
-            ) : (
-              '—'
-            )}
-          </p>
-          <p className="mt-1 min-w-0 flex-1 truncate text-[11px] text-muted">
-            {nextMonthly ? (
-              <button type="button" className="text-left text-brand-700 hover:underline" onClick={() => nav(`/tasks/my/${encodeURIComponent(nextMonthly.taskId)}`)} title={nextMonthly.title}>
-                Next: {nextMonthly.title} · due {fmtDateTime(nextMonthly.dueAt)}
-              </button>
-            ) : monthly.data ? (
-              'No open monthly tasks'
-            ) : null}
-          </p>
-          <button type="button" className="mt-1 self-start text-[11px] font-medium text-brand-700 hover:underline" onClick={() => nav('/tasks/monthly')}>
-            View monthly tasks
-          </button>
-        </Card>
-        {canAssign ? (
-          <Card className="flex flex-col p-3.5">
-            <p className="text-xs font-medium text-muted">Team leader overview</p>
-            <p className="mt-0.5 flex-1 text-[13px] text-ink">
-              {teamStats ? (
-                <>
-                  <span className="tabular-nums">{teamStats.unassigned}</span> unassigned · <span className="tabular-nums">{teamStats.review}</span> awaiting review ·{' '}
-                  <span className="tabular-nums">{teamStats.slaRisk}</span> SLA risk{teamStats.slaRisk === 1 ? '' : 's'}
-                </>
-              ) : (
-                '—'
-              )}
-            </p>
-            <p className="text-[11px] text-muted">{teamStats ? `${teamStats.open} open tasks you can reassign` : null}</p>
-            <button type="button" className="mt-1 self-start text-[11px] font-medium text-brand-700 hover:underline" onClick={() => update({ tab: preset === 'open' ? '' : 'open', sort: '' })}>
-              Review team queue
-            </button>
-          </Card>
-        ) : null}
-      </div>
-
       {alertTask ? (
         <Alert
           tone="warning"
-          className="mb-3 shrink-0"
+          className="mb-3 mt-1 shrink-0"
           action={
             <LinkButton to={`/tasks/my/${encodeURIComponent(alertTask.taskId)}`} variant="secondary" size="sm" iconRight="arrowRight">
               Open task
@@ -284,10 +232,16 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 py-2">
-          <Tabs inline tabs={TABS} value={tab} onChange={(v: string) => update({ tab: v === preset ? '' : v, status: '' })} />
-        </div>
-        <Toolbar>
+        {/* one filter row: the view (was a tab strip) is a dropdown, then search and filters */}
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+          <Select className="w-44" value={tab} onChange={(e: SelectEv) => update({ tab: e.target.value === preset ? '' : e.target.value, status: '' })} aria-label="View">
+            {TABS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Task ID, title, entity or assignee" aria-label="Search tasks" />
           <Select className="w-36" value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
             <option value="">Any priority</option>
             {PRIORITIES.map((p) => (
@@ -331,7 +285,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
               ))}
             </Select>
           ) : null}
-          <Select className="w-52" value={sort} onChange={(e: SelectEv) => update({ sort: e.target.value })} aria-label="Sort">
+          <Select className="w-48" value={sort} onChange={(e: SelectEv) => update({ sort: e.target.value })} aria-label="Sort">
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
@@ -339,11 +293,11 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
             ))}
           </Select>
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-        </Toolbar>
+        </div>
 
         <SelectionBar count={selected.length} onClear={() => setSelected([])}>
           {canAssign ? (
