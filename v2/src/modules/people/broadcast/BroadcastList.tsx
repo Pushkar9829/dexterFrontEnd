@@ -3,13 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { downloadServerCsv, errMsg, istToday, type SelectEv } from '../lib'
-import { DecisionDialog, SelectionBar, Toolbar, selectColumn } from '../ui'
+import { DecisionDialog, SelectionBar, selectColumn } from '../ui'
 import { B_DEPARTMENTS, B_PRIORITIES, B_PRIORITY_TONE, B_STATUS_LABEL, B_STATUS_TONE, B_TYPES, EDITABLE, isOwnBroadcast, type BStatus, type Broadcast } from './broadcastTypes'
 import { ScheduleDialog, useCanChangeSchedule, type ScheduleAction } from './ScheduleActions'
 
@@ -221,29 +220,41 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
         }
       />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <Tabs
-          value={status}
-          onChange={(v: string) => {
-            setSelected([])
-            update({ status: v === preset ? '' : v })
-          }}
-          tabs={TABS.map((t) => ({ value: t.value, label: t.label, count: counts ? (t.status === 'Scheduled' ? (counts.Scheduled ?? 0) + (counts.Approved ?? 0) : t.status ? counts[t.status] : Object.values(counts).reduce((s, n) => s + n, 0)) : undefined }))}
-        />
-        <Toolbar>
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Title, ID, audience or author" aria-label="Search announcements" />
-          <Select className="w-36" value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
+        {/* one filter row: status is a dropdown (with counts) instead of a tab strip */}
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+          <Select
+            className="w-56 shrink-0"
+            value={status}
+            onChange={(e: SelectEv) => {
+              setSelected([])
+              update({ status: e.target.value === preset ? '' : e.target.value })
+            }}
+            aria-label="Status"
+          >
+            {TABS.map((t) => {
+              const n = counts ? (t.status === 'Scheduled' ? (counts.Scheduled ?? 0) + (counts.Approved ?? 0) : t.status ? (counts[t.status] ?? 0) : Object.values(counts).reduce((s, n) => s + n, 0)) : undefined
+              return (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                  {n != null ? ` (${n})` : ''}
+                </option>
+              )
+            })}
+          </Select>
+          <SearchInput className="w-64 shrink-0" value={search.draft} onChange={search.onChange} placeholder="Title, ID, audience or author" aria-label="Search announcements" />
+          <Select className="w-36 shrink-0" value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
             <option value="">Any priority</option>
             {B_PRIORITIES.map((p) => (
               <option key={p}>{p}</option>
             ))}
           </Select>
-          <Select className="w-44" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Type">
+          <Select className="w-40 shrink-0" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Type">
             <option value="">Any type</option>
             {B_TYPES.map((p) => (
               <option key={p}>{p}</option>
             ))}
           </Select>
-          <Select className="w-48" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
+          <Select className="w-48 shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
             <option value="">Any audience</option>
             <option value="staff">All staff</option>
             <option value="franchisees">Franchisees</option>
@@ -258,7 +269,7 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
               Clear
             </Button>
           ) : null}
-        </Toolbar>
+        </div>
         <SelectionBar count={selected.length} onClear={() => setSelected([])}>
           <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ ids: selected, decision: 'Approve' })}>
             Approve {selected.length}
