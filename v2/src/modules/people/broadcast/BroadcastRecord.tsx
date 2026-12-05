@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, LinkButton, Loading, PageHeader, Pagination, PersonCell, SearchInput, StatCard } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, LinkButton, Loading, PageHeader, Pagination, PersonCell, SearchInput } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -12,6 +12,7 @@ import { downloadFileById, errMsg } from '../lib'
 import { DecisionDialog, Toolbar } from '../ui'
 import { B_PRIORITY_TONE, B_STATUS_LABEL, B_STATUS_TONE, EDITABLE, describeAudience, isOwnBroadcast, type BStats, type Broadcast, type Recipient } from './broadcastTypes'
 import { ScheduleDialog, useCanChangeSchedule, type ScheduleAction } from './ScheduleActions'
+import { Strip, StripItem } from '~/modules/finance/strip'
 
 // Announcement record: GET /broadcasts/:id (+ stats), recipients (GET /:id/recipients, paginated, acknowledged filter),
 // history, approve / reject / request changes, edit / resubmit for the author while Draft, Changes requested or Rejected,
@@ -138,12 +139,12 @@ function BroadcastRecordView({ id }: { id: string }) {
       ) : null}
 
       {b.status === 'Published' ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label="Recipients" value={s.recipients.toLocaleString('en-IN')} icon="users" />
-          <StatCard label="Read" value={`${s.readPercentage}%`} hint={`${s.read.toLocaleString('en-IN')} people`} icon="eye" tone="info" />
-          <StatCard label="Acknowledged" value={b.ackRequired ? `${s.ackPercentage}%` : 'Not needed'} hint={b.ackRequired ? `${s.acknowledged.toLocaleString('en-IN')} people` : undefined} icon="checkCircle" tone="success" />
-          <StatCard label="Not read yet" value={(s.recipients - s.read).toLocaleString('en-IN')} icon="clock" tone="warning" />
-        </div>
+        <Strip>
+          <StripItem label="Recipients" value={s.recipients.toLocaleString('en-IN')} />
+          <StripItem label="Read" value={`${s.readPercentage}%`} title={`${s.read.toLocaleString('en-IN')} people`} />
+          <StripItem label="Acknowledged" value={b.ackRequired ? `${s.ackPercentage}%` : 'Not needed'} title={b.ackRequired ? `${s.acknowledged.toLocaleString('en-IN')} people` : undefined} />
+          <StripItem label="Not read yet" value={(s.recipients - s.read).toLocaleString('en-IN')} />
+        </Strip>
       ) : null}
 
       <Tabs

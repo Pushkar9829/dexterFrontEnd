@@ -45,7 +45,7 @@ export function PayoutTabs() {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              'flex h-10 w-[168px] shrink-0 items-center justify-center rounded-lg border px-2 text-center text-[12px] font-semibold leading-tight transition-colors',
+              'flex h-8 shrink-0 items-center justify-center rounded-md border px-3 text-center text-[12px] font-semibold whitespace-nowrap transition-colors',
               isActive ? 'border-primary bg-primary text-white' : 'border-line bg-white text-ink-2 hover:border-primary/40 hover:text-primary',
             )
           }
@@ -77,8 +77,8 @@ export function PayoutPage({ title, sub, crumbs, actions, children, tabs = true 
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-slate-900">{title}</h1>
-          {sub && <p className="mt-1 text-[13px] text-slate-500">{sub}</p>}
+          <h1 className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>
+          {sub && <p className="mt-0.5 text-[12px] text-slate-500">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

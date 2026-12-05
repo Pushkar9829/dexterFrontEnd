@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader, StatCard } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime, rupees } from '~/lib/dates'
@@ -10,6 +10,7 @@ import { canReadPayout } from '~/shell/serverGates'
 import LegacyDossier from './LegacyDossier'
 import { EditModal, Overview } from './FranchiseRecord'
 import { csvDate, isForbidden, KYC_LABEL, KYC_TONE, maskTail, message, parentText, TIER_LONG, TIER_SHORT, NETWORK_TONE, ToneBadge, useMyRole, useRights, type ApiFranchise, type AppStatus, type KycCase, type ParentRef } from './shared'
+import { Strip, StripItem } from '~/modules/finance/strip'
 
 // Franchise dossier (/franchise/master-data/:id/dossier) built from server records only. The current app's dossier
 // form was stored in the browser and filled with generated sample values; here every section reads a real endpoint
@@ -356,11 +357,11 @@ function FranchiseDossier() {
         <Section res={payouts.data} reload={payouts.reload}>
           {(p) => (
             <div className="flex flex-col gap-4">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <StatCard label="Payout lines" value={p.totals.lines.toLocaleString('en-IN')} />
-                <StatCard label="Net payout" value={rupees(p.totals.net)} />
-                <StatCard label="Paid (UTR reconciled)" value={rupees(p.totals.paid)} />
-              </div>
+              <Strip>
+                <StripItem label="Payout lines" value={p.totals.lines.toLocaleString('en-IN')} />
+                <StripItem label="Net payout" value={rupees(p.totals.net)} />
+                <StripItem label="Paid (UTR reconciled)" value={rupees(p.totals.paid)} />
+              </Strip>
               <Card className="overflow-hidden">
                 <CardHeader title="Recent payout lines" icon="wallet" description="Latest 500 lines of batches that were not rejected" />
                 <DataTable

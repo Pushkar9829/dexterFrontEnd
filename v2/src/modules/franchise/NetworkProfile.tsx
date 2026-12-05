@@ -38,7 +38,7 @@ import {
   type RegErrors,
   type RegForm,
 } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, StatCard, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -48,6 +48,7 @@ import { ParentFields, RegSections } from './networkReg'
 import { DecisionModal, parentLabel, raiseChangeRequest, type Act, type ChangeReq } from './NetworkApprovals'
 import { FileField, Pills } from './portability'
 import { csvDate, message, NETWORK_TONE, openFile, STATUS_FLOW, TIER_LONG, TIER_SHORT, ToneBadge, useMyRole, useRights, type ApiFranchise } from './shared'
+import { Strip, StripItem } from '~/modules/finance/strip'
 
 // Network profile (/franchise/network/:frId, ?tab=profile|mapping|network|sites|documents|history|status). Same seven
 // tabs as the current screen (pages/franchise/network/Profile.tsx). Server data: the franchise (GET /franchises/:id),
@@ -610,12 +611,12 @@ function NetworkTab({ f }: { f: Fr }) {
   type Row = (typeof rows)[number]
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={`Direct ${childTier ? TIER_SHORT[childTier] : 'child'}s`} value={children.length} />
-        <StatCard label="Active" value={children.filter((r) => r.c.status === 'Active').length} />
-        <StatCard label="Franchises in network" value={descendants(idx, f.frId).filter((d) => d.tier === 'Franchise').length} />
-        <StatCard label="ATM sites in network" value={allSites.length} hint={`${allSites.filter((s) => s.operational).length} operational`} />
-      </div>
+      <Strip>
+        <StripItem label={`Direct ${childTier ? TIER_SHORT[childTier] : 'child'}s`} value={children.length} />
+        <StripItem label="Active" value={children.filter((r) => r.c.status === 'Active').length} />
+        <StripItem label="Franchises in network" value={descendants(idx, f.frId).filter((d) => d.tier === 'Franchise').length} />
+        <StripItem label="ATM sites in network" value={allSites.length} title={`${allSites.filter((s) => s.operational).length} operational`} />
+      </Strip>
       <TablePanel
         title={`${childTier ? TIER_LONG[childTier] : 'Child'}s under ${f.code}`}
         q={q}
@@ -672,12 +673,12 @@ function SiteGroupTab({ f, sitesOk }: { f: Fr; sitesOk: boolean }) {
         {f.tier === 'Franchise' ? `Parent franchise group ${f.frId}` : `All sites in the ${TIER_SHORT[f.tier]} network`} — grouping is for viewing and consolidated analysis only; every site keeps its own record and Site ID.
       </p>
       {!sitesOk ? <Alert tone="warning" title="Sites not loaded">Your role cannot read the site master, so the site group may be empty.</Alert> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total sites" value={sites.length} />
-        <StatCard label="Total investment" value={inrShort(total)} />
-        <StatCard label="Operational sites" value={sites.filter((s) => s.operational).length} />
-        <StatCard label="Project pending" value={sites.filter((s) => !completionOf(s).complete).length} />
-      </div>
+      <Strip>
+        <StripItem label="Total sites" value={sites.length} />
+        <StripItem label="Total investment" value={inrShort(total)} />
+        <StripItem label="Operational sites" value={sites.filter((s) => s.operational).length} />
+        <StripItem label="Project pending" value={sites.filter((s) => !completionOf(s).complete).length} />
+      </Strip>
       <TablePanel
         title="Sites"
         q={q}

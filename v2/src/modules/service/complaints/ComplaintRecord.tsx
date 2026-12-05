@@ -19,6 +19,7 @@ import { ComposeEmailDialog, EscalateDialog, ScheduleVisitDialog } from './recor
 import { AiReviewCard, ComplainantCard, DependenciesCard, FieldVisitsCard, FollowUpTasksCard, LoggedEmailsCard, NotFound, WorkflowCard } from './record-panels'
 import { EMPTY_WORK, RecordOpsContext, useOpsItems } from './dash-data'
 import { RecordStateContext, overlayState, useRecordState } from './record-state'
+import { Strip, StripItem } from '~/modules/finance/strip'
 
 type Dialog = 'assign' | 'action' | 'edit' | 'resolve' | 'close' | 'reopen' | 'maintenance' | 'escalate' | 'visit' | 'email' | null
 type Asset = {
@@ -704,12 +705,12 @@ function AssetHistory({ c, asset, rights, onDialog }: { c: ApiComplaint; asset: 
   }
   return (
     <div className="grid gap-4 pb-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Complaints at this ATM" value={stats.total} />
-        <Stat label="Open" value={stats.open} />
-        <Stat label="Downtime recorded" value={`${stats.downtimeH} h`} />
-        <Stat label="Repeat categories" value={stats.repeatCategories.length} hint={stats.repeatCategories.join(', ') || 'None'} />
-      </div>
+      <Strip>
+        <StripItem label="Complaints at this ATM" value={stats.total} />
+        <StripItem label="Open" value={stats.open} />
+        <StripItem label="Downtime recorded" value={`${stats.downtimeH} h`} />
+        <StripItem label="Repeat categories" value={stats.repeatCategories.length} title={stats.repeatCategories.join(', ') || 'None'} />
+      </Strip>
       <Card className="flex flex-col overflow-hidden">
         <CardHeader
           title="Other complaints at this ATM"

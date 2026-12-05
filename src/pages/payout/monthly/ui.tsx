@@ -29,9 +29,9 @@ export function Panel({ children, className }: { children: ReactNode; className?
 }
 
 const MODES: { mode: Mode; label: [string, string]; icon: ReactNode }[] = [
-  { mode: 'file', label: ['File-Based', 'Payout'], icon: <UploadCloud size={20} /> },
-  { mode: 'manual', label: ['Manual', 'Payout'], icon: <PencilLine size={20} /> },
-  { mode: 'auto', label: ['Auto Reconciliation', '& Payout'], icon: <RefreshCw size={20} /> },
+  { mode: 'file', label: ['File-Based', 'Payout'], icon: <UploadCloud size={14} /> },
+  { mode: 'manual', label: ['Manual', 'Payout'], icon: <PencilLine size={14} /> },
+  { mode: 'auto', label: ['Auto Reconciliation', '& Payout'], icon: <RefreshCw size={14} /> },
 ]
 /** The three processing options at the top-right (spec §9 / §19.3). Only the selected form opens. */
 export function ModeButtons({ mode }: { mode: Mode }) {
@@ -44,16 +44,12 @@ export function ModeButtons({ mode }: { mode: Mode }) {
           role="tab"
           aria-selected={mode === m.mode}
           className={cn(
-            'flex h-[52px] w-[176px] items-center gap-2.5 rounded-lg border px-3 text-left text-[13px] leading-tight font-semibold transition-colors',
+            'flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-semibold whitespace-nowrap transition-colors',
             mode === m.mode ? 'border-[#0066FF] bg-[#0066FF] text-white' : 'border-[#1e3f95]/40 bg-white text-primary hover:border-[#0066FF]',
           )}
         >
           {m.icon}
-          <span>
-            {m.label[0]}
-            <br />
-            {m.label[1]}
-          </span>
+          <span>{m.label[0]} {m.label[1]}</span>
         </Link>
       ))}
     </div>
