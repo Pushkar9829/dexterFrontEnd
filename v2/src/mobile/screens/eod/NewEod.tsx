@@ -103,8 +103,8 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
             <MField label="Machine Type" htmlFor="eod-mt">
               <MInput id="eod-mt" value={site?.machineType || '—'} readOnly disabled />
             </MField>
-            <MField label="Model No." htmlFor="eod-model" hint="Not recorded in the Site Master yet">
-              <MInput id="eod-model" className="font-mono" value="—" readOnly disabled />
+            <MField label="Model No." htmlFor="eod-model">
+              <MInput id="eod-model" className="font-mono" value={site?.modelNo || '—'} readOnly disabled />
             </MField>
             <MField label="Site Type" htmlFor="eod-st">
               <MInput id="eod-st" value={site ? `${site.siteType} · ${eodFundingOf(site) ?? ''}` : '—'} readOnly disabled />

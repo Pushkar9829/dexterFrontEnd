@@ -13,7 +13,7 @@ import { useToast } from '~/ds/useToast'
 import { AckBlock, DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { cbrBaseOf, registerOf, type Register, type RegisterKey } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
-import { CRA_OPTIONS, saveCashExtras, timeLabelOf, useCashExtrasState, type CashDetails, type CashExtras } from './extras'
+import { CRA_OPTIONS, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type CashDetails, type CashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
 import { apiEnabled } from '@/data/opsApi'
 
@@ -294,7 +294,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
             <Field label="Last date" error={errors.lastDate} hint={lastApproved ? `Last approved: ${day(lastApproved.date)} (${lastApproved.id})` : 'Last cash replacement or relevant date'}>
               <Input type="date" value={f.lastDate} onChange={onSelect((v) => set('lastDate', v))} invalid={!!errors.lastDate} />
             </Field>
-            <Field label={m.amountLabel} required error={errors.amount} hint={isCl ? 'Cash loaded' : 'Cash replenished'}>
+            <Field label={m.amountLabel} required error={errors.amount} hint={isCl ? 'Cash loaded · fills from the Cash Loading row of the grid below' : 'Cash replenished · fills from the Cash Replenishment row of the grid below'}>
               {money('amount')}
             </Field>
             <Field label="Daily indent" error={errors.dailyIndent} hint="From the franchise app">
@@ -321,7 +321,16 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
       </div>
 
       <Section title="Cash & Transaction Details" description="Note count per type; Total = count × denomination">
-        <CashDetailsTable kind={reg.kind} value={f.cashDetails} onChange={(v) => set('cashDetails', v)} />
+        <CashDetailsTable
+          kind={reg.kind}
+          value={f.cashDetails}
+          onChange={(v) => {
+            set('cashDetails', v)
+            // Sumit 8d8afe2: the amount saved is the Cash Loading / Cash Replenishment row total of this grid
+            const t = rowTotalOrNull(v, reg.kind === 'Cash Loading' ? 'loading' : 'replenishment')
+            if (t != null) set('amount', String(t))
+          }}
+        />
       </Section>
 
       <Section title="Supporting documents" description="Counter slip or proof; any file type, up to 5 MB">

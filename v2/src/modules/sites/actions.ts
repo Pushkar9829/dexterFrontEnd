@@ -42,7 +42,7 @@ export async function reloadSite(siteId: string) {
   }
 }
 
-const BASE_FIELDS = ['atmId', 'projectId', 'projectType', 'plan', 'siteType', 'machineType', 'location', 'address', 'state', 'district', 'pin', 'investment', 'operational', 'monthlyTxns'] as const
+const BASE_FIELDS = ['atmId', 'projectId', 'projectType', 'plan', 'siteType', 'machineType', 'modelNo', 'location', 'address', 'state', 'district', 'pin', 'investment', 'operational', 'monthlyTxns'] as const
 
 /** Same endpoint selection as the current app's pushSiteChange (network.ts), called in the same order, awaited. */
 async function pushSiteChange(before: Site, after: Site, remark?: string) {
@@ -132,7 +132,7 @@ export async function createSite(site: Site, extra: { loiNumber?: string; city?:
   try {
     await post('/sites', {
       siteId: site.siteId, atmId: site.atmId, frId: site.frId, projectId: site.projectId || undefined, projectType: site.projectType, plan: site.plan, siteType: site.siteType,
-      machineType: site.machineType, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
+      machineType: site.machineType, modelNo: site.modelNo || undefined, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
       loiNumber: extra.loiNumber || undefined, city: extra.city || undefined,
     })
   } catch (e) {

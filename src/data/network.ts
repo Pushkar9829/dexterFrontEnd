@@ -282,6 +282,8 @@ export type Site = {
   plan: string
   siteType: string // FFM / SF / CRA / BM
   machineType: string
+  /** Sumit 8d8afe2 "Model No." (ATM model). */
+  modelNo?: string
   location: string
   address: string
   state: string
@@ -599,7 +601,7 @@ function mergeSite(s: Site) {
   siteStore.set((st) => (st.sites.some((x) => x.siteId === s.siteId) ? { sites: st.sites.map((x) => (x.siteId === s.siteId ? { ...x, ...s, accountHistory: s.accountHistory.length ? s.accountHistory : x.accountHistory, engineerHistory: s.engineerHistory.length ? s.engineerHistory : x.engineerHistory, managerHistory: s.managerHistory.length ? s.managerHistory : x.managerHistory } : x)) } : { sites: [s, ...st.sites] }))
 }
 
-const BASE_FIELDS = ['atmId', 'projectId', 'projectType', 'plan', 'siteType', 'machineType', 'location', 'address', 'state', 'district', 'pin', 'investment', 'operational', 'monthlyTxns'] as const
+const BASE_FIELDS = ['atmId', 'projectId', 'projectType', 'plan', 'siteType', 'machineType', 'modelNo', 'location', 'address', 'state', 'district', 'pin', 'investment', 'operational', 'monthlyTxns'] as const
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const enc = encodeURIComponent
 
@@ -687,7 +689,7 @@ function syncSite(before: Site, after: Site) {
 function createSiteOnServer(site: Site) {
   post<Site>('/sites', {
     siteId: site.siteId, atmId: site.atmId, frId: site.frId, projectId: site.projectId || undefined, projectType: site.projectType, plan: site.plan, siteType: site.siteType,
-    machineType: site.machineType, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
+    machineType: site.machineType, modelNo: site.modelNo || undefined, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
   })
     .then((s) => mergeSite(toSite(s)))
     .catch((e: Error) => {

@@ -24,6 +24,7 @@ import {
   reminderPlan,
   returnCbEvidenceAsync,
   saveCbCommunicationAsync,
+  sendCbDisputeEmailAsync,
   submitCbEvidenceAsync,
   submitCbToBankAsync,
   useCbLoad,
@@ -45,6 +46,7 @@ import {
   CB_BASE,
   CbCommsFields,
   CbEmailPreview,
+  cbEmailMeta,
   Countdown,
   FileChip,
   FilePick,
@@ -761,6 +763,20 @@ function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: bo
   const [c, setC] = useState<CbComms>(() => commsOf(r))
   const [busy, setBusy] = useState(false)
   const [showEmail, setShowEmail] = useState(false)
+  const [sending, setSending] = useState(false)
+  const emailData = { ...c, fundingModel: r.fundingModel, atmId: r.atmId, cardNumber: r.cardNumber, rrn: r.rrn, txnDate: r.txnDate, txnTime: r.txnTime, txnAmount: r.txnAmount, disputeAmount: r.disputeAmount, natureOfIncident: r.natureOfIncident, errorDescription: r.reason }
+  const sendEmail = async () => {
+    setSending(true)
+    try {
+      const res = await sendCbDisputeEmailAsync(r.id, cbEmailMeta(emailData))
+      if (!res.ok) return toast.error('Could not send the email', res.error)
+      toast.success('Dispute email recorded as sent to Hitachi / WLAO Ops', 'Saved on the dispute history. The server does not mail it out.')
+    } catch (e) {
+      toast.error('Could not send the email', errText(e))
+    } finally {
+      setSending(false)
+    }
+  }
   const base = commsOf(r)
   const dirty = (Object.keys(c) as (keyof CbComms)[]).some((k) => c[k].trim() !== base[k])
   const save = async () => {
@@ -782,7 +798,7 @@ function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: bo
         icon="mail"
         action={
           <Button size="sm" variant="secondary" icon="mail" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
-            {showEmail ? 'Hide email' : 'Dispute email'}
+            {showEmail ? 'Hide email' : 'Apply / Send Email'}
           </Button>
         }
       />
@@ -804,9 +820,19 @@ function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: bo
         {showEmail ? (
           <div className="border-t border-line pt-3">
             <p className="mb-2 text-xs font-semibold text-ink">System-Generated Dispute Email</p>
-            <CbEmailPreview
-              d={{ ...c, fundingModel: r.fundingModel, atmId: r.atmId, cardNumber: r.cardNumber, rrn: r.rrn, txnDate: r.txnDate, txnTime: r.txnTime, txnAmount: r.txnAmount, disputeAmount: r.disputeAmount, natureOfIncident: r.natureOfIncident, errorDescription: r.reason }}
-            />
+            <CbEmailPreview d={emailData} />
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              {r.disputeEmail ? (
+                <span className="text-xs text-muted">
+                  Last sent {new Date(r.disputeEmail.at).toLocaleString('en-IN')} by {r.disputeEmail.by}
+                </span>
+              ) : null}
+              {canEdit ? (
+                <Button size="sm" icon="mail" loading={sending} onClick={() => void sendEmail()}>
+                  Send Email Now
+                </Button>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </div>

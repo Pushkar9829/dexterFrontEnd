@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useHierarchy } from '@/data/workflow'
 import {
-  COURIER_COMPANIES, DAK_MODES, DEPARTMENTS, DOCUMENT_TYPES, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
+  DAK_MODES, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
   addInwardScansAsync, createInwardAsync, searchInward, setInwardStatusAsync, setInwardTagsAsync, transferCustodyAsync, updateInwardAsync, useDaakState,
   type DakMode, type InwardDak, type InwardInput, type InwardStatus,
 } from '@/data/daakData'
@@ -20,7 +20,7 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, onSelect } from '../shared'
 import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone, rupees } from './ui'
-import { CHEQUE_BANKS, CHEQUE_LINK_TYPES, DAK_BRANCHES, EMAIL_RE, inX, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
+import { BY_HAND, CHEQUE_BANKS, CHEQUE_LINK_TYPES, COURIER_OPTIONS, DAK_BRANCHES, DAK_DEPARTMENTS, DOCUMENT_CATEGORIES, EMAIL_RE, inX, withCurrent, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
 
 const localNow = () => {
   const d = new Date()
@@ -36,9 +36,9 @@ const toLocalInput = (iso: string) => {
 // Draft carries Sumit's extra fields too (Receiving Branch / Hub, Sender Email ID, Cheque Included?, Remarks / Condition Notes)
 type Draft = Omit<InwardInput, 'scans' | 'sender'> & InwardExtras & { scans: (PickedFile & { kind: string })[] }
 const emptyDraft = (receivedBy: string): Draft => ({
-  receivedAt: localNow(), branch: DAK_BRANCHES[0], mode: 'Courier', courierCompany: '', docketNo: '',
+  receivedAt: localNow(), branch: DAK_BRANCHES[0], mode: 'Courier', courierCompany: COURIER_OPTIONS[0], docketNo: '',
   sender: { name: '', organization: '', address: '', phone: '', email: '' }, envelope: { number: '', type: '', identification: '' },
-  documentType: '', description: '', scans: [], receivedBy, department: '', owner: '', rack: '', register: '',
+  documentType: '', description: '', scans: [], receivedBy, department: DAK_DEPARTMENTS[0], owner: '', rack: '', register: '',
   mapping: { legalRef: '', siteId: '', atmId: '', franchise: '' }, tags: [], chequeIncluded: false, remarks: '',
 })
 /** Sumit's required-field checks for the receipt (branch, courier, docket for Courier, sender email format). */
@@ -66,14 +66,21 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
       <Group title="Receipt & sender">
         <TextF label="Received date & time" required type="datetime-local" value={d.receivedAt} onChange={(v) => set((x) => ({ ...x, receivedAt: v }))} />
         <SelectF label="Receiving Branch / Hub" required options={[...DAK_BRANCHES, ...(d.branch && !DAK_BRANCHES.includes(d.branch) ? [d.branch] : [])]} value={d.branch ?? ''} onChange={(v) => set((x) => ({ ...x, branch: v }))} />
-        <SelectF label="Courier / postal mode" required options={DAK_MODES} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'By Hand' : x.courierCompany }))} />
-        <SelectF label="Courier Service Provider" required options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => set((x) => ({ ...x, courierCompany: v }))} />
+        <SelectF label="Courier / postal mode" required options={DAK_MODES} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'Hand Delivery' : v === 'Speed Post' ? 'Speed Post' : x.courierCompany }))} />
+        <SelectF
+          label="Courier Service Provider"
+          required
+          options={withCurrent(COURIER_OPTIONS, d.courierCompany)}
+          value={d.courierCompany}
+          // Sumit's provider list carries Speed Post / Hand Delivery: keep the v2 mode in step
+          onChange={(v) => set((x) => ({ ...x, courierCompany: v, mode: v === 'Speed Post' || v === 'Hand Delivery' ? v : BY_HAND.includes(x.courierCompany) || x.courierCompany === 'Speed Post' ? 'Courier' : x.mode }))}
+        />
         <TextF label="Docket / AWB Tracking No." required={d.mode === 'Courier'} placeholder="e.g. BD-882910321" value={d.docketNo} onChange={(v) => set((x) => ({ ...x, docketNo: v }))} />
         <TextF label="Sender Party Name" required placeholder="Franchisee / Vendor / Bank Name" value={d.sender.name} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, name: v } }))} />
         <TextF label="Sender Mobile / Phone" placeholder="+91 98250 XXXXX" value={d.sender.phone} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, phone: v } }))} />
         <TextF label="Sender Email ID" type="email" placeholder="sender@domain.com" value={d.sender.email ?? ''} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, email: v } }))} />
         <SelectF label="Handled By Staff" required options={people} value={d.receivedBy} onChange={(v) => set((x) => ({ ...x, receivedBy: v }))} />
-        <SelectF label="Internal Recipient Department" options={DEPARTMENTS} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
+        <SelectF label="Internal Recipient Department" options={withCurrent(DAK_DEPARTMENTS, d.department)} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
         <TextF label="Sender Full Address" className="sm:col-span-2" placeholder="Origin city, street and pincode" value={d.sender.address} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, address: v } }))} />
         <TextF label="Organisation" value={d.sender.organization} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, organization: v } }))} />
         <TextF label="Register reference" placeholder="Inward Register Vol-7 / Pg 49" value={d.register} onChange={(v) => set((x) => ({ ...x, register: v }))} />
@@ -82,7 +89,7 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
         <TextF label="Envelope number" value={d.envelope.number} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, number: v } }))} />
         <SelectF label="Envelope type" options={ENVELOPE_TYPES} value={d.envelope.type} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, type: v } }))} />
         <TextF label="Identification marks" value={d.envelope.identification} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, identification: v } }))} />
-        <SelectF label="Document type" options={DOCUMENT_TYPES} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
+        <SelectF label="Document Category" options={withCurrent(DOCUMENT_CATEGORIES, d.documentType)} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
         <Field label="Description / Details" required className="sm:col-span-2">
           <Textarea rows={2} placeholder="e.g. HDFC Cheque #482019" value={d.description} onChange={onSelect((v) => set((x) => ({ ...x, description: v })))} />
         </Field>
@@ -293,7 +300,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
               {[rec.envelope.number, rec.envelope.type].filter(Boolean).join(' · ')}
               <div className="text-[12px] text-muted">{rec.envelope.identification}</div>
             </Info>
-            <Info k="Document type">{rec.documentType}</Info>
+            <Info k="Document Category">{rec.documentType}</Info>
             <Info k="Description / Details" className="sm:col-span-4">{rec.description}</Info>
             <Info k="Internal Recipient Department / owner">{[rec.department, rec.owner].filter(Boolean).join(' · ')}</Info>
             <Info k="Rack / storage">{rec.rack}</Info>
@@ -515,7 +522,7 @@ export default function InwardTab() {
           </Select>
           <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
             <option value="">All Couriers</option>
-            {COURIER_COMPANIES.map((c) => (
+            {COURIER_OPTIONS.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Select>

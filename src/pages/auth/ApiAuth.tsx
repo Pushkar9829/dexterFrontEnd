@@ -2,7 +2,7 @@
 // VITE_API_URL is not set; each of them renders the matching screen below in API mode.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, ArrowRight, Eye, EyeOff, Hourglass, KeyRound, LoaderCircle, Lock, Mail, Monitor, MonitorSmartphone, Phone, RefreshCw, ShieldAlert, ShieldX, Users } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Eye, EyeOff, Hourglass, KeyRound, LoaderCircle, Lock, Mail, Monitor, MonitorSmartphone, Phone, RefreshCw, ShieldAlert, ShieldCheck, ShieldX, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Field'
 import { ApiError } from '@/lib/api'
@@ -12,7 +12,7 @@ import { Alert, AuthLayout, AuthTitle } from './AuthLayout'
 import { DevHint, NewPasswordForm, OtpBoxes } from './parts'
 import { detectLocation, fmtClock, otpComplete } from './flow'
 import { AppDownloadLink } from './AppDownloadLink'
-import { apiLogin, authCall, authErrorText, clearApiPending, readApiPending, routeForStep, setDemoDevice, usingDemoDevice, DEMO_DEVICE_ID, type ApiPending, type OtpInfo, type StepResult } from './apiFlow'
+import { apiLogin, apiOtpLoginStart, authCall, authErrorText, clearApiPending, readApiPending, routeForStep, setDemoDevice, usingDemoDevice, DEMO_DEVICE_ID, type ApiPending, type OtpInfo, type StepResult } from './apiFlow'
 import { isEmail, isPhone } from './validation'
 import { useNow } from './useNow'
 
@@ -55,6 +55,7 @@ export function ApiLogin() {
   const policy = usePolicy()
   const expiredBanner = (loc.state as { expired?: boolean; reason?: string } | null) ?? null
   const [channel, setChannel] = useState<'phone' | 'email'>('email')
+  const [method, setMethod] = useState<'password' | 'otp'>('password')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('meera.iyer@dexterindia.in')
   const [password, setPassword] = useState(DEMO_PASSWORD)
@@ -75,10 +76,28 @@ export function ApiLogin() {
       .catch(() => undefined)
 
   const identity = channel === 'phone' ? phone.replace(/\D/g, '') : email.trim()
-  const valid = (channel === 'phone' ? isPhone(phone) : isEmail(email)) && !!password && (!captcha || !!captchaAnswer.trim())
+  const identityValid = channel === 'phone' ? isPhone(phone) : isEmail(email)
+  const valid = identityValid && !!password && (!captcha || !!captchaAnswer.trim())
+
+  /** OTP-only sign-in (Sumit's "OTP Verification" method): identity → code on the MFA screen → the normal next steps. */
+  const sendOtp = async () => {
+    if (busy || !identityValid) return
+    setNotice(null)
+    setBusy(true)
+    setDemoDevice(demoDevice)
+    try {
+      const location = await detectLocation(2500)
+      navigate(await apiOtpLoginStart(identity, location), { replace: true })
+    } catch (err) {
+      setNotice({ tone: 'error', ...authErrorText(err) })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (method === 'otp') return sendOtp()
     if (busy || !valid) return
     setNotice(null)
     setBusy(true)
@@ -160,16 +179,16 @@ export function ApiLogin() {
             <Mail size={13.5} /> Email ID
           </button>
         </div>
-        {/* Authentication method (Sumit's label). The password is always asked first; the OTP follows as the second factor (MFA / new device). */}
+        {/* Authentication method (Sumit's switch). Password → password + second factor; OTP Verification → OTP-only sign-in (if the role's policy allows it). */}
         <div>
           <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-400">AUTHENTICATION METHOD</span>
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold" aria-label="Authentication method: password, then OTP verification">
-            <span className={seg(true)}>
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold" role="group" aria-label="Authentication method">
+            <button type="button" aria-pressed={method === 'password'} onClick={() => { setMethod('password'); setNotice(null) }} className={seg(method === 'password')}>
               <Lock size={13.5} /> Password
-            </span>
-            <span className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-slate-500" title="Asked after the password">
+            </button>
+            <button type="button" aria-pressed={method === 'otp'} onClick={() => { setMethod('otp'); setNotice(null) }} className={seg(method === 'otp')}>
               <KeyRound size={13.5} /> OTP Verification
-            </span>
+            </button>
           </div>
         </div>
         {channel === 'phone' ? (
@@ -188,14 +207,25 @@ export function ApiLogin() {
             </div>
           </div>
         )}
-        <div className={inputBox}>
-          <Lock size={18} className="ml-2 text-[#0066FF]" />
-          <input aria-label="Password" type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your account password" autoComplete="current-password" className="flex-1 bg-transparent text-[13.5px] font-bold focus:outline-none" />
-          <button type="button" onClick={() => setShow((s) => !s)} className="p-1 text-slate-400" aria-label="Toggle password visibility">
-            {show ? <EyeOff size={17} /> : <Eye size={17} />}
-          </button>
-        </div>
-        {captcha && (
+        {method === 'password' && (
+          <div className={inputBox}>
+            <Lock size={18} className="ml-2 text-[#0066FF]" />
+            <input aria-label="Password" type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your account password" autoComplete="current-password" className="flex-1 bg-transparent text-[13.5px] font-bold focus:outline-none" />
+            <button type="button" onClick={() => setShow((s) => !s)} className="p-1 text-slate-400" aria-label="Toggle password visibility">
+              {show ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+        )}
+        {method === 'otp' && (
+          <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+            <ShieldCheck size={18} className="text-[#0066FF] shrink-0 mt-0.5" />
+            <span>
+              A 6-digit secure authentication code will be dispatched to your registered{' '}
+              <strong className="text-slate-800 font-bold">{channel === 'phone' ? `+91 ${phone || 'mobile number'}` : email || 'email address'}</strong>.
+            </span>
+          </div>
+        )}
+        {method === 'password' && captcha && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-700">
               <ShieldAlert size={13} /> Security check
@@ -214,22 +244,44 @@ export function ApiLogin() {
             {notice.text}
           </Alert>
         )}
-        <div className="flex justify-end text-xs">
-          <Link to="/forgot-password" className="font-bold text-[12px] text-[#0066FF] hover:underline">
-            Forgot password?
-          </Link>
-        </div>
-        <button type="submit" disabled={busy || !valid} className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0066FF] to-[#0052CC] text-white font-bold text-[14px] shadow-lg shadow-blue-500/25 disabled:opacity-70 cursor-pointer">
+        {method === 'password' && (
+          <div className="flex justify-end text-xs">
+            <Link to="/forgot-password" className="font-bold text-[12px] text-[#0066FF] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+        )}
+        <button type="submit" disabled={busy || !(method === 'otp' ? identityValid : valid)} className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0066FF] to-[#0052CC] text-white font-bold text-[14px] shadow-lg shadow-blue-500/25 disabled:opacity-70 cursor-pointer">
           {busy ? (
             <>
-              <LoaderCircle size={18} className="animate-spin" /> Verifying credentials…
+              <LoaderCircle size={18} className="animate-spin" /> {method === 'otp' ? 'Sending code…' : 'Verifying credentials…'}
             </>
           ) : (
             <>
-              Sign In <ArrowRight size={17} />
+              {method === 'password' ? 'Sign In' : 'Send Verification OTP'} <ArrowRight size={17} />
             </>
           )}
         </button>
+        {method === 'password' && (
+          <>
+            <div className="relative my-3 text-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <span className="relative bg-white px-3 text-[10.5px] font-bold uppercase text-slate-400">OR</span>
+            </div>
+            <button
+              type="button"
+              onClick={sendOtp}
+              disabled={busy || !identityValid}
+              className="w-full h-11.5 flex items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/40 hover:bg-blue-100/60 active:bg-blue-100 text-[#0066FF] font-bold text-xs transition-all cursor-pointer shadow-2xs disabled:opacity-60"
+            >
+              <div className="w-5 h-5 rounded-md border-1.5 border-[#0066FF] flex items-center justify-center text-[8.5px] font-black text-[#0066FF]">OTP</div>
+              <span>Sign in with {channel === 'phone' ? 'Phone' : 'Email'} OTP</span>
+              <ArrowRight size={14} className="text-blue-500" />
+            </button>
+          </>
+        )}
         <p className="text-center text-[10px] text-slate-400">Every sign-in attempt is recorded with IP, location and device.</p>
       </form>
       <AppDownloadLink />
@@ -238,7 +290,7 @@ export function ApiLogin() {
 }
 
 // ── OTP entry shared by MFA and device verification ──────────────────────
-function OtpForm({ pending, purpose, verifyPath, submitLabel }: { pending: ApiPending; purpose: 'mfa' | 'device'; verifyPath: string; submitLabel: string }) {
+function OtpForm({ pending, purpose, verifyPath, submitLabel }: { pending: ApiPending; purpose: 'mfa' | 'device' | 'login'; verifyPath: string; submitLabel: string }) {
   const navigate = useNavigate()
   const now = useNow()
   const res = pending.res as { challengeId: string; otp: OtpInfo }
@@ -311,16 +363,21 @@ function OtpForm({ pending, purpose, verifyPath, submitLabel }: { pending: ApiPe
   )
 }
 
-// ── Step 2: MFA ─────────────────────────────────────────────────────────
+// ── Step 2: MFA (password sign-in) or the sign-in code (OTP-only sign-in) ──
 export function ApiMfa() {
   const navigate = useNavigate()
   const [pending] = useState(readApiPending)
-  if (!pending || pending.res.step !== 'mfa') return <Navigate to="/login" replace />
+  if (!pending || (pending.res.step !== 'mfa' && pending.res.step !== 'otp_login')) return <Navigate to="/login" replace />
+  const otpLogin = pending.res.step === 'otp_login'
   return (
     <AuthLayout panel="showcase">
-      <AuthTitle title="Two-step verification" sub={<>Password accepted. Confirm it’s you with the one-time code ({pending.res.method}).</>} />
+      {pending.res.step === 'mfa' ? (
+        <AuthTitle title="Two-step verification" sub={<>Password accepted. Confirm it’s you with the one-time code ({pending.res.method}).</>} />
+      ) : (
+        <AuthTitle title="OTP Verification" sub={<>Enter the 6-digit code sent for {pending.identity || 'your account'} to sign in.</>} />
+      )}
       <div className="space-y-4">
-        <OtpForm pending={pending} purpose="mfa" verifyPath="/auth/mfa/verify" submitLabel="Verify & Continue" />
+        <OtpForm pending={pending} purpose={otpLogin ? 'login' : 'mfa'} verifyPath={otpLogin ? '/auth/otp-login/verify' : '/auth/mfa/verify'} submitLabel="Verify & Continue" />
         <div className="text-center">
           <button type="button" onClick={back(navigate)} className="text-[14px] font-semibold text-primary hover:underline">
             Back to sign in

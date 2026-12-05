@@ -14,17 +14,19 @@ import { FundingChangePanel } from '../operations/FundingChangePanel'
 import { saveCustomValues, useSiteMetaLoad } from './siteMeta'
 import { Facts, Panel, Progress, RupeeInput, Status, Val, enc, inr, withReport } from './lib'
 
-type BasicForm = Pick<Site, 'projectId' | 'projectType' | 'plan' | 'siteType' | 'machineType' | 'location' | 'address' | 'state' | 'district' | 'pin'>
+type BasicForm = Pick<Site, 'projectId' | 'projectType' | 'plan' | 'siteType' | 'machineType' | 'location' | 'address' | 'state' | 'district' | 'pin'> & { modelNo: string }
+/** Optional basic fields (Sumit 8d8afe2 "Model No."). */
+const OPTIONAL_BASIC: (keyof BasicForm)[] = ['modelNo']
 const BASIC_LABEL: Record<keyof BasicForm, string> = {
-  projectId: 'Project ID', projectType: 'Project Type', plan: 'Plan', siteType: 'Site Type', machineType: 'Machine Type',
+  projectId: 'Project ID', projectType: 'Project Type', plan: 'Plan', siteType: 'Site Type', machineType: 'Machine Type', modelNo: 'Model No.',
   location: 'Location', address: 'Address', state: 'State', district: 'District', pin: 'PIN Code',
 }
 const FIELD_LABEL: Record<keyof BasicForm, string> = {
-  projectId: 'Project ID', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', machineType: 'Machine type',
+  projectId: 'Project ID', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', machineType: 'Machine type', modelNo: 'Model No.',
   location: 'Location', address: 'Address', state: 'State', district: 'District', pin: 'PIN code',
 }
 const basicOf = (s: Site): BasicForm => ({
-  projectId: s.projectId, projectType: s.projectType, plan: s.plan, siteType: s.siteType, machineType: s.machineType,
+  projectId: s.projectId, projectType: s.projectType, plan: s.plan, siteType: s.siteType, machineType: s.machineType, modelNo: s.modelNo ?? '',
   location: s.location, address: s.address, state: s.state, district: s.district, pin: s.pin,
 })
 
@@ -52,7 +54,7 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
     if (!form || busy) return
     const e: typeof errors = {}
     ;(Object.keys(BASIC_LABEL) as (keyof BasicForm)[]).forEach((k) => {
-      if (!String(form[k]).trim()) e[k] = `Enter the ${FIELD_LABEL[k].replace(/^[A-Z][a-z]/, (m) => m.toLowerCase())}.`
+      if (!OPTIONAL_BASIC.includes(k) && !String(form[k]).trim()) e[k] = `Enter the ${FIELD_LABEL[k].replace(/^[A-Z][a-z]/, (m) => m.toLowerCase())}.`
     })
     if (form.pin && !PIN_RE.test(form.pin)) e.pin = 'Enter all 6 digits of the PIN code.'
     setErrors(e)
@@ -88,7 +90,7 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
       setErrors((x) => ({ ...x, [k]: undefined }))
     },
   })
-  const fld = (k: keyof BasicForm) => ({ label: FIELD_LABEL[k], required: true, error: errors[k], htmlFor: `b-${k}` })
+  const fld = (k: keyof BasicForm) => ({ label: FIELD_LABEL[k], required: !OPTIONAL_BASIC.includes(k), error: errors[k], htmlFor: `b-${k}` })
   const options = (xs: string[]) => xs.map((x) => <option key={x} value={x}>{x}</option>)
 
   return (
@@ -149,6 +151,9 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
               {options(opts('machineTypes', site.machineType))}
             </Select>
           </Field>
+          <Field {...fld('modelNo')}>
+            <Input {...ctl('modelNo')} className="font-mono" placeholder="e.g. HYN0108947" />
+          </Field>
           <Field {...fld('location')}>
             <Input {...ctl('location')} />
           </Field>
@@ -178,6 +183,7 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
             { label: 'Plan', value: <Val v={site.plan} /> },
             { label: 'Site type', value: <Val v={site.siteType} /> },
             { label: 'ATM machine type', value: <Val v={site.machineType} /> },
+            { label: 'Model No.', value: <Val v={site.modelNo} /> },
             { label: 'Installation', value: <Status s={site.installation} /> },
             { label: 'Location', value: <Val v={site.location} /> },
             { label: 'State', value: <Val v={site.state} /> },

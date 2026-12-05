@@ -37,6 +37,7 @@ export type DoneStep = {
 }
 export type PendingStep =
   | { step: 'mfa'; challengeId: string; method: string; otp: OtpInfo }
+  | { step: 'otp_login'; challengeId: string; otp: OtpInfo }
   | { step: 'device_verification'; challengeId: string; otp: OtpInfo }
   | { step: 'session_conflict'; challengeId: string; transferAllowed: boolean; activeOn: { device: string; ip?: string; since: string }[] }
   | { step: 'password_change'; challengeId: string; reason: 'must_change' | 'expired' }
@@ -67,6 +68,7 @@ export const clearApiPending = () => writeApiPending(null)
 
 export const STEP_ROUTE: Record<PendingStep['step'], string> = {
   mfa: '/login/mfa',
+  otp_login: '/login/mfa',
   device_verification: '/login/device',
   session_conflict: '/login/session',
   password_change: '/login/change-password',
@@ -134,6 +136,26 @@ export async function apiLogin(identity: string, password: string, location: str
   return routeForStep(res, { identity: identity.trim(), device: b.label, location, startedAt: Date.now() })
 }
 
+/**
+ * OTP-only sign-in (no password): POST /auth/otp-login/start → `{step: 'otp_login', challengeId, otp}`, shown on the
+ * same code screen as MFA (verify via /auth/otp-login/verify); the device / session / password-change steps that follow
+ * are the normal ones. Allowed per role by the security setting `allowOtpOnlyLogin` (same flow as the mobile app).
+ */
+export async function apiOtpLoginStart(identity: string, location: string) {
+  if (!apiEnabled) throw new ApiError(0, 'API_DISABLED', 'API mode is off')
+  setTokens(null)
+  clearApiPending()
+  const b = describeBrowser()
+  const res = await authCall<StepResult>('/auth/otp-login/start', {
+    identity: identity.trim(),
+    deviceId: deviceId(),
+    deviceName: b.label,
+    platform: 'Web',
+    location: location || undefined,
+  })
+  return routeForStep(res, { identity: identity.trim(), device: b.label, location, startedAt: Date.now() })
+}
+
 /** Make this browser use the device id pre-registered for the demo personas (raw value, as lib/api reads it). */
 export function setDemoDevice(on: boolean) {
   try {
@@ -170,6 +192,8 @@ export function authErrorText(e: unknown): { title: string; text: string } {
       return { title: 'Code already used', text: 'Request a new code.' }
     case 'OTP_RESTRICTED':
       return { title: 'Verification restricted', text: e.message }
+    case 'OTP_LOGIN_NOT_ALLOWED':
+      return { title: 'OTP sign-in not enabled', text: e.message }
     case 'CHALLENGE_EXPIRED':
       return { title: 'Sign-in expired', text: e.message }
     case 'SESSION_CONFLICT':

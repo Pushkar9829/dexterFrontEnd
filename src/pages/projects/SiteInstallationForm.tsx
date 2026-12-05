@@ -481,7 +481,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                     {canEdit ? (
                       <div className="flex flex-col gap-1">
                         <select value={e.status} onChange={(ev) => saveEntry(r, stage, it.key, { status: ev.target.value })} className="h-8 rounded-md border border-line bg-white px-2 text-[12px]">
-                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending'])])].map((s) => (
+                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending']), e.status])].map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>

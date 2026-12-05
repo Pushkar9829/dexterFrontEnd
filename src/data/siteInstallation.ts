@@ -148,8 +148,17 @@ export const DOC_FIELDS: { key: string; label: string; ref?: string }[] = [
 export const DOC_STATUSES = ['Pending', 'Submitted', 'Complete', 'N/A']
 
 // ── Helpers ──────────────────────────────────────────────────────────────
-export const isNA = (s?: string) => s === 'N/A'
-export const isDone = (s?: string) => !!s && s !== 'Pending' && s !== 'N/A' && s !== 'Submitted'
+/** Checklist statuses that mean the item is finished (Sumit's values + earlier v2 ones stored records may hold) — same list as the backend. */
+export const DONE_STATUSES: readonly string[] = [
+  'Done', 'Complete', 'Completed', 'Received', 'Installed', 'Delivered', 'Installation Done', 'Working / Live', 'Configured / Live',
+  'Router (Substitute) - Delivered', 'Router (Substitute) - Installation Done', 'Company name',
+]
+/** N/A and Sumit's "Not Required" are excluded from completion. */
+export const isNA = (s?: string) => s === 'N/A' || s === 'Not Required'
+/** Only finished values count; In Progress, Under Review, Fabrication Pending, Artwork Approved … stay open. */
+export const isDone = (s?: string) => !!s && DONE_STATUSES.includes(s)
+/** First "done" status of an item (Sumit's lists do not always start with one). */
+export const firstDoneStatus = (statuses: string[]) => statuses.find(isDone) ?? statuses[0]
 const blank = (status = 'Pending'): ChecklistEntry => ({ status, crmReview: 'Not Reviewed' })
 export const activePhotos = (r: InstallRecord, stage?: PhotoStage, itemKey?: string) =>
   r.photos.filter((p) => !p.deleted && !p.replacedById && (!stage || p.stage === stage) && (!itemKey || p.itemKey === itemKey))
@@ -343,7 +352,7 @@ function seedRecord(site: Site, n: number, plan: Plan, executive: string, crm: s
     const doneN = Math.round(items.length * plan.level)
     items.forEach((it, i) => {
       const done = i < doneN
-      const status = it.key === 'vsat_company' ? (done ? 'Company name' : 'N/A') : done ? it.statuses[0] : i === items.length - 1 && n % 3 === 0 && stage === 'readiness' ? 'N/A' : 'Pending'
+      const status = it.key === 'vsat_company' ? (done ? 'Company name' : 'N/A') : done ? firstDoneStatus(it.statuses) : i === items.length - 1 && n % 3 === 0 && stage === 'readiness' ? 'N/A' : 'Pending'
       const pendingPhoto = !!plan.pendingReview && i >= doneN - 2
       out[it.key] = { status, value: it.key === 'vsat_company' && done ? ['Hughes', 'Airtel', 'Nelco'][n % 3] : undefined, crmReview: done && !pendingPhoto ? 'Verified' : 'Not Reviewed', updatedBy: 'Franchise', updatedAt: iso(Math.max(1, started - 3 - i)) }
       if (done && it.photos === 'Multiple') {

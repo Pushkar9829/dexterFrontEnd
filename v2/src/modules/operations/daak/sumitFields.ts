@@ -15,7 +15,20 @@ export const ATTACHMENT_DOCUMENT_TYPES = [
   'Affidavit & Indemnity Bond', 'ATM Key Handover Memo', 'Cash Loading Register physical copy', 'Courier Booking Slip / Consignment Receipt (POD)', 'Postal Charges Receipt / Challan',
   'Welcome Kit & ATM Dongle', 'Termination & Legal Notice', 'Tax Invoice / Bill of Supply', 'Board Resolution / Authority Letter', 'Other Commercial Document',
 ]
-export const CHEQUE_BANKS = ['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Bank of Baroda', 'Punjab National Bank', 'Kotak Mahindra Bank']
+/** Sumit's COURIER_OPTIONS (Courier Service Provider / Courier Provider and the "All Couriers" filter). */
+export const COURIER_OPTIONS = ['BlueDart', 'DTDC', 'Speed Post', 'Trackon', 'Professional Couriers', 'Hand Delivery']
+/** Courier values that need no docket / AWB (Sumit's "Hand Delivery"; "By Hand" on older records). */
+export const BY_HAND = ['Hand Delivery', 'By Hand']
+/** Sumit's Internal Recipient Department list (inward); also used for the outward Dispatching Department. */
+export const DAK_DEPARTMENTS = ['Cheque Clearing Team', 'Legal & Compliance', 'ATM Operations & Logistics', 'Finance & Accounts', 'Franchise Onboarding Desk']
+/** Sumit's "Documents in this Dak" categories (inward Document Category). */
+export const DOCUMENT_CATEGORIES = [
+  'Security Cheque', 'Franchise Agreement (Stamp Paper)', 'KYC Dossier (PAN, Aadhaar, Bank Details)', 'NOC & Bank Solvency Certificate', 'Affidavit & Indemnity Bond',
+  'ATM Key Handover Memo', 'Cash Loading Register physical copy', 'Welcome Kit & ATM Dongle', 'Termination & Legal Notice', 'Other Commercial Papers',
+]
+/** A Sumit list plus the record's stored value when it is an older v2 value, so editing an old record still shows it. */
+export const withCurrent = (list: string[], current?: string) => (current && !list.includes(current) ? [...list, current] : list)
+export const CHEQUE_BANKS =['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Bank of Baroda', 'Punjab National Bank', 'Kotak Mahindra Bank']
 export type ChequeLinkType = ChequeRecord['linkType']
 export const CHEQUE_LINK_TYPES: { value: ChequeLinkType; label: string }[] = [
   { value: 'CONTAINS', label: 'CONTAINS (Original Instrument Inside Parcel)' },

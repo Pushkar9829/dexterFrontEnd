@@ -369,7 +369,7 @@ function StageView({ r, stage, onBack }: { r: InstallRecord; stage: StageKey; on
                   <span className="text-[10.5px] font-semibold text-slate-500">Status:</span>
                   {editable ? (
                     <select value={e.status} onChange={(ev) => setStatus(stage, it.key, { status: ev.target.value })} className="flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold">
-                      {[...new Set([...it.statuses, ...(it.key === 'vsat_company' ? [] : ['Pending'])])].map((s) => (
+                      {[...new Set([...it.statuses, ...(it.key === 'vsat_company' ? [] : ['Pending']), e.status])].map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>

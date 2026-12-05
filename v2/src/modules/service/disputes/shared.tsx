@@ -437,6 +437,16 @@ export type CbEmailData = CbComms & {
 }
 const CB_EMAIL_RECIPIENTS = 'disputes@hitachi-payments.com, ops-reco@bankops.in'
 
+/** Template, recipients and subject of the system-generated dispute email (Sumit 8d8afe2). */
+export function cbEmailMeta(d: CbEmailData) {
+  const ffm = d.fundingModel === 'Full Funding'
+  return {
+    template: ffm ? 'Hitachi Full Funding (FFM) Dispute Notification Template v2.4' : 'Self Funding (SF) WLAO Dispute Escalation Template v1.8',
+    to: CB_EMAIL_RECIPIENTS,
+    subject: `[${ffm ? 'FFM' : 'SF'} Chargeback Dispute] ATM: ${d.atmId} | RRN: ${d.rrn} | Amount: ₹${d.txnAmount} | Error: ${d.errorDescription}`,
+  }
+}
+
 /** v1 "System-Generated Dispute Email": Email Template, Recipients (To / CC), Subject and Generated Body Preview. */
 export function CbEmailPreview({ d }: { d: CbEmailData }) {
   const ffm = d.fundingModel === 'Full Funding'

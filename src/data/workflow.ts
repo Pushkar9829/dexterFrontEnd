@@ -320,19 +320,31 @@ export const addressSnapshot = (a: Address) => `${a.name}, ${a.organization}, ${
 export type ChecklistItem = { key: string; label: string; statuses: string[]; photos: 'Multiple' | 'Optional' | 'None'; mandatory: boolean; active: boolean }
 export type ChecklistConfig = { readiness: ChecklistItem[]; equipment: ChecklistItem[] }
 const CK = (key: string, label: string, statuses: string[], photos: ChecklistItem['photos'] = 'Multiple', mandatory = true): ChecklistItem => ({ key, label, statuses, photos, mandatory, active: true })
+// Per-item status options = Sumit's SiteInstallationForm (8d8afe2), same values and order (backend DEFAULT_CHECKLISTS).
+const CK_EQ = ['Delivered', 'Installation Pending', 'Installation Done', 'Pending']
+const CK_EQ_NR = [...CK_EQ, 'Not Required']
 export const checklistStore = createStore<ChecklistConfig>('dexter.wf.checklists.v1', () => ({
-  readiness: ['TIS Status', 'Electrical Work', 'DB Box', 'Signage Board', 'Lollypop', 'Grouting', 'Monkey Cage', 'Hitachi Branding'].map((l) => CK(l.toLowerCase().replace(/\W+/g, '_'), l, ['Complete', 'Pending', 'N/A'])),
+  readiness: [
+    CK('tis_status', 'TIS Status', ['Complete', 'Pending', 'Under Verification']),
+    CK('electrical_work', 'Electrical Work', ['Complete', 'Pending', 'In Progress']),
+    CK('db_box', 'DB Box', CK_EQ_NR),
+    CK('signage_board', 'Signage Board', ['Done', 'Pending', 'Fabrication Pending']),
+    CK('lollypop', 'Lollypop', ['Done', 'Pending', 'In Progress']),
+    CK('grouting', 'Grouting', ['Done', 'Pending', 'In Progress']),
+    CK('monkey_cage', 'Monkey Cage', ['Done', 'Pending', 'Not Required']),
+    CK('hitachi_branding', 'Hitachi Branding', ['Done', 'Pending', 'Artwork Approved']),
+  ],
   equipment: [
     CK('atm_type', 'ATM Machine Type', ['Delivered', 'Pending']),
-    CK('atm_installed', 'ATM Machine', ['Installed', 'Pending']),
-    CK('it', 'Isolation Transformer (IT)', ['Done', 'Pending']),
-    CK('stabilizer', 'Stabilizer', ['Done', 'Pending']),
-    CK('ups', 'UPS', ['Done', 'Pending']),
-    CK('battery', 'Battery', ['Delivered', 'Pending']),
-    CK('battery_cage', 'Battery Cage', ['Done', 'Pending']),
-    CK('camera', 'Camera', ['Done', 'Pending']),
-    CK('dvr', 'DVR', ['Done', 'Pending']),
-    CK('vsat', 'V-SAT / Router', ['Installed', 'Pending']),
+    CK('atm_installed', 'ATM Machine', ['Delivered / Pending / Installation Pending', ...CK_EQ]),
+    CK('it', 'Isolation Transformer (IT)', CK_EQ_NR),
+    CK('stabilizer', 'Stabilizer', CK_EQ_NR),
+    CK('ups', 'UPS', CK_EQ),
+    CK('battery', 'Battery', CK_EQ_NR),
+    CK('battery_cage', 'Battery Cage', ['Delivered', 'Installation Done', 'Pending', 'Not Required']),
+    CK('camera', 'Camera', ['Delivered', 'Installation Pending', 'Installation Done', 'Working / Live', 'Pending', 'Not Required']),
+    CK('dvr', 'DVR', ['Delivered', 'Installation Pending', 'Installation Done', 'Configured / Live', 'Pending', 'Not Required']),
+    CK('vsat', 'V-SAT / Router', ['Delivered', 'Installation Pending', 'Installation Done', 'Router (Substitute)', 'Router (Substitute) - Delivered', 'Router (Substitute) - Installation Done', 'Pending', 'Not Required']),
     CK('vsat_company', 'V-SAT / Router Company', ['Company name', 'N/A'], 'Optional', false),
   ],
 }))

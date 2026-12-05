@@ -13,7 +13,7 @@ import { useChecklists } from '@/data/workflow'
 import { useSites } from '@/data/network'
 import { findSite, startProject, suggestSites, useProjects, type SiteMasterRow } from '@/data/projects'
 import {
-  DOC_FIELDS, DOC_STATUSES, STAGES, canInstall, currentStage, franchiseContactOf, installCompletion, isEditable, overallStatus,
+  DOC_FIELDS, DOC_STATUSES, STAGES, canInstall, currentStage, franchiseContactOf, installCompletion, isDone, isEditable, isNA, overallStatus,
   installLoader, refreshInstall, stageState, startInstallationAsync, useExecutives, useInstallAccess, useSiteInfo, useSiteInstallations, validateForSubmission,
   type ChecklistEntry, type EntryStage, type InstallEngineers, type InstallRecord, type ItemReview, type StageKey,
 } from '@/data/siteInstallation'
@@ -502,7 +502,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                           </Select>
                         ) : null}
                         <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { status: ev.target.value })} aria-label={`${label} status`}>
-                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending'])])].map((s) => (
+                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending']), e.status])].map((s) => (
                             <option key={s} value={s}>{s}</option>
                           ))}
                         </Select>
@@ -513,7 +513,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                     ) : (
                       <div className="flex flex-wrap items-center gap-1">
                         {make && e.value ? <span className="font-medium text-ink">{ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value}</span> : null}
-                        <Badge tone={e.status === 'N/A' ? 'neutral' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
+                        <Badge tone={isNA(e.status) ? 'neutral' : isDone(e.status) ? 'success' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
                       </div>
                     )}
                   </td>

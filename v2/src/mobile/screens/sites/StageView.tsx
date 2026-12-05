@@ -102,7 +102,7 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
                   {editable ? (
                     <MField label="Status">
                       <MSelect value={e.status} onChange={(ev) => setStatus(stage, it.key, { status: ev.target.value })}>
-                        {[...new Set([...it.statuses, ...(it.key === 'vsat_company' ? [] : ['Pending'])])].map((s) => (
+                        {[...new Set([...it.statuses, ...(it.key === 'vsat_company' ? [] : ['Pending']), e.status])].map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>

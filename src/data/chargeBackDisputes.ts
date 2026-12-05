@@ -61,6 +61,8 @@ export interface ChargeBackDisputeRecord {
   emailResponseDate?: string
   frRemark?: string
   wlaoRemark?: string
+  /** Sumit "Send Email Now": dispute email logged as sent. */
+  disputeEmail?: { at: string; by: string; to: string; template: string; subject: string }
   dataVerified?: { by: string; at: string }
   franchiseNotifiedAt?: string
   evidence?: CbEvidence
@@ -500,6 +502,7 @@ type ApiCb = {
   atmId: string; siteId: string; frId: string; franchiseName: string; funding: FundingModel; cardNumber: string; rrn: string
   txnAmountPaise: number; disputeAmountPaise: number; txnDate: string; txnTime: string; txnType: string; reason: string; status: string
   natureOfIncident?: string; adjustedAmountPaise?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string
+  disputeEmail?: { at: string; by: string; byName: string; to: string; template: string; subject: string }
   dataVerified?: { by: string; byName: string; at: string }
   escalation?: { at: string; level: number; note: string }
   evidence?: ApiEvidence
@@ -533,6 +536,7 @@ export function cbFromApi(d: ApiCb): ChargeBackDisputeRecord {
     txnAmount: fromPaise(d.txnAmountPaise), disputeAmount: fromPaise(d.disputeAmountPaise), txnDate: d.txnDate ?? '', txnTime: d.txnTime ?? '', txnType: d.txnType ?? '', reason: d.reason ?? '',
     natureOfIncident: d.natureOfIncident, adjustedAmount: d.adjustedAmountPaise === undefined ? undefined : fromPaise(d.adjustedAmountPaise),
     hitachiEmailDate: d.hitachiEmailDate, emailResponseDate: d.emailResponseDate, frRemark: d.frRemark, wlaoRemark: d.wlaoRemark,
+    disputeEmail: d.disputeEmail ? { at: d.disputeEmail.at, by: d.disputeEmail.byName || d.disputeEmail.by, to: d.disputeEmail.to, template: d.disputeEmail.template, subject: d.disputeEmail.subject } : undefined,
     dataVerified: d.dataVerified ? { by: d.dataVerified.byName ?? d.dataVerified.by, at: d.dataVerified.at } : undefined,
     franchiseNotifiedAt: d.receivedAt,
     evidence: ev,
@@ -689,6 +693,16 @@ export async function saveCbCommunicationAsync(id: string, c: CbCommunication): 
     ...x, ...(Object.fromEntries(keys.map((k) => [k, k === 'adjustedAmount' ? Number(c[k]) : String(c[k] ?? '').trim()])) as Partial<ChargeBackDisputeRecord>),
     history: [...x.history, { at, by, text: `Communication & remarks updated (${keys.join(', ')})` }],
   }))
+  return { ok: true, id }
+}
+/** Sumit "Send Email Now": log the system-generated dispute email as sent on the record. */
+export async function sendCbDisputeEmailAsync(id: string, e: { template: string; to: string; subject: string }): Promise<Result> {
+  const r = get(id)
+  if (!r) return { ok: false, error: 'Dispute not found' }
+  if (apiEnabled) return actCb(() => httpPost<ApiCb>(CP(id, 'dispute-email'), e))
+  const at = nowIso()
+  const by = actorName()
+  patch(id, (x) => ({ ...x, disputeEmail: { at, by, ...e }, history: [...x.history, { at, by, text: `Dispute email sent to ${e.to} (${e.template})` }] }))
   return { ok: true, id }
 }
 export const verifyCbEvidenceAsync = (id: string, result: 'Matched' | 'Mismatch', note: string): Promise<Result> =>

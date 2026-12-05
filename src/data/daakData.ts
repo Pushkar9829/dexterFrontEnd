@@ -561,7 +561,7 @@ export function createOutward(input: OutwardInput): Result {
   const addr = addressStore.get().find((a) => a.id === input.addressId)
   if (!addr) return { ok: false, error: 'Pick a dispatch address from the Address Master.' }
   if (!input.recipientName.trim() || !input.document.name.trim() || !input.courierCompany || !input.dispatchDate) return { ok: false, error: 'Recipient, document, courier / postal company and dispatch date are required.' }
-  if (input.courierCompany !== 'By Hand' && !input.awb.trim()) return { ok: false, error: 'AWB / tracking number is required for courier and postal dispatch.' }
+  if (input.courierCompany !== 'By Hand' && input.courierCompany !== 'Hand Delivery' && !input.awb.trim()) return { ok: false, error: 'AWB / tracking number is required for courier and postal dispatch.' }
   if (input.charges < 0) return { ok: false, error: 'Dispatch charges cannot be negative.' }
   const s = daakStore.get()
   const id = nextId('DAAK-OUT', s.outward.map((r) => r.id))

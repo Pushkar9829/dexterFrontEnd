@@ -103,7 +103,7 @@ function Editor({ tab, items, save: saveRemote }: { tab: Tab; items: ChecklistIt
       else if (seen.has(label)) e[r.key] = 'Duplicate particular name.'
       else if (sts.length === 0) e[r.key] = 'Give at least one status.'
       else if (new Set(sts.map((s) => s.toLowerCase())).size !== sts.length) e[r.key] = 'Statuses must be different.'
-      else if (sts.length > 10 || sts.some((s) => s.length > 30)) e[r.key] = 'Up to 10 statuses of at most 30 characters.'
+      else if (sts.length > 10 || sts.some((s) => s.length > 50)) e[r.key] = 'Up to 10 statuses of at most 50 characters.'
       seen.add(label)
     })
     if (!rows.some((r) => r.active)) e._ = 'At least one item must stay active.'

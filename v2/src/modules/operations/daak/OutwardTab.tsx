@@ -8,7 +8,7 @@ import { addHrmsExpense } from '@/data/hrmsExpenses'
 import { apiEnabled } from '@/data/opsApi'
 import { addressSnapshot, useAddresses, useHierarchy } from '@/data/workflow'
 import {
-  COURIER_COMPANIES, DELIVERY_STATUSES, DEPARTMENTS, DOCUMENT_TYPES, PAID_BY_KINDS,
+  DELIVERY_STATUSES, PAID_BY_KINDS,
   approveOutwardAsync, attachOutwardFileAsync, createDakExpenseAsync, createOutwardAsync, setDeliveryStatusAsync, useDaakState,
   type DeliveryStatus, type OutwardDak, type OutwardInput, type PaidByKind,
 } from '@/data/daakData'
@@ -23,9 +23,7 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { AddressEditor } from './AddressTab'
 import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
-import { ATTACHMENT_DOCUMENT_TYPES, DAK_BRANCHES, DISPATCH_BRANCHES, EMAIL_RE, outX, type OutwardExtras } from './sumitFields'
-
-const DOC_MENU = [...new Set([...ATTACHMENT_DOCUMENT_TYPES, ...DOCUMENT_TYPES])]
+import { ATTACHMENT_DOCUMENT_TYPES, BY_HAND, COURIER_OPTIONS, DAK_BRANCHES, DAK_DEPARTMENTS, DISPATCH_BRANCHES, EMAIL_RE, outX, withCurrent, type OutwardExtras } from './sumitFields'
 
 /** Address Master picker — search and reuse a saved address, or add a new one. */
 function AddressPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -83,8 +81,8 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
   const addresses = useAddresses()
   const [d, setD] = useState<Draft>(() => ({
     dispatchDate: new Date().toISOString().slice(0, 10), branch: DISPATCH_BRANCHES[0], recipientName: '', recipientPhone: '', recipientEmail: '', addressId: '',
-    document: { name: '', type: '', reference: '', particulars: '' }, copy: null, courierCompany: '', awb: '', charges: 0, paidBy: { kind: 'Employee', name: me }, paymentProof: null,
-    department: 'Operations', costCentre: '', handledBy: people.includes(me) ? me : '', remarks: '', inwardRef: '',
+    document: { name: '', type: '', reference: '', particulars: '' }, copy: null, courierCompany: COURIER_OPTIONS[0], awb: '', charges: 0, paidBy: { kind: 'Employee', name: me }, paymentProof: null,
+    department: 'ATM Operations & Logistics', costCentre: '', handledBy: people.includes(me) ? me : '', remarks: '', inwardRef: '',
   }))
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -103,7 +101,7 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
     toast.success(`Outward dak ${res.id} saved — address & courier details recorded`)
     onClose()
   }
-  const paidByOptions = d.paidBy.kind === 'Employee' ? people : d.paidBy.kind === 'Department' ? DEPARTMENTS : ['Dexter India – Operations', 'Dexter India – Head Office']
+  const paidByOptions = d.paidBy.kind === 'Employee' ? people : d.paidBy.kind === 'Department' ? withCurrent(DAK_DEPARTMENTS, d.paidBy.name) : ['Dexter India – Operations', 'Dexter India – Head Office']
   return (
     <Modal
       open
@@ -124,8 +122,8 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
           <div className="grid gap-3 sm:grid-cols-2">
             <TextF label="Dispatch date" required type="date" value={d.dispatchDate} onChange={(v) => setD((x) => ({ ...x, dispatchDate: v }))} />
             <SelectF label="Dispatching Branch / Hub" required options={DISPATCH_BRANCHES} value={d.branch ?? ''} onChange={(v) => setD((x) => ({ ...x, branch: v }))} />
-            <SelectF label="Courier Provider" required options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => setD((x) => ({ ...x, courierCompany: v }))} />
-            <TextF label="Docket / AWB Tracking Number" required={d.courierCompany !== 'By Hand'} placeholder="e.g. BD-994102911" value={d.awb} onChange={(v) => setD((x) => ({ ...x, awb: v }))} />
+            <SelectF label="Courier Provider" required options={COURIER_OPTIONS} value={d.courierCompany} onChange={(v) => setD((x) => ({ ...x, courierCompany: v }))} />
+            <TextF label="Docket / AWB Tracking Number" required={!BY_HAND.includes(d.courierCompany)} placeholder="e.g. BD-994102911" value={d.awb} onChange={(v) => setD((x) => ({ ...x, awb: v }))} />
             <Field label="Postal / Courier Charges (₹)">
               {/* MoneyInput works in paise; the dak store keeps whole rupees */}
               <MoneyInput value={Math.round((d.charges || 0) * 100)} onChange={(p: number | null) => setD((x) => ({ ...x, charges: Math.max(0, (p ?? 0) / 100) }))} />
@@ -133,7 +131,7 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
             <TextF label="Recipient Name / Entity" required placeholder="Franchisee / Bank Manager / Vendor" value={d.recipientName} onChange={(v) => setD((x) => ({ ...x, recipientName: v }))} />
             <TextF label="Recipient Phone" placeholder="+91 98250 XXXXX" value={d.recipientPhone ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientPhone: v }))} />
             <TextF label="Recipient Email" type="email" placeholder="recipient@domain.com" value={d.recipientEmail ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientEmail: v }))} />
-            <SelectF label="Dispatching Department" options={DEPARTMENTS} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
+            <SelectF label="Dispatching Department" options={DAK_DEPARTMENTS} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
             <SelectF label="Handled By Staff" options={people} value={d.handledBy ?? ''} onChange={(v) => setD((x) => ({ ...x, handledBy: v }))} />
           </div>
           <AddressPicker value={d.addressId} onChange={pickAddress} />
@@ -145,7 +143,7 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
             <SelectF
               label="Document Dropdown Menu"
               required
-              options={d.document.type && !DOC_MENU.includes(d.document.type) ? [...DOC_MENU, d.document.type] : DOC_MENU}
+              options={withCurrent(ATTACHMENT_DOCUMENT_TYPES, d.document.type)}
               value={d.document.type}
               onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, type: v, name: !x.document.name || x.document.name === x.document.type ? v : x.document.name } }))}
             />
@@ -423,7 +421,7 @@ export default function OutwardTab() {
           </Select>
           <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
             <option value="">All Couriers</option>
-            {COURIER_COMPANIES.map((c) => (
+            {COURIER_OPTIONS.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Select>
