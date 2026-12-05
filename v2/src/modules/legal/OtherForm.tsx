@@ -133,7 +133,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
           <CardHeader title="Site" icon="atm" />
           <div className="grid gap-3 p-4 sm:grid-cols-3">
             <div className="sm:col-span-3">
-              <SitePicker id="od-site" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+              <SitePicker id="od-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
             </div>
             <Field label="Franchisee name" htmlFor="od-fr" hint="Filled from the franchise when left empty.">
               <Input id="od-fr" disabled={!canFields} maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
@@ -149,7 +149,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
         <Card>
           <CardHeader title="Document" icon="folder" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
-            <Field label="Category" required htmlFor="od-cat" error={err.category}>
+            <Field label="Document Category" required htmlFor="od-cat" error={err.category}>
               <Select id="od-cat" disabled={!canFields} value={f.category} invalid={!!err.category} onChange={set('category')}>
                 <option value="">Choose category</option>
                 {OTHER_CATEGORIES.map((c) => (
@@ -163,7 +163,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             <Field label="Reference number" htmlFor="od-ref">
               <Input id="od-ref" disabled={!canFields} maxLength={60} value={f.docRefNumber} onChange={set('docRefNumber')} />
             </Field>
-            <Field label="Issuing authority" htmlFor="od-auth">
+            <Field label="Issuing Authority / Bank / Society" htmlFor="od-auth">
               <Input id="od-auth" disabled={!canFields} maxLength={150} value={f.issuingAuthority} onChange={set('issuingAuthority')} />
             </Field>
             <Field label="Issue date" htmlFor="od-iss">
@@ -184,15 +184,22 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
                 onReason={(s) => (setStatusReason(s), setErr(({ reason: _, ...rest }) => rest))}
               />
             ) : (
-              <Field label="Status" htmlFor="od-status" hint={rec ? 'Your role cannot change the status.' : 'New documents start as Pending review; another person verifies them.'}>
+              <Field label="Verification Status" htmlFor="od-status" hint={rec ? 'Your role cannot change the status.' : 'New documents start as Pending review; another person verifies them.'}>
                 <div id="od-status" className="flex h-8 items-center">
                   <StatusPill status={rec?.status ?? 'Pending Review'} />
                 </div>
               </Field>
             )}
+            {rec ? (
+              <Field label="Verified By Staff" htmlFor="od-verified-by" hint="Recorded when another person verifies the document.">
+                <div id="od-verified-by" className="flex h-8 items-center text-[13px] text-ink">
+                  {rec.verifiedBy || '—'}
+                </div>
+              </Field>
+            ) : null}
             <div className="sm:col-span-2">
               {canFields ? (
-                <FilePicker id="od-files" label="Files" multiple files={files} onFiles={setFiles} stored={stored} onRemoveStored={(i) => setStored((s) => s.filter((_, j) => j !== i))} />
+                <FilePicker id="od-files" label="Attached Files" multiple files={files} onFiles={setFiles} stored={stored} onRemoveStored={(i) => setStored((s) => s.filter((_, j) => j !== i))} />
               ) : (
                 <p className="text-xs text-muted">{stored.length} file{stored.length === 1 ? '' : 's'} attached (open the record to download).</p>
               )}

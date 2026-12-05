@@ -16,7 +16,7 @@ export const PVC_STATUSES = ['Active', 'Pending', 'Not Generated', 'Signature Pe
 /** Active and Expired records are locked (server: PVC_LOCKED_STATUSES). Changes go through "Request modification". */
 export const PVC_LOCKED = ['Active', 'Expired']
 export const isPvcLocked = (status?: string) => !!status && PVC_LOCKED.includes(status)
-const FILTERS = ['q', 'status', 'franchise', 'model', 'pvcFrom', 'pvcTo', 'expFrom', 'expTo', 'expiring'] as const
+const FILTERS = ['q', 'status', 'site', 'franchise', 'model', 'pvcFrom', 'pvcTo', 'expFrom', 'expTo', 'expiring'] as const
 
 /** Police verification certificates register (GET /legal/pvc). */
 export default function PvcList() {
@@ -31,12 +31,14 @@ export default function PvcList() {
   const all = list.data ?? []
   const today = istDay()
   const in30 = istDay(30)
+  const siteIds = useMemo(() => [...new Set(all.map((r) => r.siteId).filter(Boolean))].sort(), [all])
   const franchises = useMemo(() => [...new Set(all.map((r) => r.franchiseName).filter(Boolean))].sort(), [all])
   const models = useMemo(() => [...new Set(all.map((r) => r.model).filter(Boolean))].sort(), [all])
   const rows = useMemo(() => {
     const q = values.q.toLowerCase()
     return all.filter((r) => {
       if (values.status && r.status !== values.status) return false
+      if (values.site && r.siteId !== values.site) return false
       if (values.franchise && r.franchiseName !== values.franchise) return false
       if (values.model && r.model !== values.model) return false
       if (values.pvcFrom && (!r.pvcDate || r.pvcDate < values.pvcFrom)) return false
@@ -115,7 +117,13 @@ export default function PvcList() {
             <option value="30">Expiring in 30 days ({expiringSoon})</option>
             <option value="expired">Expired ({expiredCount})</option>
           </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+          <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
+            <option value="">Site ID: all</option>
+            {siteIds.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise Name">
             <option value="">Any franchise</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
@@ -173,7 +181,7 @@ export default function PvcList() {
               },
               {
                 key: 'fr',
-                header: 'Franchise',
+                header: 'Franchise Name',
                 cell: (r: PvcRec) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName || '—'}</span>

@@ -20,6 +20,12 @@ export function DenomCard({ title, hint, icon: I, tone = 'teal', counts, onChang
           {hint ? <p className="text-[12px] text-slate-500">{hint}</p> : null}
         </div>
       </div>
+      {/* v1 (Sumit) column heads: Denomination · Count · Amount (₹) */}
+      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-3.5 py-1.5 text-[11px] font-bold text-slate-500">
+        <span>Denomination</span>
+        <span>Count</span>
+        <span>Amount (₹)</span>
+      </div>
       <div className="divide-y divide-slate-100 border-t border-slate-100">
         {DENOMS.map((d) => (
           <div key={d} className="flex items-center gap-3 px-3.5 py-2">

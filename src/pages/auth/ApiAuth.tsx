@@ -2,7 +2,7 @@
 // VITE_API_URL is not set; each of them renders the matching screen below in API mode.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, ArrowRight, Eye, EyeOff, Hourglass, LoaderCircle, Lock, Mail, Monitor, MonitorSmartphone, Phone, RefreshCw, ShieldAlert, ShieldX, Users } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Eye, EyeOff, Hourglass, KeyRound, LoaderCircle, Lock, Mail, Monitor, MonitorSmartphone, Phone, RefreshCw, ShieldAlert, ShieldX, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Field'
 import { ApiError } from '@/lib/api'
@@ -160,6 +160,18 @@ export function ApiLogin() {
             <Mail size={13.5} /> Email ID
           </button>
         </div>
+        {/* Authentication method (Sumit's label). The password is always asked first; the OTP follows as the second factor (MFA / new device). */}
+        <div>
+          <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-400">AUTHENTICATION METHOD</span>
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold" aria-label="Authentication method: password, then OTP verification">
+            <span className={seg(true)}>
+              <Lock size={13.5} /> Password
+            </span>
+            <span className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-slate-500" title="Asked after the password">
+              <KeyRound size={13.5} /> OTP Verification
+            </span>
+          </div>
+        </div>
         {channel === 'phone' ? (
           <div className={inputBox}>
             <div className="h-10 px-2.5 rounded-xl bg-blue-50/80 text-[#0066FF] font-black text-xs flex items-center border border-blue-100">+91</div>
@@ -168,7 +180,12 @@ export function ApiLogin() {
         ) : (
           <div className={inputBox}>
             <Mail size={18} className="ml-2 text-[#0066FF]" />
-            <input aria-label="Registered email ID" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@dexterindia.in" autoComplete="email" className="flex-1 bg-transparent text-[13.5px] font-bold focus:outline-none" />
+            <div className="flex-1 min-w-0">
+              <label htmlFor="api-login-email" className="mb-1 block text-[10px] font-bold leading-none tracking-tight text-slate-400">
+                Work Email Address
+              </label>
+              <input id="api-login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@dexterindia.in" autoComplete="email" className="w-full bg-transparent text-[13.5px] font-bold focus:outline-none" />
+            </div>
           </div>
         )}
         <div className={inputBox}>
@@ -513,7 +530,7 @@ export function ApiForgotPassword() {
     <AuthLayout>
       <AuthTitle title="Recover your account" sub="We will send a one-time code to the email ID registered on your Dexter India account." />
       <form onSubmit={submit} className="space-y-5">
-        <Input label="Registered email ID or mobile number" name="identity" value={value} onChange={(e) => setValue(e.target.value)} placeholder="name@dexterindia.in" leading={<Mail size={18} className="text-muted" />} />
+        <Input label="Registered work email or mobile number" name="identity" value={value} onChange={(e) => setValue(e.target.value)} placeholder="name@dexterindia.in" leading={<Mail size={18} className="text-muted" />} />
         {error && (
           <Alert tone="error" title="Cannot send the code">
             {error}

@@ -123,6 +123,11 @@ export type EodRecord = {
   exceptionalReason?: string // why CRM created it instead of the franchise (§5.1.1)
   counterSlip: { file: string; size: number; slipNo: string; slipDate: string; amount: number }
   declaredCash: number
+  /** CRM EOD docket fields (Sumit 8d8afe2 CrmEodDocketForm): Mobile No., Remark, Counter file, CBR - For Physical Cash Summary. */
+  mobileNo?: string
+  remark?: string
+  counterFile?: { name: string; size: number }
+  cbrSummary?: CbrSummary
   rule: { passed: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
   docket?: { no: string; at: string; by: string; emailId?: string }
   otcLinkToken?: string
@@ -336,6 +341,28 @@ function patch(id: string, fn: (r: EodRecord) => EodRecord) {
 }
 const line = (text: string, by = actorName()) => ({ at: nowIso(), by, text })
 
+// ── CBR - For Physical Cash Summary (Sumit 8d8afe2 CrmEodDocketForm) ───────
+export const CBR_PARTICULARS = [
+  { key: 'opening', label: 'Opening Balance', info: 'Cash balance available at the beginning of the replenishment cycle' },
+  { key: 'dispensed', label: 'Cash Dispensed', info: 'Total amount dispensed by the ATM since last reconciliation' },
+  { key: 'purge', label: 'Cash in Purge Bin', info: 'Notes diverted to purge/reject bin due to pick/sensor errors' },
+  { key: 'cassettes', label: 'Cash in Cassettes', info: 'Current physical currency residing inside currency cassettes' },
+  { key: 'physical', label: 'Physical Cash Before Replenishment', info: 'Actual physical count verified in the ATM before adding fresh notes' },
+  { key: 'overage', label: 'Overage', info: 'Excess cash detected beyond system switch records' },
+  { key: 'shortage', label: 'Shortage', info: 'Deficit cash detected compared to system switch records' },
+  { key: 'replenishment', label: 'Cash Replenishment', info: 'Fresh currency loaded during the current cycle' },
+  { key: 'closing', label: 'Closing Balance', info: 'Final verified balance following replenishment' },
+  { key: 'switch', label: 'Switch Counter', info: 'Terminal electronic balance recorded by the host switch' },
+] as const
+export type CbrParticular = (typeof CBR_PARTICULARS)[number]['key']
+/** Column order of the denomination table: Type 1 - 200, Type 2 - 100, Type 3 - 500, Type 4 - 2000. */
+export const CBR_DENOMS = [200, 100, 500, 2000] as const
+export type CbrSummary = { matrix: Partial<Record<CbrParticular, number[]>>; remarks?: string; physicalTotal: number; replenishTotal: number; dispensedTotal: number; closingTotal: number; submittedAt: string }
+export const cbrRowTotal = (row?: (number | string)[]) => (row ?? []).reduce<number>((s, n, i) => s + (Number(n) || 0) * (CBR_DENOMS[i] ?? 0), 0)
+export function cbrSummaryOf(matrix: Partial<Record<CbrParticular, number[]>>, remarks?: string): CbrSummary {
+  return { matrix, remarks: remarks?.trim() || undefined, physicalTotal: cbrRowTotal(matrix.physical), replenishTotal: cbrRowTotal(matrix.replenishment), dispensedTotal: cbrRowTotal(matrix.dispensed), closingTotal: cbrRowTotal(matrix.closing), submittedAt: nowIso() }
+}
+
 // ── request (Routine / Cash Audit) ──────────────────────────────────────
 export type EodRequestInput = {
   type: EodType
@@ -352,6 +379,10 @@ export type EodRequestInput = {
   ackLang: 'Hindi' | 'English'
   ackChecked: boolean
   exceptionalReason?: string // required when CRM creates it on the web
+  mobileNo?: string
+  remark?: string
+  counterFile?: { name: string; size: number } | null
+  cbrSummary?: CbrSummary | null
 }
 
 /** UAT 8 — every mandatory field of an EOD request. Returns field → message. */
@@ -394,6 +425,7 @@ export function createEodRequest(i: EodRequestInput, channel: EodRecord['channel
     channel, exceptionalReason: i.exceptionalReason?.trim() || undefined,
     counterSlip: { file: i.file!.name, size: i.file!.size, slipNo: i.slipNo.trim(), slipDate: i.slipDate, amount: Number(i.slipAmount) },
     declaredCash: Number(i.declaredCash),
+    mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFile: i.counterFile ?? undefined, cbrSummary: i.cbrSummary ?? undefined,
     rule: { ...rule, checkedAt: nowIso() },
     events: [],
     stage: rule.passed ? 'Pending Verification' : 'Exception Review',
@@ -675,6 +707,7 @@ export type ApiEod = {
   eodId: string; type: EodType; siteId: string; atmId: string; frId: string; franchiseName: string; siteType: string; funding: EodFunding; machineType: 'CRM'; eodDate: string
   category?: EodCategory; auditReason?: string; auditReasonOther?: string; channel: EodRecord['channel']; exceptionalReason?: string
   counterSlip: { fileId?: string; name: string; size: number; slipNo: string; slipDate: string; amountPaise: number }; declaredCashPaise: number
+  mobileNo?: string; remark?: string; counterFile?: { fileId?: string; name: string; size: number }; cbrSummary?: CbrSummary
   rule: { passed: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedByName?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
   docket?: { no: string; at: string; by: string; byName?: string; emailId?: string }; otcLinkToken?: string; otcLinkIssuedAt?: string; otc?: Otc & { generatedByUserId?: string }
   events?: ApiEvent[]; cash?: { mode: 'Cash Replacement' | 'Cash Loading'; amountPaise: number; remarks?: string; ack: ApiAck; at: string; by: string; byName?: string }
@@ -705,6 +738,7 @@ export function fromApiEod(r: ApiEod): EodRecord {
     category: r.category, auditReason: r.auditReason, auditReasonOther: r.auditReasonOther, channel: r.channel, exceptionalReason: r.exceptionalReason,
     counterSlip: { file: r.counterSlip?.name ?? '', size: r.counterSlip?.size ?? 0, slipNo: r.counterSlip?.slipNo ?? '', slipDate: r.counterSlip?.slipDate ?? '', amount: fromPaise(r.counterSlip?.amountPaise) },
     declaredCash: fromPaise(r.declaredCashPaise),
+    mobileNo: r.mobileNo, remark: r.remark, counterFile: r.counterFile ? { name: r.counterFile.name, size: r.counterFile.size } : undefined, cbrSummary: r.cbrSummary,
     rule: { passed: r.rule?.passed ?? false, message: r.rule?.message ?? '', checkedAt: r.rule?.checkedAt ?? '', reviewedBy: r.rule?.reviewedByName ?? r.rule?.reviewedBy, reviewedAt: r.rule?.reviewedAt, decision: r.rule?.decision, remark: r.rule?.remark },
     docket: r.docket ? { no: r.docket.no, at: r.docket.at, by: r.docket.byName ?? r.docket.by, emailId: r.docket.emailId } : undefined,
     otcLinkToken: r.otcLinkToken, otcLinkIssuedAt: r.otcLinkIssuedAt,
@@ -754,16 +788,19 @@ async function act(fn: () => Promise<ApiEod>, reloadHistory = false): Promise<st
 const ackBody = (lang: 'Hindi' | 'English') => ({ lang, accepted: true as const })
 
 /** Create a CRM-exceptional (web) or franchise EOD request; uploads the counter slip first. */
-export async function createEodRequestAsync(i: EodRequestInput, channel: EodRecord['channel'], slip?: File | null): Promise<{ rec?: EodRecord; error?: string }> {
+export async function createEodRequestAsync(i: EodRequestInput, channel: EodRecord['channel'], slip?: File | null, counter?: File | null): Promise<{ rec?: EodRecord; error?: string }> {
   if (!apiEnabled) return { rec: createEodRequest(i, channel) }
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
   if (!site) return { error: 'Select the site / ATM' }
   try {
     const slipFileId = await uploadDoc(slip, { purpose: 'EOD counter slip', entity: 'EodRecord' })
+    const counterFileId = counter ? await uploadDoc(counter, { purpose: 'EOD counter reading', entity: 'EodRecord' }) : undefined
     const body = {
       type: i.type, atmId: site.atmId, eodDate: i.eodDate, category: i.category || undefined, auditReason: i.type === 'Cash Audit' ? i.auditReason || undefined : undefined, auditReasonOther: i.auditReasonOther?.trim() || undefined,
       slipFileId, slipNo: i.slipNo.trim(), slipDate: i.slipDate, slipAmountPaise: toPaise(Number(i.slipAmount)), declaredCashPaise: toPaise(Number(i.declaredCash)), ack: ackBody(i.ackLang),
       ...(channel === 'Web (CRM exceptional)' && !isFr() ? { exceptionalReason: i.exceptionalReason?.trim() } : {}),
+      mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFileId: counterFileId || undefined,
+      cbrSummary: i.cbrSummary ? { matrix: i.cbrSummary.matrix, remarks: i.cbrSummary.remarks } : undefined,
     }
     const r = await apiCall(() => post<ApiEod>(`${base()}/records`, body))
     return { rec: upsertEod(r) }

@@ -64,16 +64,6 @@ export function CbrEntry() {
 
       {step === 0 ? (
         <>
-          <MField label="Form">
-            <MSegment
-              value={f.mode}
-              onChange={f.setMode}
-              options={[
-                { value: 'axis', label: 'Axis indent' },
-                { value: 'wla', label: 'WLA account' },
-              ]}
-            />
-          </MField>
           <MField label="ATM ID" required hint="Pick your ATM or type its ID.">
             <MInput value={f.atmId} list="v2-cbr-atms" onChange={(e) => f.setAtmId(e.target.value)} placeholder="Search ATM ID" autoComplete="off" />
             <datalist id="v2-cbr-atms">
@@ -87,6 +77,27 @@ export function CbrEntry() {
           <MField label="Date" required>
             <MInput type="date" value={f.txnDate} onChange={(e) => f.setTxnDate(e.target.value)} />
           </MField>
+          {f.mappedMode ? (
+            <MField label="Form" hint="Set by the site's funding category in Site Master">
+              <div className="flex h-12 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-[15px] font-semibold text-slate-900">{f.mappedMode === 'axis' ? 'Axis Indent form' : 'WLA Account form'}</div>
+            </MField>
+          ) : (
+            <>
+              <MBanner tone="warning" title="Funding category not mapped">
+                This site is not yet mapped to Axis Indent or WLA Account in Site Master. Pick the form for today and ask your CRM to map the site.
+              </MBanner>
+              <MField label="Form">
+                <MSegment
+                  value={f.mode}
+                  onChange={f.setMode}
+                  options={[
+                    { value: 'axis', label: 'Axis indent' },
+                    { value: 'wla', label: 'WLA account' },
+                  ]}
+                />
+              </MField>
+            </>
+          )}
           {f.route.ok ? (
             <MBanner tone="success" title={`Saved as ${f.route.kind === 'CBR' ? 'CBR (Cash Replacement)' : 'Cash Loading'}`}>
               {f.route.snap.franchiseName} · {f.route.snap.atmLocation} · {f.route.snap.bank} — {f.route.snap.fundingModel}

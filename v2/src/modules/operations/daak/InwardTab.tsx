@@ -3,6 +3,7 @@
 // tab (`@/data/daakData` *Async → /courier/inward in API mode). Search / status / tag and the open record
 // (`?open=ID`) live in the URL. Create / update: Postal / Courier Executive or Admin (canManageDak), as before.
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useHierarchy } from '@/data/workflow'
 import {
   COURIER_COMPANIES, DAK_MODES, DEPARTMENTS, DOCUMENT_TYPES, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
@@ -18,7 +19,8 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, onSelect } from '../shared'
-import { AuditPanel, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone } from './ui'
+import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone, rupees } from './ui'
+import { CHEQUE_BANKS, CHEQUE_LINK_TYPES, DAK_BRANCHES, EMAIL_RE, inX, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
 
 const localNow = () => {
   const d = new Date()
@@ -31,13 +33,22 @@ const toLocalInput = (iso: string) => {
   return d.toISOString().slice(0, 16)
 }
 
-type Draft = Omit<InwardInput, 'scans'> & { scans: (PickedFile & { kind: string })[] }
+// Draft carries Sumit's extra fields too (Receiving Branch / Hub, Sender Email ID, Cheque Included?, Remarks / Condition Notes)
+type Draft = Omit<InwardInput, 'scans' | 'sender'> & InwardExtras & { scans: (PickedFile & { kind: string })[] }
 const emptyDraft = (receivedBy: string): Draft => ({
-  receivedAt: localNow(), mode: 'Courier', courierCompany: '', docketNo: '',
-  sender: { name: '', organization: '', address: '', phone: '' }, envelope: { number: '', type: '', identification: '' },
+  receivedAt: localNow(), branch: DAK_BRANCHES[0], mode: 'Courier', courierCompany: '', docketNo: '',
+  sender: { name: '', organization: '', address: '', phone: '', email: '' }, envelope: { number: '', type: '', identification: '' },
   documentType: '', description: '', scans: [], receivedBy, department: '', owner: '', rack: '', register: '',
-  mapping: { legalRef: '', siteId: '', atmId: '', franchise: '' }, tags: [],
+  mapping: { legalRef: '', siteId: '', atmId: '', franchise: '' }, tags: [], chequeIncluded: false, remarks: '',
 })
+/** Sumit's required-field checks for the receipt (branch, courier, docket for Courier, sender email format). */
+function draftError(d: Draft): string {
+  if (!d.branch) return 'Receiving Branch / Hub is required.'
+  if (!d.courierCompany) return 'Courier Service Provider is required.'
+  if (d.mode === 'Courier' && !d.docketNo.trim()) return 'Docket / AWB Tracking No. is required for Courier.'
+  if (d.sender.email && !EMAIL_RE.test(d.sender.email)) return 'Sender Email ID is not a valid email address.'
+  return ''
+}
 
 function Group({ title, children, cols = 'sm:grid-cols-3' }: { title: string; children: React.ReactNode; cols?: string }) {
   return (
@@ -52,31 +63,43 @@ function Group({ title, children, cols = 'sm:grid-cols-3' }: { title: string; ch
 function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Draft) => void; people: string[] }) {
   return (
     <div className="space-y-4">
-      <Group title="Receipt">
+      <Group title="Receipt & sender">
         <TextF label="Received date & time" required type="datetime-local" value={d.receivedAt} onChange={(v) => set((x) => ({ ...x, receivedAt: v }))} />
+        <SelectF label="Receiving Branch / Hub" required options={[...DAK_BRANCHES, ...(d.branch && !DAK_BRANCHES.includes(d.branch) ? [d.branch] : [])]} value={d.branch ?? ''} onChange={(v) => set((x) => ({ ...x, branch: v }))} />
         <SelectF label="Courier / postal mode" required options={DAK_MODES} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'By Hand' : x.courierCompany }))} />
-        <SelectF label="Courier / postal company" options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => set((x) => ({ ...x, courierCompany: v }))} />
-        <TextF label="Docket / consignment no." value={d.docketNo} onChange={(v) => set((x) => ({ ...x, docketNo: v }))} />
-        <SelectF label="Received by" required options={people} value={d.receivedBy} onChange={(v) => set((x) => ({ ...x, receivedBy: v }))} />
-        <TextF label="Register reference" placeholder="Inward Register Vol-7 / Pg 49" value={d.register} onChange={(v) => set((x) => ({ ...x, register: v }))} />
-      </Group>
-      <Group title="Sender details" cols="sm:grid-cols-2">
-        <TextF label="Sender name" required value={d.sender.name} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, name: v } }))} />
+        <SelectF label="Courier Service Provider" required options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => set((x) => ({ ...x, courierCompany: v }))} />
+        <TextF label="Docket / AWB Tracking No." required={d.mode === 'Courier'} placeholder="e.g. BD-882910321" value={d.docketNo} onChange={(v) => set((x) => ({ ...x, docketNo: v }))} />
+        <TextF label="Sender Party Name" required placeholder="Franchisee / Vendor / Bank Name" value={d.sender.name} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, name: v } }))} />
+        <TextF label="Sender Mobile / Phone" placeholder="+91 98250 XXXXX" value={d.sender.phone} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, phone: v } }))} />
+        <TextF label="Sender Email ID" type="email" placeholder="sender@domain.com" value={d.sender.email ?? ''} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, email: v } }))} />
+        <SelectF label="Handled By Staff" required options={people} value={d.receivedBy} onChange={(v) => set((x) => ({ ...x, receivedBy: v }))} />
+        <SelectF label="Internal Recipient Department" options={DEPARTMENTS} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
+        <TextF label="Sender Full Address" className="sm:col-span-2" placeholder="Origin city, street and pincode" value={d.sender.address} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, address: v } }))} />
         <TextF label="Organisation" value={d.sender.organization} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, organization: v } }))} />
-        <TextF label="Address" className="sm:col-span-2" value={d.sender.address} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, address: v } }))} />
-        <TextF label="Phone" value={d.sender.phone} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, phone: v } }))} />
+        <TextF label="Register reference" placeholder="Inward Register Vol-7 / Pg 49" value={d.register} onChange={(v) => set((x) => ({ ...x, register: v }))} />
       </Group>
       <Group title="Envelope & document">
         <TextF label="Envelope number" value={d.envelope.number} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, number: v } }))} />
         <SelectF label="Envelope type" options={ENVELOPE_TYPES} value={d.envelope.type} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, type: v } }))} />
         <TextF label="Identification marks" value={d.envelope.identification} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, identification: v } }))} />
         <SelectF label="Document type" options={DOCUMENT_TYPES} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
-        <Field label="Document description (what was received)" required className="sm:col-span-2">
-          <Textarea rows={2} value={d.description} onChange={onSelect((v) => set((x) => ({ ...x, description: v })))} />
+        <Field label="Description / Details" required className="sm:col-span-2">
+          <Textarea rows={2} placeholder="e.g. HDFC Cheque #482019" value={d.description} onChange={onSelect((v) => set((x) => ({ ...x, description: v })))} />
+        </Field>
+        <Field label="Cheque Included?">
+          <Button
+            size="sm"
+            variant={d.chequeIncluded ? 'primary' : 'secondary'}
+            icon={d.chequeIncluded ? 'check' : undefined}
+            aria-pressed={!!d.chequeIncluded}
+            className="w-full"
+            onClick={() => set((x) => ({ ...x, chequeIncluded: !x.chequeIncluded }))}
+          >
+            {d.chequeIncluded ? 'YES' : 'NO'}
+          </Button>
         </Field>
       </Group>
-      <Group title="Ownership & storage">
-        <SelectF label="Department" options={DEPARTMENTS} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
+      <Group title="Ownership & storage" cols="sm:grid-cols-2">
         <SelectF label="Owner (responsible person)" options={people} value={d.owner} onChange={(v) => set((x) => ({ ...x, owner: v }))} />
         <SelectF label="Rack / storage location" options={RACKS} value={d.rack} onChange={(v) => set((x) => ({ ...x, rack: v }))} />
       </Group>
@@ -92,6 +115,9 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
         </div>
         <TagPicker value={d.tags} onChange={(tags) => set((x) => ({ ...x, tags }))} />
       </div>
+      <Field label="Remarks / Condition Notes">
+        <Textarea rows={3} placeholder="Sealed condition, any tears, remarks on envelope..." value={d.remarks ?? ''} onChange={onSelect((v) => set((x) => ({ ...x, remarks: v })))} />
+      </Field>
     </div>
   )
 }
@@ -103,6 +129,8 @@ function CreateInwardModal({ onClose, people, me }: { onClose: () => void; peopl
   const [busy, setBusy] = useState(false)
   const save = async () => {
     if (busy) return
+    const bad = draftError(d)
+    if (bad) return setErr(bad)
     setBusy(true)
     const res = await createInwardAsync({ ...d, receivedAt: new Date(d.receivedAt).toISOString() }).finally(() => setBusy(false))
     if (!res.ok) return setErr(res.error)
@@ -160,8 +188,13 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
     if (ok) toast.success(ok)
     return true
   }
+  const x = inX(rec)
+  const [linking, setLinking] = useState(false)
+  const { cheques } = useDaakState()
+  const linked = cheques.filter((c) => c.originatingDakId === rec.id)
   const startEdit = () => {
     setEditing({
+      branch: x.branch ?? '', chequeIncluded: !!x.chequeIncluded, remarks: x.remarks ?? '',
       receivedAt: toLocalInput(rec.receivedAt), mode: rec.mode, courierCompany: rec.courierCompany, docketNo: rec.docketNo, sender: rec.sender, envelope: rec.envelope,
       documentType: rec.documentType, description: rec.description, scans: [], receivedBy: rec.receivedBy, department: rec.department, owner: rec.owner, rack: rec.rack,
       register: rec.register, mapping: rec.mapping, tags: rec.tags,
@@ -170,6 +203,8 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
   }
   const saveEdit = async () => {
     if (!editing) return
+    const bad = draftError(editing)
+    if (bad) return toast.error(bad)
     // the edit form re-submits the receipt time as entered; keep the stored value when it did not change (minute precision)
     const receivedAt = toLocalInput(rec.receivedAt) === editing.receivedAt ? rec.receivedAt : new Date(editing.receivedAt).toISOString()
     if (await run('edit', () => updateInwardAsync(rec.id, { ...editing, scans: rec.scans, receivedAt }, reason), 'Inward dak updated — changes logged')) setEditing(null)
@@ -242,21 +277,25 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
         <div className="mt-3 space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <Info k="Received">{fmtDt(rec.receivedAt)}</Info>
-            <Info k="Mode / company">{rec.mode} · {rec.courierCompany || '—'}</Info>
-            <Info k="Docket no.">{rec.docketNo}</Info>
-            <Info k="Received by">{rec.receivedBy}</Info>
-            <Info k="Sender" className="sm:col-span-2">
+            <Info k="Receiving Branch / Hub">{x.branch}</Info>
+            <Info k="Courier Service Provider">{rec.mode} · {rec.courierCompany || '—'}</Info>
+            <Info k="Docket / AWB Tracking No.">{rec.docketNo}</Info>
+            <Info k="Sender Party Name" className="sm:col-span-2">
               {rec.sender.name}
               {rec.sender.organization && `, ${rec.sender.organization}`}
-              <div className="text-[12px] text-muted">{rec.sender.address} {rec.sender.phone}</div>
             </Info>
+            <Info k="Sender Mobile / Phone">{rec.sender.phone}</Info>
+            <Info k="Sender Email ID">{x.sender.email}</Info>
+            <Info k="Sender Full Address" className="sm:col-span-2">{rec.sender.address}</Info>
+            <Info k="Handled By Staff">{rec.receivedBy}</Info>
+            <Info k="Cheque Included?">{x.chequeIncluded ? 'YES' : 'NO'}</Info>
             <Info k="Envelope">
               {[rec.envelope.number, rec.envelope.type].filter(Boolean).join(' · ')}
               <div className="text-[12px] text-muted">{rec.envelope.identification}</div>
             </Info>
             <Info k="Document type">{rec.documentType}</Info>
-            <Info k="Document description" className="sm:col-span-4">{rec.description}</Info>
-            <Info k="Department / owner">{[rec.department, rec.owner].filter(Boolean).join(' · ')}</Info>
+            <Info k="Description / Details" className="sm:col-span-4">{rec.description}</Info>
+            <Info k="Internal Recipient Department / owner">{[rec.department, rec.owner].filter(Boolean).join(' · ')}</Info>
             <Info k="Rack / storage">{rec.rack}</Info>
             <Info k="Register reference">{rec.register}</Info>
             <Info k="Outward ref.">{rec.outwardRef}</Info>
@@ -264,6 +303,29 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             <Info k="Site ID">{rec.mapping.siteId}</Info>
             <Info k="ATM ID">{rec.mapping.atmId}</Info>
             <Info k="Franchise">{rec.mapping.franchise}</Info>
+            <Info k="Remarks / Condition Notes" className="sm:col-span-4">{x.remarks}</Info>
+          </div>
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+              Cheques linked to this dak ({linked.length})
+              {canEdit ? (
+                <Button size="sm" variant="secondary" icon="landmark" onClick={() => setLinking(true)}>
+                  Link cheque
+                </Button>
+              ) : null}
+            </div>
+            {linked.length ? (
+              <ul className="space-y-1 text-[12px]">
+                {linked.map((c) => (
+                  <li key={c.chequeId} className="flex flex-wrap items-center gap-2 rounded-md border border-line px-2.5 py-1">
+                    <b className="text-brand-700">{c.chequeId}</b> Cheque #{c.chequeNumber} <span className="text-muted">({c.bankName})</span>
+                    <span className="ml-auto font-semibold tabular-nums">{rupees(c.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-[13px] text-muted">{x.chequeIncluded ? 'Cheque declared — not linked yet.' : '— No cheques —'}</span>
+            )}
           </div>
           <div>
             <div className="mb-1.5 text-[12px] font-semibold">Tags</div>
@@ -335,32 +397,100 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
           <AuditPanel trail={rec.trail} />
         </div>
       ) : null}
+      {linking ? <ChequeLinkModal rec={rec} onClose={() => setLinking(false)} /> : null}
+    </Modal>
+  )
+}
+
+/** Sumit's "Cheque Linking Studio": enter a physical cheque found in this dak; saved to the cheques-in-custody register. */
+function ChequeLinkModal({ rec, onClose }: { rec: InwardDak; onClose: () => void }) {
+  const toast = useToast()
+  const [c, setC] = useState<ChequeLinkInput>(() => ({
+    chequeNumber: '', bankName: CHEQUE_BANKS[0], branchName: '', amount: 0, partyName: rec.sender.name, franchiseeId: rec.mapping.franchise, atmId: rec.mapping.atmId,
+    linkType: 'CONTAINS', custodian: rec.custodian, vaultLocation: rec.rack, notes: '',
+  }))
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (p: Partial<ChequeLinkInput>) => setC((x) => ({ ...x, ...p }))
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    const res = await linkChequeToDakAsync(rec.id, c).finally(() => setBusy(false))
+    if (!res.ok) return setErr(res.error)
+    toast.success(`Cheque ${res.id} linked to ${rec.id}`)
+    onClose()
+  }
+  return (
+    <Modal
+      open
+      size="2xl"
+      title="Cheque Linking Studio"
+      description={`${rec.id} · Docket: ${rec.docketNo || '—'} • ${rec.courierCompany || rec.mode} · Sender: ${rec.sender.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button loading={busy} onClick={() => void save()}>Link cheque</Button>
+        </>
+      }
+    >
+      <div className="mb-2 text-[12px] font-semibold text-ink">Enter Physical Cheque Instrument Details</div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextF label="Cheque Number (6 Digits)" required placeholder="e.g. 482019" value={c.chequeNumber} onChange={(v) => set({ chequeNumber: v.replace(/\D/g, '').slice(0, 6) })} />
+        <SelectF label="Drawn On Bank" required options={CHEQUE_BANKS} value={c.bankName} onChange={(v) => set({ bankName: v })} />
+        <TextF label="Bank Branch" value={c.branchName} onChange={(v) => set({ branchName: v })} />
+        <TextF label="Cheque Amount (₹)" required type="number" min={0} value={c.amount ? String(c.amount) : ''} onChange={(v) => set({ amount: Math.max(0, Number(v) || 0) })} />
+        <TextF label="Party / Account Name" required value={c.partyName} onChange={(v) => set({ partyName: v })} />
+        <TextF label="Franchisee ID" value={c.franchiseeId} onChange={(v) => set({ franchiseeId: v })} />
+        <TextF label="Associated ATM ID" value={c.atmId} onChange={(v) => set({ atmId: v })} />
+        <Field label="Relationship / Link Type" required>
+          <Select value={c.linkType} onChange={onSelect((v) => set({ linkType: v as ChequeLinkType }))}>
+            {CHEQUE_LINK_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <TextF label="Physical Custodian Assignee" value={c.custodian} onChange={(v) => set({ custodian: v })} />
+        <TextF label="Vault Safe / Locker ID" placeholder="e.g. Locker B-14, Fireproof Safe 2" value={c.vaultLocation} onChange={(v) => set({ vaultLocation: v })} />
+        <TextF label="Verification & Linking Notes" className="sm:col-span-2" value={c.notes} onChange={(v) => set({ notes: v })} />
+      </div>
+      {err ? <Alert className="mt-3">{err}</Alert> : null}
     </Modal>
   )
 }
 
 export default function InwardTab() {
-  const { inward } = useDaakState()
+  const { inward, cheques } = useDaakState()
   const h = useHierarchy()
   const u = useOpsUser()
   const canEdit = canManageDak(u)
   const people = useMemo(() => h.employees.filter((e) => e.status === 'Active').map((e) => e.name), [h.employees])
-  const { values, page, update } = useUrlFilters(['q', 'status', 'tag', 'open'] as const)
+  const { values, page, update } = useUrlFilters(['q', 'status', 'tag', 'branch', 'courier', 'open'] as const)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [creating, setCreating] = useState(false)
   const status = (INWARD_STATUSES as string[]).includes(values.status) ? (values.status as InwardStatus) : ''
   const open = inward.find((r) => r.id === values.open)
 
-  const rows = useMemo(() => searchInward(inward, values.q).filter((r) => (!status || r.status === status) && (!values.tag || r.tags.includes(values.tag))), [inward, values.q, status, values.tag])
+  const rows = useMemo(
+    () =>
+      searchInward(inward, values.q).filter(
+        (r) => (!status || r.status === status) && (!values.tag || r.tags.includes(values.tag)) && (!values.branch || inX(r).branch === values.branch) && (!values.courier || r.courierCompany === values.courier),
+      ),
+    [inward, values.q, status, values.tag, values.branch, values.courier],
+  )
   const tags = useMemo(() => [...new Set(inward.flatMap((r) => r.tags))].sort(), [inward])
-  const hasFilter = Boolean(values.q || status || values.tag)
+  const branches = useMemo(() => [...new Set([...DAK_BRANCHES, ...inward.map((r) => inX(r).branch ?? '').filter(Boolean)])], [inward])
+  const chequeCount = (id: string) => cheques.filter((c) => c.originatingDakId === id).length
+  const hasFilter = Boolean(values.q || status || values.tag || values.branch || values.courier)
 
   const exportCsv = () =>
     downloadCsv(
       'inward-dak',
-      ['Inward Dak ID', 'Received', 'Mode', 'Company', 'Docket', 'Sender', 'Organisation', 'Envelope', 'Document', 'Received by', 'Department', 'Owner', 'Custodian', 'Rack', 'Register', 'Legal ref', 'Site', 'ATM', 'Franchise', 'Tags', 'Status'],
-      rows.map((r) => [r.id, fmtDt(r.receivedAt), r.mode, r.courierCompany, r.docketNo, r.sender.name, r.sender.organization, `${r.envelope.number} ${r.envelope.type}`, r.description, r.receivedBy, r.department, r.owner, r.custodian, r.rack, r.register, r.mapping.legalRef, r.mapping.siteId, r.mapping.atmId, r.mapping.franchise, r.tags.join('; '), r.status]),
+      ['Inward Dak ID', 'Received', 'Receiving Branch / Hub', 'Mode', 'Courier Service Provider', 'Docket / AWB Tracking No.', 'Sender Party Name', 'Organisation', 'Sender Mobile / Phone', 'Sender Email ID', 'Envelope', 'Document', 'Handled By Staff', 'Internal Recipient Department', 'Owner', 'Custodian', 'Rack', 'Register', 'Legal ref', 'Site', 'ATM', 'Franchise', 'Tags', 'Cheque Included?', 'Remarks / Condition Notes', 'Status'],
+      rows.map((r) => [r.id, fmtDt(r.receivedAt), inX(r).branch ?? '', r.mode, r.courierCompany, r.docketNo, r.sender.name, r.sender.organization, r.sender.phone, inX(r).sender.email ?? '', `${r.envelope.number} ${r.envelope.type}`, r.description, r.receivedBy, r.department, r.owner, r.custodian, r.rack, r.register, r.mapping.legalRef, r.mapping.siteId, r.mapping.atmId, r.mapping.franchise, r.tags.join('; '), inX(r).chequeIncluded ? 'YES' : 'NO', inX(r).remarks ?? '', r.status]),
     )
   const setOpen = (id: string) => update({ open: id, page }, { replace: !id })
 
@@ -376,7 +506,19 @@ export default function InwardTab() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search ID, sender, docket, description, register, rack, ATM, tag…" aria-label="Search inward dak" />
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search Records — Dak ID, Docket, Party, Contents, register, rack, ATM, tag…" aria-label="Search Records" title="Search Records" />
+          <Select className="w-44! shrink-0" value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
+            <option value="">All Branches</option>
+            {branches.map((b) => (
+              <option key={b}>{b}</option>
+            ))}
+          </Select>
+          <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
+            <option value="">All Couriers</option>
+            {COURIER_COMPANIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
           <Select className="w-36! shrink-0" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
             <option value="">All tags</option>
             {tags.map((t) => (
@@ -390,7 +532,7 @@ export default function InwardTab() {
               icon="x"
               onClick={() => {
                 search.reset()
-                update({ q: '', status: '', tag: '' })
+                update({ q: '', status: '', tag: '', branch: '', courier: '' })
               }}
             >
               Clear
@@ -418,12 +560,12 @@ export default function InwardTab() {
           onRowClick={(r: InwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="inbox" title="No inward dak matches the filters" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Inward Dak ID', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
-            { key: 'rec', header: 'Received', className: 'whitespace-nowrap', cell: (r: InwardDak) => <span className="whitespace-nowrap">{fmtDt(r.receivedAt)}</span> },
-            { key: 'mode', header: 'Mode / docket', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.mode}<div className="text-[11px] text-muted">{[r.courierCompany, r.docketNo].filter(Boolean).join(' · ')}</div></>) },
-            { key: 'sender', header: 'Sender', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
-            { key: 'doc', header: 'Document', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<div className="max-w-60"><div className="truncate" title={r.description}>{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
-            { key: 'dept', header: 'Dept / owner', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.department || '—'}<div className="text-[11px] text-muted">{r.owner}</div></>) },
+            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-[11px] text-muted">{fmtDt(r.receivedAt)}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
+            { key: 'sender', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
+            { key: 'dept', header: 'Branch & Dept', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{inX(r).branch || '—'}<div className="text-[11px] text-muted">{[r.department, r.owner].filter(Boolean).join(' · ') || '—'}</div></>) },
+            { key: 'mode', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.docketNo || '—'}<div className="text-[11px] text-muted">{[r.mode, r.courierCompany].filter(Boolean).join(' · ')}</div></>) },
+            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<div className="max-w-60"><div className="truncate" title={r.description}>{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
+            { key: 'chq', header: 'Cheque Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => { const n = chequeCount(r.id); return n ? (<><span className="font-semibold">{n} Cheque{n > 1 ? 's' : ''}</span><div className="text-[11px]"><Link to={`${BASE}/cheques`} onClick={(e) => e.stopPropagation()} className="text-success-700 hover:underline">Linked</Link></div></>) : inX(r).chequeIncluded ? (<><span className="font-semibold">Cheque declared</span><div className="text-[11px] text-warning-700">Link Now (open record)</div></>) : <span className="text-[11px] text-muted">— No cheques —</span> } },
             { key: 'cust', header: 'Custodian / rack', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
             { key: 'tags', header: 'Tags', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
             { key: 'st', header: 'Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },

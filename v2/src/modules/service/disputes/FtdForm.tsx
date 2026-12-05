@@ -225,11 +225,11 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
           <Field label="UTR" htmlFor="ftd-utr">
             <Input id="ftd-utr" value={f.utr} onChange={(e: InputEv) => set('utr', e.target.value)} />
           </Field>
-          <Field label="Txn date" required error={fe('txnDate')} htmlFor="ftd-date">
-            <Input id="ftd-date" type="date" value={f.txnDate} invalid={!!fe('txnDate')} onChange={(e: InputEv) => set('txnDate', e.target.value)} />
-          </Field>
-          <Field label="Txn time" htmlFor="ftd-time">
-            <Input id="ftd-time" type="time" value={f.txnTime} onChange={(e: InputEv) => set('txnTime', e.target.value)} />
+          <Field label="TXN Date & Time" required error={fe('txnDate')} htmlFor="ftd-date" className="sm:col-span-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Input id="ftd-date" type="date" aria-label="TXN Date" value={f.txnDate} invalid={!!fe('txnDate')} onChange={(e: InputEv) => set('txnDate', e.target.value)} />
+              <Input id="ftd-time" type="time" aria-label="TXN Time" value={f.txnTime} onChange={(e: InputEv) => set('txnTime', e.target.value)} />
+            </div>
           </Field>
           <Field label="RRN (12 digits)" required error={fe('rrn')} htmlFor="ftd-rrn">
             <Input id="ftd-rrn" inputMode="numeric" maxLength={12} value={f.rrn} invalid={!!fe('rrn')} onChange={(e: InputEv) => set('rrn', e.target.value.replace(/\D/g, ''))} />
@@ -260,11 +260,11 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
           <Field label="IFSC" htmlFor="ftd-ifsc">
             <Input id="ftd-ifsc" value={f.ifscCode} onChange={(e: InputEv) => set('ifscCode', e.target.value.toUpperCase())} />
           </Field>
-          <Field label="Account no. (masked)" htmlFor="ftd-acc">
+          <Field label="Account No" htmlFor="ftd-acc">
             <Input id="ftd-acc" value={f.accountNo} onChange={(e: InputEv) => set('accountNo', e.target.value)} />
           </Field>
-          <Field label="Card / UPI" htmlFor="ftd-card">
-            <Input id="ftd-card" value={f.cardDetails} onChange={(e: InputEv) => set('cardDetails', e.target.value)} />
+          <Field label="Card Details" htmlFor="ftd-card">
+            <Input id="ftd-card" placeholder="Enter Card Details (Last 4 Digits)" value={f.cardDetails} onChange={(e: InputEv) => set('cardDetails', e.target.value)} />
           </Field>
           <Field label="Branch" htmlFor="ftd-branch">
             <Input id="ftd-branch" value={f.branch} onChange={(e: InputEv) => set('branch', e.target.value)} />
@@ -282,7 +282,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
           <Field label="What failed (remarks)" required error={fe('remarks')} htmlFor="ftd-remarks" className="sm:col-span-2 lg:col-span-3">
             <Textarea id="ftd-remarks" rows={3} value={f.remarks} invalid={!!fe('remarks')} onChange={(e: TextEv) => set('remarks', e.target.value)} />
           </Field>
-          <Field label="Txn slip / receipt">
+          <Field label="TXN Slip">
             <div className="flex flex-wrap items-center gap-2">
               <FilePick
                 label={f.txnSlipName ? 'Replace' : 'Upload'}

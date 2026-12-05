@@ -184,7 +184,7 @@ export default function RpRollsList() {
       })()}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery status">
+          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery Status" title="Delivery Status">
             {DELIVERY_STATUSES.map((s) => (
               <option key={s} value={s === 'All Status' ? '' : s}>
                 {s === 'All Status' ? 'All statuses' : s} ({statusCount(s)})
@@ -231,16 +231,16 @@ export default function RpRollsList() {
               { key: 'fr', header: head('Franchisee name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
               { key: 'hub', header: head('Hub location', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
               { key: 'frName', header: head('FR name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
-              { key: 'addr', header: 'FR address with PIN', cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
+              { key: 'addr', header: 'FR Address with PIN Code', cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
               { key: 'num', header: 'FR number', cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{r.frNumber}</span> },
               { key: 'state', header: head('State', 'state'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.state}</span> },
               { key: 'pin', header: 'PIN', cell: (r: RpRollRecord) => <span className="font-mono">{r.pinCode}</span> },
-              { key: 'challan', header: head('Despatch challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.despatchChallanNo}</span> },
-              { key: 'courier', header: head('Courier', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
+              { key: 'challan', header: head('Despatch Challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.despatchChallanNo}</span> },
+              { key: 'courier', header: head('Courier Name', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
               { key: 'docket', header: 'Docket no.', cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
               { key: 'disp', header: head('Dispatch date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
               { key: 'del', header: head('Delivery date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
-              { key: 'status', header: head('Status / remarks', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
+              { key: 'status', header: head('Delivery Status', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
               {
                 key: 'act',
                 header: '',
@@ -429,7 +429,7 @@ function MoreFiltersModal({ courier, pin, onApply, onClose }: { courier: string;
       }
     >
       <div className="space-y-3">
-        <Field label="Courier">
+        <Field label="Filter by Courier Name">
           <Select value={c} onChange={onSelect(setC)}>
             <option value="">All couriers</option>
             {couriers.map((x) => (

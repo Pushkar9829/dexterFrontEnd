@@ -5,14 +5,14 @@ import { useNavigate } from 'react-router-dom'
 import { api, apiEnabled } from '@/lib/api'
 import { resolveSite, siteAt } from '~/lib/siteRef'
 import { legacyCbrSite } from '@/data/cbrSites'
-import { EXTRACT_FIELDS, detectSource, extractFromCsv, extractFromText, importChargebacksAsync, type CbSource, type Extracted } from '@/data/chargeBackDisputes'
+import { EXTRACT_FIELDS, detectSource, extractFromCsv, extractFromText, importChargebacksAsync, saveCbCommunicationAsync, type CbCommunication, type CbSource, type Extracted } from '@/data/chargeBackDisputes'
 import { atmInfo } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { CB_BASE, SignedInAs, errText, useRep } from './shared'
+import { CB_BASE, CbCommsFields, CbEmailPreview, EMPTY_CB_COMMS, SignedInAs, errText, useRep, type CbComms } from './shared'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
@@ -65,6 +65,8 @@ export default function CbImport() {
   const [receivedAt, setReceivedAt] = useState(localNow)
   const [items, setItems] = useState<{ key: string; e: Extracted }[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [comms, setComms] = useState<CbComms>(EMPTY_CB_COMMS)
+  const [showEmail, setShowEmail] = useState(false)
 
   const readFile = (f: File) => {
     setFileName(f.name)
@@ -99,6 +101,13 @@ export default function CbImport() {
       )
       errors.forEach((m) => toast.error('Import failed', m))
       if (!ids.length) return
+      // v1 "Communication & Remarks" entered with the import are saved on every created draft
+      const filled = Object.fromEntries((Object.keys(comms) as (keyof CbComms)[]).filter((k) => comms[k].trim()).map((k) => [k, comms[k].trim()])) as CbCommunication
+      if (Object.keys(filled).length)
+        for (const id of ids) {
+          const res = await saveCbCommunicationAsync(id, filled)
+          if (!res.ok) toast.error(`Remarks not saved on ${id}`, res.error)
+        }
       toast.success(`${ids.length} draft dispute(s) created`, 'Franchise notified; CRM verification task created.')
       navigate(rep(ids.length === 1 ? `${CB_BASE}/${encodeURIComponent(ids[0])}` : CB_BASE))
     } catch (e) {
@@ -286,6 +295,34 @@ export default function CbImport() {
               </tbody>
             </table>
             <p className="mt-2 text-[11.5px] text-muted">Green = extracted, red = required but not found. Drafts keep the original email / file and the raw AI values; CRM changes later need a reason.</p>
+            <div className="mt-4 rounded-lg border border-line p-3">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <p className="text-[13px] font-semibold text-ink">Communication & Remarks</p>
+                <Button size="sm" variant="ghost" icon="mail" className="ml-auto" disabled={!items.length} onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
+                  {showEmail ? 'Hide email' : 'Dispute email'}
+                </Button>
+              </div>
+              <CbCommsFields value={comms} onChange={setComms} idPrefix="cbi-comms" />
+              {showEmail && items[0] ? (
+                <div className="mt-3 border-t border-line pt-3">
+                  <p className="mb-2 text-xs font-semibold text-ink">System-Generated Dispute Email{items.length > 1 ? ' (row 1)' : ''}</p>
+                  <CbEmailPreview
+                    d={{
+                      ...comms,
+                      fundingModel: atmInfo(items[0].e.atmId ?? '').funding,
+                      atmId: items[0].e.atmId ?? '',
+                      cardNumber: items[0].e.cardNumber ?? '',
+                      rrn: items[0].e.rrn ?? '',
+                      txnDate: items[0].e.txnDate ?? '',
+                      txnTime: items[0].e.txnTime ?? '',
+                      txnAmount: items[0].e.amount ?? '',
+                      disputeAmount: items[0].e.amount ?? '',
+                      errorDescription: items[0].e.reason ?? '',
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
             <div className="mt-3 flex justify-end">
               <Button onClick={() => void create()} loading={busy} disabled={!items.length}>
                 Create draft dispute{items.length > 1 ? 's' : ''}

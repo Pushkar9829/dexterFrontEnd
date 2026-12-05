@@ -86,7 +86,7 @@ export default function PushNotifications() {
     { key: 'sn', header: 'S.N.', className: 'w-10 text-muted tabular-nums', cell: (n: PushNotification) => filtered.indexOf(n) + 1 },
     {
       key: 'campaign',
-      header: 'Campaign and title',
+      header: 'Campaign & Title',
       cell: (n: PushNotification) => (
         <div className="min-w-0">
           <div className="font-mono text-[11px] whitespace-nowrap text-brand-700">{n.id}</div>
@@ -98,7 +98,7 @@ export default function PushNotifications() {
     { key: 'desc', header: 'Description', cell: (n: PushNotification) => <div className="max-w-[280px] truncate text-[12px] text-ink-soft" title={n.description}>{n.description}</div> },
     {
       key: 'audience',
-      header: 'Audience and org units',
+      header: 'Target Audience & Org Units',
       cell: (n: PushNotification) => (
         <div>
           <span className="whitespace-nowrap"><Badge tone="indigo">{n.audience}</Badge></span>
@@ -108,7 +108,7 @@ export default function PushNotifications() {
     },
     {
       key: 'window',
-      header: 'Schedule',
+      header: 'Broadcast Schedule',
       cell: (n: PushNotification) => (
         <span className="text-[12px] whitespace-nowrap tabular-nums">
           {n.fromDate} → {n.toDate}
@@ -183,8 +183,8 @@ export default function PushNotifications() {
             <option value="Expired">Expired ({count('Expired')})</option>
           </Select>
           <SearchInput className="min-w-44 flex-1" value={values.q} onChange={(q: string) => update({ q }, { replace: true })} placeholder="Search campaign, title, keywords" />
-          <Select className="w-60! shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
-            <option value="">All audiences</option>
+          <Select className="w-60! shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Target Audience">
+            <option value="">All Audiences</option>
             {AUDIENCE_OPTIONS.map((a) => (
               <option key={a} value={a}>
                 {a}

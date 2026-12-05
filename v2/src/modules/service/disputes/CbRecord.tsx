@@ -23,12 +23,14 @@ import {
   rejectCbReviewAsync,
   reminderPlan,
   returnCbEvidenceAsync,
+  saveCbCommunicationAsync,
   submitCbEvidenceAsync,
   submitCbToBankAsync,
   useCbLoad,
   useChargebacks,
   verifyCbDataAsync,
   verifyCbEvidenceAsync,
+  type CbCommunication,
   type CbEditable,
   type CbFieldKey,
   type ChargeBackDisputeRecord,
@@ -41,6 +43,8 @@ import { useToast } from '~/ds/useToast'
 import {
   AuditPanel,
   CB_BASE,
+  CbCommsFields,
+  CbEmailPreview,
   Countdown,
   FileChip,
   FilePick,
@@ -59,6 +63,7 @@ import {
   useFreshRecord,
   useNow,
   useRep,
+  type CbComms,
   type PickedFile,
 } from './shared'
 
@@ -203,6 +208,8 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
               />
             </div>
           </Card>
+
+          <Communication key={`${r.id}-${JSON.stringify(commsOf(r))}`} r={r} canEdit={crm && !r.closure} />
 
           <Card>
             <CardHeader title="4–5 · Franchise notification, response and evidence" icon="store" />
@@ -743,5 +750,66 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+const commsOf = (r: ChargeBackDisputeRecord): CbComms => ({ wlaoRemark: r.wlaoRemark ?? '', hitachiEmailDate: r.hitachiEmailDate ?? '', emailResponseDate: r.emailResponseDate ?? '', frRemark: r.frRemark ?? '' })
+
+/** v1 "Communication & Remarks" (WLAO Remark, Hitachi Email Date, Email Response Date, FR Remark) and the system-generated dispute email. */
+function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: boolean }) {
+  const toast = useToast()
+  const [c, setC] = useState<CbComms>(() => commsOf(r))
+  const [busy, setBusy] = useState(false)
+  const [showEmail, setShowEmail] = useState(false)
+  const base = commsOf(r)
+  const dirty = (Object.keys(c) as (keyof CbComms)[]).some((k) => c[k].trim() !== base[k])
+  const save = async () => {
+    setBusy(true)
+    try {
+      const res = await saveCbCommunicationAsync(r.id, Object.fromEntries((Object.keys(c) as (keyof CbComms)[]).map((k) => [k, c[k].trim()])) as CbCommunication)
+      if (!res.ok) return toast.error('Could not save', res.error)
+      toast.success('Communication & remarks saved')
+    } catch (e) {
+      toast.error('Could not save', errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader
+        title="Communication & Remarks"
+        icon="mail"
+        action={
+          <Button size="sm" variant="secondary" icon="mail" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
+            {showEmail ? 'Hide email' : 'Dispute email'}
+          </Button>
+        }
+      />
+      <div className="space-y-3 p-4">
+        <CbCommsFields value={c} onChange={setC} disabled={!canEdit} idPrefix="cb-comms" />
+        {r.natureOfIncident || r.adjustedAmount !== undefined ? (
+          <div className="grid gap-3 sm:grid-cols-4">
+            {r.natureOfIncident ? <Info k="Nature of Incident">{r.natureOfIncident}</Info> : null}
+            {r.adjustedAmount !== undefined ? <Info k="Adjusted Amt (₹)">{rupees(r.adjustedAmount)}</Info> : null}
+          </div>
+        ) : null}
+        {canEdit ? (
+          <div className="flex justify-end">
+            <Button size="sm" icon="checkCircle" loading={busy} disabled={!dirty} onClick={() => void save()}>
+              Save remarks
+            </Button>
+          </div>
+        ) : null}
+        {showEmail ? (
+          <div className="border-t border-line pt-3">
+            <p className="mb-2 text-xs font-semibold text-ink">System-Generated Dispute Email</p>
+            <CbEmailPreview
+              d={{ ...c, fundingModel: r.fundingModel, atmId: r.atmId, cardNumber: r.cardNumber, rrn: r.rrn, txnDate: r.txnDate, txnTime: r.txnTime, txnAmount: r.txnAmount, disputeAmount: r.disputeAmount, natureOfIncident: r.natureOfIncident, errorDescription: r.reason }}
+            />
+          </div>
+        ) : null}
+      </div>
+    </Card>
   )
 }

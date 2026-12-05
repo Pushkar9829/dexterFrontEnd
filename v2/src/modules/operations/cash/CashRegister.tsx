@@ -15,6 +15,7 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, StatusPill, day, inr, onSelect, todayIso } from '../shared'
 import { cbrBaseOf, registerOf, type RegisterKey } from './kinds'
 import CashRecordPage from './CashRecord'
+import { rowTotalOrNull, useCashExtras, type CashExtras } from './extras'
 
 const TABS: { value: string; label: string; match: (r: CashRecord) => boolean }[] = [
   { value: 'all', label: 'All', match: () => true },
@@ -54,6 +55,13 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const { isReport } = useReportMode()
   const rl = (to: string) => (isReport ? `${to}${to.includes('?') ? '&' : '?'}source=report` : to)
   const tab = TABS.find((t) => t.value === values.tab) ?? TABS[0]
+  // Sumit's register columns (EOD Time, Opening Balance, Purge Bin, Physical Cash) come from the form details
+  const extras = useCashExtras(kind)
+  const xOf = (r: CashRecord): CashExtras | undefined => extras[r.id]
+  const opening = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'opening') ?? (isCl ? r.openingBalance : null)
+  const purge = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'purge')
+  const physical = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'physical')
+  const csvNum = (n: number | null) => (n == null ? '' : String(n))
 
   const franchises = useMemo(() => [...new Set(list.map((r) => r.franchiseName))].sort(), [list])
   const base = useMemo(() => {
@@ -85,10 +93,11 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const exportCsv = () => {
     downloadCsv(
       `${m.master.toLowerCase().replace(/\s+/g, '-')}-${todayIso()}`,
-      ['Funding Model', 'Record ID', 'Date', 'Form', 'ATM ID', 'Site ID', 'Franchise ID', 'Franchise', 'Bank', 'WLA Account', m.amountLabel, 'Daily Indent', 'Cash Withdrawal', ...(isCl ? ['Opening Balance', 'Balance (provisional)'] : []), 'Status', 'Locked', 'Channel', 'Submitted By', 'Verified By', 'Approved By'],
+      ['Funding Model', 'Record ID', 'Date', 'EOD Time', 'Form', 'ATM ID', 'Site ID', 'Franchise ID', 'Franchise Firm Name', 'Bank', 'WLA Account', 'Opening Balance', 'Purge Bin', 'Physical Cash', m.amountLabel, 'Daily Indent', 'Cash Withdrawal', ...(isCl ? ['Balance (provisional)'] : []), 'Status', 'Locked', 'Channel', 'Submitted By', 'Verified By', 'Approved By'],
       rows.map((r) => [
-        r.fundingModel, r.id, r.date, r.formName, r.atmId, r.siteId, r.frId, r.franchiseName, r.bank, r.wlaAccount, String(r.amount), String(r.dailyIndent), String(r.cashWithdrawal),
-        ...(isCl ? [String(r.openingBalance), String(clBalance(r))] : []),
+        r.fundingModel, r.id, r.date, xOf(r)?.eodTime ?? '', r.formName, r.atmId, r.siteId, r.frId, r.franchiseName, r.bank, r.wlaAccount, csvNum(opening(r)), csvNum(purge(r)), csvNum(physical(r)),
+        String(r.amount), String(r.dailyIndent), String(r.cashWithdrawal),
+        ...(isCl ? [String(clBalance(r))] : []),
         r.status, r.locked ? 'Yes' : 'No', r.channel, r.trail.submittedBy ?? '', r.trail.verifiedBy ?? '', r.trail.approvedBy ?? '',
       ]),
     )
@@ -161,7 +170,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             ))}
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM ID, site ID, franchise" aria-label="Search records" />
-          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
+          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise Firm Name" title="Franchise Firm Name">
             <option value="">All franchises</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
@@ -197,7 +206,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             rows={pageRows}
             rowKey={(r: CashRecord) => r.id}
             onRowClick={(r: CashRecord) => open(r.id)}
-            minWidth={isCl ? 1180 : 1080}
+            minWidth={isCl ? 1540 : 1440}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'banknote'}
@@ -209,6 +218,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             columns={[
               { key: 'id', header: 'Record', cell: (r: CashRecord) => <span className="font-medium whitespace-nowrap text-brand-700 tabular-nums">{r.id}</span> },
               { key: 'date', header: 'Date', cell: (r: CashRecord) => <span className="whitespace-nowrap">{day(r.date)}</span> },
+              { key: 'eod', header: 'EOD Time', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
               {
                 key: 'atm',
                 header: 'ATM / site',
@@ -219,8 +229,11 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                   </span>
                 ),
               },
-              { key: 'fr', header: 'Franchise', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+              { key: 'fr', header: 'Franchise Firm Name', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
               { key: 'form', header: 'Form', cell: (r: CashRecord) => <span className="block max-w-40 truncate" title={r.formName}>{r.formName}</span> },
+              { key: 'ob', header: 'Opening Balance', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(opening(r))}</span> },
+              { key: 'pb', header: 'Purge Bin', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(purge(r))}</span> },
+              { key: 'pc', header: 'Physical Cash', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(physical(r))}</span> },
               { key: 'amt', header: m.amountLabel, align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
               { key: 'ind', header: 'Daily indent', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.dailyIndent)}</span> },
               { key: 'wd', header: 'Withdrawal', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.cashWithdrawal)}</span> },

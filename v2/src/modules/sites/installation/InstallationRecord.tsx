@@ -15,11 +15,12 @@ import { findSite, startProject, suggestSites, useProjects, type SiteMasterRow }
 import {
   DOC_FIELDS, DOC_STATUSES, STAGES, canInstall, currentStage, franchiseContactOf, installCompletion, isEditable, overallStatus,
   installLoader, refreshInstall, stageState, startInstallationAsync, useExecutives, useInstallAccess, useSiteInfo, useSiteInstallations, validateForSubmission,
-  type ChecklistEntry, type EntryStage, type InstallRecord, type ItemReview, type StageKey,
+  type ChecklistEntry, type EntryStage, type InstallEngineers, type InstallRecord, type ItemReview, type StageKey,
 } from '@/data/siteInstallation'
+import type { ChecklistItem } from '@/data/workflow'
 import { PhotoStrip } from './PhotoStrip'
 import {
-  decideInstall, reassignInstall, reopenInstall, requestInstallCorrection, reviewInstallEntry, saveActivation, saveEntry as saveInstallEntry, saveFinalRemarks, submitInstallForApproval,
+  decideInstall, reassignInstall, reopenInstall, requestInstallCorrection, reviewInstallEntry, saveActivation, saveEntry as saveInstallEntry, saveFinalDetails, saveFinalRemarks, submitInstallForApproval,
 } from '../actions'
 import { fmtD, fmtDT, isoDaysFromNow, todayIso } from '@/pages/projects/format'
 import { useSiteMasterData } from '@/pages/projects/metrics'
@@ -298,7 +299,7 @@ function InstallationRecord({ id }: { id: string }) {
       <StageStepper r={r} active={stage} onPick={setPicked} />
 
       {stage === 'info' ? <InfoStage r={r} row={row} crm={crm && canInstall('Assign')} onReassign={() => setDialog({ kind: 'reassign' })} /> : null}
-      {stage === 'readiness' || stage === 'equipment' ? <ChecklistStage r={r} stage={stage} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage, key, label })} /> : null}
+      {stage === 'readiness' || stage === 'equipment' ? <ChecklistStage r={r} stage={stage} canEdit={canEdit} onReview={(dataStage, key, label) => setDialog({ kind: 'review', stage: dataStage, key, label })} /> : null}
       {stage === 'activation' ? <ActivationStage r={r} canEdit={canEdit} onReview={() => setDialog({ kind: 'review', stage: 'activation', key: 'activation', label: 'Operational activation' })} /> : null}
       {stage === 'documentation' ? <DocStage r={r} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage: 'documentation', key, label })} /> : null}
       {stage === 'final' ? <FinalStage key={r.id} r={r} canEdit={canEdit} onVersion={(idx) => setDialog({ kind: 'version', idx })} /> : null}
@@ -429,10 +430,41 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
 }
 
 const TH = 'px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
-function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; stage: 'readiness' | 'equipment'; canEdit: boolean; onReview: (key: string, label: string) => void }) {
+
+// Sumit 8d8afe2 SiteInstallationForm — "1. Site Readiness" and "2. ATM / Equipment Status": same labels, numbering and order.
+// Items stay keyed on the configurable checklist (Setup); "3. DB Box" keeps its data in the readiness stage of the record.
+type DataStage = 'readiness' | 'equipment'
+const SUMIT_READINESS: [string, string][] = [
+  ['signage_board', 'Signage Board'], ['electrical_work', 'Electrical Work'], ['lollypop', 'Lollypop'], ['tis_status', 'TIS Status'],
+  ["hitachi_branding", "Hitachi's Branding"], ['grouting', 'Grouting'], ['monkey_cage', 'Monkey Cage'],
+]
+const SUMIT_EQUIPMENT: [DataStage, string, string][] = [
+  ['equipment', 'atm_type', '1. ATM Machine'], ['equipment', 'atm_installed', '2. ATM Machine Status'], ['readiness', 'db_box', '3. DB Box'],
+  ['equipment', 'it', '4. Isolation Transformer (IT)'], ['equipment', 'stabilizer', '5. Stabilizer'], ['equipment', 'ups', '6. UPS'], ['equipment', 'battery', '7. Battery'],
+  ['equipment', 'battery_cage', '8. Battery Cage'], ['equipment', 'vsat', '9. V-SAT / Router'], ['equipment', 'vsat_company', '10. V-SAT / Router Company'],
+  ['equipment', 'camera', '11. Camera'], ['equipment', 'dvr', '12. DVR'],
+]
+/** Sumit "1. ATM Machine" options (make) — kept in the entry's value; the v2 status stays alongside. */
+const ATM_MAKES: [string, string][] = [['NCR', 'NCR'], ['Perto', 'Perto'], ['CRM', 'CRM (Cash Recycler Machine)'], ['Hitachi', 'Hitachi'], ['Diebold Nixdorf', 'Diebold Nixdorf'], ['Hyosung', 'Hyosung'], ['Other', 'Other']]
+type CkRow = { it: ChecklistItem; stage: DataStage; label: string }
+function checklistRows(cfg: Record<DataStage, ChecklistItem[]>, view: DataStage): CkRow[] {
+  const active = (st: DataStage) => cfg[st].filter((i) => i.active)
+  const find = (st: DataStage, key: string) => active(st).find((i) => i.key === key)
+  const plan: [DataStage, string, string][] = view === 'readiness' ? SUMIT_READINESS.map(([k, l]) => ['readiness', k, l]) : SUMIT_EQUIPMENT
+  const rows: CkRow[] = []
+  for (const [st, key, label] of plan) {
+    const it = find(st, key)
+    if (it) rows.push({ it, stage: st, label })
+  }
+  // items added in Setup (not in Sumit's form) follow with their own label; DB Box is listed under equipment
+  for (const it of active(view)) if (!rows.some((x) => x.stage === view && x.it.key === it.key) && !(view === 'readiness' && it.key === 'db_box')) rows.push({ it, stage: view, label: it.label })
+  return rows
+}
+
+function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; stage: 'readiness' | 'equipment'; canEdit: boolean; onReview: (stage: DataStage, key: string, label: string) => void }) {
   const cfg = useChecklists()
   const { verify, saveEntry, busy } = useEntryActions()
-  const items = cfg[stage].filter((i) => i.active)
+  const rows = checklistRows(cfg, stage)
   return (
     <Section
       title={stage === 'readiness' ? 'Stage 2 · Initial readiness checklist' : 'Stage 3 · Equipment installation status'}
@@ -448,36 +480,46 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {items.map((it, i) => {
-              const e = r[stage][it.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
+            {rows.map(({ it, stage: ds, label }, i) => {
+              const e = r[ds][it.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
               const company = it.key === 'vsat_company'
+              const make = it.key === 'atm_type'
               return (
-                <tr key={it.key} className="align-top">
+                <tr key={`${ds}.${it.key}`} className="align-top">
                   <td className="px-3 py-2.5 text-muted">{i + 1}</td>
                   <td className="px-3 py-2.5 font-medium text-ink">
-                    {it.label}
+                    {label}
                     {!it.mandatory ? <span className="ml-1 text-[11px] text-muted">(optional)</span> : null}
                     {e.linked ? <div className="text-[11px] font-normal text-muted">Live from the {e.linked} (Site Master › TIS)</div> : null}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit ? (
                       <div className="flex min-w-[150px] flex-col gap-1">
-                        <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, stage, it.key, { status: ev.target.value })} aria-label={`${it.label} status`}>
+                        {make ? (
+                          <Select value={e.value ?? ''} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { value: ev.target.value })} aria-label={label}>
+                            <option value="">Select ATM Machine</option>
+                            {ATM_MAKES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          </Select>
+                        ) : null}
+                        <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { status: ev.target.value })} aria-label={`${label} status`}>
                           {[...new Set([...it.statuses, ...(company ? [] : ['Pending'])])].map((s) => (
                             <option key={s} value={s}>{s}</option>
                           ))}
                         </Select>
                         {company && e.status === 'Company name' ? (
-                          <Input key={e.value ?? ''} defaultValue={e.value ?? ''} placeholder="Company name" disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, stage, it.key, { value: ev.target.value })} />
+                          <Input key={e.value ?? ''} defaultValue={e.value ?? ''} placeholder="e.g. Nelco, Hughes, Airtel, Tata Teleservices, Jio" disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, ds, it.key, { value: ev.target.value })} />
                         ) : null}
                       </div>
                     ) : (
-                      <Badge tone={e.status === 'N/A' ? 'neutral' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {make && e.value ? <span className="font-medium text-ink">{ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value}</span> : null}
+                        <Badge tone={e.status === 'N/A' ? 'neutral' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
+                      </div>
                     )}
                   </td>
                   <td className="max-w-[180px] px-3 py-2.5 text-[12px] text-ink-soft">{e.franchiseRemark ?? '—'}</td>
-                  <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={stage} itemKey={it.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /> : <span className="text-muted">—</span>}</td>
-                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, stage, it.key)} onCorrection={() => onReview(it.key, it.label)} /></td>
+                  <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={ds} itemKey={it.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /> : <span className="text-muted">—</span>}</td>
+                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, ds, it.key)} onCorrection={() => onReview(ds, it.key, label)} /></td>
                   <td className="px-3 py-2.5 text-[11px] whitespace-nowrap text-muted">
                     {e.updatedBy ?? '—'}
                     <div>{fmtDT(e.updatedAt)}</div>
@@ -612,6 +654,13 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
     if (res.ok) toast.success('Final remarks saved (team-only)')
     else toast.error(res.error || 'Could not save the remarks')
   }
+  const saveDetails = async (next: Parameters<typeof saveFinalDetails>[1]) => {
+    if (saving) return
+    setSaving(true)
+    const res = await saveFinalDetails(r.id, next)
+    setSaving(false)
+    if (!res.ok) toast.error(res.error || 'Could not save')
+  }
   return (
     <div className="space-y-4">
       <div className="grid gap-4 xl:grid-cols-2">
@@ -631,6 +680,9 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
             ]}
           />
           <div className="px-4 pb-4">
+            <Field label="Status Date" className="mb-3 max-w-xs">
+              <Input key={r.statusDate ?? ''} defaultValue={r.statusDate ?? ''} placeholder="DD.MM.YYYY" disabled={!canEdit || saving} onBlur={(e: Ev) => e.target.value !== (r.statusDate ?? '') && void saveDetails({ statusDate: e.target.value })} />
+            </Field>
             <Field label="Final remarks (team-only — not visible to the franchise)">
               <Textarea value={remarks} disabled={!canEdit} onChange={(e: Ev) => setRemarks(e.target.value)} />
             </Field>
@@ -657,6 +709,8 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
           )}
         </Section>
       </div>
+
+      <EngineersSection r={r} canEdit={canEdit} />
 
       <Section title="Approved versions" sub="Each approval stores a version; a reopen never overwrites the approved version">
         {r.versions.length ? (
@@ -699,6 +753,46 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
         )}
       </Section>
     </div>
+  )
+}
+
+// Sumit 8d8afe2 "6. Engineers Contact Details": ATM / UPS / Network engineer name and number, same labels and order.
+const ENGINEER_ROWS: [keyof InstallEngineers, string, string, keyof InstallEngineers][] = [
+  ['atmEngineerName', 'ATM Engineer Name', 'Enter ATM engineer name', 'atmEngineerNumber'],
+  ['upsEngineerName', 'UPS Engineer Name', 'Enter UPS engineer name', 'upsEngineerNumber'],
+  ['networkEngineerName', 'Network Engineer Name', 'Enter network engineer name', 'networkEngineerNumber'],
+]
+function EngineersSection({ r, canEdit }: { r: InstallRecord; canEdit: boolean }) {
+  const toast = useToast()
+  const [saving, setSaving] = useState(false)
+  const eng: Partial<InstallEngineers> = r.engineers ?? {}
+  const save = async (k: keyof InstallEngineers, v: string) => {
+    if (saving || v === (eng[k] ?? '')) return
+    setSaving(true)
+    const res = await saveFinalDetails(r.id, { engineers: { [k]: v } as Partial<InstallEngineers> })
+    setSaving(false)
+    if (!res.ok) toast.error(res.error || 'Could not save')
+  }
+  const box = (k: keyof InstallEngineers, label: string, placeholder: string) => (
+    <Field label={label}>
+      {canEdit ? (
+        <Input key={eng[k] ?? ''} defaultValue={eng[k] ?? ''} placeholder={placeholder} disabled={saving} onBlur={(e: Ev) => void save(k, e.target.value.trim())} />
+      ) : (
+        <div className="text-[13px] text-ink">{eng[k] || '—'}</div>
+      )}
+    </Field>
+  )
+  return (
+    <Section title="Engineers Contact Details">
+      <div className="space-y-4">
+        {ENGINEER_ROWS.map(([nameKey, label, ph, numKey], i) => (
+          <div key={nameKey} className={`grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2 ${i ? 'border-t border-line pt-3' : ''}`}>
+            {box(nameKey, label, ph)}
+            {box(numKey, 'Number', 'e.g. +91 98765 43210')}
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }
 

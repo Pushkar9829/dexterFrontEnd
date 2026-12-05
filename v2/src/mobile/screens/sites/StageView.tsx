@@ -4,13 +4,14 @@ import { useRef, useState } from 'react'
 import { CheckCircle2, Lock } from 'lucide-react'
 import { useChecklists, wid } from '@/data/workflow'
 import { useFranchises } from '@/data/franchises'
+import { useSecurityDeposits } from '@/data/financeSdStore'
 import { useSites } from '@/data/network'
 import { apiEnabled } from '@/lib/api'
 import {
-  DOC_FIELDS, STAGES, addPhoto, currentGps, installCompletion, isEditable, itemLabel, mockGps, mockPhoto, readImage, updateActivation, updateEntry,
+  DOC_FIELDS, STAGES, addPhoto, currentGps, franchiseContactOf, installCompletion, isEditable, itemLabel, mockGps, mockPhoto, readImage, updateActivation, updateEntry,
   type ChecklistEntry, type InstallRecord, type PhotoStage, type StageKey,
 } from '@/data/siteInstallation'
-import { MBanner, MCard, MFacts, MField, MHero, MInput, MScreen, MSelect, cx } from '../../ui'
+import { MBanner, MCard, MFacts, MField, MHero, MInput, MScreen, MSelect, cx, MTextarea } from '../../ui'
 import { Photos } from './Photos'
 import { ReviewPill, SubmitBox, fmt } from './shared'
 
@@ -83,13 +84,21 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
 
       {stage === 'info' ? <InfoCard r={r} /> : null}
 
+      {/* v1 (Sumit) checklist table columns: Sl · Particulars · Status · Photo — one card per row here */}
+      {stage === 'readiness' || stage === 'equipment' ? (
+        <div className="grid grid-cols-[2.5rem_1fr_auto] gap-2 px-3.5 text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+          <span>Sl</span>
+          <span>Particulars</span>
+          <span>Status · Photo</span>
+        </div>
+      ) : null}
       {stage === 'readiness' || stage === 'equipment'
         ? cfg[stage]
             .filter((i) => i.active)
-            .map((it) => {
+            .map((it, idx) => {
               const e = r[stage][it.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
               return (
-                <ItemCard key={it.key} title={it.label} review={e.crmReview} crmRemark={e.crmRemark}>
+                <ItemCard key={it.key} sl={idx + 1} title={it.label} review={e.crmReview} crmRemark={e.crmRemark}>
                   {editable ? (
                     <MField label="Status">
                       <MSelect value={e.status} onChange={(ev) => setStatus(stage, it.key, { status: ev.target.value })}>
@@ -106,8 +115,13 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
                   {it.key === 'vsat_company' && e.status === 'Company name' ? (
                     <MInput key={e.value ?? ''} defaultValue={e.value ?? ''} disabled={!editable} placeholder="Router / V-SAT company" onBlur={(ev) => ev.target.value !== (e.value ?? '') && setStatus(stage, it.key, { value: ev.target.value })} />
                   ) : null}
-                  {it.photos !== 'None' ? photoBlock(stage, it.key) : null}
-                  {editable ? <MInput key={`r-${e.franchiseRemark ?? ''}`} defaultValue={e.franchiseRemark ?? ''} placeholder="Your remark (optional)" onBlur={(ev) => ev.target.value !== (e.franchiseRemark ?? '') && setStatus(stage, it.key, { franchiseRemark: ev.target.value })} /> : null}
+                  {it.photos !== 'None' ? (
+                    <div className="space-y-1.5">
+                      <p className="text-[13px] font-semibold text-slate-700">Photo</p>
+                      {photoBlock(stage, it.key)}
+                    </div>
+                  ) : null}
+                  {editable ? <MTextarea rows={2} key={`r-${e.franchiseRemark ?? ''}`} defaultValue={e.franchiseRemark ?? ''} placeholder="Your remark (optional)" onBlur={(ev) => ev.target.value !== (e.franchiseRemark ?? '') && setStatus(stage, it.key, { franchiseRemark: ev.target.value })} /> : null}
                 </ItemCard>
               )
             })
@@ -117,19 +131,19 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
         <ItemCard title="Go-live" review={r.activation.crmReview} crmRemark={r.activation.crmRemark}>
           {(['techLive', 'cashLive'] as const).map((k) => (
             <div key={k} className="grid grid-cols-2 gap-2">
-              <MField label={k === 'techLive' ? 'Tech live' : 'Cash live'}>
+              <MField label={k === 'techLive' ? 'Tech Live' : 'Cash Live'}>
                 <MSelect disabled={!editable} value={r.activation[k]} onChange={(e) => { const v = e.target.value as 'Pending' | 'Live'; updateActivation(r.id, k === 'techLive' ? { techLive: v } : { cashLive: v }, 'Franchise') }}>
                   <option value="Pending">Pending</option>
                   <option value="Live">Live</option>
                 </MSelect>
               </MField>
-              <MField label="Date">
+              <MField label={k === 'techLive' ? 'Tech Live Date' : 'Cash Live Date'}>
                 <MInput disabled={!editable} type="date" value={r.activation[k === 'techLive' ? 'techLiveDate' : 'cashLiveDate']} onChange={(e) => updateActivation(r.id, k === 'techLive' ? { techLiveDate: e.target.value } : { cashLiveDate: e.target.value }, 'Franchise')} />
               </MField>
             </div>
           ))}
           <p className="text-[12px] text-slate-500">
-            Projected completion: <span className="font-semibold text-slate-800">{fmt(r.activation.projectionDate)}</span>
+            Projection Completion Date: <span className="font-semibold text-slate-800">{fmt(r.activation.projectionDate)}</span>
           </p>
           <p className="text-[13px] font-semibold text-slate-700">Activation proof</p>
           {photoBlock('activation', 'proof')}
@@ -167,12 +181,15 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
   )
 }
 
-function ItemCard({ title, review, crmRemark, children }: { title: string; review: string; crmRemark?: string; children: React.ReactNode }) {
+function ItemCard({ sl, title, review, crmRemark, children }: { sl?: number; title: string; review: string; crmRemark?: string; children: React.ReactNode }) {
   const fix = review === 'Correction Requested'
   return (
     <MCard className={cx('space-y-3 p-3.5', fix && 'border-rose-300')}>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[14px] font-semibold text-slate-900">{title}</span>
+        <span className="flex min-w-0 items-start gap-2 text-[14px] font-semibold text-slate-900">
+          {sl != null ? <span className="mt-px grid h-6 min-w-6 shrink-0 place-items-center rounded-md bg-slate-100 px-1 text-[11px] font-bold text-slate-600">{sl}</span> : null}
+          {title}
+        </span>
         <ReviewPill review={review} />
       </div>
       {fix && crmRemark ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">CRM: {crmRemark}</p> : null}
@@ -184,17 +201,24 @@ function ItemCard({ title, review, crmRemark, children }: { title: string; revie
 function InfoCard({ r }: { r: InstallRecord }) {
   const { sites } = useSites()
   const frs = useFranchises()
+  const deposits = useSecurityDeposits()
   const site = sites.find((s) => s.siteId === r.siteId)
   const fr = frs.find((f) => f.id === r.frId)
+  // v1 (Sumit) "1. Franchise & Site Information" — same labels and order; v2's extra facts follow.
+  const fc = franchiseContactOf(fr, r.franchiseContact)
+  const sd = deposits.find((d) => d.siteId === r.siteId || (!!site && d.atmId === site.atmId))
   return (
     <MCard className="p-3.5">
       <MFacts
         cols={1}
         items={[
-          { label: 'Site / LOI number', value: r.siteId },
-          { label: 'Franchise', value: fr?.name ?? r.frId },
-          { label: 'Site address', value: site ? `${site.address}, ${site.district}, ${site.state} – ${site.pin}` : '—' },
+          { label: 'Site / LOI Number', value: r.siteId },
+          { label: 'Name of Franchisee', value: fr?.name ?? r.frId },
+          { label: 'FR Contact Number', value: fc.mobile || '—' },
+          { label: 'FR Email', value: fc.email || '—' },
+          { label: 'Site Location', value: site ? `${site.address}, ${site.district}, ${site.state} – ${site.pin}` : '—' },
           { label: 'Model', value: site?.siteType ?? '—' },
+          { label: 'SD Status', value: sd?.status || 'No deposit on record' },
           { label: 'Project executive', value: r.executive },
           { label: 'CRM executive', value: r.crmExecutive },
           { label: 'Target date', value: fmt(r.targetDate) },
@@ -211,7 +235,7 @@ function FinalCard({ r }: { r: InstallRecord }) {
       <MCard className="p-3.5">
         <MFacts
           items={[
-            { label: 'Overall status', value: comp.pct === 100 ? 'Complete' : `Incomplete (${comp.pct}%)` },
+            { label: 'Overall Status', value: comp.pct === 100 ? 'Complete' : `Incomplete (${comp.pct}%)` },
             { label: 'Submission', value: r.franchiseSubmittedAt ? `Submitted ${fmt(r.franchiseSubmittedAt)}` : 'Not submitted' },
             { label: 'CRM verification', value: r.submittedAt ? `Verified by ${r.submittedBy} · ${fmt(r.submittedAt)}` : 'Pending' },
             { label: 'Admin approval', value: r.approval },

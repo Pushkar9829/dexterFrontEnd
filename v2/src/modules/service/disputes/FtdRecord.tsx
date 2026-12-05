@@ -403,7 +403,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               <Info k="Txn ID">{r.txnId}</Info>
               <Info k="UTR">{r.utr}</Info>
               <Info k="RRN">{r.rrn}</Info>
-              <Info k="Date / time">
+              <Info k="TXN Date & Time">
                 {r.txnDate} {r.txnTime}
               </Info>
               <Info k="Amount">{rupees(r.amount)}</Info>
@@ -415,12 +415,10 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                 {r.bankName}
                 <div className="text-[11px] text-muted">{r.ifscCode}</div>
               </Info>
-              <Info k="Account / card">
-                {r.accountNo}
-                <div className="text-[11px] text-muted">{r.cardDetails}</div>
-              </Info>
+              <Info k="Account No">{r.accountNo}</Info>
+              <Info k="Card Details">{r.cardDetails}</Info>
               <Info k="Branch">{r.branch}</Info>
-              <Info k="Txn slip">{r.txnSlipName}</Info>
+              <Info k="TXN Slip">{r.txnSlipName}</Info>
               <Info k="Recipient (email)" className="sm:col-span-2">
                 {r.recipient.name}
                 <div className="text-[11px] text-muted">{r.recipient.email}</div>

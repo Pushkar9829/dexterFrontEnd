@@ -361,7 +361,7 @@ export default function SlaRules() {
                 <option value="Low">Low (Informational SLA)</option>
               </Select>
             </Field>
-            <Field label="Target resolution time (hours)" required error={errors.target} htmlFor="sla-target">
+            <Field label="Target Resolution Time" required error={errors.target} hint="In hours" htmlFor="sla-target">
               <Input id="sla-target" type="number" min={0.25} step={0.25} invalid={!!errors.target} placeholder="e.g. 4" value={form.target} onChange={ev((v) => set('target', v))} />
             </Field>
             <Field label="Warning threshold (hours)" error={errors.threshold} hint="Optional; shorter than the target" htmlFor="sla-warn">

@@ -93,7 +93,7 @@ export function Tabs({ tabs, value, onChange, param, inline = false, className =
             aria-selected={current === tab.value}
             onClick={() => select(tab.value)}
             className={cx(
-              "flex h-7 shrink-0 items-center gap-1.5 rounded px-2.5 text-[13px] font-medium whitespace-nowrap transition",
+              "flex h-8 shrink-0 items-center gap-1.5 rounded px-3 text-[14px] font-medium whitespace-nowrap transition 2xl:text-[15px]",
               current === tab.value ? "bg-paper text-brand-700 shadow-sm ring-1 ring-brand-100" : "text-muted hover:text-ink",
             )}
           >
@@ -115,7 +115,7 @@ export function Tabs({ tabs, value, onChange, param, inline = false, className =
           aria-selected={current === tab.value}
           onClick={() => select(tab.value)}
           className={cx(
-            "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition",
+            "flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-[14px] font-medium whitespace-nowrap transition 2xl:px-4 2xl:text-[15px]" /* UAT 05.12.2026 (web §7): larger, easier-to-read tabs */,
             current === tab.value ? "border-brand-600 text-brand-700" : "border-transparent text-muted hover:text-ink",
           )}
         >

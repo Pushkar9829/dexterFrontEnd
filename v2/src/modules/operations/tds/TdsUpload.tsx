@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { useFranchises } from '@/data/franchises'
-import { CURRENT_FY, FINANCIAL_YEARS, TDS_DOC_TYPES, TDS_MAX_MB, TDS_PERIODS, checksFor, uploadTdsAsync, useTdsLetters, type TdsDocType, type TdsPeriod } from '@/data/tdsLetters'
+import { CURRENT_FY, FINANCIAL_YEARS, TDS_DOC_TYPES, TDS_MAX_MB, TDS_ACTIONS, TDS_PERIODS, checksFor, uploadTdsAsync, useTdsLetters, type TdsAction, type TdsDocType, type TdsPeriod } from '@/data/tdsLetters'
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -39,6 +39,9 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const [file, setFile] = useState<File | null>(null)
   const [fileErr, setFileErr] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [hitachiCode, setHitachiCode] = useState(replacing?.hitachiCode ?? '')
+  const [clDate, setClDate] = useState(replacing?.clDate ?? '')
+  const [actionTaken, setActionTaken] = useState<TdsAction | ''>(replacing?.actionTaken ?? '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const shown = useMemo(() => franchises.filter((f) => !q.trim() || `${f.id} ${f.name}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [franchises, q])
@@ -57,7 +60,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const res = await uploadTdsAsync({ frId, fy, period, docType, tdsAmount: amount, fileName: file?.name ?? '', size: file?.size ?? 0, remarks, replacingId: replacing?.id }, role, file)
+    const res = await uploadTdsAsync({ frId, fy, period, docType, tdsAmount: amount, fileName: file?.name ?? '', size: file?.size ?? 0, remarks, replacingId: replacing?.id, hitachiCode, clDate, actionTaken }, role, file)
     setBusy(false)
     if (res.error) return setErr(res.error)
     toast.success(`${res.doc!.id} saved to the TDS Document Master. Only ${res.doc!.franchiseName} can see it.`)
@@ -131,6 +134,20 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               <Field label="TDS amount (₹)" hint="Optional, as printed on the letter">
                 <Input type="number" min={0} value={amount} onChange={onSelect(setAmount)} />
               </Field>
+              <Field label="Hitachi Code" hint="Optional">
+                <Input value={hitachiCode} maxLength={40} onChange={onSelect(setHitachiCode)} placeholder="e.g. HTH-1001" />
+              </Field>
+              <Field label="CL Date" hint="Optional">
+                <Input type="date" value={clDate} onChange={onSelect(setClDate)} />
+              </Field>
+              <Field label="Action Taken" hint="Optional">
+                <Select value={actionTaken} onChange={onSelect((v) => setActionTaken(v as TdsAction | ''))}>
+                  <option value="">Select</option>
+                  {TDS_ACTIONS.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </Select>
+              </Field>
             </div>
             {file ? (
               <div className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-[13px]">
@@ -143,7 +160,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               <DropZone label="Upload TDS PDF" hint={`PDF only · max ${TDS_MAX_MB} MB`} onFile={pick} />
             )}
             {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
-            <Field label="Remarks">
+            <Field label="Remark">
               <Textarea rows={3} value={remarks} onChange={onSelect(setRemarks)} />
             </Field>
             {err ? <Alert tone="error">{err}</Alert> : null}

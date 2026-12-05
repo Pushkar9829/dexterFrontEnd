@@ -36,7 +36,21 @@ export type MonthlyDay = {
 }
 export type MonthlyStatus = 'Month open' | 'Matched' | 'Mismatch' | 'Under Review' | 'Corrected' | 'Verified' | 'Approved'
 
+/** Month-end balance positions (Sumit 8d8afe2 MonthlyEodList "Add Monthly EOD Record"), in rupees. */
+export const BALANCE_KEYS = ['openDms', 'openPhys', 'openOverage', 'hpyFund', 'frLoading', 'apnaDispense', 'actualMachine', 'closeDms', 'closePhys', 'closeOverage'] as const
+export type BalanceKey = (typeof BALANCE_KEYS)[number]
+export type MonthlyBalances = Partial<Record<BalanceKey, number>> & { state?: string; at?: string; by?: string }
+/** Sumit's month dates: opening = last day of the previous month, closing = last day of the month (DD.MM.YYYY). */
+export function monthDates(month: string) {
+  const [y, m] = month.split('-').map(Number)
+  const f = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`
+  return { openingDate: f(new Date(Date.UTC(y, m - 1, 0))), closingDate: f(new Date(Date.UTC(y, m, 0))), monthYear: monthLabel(month) }
+}
+/** "Discrepancy / Variance": physical balance differs from the DMS balance at opening or closing. */
+export const hasVariance = (b?: MonthlyBalances) => !!b && ((b.openPhys ?? 0) !== (b.openDms ?? 0) || (b.closePhys ?? 0) !== (b.closeDms ?? 0))
+
 export type MonthlyMeta = {
+  balances?: MonthlyBalances
   corrections: { date: string; field: keyof Money; old: number; value: number; reason: string; by: string; at: string }[]
   accepted: { date: string; reason: string; by: string; at: string }[]
   reviews: { at: string; by: string; text: string }[]
@@ -234,6 +248,7 @@ type ApiMonthly = {
     accepted: { date: string; reason: string; by: string; byName?: string; at: string }[]
     reviews: { at: string; by: string; byName?: string; text: string; kind?: string }[]
     verifiedBy?: string; verifiedByName?: string; verifiedAt?: string; approvedBy?: string; approvedByName?: string; approvedAt?: string; reconciledByName?: string
+    balances?: Partial<Record<BalanceKey, number>> & { state?: string; at?: string; by?: string; byName?: string }
   }
 }
 const rup = (m: ApiMoney): Money => ({ opening: fromPaise(m.opening), loaded: fromPaise(m.loaded), dispensed: fromPaise(m.dispensed), closing: fromPaise(m.closing) })
@@ -244,6 +259,9 @@ function fromApiMonthly(r: ApiMonthly): MonthlyRow {
     accepted: (r.meta?.accepted ?? []).map((a) => ({ date: a.date, reason: a.reason, by: a.byName ?? a.by, at: a.at })),
     reviews: (r.meta?.reviews ?? []).map((v) => ({ at: v.at, by: v.byName ?? v.by, text: v.kind === 'Reconcile' ? `Reconciliation: ${v.text}` : v.text })),
     verifiedBy: r.meta?.verifiedByName ?? r.meta?.verifiedBy, verifiedAt: r.meta?.verifiedAt, approvedBy: r.meta?.approvedByName ?? r.meta?.approvedBy, approvedAt: r.meta?.approvedAt,
+    balances: r.meta?.balances
+      ? { ...Object.fromEntries(BALANCE_KEYS.filter((k) => r.meta.balances![k] != null).map((k) => [k, fromPaise(r.meta.balances![k])])), state: r.meta.balances.state, at: r.meta.balances.at, by: r.meta.balances.byName ?? r.meta.balances.by }
+      : undefined,
   }
   return {
     id: r.monthlyId, month: r.month, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, funding: r.funding, source: r.source, sourceOrigin: r.sourceOrigin,
@@ -329,6 +347,17 @@ export async function acceptDifferenceAsync(row: MonthlyRow, date: string, reaso
   if (!apiEnabled) return acceptDifference(row, date, reason)
   if (reason.trim().length < 3) return 'Explain why the difference is accepted'
   return mAct(row, 'accept', { date, reason: reason.trim() })
+}
+/** Save the month's balance positions (rupees). Verified months are locked. */
+export async function saveBalancesAsync(row: MonthlyRow, b: Partial<Record<BalanceKey, number>> & { state?: string }): Promise<string | null> {
+  if (row.meta.verifiedBy) return 'Verified months are locked'
+  if (!apiEnabled) {
+    setMeta(row.id, (m) => ({ ...m, balances: { ...b, at: nowIso(), by: actorName() } }))
+    return null
+  }
+  const body: Record<string, unknown> = { state: b.state?.trim() || undefined }
+  for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
+  return mAct(row, 'balances', body)
 }
 export async function verifyMonthlyAsync(row: MonthlyRow) {
   if (!apiEnabled) return verifyMonthly(row)

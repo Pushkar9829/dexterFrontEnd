@@ -264,7 +264,7 @@ export function StatusSelectFields({ id, status, reason, onStatus, onReason, opt
   const changed = current === undefined || status !== current
   return (
     <>
-      <Field label="Status" required htmlFor={`${id}-status`} error={errors.status} hint="Past the expiry date a document turns Expired overnight (archived ones stay archived).">
+      <Field label="Verification Status" required htmlFor={`${id}-status`} error={errors.status} hint="Past the expiry date a document turns Expired overnight (archived ones stay archived).">
         <Select id={`${id}-status`} value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onStatus(e.target.value)}>
           {options.map((s) => (
             <option key={s} value={s}>

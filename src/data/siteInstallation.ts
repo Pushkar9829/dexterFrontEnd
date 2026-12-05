@@ -115,6 +115,10 @@ export type InstallRecord = {
   activation: Activation
   photos: InstallPhoto[]
   finalRemarks: string // team-only (never shown on the franchise app)
+  /** Sumit 8d8afe2 "5. Final Status › Status Date" (free text, DD.MM.YYYY). */
+  statusDate?: string
+  /** Sumit 8d8afe2 "6. Engineers Contact Details". */
+  engineers?: Partial<InstallEngineers>
   status: InstallStatus
   franchiseSubmittedAt?: string
   submittedBy?: string
@@ -129,6 +133,7 @@ export type InstallRecord = {
   updatedAt: string
 }
 export type InstallState = { records: InstallRecord[] }
+export type InstallEngineers = { atmEngineerName: string; atmEngineerNumber: string; upsEngineerName: string; upsEngineerNumber: string; networkEngineerName: string; networkEngineerNumber: string }
 
 // ── Documentation & account fields (§5.5 D) ──────────────────────────────
 export const DOC_FIELDS: { key: string; label: string; ref?: string }[] = [
@@ -565,6 +570,15 @@ export function updateActivation(id: string, next: Partial<Omit<Activation, 'crm
   return OK
 }
 
+/** Sumit 8d8afe2 "Status Date" + "6. Engineers Contact Details" (local mode; API: PATCH /installations/:id/final-details). */
+export function setFinalDetails(id: string, next: { statusDate?: string; engineers?: Partial<InstallEngineers> }): Result {
+  const r = getInstall(id)
+  if (!r || !isEditable(r)) return fail('Record is locked.')
+  patch(id, (x) => ({ ...x, ...(next.statusDate !== undefined ? { statusDate: next.statusDate } : {}), ...(next.engineers ? { engineers: { ...x.engineers, ...next.engineers } } : {}), history: [hist('CRM', 'Final status / engineers contact details updated'), ...x.history] }))
+  remote(id, () => apiPatch(`/installations/${id}/final-details`, next))
+  return OK
+}
+
 export function setFinalRemarks(id: string, text: string): Result {
   const r = getInstall(id)
   if (!r || !isEditable(r)) return fail('Record is locked.')
@@ -848,6 +862,8 @@ function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
     activation: x.activation,
     photos,
     finalRemarks: x.finalRemarks ?? prev?.finalRemarks ?? '',
+    statusDate: x.statusDate ?? prev?.statusDate,
+    engineers: x.engineers ?? prev?.engineers,
     status: x.status,
     franchiseSubmittedAt: x.franchiseSubmittedAt,
     submittedBy: x.submittedBy,

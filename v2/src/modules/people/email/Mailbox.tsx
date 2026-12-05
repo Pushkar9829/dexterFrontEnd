@@ -311,7 +311,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                     </OptionRow>
                     <OptionRow label="Priority">
                       <Select value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
-                        <option value="">Any priority</option>
+                        <option value="">All priorities</option>
                         {MAIL_PRIORITIES.map((s) => (
                           <option key={s}>{s}</option>
                         ))}

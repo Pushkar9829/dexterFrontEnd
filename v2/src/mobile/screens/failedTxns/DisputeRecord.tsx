@@ -43,8 +43,10 @@ export function DisputeRecord({ r }: { r: FailedTxnDisputeRecord }) {
             { label: 'RRN', value: r.rrn },
             { label: 'Txn ID', value: r.txnId },
             { label: 'UTR', value: r.utr },
-            { label: 'Site', value: r.siteId },
+            { label: 'Site ID', value: r.siteId },
             { label: 'Funding', value: r.fundingModel },
+            { label: 'Machine Type', value: r.machineType },
+            { label: 'TXN Type', value: r.txnType },
           ]}
         />
       </MBlock>
@@ -54,11 +56,22 @@ export function DisputeRecord({ r }: { r: FailedTxnDisputeRecord }) {
             { label: 'Name', value: r.customerName },
             { label: 'Mobile', value: r.customerMobile },
             { label: 'Bank', value: r.bankName },
-            { label: 'Card / UPI', value: r.cardDetails },
+            { label: 'Branch Name', value: r.branch },
+            { label: 'Account No', value: r.accountNo },
+            { label: 'Card Last 4 Digits', value: r.cardDetails },
             { label: 'Slip', value: r.txnSlipName ?? 'None' },
           ]}
         />
         {r.remarks ? <p className="mt-3 text-[13px] whitespace-pre-line text-slate-700">{r.remarks}</p> : null}
+      </MBlock>
+
+      <MBlock title="Communication & Remark">
+        <MFacts
+          items={[
+            { label: 'Complaint Number', value: r.id },
+            { label: 'Complaint Status', value: r.status },
+          ]}
+        />
       </MBlock>
 
       <MBlock title="History">

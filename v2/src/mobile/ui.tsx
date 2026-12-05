@@ -4,7 +4,8 @@
 // Tones: brand (Dexter navy/blue), sky, violet, emerald (done/money in), amber (waiting/attention),
 // rose (problem/overdue), teal (cash), indigo (people), orange (field work), slate (neutral).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Loader2, Search, X, Inbox, AlertTriangle, CheckCircle2, Info, XCircle, UploadCloud, FileText } from 'lucide-react'
+import { ChevronDown, ChevronRight, Loader2, Search, X, Inbox, AlertTriangle, CheckCircle2, Info, XCircle, UploadCloud, FileText, Mic, MicOff } from 'lucide-react'
+import { useVoiceTyping } from './voice'
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 
@@ -363,8 +364,70 @@ export function MSearchSelect({ id, value, onChange, options, placeholder = 'Sea
     </div>
   )
 }
-export function MTextarea({ invalid, className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
-  return <textarea rows={3} {...p} className={cx(INPUT, 'h-auto py-3', invalid ? 'border-rose-400' : 'border-slate-200', className)} />
+/**
+ * Multi-line text (remarks, notes, reasons). UAT 05.12.2026 (app p3): every remark box grows with its text while
+ * typing and has Google voice typing (mic, English / Hindi). `voice={false}` turns the mic off for non-remark text.
+ */
+export function MTextarea({ invalid, className, voice = true, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean; voice?: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const [vErr, setVErr] = useState('')
+  const grow = () => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }
+  useEffect(grow, [p.value])
+  /** Append a spoken phrase through the native value setter + input event, so controlled and uncontrolled boxes both update. */
+  const append = (t: string) => {
+    const el = ref.current
+    if (!el) return
+    setVErr('')
+    const cur = el.value.replace(/\s+$/, '')
+    let next = cur ? `${cur} ${t}` : t
+    if (el.maxLength > 0) next = next.slice(0, el.maxLength)
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(el, next)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    grow()
+  }
+  const v = useVoiceTyping(append, setVErr)
+  const mic = voice && !p.disabled && !p.readOnly
+  return (
+    <div className="relative">
+      <textarea
+        rows={3}
+        {...p}
+        ref={ref}
+        onInput={(e) => {
+          grow()
+          p.onInput?.(e)
+        }}
+        className={cx(INPUT, 'h-auto max-h-[60vh] resize-none overflow-y-auto py-3 leading-relaxed', mic && 'min-h-[104px] pr-14', invalid ? 'border-rose-400' : 'border-slate-200', v.listening && 'border-rose-400 ring-4 ring-rose-100', className)}
+      />
+      {mic ? (
+        <>
+          <button
+            type="button"
+            onClick={() => v.setLang(v.lang === 'hi-IN' ? 'en-IN' : 'hi-IN')}
+            aria-label={v.lang === 'hi-IN' ? 'Voice language Hindi (tap for English)' : 'Voice language English (tap for Hindi)'}
+            className="absolute top-2 right-2 h-7 min-w-10 rounded-full border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700"
+          >
+            {v.lang === 'hi-IN' ? 'हिं' : 'EN'}
+          </button>
+          <button
+            type="button"
+            onClick={v.toggle}
+            aria-label={v.listening ? 'Stop voice typing' : 'Type with your voice'}
+            aria-pressed={v.listening}
+            className={cx('absolute right-2 bottom-2 grid h-10 w-10 place-items-center rounded-full', v.listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-[#eaf0fb] text-[#1e3f95]')}
+          >
+            {v.listening ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+        </>
+      ) : null}
+      {mic && (v.listening || vErr) ? <p className={cx('mt-1 text-[12px]', vErr && !v.listening ? 'text-rose-600' : 'text-slate-600')}>{v.listening ? (v.lang === 'hi-IN' ? 'Listening… बोलिए (Hindi)' : 'Listening… speak now') : vErr}</p> : null}
+    </div>
+  )
 }
 
 export function MSearch({ value, onChange, placeholder = 'Search', autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) {

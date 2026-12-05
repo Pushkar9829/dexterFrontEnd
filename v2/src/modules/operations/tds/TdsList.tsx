@@ -11,10 +11,10 @@ import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, M
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { NoAccess, contains, fmtSize, inr, onSelect, when } from '../shared'
+import { NoAccess, contains, day, fmtSize, inr, onSelect, when } from '../shared'
 import { RolesModal, useEodRights } from '../eod/common'
 
-const FILTERS = ['tab', 'q', 'fy', 'type', 'status', 'probe'] as const
+const FILTERS = ['tab', 'q', 'fy', 'type', 'status', 'probe', 'hc'] as const
 type LogRow = TdsDoc['access'][number] & { key: string; doc: TdsDoc }
 
 export default function TdsList() {
@@ -35,14 +35,15 @@ export default function TdsList() {
   const status = values.status === 'all' ? '' : values.status || 'Active'
 
   const rows = useMemo(
-    () => docs.filter((d) => (!values.fy || d.fy === values.fy) && (!values.type || d.docType === values.type) && (!status || d.status === status) && contains(values.q, d.id, d.frId, d.franchiseName, d.file.name)),
-    [docs, values.fy, values.type, status, values.q],
+    () => docs.filter((d) => (!values.fy || d.fy === values.fy) && (!values.type || d.docType === values.type) && (!status || d.status === status) && (!values.hc || d.hitachiCode === values.hc) && contains(values.q, d.id, d.frId, d.franchiseName, d.file.name, d.hitachiCode)),
+    [docs, values.fy, values.type, status, values.hc, values.q],
   )
   const log = useMemo<LogRow[]>(
     () => docs.flatMap((d) => d.access.map((a, i) => ({ ...a, key: `${d.id}-${i}`, doc: d }))).filter((a) => contains(values.q, a.doc.id, a.doc.franchiseName, a.by)).sort((a, b) => b.at.localeCompare(a.at)),
     [docs, values.q],
   )
   const franchises = useMemo(() => [...new Map(docs.map((d) => [d.frId, d.franchiseName])).entries()], [docs])
+  const hitachiCodes = useMemo(() => [...new Set(docs.map((d) => d.hitachiCode).filter((x): x is string => !!x))].sort(), [docs])
   // API mode: the list omits access logs; load them for the audit tab (reading the log is not a view)
   const docIds = docs.map((d) => d.id).join(',')
   useEffect(() => {
@@ -51,10 +52,10 @@ export default function TdsList() {
 
   if (!rights.view || role === 'Franchisee') return <NoAccess what="TDS letters" />
 
-  const filtered = Boolean(values.q || values.fy || values.type || values.status)
+  const filtered = Boolean(values.q || values.fy || values.type || values.status || values.hc)
   const clearAll = () => {
     search.reset()
-    update({ q: '', fy: '', type: '', status: '' })
+    update({ q: '', fy: '', type: '', status: '', hc: '' })
   }
   const probeDocs = docs.filter((d) => d.frId === values.probe && d.status === 'Active')
   const logAndToast = (p: Promise<unknown>) => void p.catch((e) => toast.error((e as Error).message))
@@ -119,7 +120,7 @@ export default function TdsList() {
         {tab !== 'visibility' ? (
           <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
             {tab === 'master' ? (
-              <Select value={values.status || 'Active'} onChange={onSelect((v) => update({ status: v === 'Active' ? '' : v }))} aria-label="Status">
+              <Select value={values.status || 'Active'} onChange={onSelect((v) => update({ status: v === 'Active' ? '' : v }))} aria-label="Upload Status" title="Upload Status">
                 <option value="all">All statuses ({docs.length})</option>
                 {['Active', 'Superseded', 'Withdrawn'].map((f) => (
                   <option key={f} value={f}>
@@ -141,6 +142,12 @@ export default function TdsList() {
                   <option value="">All document types</option>
                   {TDS_DOC_TYPES.map((f) => (
                     <option key={f}>{f}</option>
+                  ))}
+                </Select>
+                <Select value={values.hc} onChange={onSelect((hc) => update({ hc }))} aria-label="Hitachi Code" title="Hitachi Code">
+                  <option value="">All Codes (Hitachi Code)</option>
+                  {hitachiCodes.map((h) => (
+                    <option key={h}>{h}</option>
                   ))}
                 </Select>
               </>
@@ -168,7 +175,7 @@ export default function TdsList() {
                 loading={load.loading && !docs.length}
                 rows={rows.slice((page - 1) * limit, page * limit)}
                 rowKey={(d: TdsDoc) => d.id}
-                minWidth={1250}
+                minWidth={1600}
                 empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No matching documents' : 'No TDS documents'} description={filtered ? 'Try another search or filter.' : 'Uploaded TDS letters show up here.'} />}
                 columns={[
                   {
@@ -181,15 +188,17 @@ export default function TdsList() {
                       </span>
                     ),
                   },
+                  { key: 'hc', header: 'Hitachi Code', cell: (d: TdsDoc) => <span className="whitespace-nowrap">{d.hitachiCode || '—'}</span> },
                   { key: 'fr', header: 'Mapped franchise (only viewer)', cell: (d: TdsDoc) => <span className="block max-w-56"><span className="block truncate" title={d.franchiseName}>{d.franchiseName}</span><span className="block text-[11px] whitespace-nowrap text-muted">{d.frId}</span></span> },
                   { key: 'fy', header: 'FY / period', cell: (d: TdsDoc) => <span className="block whitespace-nowrap"><span className="block">FY {d.fy}</span><span className="block text-[11px] text-muted">{d.period}</span></span> },
                   { key: 'type', header: 'Type', cell: (d: TdsDoc) => <span className="block max-w-44 truncate" title={d.docType}>{d.docType}</span> },
+                  { key: 'cl', header: 'CL Date', cell: (d: TdsDoc) => <span className="whitespace-nowrap">{d.clDate ? day(d.clDate) : '—'}</span> },
                   { key: 'amt', header: 'TDS amount', align: 'right', cell: (d: TdsDoc) => <span className="whitespace-nowrap tabular-nums">{d.tdsAmount == null ? '—' : inr(d.tdsAmount)}</span> },
                   { key: 'file', header: 'File', cell: (d: TdsDoc) => <span className="block"><span className="block max-w-[12rem] truncate" title={d.file.name}>{d.file.name}</span><span className="block text-[11px] text-muted">{fmtSize(d.file.size)}</span></span> },
                   { key: 'up', header: 'Uploaded', cell: (d: TdsDoc) => <span className="block"><span className="block whitespace-nowrap">{d.uploadedBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{d.uploaderRole} · {when(d.uploadedAt)}</span></span> },
                   {
                     key: 'st',
-                    header: 'Status',
+                    header: 'Upload Status',
                     cell: (d: TdsDoc) => (
                       <span className="block">
                         <Badge tone={d.status === 'Active' ? 'success' : 'neutral'} dot>{d.status}</Badge>
@@ -198,6 +207,8 @@ export default function TdsList() {
                       </span>
                     ),
                   },
+                  { key: 'rmk', header: 'Remark', cell: (d: TdsDoc) => <span className="block max-w-[12rem] truncate text-xs" title={d.remarks}>{d.remarks || '—'}</span> },
+                  { key: 'at', header: 'Action Taken', cell: (d: TdsDoc) => <span className={`whitespace-nowrap font-medium ${d.actionTaken === 'Verified' ? 'text-success-700' : d.actionTaken ? 'text-warning-700' : 'text-muted'}`}>{d.actionTaken || '—'}</span> },
                   { key: 'views', header: 'Views / downloads', align: 'right', cell: (d: TdsDoc) => <span className="whitespace-nowrap tabular-nums">{d.access.filter((a) => a.action === 'View').length} / {d.access.filter((a) => a.action === 'Download').length}</span> },
                   {
                     key: 'act',
@@ -252,7 +263,7 @@ export default function TdsList() {
                 { key: 'action', header: 'Action', cell: (a: LogRow) => <Badge tone={a.action === 'Download' ? 'info' : 'neutral'}>{a.action}</Badge> },
                 { key: 'ch', header: 'Channel', cell: (a: LogRow) => a.channel },
                 { key: 'doc', header: 'Document', cell: (a: LogRow) => <span className="whitespace-nowrap">{a.doc.id}</span> },
-                { key: 'fr', header: 'Franchise', cell: (a: LogRow) => <span className="block max-w-56 truncate" title={a.doc.franchiseName}>{a.doc.franchiseName}</span> },
+                { key: 'fr', header: 'Franchise Name', cell: (a: LogRow) => <span className="block max-w-56 truncate" title={a.doc.franchiseName}>{a.doc.franchiseName}</span> },
                 { key: 'fy', header: 'FY / period', cell: (a: LogRow) => <span className="whitespace-nowrap">{`${a.doc.fy} · ${a.doc.period}`}</span> },
               ]}
             />
@@ -266,7 +277,7 @@ export default function TdsList() {
               <p className="text-[13px] font-medium text-ink">What does a franchise see in its app?</p>
               <p className="text-[12px] text-muted">Documents are filtered by the mapped franchise ID; nobody else can open them.</p>
             </div>
-            <Field label="Franchise" className="max-w-md">
+            <Field label="Franchise Name" className="max-w-md">
               <Select value={values.probe} onChange={onSelect((probe) => update({ probe }, { replace: true }))}>
                 <option value="">Select franchise</option>
                 {franchises.map(([id, name]) => (

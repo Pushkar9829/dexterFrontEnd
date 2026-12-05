@@ -93,7 +93,7 @@ export const nav = [
   { path: '/legal', label: 'Legal documents', icon: 'scale', group: 'Legal', keywords: 'loi affidavit agreement kyc bank mandate signed upload review approve reject courier revision' },
   { path: '/legal/data', label: 'Legal sites', icon: 'building', group: 'Legal', keywords: 'legal data register readiness compliance cleared site record' },
   { path: '/legal/fm-checks', label: 'Cheques (FM checks)', icon: 'banknote', group: 'Legal', keywords: 'fm cheques pod hitachi dexter acknowledgement' },
-  { path: '/legal/pvc', label: 'Police verification (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification certificate expiry' },
-  { path: '/my-pvc', label: 'My PVC', icon: 'shield', group: 'Overview', keywords: 'pvc police verification my certificate upload renewal' },
+  { path: '/legal/pvc', label: 'Police Verification Report (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification report certificate expiry' },
+  { path: '/my-pvc', label: 'My Police Verification Report (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification report my certificate upload renewal' },
   { path: '/legal/other-documents', label: 'Other legal documents', icon: 'folder', group: 'Legal', keywords: 'bank mandate power of attorney noc indemnity rent deed board resolution' },
 ]

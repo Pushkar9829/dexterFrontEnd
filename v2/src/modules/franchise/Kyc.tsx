@@ -199,7 +199,7 @@ export function KycQueue() {
               },
               {
                 key: 'applicant',
-                header: 'Applicant',
+                header: 'Applicant Name',
                 cell: (c: KycCase) => (
                   <span className="block">
                     <span className="block max-w-[18rem] truncate text-ink" title={c.applicant}>
@@ -213,7 +213,7 @@ export function KycQueue() {
               { key: 'pan', header: 'PAN', cell: (c: KycCase) => <span className="whitespace-nowrap tabular-nums">{c.fields?.pan || '—'}</span> },
               {
                 key: 'docs',
-                header: 'Documents',
+                header: 'Documents Verified',
                 cell: (c: KycCase) => {
                   const up = (c.docs ?? []).filter((d) => d.versions?.length).length
                   const ok = (c.docs ?? []).filter((d) => d.checked).length
@@ -734,7 +734,7 @@ function DetailsModal({ fields, onClose, onSave }: { fields: KycCase['fields']; 
             ))}
           </Select>
         </Field>
-        <Field label="Name on PAN" required error={errors.nameOnPan}>
+        <Field label="Name on PAN Card" required error={errors.nameOnPan}>
           <Input value={form.nameOnPan} maxLength={150} invalid={!!errors.nameOnPan} onChange={set('nameOnPan')} />
         </Field>
         <Field label="Father's name">
@@ -743,10 +743,10 @@ function DetailsModal({ fields, onClose, onSave }: { fields: KycCase['fields']; 
         <Field label="Date of birth" error={errors.dob}>
           <Input type="date" value={form.dob} max={new Date().toISOString().slice(0, 10)} invalid={!!errors.dob} onChange={set('dob')} />
         </Field>
-        <Field label="Aadhaar (last 4 digits)" required error={errors.aadhaarLast4} hint="Only the last 4 digits are kept; shown as •••• •••• 1234">
+        <Field label="Aadhaar (Last 4)" required error={errors.aadhaarLast4} hint="Only the last 4 digits are kept; shown as •••• •••• 1234">
           <Input value={form.aadhaarLast4} inputMode="numeric" maxLength={4} className="tabular-nums" invalid={!!errors.aadhaarLast4} onChange={set('aadhaarLast4', (v) => v.replace(/\D/g, '').slice(0, 4))} />
         </Field>
-        <Field label="Address" className="sm:col-span-2" error={errors.address}>
+        <Field label="Registered Address" className="sm:col-span-2" error={errors.address}>
           <Textarea rows={2} value={form.address} maxLength={300} invalid={!!errors.address} onChange={set('address')} />
         </Field>
       </div>

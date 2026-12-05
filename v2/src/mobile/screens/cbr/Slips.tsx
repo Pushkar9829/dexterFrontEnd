@@ -1,8 +1,7 @@
 // Counter 01 / Counter 02 slip pickers (camera or file) with preview, and the remark with voice typing.
-import { useEffect, useRef, useState } from 'react'
-import { Camera, Eye, FileText, Mic, MicOff, Upload, X } from 'lucide-react'
-import { useToast } from '~/ds/useToast'
-import { MButton, MCard, MField, MPill, MSheet, MTextarea, cx } from '../../ui'
+import { useRef, useState } from 'react'
+import { Camera, Eye, FileText, Upload, X } from 'lucide-react'
+import { MButton, MCard, MField, MPill, MSheet, MTextarea } from '../../ui'
 import { slipFrom, type SlipFile } from './form'
 
 function SlipPicker({ n, slip, onSlip }: { n: 1 | 2; slip: SlipFile | null; onSlip: (s: SlipFile | null) => void }) {
@@ -77,71 +76,11 @@ export function Slips({ c1, c2, onC1, onC2 }: { c1: SlipFile | null; c2: SlipFil
   )
 }
 
-type Rec = { start: () => void; stop: () => void; continuous: boolean; interimResults: boolean; lang: string; onstart: (() => void) | null; onresult: ((e: { results?: { 0?: { 0?: { transcript?: string } } } }) => void) | null; onerror: ((e: { error?: string }) => void) | null; onend: (() => void) | null }
-
-/** Remark (max 500) with voice typing in en-IN (v1 Google voice mic). */
+/** Remark (max 500); voice typing (Google mic, English / Hindi) is built into MTextarea. */
 export function Remark({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const toast = useToast()
-  const [listening, setListening] = useState(false)
-  const rec = useRef<Rec | null>(null)
-  useEffect(() => () => {
-    try {
-      rec.current?.stop()
-    } catch {
-      /* ignore */
-    }
-  }, [])
-  const toggle = () => {
-    if (listening) {
-      try {
-        rec.current?.stop()
-      } catch {
-        /* ignore */
-      }
-      setListening(false)
-      return
-    }
-    const w = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }
-    const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition
-    if (!SR) {
-      toast.info('Voice typing is not available here', 'Type the remark instead.')
-      return
-    }
-    try {
-      const r = new SR()
-      rec.current = r
-      r.continuous = false
-      r.interimResults = false
-      r.lang = 'en-IN'
-      r.onstart = () => setListening(true)
-      r.onresult = (e) => {
-        const t = e.results?.[0]?.[0]?.transcript
-        if (t) onChange(value ? `${value} ${t}` : t)
-      }
-      r.onerror = (e) => {
-        setListening(false)
-        if (e.error === 'not-allowed') toast.error('Microphone access was denied', 'Allow microphone permission in your settings.')
-      }
-      r.onend = () => setListening(false)
-      r.start()
-    } catch {
-      setListening(false)
-    }
-  }
   return (
-    <MField label="Remark" hint={listening ? 'Listening… speak in Hindi or English.' : `${value.length} / 500`}>
-      <div className="relative">
-        <MTextarea value={value} maxLength={500} onChange={(e) => onChange(e.target.value)} placeholder="e.g. Loading completed without machine jam" className={cx('pr-14', listening && 'border-rose-400 ring-4 ring-rose-100')} />
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={listening ? 'Stop voice typing' : 'Start voice typing'}
-          aria-pressed={listening}
-          className={cx('absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-full', listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-[#eaf0fb] text-[#1e3f95]')}
-        >
-          {listening ? <MicOff size={18} /> : <Mic size={18} />}
-        </button>
-      </div>
+    <MField label="Remark" hint={`${value.length} / 500`}>
+      <MTextarea value={value} maxLength={500} onChange={(e) => onChange(e.target.value)} placeholder="e.g. Loading completed without machine jam" />
     </MField>
   )
 }

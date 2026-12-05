@@ -198,11 +198,11 @@ export function ApnaAppList() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          {sel('site', 'Site / LOI', opts.site)}
+          {sel('site', 'Site/LOI Number', opts.site)}
           {sel('atm', 'ATM ID', opts.atm, 'w-40')}
           {sel('location', 'Location', opts.location)}
-          {sel('franchise', 'Franchise', opts.franchise)}
-          {sel('master', 'Master franchise', opts.master)}
+          {sel('franchise', 'Franchise Name', opts.franchise)}
+          {sel('master', 'Master Franchise', opts.master)}
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
             Created
             <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
@@ -246,7 +246,7 @@ export function ApnaAppList() {
               { key: 'sn', header: 'S.N.', cell: (r: Rec) => <span className="tabular-nums text-muted">{r.sn}</span> },
               {
                 key: 'site',
-                header: 'Site / LOI',
+                header: 'Site/LOI Number',
                 cell: (r: Rec) => (
                   <span className="block">
                     <span className="block font-medium whitespace-nowrap">{r.siteLoiNumber || '—'}</span>
@@ -255,9 +255,9 @@ export function ApnaAppList() {
                 ),
               },
               { key: 'loc', header: 'Location', cell: (r: Rec) => <span className="block max-w-[14rem] truncate text-ink-soft" title={r.location}>{r.location || '—'}</span> },
-              { key: 'fr', header: 'Franchise', cell: (r: Rec) => <span className="font-medium">{r.franchiseName || '—'}</span> },
-              { key: 'ph', header: 'Contact', cell: (r: Rec) => <span className="whitespace-nowrap">{r.franchiseContact || '—'}</span> },
-              { key: 'em', header: 'Email', cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.franchiseEmail || '—'}</span> },
+              { key: 'fr', header: 'Name of Franchise', cell: (r: Rec) => <span className="font-medium">{r.franchiseName || '—'}</span> },
+              { key: 'ph', header: 'Contact Number', cell: (r: Rec) => <span className="whitespace-nowrap">{r.franchiseContact || '—'}</span> },
+              { key: 'em', header: 'Email Id', cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.franchiseEmail || '—'}</span> },
               { key: 'at', header: 'Created', cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.createdAt ? fmtDate(r.createdAt) : '—'}</span> },
               {
                 key: 'act',
@@ -462,7 +462,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
           <CardHeader title="Site details" description="Site / LOI and ATM details." icon="mapPin" />
           <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
             {field('sn', 'S.N.', { placeholder: 'Serial number' })}
-            {field('siteLoiNumber', 'Site / LOI number', { placeholder: 'Enter site / LOI number' })}
+            {field('siteLoiNumber', 'Site / LOI Number', { placeholder: 'Enter site / LOI number' })}
             {field('atmId', 'ATM ID', { placeholder: 'Enter ATM ID', mono: true })}
             {field('location', 'Location', { placeholder: 'Enter location' })}
           </div>
@@ -478,7 +478,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
         <Card>
           <CardHeader title="Master franchise details" description="Master franchise contact information." icon="users" />
           <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
-            {field('masterFranchise', 'Master franchise', { placeholder: 'Enter master franchise name', required: true })}
+            {field('masterFranchise', 'Master Franchise', { placeholder: 'Enter master franchise name', required: true })}
             {field('masterContact', 'Contact number', { placeholder: 'Enter contact number', type: 'tel', required: true })}
             {field('masterEmail', 'Email ID', { placeholder: 'Enter email id', type: 'email', required: true })}
           </div>

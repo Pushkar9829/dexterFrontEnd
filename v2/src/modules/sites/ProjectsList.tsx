@@ -25,13 +25,29 @@ const PATH_STATUS: [string, Lifecycle][] = [
   ['/projects/archived', 'Archived'],
   ['/projects/other/closed', 'Closed'],
 ]
-const FILTERS = ['q', 'status', 'fr', 'mf', 'smf', 'state', 'loc', 'model', 'exec', 'pending', 'from', 'to', 'month', 'aging'] as const
+const FILTERS = ['q', 'status', 'fr', 'mf', 'smf', 'state', 'loc', 'model', 'stage', 'exec', 'pending', 'from', 'to', 'month', 'aging'] as const
 type FKey = (typeof FILTERS)[number]
-type DialogKey = 'fr' | 'mf' | 'smf' | 'state' | 'loc' | 'model' | 'exec' | 'from' | 'to' | 'month' | 'aging'
+type DialogKey = 'fr' | 'mf' | 'smf' | 'state' | 'loc' | 'model' | 'stage' | 'exec' | 'from' | 'to' | 'month' | 'aging'
 const LABEL: Record<Exclude<FKey, 'q' | 'status'>, string> = {
-  fr: 'Franchise', mf: 'Master franchise', smf: 'Super master franchise', state: 'State', loc: 'Location', model: 'Model', exec: 'Project executive',
+  fr: 'Franchise', mf: 'Master franchise', smf: 'Super master franchise', state: 'State', loc: 'Location', model: 'Model', stage: 'Stage', exec: 'Project executive',
   pending: 'Pending module', from: 'Created from', to: 'Created to', month: 'Completed in', aging: 'Task age (days)',
 }
+
+// Sumit 8d8afe2 (pages/projects/bands.tsx) "Stage" filter — same options and rule, read from the site's installation record.
+const STAGES: [string, string][] = [
+  ['prep', 'Site preparation'],
+  ['install', 'Installation in progress'],
+  ['tech', 'Tech live · cash pending'],
+  ['live', 'Cash live'],
+]
+function stageOk(r: SiteMasterRow, stage: string) {
+  if (!stage) return true
+  const tech = r.install?.activation.techLive === 'Live'
+  const cash = r.install?.activation.cashLive === 'Live'
+  const atm = r.install?.equipment.atm_installed?.status ?? 'Pending'
+  return (stage === 'live' && cash) || (stage === 'tech' && tech && !cash) || (stage === 'install' && !tech && atm !== 'Pending') || (stage === 'prep' && atm === 'Pending')
+}
+const chipValue = (k: string, v: string) => (k === 'stage' ? (STAGES.find(([x]) => x === v)?.[1] ?? v) : v)
 
 export default function ProjectsList() {
   const location = useLocation()
@@ -68,6 +84,7 @@ export default function ProjectsList() {
         (!values.state || r.site.state === values.state) &&
         (!loc || r.location.toLowerCase().includes(loc) || r.site.address.toLowerCase().includes(loc) || r.site.pin.includes(loc)) &&
         (!values.model || r.model === values.model) &&
+        stageOk(r, values.stage) &&
         (!values.exec || r.p.executive === values.exec) &&
         (!values.pending || r.pending.some((p) => p.cat === values.pending)) &&
         (!values.from || r.p.createdAt.slice(0, 10) >= values.from) &&
@@ -188,7 +205,7 @@ export default function ProjectsList() {
             Filters{dialogCount ? ` (${dialogCount})` : ''}
           </Button>
           {chipKeys.map((k) => (
-            <FilterChip key={k} label={`${LABEL[k]}: ${values[k]}`} onClear={() => update({ [k]: '' })} />
+            <FilterChip key={k} label={`${LABEL[k]}: ${chipValue(k, values[k])}`} onClear={() => update({ [k]: '' })} />
           ))}
           {anyFilter ? (
             <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
@@ -324,13 +341,13 @@ export default function ProjectsList() {
 }
 
 function FiltersDialog({ values, opts, onApply, onClose }: { values: Record<FKey, string>; opts: Record<'fr' | 'mf' | 'smf' | 'state' | 'model' | 'exec', string[]>; onApply: (v: Partial<Record<FKey, string>>) => void; onClose: () => void }) {
-  const keys: DialogKey[] = ['fr', 'mf', 'smf', 'state', 'loc', 'model', 'exec', 'from', 'to', 'month', 'aging']
+  const keys: DialogKey[] = ['fr', 'mf', 'smf', 'state', 'loc', 'model', 'stage', 'exec', 'from', 'to', 'month', 'aging']
   const [d, setD] = useState<Record<DialogKey, string>>(() => Object.fromEntries(keys.map((k) => [k, values[k]])) as Record<DialogKey, string>)
   const on = (k: DialogKey) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value })
   const sel = (k: 'fr' | 'mf' | 'smf' | 'state' | 'model' | 'exec') => (
     <Field label={LABEL[k]} htmlFor={`pf-${k}`}>
       <Select id={`pf-${k}`} value={d[k]} onChange={on(k)}>
-        <option value="">All</option>
+        <option value="">{k === 'model' ? 'All models' : 'All'}</option>
         {opts[k].map((o) => (
           <option key={o}>{o}</option>
         ))}
@@ -363,6 +380,16 @@ function FiltersDialog({ values, opts, onApply, onClose }: { values: Record<FKey
           <Input id="pf-loc" value={d.loc} onChange={on('loc')} placeholder="City, district or PIN" />
         </Field>
         {sel('model')}
+        <Field label={LABEL.stage} htmlFor="pf-stage">
+          <Select id="pf-stage" value={d.stage} onChange={on('stage')}>
+            <option value="">All stages</option>
+            {STAGES.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
         {sel('exec')}
         <Field label={LABEL.from} htmlFor="pf-from">
           <Input id="pf-from" type="date" value={d.from} onChange={on('from')} />

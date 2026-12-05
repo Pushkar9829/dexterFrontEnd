@@ -12,7 +12,7 @@ import { useToast } from '~/ds/useToast'
 import { useMobileNav, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MConfirm, MEmpty, MHero, MList, MPill, MRow, MScreen, MSearch } from '../ui'
 import { MSteps } from './complaints/parts'
-import { CustomerStep, ReviewStep, STEP_KEYS, TxnStep } from './failedTxns/RaiseSteps'
+import { CustomerStep, ReviewStep, STEP_KEYS, TxnStep, machineTypeOf } from './failedTxns/RaiseSteps'
 import { DisputeRecord, ftdTone } from './failedTxns/DisputeRecord'
 
 const STEPS = ['txn', 'customer', 'review'] as const
@@ -69,7 +69,8 @@ export default function FailedTxns() {
         return setErrors({ ...e, form: `Please fix: ${Object.values(e).join(', ')}.` })
       }
       setBusy(true)
-      const res = apiEnabled ? await raiseFtdAsync(f, { franchiseActor: info.franchiseName }) : raiseFtd(f, { franchiseActor: info.franchiseName })
+      const g = { ...f, machineType: machineTypeOf(f) }
+      const res = apiEnabled ? await raiseFtdAsync(g, { franchiseActor: info.franchiseName }) : raiseFtd(g, { franchiseActor: info.franchiseName })
       setBusy(false)
       setAsk(false)
       if (!res.ok) return setErrors({ form: res.error })

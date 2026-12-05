@@ -3,7 +3,7 @@ import { AppDownloadLink } from './AppDownloadLink'
 import { ApiLogin } from './ApiAuth'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { LoaderCircle, Mail, Phone, Lock, Eye, EyeOff, ArrowRight, Headphones, X, Users, RefreshCw, ShieldAlert } from 'lucide-react'
+import { LoaderCircle, Mail, Phone, Lock, Eye, EyeOff, ArrowRight, Headphones, X, Users, RefreshCw, ShieldAlert, KeyRound } from 'lucide-react'
 import { logSecurity, nowIso, raiseAlert, recordLogin, updateAccount, usePolicy, useSecurity, type SecurityAccount } from '@/data/security'
 import { cn } from '@/lib/cn'
 import { AuthLayout, Alert } from './AuthLayout'
@@ -267,6 +267,21 @@ function MockLogin() {
           </button>
         </div>
 
+        {/* Authentication method (Sumit's label). v2 always asks for the password first, then the OTP as the second factor. */}
+        <div>
+          <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">AUTHENTICATION METHOD</span>
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold" aria-label="Authentication method: password, then OTP verification">
+            <span className={segBtn(true)}>
+              <Lock size={13.5} />
+              <span>Password</span>
+            </span>
+            <span className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-slate-500" title="Asked after the password">
+              <KeyRound size={13.5} />
+              <span>OTP Verification</span>
+            </span>
+          </div>
+        </div>
+
         {channel === 'phone' ? (
           <div>
             <div className={inputBox}>
@@ -302,7 +317,7 @@ function MockLogin() {
               </div>
               <div className="flex-1 min-w-0">
                 <label htmlFor="login-email" className="block text-[10px] font-bold text-slate-400 tracking-tight leading-none mb-1">
-                  Registered email ID
+                  Work Email Address
                 </label>
                 <input
                   id="login-email"

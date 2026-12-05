@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { useSites } from '@/data/network'
 import { crmEodSites, dispenserEodSites, eodFundingOf, exportHistoryCsv, frNameOf, ledgerOf, useEod, type HistoryEntry } from '@/data/eodStore'
 import type { Site } from '@/data/network'
+import { counterStore, type CounterClear } from '@/data/cbr'
 import { Badge, Button, Card, DataTable, EmptyState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
@@ -26,14 +27,15 @@ export default function EodHistory() {
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [ncr, setNcr] = useState(false)
-  const tab = values.ledger === 'Cash Loading History' || values.ledger === 'Compliance' ? values.ledger : 'CBR History'
+  const counters = counterStore.use()
+  const tab = values.ledger === 'Cash Loading History' || values.ledger === 'Compliance' || values.ledger === 'Counters' ? values.ledger : 'CBR History'
   const date = values.day || yesterday()
   // ?source=report (Reports hub link) is the report-mode marker, not a history source filter.
   const src = values.source === 'report' ? '' : values.source
 
   const ledgerRows = useMemo(
     () =>
-      tab === 'Compliance'
+      tab === 'Compliance' || tab === 'Counters'
         ? []
         : history.filter(
             (h) =>
@@ -69,7 +71,9 @@ export default function EodHistory() {
     { label: 'NCR / Perto marks (all time)', value: marksAll, hint: 'No docket' },
     { label: 'CRM EODs written', value: history.length - marksAll, hint: 'After cash acknowledgement' },
   ]
-  const total = tab === 'Compliance' ? compliance.length : ledgerRows.length
+  const counterRows = tab === 'Counters' ? counters.filter((c) => contains(values.q, c.atmId, c.make, c.by)) : []
+  const total = tab === 'Compliance' ? compliance.length : tab === 'Counters' ? counterRows.length : ledgerRows.length
+  const fileOf = (h: HistoryEntry) => records.find((r) => r.id === h.refId)?.counterSlip.file
   const filtered = Boolean(values.q || values.machine || src || values.from || values.to)
   const clearAll = () => {
     search.reset()
@@ -85,7 +89,7 @@ export default function EodHistory() {
         meta={<Badge>{marksThisMonth} NCR / Perto marks this month</Badge>}
         actions={
           <>
-            {rights.export && tab !== 'Compliance' ? (
+            {rights.export && tab !== 'Compliance' && tab !== 'Counters' ? (
               <Button variant="secondary" size="sm" icon="download" disabled={!ledgerRows.length} onClick={() => (exportHistoryCsv(ledgerRows, tab.toLowerCase().replace(/\s+/g, '-')), toast.success(`Exported ${ledgerRows.length} entries`))}>
                 Export CSV
               </Button>
@@ -128,6 +132,7 @@ export default function EodHistory() {
               { value: 'CBR History', label: 'CBR history (Full Funding)', count: count('CBR History') },
               { value: 'Cash Loading History', label: 'Cash loading history (Self Funding)', count: count('Cash Loading History') },
               { value: 'Compliance', label: 'Daily compliance' },
+              { value: 'Counters', label: 'CBR Last Counter Cleared Status', count: counters.length },
             ]}
           />
         </div>
@@ -139,7 +144,7 @@ export default function EodHistory() {
               <option key={x}>{x}</option>
             ))}
           </Select>
-          {tab === 'Compliance' ? (
+          {tab === 'Counters' ? null : tab === 'Compliance' ? (
             <Input type="date" className="w-36!" value={date} max={todayIso()} onChange={onSelect((d) => update({ day: d }))} aria-label="EOD date" />
           ) : (
             <>
@@ -150,9 +155,10 @@ export default function EodHistory() {
                 ))}
               </Select>
               <span className="flex flex-wrap items-center gap-1.5">
-                <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
-                <span className="text-muted">–</span>
-                <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
+                <span className="text-[12px] text-muted">Date From</span>
+                <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Date From" />
+                <span className="text-[12px] text-muted">Date To</span>
+                <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Date To" />
               </span>
             </>
           )}
@@ -162,7 +168,9 @@ export default function EodHistory() {
             </Button>
           ) : null}
           <span className="ml-auto text-xs text-muted">
-            {tab === 'Compliance'
+            {tab === 'Counters'
+              ? `Monitoring ${counters.length} registered ATMs`
+              : tab === 'Compliance'
               ? `${compliance.filter((c) => !c.done).length} of ${compliance.length} sites without an EOD on ${day(date)}`
               : tab === 'CBR History'
                 ? 'Full Funding sites only (CBR master)'
@@ -179,7 +187,7 @@ export default function EodHistory() {
             columns={[
               { key: 'atm', header: 'ATM / site', cell: (c: Comp) => <Two a={c.s.atmId} b={c.s.siteId} /> },
               { key: 'fr', header: 'Franchise', cell: (c: Comp) => frNameOf(c.s.frId) },
-              { key: 'm', header: 'Machine', cell: (c: Comp) => c.s.machineType },
+              { key: 'm', header: 'Make / Machine', cell: (c: Comp) => c.s.machineType },
               { key: 'f', header: 'Funding', cell: (c: Comp) => c.funding },
               { key: 'l', header: 'Ledger', cell: (c: Comp) => (c.funding === '—' ? '—' : ledgerOf(c.funding as 'Full Funding')) },
               { key: 'p', header: 'Process', cell: (c: Comp) => <span className="text-xs text-muted">{c.crm ? 'CRM EOD request and docket' : 'EOD done mark only'}</span> },
@@ -187,11 +195,26 @@ export default function EodHistory() {
               { key: 'r', header: 'Reference', cell: (c: Comp) => (c.ref ? c.crm ? <Link className="text-brand-700 hover:underline" to={`/operations/eod/record/${c.ref}`}>{c.ref}</Link> : c.ref : '—') },
             ]}
           />
+        ) : tab === 'Counters' ? (
+          <DataTable
+            rows={counterRows.slice((page - 1) * limit, page * limit)}
+            rowKey={(c: CounterClear) => c.atmId}
+            minWidth={900}
+            empty={<EmptyState icon="search" title="No counter clears" description="Counter clears recorded from the CBR EOD summary show up here." />}
+            columns={[
+              { key: 'atm', header: 'ATM ID', cell: (c: CounterClear) => <span className="font-medium text-ink">{c.atmId}</span> },
+              { key: 'make', header: 'Make / Machine', cell: (c: CounterClear) => c.make },
+              { key: 'eod', header: 'EOD Recorded At', cell: (c: CounterClear) => <span className="whitespace-nowrap">{c.eodAt.replace('T', ' ')}</span> },
+              { key: 'clr', header: 'Last Counter Cleared', cell: (c: CounterClear) => <span className="whitespace-nowrap">{c.lastClear.replace('T', ' ')}</span> },
+              { key: 'by', header: 'Cleared By', cell: (c: CounterClear) => c.by || <span className="text-muted">—</span> },
+              { key: 'st', header: 'Status', cell: () => <Badge tone="success" dot>Cleared</Badge> },
+            ]}
+          />
         ) : (
           <DataTable
             rows={ledgerRows.slice((page - 1) * limit, page * limit)}
             rowKey={(h: HistoryEntry) => h.id}
-            minWidth={1240}
+            minWidth={1380}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'history'}
@@ -209,6 +232,7 @@ export default function EodHistory() {
               { key: 'r', header: 'Reference', cell: (h: HistoryEntry) => (h.source === 'NCR / Perto EOD mark' ? h.refId : <Link className="text-brand-700 hover:underline" to={`/operations/eod/record/${h.refId}`}>{h.refId}</Link>) },
               { key: 'dk', header: 'Docket / OTC', cell: (h: HistoryEntry) => <Two a={h.docketNo ?? '—'} b={h.otc ?? '—'} /> },
               { key: 'a', header: 'Amount', align: 'right', cell: (h: HistoryEntry) => <span className="tabular-nums">{h.amount != null ? inr(h.amount) : '—'}</span> },
+              { key: 'f', header: 'Attached File', cell: (h: HistoryEntry) => <span className="block max-w-[12rem] truncate text-xs" title={fileOf(h)}>{fileOf(h) || '—'}</span> },
               { key: 't', header: 'Detail', cell: (h: HistoryEntry) => <span className="block max-w-[18rem] text-xs whitespace-normal">{h.text}</span> },
               { key: 'b', header: 'Recorded by', cell: (h: HistoryEntry) => <Two a={h.by} b={when(h.at)} /> },
             ]}

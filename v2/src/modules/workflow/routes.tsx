@@ -17,5 +17,5 @@ export const routes = (
 )
 
 export const nav: ModuleNav[] = [
-  { path: '/work-management/workflow-tasks', label: 'Workflow tasks', icon: 'listChecks', group: 'Work', keywords: 'workflow task escalation reassign complete overdue sla module event engine' },
+  { path: '/work-management/workflow-tasks', label: 'Workflow tasks', icon: 'listChecks', group: 'Overview', keywords: 'workflow task escalation reassign complete overdue sla module event engine' },
 ]

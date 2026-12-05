@@ -5,7 +5,7 @@ import { submitFranchiseUpload } from '@/data/franchiseUploads'
 import { kycUploadStore } from '@/pages/mobile/data/mobileFeeds'
 import { apiEnabled } from '@/lib/api'
 import { useToast } from '~/ds/useToast'
-import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSheet } from '../../ui'
+import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSheet, MTextarea } from '../../ui'
 import { DocCard } from './DocView'
 import type { KycDoc, LegalData } from './useLegalData'
 
@@ -96,18 +96,18 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
           </MSelect>
         </MField>
         {isOther ? (
-          <MField label="Document name" required error={err.custom} htmlFor="kyc-name">
+          <MField label="Custom Document Name" required error={err.custom} htmlFor="kyc-name">
             <MInput id="kyc-name" value={custom} invalid={!!err.custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. Shop Possession Certificate" />
           </MField>
         ) : null}
-        <MField label="Document / ID number" htmlFor="kyc-num" hint="e.g. 12-digit Aadhaar, 10-digit PAN or registration number">
+        <MField label="Document / ID / Certificate Number" htmlFor="kyc-num" hint="e.g. 12-digit Aadhaar, 10-digit PAN or registration number">
           <MInput id="kyc-num" value={num} maxLength={40} onChange={(e) => setNum(e.target.value)} />
         </MField>
-        <MField label="File" required error={err.file}>
+        <MField label="Upload Document File (PDF / Image)" required error={err.file}>
           <MFilePick file={file} onPick={(f) => (setFile(f), setErr((x) => ({ ...x, file: '' })))} onClear={() => setFile(null)} accept="application/pdf,image/*" hint={`PDF, JPG or PNG, up to ${MAX_MB} MB`} />
         </MField>
-        <MField label="Remark" htmlFor="kyc-notes">
-          <MInput id="kyc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Self-attested copy" />
+        <MField label="Franchise Remark / Availability Note" htmlFor="kyc-notes">
+          <MTextarea id="kyc-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Self-attested copy" />
         </MField>
       </MSheet>
       <MConfirm open={ask} busy={busy} title={`Upload “${title}”?`} text={`“${file?.name}” goes to your CRM for verification.`} confirmLabel="Upload" onConfirm={send} onClose={() => setAsk(false)} />
@@ -214,9 +214,9 @@ export default function KycView({ data }: { data: LegalData }) {
         <MCard className="space-y-3 p-4">
           <div className="flex gap-2 text-[13px] font-semibold text-slate-800">
             <Building2 size={17} className="shrink-0 text-[#1e3f95]" />
-            {data.address.line}
+            <MFacts cols={1} items={[{ label: 'Registered Address', value: data.address.line }]} />
           </div>
-          <MFacts items={[{ label: 'PIN code', value: data.address.pin }, { label: 'City', value: data.address.city }, { label: 'State', value: data.address.state }]} />
+          <MFacts items={[{ label: 'PIN Code', value: data.address.pin }, { label: 'State', value: data.address.state }, { label: 'City', value: data.address.city }]} />
         </MCard>
       </MSection>
 

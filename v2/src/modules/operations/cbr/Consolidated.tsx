@@ -17,6 +17,7 @@ import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { StatusPill, day, inr, onSelect } from '../shared'
 import { GridTools, Popover, SortHead, reportLink, useGrid, type Col } from './gridTools'
+import { useCashExtras } from '../cash/extras'
 
 const amt = (key: 'amount' | 'dailyIndent' | 'cashWithdrawal' | 'openingBalance' | 'balance', label: string, filterable = true): Col<CashRow> => ({
   key,
@@ -48,6 +49,7 @@ export default function Consolidated() {
   const records = master.store.use()
   const load = master.loader.use()
   const m = KIND_META[kind]
+  const extras = useCashExtras(kind) // EOD Time (CBR Time / Loading Time) saved with the form
   const [rangeOpen, setRangeOpen] = useState(false)
   const { from, to } = values
 
@@ -83,6 +85,7 @@ export default function Consolidated() {
       { key: 'id', label: 'Record ID', filterable: true, sortable: true, text: (r) => r.id, cell: (r) => <span className="font-mono text-[12px]">{r.id}</span> },
       { key: 'franchiseName', label: 'Franchise', filterable: true, sortable: true, text: (r) => r.franchiseName },
       { key: 'formName', label: 'Form', filterable: true, sortable: true, text: (r) => r.formName },
+      { key: 'eodTime', label: 'EOD Time', align: 'right', filterable: true, sortable: true, text: (r) => extras[r.id]?.eodTime ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{extras[r.id]?.eodTime || <span className="text-muted">—</span>}</span> },
       { key: 'status', label: 'Status', filterable: true, sortable: true, text: (r) => r.status, cell: (r) => <StatusPill status={r.status} locked={r.locked} /> },
       { key: 'channel', label: 'Channel', filterable: true, sortable: true, text: (r) => r.channel },
       { key: 'docs', label: 'Docs', align: 'right', sortable: true, text: (r) => String(r.docs), sortValue: (r) => r.docs },
@@ -95,7 +98,7 @@ export default function Consolidated() {
       { key: 'approvedBy', label: 'Approved by', filterable: true, sortable: true, text: (r) => r.approvedBy, cell: (r) => r.approvedBy || <span className="text-muted">—</span> },
       { key: 'remarks', label: 'Remarks', sortable: true, text: (r) => r.remarks, cell: (r) => (r.remarks ? <span className="block max-w-72 text-ink-soft">{r.remarks}</span> : <span className="text-muted">—</span>) },
     ],
-    [isReport],
+    [isReport, extras],
   )
 
   const inRange = useMemo(() => all.filter((r) => (!from || r.date >= from) && (!to || r.date <= to)), [all, from, to])
@@ -116,9 +119,9 @@ export default function Consolidated() {
   const exportCsv = () => {
     downloadCsv(
       `consolidated-${kindParam(kind)}-${siteSel?.siteId ?? 'all-sites'}`,
-      ['No', 'Date', 'ATM ID', 'Site ID', 'Record ID', 'Franchise', 'Form', 'Status', 'Channel', 'Docs', 'Injection / Loading', 'Daily Indent', 'Cash Withdrawal', 'Opening Balance', 'Balance (prov.)', 'Last Date', 'Approved by', 'Remarks'],
+      ['No', 'Date', 'ATM ID', 'Site ID', 'Record ID', 'Franchise', 'Form', 'EOD Time', 'Status', 'Channel', 'Docs', 'Injection / Loading', 'Daily Indent', 'Cash Withdrawal', 'Opening Balance', 'Balance (prov.)', 'Last Date', 'Approved by', 'Remarks'],
       rows.map((r, i) => [
-        String(i + 1), dmy(r.date), r.atmId, r.siteId, r.id, r.franchiseName, r.formName, r.status, r.channel, String(r.docs),
+        String(i + 1), dmy(r.date), r.atmId, r.siteId, r.id, r.franchiseName, r.formName, extras[r.id]?.eodTime ?? '', r.status, r.channel, String(r.docs),
         ...[r.amount, r.dailyIndent, r.cashWithdrawal, r.openingBalance, r.balance].map(String),
         dmy(r.lastDate), r.approvedBy, r.remarks,
       ]),
@@ -186,7 +189,7 @@ export default function Consolidated() {
             </div>
           ))}
           <div className="ml-auto self-center">
-            <Select className="w-64!" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Site">
+            <Select className="w-64!" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Change site" title="Change site">
               <option value="">All sites · {siteOptions.length}</option>
               {siteOptions.map((s) => (
                 <option key={s.siteId} value={s.siteId}>

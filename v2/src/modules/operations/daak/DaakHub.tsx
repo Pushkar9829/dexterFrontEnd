@@ -16,6 +16,7 @@ import ExpensesTab from './ExpensesTab'
 import InwardTab from './InwardTab'
 import OutwardTab from './OutwardTab'
 import { BASE, SignedInAs, deliveryTone, fmtDt, inwardTone, rupees } from './ui'
+import { chequeLoader } from './sumitFields'
 
 const TABS = [
   { value: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
@@ -102,14 +103,20 @@ function Dashboard() {
   )
 }
 
-/** Cheques in custody: the store always holds the built-in sample list (no server source, also in API mode). */
+/** Cheques in custody (Sumit's cheque custody register): API mode reads /courier/cheques; mock mode keeps the built-in sample list. Link a cheque from an inward dak record. */
 function Cheques() {
   const { cheques } = useDaakState()
   return (
     <div className="space-y-3">
-      <p className="truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700" title="Cheques in custody are a built-in demo list in both modes; the server has no cheque custody register yet.">
-        <b>Sample data — not saved to the server.</b> Cheques in custody are a built-in demo list in both modes; the server has no cheque custody register yet.
-      </p>
+      {apiEnabled ? (
+        <p className="truncate text-[12px] text-muted" title="Every cheque record maintains a direct, auditable linkage back to its originating physical Dak consignment. Link a cheque from the inward dak record (Link cheque).">
+          Every cheque record maintains a direct, auditable linkage back to its originating physical Dak consignment. Link a cheque from the inward dak record (<b>Link cheque</b>). Total Registered Cheques: <b>{cheques.length}</b>
+        </p>
+      ) : (
+        <p className="truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700" title="Demo mode: cheques in custody start from a built-in sample list; cheques linked from an inward dak are added to it in this browser.">
+          <b>Sample data (demo mode).</b> Cheques in custody start from a built-in sample list; cheques linked from an inward dak (<b>Link cheque</b>) are added here. Total Registered Cheques: <b>{cheques.length}</b>
+        </p>
+      )}
       <Card className="flex flex-col overflow-hidden">
         <DataTable
           rows={cheques}
@@ -117,12 +124,13 @@ function Cheques() {
           minWidth={960}
           empty={<EmptyState icon="landmark" title="No cheques in custody" />}
           columns={[
-            { key: 'chq', header: 'Cheque', cell: (c: ChequeRecord) => (<><div className="font-semibold">{c.chequeId}</div><div className="text-[11px] text-muted">#{c.chequeNumber} · {c.bankName}</div></>) },
-            { key: 'party', header: 'Party', cell: (c: ChequeRecord) => (<>{c.partyName}<div className="text-[11px] text-muted">{c.franchiseeId} · {c.atmId}</div></>) },
-            { key: 'amt', header: 'Amount', align: 'right', cell: (c: ChequeRecord) => <span className="font-semibold tabular-nums">{rupees(c.amount)}</span> },
-            { key: 'rec', header: 'Received in', cell: (c: ChequeRecord) => (<><Link to={`${BASE}/inward`} className="text-brand-700 hover:underline">{c.originatingDakId}</Link><div className="text-[11px] text-muted">{c.courier} · {c.receivedDate}</div></>) },
-            { key: 'cust', header: 'Custodian / vault', cell: (c: ChequeRecord) => (<>{c.custodian}<div className="text-[11px] text-muted">{c.vaultLocation}</div></>) },
-            { key: 'st', header: 'Status', cell: (c: ChequeRecord) => <Badge tone={c.verificationStatus === 'Discrepancy' ? 'danger' : c.verificationStatus === 'Verified' ? 'success' : 'warning'} dot>{c.verificationStatus}</Badge> },
+            { key: 'chq', header: 'Cheque ID', cell: (c: ChequeRecord) => (<><div className="font-semibold">{c.chequeId}</div><div className="text-[11px] text-muted">{c.linkType}</div></>) },
+            { key: 'no', header: 'Cheque No. & Date', cell: (c: ChequeRecord) => (<><div className="font-semibold tabular-nums">#{c.chequeNumber}</div><div className="text-[11px] text-muted">{c.chequeDate || '—'}</div></>) },
+            { key: 'party', header: 'Party & Franchisee ID', cell: (c: ChequeRecord) => (<>{c.partyName}<div className="text-[11px] text-muted">{[c.franchiseeId, c.atmId].filter(Boolean).join(' · ') || '—'}</div></>) },
+            { key: 'bank', header: 'Bank & Branch', cell: (c: ChequeRecord) => (<>{c.bankName}<div className="text-[11px] text-muted">{c.branchName || '—'}</div></>) },
+            { key: 'amt', header: 'Amount (₹)', align: 'right', cell: (c: ChequeRecord) => <span className="font-semibold tabular-nums">{rupees(c.amount)}</span> },
+            { key: 'st', header: 'Verification & Custodian', cell: (c: ChequeRecord) => (<><Badge tone={c.verificationStatus === 'Discrepancy' ? 'danger' : c.verificationStatus === 'Verified' ? 'success' : 'warning'} dot>{c.verificationStatus}</Badge><div className="mt-0.5 text-[11px] text-muted">{c.custodian}{c.vaultLocation ? ` · ${c.vaultLocation}` : ''}</div>{c.notes ? <div className="max-w-56 truncate text-[11px] text-muted" title={c.notes}>{c.notes}</div> : null}</>) },
+            { key: 'rec', header: 'Originating Dak Link', cell: (c: ChequeRecord) => (<><Link to={`${BASE}/inward?open=${encodeURIComponent(c.originatingDakId)}`} className="text-brand-700 hover:underline">Dak: {c.originatingDakId}</Link><div className="text-[11px] text-muted">Docket: {c.originatingDocket || '—'} ({c.courier}) · {c.receivedDate}</div></>) },
           ]}
         />
       </Card>
@@ -136,6 +144,7 @@ export default function DaakHub() {
   const navigate = useNavigate()
   const u = useOpsUser()
   const load = useDaakLoad()
+  chequeLoader.use()
   const raw = sub ?? params.get('tab') ?? 'dashboard'
   const tab: TabKey = TABS.some((t) => t.value === raw) ? (raw as TabKey) : (ALIAS[raw] ?? 'dashboard')
 

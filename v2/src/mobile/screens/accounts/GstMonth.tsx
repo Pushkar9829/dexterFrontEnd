@@ -120,7 +120,7 @@ function Filing({ rec, d, nav }: { rec: GstMonthItem; d: AccountsData; nav: Acco
         {signed ? (
           <FileSlot name={signed} title="Signed & stamped copy" onView={() => setDoc({ title: 'Signed & stamped GST invoice', filename: signed })} onClear={() => setSigned(null)} />
         ) : (
-          <MFilePick accept={ACCEPT} hint="PDF, JPG or PNG, up to 5 MB" label="Upload the signed invoice" onPick={(f) => setSigned(f.name)} />
+          <MFilePick accept={ACCEPT} hint="PDF, JPG, PNG allowed (Max 5MB)" label="Tap to Upload Signed & Stamped Invoice" onPick={(f) => setSigned(f.name)} />
         )}
       </MSection>
 
@@ -138,7 +138,7 @@ function Filing({ rec, d, nav }: { rec: GstMonthItem; d: AccountsData; nav: Acco
               {docs.map((f, i) => (
                 <FileSlot key={`${f}-${i}`} name={f} title={`Supporting doc ${i + 1}`} onView={() => setDoc({ title: `Supporting doc ${i + 1}`, filename: f })} onClear={() => setDocs(docs.filter((_, j) => j !== i))} />
               ))}
-              {docs.length < 2 ? <MFilePick accept={ACCEPT} hint="Optional" label="Add a supporting document" onPick={(f) => setDocs([...docs, f.name])} /> : null}
+              {docs.length < 2 ? <MFilePick accept={ACCEPT} hint="Optional" label="Attach Additional Supporting Document" onPick={(f) => setDocs([...docs, f.name])} /> : null}
             </div>
           </MField>
         </div>
@@ -146,7 +146,7 @@ function Filing({ rec, d, nav }: { rec: GstMonthItem; d: AccountsData; nav: Acco
 
       <MSection title="4 · Declaration">
         <div className="space-y-3">
-          <MField label="Remarks / tax filing notes (optional)" htmlFor="gst-rem">
+          <MField label="Franchise Remarks / Tax Filing Notes (Optional)" htmlFor="gst-rem">
             <MTextarea id="gst-rem" value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={2} placeholder="e.g. GSTR-3B filed on 18th, ITC in Table 4(A)(5)" />
           </MField>
           <MCheck checked={declared} onChange={setDeclared}>
@@ -277,7 +277,7 @@ function ApiFiling({ id, nav }: { id: string; nav: AccountsNav }) {
             {file ? (
               <FileSlot name={file.name} title="Signed & stamped copy" onView={() => window.open(URL.createObjectURL(file), '_blank', 'noopener')} onClear={() => setFile(null)} />
             ) : (
-              <MFilePick accept=".pdf" hint="PDF, up to 5 MB" label="Upload the signed invoice" onPick={setFile} />
+              <MFilePick accept=".pdf" hint="PDF, up to 5 MB" label="Tap to Upload Signed & Stamped Invoice" onPick={setFile} />
             )}
             <div className="mt-2">
               <MCheck checked={declared} onChange={setDeclared}>

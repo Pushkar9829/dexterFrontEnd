@@ -10,11 +10,11 @@ import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, exportWlaCsv, logWlaAccess
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { MiniTable, NoAccess, contains, fmtSize, onSelect, when } from '../shared'
+import { MiniTable, NoAccess, contains, day, fmtSize, onSelect, when } from '../shared'
 import { CheckList, Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
 
-const FILTERS = ['tab', 'q', 'period', 'status', 'open'] as const
+const FILTERS = ['tab', 'q', 'period', 'status', 'open', 'hc'] as const
 const TABS = [
   { value: 'queue', label: 'Verification queue', match: (x: WlaStatement) => x.status === 'Pending Verification' },
   { value: 'master', label: 'WLA Statement Master', match: (x: WlaStatement) => x.status === 'Accepted' },
@@ -44,19 +44,20 @@ export default function WlaList() {
   const tab = TABS.find((t) => t.value === values.tab) ?? TABS[0]
   const periods = useMemo(() => [...new Set(list.map((x) => x.period))].sort().reverse(), [list])
   const base = useMemo(
-    () => list.filter((x) => (!values.period || x.period === values.period) && contains(values.q, x.id, x.franchiseName, x.atmId, x.siteId, x.wlaAccount, x.file.name)),
-    [list, values.period, values.q],
+    () => list.filter((x) => (!values.period || x.period === values.period) && (!values.hc || x.hitachiCode === values.hc) && contains(values.q, x.id, x.franchiseName, x.atmId, x.siteId, x.wlaAccount, x.file.name, x.hitachiCode)),
+    [list, values.period, values.hc, values.q],
   )
+  const hitachiCodes = useMemo(() => [...new Set(list.map((x) => x.hitachiCode).filter((x): x is string => !!x))].sort(), [list])
   // the status filter exists on "All uploads" only, as in the current app
   const rows = useMemo(() => base.filter(tab.match).filter((x) => tab.value !== 'all' || !values.status || x.status === values.status), [base, tab, values.status])
 
   if (!rights.view) return <NoAccess what="WLA statements" />
   const open = list.find((x) => x.id === values.open)
   const reviewing = list.find((x) => x.id === reviewId)
-  const filtered = Boolean(values.q || values.period || values.status)
+  const filtered = Boolean(values.q || values.period || values.status || values.hc)
   const clearAll = () => {
     search.reset()
-    update({ q: '', period: '', status: '' })
+    update({ q: '', period: '', status: '', hc: '' })
   }
   const openIt = (id: string) => update({ open: id, page: page })
   const view = (x: WlaStatement) => {
@@ -126,8 +127,14 @@ export default function WlaList() {
               </option>
             ))}
           </Select>
+          <Select value={values.hc} onChange={onSelect((hc) => update({ hc }))} aria-label="Hitachi Code" title="Hitachi Code">
+            <option value="">All Codes (Hitachi Code)</option>
+            {hitachiCodes.map((h) => (
+              <option key={h}>{h}</option>
+            ))}
+          </Select>
           {tab.value === 'all' ? (
-            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Upload Status" title="Upload Status">
               <option value="">All statuses</option>
               {WLA_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -155,7 +162,7 @@ export default function WlaList() {
             rows={rows.slice((page - 1) * limit, page * limit)}
             rowKey={(x: WlaStatement) => x.id}
             onRowClick={(x: WlaStatement) => openIt(x.id)}
-            minWidth={1320}
+            minWidth={1700}
             empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No matching statements' : tab.value === 'queue' ? 'Nothing waiting for verification' : 'No statements'} description={filtered ? 'Try another search or period.' : 'Statements uploaded from the franchise app or on behalf of a franchise show up here.'} />}
             columns={[
               {
@@ -168,14 +175,18 @@ export default function WlaList() {
                   </span>
                 ),
               },
-              { key: 'fr', header: 'Franchise', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={x.franchiseName}>{x.franchiseName}</span> },
+              { key: 'hc', header: 'Hitachi Code', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.hitachiCode || '—'}</span> },
+              { key: 'fr', header: 'Franchise Name', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={x.franchiseName}>{x.franchiseName}</span> },
               { key: 'atm', header: 'ATM / site', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.atmId}</span><span className="block text-[11px] text-muted">{x.siteId}</span></span> },
               { key: 'acc', header: 'WLA account', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.wlaAccount}</span><span className="block text-[11px] text-muted">{x.bank}</span></span> },
               { key: 'period', header: 'Period', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
+              { key: 'cl', header: 'CL Date', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.clDate ? day(x.clDate) : '—'}</span> },
               { key: 'file', header: 'File', cell: (x: WlaStatement) => <span className="block"><span className="block max-w-[11rem] truncate" title={x.file.name}>{x.file.name}</span><span className="block text-[11px] whitespace-nowrap text-muted">{fmtSize(x.file.size)}{x.passwordProtected ? ' · password' : ''}</span></span> },
               { key: 'up', header: 'Uploaded', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{when(x.uploadedAt)}</span><span className="block text-[11px] text-muted">{x.channel}</span></span> },
               { key: 'val', header: 'Validation', cell: (x: WlaStatement) => (x.checks.every((c) => c.ok) ? <Badge tone="success">All checks passed</Badge> : <Badge tone="danger">{x.checks.filter((c) => !c.ok).length} failed</Badge>) },
-              { key: 'st', header: 'Status', cell: (x: WlaStatement) => <WlaStatus status={x.status} /> },
+              { key: 'st', header: 'Upload Status', cell: (x: WlaStatement) => <WlaStatus status={x.status} /> },
+              { key: 'rmk', header: 'Remark', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate text-xs" title={x.remarks}>{x.remarks || '—'}</span> },
+              { key: 'at', header: 'Action Taken', cell: (x: WlaStatement) => <span className={`whitespace-nowrap font-medium ${x.actionTaken === 'Verified' ? 'text-success-700' : x.actionTaken ? 'text-warning-700' : 'text-muted'}`}>{x.actionTaken || '—'}</span> },
               { key: 'ver', header: 'Verifier', cell: (x: WlaStatement) => <span className="text-[12px] whitespace-nowrap">{x.verifiedBy ? `${x.verifiedBy} · ${when(x.verifiedAt)}` : '—'}</span> },
               {
                 key: 'act',
@@ -271,7 +282,10 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw, onError }: { x:
               { label: 'Processed', value: x.processedBy ? `${x.processedBy} · ${when(x.processedAt)}` : '—' },
               { label: 'Reason', value: x.reason ?? '—' },
               { label: 'Withdrawn', value: x.withdrawnAt ? `${x.withdrawnBy ?? ''} · ${when(x.withdrawnAt)} · ${x.withdrawReason ?? ''}` : '—' },
-              { label: 'Remarks', value: x.remarks ?? '—' },
+              { label: 'Remark', value: x.remarks ?? '—' },
+              { label: 'Hitachi Code', value: x.hitachiCode ?? '—' },
+              { label: 'CL Date', value: x.clDate ? day(x.clDate) : '—' },
+              { label: 'Action Taken', value: x.actionTaken ?? '—' },
               { label: 'CRM task', value: task ? `${task.id} · ${task.status}` : x.taskId ?? '—' },
             ]}
           />

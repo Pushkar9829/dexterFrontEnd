@@ -18,7 +18,7 @@ export const otherStatusLabel = (s: string) => (s === 'Action Required' ? 'Retur
 /** Statuses that need a reason when set by hand (server rule). */
 export const OTHER_REASON_STATUSES = ['Action Required', 'Archived']
 export const OTHER_BASE = '/legal/other-documents'
-const FILTERS = ['q', 'status', 'category', 'franchise', 'from', 'to'] as const
+const FILTERS = ['q', 'status', 'site', 'category', 'franchise', 'from', 'to'] as const
 
 /** Other legal documents register: bank mandates, POA, NOC, deeds… (GET /legal/other-docs). */
 export default function OtherList() {
@@ -31,11 +31,13 @@ export default function OtherList() {
   const [deleting, setDeleting] = useState<OtherRec | null>(null)
   const list = useApi(() => fetchAll<OtherRec>(registerPath(a.franchisee, 'other-docs'), { sort: '-createdAt' }), [a.franchisee])
   const all = list.data ?? []
+  const siteIds = useMemo(() => [...new Set(all.map((r) => r.siteId).filter(Boolean))].sort(), [all])
   const franchises = useMemo(() => [...new Set(all.map((r) => r.franchiseeName).filter(Boolean))].sort(), [all])
   const rows = useMemo(() => {
     const q = values.q.toLowerCase()
     return all.filter((r) => {
       if (values.status && r.status !== values.status) return false
+      if (values.site && r.siteId !== values.site) return false
       if (values.category && r.category !== values.category) return false
       if (values.franchise && r.franchiseeName !== values.franchise) return false
       if (values.from && (!r.issueDate || r.issueDate < values.from)) return false
@@ -46,7 +48,7 @@ export default function OtherList() {
   }, [all, values])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
   const count = (st: string) => all.filter((r) => r.status === st).length
-  const filtered = Boolean(values.q || values.category || values.franchise || values.from || values.to)
+  const filtered = Boolean(values.q || values.site || values.category || values.franchise || values.from || values.to)
   // One update (react-router 7: two setSearchParams calls in one tick overwrite each other): empty the filters, keep the tab.
   const clearAll = () => {
     search.reset()
@@ -105,13 +107,19 @@ export default function OtherList() {
             ))}
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, title, reference or authority" aria-label="Search documents" />
+          <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
+            <option value="">Site ID: all</option>
+            {siteIds.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
           <Select value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
             <option value="">Any category</option>
             {OTHER_CATEGORIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee Name">
             <option value="">Any franchise</option>
             {franchises.map((f) => (
               <option key={f}>{f}</option>
@@ -145,7 +153,7 @@ export default function OtherList() {
               { key: 'sn', header: 'S.N.', cell: (r: OtherRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
               {
                 key: 'doc',
-                header: 'Document',
+                header: 'Document Title',
                 cell: (r: OtherRec) => (
                   <span className="block max-w-[18rem]">
                     <Link to={rec(r)} className="block truncate font-medium text-ink hover:text-brand-700" title={r.docTitle}>
@@ -165,7 +173,7 @@ export default function OtherList() {
                   </span>
                 ),
               },
-              { key: 'fr', header: 'Franchisee', cell: (r: OtherRec) => <span className="block max-w-[12rem] truncate" title={r.franchiseeName}>{r.franchiseeName || '—'}</span> },
+              { key: 'fr', header: 'Franchisee Name', cell: (r: OtherRec) => <span className="block max-w-[12rem] truncate" title={r.franchiseeName}>{r.franchiseeName || '—'}</span> },
               {
                 key: 'ref',
                 header: 'Reference',
@@ -179,7 +187,7 @@ export default function OtherList() {
               { key: 'iss', header: 'Issued', cell: (r: OtherRec) => <span className="whitespace-nowrap">{day(r.issueDate)}</span> },
               { key: 'exp', header: 'Expires', cell: (r: OtherRec) => <span className="whitespace-nowrap">{day(r.expiryDate)}</span> },
               { key: 'st', header: 'Status', cell: (r: OtherRec) => <span className="whitespace-nowrap"><StatusPill status={r.status} /></span> },
-              { key: 'vb', header: 'Verified by', cell: (r: OtherRec) => <span className="whitespace-nowrap text-muted">{r.verifiedBy || '—'}</span> },
+              { key: 'vb', header: 'Verified By Staff', cell: (r: OtherRec) => <span className="whitespace-nowrap text-muted">{r.verifiedBy || '—'}</span> },
               {
                 key: 'act',
                 header: '',

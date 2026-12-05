@@ -23,6 +23,9 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { AddressEditor } from './AddressTab'
 import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
+import { ATTACHMENT_DOCUMENT_TYPES, DAK_BRANCHES, DISPATCH_BRANCHES, EMAIL_RE, outX, type OutwardExtras } from './sumitFields'
+
+const DOC_MENU = [...new Set([...ATTACHMENT_DOCUMENT_TYPES, ...DOCUMENT_TYPES])]
 
 /** Address Master picker — search and reuse a saved address, or add a new one. */
 function AddressPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -64,7 +67,7 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
       </div>
       {picked ? (
         <div className="mt-2 rounded-md bg-success-50 px-2.5 py-1.5 text-[12px] text-success-700">
-          <b>Dispatch address snapshot (frozen on save):</b> {addressSnapshot(picked)}
+          <b>Delivery Street Address & Pincode (frozen on save):</b> {addressSnapshot(picked)}
         </div>
       ) : null}
       {adding ? <AddressEditor onClose={() => setAdding(false)} onSaved={onChange} /> : null}
@@ -72,23 +75,28 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
   )
 }
 
-type Draft = Omit<OutwardInput, 'copy' | 'paymentProof'> & { copy: PickedFile | null; paymentProof: PickedFile | null }
+// Draft carries Sumit's extra fields (Dispatching Branch / Hub, Recipient Phone / Email, Handled By Staff, Dispatch Remarks / Bag Barcode, Particulars / Description)
+type Draft = Omit<OutwardInput, 'copy' | 'paymentProof' | 'document'> & OutwardExtras & { copy: PickedFile | null; paymentProof: PickedFile | null }
 
 function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: () => void; me: string; people: string[]; inwardOptions: string[] }) {
   const toast = useToast()
   const addresses = useAddresses()
   const [d, setD] = useState<Draft>(() => ({
-    dispatchDate: new Date().toISOString().slice(0, 10), recipientName: '', addressId: '', document: { name: '', type: '', reference: '' }, copy: null,
-    courierCompany: '', awb: '', charges: 0, paidBy: { kind: 'Employee', name: me }, paymentProof: null, department: 'Operations', costCentre: '', inwardRef: '',
+    dispatchDate: new Date().toISOString().slice(0, 10), branch: DISPATCH_BRANCHES[0], recipientName: '', recipientPhone: '', recipientEmail: '', addressId: '',
+    document: { name: '', type: '', reference: '', particulars: '' }, copy: null, courierCompany: '', awb: '', charges: 0, paidBy: { kind: 'Employee', name: me }, paymentProof: null,
+    department: 'Operations', costCentre: '', handledBy: people.includes(me) ? me : '', remarks: '', inwardRef: '',
   }))
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const pickAddress = (id: string) => {
     const a = addresses.find((x) => x.id === id)
-    setD((x) => ({ ...x, addressId: id, recipientName: x.recipientName || (a ? `${a.name}, ${a.organization}` : '') }))
+    setD((x) => ({ ...x, addressId: id, recipientName: x.recipientName || (a ? `${a.name}, ${a.organization}` : ''), recipientPhone: x.recipientPhone || a?.phone || '' }))
   }
   const save = async () => {
     if (busy) return
+    if (!d.branch) return setErr('Dispatching Branch / Hub is required.')
+    if (!d.document.type) return setErr('Document Dropdown Menu is required.')
+    if (d.recipientEmail && !EMAIL_RE.test(d.recipientEmail)) return setErr('Recipient Email is not a valid email address.')
     setBusy(true)
     const res = await createOutwardAsync({ ...d, copy: d.copy ?? undefined, paymentProof: d.paymentProof ?? undefined, inwardRef: d.inwardRef || undefined }).finally(() => setBusy(false))
     if (!res.ok) return setErr(res.error)
@@ -112,31 +120,46 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
+          <div className="text-[12px] font-semibold text-ink">1. Destination & Recipient Information</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextF label="Dispatch date" required type="date" value={d.dispatchDate} onChange={(v) => setD((x) => ({ ...x, dispatchDate: v }))} />
-            <TextF label="Recipient name (person / organisation)" required value={d.recipientName} onChange={(v) => setD((x) => ({ ...x, recipientName: v }))} />
+            <SelectF label="Dispatching Branch / Hub" required options={DISPATCH_BRANCHES} value={d.branch ?? ''} onChange={(v) => setD((x) => ({ ...x, branch: v }))} />
+            <SelectF label="Courier Provider" required options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => setD((x) => ({ ...x, courierCompany: v }))} />
+            <TextF label="Docket / AWB Tracking Number" required={d.courierCompany !== 'By Hand'} placeholder="e.g. BD-994102911" value={d.awb} onChange={(v) => setD((x) => ({ ...x, awb: v }))} />
+            <Field label="Postal / Courier Charges (₹)">
+              {/* MoneyInput works in paise; the dak store keeps whole rupees */}
+              <MoneyInput value={Math.round((d.charges || 0) * 100)} onChange={(p: number | null) => setD((x) => ({ ...x, charges: Math.max(0, (p ?? 0) / 100) }))} />
+            </Field>
+            <TextF label="Recipient Name / Entity" required placeholder="Franchisee / Bank Manager / Vendor" value={d.recipientName} onChange={(v) => setD((x) => ({ ...x, recipientName: v }))} />
+            <TextF label="Recipient Phone" placeholder="+91 98250 XXXXX" value={d.recipientPhone ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientPhone: v }))} />
+            <TextF label="Recipient Email" type="email" placeholder="recipient@domain.com" value={d.recipientEmail ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientEmail: v }))} />
+            <SelectF label="Dispatching Department" options={DEPARTMENTS} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
+            <SelectF label="Handled By Staff" options={people} value={d.handledBy ?? ''} onChange={(v) => setD((x) => ({ ...x, handledBy: v }))} />
           </div>
           <AddressPicker value={d.addressId} onChange={pickAddress} />
+          <TextF label="Dispatch Remarks / Bag Barcode" placeholder="e.g. High security sealed bag #SE-8841029" value={d.remarks ?? ''} onChange={(v) => setD((x) => ({ ...x, remarks: v }))} />
+        </div>
+        <div className="space-y-3">
+          <div className="text-[12px] font-semibold text-ink">2. Consignment Content & Documents</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextF label="Document name" required value={d.document.name} onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, name: v } }))} />
-            <SelectF label="Document type" options={DOCUMENT_TYPES} value={d.document.type} onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, type: v } }))} />
+            <SelectF
+              label="Document Dropdown Menu"
+              required
+              options={d.document.type && !DOC_MENU.includes(d.document.type) ? [...DOC_MENU, d.document.type] : DOC_MENU}
+              value={d.document.type}
+              onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, type: v, name: !x.document.name || x.document.name === x.document.type ? v : x.document.name } }))}
+            />
+            <TextF label="Document Name / Title" required placeholder="e.g. Countersigned Agreement - Agra Master" value={d.document.name} onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, name: v } }))} />
+            <TextF label="Particulars / Description" className="sm:col-span-2" placeholder="Details of contents..." value={d.document.particulars ?? ''} onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, particulars: v } }))} />
             <TextF label="Document reference" placeholder="e.g. CBD-2026-1042 / AGR-…" value={d.document.reference} onChange={(v) => setD((x) => ({ ...x, document: { ...x.document, reference: v } }))} />
             <SelectF label="Dispatching an inward dak? (optional)" options={inwardOptions} value={d.inwardRef ?? ''} onChange={(v) => setD((x) => ({ ...x, inwardRef: v }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-semibold">Document copy</span>
-            <FilePick label={d.copy ? 'Replace scan / PDF' : 'Upload scan / PDF'} accept="image/*,.pdf" onPick={(f) => setD((x) => ({ ...x, copy: f[0] }))} />
+            <span className="text-[12px] font-semibold">Choose File (PDF, Image, Doc)</span>
+            <FilePick label={d.copy ? 'Replace file' : 'Choose file'} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,image/*" onPick={(f) => setD((x) => ({ ...x, copy: f[0] }))} />
             {d.copy ? <FileChip name={d.copy.name} /> : null}
           </div>
-        </div>
-        <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectF label="Courier / postal company" required options={COURIER_COMPANIES} value={d.courierCompany} onChange={(v) => setD((x) => ({ ...x, courierCompany: v }))} />
-            <TextF label="AWB / tracking number" required={d.courierCompany !== 'By Hand'} value={d.awb} onChange={(v) => setD((x) => ({ ...x, awb: v }))} />
-            <Field label="Dispatch charges">
-              {/* MoneyInput works in paise; the dak store keeps whole rupees */}
-              <MoneyInput value={Math.round((d.charges || 0) * 100)} onChange={(p: number | null) => setD((x) => ({ ...x, charges: Math.max(0, (p ?? 0) / 100) }))} />
-            </Field>
             <SelectF
               label="Paid by"
               options={PAID_BY_KINDS}
@@ -144,7 +167,6 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
               onChange={(v) => setD((x) => ({ ...x, paidBy: { kind: v as PaidByKind, name: v === 'Employee' ? me : v === 'Department' ? x.department : 'Dexter India – Operations' } }))}
             />
             <SelectF label={`Paid by — ${d.paidBy.kind.toLowerCase()}`} options={paidByOptions} value={d.paidBy.name} onChange={(v) => setD((x) => ({ ...x, paidBy: { ...x.paidBy, name: v } }))} />
-            <SelectF label="Department" options={DEPARTMENTS} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
             <TextF label="Project / site (cost centre)" className="sm:col-span-2" value={d.costCentre} onChange={(v) => setD((x) => ({ ...x, costCentre: v }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -164,6 +186,7 @@ function CreateOutwardModal({ onClose, me, people, inwardOptions }: { onClose: (
 
 function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak; onClose: () => void; canEdit: boolean; canApp: boolean; me: string }) {
   const toast = useToast()
+  const x = outX(rec)
   const { expenses } = useDaakState()
   const [tab, setTab] = useState<'details' | 'audit'>('details')
   const [status, setStatus] = useState<DeliveryStatus | ''>('')
@@ -248,24 +271,30 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
         <div className="mt-3 space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <Info k="Dispatch date">{rec.dispatchDate}</Info>
-            <Info k="Recipient">{rec.recipientName}</Info>
+            <Info k="Dispatching Branch / Hub">{x.branch}</Info>
+            <Info k="Recipient Name / Entity">{rec.recipientName}</Info>
             <Info k="Address Master ID">{rec.addressId}</Info>
+            <Info k="Recipient Phone">{x.recipientPhone}</Info>
+            <Info k="Recipient Email">{x.recipientEmail}</Info>
             <Info k="Dispatched by">{rec.dispatchedBy}</Info>
-            <Info k="Dispatch address (snapshot at dispatch)" className="sm:col-span-4">
+            <Info k="Handled By Staff">{x.handledBy}</Info>
+            <Info k="Delivery Street Address & Pincode (snapshot at dispatch)" className="sm:col-span-4">
               <span className="rounded bg-success-50 px-1.5 py-0.5">{rec.addressSnapshot}</span>
             </Info>
-            <Info k="Document">{rec.document.name}</Info>
-            <Info k="Type">{rec.document.type}</Info>
+            <Info k="Document Name / Title">{rec.document.name}</Info>
+            <Info k="Document Dropdown Menu">{rec.document.type}</Info>
             <Info k="Reference">{rec.document.reference}</Info>
             <Info k="Inward ref.">{rec.inwardRef}</Info>
-            <Info k="Courier / postal company">{rec.courierCompany}</Info>
-            <Info k="AWB / tracking">{rec.awb}</Info>
-            <Info k="Charges">{rupees(rec.charges)}</Info>
+            <Info k="Particulars / Description" className="sm:col-span-4">{x.document.particulars}</Info>
+            <Info k="Courier Provider">{rec.courierCompany}</Info>
+            <Info k="Docket / AWB Tracking Number">{rec.awb}</Info>
+            <Info k="Postal / Courier Charges (₹)">{rupees(rec.charges)}</Info>
             <Info k="Paid by">{rec.paidBy.kind}: {rec.paidBy.name}</Info>
-            <Info k="Department">{rec.department}</Info>
+            <Info k="Dispatching Department">{rec.department}</Info>
             <Info k="Project / site">{rec.costCentre}</Info>
             <Info k="Delivered at">{rec.deliveredAt ? fmtDt(rec.deliveredAt) : ''}</Info>
             <Info k="Return reason">{rec.returnReason}</Info>
+            <Info k="Dispatch Remarks / Bag Barcode" className="sm:col-span-2">{x.remarks}</Info>
           </div>
           {fileRow('Document copy', rec.copy, 'copy')}
           {fileRow('Payment proof', rec.paymentProof, 'paymentProof')}
@@ -345,7 +374,7 @@ export default function OutwardTab() {
   const canEdit = canManageDak(u)
   const people = useMemo(() => h.employees.filter((e) => e.status === 'Active').map((e) => e.name), [h.employees])
   const inwardOptions = useMemo(() => inward.filter((r) => r.status !== 'Dispatched').map((r) => r.id), [inward])
-  const { values, page, update } = useUrlFilters(['q', 'status', 'open'] as const)
+  const { values, page, update } = useUrlFilters(['q', 'status', 'branch', 'courier', 'open'] as const)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [creating, setCreating] = useState(false)
@@ -357,16 +386,19 @@ export default function OutwardTab() {
     return outward.filter(
       (r) =>
         (!status || r.deliveryStatus === status) &&
-        (!t || [r.id, r.recipientName, r.addressSnapshot, r.awb, r.courierCompany, r.document.name, r.document.reference, r.expenseRef ?? '', r.addressId].join(' ').toLowerCase().includes(t)),
+        (!values.branch || outX(r).branch === values.branch) &&
+        (!values.courier || r.courierCompany === values.courier) &&
+        (!t || [r.id, r.recipientName, r.addressSnapshot, r.awb, r.courierCompany, r.document.name, r.document.reference, outX(r).document.particulars ?? '', outX(r).branch ?? '', outX(r).remarks ?? '', r.expenseRef ?? '', r.addressId].join(' ').toLowerCase().includes(t)),
     )
-  }, [outward, values.q, status])
-  const hasFilter = Boolean(values.q || status)
+  }, [outward, values.q, status, values.branch, values.courier])
+  const branches = useMemo(() => [...new Set([...DAK_BRANCHES, ...outward.map((r) => outX(r).branch ?? '').filter(Boolean)])], [outward])
+  const hasFilter = Boolean(values.q || status || values.branch || values.courier)
 
   const exportCsv = () =>
     downloadCsv(
       'outward-dak',
-      ['Outward Dak ID', 'Dispatch date', 'Recipient', 'Address ID', 'Dispatch address', 'Document', 'Doc type', 'Reference', 'Courier', 'AWB', 'Charges', 'Paid by', 'Department', 'Project / site', 'Delivery status', 'POD', 'Expense ref', 'Approval'],
-      rows.map((r) => [r.id, r.dispatchDate, r.recipientName, r.addressId, r.addressSnapshot, r.document.name, r.document.type, r.document.reference, r.courierCompany, r.awb, String(r.charges), `${r.paidBy.kind}: ${r.paidBy.name}`, r.department, r.costCentre, r.deliveryStatus, r.pod?.name ?? '', r.expenseRef ?? '', r.approval]),
+      ['Outward Dak ID', 'Dispatch date', 'Dispatching Branch / Hub', 'Recipient Name / Entity', 'Recipient Phone', 'Recipient Email', 'Address ID', 'Delivery Street Address & Pincode', 'Document Name / Title', 'Document Dropdown Menu', 'Particulars / Description', 'Reference', 'Courier Provider', 'Docket / AWB Tracking Number', 'Postal / Courier Charges (₹)', 'Paid by', 'Dispatching Department', 'Handled By Staff', 'Project / site', 'Dispatch Remarks / Bag Barcode', 'Delivery status', 'POD', 'Expense ref', 'Approval'],
+      rows.map((r) => { const o = outX(r); return [r.id, r.dispatchDate, o.branch ?? '', r.recipientName, o.recipientPhone ?? '', o.recipientEmail ?? '', r.addressId, r.addressSnapshot, r.document.name, r.document.type, o.document.particulars ?? '', r.document.reference, r.courierCompany, r.awb, String(r.charges), `${r.paidBy.kind}: ${r.paidBy.name}`, r.department, o.handledBy ?? '', r.costCentre, o.remarks ?? '', r.deliveryStatus, r.pod?.name ?? '', r.expenseRef ?? '', r.approval] }),
     )
   const setOpen = (id: string) => update({ open: id, page }, { replace: !id })
 
@@ -382,7 +414,19 @@ export default function OutwardTab() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search ID, recipient, address, AWB, document, expense ref…" aria-label="Search outward dak" />
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search Records — Dak ID, Docket, Party, Contents, address, expense ref…" aria-label="Search Records" title="Search Records" />
+          <Select className="w-44! shrink-0" value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
+            <option value="">All Branches</option>
+            {branches.map((b) => (
+              <option key={b}>{b}</option>
+            ))}
+          </Select>
+          <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
+            <option value="">All Couriers</option>
+            {COURIER_COMPANIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </Select>
           {hasFilter ? (
             <Button
               variant="ghost"
@@ -390,7 +434,7 @@ export default function OutwardTab() {
               icon="x"
               onClick={() => {
                 search.reset()
-                update({ q: '', status: '' })
+                update({ q: '', status: '', branch: '', courier: '' })
               }}
             >
               Clear
@@ -418,11 +462,11 @@ export default function OutwardTab() {
           onRowClick={(r: OutwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="send" title="No outward dak matches" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Outward Dak ID', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="text-[11px] text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
-            { key: 'date', header: 'Dispatch', className: 'whitespace-nowrap', cell: (r: OutwardDak) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
-            { key: 'rcp', header: 'Recipient / address snapshot', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<div className="max-w-72 truncate">{r.recipientName}<div className="truncate text-[11px] text-muted" title={r.addressSnapshot}>{r.addressId} · {r.addressSnapshot}</div></div>) },
-            { key: 'doc', header: 'Document', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-[11px] text-muted">{r.document.reference}</div></>) },
-            { key: 'cour', header: 'Courier / AWB', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.courierCompany}<div className="text-[11px] text-muted">{r.awb || '—'}</div></>) },
+            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-[11px] text-muted">{r.dispatchDate}</div><div className="text-[11px] text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
+            { key: 'rcp', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<div className="max-w-72 truncate">{r.recipientName}<div className="truncate text-[11px] text-muted" title={r.addressSnapshot}>{r.addressId} · {r.addressSnapshot}</div></div>) },
+            { key: 'br', header: 'Branch & Dept', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{outX(r).branch || '—'}<div className="text-[11px] text-muted">{r.department || '—'}</div></>) },
+            { key: 'cour', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.awb || '—'}<div className="text-[11px] text-muted">{r.courierCompany}</div></>) },
+            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-[11px] text-muted">{[r.document.type, r.document.reference].filter(Boolean).join(' · ')}</div></>) },
             { key: 'chg', header: 'Charges / paid by', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-[11px] text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
             { key: 'exp', header: 'Expense ref.', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (r.expenseRef ? <span className="font-semibold text-success-700">{r.expenseRef}</span> : <span className="text-muted">—</span>) },
             { key: 'del', header: 'Delivery', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-[11px] text-success-700">POD ✓</div> : null}</>) },

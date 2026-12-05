@@ -61,7 +61,7 @@ export default function Transactions() {
 
       <FranchiseStrip />
 
-      <MField label="ATM" htmlFor="tx-atm">
+      <MField label="Choose Multi-Site" htmlFor="tx-atm">
         <MSelect id="tx-atm" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
           <option value="">All my ATMs ({mySites.length})</option>
           {mySites.map((s) => (
@@ -82,7 +82,7 @@ export default function Transactions() {
       />
 
       <div className="grid grid-cols-2 gap-2.5">
-        <MStat label="Transactions" value={totals.count.toLocaleString('en-IN')} tone="indigo" icon={ArrowLeftRight} />
+        <MStat label="Total TXNs" value={totals.count.toLocaleString('en-IN')} tone="indigo" icon={ArrowLeftRight} />
         <MStat label="Amount" value={inr(totals.amount)} tone="emerald" icon={IndianRupee} />
         <MStat label="Withdrawals" value={totals.wd.toLocaleString('en-IN')} tone="sky" icon={TrendingDown} />
         <MStat label="Deposits" value={totals.dp.toLocaleString('en-IN')} tone="teal" icon={TrendingUp} />
@@ -102,7 +102,7 @@ export default function Transactions() {
                     {r.atmId} <span className="font-normal text-slate-500">· {fmtDate(r.txnDate)}</span>
                   </>
                 }
-                subtitle={`${r.txnCount.toLocaleString('en-IN')} txns · ${r.withdrawalCount} withdrawals / ${r.depositCount} deposits`}
+                subtitle={`Total TXNs ${r.txnCount.toLocaleString('en-IN')} · ${r.withdrawalCount} withdrawals / ${r.depositCount} deposits`}
                 right={
                   <span className="flex flex-col items-end gap-1">
                     <span className="text-[14px] font-bold text-slate-900 tabular-nums">{inr(r.amount)}</span>

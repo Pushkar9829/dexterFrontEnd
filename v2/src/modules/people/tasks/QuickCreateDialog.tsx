@@ -73,7 +73,7 @@ export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean;
       }
     >
       <div className="grid gap-3">
-        <Field label="Title" required htmlFor="qc-title" error={errors.title}>
+        <Field label="Task title" required htmlFor="qc-title" error={errors.title}>
           <Input id="qc-title" autoFocus maxLength={160} value={f.title} onChange={(e: InputEv) => set('title', e.target.value)} />
         </Field>
         <Field label="Assignee" htmlFor="qc-who" hint="Leave unassigned to triage later">

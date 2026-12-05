@@ -112,7 +112,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
         <MField label="Bank name" required htmlFor="chq-bank" error={err.bank}>
           <MSearchSelect id="chq-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" invalid={!!err.bank} />
         </MField>
-        <MField label="Account number" required htmlFor="chq-acc" error={err.acc} hint="The account the cheque is drawn on (usually 15 digits)">
+        <MField label="Account No" required htmlFor="chq-acc" error={err.acc} hint="The account the cheque is drawn on (usually 15 digits)">
           <MInput id="chq-acc" inputMode="numeric" className="font-mono" value={acc} invalid={!!err.acc} onChange={(e) => setAcc(e.target.value.replace(/\D/g, '').slice(0, 18))} placeholder="e.g. 918020087654321" />
         </MField>
         <MField label="Allotted to" htmlFor="chq-to">
@@ -129,7 +129,7 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
         <MField label="Purpose" required htmlFor="chq-purpose" error={err.purpose}>
           <MInput id="chq-purpose" value={purpose} invalid={!!err.purpose} onChange={(e) => setPurpose(e.target.value)} />
         </MField>
-        <MField label="Scanned cheque copy">
+        <MField label="Upload Cheque Copy Document (PDF / Image)">
           <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept="application/pdf,image/*" hint="PDF or photo of the cheque" />
         </MField>
       </MCard>

@@ -1,12 +1,14 @@
 // Projects › Site installation list (v2 of pages/projects/SiteInstallationList), at /projects/installation.
 // Only eligible running / in-progress records are listed; approved records and sites closed / archived in the Site
 // Master move to History (?history=1, or ?history=all for both). Every filter, tile and chart drill-down lives in the URL
-// (q, fr, status, stage, st, approval, exec, history, item, aging) and report mode (?source=report) is kept.
+// (q, fr, status, stage, st, approval, exec, history, item, aging, plus Sumit 8d8afe2's contact, elec, tis, atm, vsat, ups)
+// and report mode (?source=report) is kept.
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { can, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { STAGES, INSTALL_STATUSES, currentStage, exportInstallations, installCompletion, canInstall, useInstallAccess, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { STAGES, INSTALL_STATUSES, currentStage, exportInstallations, franchiseContactOf, installCompletion, canInstall, useInstallAccess, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { useChecklists } from '@/data/workflow'
 import type { SiteMasterRow } from '@/data/projects'
 import { Bars, Donut } from '@/pages/projects/bands'
 import { AGING, agingOf, fmtD, isOpenTask, pctTxt, todayIso, type AgingBucket } from '@/pages/projects/format'
@@ -18,9 +20,21 @@ import { useToast } from '~/ds/useToast'
 import { FilterChip, Progress, toneOf, withReport } from '../lib'
 
 type Item = { r: InstallRecord; row?: SiteMasterRow; running: boolean }
-const KEYS = ['q', 'fr', 'status', 'stage', 'st', 'approval', 'exec', 'history', 'item', 'aging'] as const
+const KEYS = ['q', 'fr', 'status', 'stage', 'st', 'approval', 'exec', 'history', 'item', 'aging', 'contact', 'elec', 'tis', 'atm', 'vsat', 'ups'] as const
 type Key = (typeof KEYS)[number]
-const LABEL: Record<Key, string> = { q: 'Search', fr: 'Franchise', status: 'Status', stage: 'Stage', st: 'Stage state', approval: 'Approval', exec: 'Executive', history: 'Records', item: 'Equipment', aging: 'Task age' }
+const LABEL: Record<Key, string> = {
+  q: 'Search', fr: 'Franchise Name', status: 'Status', stage: 'Stage', st: 'Stage state', approval: 'Approval', exec: 'Executive', history: 'Records', item: 'Equipment', aging: 'Task age',
+  contact: 'FR Contact Number', elec: 'Electrical Work', tis: 'TIS Status', atm: 'Installation Status (ATM)', vsat: 'V-SAT / Router', ups: 'UPS',
+}
+/** Sumit 8d8afe2 list filters → the checklist entry each one reads (stage, item key). */
+const ITEM_FILTERS: { key: 'elec' | 'tis' | 'atm' | 'vsat' | 'ups'; stage: 'readiness' | 'equipment'; item: string }[] = [
+  { key: 'elec', stage: 'readiness', item: 'electrical_work' },
+  { key: 'tis', stage: 'readiness', item: 'tis_status' },
+  { key: 'atm', stage: 'equipment', item: 'atm_installed' },
+  { key: 'vsat', stage: 'equipment', item: 'vsat' },
+  { key: 'ups', stage: 'equipment', item: 'ups' },
+]
+const contactOf = ({ r, row }: { r: InstallRecord; row?: SiteMasterRow }) => franchiseContactOf(row?.fr, r.franchiseContact)
 type Ev = { target: { value: string } }
 
 export default function InstallationList() {
@@ -32,6 +46,7 @@ export default function InstallationList() {
   const [sp, setSp] = useSearchParams()
   const { rows, installs, tasks } = useSiteMasterData()
   useInstallAccess()
+  const cfg = useChecklists()
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(25)
   const f = (k: Key) => sp.get(k) ?? ''
@@ -64,6 +79,9 @@ export default function InstallationList() {
 
   const history = f('history') // '' running · '1' history · 'all'
   const q = f('q').toLowerCase(), fr = f('fr'), status = f('status'), stage = f('stage') as StageKey | '', st = f('st'), approval = f('approval'), exec = f('exec'), item = f('item'), aging = f('aging')
+  const contact = f('contact').replace(/\D/g, '')
+  const itemF = ITEM_FILTERS.map((x) => ({ ...x, v: f(x.key) })).filter((x) => x.v)
+  const itemSig = itemF.map((x) => `${x.key}=${x.v}`).join('&')
   const scope = useMemo(() => items.filter((x) => (history === 'all' ? true : history === '1' ? !x.running : x.running)), [items, history])
   const filtered = useMemo(() => {
     const agingIds = aging ? new Set(tasks.filter((t) => t.module === 'Site Installation' && isOpenTask(t) && agingOf(t) === aging).map((t) => t.refId)) : null
@@ -84,9 +102,12 @@ export default function InstallationList() {
         if (!e || isNA(e.status) || (st === 'Done' ? !isDone(e.status) : isDone(e.status))) return false
       }
       if (agingIds && !agingIds.has(r.id)) return false
+      if (contact && !(contactOf({ r, row }).mobile ?? '').replace(/\D/g, '').includes(contact)) return false
+      for (const x of itemF) if ((r[x.stage][x.item]?.status ?? 'Pending') !== x.v) return false
       return true
     })
-  }, [scope, q, fr, status, approval, exec, stage, st, item, aging, tasks])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- itemF is derived from itemSig
+  }, [scope, q, fr, status, approval, exec, stage, st, item, aging, tasks, contact, itemSig])
 
   const recs = useMemo(() => scope.map((x) => x.r), [scope])
   const charts = useMemo(() => {
@@ -141,7 +162,9 @@ export default function InstallationList() {
       ))}
     </Select>
   )
-  const extra = (['approval', 'exec'] as Key[]).filter((k) => f(k)).length
+  const extra = (['approval', 'exec', 'contact', 'elec', 'tis', 'atm', 'vsat', 'ups'] as Key[]).filter((k) => f(k)).length
+  /** Status options of a Sumit item filter: the configured statuses of that checklist item (+ Pending). */
+  const itemOpts = (x: (typeof ITEM_FILTERS)[number]) => [...new Set([...(cfg[x.stage].find((i) => i.key === x.item)?.statuses ?? []), 'Pending'])]
 
   return (
     <div data-fill={showCharts ? undefined : true} className={showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'}>
@@ -244,7 +267,7 @@ export default function InstallationList() {
             <option value="all">All (running + history)</option>
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Site, LOI or installation ID" aria-label="Site, LOI or installation ID" />
-          {select('Franchise', 'fr', opts.fr, 'All franchises')}
+          {select('Franchise Name', 'fr', opts.fr, 'All franchises')}
           {select('Workflow status', 'status', INSTALL_STATUSES, 'All statuses')}
           {select('Current stage', 'stage', STAGES.map((s) => s.key), 'All stages', st ? '' : stage)}
           <Button variant="secondary" size="sm" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
@@ -253,9 +276,11 @@ export default function InstallationList() {
           <span className="!min-w-0 !flex-none whitespace-nowrap text-xs text-muted">{filtered.length.toLocaleString('en-IN')} record(s)</span>
         </div>
         {moreOpen ? (
-          <div className="flex shrink-0 items-center gap-2 border-b border-line bg-sunken/50 px-3 py-2 [&>*]:w-56">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/50 px-3 py-2 [&>*]:w-56">
             {select('Admin approval', 'approval', ['Not Submitted', 'Pending', 'Approved', 'Rejected'], 'Any admin approval')}
             {select('Executive / CRM', 'exec', opts.exec, 'Any executive / CRM')}
+            <SearchInput value={f('contact')} onChange={(v: string) => setF('contact', v)} placeholder="FR Contact Number" aria-label="FR Contact Number" />
+            {ITEM_FILTERS.map((x) => <span key={x.key} className="contents">{select(LABEL[x.key], x.key, itemOpts(x), `${LABEL[x.key]}: all`)}</span>)}
           </div>
         ) : null}
         {active.length ? (
@@ -269,7 +294,7 @@ export default function InstallationList() {
           </div>
         ) : null}
         <DataTable
-          minWidth={1240}
+          minWidth={1480}
           rows={pageRows}
           rowKey={(x: Item) => x.r.id}
           empty={
@@ -295,7 +320,9 @@ export default function InstallationList() {
             },
             { key: 'site', header: 'Site / LOI number', cell: ({ r, row }: Item) => <span className="whitespace-nowrap">{r.siteId}<span className="block text-[11px] text-muted">{row?.p.loiNumber}</span></span> },
             { key: 'fr', header: 'Franchise', cell: ({ r, row }: Item) => <span className="block max-w-[200px] truncate">{row?.frName ?? r.frId}</span> },
-            { key: 'loc', header: 'Location', cell: ({ row }: Item) => <span className="block max-w-[180px] truncate" title={row?.location}>{row?.location}</span> },
+            { key: 'frContact', header: 'FR Contact Number', cell: (x: Item) => <span className="whitespace-nowrap">{contactOf(x).mobile || '—'}</span> },
+            { key: 'frEmail', header: 'FR Email', cell: (x: Item) => <span className="block max-w-[200px] truncate" title={contactOf(x).email}>{contactOf(x).email || '—'}</span> },
+            { key: 'loc', header: 'Site Location', cell: ({ row }: Item) => <span className="block max-w-[180px] truncate" title={row?.location}>{row?.location}</span> },
             { key: 'model', header: 'Model', cell: ({ row }: Item) => <span className="whitespace-nowrap">{row?.model}</span> },
             { key: 'exec', header: 'Executive / CRM', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.executive}<span className="block text-[11px] text-muted">CRM · {r.crmExecutive}</span></span> },
             { key: 'stage', header: 'Current stage', cell: ({ r }: Item) => <span className="whitespace-nowrap">{currentStage(r).n}. {currentStage(r).short}</span> },

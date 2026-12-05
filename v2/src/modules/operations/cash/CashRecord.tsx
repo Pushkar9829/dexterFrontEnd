@@ -12,6 +12,8 @@ import { useToast } from '~/ds/useToast'
 import { DropZone, MiniTable, ReasonDialog, Section, StatusPill, day, fmtSize, inr, onSelect, statusLabel, when } from '../shared'
 import type { Register } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
+import { timeLabelOf, useCashExtras } from './extras'
+import { CashDetailsTable } from './CashDetailsTable'
 
 type Dialog = null | 'return' | 'reject' | 'correct'
 
@@ -153,6 +155,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
   const view = params.get('view') || 'details'
   const m = reg.master.meta
   const ack = rec.trail.acknowledgement
+  const x = useCashExtras(rec.kind)[rec.id]
   if (view === 'documents') return <Documents reg={reg} rec={rec} />
   if (view === 'history')
     return (
@@ -187,14 +190,18 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
         <DetailList
           items={[
             { label: rec.kind === 'CBR' ? 'CBR date' : 'Loading date', value: day(rec.date) },
+            { label: timeLabelOf(rec.kind), value: x?.eodTime || null },
             { label: 'Form', value: rec.formName },
+            { label: 'CRA Name', value: x?.craName || null },
             { label: 'Site ID', value: rec.siteId },
             { label: 'ATM ID', value: rec.atmId },
-            { label: 'Franchise', value: `${rec.franchiseName} · ${rec.frId}` },
+            { label: 'Franchise Firm Name', value: `${rec.franchiseName} · ${rec.frId}` },
             { label: 'ATM location', value: rec.atmLocation },
             { label: 'Bank', value: rec.bank },
             { label: 'WLA account', value: rec.wlaAccount },
             { label: 'Settlement', value: rec.settlementExercise },
+            { label: 'Last Day TXN Count', value: x?.lastDayTxnCount ?? null },
+            { label: 'Last Day TXN Amount (₹)', value: x?.lastDayTxnAmount == null ? null : inr(x.lastDayTxnAmount) },
             { label: 'Funding model', value: `${rec.fundingModel} (${rec.siteType})` },
             { label: 'Last date', value: day(rec.lastDate) },
             { label: 'Entry channel', value: rec.channel },
@@ -208,6 +215,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
               { label: m.amountLabel, value: <span className="font-medium tabular-nums">{inr(rec.amount)}</span> },
               { label: 'Daily indent', value: inr(rec.dailyIndent) },
               { label: 'Cash withdrawal', value: inr(rec.cashWithdrawal) },
+              { label: 'Withdrawal Indent', value: x?.withdrawalIndent || null },
               rec.kind === 'Cash Loading' ? { label: 'Opening balance', value: inr(rec.openingBalance) } : null,
               rec.kind === 'Cash Loading' ? { label: 'Balance (provisional)', value: <span title="Opening + loading − withdrawal; formula to be frozen with Finance and Operations">{inr(clBalance(rec))}</span> } : null,
               { label: 'Remarks', value: rec.remarks || null },
@@ -243,6 +251,9 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
           )}
         </Section>
       </div>
+      <Section title="Cash & Transaction Details" className="lg:col-span-2">
+        <CashDetailsTable kind={rec.kind} value={x?.cashDetails} />
+      </Section>
     </div>
   )
 }

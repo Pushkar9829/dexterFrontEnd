@@ -61,7 +61,7 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
       <Card>
         <CardHeader title="Transaction record" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="ATM ID / site ID" required error={errors.atmOrSite}>
+          <Field label="ATM ID" required hint="A site ID also works" error={errors.atmOrSite}>
             <Input value={f.atmOrSite} onChange={set('atmOrSite')} placeholder="e.g. DXMH70007" invalid={!!errors.atmOrSite} />
           </Field>
           <Field label="Transaction date" required error={errors.txnDate}>

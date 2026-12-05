@@ -357,7 +357,7 @@ type DirSite = { siteId: string; atmId: string; location?: string; district?: st
  * Site ID or ATM ID, checked against Site Master (GET /legal/sites/:ref). Suggestions come from the site
  * directory. `onResolved` gets the site (franchise, contact, model) or null when it is not in Site Master.
  */
-export function SitePicker({ id, value, onChange, onResolved, error, disabled, required = true, details = false }: { id?: string; value: string; onChange: (v: string) => void; onResolved: (s: SiteInfo | null) => void; error?: string; disabled?: boolean; required?: boolean; details?: boolean }) {
+export function SitePicker({ id, label = 'Site ID or ATM ID', value, onChange, onResolved, error, disabled, required = true, details = false }: { id?: string; label?: string; value: string; onChange: (v: string) => void; onResolved: (s: SiteInfo | null) => void; error?: string; disabled?: boolean; required?: boolean; details?: boolean }) {
   const listId = useId()
   const [opts, setOpts] = useState<DirSite[]>([])
   const [state, setState] = useState<{ loading?: boolean; site?: SiteInfo; loi?: string; err?: string }>({})
@@ -404,7 +404,7 @@ export function SitePicker({ id, value, onChange, onResolved, error, disabled, r
   const s = state.site
   const field = (
     <Field
-      label="Site ID or ATM ID"
+      label={label}
       required={required}
       htmlFor={id}
       error={error || (state.err && value.trim() ? `Not in Site Master: ${state.err}` : undefined)}

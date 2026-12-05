@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
-import { WLA_FILE_TYPES, WLA_MAX_MB, accountOf, frNameOf, periodLabel, runChecks, uploadWlaAsync, useWlaStatements } from '@/data/wlaStatements'
+import { WLA_ACTIONS, WLA_FILE_TYPES, WLA_MAX_MB, type WlaAction, accountOf, frNameOf, periodLabel, runChecks, uploadWlaAsync, useWlaStatements } from '@/data/wlaStatements'
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -34,6 +34,9 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const [password, setPassword] = useState('')
   const [readable, setReadable] = useState(false)
   const [remarks, setRemarks] = useState('')
+  const [hitachiCode, setHitachiCode] = useState(replacing?.hitachiCode ?? '')
+  const [clDate, setClDate] = useState(replacing?.clDate ?? '')
+  const [actionTaken, setActionTaken] = useState<WlaAction | ''>(replacing?.actionTaken ?? '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const site = sites.find((s) => s.siteId === siteId)
@@ -53,7 +56,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const submit = async () => {
     setBusy(true)
     setErr('')
-    const res = await uploadWlaAsync({ siteId, period, file: file ? { name: file.name, size: file.size } : null, passwordProtected: pwd, password, readable, remarks, replacingId: replacing?.id }, 'Web (on behalf)', file)
+    const res = await uploadWlaAsync({ siteId, period, file: file ? { name: file.name, size: file.size } : null, passwordProtected: pwd, password, readable, remarks, replacingId: replacing?.id, hitachiCode, clDate, actionTaken }, 'Web (on behalf)', file)
     setBusy(false)
     if (res.error) return setErr(res.error)
     toast.success(`${res.rec!.id} uploaded. CRM verification task ${res.rec!.taskId ?? 'raised'}.`)
@@ -107,8 +110,22 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               <Field label="Mapped WLA account">
                 <Input value={site ? (account ? `${account.bank} · ${account.ref}` : 'Not mapped') : ''} readOnly />
               </Field>
-              <Field label="Statement month" required hint={period ? periodLabel(period) : undefined}>
+              <Field label="Month" required hint={period ? periodLabel(period) : undefined}>
                 <Input type="month" value={period} onChange={onSelect(setPeriod)} disabled={!!replacing} />
+              </Field>
+              <Field label="Hitachi Code" hint="Optional">
+                <Input value={hitachiCode} maxLength={40} onChange={onSelect(setHitachiCode)} placeholder="e.g. HTH-1001" />
+              </Field>
+              <Field label="CL Date" hint="Optional">
+                <Input type="date" value={clDate} onChange={onSelect(setClDate)} />
+              </Field>
+              <Field label="Action Taken" hint="Optional">
+                <Select value={actionTaken} onChange={onSelect((v) => setActionTaken(v as WlaAction | ''))}>
+                  <option value="">Select</option>
+                  {WLA_ACTIONS.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </Select>
               </Field>
             </div>
             {file ? (
@@ -133,7 +150,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" checked={readable} onChange={(e) => setReadable(e.target.checked)} className="h-4 w-4 accent-brand-600" /> I opened the file. It is readable and not blurred.
             </label>
-            <Field label="Remarks">
+            <Field label="Remark">
               <Textarea rows={3} value={remarks} onChange={onSelect(setRemarks)} />
             </Field>
             {err ? <Alert tone="error">{err}</Alert> : null}

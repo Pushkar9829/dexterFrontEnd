@@ -117,7 +117,7 @@ export default function Wla({ d }: { d: AccountsData }) {
           <MInput id="wla-month" type="month" value={period} max={new Date().toISOString().slice(0, 7)} onChange={(e) => (setPeriod(e.target.value), setError(''))} />
         </MField>
         <MField label="Statement (PDF)">
-          <MFilePick file={file} onPick={(f) => (setFile(f), setError(''))} onClear={() => setFile(null)} accept=".pdf" hint="PDF only" label="Choose the statement PDF" />
+          <MFilePick file={file} onPick={(f) => (setFile(f), setError(''))} onClear={() => setFile(null)} accept=".pdf" hint="PDF only" label="Upload PDF" />
         </MField>
         <MField label="Is the PDF password protected?">
           <MSegment value={pwd} onChange={(v) => (setPwd(v), v === 'no' && setPassword(''))} options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }]} />

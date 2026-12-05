@@ -173,8 +173,17 @@ export default function Employees() {
             }
             columns={[
               {
+                key: 'code',
+                header: 'Employee Code',
+                cell: (e: Employee) => (
+                  <Link to={`/onboarding/users/${encodeURIComponent(e.id)}`} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
+                    {e.employeeCode || '—'}
+                  </Link>
+                ),
+              },
+              {
                 key: 'name',
-                header: 'Employee',
+                header: 'Full Name',
                 cell: (e: Employee) => (
                   <span className="flex min-w-0 items-center gap-2.5">
                     {e.photoUrl ? <img src={e.photoUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : <Avatar name={e.fullName} size={28} />}
@@ -182,10 +191,7 @@ export default function Employees() {
                       <Link to={`/onboarding/users/${encodeURIComponent(e.id)}`} className="block max-w-[16rem] truncate font-medium text-ink hover:text-brand-700">
                         {e.fullName}
                       </Link>
-                      <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
-                        {e.employeeCode}
-                        {e.tpCode ? ` · ${e.tpCode}` : ''}
-                      </span>
+                      {e.tpCode ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{e.tpCode}</span> : null}
                     </span>
                   </span>
                 ),
@@ -202,7 +208,7 @@ export default function Employees() {
               },
               {
                 key: 'contact',
-                header: 'Contact',
+                header: 'Contact Number',
                 cell: (e: Employee) => (
                   <span className="block">
                     <span className="block whitespace-nowrap tabular-nums">{e.mobile || '—'}</span>

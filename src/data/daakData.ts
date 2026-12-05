@@ -25,10 +25,12 @@ export const INWARD_STATUSES: InwardStatus[] = ['Received', 'Inwarded', 'Assigne
 export type InwardDak = {
   id: string
   receivedAt: string // ISO date-time of receipt
+  /** Receiving Branch / Hub (Sumit 8d8afe2) */
+  branch?: string
   mode: DakMode
   courierCompany: string
   docketNo: string
-  sender: { name: string; organization: string; address: string; phone: string }
+  sender: { name: string; organization: string; address: string; phone: string; email?: string }
   envelope: { number: string; type: string; identification: string }
   documentType: string
   description: string
@@ -40,6 +42,8 @@ export type InwardDak = {
   register: string
   mapping: { legalRef: string; siteId: string; atmId: string; franchise: string }
   tags: string[]
+  chequeIncluded?: boolean
+  remarks?: string
   status: InwardStatus
   custodian: string
   outwardRef?: string
@@ -56,10 +60,13 @@ export const PAID_BY_KINDS: PaidByKind[] = ['Employee', 'Department', 'Company']
 export type OutwardDak = {
   id: string
   dispatchDate: string // yyyy-mm-dd
+  branch?: string
   recipientName: string
+  recipientPhone?: string
+  recipientEmail?: string
   addressId: string
   addressSnapshot: string // frozen at dispatch time (§10.1)
-  document: { name: string; type: string; reference: string }
+  document: { name: string; type: string; reference: string; particulars?: string }
   copy?: DakFile
   courierCompany: string
   awb: string
@@ -68,6 +75,8 @@ export type OutwardDak = {
   paymentProof?: DakFile
   department: string
   costCentre: string // project / site the spend is for (§10.2)
+  handledBy?: string
+  remarks?: string
   deliveryStatus: DeliveryStatus
   deliveredAt?: string
   returnReason?: string
@@ -438,7 +447,7 @@ export function createInward(input: InwardInput): Result {
 }
 
 const flat = (r: InwardDak): Record<string, string> => ({
-  'Received date / time': r.receivedAt, Mode: r.mode, 'Courier company': r.courierCompany, 'Docket no.': r.docketNo,
+  'Received date / time': r.receivedAt, 'Receiving Branch / Hub': r.branch ?? '', 'Sender Email ID': r.sender.email ?? '', 'Cheque Included?': r.chequeIncluded ? 'YES' : 'NO', 'Remarks / Condition Notes': r.remarks ?? '', Mode: r.mode, 'Courier company': r.courierCompany, 'Docket no.': r.docketNo,
   'Sender name': r.sender.name, 'Sender organisation': r.sender.organization, 'Sender address': r.sender.address, 'Sender phone': r.sender.phone,
   'Envelope no.': r.envelope.number, 'Envelope type': r.envelope.type, 'Envelope identification': r.envelope.identification,
   'Document type': r.documentType, 'Document description': r.description, 'Received by': r.receivedBy, Department: r.department, Owner: r.owner,
@@ -529,7 +538,10 @@ export function saveAddress(input: Omit<Address, 'id' | 'updatedAt' | 'history'>
 // ── Outward actions ───────────────────────────────────────────────────────
 export type OutwardInput = {
   dispatchDate: string
+  branch?: string
   recipientName: string
+  recipientPhone?: string
+  recipientEmail?: string
   addressId: string
   document: OutwardDak['document']
   copy?: { name: string; size: number }
@@ -540,6 +552,8 @@ export type OutwardInput = {
   paymentProof?: { name: string; size: number }
   department: string
   costCentre: string
+  handledBy?: string
+  remarks?: string
   inwardRef?: string
 }
 
@@ -641,7 +655,7 @@ export function searchInward(list: InwardDak[], q: string) {
   const t = q.trim().toLowerCase()
   if (!t) return list
   return list.filter((r) =>
-    [r.id, r.docketNo, r.sender.name, r.sender.organization, r.description, r.documentType, r.register, r.rack, r.owner, r.department, r.custodian, r.mapping.legalRef, r.mapping.siteId, r.mapping.atmId, r.mapping.franchise, r.envelope.number, ...r.tags]
+    [r.id, r.branch ?? '', r.courierCompany, r.docketNo, r.sender.name, r.sender.organization, r.description, r.documentType, r.register, r.rack, r.owner, r.department, r.custodian, r.mapping.legalRef, r.mapping.siteId, r.mapping.atmId, r.mapping.franchise, r.envelope.number, ...r.tags]
       .join(' ')
       .toLowerCase()
       .includes(t),
@@ -670,6 +684,7 @@ export function inwardFromApi(d: ApiInward): InwardDak {
     id: d.dakId, receivedAt: d.receivedAt, mode: d.mode, courierCompany: d.courierCompany ?? '', docketNo: d.docketNo ?? '', sender: d.sender, envelope: d.envelope ?? { number: '', type: '', identification: '' },
     documentType: d.documentType ?? '', description: d.description ?? '', scans, receivedBy: d.receivedBy ?? '', department: d.department ?? '', owner: d.owner ?? '', rack: d.rack ?? '', register: d.register ?? '',
     mapping: { legalRef: d.mapping?.legalRef ?? '', siteId: d.mapping?.siteId ?? '', atmId: d.mapping?.atmId ?? '', franchise: d.mapping?.frId ?? '' }, tags: d.tags ?? [], status: d.status, custodian: d.custodian ?? '',
+    branch: d.branch ?? '', chequeIncluded: !!d.chequeIncluded, remarks: d.remarks ?? '',
     outwardRef: d.outwardRef, history: d.history ?? [],
     trail: { createdBy: first?.by ?? '', createdAt: d.createdAt ?? d.receivedAt, submittedBy: first?.by, submittedAt: first?.at, modifications: [], taskRefs: [], documents: scans.map((s) => ({ at: s.at, by: s.by, name: s.name, action: 'Uploaded' as const })) },
   }
@@ -680,6 +695,7 @@ export function outwardFromApi(d: ApiOutward): OutwardDak {
   const files = [d.copy, d.paymentProof, d.pod].filter((f): f is ApiDakFile => !!f)
   return {
     id: d.dakId, dispatchDate: d.dispatchDate, recipientName: d.recipientName, addressId: d.addressId, addressSnapshot: d.addressSnapshot, document: d.document,
+    branch: d.branch ?? '', recipientPhone: d.recipientPhone ?? '', recipientEmail: d.recipientEmail ?? '', handledBy: d.handledBy ?? '', remarks: d.remarks ?? '',
     copy: d.copy ? dakFile(d.copy) : undefined, courierCompany: d.courierCompany, awb: d.awb ?? '', charges: fromPaise(d.chargesPaise), paidBy: d.paidBy,
     paymentProof: d.paymentProof ? dakFile(d.paymentProof) : undefined, department: d.department ?? '', costCentre: d.costCentre ?? '', deliveryStatus: d.deliveryStatus,
     deliveredAt: d.deliveredAt, returnReason: d.returnReason, pod: d.pod ? dakFile(d.pod) : undefined, expenseRef: d.expense?.ref, inwardRef: d.inwardRef,
@@ -750,7 +766,8 @@ export async function createInwardAsync(input: Omit<InwardInput, 'scans'> & { sc
   return tryRes(async () => {
     const ref = input.mapping.atmId || input.mapping.siteId
     const created = await httpPost<ApiInward>('/courier/inward', {
-      receivedAt: input.receivedAt, mode: input.mode, courierCompany: input.courierCompany, docketNo: input.docketNo, sender: input.sender, envelope: input.envelope, documentType: input.documentType,
+      receivedAt: input.receivedAt, branch: input.branch ?? '', chequeIncluded: !!input.chequeIncluded, remarks: input.remarks ?? '',
+      mode: input.mode, courierCompany: input.courierCompany, docketNo: input.docketNo, sender: { ...input.sender, email: input.sender.email ?? '' }, envelope: input.envelope, documentType: input.documentType,
       description: input.description, receivedBy: input.receivedBy, department: input.department, owner: input.owner, rack: input.rack, register: input.register, tags: input.tags,
       mapping: { legalRef: input.mapping.legalRef, ...(input.mapping.atmId ? { atmId: input.mapping.atmId } : ref ? { siteId: ref } : {}) },
     })
@@ -765,7 +782,7 @@ export async function createInwardAsync(input: Omit<InwardInput, 'scans'> & { sc
   })
 }
 
-const INWARD_EDITABLE = ['receivedAt', 'mode', 'courierCompany', 'docketNo', 'sender', 'envelope', 'receivedBy', 'department', 'owner', 'rack', 'register', 'description', 'tags', 'documentType'] as const
+const INWARD_EDITABLE = ['receivedAt', 'branch', 'chequeIncluded', 'remarks', 'mode', 'courierCompany', 'docketNo', 'sender', 'envelope', 'receivedBy', 'department', 'owner', 'rack', 'register', 'description', 'tags', 'documentType'] as const
 /**
  * PATCH /courier/inward/:dakId (reason mandatory; not once Dispatched): receipt details (received at, mode, courier,
  * docket no. — required for Courier), sender, envelope, received by, routing, document type / description, tags and
@@ -840,6 +857,7 @@ export async function createOutwardAsync(input: Omit<OutwardInput, 'copy' | 'pay
     const o = await httpPost<ApiOutward>('/courier/outward', {
       dispatchDate: input.dispatchDate, recipientName: input.recipientName, addressId: input.addressId, document: input.document, courierCompany: input.courierCompany, awb: input.awb,
       chargesPaise: toPaise(input.charges), paidBy: input.paidBy, department: input.department, costCentre: input.costCentre,
+      branch: input.branch ?? '', recipientPhone: input.recipientPhone ?? '', recipientEmail: input.recipientEmail ?? '', handledBy: input.handledBy ?? '', remarks: input.remarks ?? '',
       ...(copyFileId ? { copyFileId } : {}), ...(paymentProofFileId ? { paymentProofFileId } : {}), ...(input.inwardRef ? { inwardRef: input.inwardRef } : {}),
     })
     if (input.inwardRef) await daakLoader.reload() // the linked inward dak is now Dispatched

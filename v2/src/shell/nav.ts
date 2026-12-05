@@ -24,6 +24,13 @@ export const NAV: NavGroup[] = [
     links: [
       { to: '/my-work', label: 'My work', icon: 'listChecks', classic: '/tasks', keywords: 'tasks approvals inbox pending overdue' },
       { to: '/notifications', label: 'Notifications', icon: 'bell', classic: '/notices', keywords: 'alerts notices bell unread' },
+      // UAT 05.12.2026 (web §6): Workspace, Communications and Tasks & Workflow are one module.
+      c('/email/inbox', 'Email', 'mail', 'mailbox inbox'),
+      c('/work-management/broadcast', 'Announcements', 'megaphone', 'broadcast notices'),
+      c('/governance/push-notifications', 'Push notifications', 'bell', 'push'),
+      c('/setup/email-templates', 'Email templates', 'fileText', 'email template mail format'),
+      c('/tasks/command-center', 'All tasks', 'listChecks', 'task command center team'),
+      c('/work-management/workflow-tasks', 'Workflow tasks', 'listChecks', 'workflow tasks escalation reassign module tasks'),
       c('/mobile', 'Mobile app (demo)', 'smartphone', 'franchise app simulator'),
     ],
   },
@@ -61,16 +68,6 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: 'Service',
-    icon: 'message',
-    tile: 'bg-rose-500',
-    links: [
-      c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
-      c('/operations/reconciliation', 'Disputes & charge-backs', 'alertTriangle', 'failed transactions chargeback settlement reconciliation'),
-      c('/operations/daak', 'Postal & courier', 'send', 'daak mail dispatch'),
-    ],
-  },
-  {
     title: 'Cash & ATM operations',
     icon: 'banknote',
     tile: 'bg-emerald-500',
@@ -84,6 +81,10 @@ export const NAV: NavGroup[] = [
       c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
       c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'),
       c('/operations/rp-rolls', 'RP rolls', 'printer', 'receipt paper'),
+      // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
+      c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
+      c('/operations/reconciliation', 'Disputes & charge-backs', 'alertTriangle', 'failed transactions chargeback settlement reconciliation'),
+      c('/operations/daak', 'Postal & courier', 'send', 'daak mail dispatch'),
     ],
   },
   {
@@ -119,25 +120,6 @@ export const NAV: NavGroup[] = [
       c('/hrms/attendance', 'Attendance', 'clock', 'punch shift'),
       c('/hrms/leave', 'Leave', 'calendar', 'regularisation'),
       c('/hrms/expenses', 'Expenses', 'receipt', 'claims reimbursement'),
-    ],
-  },
-  {
-    title: 'Communication',
-    icon: 'mail',
-    tile: 'bg-cyan-500',
-    links: [
-      c('/email/inbox', 'Email', 'mail', 'mailbox inbox'),
-      c('/work-management/broadcast', 'Announcements', 'megaphone', 'broadcast notices'),
-      c('/governance/push-notifications', 'Push notifications', 'bell', 'push'),
-    ],
-  },
-  {
-    title: 'Work',
-    icon: 'listChecks',
-    tile: 'bg-lime-600',
-    links: [
-      c('/tasks/command-center', 'All tasks', 'listChecks', 'task command center team'),
-      c('/work-management/workflow-tasks', 'Workflow tasks', 'listChecks', 'workflow tasks escalation reassign module tasks'),
     ],
   },
   {
@@ -198,17 +180,14 @@ for (const m of moduleNav) {
 
 // Sidebar names shown to users (modules above still name their group by the short key on the left).
 const GROUP_NAMES: Record<string, string> = {
-  Overview: 'Workspace',
-  Reports: 'Reports & Analytics',
+  Overview: 'Workspace & Communications',
+  Reports: 'MIS & Reports',
   'Sites & franchises': 'Sites & Projects',
   Franchise: 'Franchise Network',
-  Service: 'Service Desk',
   'Cash & ATM operations': 'ATM Operations',
   Money: 'Finance & Accounts',
   Legal: 'Legal & Compliance',
   People: 'HR Management',
-  Communication: 'Communications',
-  Work: 'Tasks & Workflow',
   'Access control': 'Identity & Access',
   Privacy: 'Data Privacy (DPDP)',
   Settings: 'System Configuration',

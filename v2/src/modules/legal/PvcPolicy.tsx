@@ -89,7 +89,7 @@ export default function PvcPolicy() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
-        title="PVC compliance policy"
+        title="Police Verification Report (PVC) policy"
         meta={f.updatedAt ? <span className="truncate text-xs text-muted">Last changed {when(f.updatedAt)}{f.updatedBy ? ` by ${f.updatedBy}` : ''}</span> : null}
         actions={can.admin ? <Button size="sm" icon="check" loading={busy} onClick={save}>Save policy</Button> : null}
       />

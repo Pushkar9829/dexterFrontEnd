@@ -1,11 +1,10 @@
 // The four steps of "Raise a complaint": ATM → problem → details & photo → review.
 import { useMemo, useState } from 'react'
-import { Check, LocateFixed, MapPin, Mic, MicOff, Phone, SearchX } from 'lucide-react'
+import { Check, LocateFixed, MapPin, Phone, SearchX } from 'lucide-react'
 import type { Site } from '@/data/network'
-import { useToast } from '~/ds/useToast'
 import { MBanner, MEmpty, MFacts, MField, MFilePick, MList, MRow, MSearch, MSegment, MTextarea, cx } from '../../ui'
 import { MBlock } from './parts'
-import { COMPLAINT_TYPES, REMARK_MAX, REMARK_MIN, geoText, getGeoFix, useVoiceTyping, type Draft, type GeoFix } from './model'
+import { COMPLAINT_TYPES, REMARK_MAX, REMARK_MIN, geoText, getGeoFix, type Draft, type GeoFix } from './model'
 
 type Contacts = { frName: string; frMobile: string; frEmail: string; location: string; engineerName: string; engineerMobile: string; engineerType: string; engineerMatched: boolean }
 type StepProps = { d: Draft; set: (p: Partial<Draft>) => void }
@@ -65,7 +64,9 @@ export function ProblemStep({ d, set, onPicked }: StepProps & { onPicked: () => 
   }, [q])
   return (
     <>
-      <p className="text-[15px] font-semibold text-slate-800">What is wrong?</p>
+      <p className="text-[15px] font-semibold text-slate-800">
+        Problem Type <span className="text-rose-600">*</span>
+      </p>
       <MSearch value={q} onChange={setQ} placeholder="Search, e.g. jam, network, UPS" />
       <p className="-mt-2 px-0.5 text-[12px] text-slate-500">
         {groups.hits} of {COMPLAINT_TYPES.length} problem types
@@ -116,13 +117,8 @@ function GeoLine({ geo, busy, error, onRetry }: { geo: GeoFix | null; busy: bool
 }
 
 export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: string; contacts: Contacts }) {
-  const toast = useToast()
   const [geoBusy, setGeoBusy] = useState<'photo' | 'video' | null>(null)
   const [geoErr, setGeoErr] = useState<{ photo?: string; video?: string }>({})
-  const voice = useVoiceTyping(
-    (t) => set({ remark: (d.remark ? `${d.remark} ${t}` : t).slice(0, REMARK_MAX) }),
-    (m) => toast.warning('Voice typing', m),
-  )
   // UAT 04.12.2026: photo and video are taken with the GPS location of the site.
   const locate = (kind: 'photo' | 'video') => {
     setGeoBusy(kind)
@@ -149,15 +145,15 @@ export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: s
             </a>
           ) : null}
         </div>
-        <p className="mt-2 text-[12px] text-slate-500">Call the engineer first and try FLM (first level maintenance) on the phone.</p>
+        <p className="mt-2 text-[12px] text-slate-500">Call the engineer first and try FLM (First Line Maintenance) on the phone.</p>
       </div>
-      <MField label="FLM (first level maintenance)" required hint="Did you try the basic checks with the engineer on the phone?">
+      <MField label="FLM (First Line Maintenance)" required hint="Did you try the basic checks with the engineer on the phone?">
         <MSegment<'Done' | 'Not Done'>
           value={d.flm}
           onChange={(v) => set({ flm: v, ...(v === 'Not Done' ? { flmFixed: false } : {}) })}
           options={[
             { value: 'Done', label: 'Done' },
-            { value: 'Not Done', label: 'Not done' },
+            { value: 'Not Done', label: 'Not Done' },
           ]}
         />
       </MField>
@@ -174,13 +170,8 @@ export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: s
         </MField>
       ) : null}
       {d.flmFixed ? <MBanner tone="success" title="No complaint needed">We save an FLM record for this ATM. No ticket is raised and no engineer visits (a site visit needs a ticket number).</MBanner> : null}
-      <MField label="Remark" required htmlFor="c-remark" error={error} hint={voice.listening ? 'Listening… speak in Hindi or English.' : `${d.remark.length} / ${REMARK_MAX} · at least ${REMARK_MIN} characters`}>
-        <div className="relative">
-          <MTextarea id="c-remark" rows={4} maxLength={REMARK_MAX} value={d.remark} invalid={!!error} onChange={(e) => set({ remark: e.target.value })} placeholder={d.flmFixed ? 'What was wrong and how FLM fixed it' : 'Describe the issue in Hindi or English'} className={cx('pr-14', voice.listening && 'border-rose-400 ring-4 ring-rose-100')} />
-          <button type="button" onClick={voice.toggle} aria-label={voice.listening ? 'Stop voice typing' : 'Type with your voice'} className={cx('absolute right-2 bottom-2 grid h-11 w-11 place-items-center rounded-full', voice.listening ? 'animate-pulse bg-rose-600 text-white' : 'bg-[#eaf0fb] text-[#1e3f95]')}>
-            {voice.listening ? <MicOff size={19} /> : <Mic size={19} />}
-          </button>
-        </div>
+      <MField label="Remark" required htmlFor="c-remark" error={error} hint={`${d.remark.length} / ${REMARK_MAX} · at least ${REMARK_MIN} characters`}>
+        <MTextarea id="c-remark" rows={4} maxLength={REMARK_MAX} value={d.remark} invalid={!!error} onChange={(e) => set({ remark: e.target.value })} placeholder={d.flmFixed ? 'What was wrong and how FLM fixed it' : 'Describe the issue in Hindi or English'} />
       </MField>
       {!d.flmFixed ? (
         <>
@@ -223,7 +214,7 @@ export function ReviewStep({ d, contacts }: { d: Draft; contacts: Contacts }) {
           items={[
             { label: 'ATM ID', value: d.atmId },
             { label: 'Site location', value: contacts.location },
-            { label: 'Problem', value: d.problemType },
+            { label: 'Problem Type', value: d.problemType },
             { label: 'FLM', value: d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done' },
             { label: 'Photo', value: d.photo ? `${d.photo.name}${d.photoGeo ? ` · GPS ${geoText(d.photoGeo)}` : ' · no GPS'}` : 'None' },
             { label: 'Video', value: d.video ? `${d.video.name}${d.videoGeo ? ` · GPS ${geoText(d.videoGeo)}` : ' · no GPS'}` : 'None' },

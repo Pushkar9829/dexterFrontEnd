@@ -8,8 +8,8 @@ import { useSites } from '@/data/network'
 import { crmEodSites, type EodFunding } from '@/data/eodStore'
 import type { OpsRights } from '@/pages/operations/eod2/access'
 import {
-  BUSINESS_CLOSE_NOTE, CURRENT_MONTH, FORMULA_PENDING_NOTE, MONTHS, acceptDifferenceAsync, approveMonthlyAsync, buildMonthly, correctDayAsync, exportMonthlyCsv, loadMonthlyRow, monthLabel, monthlyLoadState, reconcileMonthlyAsync, sourceOf, startReviewAsync, useMonthlyMeta, verifyMonthlyAsync,
-  type MonthlyRow, type MonthlyStatus,
+  BALANCE_KEYS, BUSINESS_CLOSE_NOTE, CURRENT_MONTH, FORMULA_PENDING_NOTE, MONTHS, acceptDifferenceAsync, hasVariance, monthDates, saveBalancesAsync, approveMonthlyAsync, buildMonthly, correctDayAsync, exportMonthlyCsv, loadMonthlyRow, monthLabel, monthlyLoadState, reconcileMonthlyAsync, sourceOf, startReviewAsync, useMonthlyMeta, verifyMonthlyAsync,
+  type BalanceKey, type MonthlyRow, type MonthlyStatus,
 } from '@/pages/operations/eod2/monthly'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -26,7 +26,8 @@ export default function MonthlyEod() {
   const rights = useEodRights('Monthly EOD')
   const { sites } = useSites()
   const meta = useMonthlyMeta()
-  const { values, page, update } = useUrlFilters(['fund', 'month', 'status', 'q', 'open'] as const)
+  const { values, page, update } = useUrlFilters(['fund', 'month', 'status', 'q', 'open', 'var', 'min', 'max'] as const)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [limit, setLimit] = usePageSize(10)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [roles, setRoles] = useState(false)
@@ -35,12 +36,28 @@ export default function MonthlyEod() {
 
   const all = useMemo(() => crmEodSites(sites).map((s) => buildMonthly(s, month, meta)).filter((r): r is MonthlyRow => !!r), [sites, month, meta])
   const inModel = all.filter((r) => r.funding === funding)
-  const rows = inModel.filter((r) => (!values.status || r.status === values.status) && contains(values.q, r.atmId, r.siteId, r.franchiseName))
+  const bal = (r: MonthlyRow) => r.meta.balances?.actualMachine
+  const rows = inModel.filter(
+    (r) =>
+      (!values.status || r.status === values.status) &&
+      contains(values.q, r.atmId, r.siteId, r.franchiseName) &&
+      (!values.var || hasVariance(r.meta.balances)) &&
+      (!values.min || (bal(r) != null && bal(r)! >= Number(values.min))) &&
+      (!values.max || (bal(r) != null && bal(r)! <= Number(values.max))),
+  )
+  const dates = monthDates(month)
+  const money = (k: BalanceKey) => (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{r.meta.balances?.[k] != null ? inr(r.meta.balances[k]) : '—'}</span>
+  const varCell = (k: 'openPhys' | 'closePhys', dms: 'openDms' | 'closeDms') => (r: MonthlyRow) => {
+    const b = r.meta.balances
+    const differs = b && b[k] != null && (b[k] ?? 0) !== (b[dms] ?? 0)
+    return <span className={`whitespace-nowrap tabular-nums ${differs ? 'font-semibold text-warning-700' : ''}`}>{b?.[k] != null ? inr(b[k]) : '—'}</span>
+  }
+  const moreActive = [values.var, values.min, values.max].filter(Boolean).length
   const open = values.open ? all.find((r) => r.id === values.open) : undefined
   if (!rights.view) return <NoAccess what="Monthly EOD" />
   const cnt = (s: MonthlyStatus) => inModel.filter((r) => r.status === s).length
   const loadState = apiEnabled ? monthlyLoadState(month) : undefined
-  const filtered = Boolean(values.q || values.status)
+  const filtered = Boolean(values.q || values.status || moreActive)
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -105,6 +122,9 @@ export default function MonthlyEod() {
               </option>
             ))}
           </Select>
+          <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
+            More{moreActive ? ` (${moreActive})` : ''}
+          </Button>
           {filtered ? (
             <Button
               className="!min-w-0 !flex-none"
@@ -113,7 +133,7 @@ export default function MonthlyEod() {
               icon="x"
               onClick={() => {
                 search.reset()
-                update({ q: '', status: '' })
+                update({ q: '', status: '', var: '', min: '', max: '' })
               }}
             >
               Clear
@@ -124,11 +144,11 @@ export default function MonthlyEod() {
           rows={rows.slice((page - 1) * limit, page * limit)}
           rowKey={(r: MonthlyRow) => r.id}
           onRowClick={(r: MonthlyRow) => update({ open: r.id, page })}
-          minWidth={1250}
+          minWidth={3000}
           empty={<EmptyState icon={filtered ? 'search' : 'calendar'} title={filtered ? 'No matching sites' : 'No CRM sites for this funding model and month'} />}
           columns={[
             { key: 'atm', header: 'ATM / site', cell: (r: MonthlyRow) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
-            { key: 'fr', header: 'Franchise', cell: (r: MonthlyRow) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+            { key: 'fr', header: 'Franchise Name', cell: (r: MonthlyRow) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
             { key: 'src', header: 'Source', cell: (r: MonthlyRow) => <span className="block"><span className="block whitespace-nowrap">{r.source}</span><span className="block max-w-[200px] truncate text-[11px] text-muted" title={r.sourceOrigin}>{r.sourceOrigin}</span></span> },
             { key: 'sc', header: 'Source closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.source.closing)}</span> },
             { key: 'ec', header: 'EOD closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.eod.closing)}</span> },
@@ -145,11 +165,38 @@ export default function MonthlyEod() {
             { key: 'el', header: 'EOD loaded', align: 'right', cell: (r: MonthlyRow) => <span className={`whitespace-nowrap tabular-nums ${r.totals.eod.loaded !== r.totals.source.loaded ? 'font-medium text-danger-700' : ''}`}>{inr(r.totals.eod.loaded)}</span> },
             { key: 'md', header: 'Mismatch days', align: 'right', cell: (r: MonthlyRow) => <span className={r.mismatchDays > 0 ? 'font-semibold text-danger-700' : ''}>{r.mismatchDays}</span> },
             { key: 'st', header: 'Status', cell: (r: MonthlyRow) => <Badge tone={tone(r.status)} dot>{r.status}</Badge> },
+            // month balance positions, as in the source Monthly EOD report (Sumit 8d8afe2)
+            { key: 'oDms', header: `Machine Balance as per DMS @11:00 PM (${dates.openingDate})`, align: 'right', cell: money('openDms') },
+            { key: 'oPhys', header: `Physical Balance as per FR @11:00 PM (${dates.openingDate})`, align: 'right', cell: varCell('openPhys', 'openDms') },
+            { key: 'oOv', header: `Actual Overage as on ${dates.openingDate}`, align: 'right', cell: money('openOverage') },
+            { key: 'hpy', header: `HPY Gen Fund ${dates.monthYear}`, align: 'right', cell: money('hpyFund') },
+            { key: 'frl', header: `FR Loading Fund ${dates.monthYear}`, align: 'right', cell: money('frLoading') },
+            { key: 'apna', header: `Apna App Dispenser Fund ${dates.monthYear}`, align: 'right', cell: money('apnaDispense') },
+            { key: 'am', header: `Actual Machine Balance ${dates.closingDate}`, align: 'right', cell: money('actualMachine') },
+            { key: 'cDms', header: `Machine Balance as per DMS @11:00 PM (${dates.closingDate})`, align: 'right', cell: money('closeDms') },
+            { key: 'cPhys', header: `Physical Balance as per FR @11:00 PM (${dates.closingDate})`, align: 'right', cell: varCell('closePhys', 'closeDms') },
+            { key: 'cOv', header: `Actual Overage as on ${dates.closingDate}`, align: 'right', cell: money('closeOverage') },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
       <RolesModal open={roles} modules={['Monthly EOD']} onClose={() => setRoles(false)} />
+      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied as you change them." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
+        <div className="space-y-3">
+          <Field label="Discrepancy / Variance">
+            <Select value={values.var} onChange={onSelect((v) => update({ var: v }))} aria-label="Discrepancy / Variance">
+              <option value="">All records</option>
+              <option value="1">Show Variance Only</option>
+            </Select>
+          </Field>
+          <Field label="Min Machine Balance (₹)">
+            <Input type="number" min={0} placeholder="e.g. 200000" value={values.min} onChange={onSelect((min) => update({ min }))} aria-label="Min Machine Balance (₹)" />
+          </Field>
+          <Field label="Max Machine Balance (₹)">
+            <Input type="number" min={0} placeholder="e.g. 800000" value={values.max} onChange={onSelect((max) => update({ max }))} aria-label="Max Machine Balance (₹)" />
+          </Field>
+        </div>
+      </Modal>
       {open ? <MonthlyDetail key={open.id} row={open} rights={rights} onClose={() => update({ open: '', page })} /> : null}
     </div>
   )
@@ -161,6 +208,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
   const [edit, setEdit] = useState<{ date: string; mode: 'correct' | 'accept' } | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const [balOpen, setBalOpen] = useState(false)
   const canFix = rights.reconcile || rights.verify || rights.approve
   useEffect(() => {
     if (apiEnabled) void loadMonthlyRow(row.siteId, row.month).catch(() => undefined)
@@ -224,6 +272,42 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
             ]}
           />
         </div>
+        <Card>
+          <CardHeader
+            title="Monthly balances"
+            description={row.meta.balances?.by ? `Saved by ${row.meta.balances.by}` : 'Opening position, fund movements and closing position for the month'}
+            action={
+              (rights.reconcile || rights.verify) && !row.meta.verifiedBy ? (
+                <Button size="sm" variant="secondary" icon={row.meta.balances ? 'edit' : 'plus'} onClick={() => setBalOpen(true)}>
+                  {row.meta.balances ? 'Edit balances' : 'Add balances'}
+                </Button>
+              ) : null
+            }
+          />
+          {row.meta.balances ? (
+            <DetailList
+              items={(() => {
+                const d = monthDates(row.month)
+                const b = row.meta.balances!
+                return [
+                  { label: `Machine Balance as per DMS (${d.openingDate})`, value: inr(b.openDms) },
+                  { label: `Physical Balance as per FR (${d.openingDate})`, value: inr(b.openPhys) },
+                  { label: `Actual Overage on ${d.openingDate}`, value: inr(b.openOverage) },
+                  { label: 'HPY Gen Fund', value: inr(b.hpyFund) },
+                  { label: 'FR Loading Fund', value: inr(b.frLoading) },
+                  { label: 'Apna App Dispenser Fund', value: inr(b.apnaDispense) },
+                  { label: 'Actual Machine Balance', value: inr(b.actualMachine) },
+                  { label: 'DMS Balance (Closing)', value: inr(b.closeDms) },
+                  { label: 'Physical Balance (Closing)', value: inr(b.closePhys) },
+                  { label: 'Actual Overage (Closing)', value: inr(b.closeOverage) },
+                  b.state ? { label: 'State', value: b.state } : null,
+                ]
+              })()}
+            />
+          ) : (
+            <p className="px-4 py-3 text-[13px] text-muted">No balances recorded for this month yet.</p>
+          )}
+        </Card>
         {row.status === 'Month open' ? <Alert tone="info">{monthLabel(CURRENT_MONTH)} is still running. Verification opens after month end.</Alert> : null}
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={onlyMismatch} onChange={(e) => setOnlyMismatch(e.target.checked)} className="accent-brand-600" /> Show only mismatch / corrected days
@@ -318,6 +402,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
         <p className="text-[11px] text-muted">The source is read-only here; corrections change the Monthly EOD declaration, never the {row.source}.</p>
       </div>
       {edit ? <FixModal key={`${edit.date}-${edit.mode}`} row={row} date={edit.date} mode={edit.mode} onClose={() => setEdit(null)} /> : null}
+      {balOpen ? <BalancesModal row={row} onClose={() => setBalOpen(false)} /> : null}
     </Modal>
   )
 }
@@ -380,6 +465,95 @@ function FixModal({ row, date, mode, onClose }: { row: MonthlyRow; date: string;
         <Field label={mode === 'correct' ? 'Correction reason' : 'Why is the difference accepted?'} required>
           <Textarea rows={3} value={reason} onChange={onSelect(setReason)} />
         </Field>
+        {err ? <Alert tone="error">{err}</Alert> : null}
+      </div>
+    </Modal>
+  )
+}
+
+/** "Add / Edit Monthly EOD Record" (Sumit 8d8afe2): month balance positions for the site, saved on the month's record. */
+function BalancesModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }) {
+  const toast = useToast()
+  const d = monthDates(row.month)
+  const init = row.meta.balances
+  const [f, setF] = useState<Record<BalanceKey, string>>(
+    () => Object.fromEntries(BALANCE_KEYS.map((k) => [k, init?.[k] != null ? String(init[k]) : k === 'openOverage' || k === 'closeOverage' ? '0' : ''])) as Record<BalanceKey, string>,
+  )
+  const [state, setState] = useState(init?.state ?? '')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const num = (k: BalanceKey, label: string, placeholder: string) => (
+    <Field label={label}>
+      <Input type="number" value={f[k]} placeholder={placeholder} onChange={onSelect((v) => setF((p) => ({ ...p, [k]: v })))} />
+    </Field>
+  )
+  const save = async () => {
+    if (!state.trim()) return setErr('Please enter State')
+    const b: Partial<Record<BalanceKey, number>> & { state?: string } = { state }
+    for (const k of BALANCE_KEYS) if (f[k].trim() !== '') b[k] = Number(f[k]) || 0
+    setBusy(true)
+    const e = await saveBalancesAsync(row, b)
+    setBusy(false)
+    if (e) return setErr(e)
+    toast.success(`${init ? 'Updated' : 'Added'} EOD record for ${row.atmId}`)
+    onClose()
+  }
+  const head = (t: string) => <p className="text-[12px] font-semibold tracking-wide text-brand-700 uppercase">{t}</p>
+  return (
+    <Modal
+      open
+      size="xl"
+      title={init ? 'Edit Monthly EOD Record' : 'Add Monthly EOD Record'}
+      description={init ? `Updating record for ATM ${row.atmId} · ${d.monthYear}` : `Enter details for ${row.funding === 'Full Funding' ? 'FFM' : 'SF'} monthly EOD record`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button loading={busy} onClick={() => void save()}>{init ? 'Update Record' : 'Save Record'}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {head('Site & Identity Details')}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Funding Type" required>
+            <Input value={row.funding === 'Full Funding' ? 'Full Funding (FFM)' : 'Self Funding (SF)'} readOnly disabled />
+          </Field>
+          <Field label="Month & Year" required>
+            <Input value={d.monthYear} readOnly disabled />
+          </Field>
+          <Field label="State" required>
+            <Input value={state} placeholder="e.g. Uttar Pradesh" onChange={onSelect(setState)} />
+          </Field>
+          <Field label="ATM ID" required>
+            <Input value={row.atmId} readOnly disabled />
+          </Field>
+          <Field label="Site ID" required>
+            <Input value={row.siteId} readOnly disabled />
+          </Field>
+          <Field label="Franchise Name (FR Name)" required>
+            <Input value={row.franchiseName} readOnly disabled />
+          </Field>
+        </div>
+        {head(`Opening Balance Position (${d.openingDate} @ 11:00 PM)`)}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {num('openDms', 'Machine Balance as per DMS (₹)', 'e.g. 500000')}
+          {num('openPhys', 'Physical Balance as per FR (₹)', 'e.g. 500000')}
+          {num('openOverage', `Actual Overage on ${d.openingDate} (₹)`, 'e.g. 0')}
+        </div>
+        {head(`Fund Movements (${d.monthYear})`)}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {num('hpyFund', 'HPY Gen Fund (₹)', 'e.g. 150000')}
+          {num('frLoading', 'FR Loading Fund (₹)', 'e.g. 200000')}
+          {num('apnaDispense', 'Apna App Dispenser Fund (₹)', 'e.g. 180000')}
+        </div>
+        {head(`Closing Balance Position (${d.closingDate} @ 11:00 PM)`)}
+        <div className="grid gap-3 sm:grid-cols-4">
+          {num('actualMachine', 'Actual Machine Balance (₹)', 'e.g. 480000')}
+          {num('closeDms', 'DMS Balance (Closing) (₹)', 'e.g. 480000')}
+          {num('closePhys', 'Physical Balance (Closing) (₹)', 'e.g. 480000')}
+          {num('closeOverage', 'Actual Overage (Closing) (₹)', 'e.g. 0')}
+        </div>
         {err ? <Alert tone="error">{err}</Alert> : null}
       </div>
     </Modal>

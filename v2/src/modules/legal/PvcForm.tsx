@@ -121,7 +121,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
           <CardHeader title="Site" icon="atm" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <SitePicker id="pvc-site" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+              <SitePicker id="pvc-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
             </div>
             <Field label="Site/LOI number" htmlFor="pvc-loi">
               <Input id="pvc-loi" maxLength={60} value={siteLoi} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSiteLoi(v(e))} />
@@ -132,7 +132,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
             <Field label="Mobile number" htmlFor="pvc-mob">
               <Input id="pvc-mob" inputMode="tel" maxLength={15} value={mobile} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMobile(v(e))} />
             </Field>
-            <Field label="Email" htmlFor="pvc-email" error={err.email}>
+            <Field label="Email ID" htmlFor="pvc-email" error={err.email}>
               <Input id="pvc-email" type="email" value={email} invalid={!!err.email} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(v(e))} />
             </Field>
             <Field label="Model" htmlFor="pvc-model">

@@ -1,19 +1,19 @@
 // Raise an EOD request on the web (CRM exceptional case, §5.1.1). Franchises normally raise EODs from the
 // mobile app. The ₹40,000 counter-slip rule is shown before submit; a failure goes to exception review.
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
 import {
-  AUDIT_REASONS, COUNTER_SLIP_RULE, EOD_CATEGORIES, categoryRequired, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, frNameOf, ledgerOf, validateEodRequest,
-  type EodRequestInput, type EodType,
+  AUDIT_REASONS, CBR_DENOMS, CBR_PARTICULARS, COUNTER_SLIP_RULE, EOD_CATEGORIES, cbrRowTotal, cbrSummaryOf, categoryRequired, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, frNameOf, ledgerOf, validateEodRequest,
+  type CbrParticular, type CbrSummary, type EodRequestInput, type EodType,
 } from '@/data/eodStore'
-import { Alert, Button, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { AckBlock, NoAccess, Section, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { useEodRights } from './common'
 
-type Fields = Omit<EodRequestInput, 'type' | 'file' | 'ackLang' | 'ackChecked'>
+type Fields = Omit<EodRequestInput, 'type' | 'file' | 'ackLang' | 'ackChecked' | 'counterFile' | 'cbrSummary'>
 
 export default function EodForm() {
   const [params] = useSearchParams()
@@ -24,8 +24,13 @@ export default function EodForm() {
   const crmSites = useMemo(() => crmEodSites(sites), [sites])
   const [q, setQ] = useState('')
   const [type, setType] = useState<EodType>(params.get('type') === 'Cash Audit' ? 'Cash Audit' : 'Routine')
-  const [f, setF] = useState<Fields>({ siteId: '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '', exceptionalReason: '' })
+  const [f, setF] = useState<Fields>({ siteId: '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '', exceptionalReason: '', mobileNo: '', remark: '' })
   const [file, setFile] = useState<File | null>(null)
+  const [counterFile, setCounterFile] = useState<File | null>(null)
+  const [cbr, setCbr] = useState<CbrSummary | null>(null)
+  const [cbrOpen, setCbrOpen] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const counterRef = useRef<HTMLInputElement>(null)
   const [ackLang, setAckLang] = useState<'Hindi' | 'English'>('Hindi')
   const [ack, setAck] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -36,7 +41,7 @@ export default function EodForm() {
   const funding = site ? eodFundingOf(site) : null
   const set = (k: keyof Fields) => (v: string) => (setF((p) => ({ ...p, [k]: v })), setErrors((p) => (p[k] ? { ...p, [k]: '' } : p)))
   const shown = crmSites.filter((s) => !q.trim() || `${s.atmId} ${s.siteId} ${frNameOf(s.frId)}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80)
-  const input: EodRequestInput = { ...f, type, file: file ? { name: file.name, size: file.size } : null, ackLang, ackChecked: ack }
+  const input: EodRequestInput = { ...f, type, file: file ? { name: file.name, size: file.size } : null, ackLang, ackChecked: ack, counterFile: counterFile ? { name: counterFile.name, size: counterFile.size } : null, cbrSummary: cbr }
   const rule = checkCounterSlip(Number(f.slipAmount))
   const rupeesField = (k: 'slipAmount' | 'declaredCash') => (
     <MoneyInput value={f[k] === '' ? null : Math.round(Number(f[k]) * 100)} invalid={!!errors[k]} onChange={(p: number | null) => set(k)(p == null ? '' : String(p / 100))} />
@@ -53,7 +58,7 @@ export default function EodForm() {
   }
   const submit = async () => {
     setBusy(true)
-    const res = await createEodRequestAsync(input, 'Web (CRM exceptional)', file)
+    const res = await createEodRequestAsync(input, 'Web (CRM exceptional)', file, counterFile)
     setBusy(false)
     setPopup(false)
     if (!res.rec) {
@@ -127,6 +132,11 @@ export default function EodForm() {
               />
             ) : null}
             <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
+              <Field label="Mobile No." hint="Franchise contact for the docket email / SMS">
+                <Input inputMode="tel" maxLength={20} value={f.mobileNo ?? ''} onChange={onSelect(set('mobileNo'))} />
+              </Field>
+            </div>
+            <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
               <Field label="EOD date" required error={errors.eodDate}>
                 <Input type="date" max={todayIso()} value={f.eodDate} onChange={onSelect(set('eodDate'))} invalid={!!errors.eodDate} />
               </Field>
@@ -193,12 +203,64 @@ export default function EodForm() {
                   {rupeesField('declaredCash')}
                 </Field>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="View Counter Slip">
+                  <span>
+                    <Button size="sm" variant="secondary" icon="eye" onClick={() => (file ? setPreview(true) : toast.info('No counter slip uploaded yet. Please choose a file first.'))}>
+                      View Uploaded File
+                    </Button>
+                  </span>
+                </Field>
+                <Field label="Counter" required hint={counterFile ? `${counterFile.name} · ${fmtSize(counterFile.size)}` : 'Counter reading photo or PDF, up to 5 MB'}>
+                  <span>
+                    <input
+                      ref={counterRef}
+                      type="file"
+                      className="sr-only"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0]
+                        e.target.value = ''
+                        if (!picked) return
+                        if (picked.size > 5 * 1024 * 1024) return toast.error('The counter file must be 5 MB or smaller')
+                        setCounterFile(picked)
+                      }}
+                    />
+                    <Button size="sm" variant="secondary" icon="plus" onClick={() => counterRef.current?.click()}>
+                      {counterFile ? 'Replace file' : 'Choose Files'}
+                    </Button>
+                  </span>
+                </Field>
+              </div>
               {f.slipAmount ? <Alert tone={rule.passed ? 'success' : 'warning'}>{rule.message}</Alert> : null}
+            </div>
+          </Section>
+
+          <Section
+            title="CBR - For Physical Cash Summary"
+            action={
+              <Button size="sm" variant={cbr ? 'secondary' : 'primary'} icon={cbr ? 'edit' : 'plus'} onClick={() => setCbrOpen(true)}>
+                {cbr ? 'Edit CBR' : 'Fill CBR'}
+              </Button>
+            }
+          >
+            <div className="px-4 py-3 text-[13px]">
+              {cbr ? (
+                <p className="text-ink-soft">
+                  <Badge tone="success" dot>Recorded</Badge> Physical: {inr(cbr.physicalTotal)} · Replenished: {inr(cbr.replenishTotal)} · Dispensed: {inr(cbr.dispensedTotal)} · Closing: {inr(cbr.closingTotal)}
+                  {cbr.remarks ? ` · ${cbr.remarks}` : ''}
+                </p>
+              ) : (
+                <p className="text-muted">Physical count of currency denominations for daily CBR verification. Optional.</p>
+              )}
             </div>
           </Section>
 
           <Section title="Reason and acknowledgement">
             <div className="space-y-3 px-4 py-3">
+              <Field label="Remark" hint={`${(f.remark ?? '').length}/500`}>
+                <Textarea rows={2} maxLength={500} value={f.remark ?? ''} onChange={onSelect(set('remark'))} placeholder="Enter Remark (if any)" />
+              </Field>
               <Field label="Why is CRM raising this EOD instead of the franchise?" required error={errors.exceptionalReason}>
                 <Textarea rows={2} value={f.exceptionalReason ?? ''} onChange={onSelect(set('exceptionalReason'))} invalid={!!errors.exceptionalReason} />
               </Field>
@@ -223,6 +285,8 @@ export default function EodForm() {
         </div>
       </div>
 
+      <CbrModal open={cbrOpen} atmId={site?.atmId} eodDate={f.eodDate} value={cbr} onClose={() => setCbrOpen(false)} onSave={(v) => (setCbr(v), setCbrOpen(false), toast.success('CBR - Physical Cash Summary updated successfully!'))} />
+      <SlipPreview open={preview} file={file} atmId={site?.atmId} eodDate={f.eodDate} onClose={() => setPreview(false)} />
       <Modal
         open={popup}
         title="Counter-slip rule (₹40,000)"
@@ -245,5 +309,112 @@ export default function EodForm() {
         </p>
       </Modal>
     </div>
+  )
+}
+
+/** Document preview of the chosen counter slip ("View Counter Slip"). */
+function SlipPreview({ open, file, atmId, eodDate, onClose }: { open: boolean; file: File | null; atmId?: string; eodDate: string; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!open || !file) return
+    const u = URL.createObjectURL(file)
+    setUrl(u)
+    return () => URL.revokeObjectURL(u)
+  }, [open, file])
+  if (!file) return null
+  const isImg = file.type.startsWith('image/')
+  return (
+    <Modal open={open} size="lg" title={`Document Preview: ${file.name}`} description={`Counter slip for ATM ${atmId ?? '—'} · EOD date ${eodDate}`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Close Preview</Button>}>
+      <div className="space-y-3">
+        <DetailList items={[{ label: 'File Name', value: file.name }, { label: 'File Size', value: fmtSize(file.size) }, { label: 'Type', value: file.type || '—' }]} />
+        {url ? (
+          isImg ? (
+            <img src={url} alt={file.name} className="max-h-[60vh] w-full rounded-lg border border-line object-contain" />
+          ) : (
+            <iframe src={url} title={file.name} className="h-[60vh] w-full rounded-lg border border-line" />
+          )
+        ) : null}
+      </div>
+    </Modal>
+  )
+}
+
+type Matrix = Record<CbrParticular, string[]>
+const blankMatrix = (): Matrix => Object.fromEntries(CBR_PARTICULARS.map((p) => [p.key, ['', '', '', '']])) as Matrix
+const DENOM_HEADS = ['Type 1 - 200', 'Type 2 - 100', 'Type 3 - 500', 'Type 4 - 2000'] as const
+
+/** "CBR - For Physical Cash Summary": note counts per particular for ₹200 / ₹100 / ₹500 / ₹2,000, row totals and remarks. */
+function CbrModal({ open, atmId, eodDate, value, onClose, onSave }: { open: boolean; atmId?: string; eodDate: string; value: CbrSummary | null; onClose: () => void; onSave: (v: CbrSummary) => void }) {
+  const [m, setM] = useState<Matrix>(blankMatrix)
+  const [remarks, setRemarks] = useState('')
+  useEffect(() => {
+    if (!open) return
+    const b = blankMatrix()
+    if (value) for (const p of CBR_PARTICULARS) if (value.matrix[p.key]) b[p.key] = value.matrix[p.key]!.map((n) => (n ? String(n) : ''))
+    setM(b)
+    setRemarks(value?.remarks ?? '')
+  }, [open, value])
+  const cell = (k: CbrParticular, i: number, v: string) => setM((p) => ({ ...p, [k]: p[k].map((x, j) => (j === i ? v.replace(/[^0-9]/g, '') : x)) }))
+  const total = (k: CbrParticular) => cbrRowTotal(m[k])
+  const save = () => onSave(cbrSummaryOf(Object.fromEntries(CBR_PARTICULARS.map((p) => [p.key, m[p.key].map((x) => Number(x) || 0)])) as Partial<Record<CbrParticular, number[]>>, remarks))
+  return (
+    <Modal
+      open={open}
+      size="2xl"
+      title="CBR - For Physical Cash Summary"
+      description={`Daily ATM Cash Loading / Replenishment / CBR · ATM: ${atmId || 'CRM Terminal'} · Date: ${eodDate}`}
+      onClose={onClose}
+      footer={
+        <>
+          <span className="mr-auto text-[12px] text-muted">
+            Physical Cash: <b className="text-success-700">{inr(total('physical'))}</b> · Replenished: <b className="text-brand-700">{inr(total('replenishment'))}</b> · Closing: <b className="text-ink">{inr(total('closing'))}</b>
+          </span>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button icon="checkCircle" onClick={save}>
+            Submit CBR Summary
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-[13px] font-medium text-ink">Cash &amp; Transaction Details</p>
+        <div className="max-h-[380px] overflow-auto rounded-lg border border-line">
+          <table className="w-full border-collapse text-[12px]">
+            <thead className="sticky top-0 bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+              <tr>
+                <th className="border-b border-line px-3 py-2">Particular</th>
+                {DENOM_HEADS.map((h, i) => (
+                  <th key={h} className="border-b border-line px-2 py-2 text-center">
+                    <span className="block">{h}</span>
+                    <span className="block text-[11px] font-normal text-muted">(₹{CBR_DENOMS[i].toLocaleString('en-IN')})</span>
+                  </th>
+                ))}
+                <th className="border-b border-line px-3 py-2 text-right">Total (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {CBR_PARTICULARS.map((p) => (
+                <tr key={p.key} className="border-b border-line last:border-0">
+                  <td className="px-3 py-1.5 whitespace-nowrap" title={p.info}>
+                    {p.label}
+                  </td>
+                  {[0, 1, 2, 3].map((i) => (
+                    <td key={i} className="px-1.5 py-1">
+                      <Input inputMode="numeric" className="text-center" aria-label={`${p.label} · ${DENOM_HEADS[i]}`} placeholder={p.key === 'opening' ? '--' : '0'} value={m[p.key][i]} onChange={onSelect((v) => cell(p.key, i, v))} />
+                    </td>
+                  ))}
+                  <td className="px-3 py-1.5 text-right font-medium tabular-nums">{inr(total(p.key))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Field label="Remarks">
+          <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} placeholder="Enter remarks (if any) for physical cash / replenishment count..." />
+        </Field>
+      </div>
+    </Modal>
   )
 }

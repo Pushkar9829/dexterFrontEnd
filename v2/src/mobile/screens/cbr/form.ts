@@ -32,9 +32,21 @@ export function slipFrom(file: File): SlipFile {
   }
 }
 
+/**
+ * UAT 05.12.2026 (app p2): each site's funding category comes from Site Master (the site's mapped account):
+ * Axis Indent (AXIS, also ICICI SR) → the Axis indent form only; WLA Account → the WLA account form only.
+ * null = not mapped yet; the franchisee then picks the form and the CRM is asked to map the site.
+ */
+export function formOfSite(atmId: string): Mode | null {
+  const t = siteStore.get().sites.find((s) => s.atmId === atmId.trim().toUpperCase())?.account?.type?.toUpperCase()
+  return t === 'AXIS' || t === 'ICICI' ? 'axis' : t === 'WLA' ? 'wla' : null
+}
+
 export function useCbrForm() {
-  const [mode, setMode] = useState<Mode>('axis')
+  const [pickedMode, setMode] = useState<Mode>('axis')
   const [atmId, setAtmId] = useState(() => siteStore.get().sites.find((s) => s.frId === mobileFrStore.get() && (s.siteType === 'FFM' || s.siteType === 'SF'))?.atmId ?? '')
+  const mappedMode = formOfSite(atmId)
+  const mode: Mode = mappedMode ?? pickedMode
   const [txnDate, setTxnDate] = useState(() => new Date().toISOString().slice(0, 10))
   // Axis indent
   const [hpyGivenIndent, setHpyGivenIndent] = useState('')
@@ -157,7 +169,7 @@ export function useCbrForm() {
   }
 
   return {
-    mode, setMode, atmId, setAtmId, txnDate, setTxnDate, route,
+    mode, setMode, mappedMode, atmId, setAtmId, txnDate, setTxnDate, route,
     hpyGivenIndent, setHpyGivenIndent, revisedIndent, setRevisedIndent, withdrawalFund, setWithdrawalFund, axisDenomCounts, setAxisCount, axisWithdrawalDenoms,
     lastDayBalance, setLastDayBalance, hpyGivenFund, setHpyGivenFund, wlaWithdrawalCounts, setWlaCount: setCount(setWlaWithdrawalCounts), totalWlaWithdrawal, todayClosingBalance,
     rejectCounts, setRejectCount: setCount(setRejectCounts), totalReject,

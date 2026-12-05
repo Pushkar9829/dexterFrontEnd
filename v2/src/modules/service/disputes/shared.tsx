@@ -8,7 +8,7 @@ import { resolveSite } from '~/lib/siteRef'
 import { useSites } from '@/data/network'
 import type { AuditTrail } from '@/data/workflow'
 import { PERSONAS, actAs, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Badge, Button, Field, Modal, Select, Textarea } from '~/ds/ui'
+import { Badge, Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { fmtDateTime } from '~/lib/dates'
 
@@ -394,4 +394,94 @@ export function ReasonDialog({
 export async function must(p: Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string }) {
   const r = await p
   if (!r.ok) throw new Error(r.error || 'Action failed')
+}
+
+/* ------------------------------------------------------------- charge-back communication & email (as v1 / Sumit) */
+
+/** v1 "Communication & Remarks" values (free text, dates as typed, e.g. 03-10-2026). */
+export type CbComms = { wlaoRemark: string; hitachiEmailDate: string; emailResponseDate: string; frRemark: string }
+export const EMPTY_CB_COMMS: CbComms = { wlaoRemark: '', hitachiEmailDate: '', emailResponseDate: '', frRemark: '' }
+
+/** The four v1 fields in v1 order: WLAO Remark, Hitachi Email Date, Email Response Date, FR Remark. */
+export function CbCommsFields({ value, onChange, disabled, idPrefix = 'cb' }: { value: CbComms; onChange: (v: CbComms) => void; disabled?: boolean; idPrefix?: string }) {
+  const set = (k: keyof CbComms) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value })
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Field label="WLAO Remark" htmlFor={`${idPrefix}-wlao`}>
+        <Input id={`${idPrefix}-wlao`} maxLength={500} disabled={disabled} value={value.wlaoRemark} placeholder="Done" onChange={set('wlaoRemark')} />
+      </Field>
+      <Field label="Hitachi Email Date" htmlFor={`${idPrefix}-hitachi`}>
+        <Input id={`${idPrefix}-hitachi`} maxLength={20} disabled={disabled} value={value.hitachiEmailDate} placeholder="03-10-2026" onChange={set('hitachiEmailDate')} />
+      </Field>
+      <Field label="Email Response Date" htmlFor={`${idPrefix}-resp`}>
+        <Input id={`${idPrefix}-resp`} maxLength={20} disabled={disabled} value={value.emailResponseDate} placeholder="05-10-2026" onChange={set('emailResponseDate')} />
+      </Field>
+      <Field label="FR Remark" htmlFor={`${idPrefix}-fr`}>
+        <Input id={`${idPrefix}-fr`} maxLength={500} disabled={disabled} value={value.frRemark} placeholder="FR Confirm No Overage Found." onChange={set('frRemark')} />
+      </Field>
+    </div>
+  )
+}
+
+export type CbEmailData = CbComms & {
+  fundingModel: string
+  atmId: string
+  cardNumber: string
+  rrn: string
+  txnDate: string
+  txnTime: string
+  txnAmount: number | string
+  disputeAmount: number | string
+  natureOfIncident?: string
+  errorDescription: string
+}
+const CB_EMAIL_RECIPIENTS = 'disputes@hitachi-payments.com, ops-reco@bankops.in'
+
+/** v1 "System-Generated Dispute Email": Email Template, Recipients (To / CC), Subject and Generated Body Preview. */
+export function CbEmailPreview({ d }: { d: CbEmailData }) {
+  const ffm = d.fundingModel === 'Full Funding'
+  const tag = ffm ? 'FFM' : 'SF'
+  const body = `Dear Team,
+
+Please find the Charge Back Dispute details for your review:
+• Funding Type: ${ffm ? 'Full Funding (FFM)' : 'Self Funding (SF)'}
+• ATM ID: ${d.atmId}
+• Card No: ${d.cardNumber}
+• RRN: ${d.rrn}
+• TXN Date & Time: ${d.txnDate} ${d.txnTime}
+• Disputed Amount: ₹${d.disputeAmount} (TXN Amount: ₹${d.txnAmount})
+• Nature of Incident: ${d.natureOfIncident ?? ''}
+• Error Description: ${d.errorDescription}
+• WLAO Remark: ${d.wlaoRemark}
+• FR Remark: ${d.frRemark}
+• Hitachi Email Date: ${d.hitachiEmailDate}
+• Email Response Date: ${d.emailResponseDate}
+
+Kindly acknowledge and verify the settlement accordingly.
+
+Regards,
+Dexter India Operator Operations Team`
+  const box = 'rounded-md border border-line px-3 py-2 text-[12.5px]'
+  return (
+    <div className="space-y-3">
+      <div>
+        <div className="mb-1 text-xs font-medium text-ink-soft">Email Template</div>
+        <div className={`${box} bg-sunken text-ink`}>{ffm ? 'Hitachi Full Funding (FFM) Dispute Notification Template v2.4' : 'Self Funding (SF) WLAO Dispute Escalation Template v1.8'}</div>
+      </div>
+      <div>
+        <div className="mb-1 text-xs font-medium text-ink-soft">Recipients (To / CC)</div>
+        <div className={`${box} font-mono text-[12px] text-ink-soft`}>{CB_EMAIL_RECIPIENTS}</div>
+      </div>
+      <div>
+        <div className="mb-1 text-xs font-medium text-ink-soft">Subject</div>
+        <div className={`${box} text-ink`}>
+          [{tag} Chargeback Dispute] ATM: {d.atmId} | RRN: {d.rrn} | Amount: ₹{d.txnAmount} | Error: {d.errorDescription}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1 text-xs font-medium text-ink-soft">Generated Body Preview</div>
+        <div className={`${box} scrollbar-thin max-h-56 overflow-y-auto bg-sunken font-mono text-[12px] whitespace-pre-line text-ink-soft`}>{body}</div>
+      </div>
+    </div>
+  )
 }

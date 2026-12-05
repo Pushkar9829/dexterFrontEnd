@@ -207,16 +207,15 @@ export default function Overview() {
               columns={[
                 {
                   key: 'id',
-                  header: 'Complaint',
+                  header: 'Complaint ID',
                   cell: (c: ApiComplaint) => (
                     <span className="block">
-                      <span className="block max-w-[22rem] truncate font-medium text-ink">{c.title}</span>
-                      <span className="block text-[11px] text-muted tabular-nums">
-                        {c.complaintId} · {c.atmId}
-                      </span>
+                      <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{c.complaintId}</span>
+                      <span className="block max-w-[22rem] truncate text-[11px] text-muted" title={c.title}>{c.title}</span>
                     </span>
                   ),
                 },
+                { key: 'issue', header: 'Issue / ATM', cell: (c: ApiComplaint) => <span className="block max-w-[18rem] truncate text-ink-soft">{`${c.subcategory || c.category} · ${c.atmId}`}</span> },
                 { key: 'pri', header: 'Priority', cell: (c: ApiComplaint) => <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority}</Badge> },
                 { key: 'owner', header: 'Owner', cell: (c: ApiComplaint) => c.ownerName ?? <span className="text-warning-700">Unassigned</span> },
                 {

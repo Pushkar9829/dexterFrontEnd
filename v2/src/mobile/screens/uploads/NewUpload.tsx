@@ -7,7 +7,7 @@ import { apiEnabled } from '@/lib/api'
 import { submitFranchiseUpload } from '@/data/franchiseUploads'
 import { useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MField, MFilePick, MInput, MScreen, MSelect, TONE, cx, type Tone } from '../../ui'
+import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MField, MFilePick, MInput, MScreen, MSelect, TONE, cx, type Tone, MTextarea } from '../../ui'
 
 export const CATEGORIES: { id: string; hint: string; icon: typeof Camera; tone: Tone }[] = [
   { id: 'Monthly Site Photographs', hint: 'Front, inside and back of the ATM room', icon: Camera, tone: 'sky' },
@@ -112,7 +112,9 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
 
       {step === 0 ? (
         <section className="space-y-2.5">
-          <h2 className="text-[17px] font-bold text-slate-900">What are you uploading?</h2>
+          <h2 className="text-[17px] font-bold text-slate-900">
+            Select Upload Category <span className="text-rose-600">*</span>
+          </h2>
           {CATEGORIES.map((c) => (
             <MCard key={c.id} onClick={() => pickCategory(c.id)} className={cx('flex min-h-[64px] items-center gap-3 px-3.5 py-3', c.id === category && 'border-[#1e3f95] ring-2 ring-[#1e3f95]/15')}>
               <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', TONE[c.tone].soft)}>
@@ -133,7 +135,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
           <h2 className="text-[17px] font-bold text-slate-900">Which site is it for?</h2>
           {!sites.length ? <MBanner tone="warning">No site is mapped to your franchise yet. Ask your CRM to map your site first.</MBanner> : null}
           <MCard className="space-y-4 p-4">
-            <MField label="Site" required htmlFor="up-site" hint={site ? `ATM ${site.atmId}` : undefined}>
+            <MField label="Site ID" required htmlFor="up-site" hint={site ? `ATM ${site.atmId}` : undefined}>
               <MSelect id="up-site" value={site?.siteId ?? ''} onChange={(e) => setSiteId(e.target.value)}>
                 {!sites.length ? <option value="">No site mapped</option> : null}
                 {sites.map((x) => (
@@ -143,11 +145,11 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
                 ))}
               </MSelect>
             </MField>
-            <MField label="Title" required htmlFor="up-title">
+            <MField label="Document Title" required htmlFor="up-title">
               <MInput id="up-title" value={title} onChange={(e) => setTitle(e.target.value)} invalid={!title.trim() && !!err} />
             </MField>
             <MField label="Remarks" htmlFor="up-remarks" hint="Optional, e.g. front view, back panel">
-              <MInput id="up-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+              <MTextarea id="up-remarks" rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
             </MField>
           </MCard>
         </section>

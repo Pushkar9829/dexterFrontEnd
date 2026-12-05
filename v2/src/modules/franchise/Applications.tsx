@@ -231,7 +231,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
               },
               {
                 key: 'app',
-                header: 'Applicant',
+                header: 'Applicant Name',
                 cell: (a: Application) => (
                   <span className="block min-w-0">
                     <Link to={`/onboarding/applications/${encodeURIComponent(a.id)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={a.applicantName}>
@@ -251,7 +251,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
               { key: 'status', header: 'Status', cell: (a: Application) => <span className="whitespace-nowrap"><ToneBadge map={APP_TONE} value={a.status} /></span> },
               {
                 key: 'sub',
-                header: 'Submitted',
+                header: 'Date Submitted',
                 cell: (a: Application) => {
                   const late = (a.status === 'Under review' || a.status === 'KYC pending') && a.submittedAt && now - new Date(a.submittedAt).getTime() > SLA_MS
                   return (

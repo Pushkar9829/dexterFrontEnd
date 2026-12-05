@@ -105,7 +105,7 @@ export default function BankRequestForm({ d, type, nav }: { d: AccountsData; typ
       <MField label="Account number" required htmlFor="bq-acc" error={bad(acc) ? 'Enter the account number.' : undefined}>
         <MInput id="bq-acc" type="password" inputMode="numeric" autoComplete="off" value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="Enter account no." invalid={bad(acc)} />
       </MField>
-      <MField label="Confirm account number" required htmlFor="bq-acc2" error={tried && acc2 !== acc ? 'Account numbers do not match.' : undefined}>
+      <MField label="Confirm A/C No" required htmlFor="bq-acc2" error={tried && acc2 !== acc ? 'Account numbers do not match.' : undefined}>
         <MInput id="bq-acc2" inputMode="numeric" autoComplete="off" value={acc2} onChange={(e) => setAcc2(e.target.value)} placeholder="Type it again" invalid={tried && acc2 !== acc} />
       </MField>
       <MField label="IFSC code" required htmlFor="bq-ifsc" error={bad(ifsc) ? 'Enter the IFSC code.' : undefined}>
@@ -114,7 +114,7 @@ export default function BankRequestForm({ d, type, nav }: { d: AccountsData; typ
       <MField label="Branch / city" required htmlFor="bq-branch" error={bad(branch) ? 'Enter the branch or city.' : undefined}>
         <MInput id="bq-branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="e.g. Civil Lines, Kanpur" invalid={bad(branch)} />
       </MField>
-      <MField label="Cancelled cheque or passbook copy" required>
+      <MField label="Upload Cancelled Cheque / Passbook Copy" required>
         <MFilePick file={file} onPick={setFile} onClear={() => setFile(null)} accept=".pdf,.png,.jpg,.jpeg" hint="PDF or cheque photo" />
       </MField>
       <MActionBar>

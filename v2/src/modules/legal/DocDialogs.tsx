@@ -199,7 +199,7 @@ export function ShareOriginalModal({ open, onClose, onDone, siteRef: fixedSite, 
           </Select>
         </Field>
         <SitePicker id="sh-site" value={site} onChange={(x) => (setSite(x), setErr(dropErr('site')))} onResolved={setResolved} error={err.site} disabled={!!fixedSite} details />
-        <Field label="Instructions to the franchisee" required htmlFor="sh-ins" error={err.instructions}>
+        <Field label="Instructions to franchisee" required htmlFor="sh-ins" error={err.instructions}>
           <Textarea id="sh-ins" rows={3} maxLength={1000} value={instructions} placeholder={`Download, sign every page of the ${m.short} and upload all ${m.pages} pages as one clear PDF.`} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => (setInstructions(val(e)), setErr(dropErr('instructions')))} />
         </Field>
         <Field label="Signed copy due" required htmlFor="sh-due" error={err.due}>
@@ -293,7 +293,7 @@ export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalD
             ))}
           </Select>
         </Field>
-        <Field label="Instructions to the franchisee" required htmlFor="rv-ins" error={err.instructions}>
+        <Field label="Instructions to franchisee" required htmlFor="rv-ins" error={err.instructions}>
           <Textarea id="rv-ins" rows={3} maxLength={1000} value={instructions} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => (setInstructions(val(e)), setErr(dropErr('instructions')))} />
         </Field>
         <Field label="Signed copy due" required htmlFor="rv-due" error={err.due}>

@@ -157,17 +157,17 @@ export default function TaskCreate() {
           <Card>
             <CardHeader title="What needs doing" icon="fileText" />
             <div className="grid gap-3 p-4">
-              <Field label="Title" required htmlFor="tc-title" error={errors.title}>
+              <Field label="Task Title" required htmlFor="tc-title" error={errors.title}>
                 <Input id="tc-title" value={f.title} maxLength={160} onChange={(e: InputEv) => set('title', e.target.value)} placeholder="Verify KYC dossier for FR-MH-00124" />
               </Field>
-              <Field label="Expected outcome" required htmlFor="tc-outcome" error={errors.expectedOutcome} hint="What does done look like? The reviewer checks against this.">
+              <Field label='Expected Outcome / Definition of "Done"' required htmlFor="tc-outcome" error={errors.expectedOutcome} hint="What does done look like? The reviewer checks against this.">
                 <Textarea id="tc-outcome" rows={2} value={f.expectedOutcome} onChange={(e: TextEv) => set('expectedOutcome', e.target.value)} />
               </Field>
               <Field label="Description" htmlFor="tc-desc">
                 <Textarea id="tc-desc" rows={4} value={f.description} onChange={(e: TextEv) => set('description', e.target.value)} />
               </Field>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Priority" htmlFor="tc-pri">
+                <Field label="Priority Level" htmlFor="tc-pri">
                   <Select id="tc-pri" value={f.priority} onChange={(e: SelectEv) => set('priority', e.target.value as Priority)}>
                     {PRIORITIES.map((p) => (
                       <option key={p}>{p}</option>
@@ -232,7 +232,7 @@ export default function TaskCreate() {
           <Card>
             <CardHeader title="Links and dependencies" icon="layers" />
             <div className="grid gap-3 p-4 sm:grid-cols-2">
-              <Field label="Parent task" htmlFor="tc-parent" hint="Makes this a sub-task. Search any open task.">
+              <Field label="Parent Task (if creating a subtask)" htmlFor="tc-parent" hint="Makes this a sub-task. Search any open task.">
                 <ParentTaskPicker id="tc-parent" value={f.parentId} onChange={(v) => set('parentId', v)} />
               </Field>
               <Field label="Dependency note" htmlFor="tc-dep" hint="For example: waits for site survey">

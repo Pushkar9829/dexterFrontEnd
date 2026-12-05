@@ -6,7 +6,8 @@ import { descFor } from './navDesc'
 
 // The current app's hub tile (components/ui/HubTile.tsx), unchanged, drawn at a smaller scale.
 const THEMES: HubTileTheme[] = ['blue', 'purple', 'emerald', 'amber', 'rose', 'cyan', 'indigo', 'teal']
-const SCALE = 0.72
+// UAT 05.12.2026 (web §7): bigger boxes and text — about 5 per line on a laptop / desktop, fewer on small screens.
+const SCALE = 0.9
 
 /** The current app's tile takes an icon component; this one draws the v2 icon (same Lucide shapes) by name. */
 const iconFor = (name: string) =>
@@ -17,7 +18,7 @@ const iconFor = (name: string) =>
 /** A sidebar group's pages as the current app's hub tiles, at about three quarters of their size. */
 export function HubTiles({ links, tag, className }: { links: NavLink[]; tag?: string; className?: string }) {
   return (
-    <ul className={cx('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6', className)}>
+    <ul className={cx('grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5', className)}>
       {links.map((link, i) => (
         <li key={link.to} style={{ zoom: SCALE }}>
           <HubTile

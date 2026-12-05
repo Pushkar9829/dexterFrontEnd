@@ -487,7 +487,7 @@ export function ReassignDialog({ ids, onClose, onDone }: { ids: string[] | null;
       }
     >
       <div className="grid gap-3">
-        <Field label="Assign to" htmlFor="ra-to" hint="Leave as Unassigned to send it back to the queue.">
+        <Field label="New assignee" htmlFor="ra-to" hint="Leave as Unassigned to send it back to the queue.">
           <Select id="ra-to" value={to} onChange={(e: SelectEv) => setTo(e.target.value)}>
             <option value="">Unassigned</option>
             {people.map((p) => (

@@ -76,6 +76,16 @@ function UserMenu({ compact = false }) {
               <Icon name="user" size={14} />
               My account
             </button>
+            {/* UAT 05.12.2026 (web §8): Help & Support lives in the account (admin) menu, not in a sidebar module. */}
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              onClick={() => { setOpen(false); navigate("/user/help-support"); }}
+            >
+              <Icon name="message" size={14} />
+              Help &amp; Support
+            </button>
             <button
               type="button"
               role="menuitem"

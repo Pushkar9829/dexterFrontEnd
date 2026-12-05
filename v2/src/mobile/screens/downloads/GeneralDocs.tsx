@@ -1,51 +1,49 @@
-// Documents shared with this franchise: current originals of its legal documents + other site documents on file.
+// Site documents that are not shown anywhere else in the app (UAT 05.12.2026, app p4: no duplicates).
+// Legal already shows LOI, affidavit, agreement, KYC, PVC and every "other document" record; Accounts shows
+// TDS letters and WLA statements. What is left is each site's bank mandate original.
 import { useMemo, useState } from 'react'
 import { Check, Download, SearchX } from 'lucide-react'
-import { currentVersion, docTitle, recordAccess, useLegal } from '@/data/legal'
-import { useOtherDocRecords } from '@/data/legalOtherDocs'
+import { currentVersion, docTitle, recordAccess, useLegal, type DocKind } from '@/data/legal'
 import { fmtDate, useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { MButton, MCard, MEmpty, MList, MSearch, MSegment, cx } from '../../ui'
+import { MButton, MCard, MEmpty, MList, MSearch, MSection, MSegment, cx } from '../../ui'
 
-type Cat = 'Bank Mandate' | 'Agreements' | 'Legal' | 'Other'
-type DownloadDoc = { id: string; title: string; category: Cat; format: string; size: string; date: string; site: string; legalDocId?: string }
-const LEGAL_CAT: Record<string, Cat> = { AGR: 'Agreements', BNK: 'Bank Mandate', LOI: 'Legal', AFF: 'Legal' }
-const OTHER_CAT = (c: string): Cat => (c === 'Bank Mandate' ? 'Bank Mandate' : c === 'Rent Agreement' ? 'Agreements' : ['Power of Attorney', 'Indemnity Bond', 'Board Resolution', 'NOC Clearance'].includes(c) ? 'Legal' : 'Other')
-const CATS = ['All', 'Bank Mandate', 'Agreements', 'Legal', 'Other'] as const
+type DownloadDoc = { id: string; title: string; category: string; format: string; size: string; date: string; site: string; legalDocId?: string }
+/** Kinds the Legal screen already lists — never repeated here. */
+const IN_LEGAL = new Set<DocKind>(['LOI', 'AFF', 'AGR', 'KYC', 'PVC'])
+const CATEGORY: Partial<Record<DocKind, string>> = { BNK: 'Bank mandate' }
 
 export default function GeneralDocs() {
   const toast = useToast()
   const user = useMobileUser()
-  const { frId, siteIds } = useMyScope()
+  const { frId } = useMyScope()
   const legal = useLegal()
-  const other = useOtherDocRecords().records
-  const [cat, setCat] = useState<(typeof CATS)[number]>('All')
+  const [site, setSite] = useState('All')
   const [q, setQ] = useState('')
   const [saved, setSaved] = useState<string[]>([])
   const docs = useMemo<DownloadDoc[]>(() => {
     const legalSites = new Map(legal.sites.filter((s) => s.franchiseId === frId).map((s) => [s.id, s]))
-    const fromLegal = legal.docs
-      .filter((d) => legalSites.has(d.siteId))
+    return legal.docs
+      .filter((d) => legalSites.has(d.siteId) && !IN_LEGAL.has(d.kind))
       .map((d) => {
         const v = currentVersion(d)
-        return { id: d.id, legalDocId: d.id, title: `${docTitle(d)} ${d.version}`, category: LEGAL_CAT[d.kind] ?? 'Legal', format: 'PDF', size: `${v.sizeMb.toFixed(1)} MB`, date: fmtDate(v.sharedAt ?? v.createdAt), site: legalSites.get(d.siteId)?.location ?? d.siteId }
+        const s = legalSites.get(d.siteId)
+        return { id: d.id, legalDocId: d.id, title: `${docTitle(d)} ${d.version}`, category: CATEGORY[d.kind] ?? d.kind, format: 'PDF', size: `${v.sizeMb.toFixed(1)} MB`, date: fmtDate(v.sharedAt ?? v.createdAt), site: s?.atmId || s?.location || d.siteId }
       })
-    const fromOther = other
-      .filter((r) => siteIds.has(r.siteId))
-      .flatMap((r) => r.documents.map((f, i) => ({ id: `${r.id}-${i}`, title: `${r.docTitle} — ${f.name}`, category: OTHER_CAT(r.category), format: (f.name.split('.').pop() ?? 'pdf').toUpperCase().slice(0, 4), size: `${Math.round(f.sizeKb)} KB`, date: r.issueDate || fmtDate(r.updatedAt), site: r.atmId })))
-    return [...fromLegal, ...fromOther]
-  }, [legal, other, frId, siteIds])
+  }, [legal, frId])
+  const sites = ['All', ...Array.from(new Set(docs.map((d) => d.site)))]
   const download = (d: DownloadDoc) => {
     if (d.legalDocId) recordAccess(d.legalDocId, 'Downloaded', 'Mobile app', { name: user?.name ?? 'Franchisee', role: 'Franchisee' })
     setSaved((p) => (p.includes(d.id) ? p : [...p, d.id]))
     toast.success('Saved', d.title)
   }
-  const shown = docs.filter((d) => (cat === 'All' || d.category === cat) && d.title.toLowerCase().includes(q.toLowerCase()))
+  const shown = docs.filter((d) => (site === 'All' || d.site === site) && `${d.title} ${d.site}`.toLowerCase().includes(q.toLowerCase()))
 
   return (
-    <div className="space-y-3">
-      <MSearch value={q} onChange={setQ} placeholder="Search, e.g. Agreement, Bank Mandate" />
-      <MSegment value={cat} onChange={setCat} options={CATS.map((c) => ({ value: c, label: c, count: c === 'All' ? docs.length : docs.filter((d) => d.category === c).length }))} />
+    <MSection title="Site documents">
+      <div className="space-y-3">
+      {docs.length > 4 ? <MSearch value={q} onChange={setQ} placeholder="Search by document or ATM ID" /> : null}
+      {sites.length > 2 ? <MSegment value={site} onChange={setSite} options={sites.map((c) => ({ value: c, label: c, count: c === 'All' ? docs.length : docs.filter((d) => d.site === c).length }))} /> : null}
       {shown.length ? (
         <MList>
           {shown.map((d) => {
@@ -68,9 +66,10 @@ export default function GeneralDocs() {
         </MList>
       ) : (
         <MCard>
-          <MEmpty icon={SearchX} title={docs.length ? 'Nothing matches' : 'No documents yet'} text={docs.length ? 'Try another word or category.' : 'Documents shared with your franchise will appear here.'} />
+          <MEmpty icon={SearchX} title={docs.length ? 'Nothing matches' : 'No site documents here'} text={docs.length ? 'Try another word or ATM.' : 'Site documents that are not in Accounts or Legal will appear here.'} />
         </MCard>
       )}
-    </div>
+      </div>
+    </MSection>
   )
 }

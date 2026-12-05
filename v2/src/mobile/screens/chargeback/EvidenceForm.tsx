@@ -2,9 +2,9 @@
 import { useRef, useState } from 'react'
 import { Bell, Clock, FileText, Film, Receipt, Send, X } from 'lucide-react'
 import { apiEnabled, uploadFile } from '@/lib/api'
-import { EVIDENCE_KINDS, TXN_CONFIRMATIONS, submitCbEvidence, submitCbEvidenceAsync, type ChargeBackDisputeRecord, type EvidenceKind } from '@/data/chargeBackDisputes'
+import { EVIDENCE_KINDS, NATURES_OF_INCIDENT, SF_NATURE_OF_INCIDENT, TXN_CONFIRMATIONS, submitCbEvidence, submitCbEvidenceAsync, type CbCommunication, type ChargeBackDisputeRecord, type EvidenceKind } from '@/data/chargeBackDisputes'
 import { fmtDt, fmtLeft, rupees } from '@/pages/operations/recon2/util'
-import { MActionBar, MBanner, MButton, MConfirm, MFacts, MField, MScreen, MSelect, MTextarea, cx } from '../../ui'
+import { MActionBar, MBanner, MButton, MConfirm, MFacts, MField, MInput, MScreen, MSelect, MTextarea, cx } from '../../ui'
 import { MBlock } from '../complaints/parts'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 
@@ -32,6 +32,22 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
   const [confirmTxn, setConfirmTxn] = useState('')
   const [eod, setEod] = useState('')
   const [remarks, setRemarks] = useState('')
+  const ffm = r.fundingModel === 'Full Funding'
+  // v1 extras: Nature of Incident (FFM only), Adjusted Amt (₹) and "Communication & Remarks"
+  const [nature, setNature] = useState(r.natureOfIncident && NATURES_OF_INCIDENT.includes(r.natureOfIncident) ? r.natureOfIncident : '')
+  const [adjusted, setAdjusted] = useState(r.adjustedAmount !== undefined ? String(r.adjustedAmount) : '0')
+  const [hitachiEmailDate, setHitachiEmailDate] = useState(r.hitachiEmailDate ?? '')
+  const [emailResponseDate, setEmailResponseDate] = useState(r.emailResponseDate ?? '')
+  const [frRemark, setFrRemark] = useState(r.frRemark ?? '')
+  const [wlaoRemark, setWlaoRemark] = useState(r.wlaoRemark ?? '')
+  const comms = (): CbCommunication => ({
+    natureOfIncident: ffm ? nature : SF_NATURE_OF_INCIDENT,
+    adjustedAmount: Number(adjusted) || 0,
+    hitachiEmailDate: hitachiEmailDate.trim(),
+    emailResponseDate: emailResponseDate.trim(),
+    frRemark: frRemark.trim(),
+    wlaoRemark: wlaoRemark.trim(),
+  })
   const [files, setFiles] = useState<Picked[]>([])
   const [error, setError] = useState('')
   const [ask, setAsk] = useState(false)
@@ -41,6 +57,9 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
 
   // Same rules as the data layer, checked before any file is uploaded.
   const precheck = () => {
+    if (ffm && !nature) return 'Select the Nature of Incident'
+    if (!/^\d*(\.\d{0,2})?$/.test(adjusted.trim())) return 'Adjusted Amt must be a number'
+    if ((Number(adjusted) || 0) > r.txnAmount) return 'Adjusted Amt cannot exceed the TXN Amt'
     if (!confirmTxn) return 'Confirm the transaction status'
     if (!eod.trim()) return 'EOD details are required'
     if (!files.some((f) => f.kind === 'Transaction confirmation' || f.kind === 'EOD details')) return 'Upload at least the transaction confirmation or EOD proof'
@@ -53,7 +72,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
       setBusy(true)
       try {
         const up = await Promise.all(files.map(async (f) => ({ name: f.name, size: f.size, kind: f.kind, fileId: f.file ? (await uploadFile(f.file, { purpose: 'chargeback-evidence', entity: 'ChargeBack', ref: r.id })).fileId : undefined })))
-        const res = await submitCbEvidenceAsync(r.id, { txnConfirmation: confirmTxn, eodDetails: eod, remarks, files: up }, r.franchiseName)
+        const res = await submitCbEvidenceAsync(r.id, { txnConfirmation: confirmTxn, eodDetails: eod, remarks, files: up, comms: comms() }, r.franchiseName)
         if (!res.ok) setError(res.error)
         else onDone()
       } catch (e) {
@@ -64,7 +83,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
       }
       return
     }
-    const res = submitCbEvidence(r.id, { txnConfirmation: confirmTxn, eodDetails: eod, remarks, files }, r.franchiseName)
+    const res = submitCbEvidence(r.id, { txnConfirmation: confirmTxn, eodDetails: eod, remarks, files, comms: comms() }, r.franchiseName)
     setAsk(false)
     if (!res.ok) return setError(res.error)
     onDone()
@@ -84,16 +103,18 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
       <MBlock title={r.id}>
         <MFacts
           items={[
-            { label: 'ATM', value: r.atmId },
+            { label: 'ATM ID', value: r.atmId },
             { label: 'Funding', value: r.fundingModel },
-            { label: 'RRN', value: r.rrn },
-            { label: 'Transaction', value: `${fmtDate(r.txnDate)} ${r.txnTime}` },
-            { label: 'Card', value: r.cardNumber || '—' },
-            { label: 'Disputed amount', value: rupees(r.disputeAmount) },
+            { label: 'Card No', value: r.cardNumber || '—' },
+            { label: 'RRN Number', value: r.rrn },
+            { label: 'TXN Date', value: fmtDate(r.txnDate) },
+            { label: 'TXN Time', value: r.txnTime || '—' },
+            { label: 'TXN Amt (₹)', value: rupees(r.txnAmount) },
+            { label: 'Dispute Amt (₹)', value: rupees(r.disputeAmount) },
           ]}
         />
         <p className="mt-3 text-[13px] text-slate-700">
-          <span className="text-slate-500">Reason: </span>
+          <span className="text-slate-500">Error Description: </span>
           {r.reason}
         </p>
         <p className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-500">
@@ -105,6 +126,19 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
 
       <MBlock title="Your response">
         <div className="space-y-4">
+          {ffm ? (
+            <MField label="Nature of Incident" required htmlFor="cb-nature">
+              <MSelect id="cb-nature" value={nature} onChange={(e) => setNature(e.target.value)}>
+                <option value="">Select</option>
+                {NATURES_OF_INCIDENT.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </MSelect>
+            </MField>
+          ) : null}
+          <MField label="Adjusted Amt (₹)" htmlFor="cb-adjusted">
+            <MInput id="cb-adjusted" inputMode="decimal" value={adjusted} onChange={(e) => setAdjusted(e.target.value.replace(/[^\d.]/g, ''))} />
+          </MField>
           <MField label="Transaction confirmation" required htmlFor="cb-confirm">
             <MSelect id="cb-confirm" value={confirmTxn} onChange={(e) => setConfirmTxn(e.target.value)}>
               <option value="">Select</option>
@@ -138,8 +172,27 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
               ))}
             </ul>
           ) : null}
-          <MField label="Remarks" htmlFor="cb-remarks">
-            <MTextarea id="cb-remarks" rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+        </div>
+      </MBlock>
+
+      <MBlock title="Communication & Remarks">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <MField label="Hitachi Email Date" htmlFor="cb-hitachi">
+              <MInput id="cb-hitachi" maxLength={20} value={hitachiEmailDate} onChange={(e) => setHitachiEmailDate(e.target.value)} placeholder="03-10-2026" />
+            </MField>
+            <MField label="Email Response Date" htmlFor="cb-email-resp">
+              <MInput id="cb-email-resp" maxLength={20} value={emailResponseDate} onChange={(e) => setEmailResponseDate(e.target.value)} placeholder="05-10-2026" />
+            </MField>
+          </div>
+          <MField label="FR Remark" htmlFor="cb-fr-remark">
+            <MInput id="cb-fr-remark" maxLength={500} value={frRemark} onChange={(e) => setFrRemark(e.target.value)} />
+          </MField>
+          <MField label="WLAO Remark" htmlFor="cb-wlao-remark">
+            <MInput id="cb-wlao-remark" maxLength={500} value={wlaoRemark} onChange={(e) => setWlaoRemark(e.target.value)} />
+          </MField>
+          <MField label="Remarks" htmlFor="cb-remarks" hint={`${remarks.length} / 500`}>
+            <MTextarea id="cb-remarks" rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
           </MField>
         </div>
       </MBlock>

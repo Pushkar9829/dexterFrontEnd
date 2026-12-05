@@ -158,7 +158,7 @@ export default function Attendance() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search attendance" />
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search Employee" />
           <Select value={values.shift} onChange={(e: SelectEv) => update({ shift: e.target.value })} aria-label="Shift">
             <option value="">Any shift</option>
             {SHIFTS.map((s) => (
@@ -200,7 +200,7 @@ export default function Attendance() {
               { key: 'emp', header: 'Employee', cell: (r: ApiRow) => <PersonCell name={r.empName} secondary={r.employeeId} /> },
               {
                 key: 'dept',
-                header: 'Department and role',
+                header: 'Department & Role',
                 cell: (r: ApiRow) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink-soft" title={r.department}>{r.department}</span>

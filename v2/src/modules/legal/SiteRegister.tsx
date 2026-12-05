@@ -209,7 +209,7 @@ export default function SiteRegister() {
       <ViewOnlyNote />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Compliance">
+          <Select value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Sites">
             <option value="">All sites{list.data ? ` (${all.length})` : ''}</option>
             <option value="pending">Compliance pending{list.data ? ` (${pendingCount})` : ''}</option>
             <option value="cleared">Legally cleared{list.data ? ` (${clearedCount})` : ''}</option>

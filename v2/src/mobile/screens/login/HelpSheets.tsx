@@ -40,7 +40,7 @@ export function ForgotSheet({ open, initial, onClose }: { open: boolean; initial
         </div>
       ) : (
         <>
-          <MField label="Email or mobile number" htmlFor="forgot-id">
+          <MField label="Registered Identifier" htmlFor="forgot-id">
             <MInput id="forgot-id" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="e.g. 98765 43210 or name@email.com" autoComplete="username" />
           </MField>
           <MField label="Send the link by">

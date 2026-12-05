@@ -1,12 +1,16 @@
 // Steps of "Raise a failed-transaction dispute": ATM & transaction → customer & what happened → review.
 import { FTD_TXN_TYPES, type FtdInput } from '@/data/failedTxnDisputes'
 import { atmInfo } from '@/pages/operations/recon2/atmDirectory'
+import { resolveSite } from '~/lib/siteRef'
 import { rupees } from '@/pages/operations/recon2/util'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 import { MBanner, MFacts, MField, MFilePick, MInput, MSelect, MTextarea } from '../../ui'
 import { MBlock } from '../complaints/parts'
 
 type P = { f: FtdInput; set: <K extends keyof FtdInput>(k: K, v: FtdInput[K]) => void; errors: Record<string, string> }
+
+/** Machine type comes from the Site Master (the server sets it from the site); falls back to the form value. */
+export const machineTypeOf = (f: FtdInput) => resolveSite(f.atmId)?.machineType || f.machineType
 
 /** validateFtd keys checked on each step. */
 export const STEP_KEYS = { txn: ['atmId', 'txnDate', 'rrn', 'amount'], customer: ['customerName', 'bankName', 'remarks'] } as const
@@ -23,7 +27,15 @@ export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
           ))}
         </MSelect>
       </MField>
-      <MField label="Transaction type" htmlFor="ftd-type">
+      <div className="grid grid-cols-2 gap-3">
+        <MField label="Site ID" htmlFor="ftd-site">
+          <MInput id="ftd-site" readOnly value={info.siteId} className="bg-slate-50" />
+        </MField>
+        <MField label="Machine Type" htmlFor="ftd-machine">
+          <MInput id="ftd-machine" readOnly value={machineTypeOf(f)} className="bg-slate-50" />
+        </MField>
+      </div>
+      <MField label="TXN Type" htmlFor="ftd-type">
         <MSelect id="ftd-type" value={f.txnType} onChange={(e) => set('txnType', e.target.value)}>
           {FTD_TXN_TYPES.map((t) => (
             <option key={t}>{t}</option>
@@ -68,12 +80,15 @@ export function CustomerStep({ f, set, errors }: P) {
       <MField label="Customer's bank" required htmlFor="ftd-bank" error={errors.bankName}>
         <MInput id="ftd-bank" invalid={!!errors.bankName} value={f.bankName} onChange={(e) => set('bankName', e.target.value)} />
       </MField>
+      <MField label="Branch Name" htmlFor="ftd-branch">
+        <MInput id="ftd-branch" value={f.branch} onChange={(e) => set('branch', e.target.value)} />
+      </MField>
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Card / UPI" htmlFor="ftd-card">
-          <MInput id="ftd-card" value={f.cardDetails} onChange={(e) => set('cardDetails', e.target.value)} />
-        </MField>
-        <MField label="Account (last 4)" htmlFor="ftd-acc">
+        <MField label="Account No" htmlFor="ftd-acc">
           <MInput id="ftd-acc" value={f.accountNo} onChange={(e) => set('accountNo', e.target.value)} />
+        </MField>
+        <MField label="Card Last 4 Digits" htmlFor="ftd-card">
+          <MInput id="ftd-card" inputMode="numeric" maxLength={4} value={f.cardDetails} onChange={(e) => set('cardDetails', e.target.value.replace(/\D/g, '').slice(0, 4))} />
         </MField>
       </div>
       <MField label="What happened?" required htmlFor="ftd-rem" error={errors.remarks}>
@@ -95,8 +110,9 @@ export function ReviewStep({ f, errors }: { f: FtdInput; errors: Record<string, 
         <MFacts
           items={[
             { label: 'ATM', value: f.atmId },
-            { label: 'Site', value: `${info.siteId} · ${info.funding}` },
-            { label: 'Type', value: f.txnType },
+            { label: 'Site ID', value: `${info.siteId} · ${info.funding}` },
+            { label: 'Machine Type', value: machineTypeOf(f) },
+            { label: 'TXN Type', value: f.txnType },
             { label: 'Amount', value: rupees(f.amount) },
             { label: 'Date', value: `${fmtDate(f.txnDate)}${f.txnTime ? ` ${f.txnTime}` : ''}` },
             { label: 'RRN', value: f.rrn },
@@ -111,13 +127,22 @@ export function ReviewStep({ f, errors }: { f: FtdInput; errors: Record<string, 
             { label: 'Name', value: f.customerName },
             { label: 'Mobile', value: f.customerMobile },
             { label: 'Bank', value: f.bankName },
-            { label: 'Card / UPI', value: f.cardDetails },
-            { label: 'Account (last 4)', value: f.accountNo },
+            { label: 'Branch Name', value: f.branch },
+            { label: 'Account No', value: f.accountNo },
+            { label: 'Card Last 4 Digits', value: f.cardDetails },
             { label: 'Slip', value: f.txnSlipName ?? 'None' },
           ]}
         />
         <p className="mt-3 text-[11px] font-medium text-slate-500">What happened</p>
         <p className="mt-0.5 text-[14px] whitespace-pre-line text-slate-800">{f.remarks}</p>
+      </MBlock>
+      <MBlock title="Communication & Remark">
+        <MFacts
+          items={[
+            { label: 'Complaint Number', value: 'Generated on submit' },
+            { label: 'Complaint Status', value: 'Pending Verification' },
+          ]}
+        />
       </MBlock>
       <p className="px-0.5 text-[12px] text-slate-500">A dispute ID is created as soon as you submit. CRM verifies it, Admin approves and the bank is emailed. Track it under My disputes.</p>
     </>

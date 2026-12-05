@@ -13,8 +13,15 @@ import { useToast } from '~/ds/useToast'
 import { AckBlock, DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { cbrBaseOf, registerOf, type Register, type RegisterKey } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
+import { CRA_OPTIONS, saveCashExtras, timeLabelOf, useCashExtrasState, type CashDetails, type CashExtras } from './extras'
+import { CashDetailsTable } from './CashDetailsTable'
+import { apiEnabled } from '@/data/opsApi'
 
-type FormState = { atmId: string; formName: string; date: string; lastDate: string; amount: string; dailyIndent: string; cashWithdrawal: string; openingBalance: string; remarks: string; documents: CashDoc[] }
+type FormState = {
+  atmId: string; formName: string; date: string; lastDate: string; amount: string; dailyIndent: string; cashWithdrawal: string; openingBalance: string; remarks: string; documents: CashDoc[]
+  // Sumit's form fields (8d8afe2): CBR Time / Loading Time, CRA Name, Last Day TXN Count / Amount, Withdrawal Indent, Type 1-4 grid
+  eodTime: string; craName: string; lastDayTxnCount: string; lastDayTxnAmount: string; withdrawalIndent: string; cashDetails: CashDetails
+}
 
 export default function CashForm({ register: key }: { register: RegisterKey }) {
   const { pathname } = useLocation()
@@ -25,11 +32,13 @@ export default function CashForm({ register: key }: { register: RegisterKey }) {
   reg.master.store.use()
   const load = reg.master.loader.use()
   const existing = editId ? reg.master.get(editId) : undefined
+  const xs = useCashExtrasState(reg.kind)
   if (editId && !existing && (load.loading || !load.loaded)) return <Loading label={`Loading ${editId}…`} />
-  return <FormInner key={`${editId ?? 'new'}-${existing ? 'loaded' : 'none'}`} reg={reg} editId={editId} />
+  if (editId && apiEnabled && !xs.loaded && !xs.error) return <Loading label={`Loading ${editId}…`} />
+  return <FormInner key={`${editId ?? 'new'}-${existing ? 'loaded' : 'none'}`} reg={reg} editId={editId} extras={editId ? xs.extras[editId] : undefined} />
 }
 
-function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
+function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; extras?: CashExtras }) {
   const { master } = reg
   const m = master.meta
   const isCl = reg.kind === 'Cash Loading'
@@ -50,6 +59,12 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
     openingBalance: existing ? String(existing.openingBalance) : '',
     remarks: existing?.remarks ?? '',
     documents: existing?.documents ?? [],
+    eodTime: extras?.eodTime ?? '',
+    craName: extras?.craName ?? '',
+    lastDayTxnCount: extras?.lastDayTxnCount == null ? '' : String(extras.lastDayTxnCount),
+    lastDayTxnAmount: extras?.lastDayTxnAmount == null ? '' : String(extras.lastDayTxnAmount),
+    withdrawalIndent: extras?.withdrawalIndent ?? '',
+    cashDetails: extras?.cashDetails ?? {},
   }))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [ack, setAck] = useState<null | { asFranchise: boolean }>(null)
@@ -93,6 +108,9 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
     if (!check) e.atmId = 'Enter an ATM ID.'
     else if (!check.ok) e.atmId = check.error
     if (!f.date) e.date = 'Enter the date.'
+    if (!f.eodTime) e.eodTime = `Enter the ${timeLabelOf(reg.kind)}.`
+    if (f.lastDayTxnCount !== '' && !/^\d+$/.test(f.lastDayTxnCount)) e.lastDayTxnCount = 'Enter a whole number.'
+    if (f.lastDayTxnAmount !== '' && (Number.isNaN(Number(f.lastDayTxnAmount)) || Number(f.lastDayTxnAmount) < 0)) e.lastDayTxnAmount = 'Enter a valid amount.'
     if (!(n(f.amount) > 0)) e.amount = `${m.amountLabel} must be more than ₹0.`
     for (const k of ['dailyIndent', 'cashWithdrawal', 'openingBalance'] as const) if (f[k] !== '' && (Number.isNaN(Number(f[k])) || Number(f[k]) < 0)) e[k] = 'Enter a valid amount.'
     if (f.lastDate && f.date && f.lastDate > f.date) e.lastDate = 'The last date cannot be after the record date.'
@@ -104,6 +122,13 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
     amount: n(f.amount), dailyIndent: n(f.dailyIndent), cashWithdrawal: n(f.cashWithdrawal), openingBalance: isCl ? n(f.openingBalance) : 0,
     remarks: f.remarks, documents: f.documents,
   })
+  const extrasInput = (): CashExtras => ({
+    eodTime: f.eodTime, craName: f.craName,
+    lastDayTxnCount: f.lastDayTxnCount === '' || !/^\d+$/.test(f.lastDayTxnCount) ? null : Number(f.lastDayTxnCount),
+    lastDayTxnAmount: f.lastDayTxnAmount === '' || Number.isNaN(Number(f.lastDayTxnAmount)) ? null : Number(f.lastDayTxnAmount),
+    withdrawalIndent: f.withdrawalIndent.trim(),
+    cashDetails: Object.keys(f.cashDetails).length ? f.cashDetails : undefined,
+  })
 
   const saveDraft = async () => {
     if (!check?.ok) {
@@ -114,8 +139,13 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
     }
     setBusy(true)
     const res = await master.saveDraftAsync(input(), { id: editId })
+    if (!res.ok) {
+      setBusy(false)
+      return toast.error(res.error)
+    }
+    const xr = await saveCashExtras(reg.kind, res.id, extrasInput())
     setBusy(false)
-    if (!res.ok) return toast.error(res.error)
+    if (!xr.ok) toast.error(`${res.id} saved, but the form details were not: ${xr.error}`)
     toast.success(`Draft ${res.id} saved`)
     navigate(`${reg.listPath}?record=${res.id}`)
   }
@@ -135,6 +165,12 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
     if (!saved.ok) {
       setBusy(false)
       return toast.error(saved.error)
+    }
+    const xr = await saveCashExtras(reg.kind, saved.id, extrasInput())
+    if (!xr.ok) {
+      setBusy(false)
+      toast.error(`${xr.error} (saved as draft ${saved.id})`)
+      return navigate(`${reg.listPath}?record=${saved.id}`)
     }
     const res = await master.submitAsync(saved.id, { lang, asFranchise })
     setBusy(false)
@@ -207,11 +243,19 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
             </datalist>
             {check && !check.ok ? <Alert tone="error">{check.error}</Alert> : null}
             {check?.ok ? <Alert tone="success">{snap?.fundingModel} site. Identification fields are read-only (from the masters).</Alert> : null}
+            <Field label="CRA Name" htmlFor="cash-cra">
+              <Select id="cash-cra" value={f.craName} onChange={onSelect((v) => set('craName', v))}>
+                <option value="">Select CRA Name</option>
+                {[...CRA_OPTIONS, ...(f.craName && !CRA_OPTIONS.includes(f.craName) ? [f.craName] : [])].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </Select>
+            </Field>
           </div>
           <DetailList
             className="border-t border-line"
             items={[
-              { label: 'Franchise', value: snap ? `${snap.franchiseName} · ${snap.frId}` : null },
+              { label: 'Franchise Firm Name', value: snap ? `${snap.franchiseName} · ${snap.frId}` : null },
               { label: 'Site ID', value: snap?.siteId },
               { label: 'ATM location', value: snap?.atmLocation },
               { label: 'Bank', value: snap?.bank },
@@ -219,6 +263,17 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
               { label: 'Settlement', value: snap?.settlementExercise },
             ]}
           />
+          <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
+            <Field label="Last Day TXN Count" error={errors.lastDayTxnCount}>
+              <Input inputMode="numeric" value={f.lastDayTxnCount} placeholder="--" invalid={!!errors.lastDayTxnCount} onChange={onSelect((v) => set('lastDayTxnCount', v.replace(/[^\d]/g, '')))} />
+            </Field>
+            <Field label="Last Day TXN Amount (₹)" error={errors.lastDayTxnAmount}>
+              <MoneyInput value={f.lastDayTxnAmount === '' ? null : Math.round(Number(f.lastDayTxnAmount) * 100)} invalid={!!errors.lastDayTxnAmount} onChange={(p: number | null) => set('lastDayTxnAmount', p == null ? '' : String(p / 100))} />
+            </Field>
+            <Field label="Withdrawal Indent" className="sm:col-span-2">
+              <Input value={f.withdrawalIndent} placeholder="--" maxLength={60} onChange={onSelect((v) => set('withdrawalIndent', v))} />
+            </Field>
+          </div>
         </Section>
 
         <Section title="Cash details">
@@ -232,6 +287,9 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
             </Field>
             <Field label={isCl ? 'Loading date' : 'CBR date'} required error={errors.date}>
               <Input type="date" value={f.date} onChange={onSelect((v) => set('date', v))} invalid={!!errors.date} />
+            </Field>
+            <Field label={timeLabelOf(reg.kind)} required error={errors.eodTime}>
+              <Input type="time" value={f.eodTime} onChange={onSelect((v) => set('eodTime', v))} invalid={!!errors.eodTime} />
             </Field>
             <Field label="Last date" error={errors.lastDate} hint={lastApproved ? `Last approved: ${day(lastApproved.date)} (${lastApproved.id})` : 'Last cash replacement or relevant date'}>
               <Input type="date" value={f.lastDate} onChange={onSelect((v) => set('lastDate', v))} invalid={!!errors.lastDate} />
@@ -261,6 +319,10 @@ function FormInner({ reg, editId }: { reg: Register; editId?: string }) {
           </div>
         </Section>
       </div>
+
+      <Section title="Cash & Transaction Details" description="Note count per type; Total = count × denomination">
+        <CashDetailsTable kind={reg.kind} value={f.cashDetails} onChange={(v) => set('cashDetails', v)} />
+      </Section>
 
       <Section title="Supporting documents" description="Counter slip or proof; any file type, up to 5 MB">
         <div className="px-4 pt-3 pb-3">

@@ -22,12 +22,16 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
         <div className="mt-3">
           <MFacts
             items={[
-              { label: 'ATM', value: r.atmId },
-              { label: 'RRN', value: r.rrn },
-              { label: 'Transaction', value: `${fmtDate(r.txnDate)} ${r.txnTime}` },
-              { label: 'Disputed amount', value: rupees(r.disputeAmount) },
-              { label: 'Reason', value: r.reason },
-              { label: 'Card', value: r.cardNumber || '—' },
+              { label: 'ATM ID', value: r.atmId },
+              r.natureOfIncident ? { label: 'Nature of Incident', value: r.natureOfIncident } : null,
+              { label: 'Card No', value: r.cardNumber || '—' },
+              { label: 'RRN Number', value: r.rrn },
+              { label: 'TXN Date', value: fmtDate(r.txnDate) },
+              { label: 'TXN Time', value: r.txnTime || '—' },
+              { label: 'TXN Amt (₹)', value: rupees(r.txnAmount) },
+              r.adjustedAmount !== undefined ? { label: 'Adjusted Amt (₹)', value: rupees(r.adjustedAmount) } : null,
+              { label: 'Dispute Amt (₹)', value: rupees(r.disputeAmount) },
+              { label: 'Error Description', value: r.reason },
             ]}
           />
         </div>
@@ -56,6 +60,19 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
             ]}
           />
           {r.evidence.eodDetails ? <p className="mt-3 text-[13px] whitespace-pre-line text-slate-700">{r.evidence.eodDetails}</p> : null}
+        </MBlock>
+      ) : null}
+
+      {r.hitachiEmailDate || r.emailResponseDate || r.frRemark || r.wlaoRemark ? (
+        <MBlock title="Communication & Remarks">
+          <MFacts
+            items={[
+              { label: 'Hitachi Email Date', value: r.hitachiEmailDate || '—' },
+              { label: 'Email Response Date', value: r.emailResponseDate || '—' },
+              { label: 'FR Remark', value: r.frRemark || '—' },
+              { label: 'WLAO Remark', value: r.wlaoRemark || '—' },
+            ]}
+          />
         </MBlock>
       ) : null}
 

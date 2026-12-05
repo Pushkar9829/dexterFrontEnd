@@ -74,7 +74,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
         <p className="text-[13px] text-slate-500">Enter the payment you made; Finance matches it with the bank credit.</p>
       </div>
       {error ? <MBanner tone="error">{error}</MBanner> : null}
-      <MField label="ATM ID" required htmlFor="sd-atm">
+      <MField label="Select ATM ID" required htmlFor="sd-atm">
         <MSelect id="sd-atm" value={atmId} onChange={(e) => setAtmId(e.target.value)}>
           {sites.map((x) => (
             <option key={x.atmId} value={x.atmId}>
@@ -84,22 +84,22 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
         </MSelect>
       </MField>
       <div className="flex items-center justify-between gap-2 px-1 text-[13px]">
-        <span className="text-slate-500">Current status for this ATM</span>
+        <span className="text-slate-500">VERIFICATION STATUS</span>
         {status ? <MPill>{status}</MPill> : <MPill tone="slate">No deposit on record</MPill>}
       </div>
       {/* UAT 04.12.2026: amount + date together, UTR on its own line (it is long), then the paying bank, a/c and IFSC, one under another. */}
       <div className="grid grid-cols-2 gap-3">
-        <MField label="Amount (₹)" required htmlFor="sd-amt" hint={num(amount) ? rs(num(amount)) : undefined}>
+        <MField label="FUND AMOUNT" required htmlFor="sd-amt" hint={num(amount) ? rs(num(amount)) : undefined}>
           <MInput id="sd-amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
         </MField>
-        <MField label="Payment date" required htmlFor="sd-date">
+        <MField label="DATE (dd/mm/yyyy)" required htmlFor="sd-date">
           <MInput id="sd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </MField>
       </div>
-      <MField label="UTR number" required htmlFor="sd-utr">
+      <MField label="UTR NO" required htmlFor="sd-utr">
         <MInput id="sd-utr" className="font-mono" value={utr} onChange={(e) => setUtr(e.target.value.toUpperCase())} placeholder="e.g. UTIBR52026120400123456" />
       </MField>
-      <MField label="Paid from bank" required htmlFor="sd-bank">
+      <MField label="Select Bank" required htmlFor="sd-bank">
         <MSearchSelect id="sd-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" />
       </MField>
       <MField label="Paid from account number" required={d.apiFin} htmlFor="sd-acc">

@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeftRight, Banknote, Bell, Building2, CalendarClock
 import { inrP } from '@/data/payout'
 import { MobileFrBar } from '@/pages/operations/eod2/MobileFrBar'
 import type { MobileAlert } from '@/pages/mobile/data/mobileFeeds'
-import { fmtDate, fmtDateTime, greeting, relTime, useMobileUser } from '@/pages/mobile/data/mobileSession'
+import { fmtDateTime, greeting, relTime, useMobileUser } from '@/pages/mobile/data/mobileSession'
 import { SCREENS, isScreen, useMobileNav } from '../nav'
 import { MBanner, MButton, MList, MPill, MRow, MScreen, MSection, MStat, MTile, cx, type Tone } from '../ui'
 import { useHomeData } from './home/useHomeData'
@@ -24,7 +24,7 @@ const ALERT_ICON: Record<MobileAlert['type'], { icon: typeof Check; tone: Tone }
 export default function Home() {
   const user = useMobileUser()
   const { go } = useMobileNav()
-  const { k, sites, lastPayout, growth, recent, attention } = useHomeData()
+  const { k, sites, overview, growth, recent, attention } = useHomeData()
   if (!user) return null
   const frName = user.isPreview ? user.roleTitle : (user.franchise?.name ?? user.roleTitle)
 
@@ -57,32 +57,32 @@ export default function Home() {
         Search services, e.g. EOD, payout
       </button>
 
-      {/* This month at a glance */}
+      {/* My Business Overview (UAT 05.12.2026): last month's payout, transactions and average transactions per day */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#142b6f] to-[#0066ff] p-4 text-white shadow-md">
         <span aria-hidden className="absolute -top-8 -right-8 h-28 w-28 rounded-full bg-white/10" />
-        <button type="button" onClick={() => go('transactions')} className="relative block w-full text-left">
-          <p className="text-[11px] font-medium tracking-wide text-white/80 uppercase">{k.latestMonth ? `Transactions · ${monthLabel(k.latestMonth)}` : 'Transactions this month'}</p>
-          <div className="mt-1 flex items-end gap-2">
-            <span className="text-[32px] leading-none font-bold tabular-nums">{n(k.cur)}</span>
-            {growth !== null ? (
-              <span className={cx('mb-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold', growth >= 0 ? 'bg-emerald-400/25 text-emerald-50' : 'bg-rose-400/30 text-rose-50')}>
-                {growth >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
+        <p className="relative text-[11px] font-medium tracking-wide text-white/80 uppercase">My business overview · {monthLabel(overview.month)}</p>
+        <div className="relative mt-3 grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => go('payout')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+            <span className="block text-[11px] leading-tight text-white/75">Last month payout</span>
+            <span className="mt-1 block text-[16px] font-bold tabular-nums">{overview.payout !== null ? inrP(overview.payout, 0) : '—'}</span>
+            <span className="block text-[10px] text-white/70">{overview.payout === null ? 'Not processed yet' : overview.credited ? 'Credited' : 'Processing'}</span>
+          </button>
+          <button type="button" onClick={() => go('transactions')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+            <span className="block text-[11px] leading-tight text-white/75">Last month TXNs</span>
+            <span className="mt-1 block text-[16px] font-bold tabular-nums">{n(overview.txns)}</span>
+            {growth !== null && k.latestMonth === overview.month ? (
+              <span className={cx('inline-flex items-center gap-0.5 text-[10px] font-semibold', growth >= 0 ? 'text-emerald-100' : 'text-rose-100')}>
+                {growth >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
                 {growth >= 0 ? '+' : ''}
-                {growth.toFixed(0)}% vs last month
+                {growth.toFixed(0)}%
               </span>
             ) : null}
-          </div>
-        </button>
-        <button type="button" onClick={() => go('payout')} className="relative mt-4 grid w-full grid-cols-2 gap-3 rounded-xl bg-white/12 p-3 text-left active:bg-white/20">
-          <span>
-            <span className="block text-[11px] text-white/75">Last payout</span>
-            <span className="block text-[16px] font-bold tabular-nums">{lastPayout ? inrP(lastPayout.net, 0) : '—'}</span>
-          </span>
-          <span>
-            <span className="block text-[11px] text-white/75">Credited on</span>
-            <span className="block text-[16px] font-bold">{lastPayout?.paidDate ? fmtDate(lastPayout.paidDate) : '—'}</span>
-          </span>
-        </button>
+          </button>
+          <button type="button" onClick={() => go('transactions')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+            <span className="block text-[11px] leading-tight text-white/75">Average TXN per day</span>
+            <span className="mt-1 block text-[16px] font-bold tabular-nums">{overview.txns ? n(Math.round(overview.avgPerDay)) : '—'}</span>
+          </button>
+        </div>
       </section>
 
       {/* What to do now */}

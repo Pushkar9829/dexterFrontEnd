@@ -228,7 +228,7 @@ function ComposeForm({ id }: { id?: string }) {
               <Field label="Title" required htmlFor="bc-title" error={errors.title}>
                 <Input id="bc-title" value={f.title} maxLength={200} onChange={(e: InputEv) => set('title', e.target.value)} />
               </Field>
-              <Field label="Subject line" htmlFor="bc-subject" hint="Used for email and push">
+              <Field label="Subject" htmlFor="bc-subject" hint="Used for email and push">
                 <Input id="bc-subject" value={f.subject} maxLength={250} onChange={(e: InputEv) => set('subject', e.target.value)} />
               </Field>
               <div className="grid gap-3 sm:grid-cols-3">

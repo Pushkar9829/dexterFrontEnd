@@ -119,6 +119,8 @@ export default function EodRecordPage() {
                 { label: 'Channel', value: r.channel },
                 r.type === 'Cash Audit' ? { label: 'Audit reason', value: `${r.auditReason}${r.auditReasonOther ? `: ${r.auditReasonOther}` : ''}` } : null,
                 r.exceptionalReason ? { label: 'Why CRM raised it', value: r.exceptionalReason } : null,
+                r.mobileNo ? { label: 'Mobile No.', value: r.mobileNo } : null,
+                r.remark ? { label: 'Remark', value: r.remark } : null,
               ]}
             />
           </Section>
@@ -131,6 +133,13 @@ export default function EodRecordPage() {
                 { label: 'Slip date', value: day(r.counterSlip.slipDate) },
                 { label: 'Slip amount', value: inr(r.counterSlip.amount) },
                 { label: 'Declared cash', value: inr(r.declaredCash) },
+                r.counterFile ? { label: 'Counter', value: r.counterFile.name } : null,
+                r.cbrSummary
+                  ? {
+                      label: 'CBR - For Physical Cash Summary',
+                      value: `Physical: ${inr(r.cbrSummary.physicalTotal)} · Replenished: ${inr(r.cbrSummary.replenishTotal)} · Dispensed: ${inr(r.cbrSummary.dispensedTotal)} · Closing: ${inr(r.cbrSummary.closingTotal)}${r.cbrSummary.remarks ? ` · ${r.cbrSummary.remarks}` : ''}`,
+                    }
+                  : null,
                 { label: 'Rule', value: <Badge tone={r.rule.passed ? 'success' : 'danger'} dot>{r.rule.passed ? 'Passed' : 'Failed'}</Badge> },
                 { label: 'Exception decision', value: r.rule.decision ? `${r.rule.decision} by ${r.rule.reviewedBy}${r.rule.remark ? `: ${r.rule.remark}` : ''}` : r.rule.passed ? null : 'Pending' },
               ]}

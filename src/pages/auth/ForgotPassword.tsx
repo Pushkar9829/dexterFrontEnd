@@ -81,7 +81,7 @@ function MockForgotPassword() {
           />
         ) : (
           <Input
-            label="Registered email ID"
+            label="Registered work email"
             name="email"
             type="email"
             value={value}

@@ -17,8 +17,8 @@ import {
 } from '@/data/projects'
 import {
   addPhoto, adminDecision, canReopen, deletePhoto, getInstall, isAdminRole, isCrmRole, isEditable, mockGps, reassign, refreshInstall, reopenRecord, requestCorrection, reviewEntry,
-  reviewPhoto, setFinalRemarks, submitForApproval, updateActivation, updateEntry, validateForSubmission,
-  type Activation, type ActorRole, type ChecklistEntry, type EntryStage, type PhotoStage,
+  reviewPhoto, setFinalDetails, setFinalRemarks, submitForApproval, updateActivation, updateEntry, validateForSubmission,
+  type Activation, type ActorRole, type ChecklistEntry, type EntryStage, type InstallEngineers, type PhotoStage,
 } from '@/data/siteInstallation'
 
 export type Outcome = { ok: true } | { ok: false; error: string }
@@ -278,6 +278,14 @@ export async function saveFinalRemarks(id: string, text: string): Promise<Outcom
   const r = getInstall(id)
   if (!r || !isEditable(r)) return fail('Record is locked.')
   return installCall(id, () => put(`/installations/${id}/final-remarks`, { text }))
+}
+
+/** Sumit 8d8afe2 "Status Date" + "6. Engineers Contact Details": PATCH /installations/:id/final-details. */
+export async function saveFinalDetails(id: string, next: { statusDate?: string; engineers?: Partial<InstallEngineers> }): Promise<Outcome> {
+  if (!apiEnabled) return local(setFinalDetails(id, next))
+  const r = getInstall(id)
+  if (!r || !isEditable(r)) return fail('Record is locked.')
+  return installCall(id, () => apiPatch(`/installations/${id}/final-details`, next))
 }
 
 /** CRM item review (verify / request correction): POST /installations/:id/entries/:stage/:key/review. */

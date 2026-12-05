@@ -8,7 +8,8 @@ import { rupeesToPaise, submitMyFinance, uploadMyFinanceFile } from '@/data/myFi
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MField, MFilePick, MInput, MPill, MScreen, MSelect } from '../../ui'
 import { ddmmyyyy, finErr, MCopyField, num, rs, showDate, StepHead, todayIso, type AccountsData, type AccountsNav } from './shared'
 
-const STEPS = ['Where you paid', 'Payment details', 'Who sent it', 'Receipt & check']
+// Fields 1–8 are numbered and ordered as in v1 (Sumit 8d8afe2): 1 Payment Type … 8 HPY Account Number, then amount + slip.
+const STEPS = ['Where you paid', 'Payment details', 'Who sent it', 'Amount & receipt']
 
 export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
   const toast = useToast()
@@ -34,8 +35,8 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
   const stepOk = (n: number): string => {
     if (n === 1 && (!master.siteId || !txnDate)) return 'Select your ATM and the transaction date.'
     if (n === 2 && !utr.trim()) return 'Please enter a valid UTR number.'
-    if (n === 2 && !num(amount)) return 'Enter the deposit amount.'
     if (n === 3 && (!senderName.trim() || !senderContact.trim() || !senderAcc.trim() || !senderIfsc.trim())) return 'Fill in all sender details.'
+    if (n === 4 && !num(amount)) return 'Enter the deposit amount.'
     return ''
   }
   const next = () => {
@@ -61,6 +62,9 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
           atmId: atm, clfStatus: count, clfAmount: rupeesToPaise(amount), paymentType: payType, paymentDate: txnDate, transactionDate: txnDate,
           transferTime: new Date().toTimeString().slice(0, 5), settlementBank: settlementBank && settlementBank.length >= 2 ? settlementBank : 'Not mapped', utr: u.toUpperCase(),
           ...(senderName.trim() ? { senderName: senderName.trim() } : {}),
+          ...(senderContact.trim() ? { senderContact: senderContact.trim() } : {}),
+          ...(master.hpyCode ? { hpyCode: master.hpyCode } : {}),
+          ...(master.hpyAccount ? { hpyAccount: master.hpyAccount } : {}),
           ...(senderAcc.trim() ? { senderAccountNumber: senderAcc.trim() } : {}),
           ...(senderIfsc.trim() ? { senderIfsc: senderIfsc.trim().toUpperCase() } : {}),
           ...(receiptFileId ? { receiptFileId } : {}),
@@ -105,11 +109,11 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
               ))}
             </MSelect>
           </MField>
+          <MField label="HPY Code" required htmlFor="clf-hpy" hint="Fetched from the Site Master for this ATM">
+            <MInput id="clf-hpy" className="font-mono" value={master.hpyCode || '—'} readOnly disabled />
+          </MField>
           <MField label="Transaction date" required htmlFor="clf-date">
             <MInput id="clf-date" type="date" value={txnDate} onChange={(e) => setTxnDate(e.target.value)} invalid={bad(txnDate)} />
-          </MField>
-          <MField label="HPY account number" required hint="Beneficiary account given by Hitachi / Dexter for cash loading">
-            <MCopyField value={master.hpyAccount} label="HPY account number" />
           </MField>
           <MCard className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
@@ -120,7 +124,7 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
             </div>
             <MFacts
               items={[
-                { label: 'HPY code', value: master.hpyCode },
+                { label: 'HPY Code', value: master.hpyCode },
                 { label: 'Bank', value: master.bankName },
                 { label: 'Name as per PAN', value: master.nameAsPerPan },
                 { label: 'PAN', value: <span className="font-mono">{master.panNumber}</span> },
@@ -135,7 +139,7 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
 
       {step === 2 ? (
         <>
-          <MField label="Payment type" required htmlFor="clf-type">
+          <MField label="1 Payment Type" required htmlFor="clf-type">
             <MSelect id="clf-type" value={payType} onChange={(e) => setPayType(e.target.value)}>
               <option value="NEFT">NEFT</option>
               <option value="RTGS">RTGS</option>
@@ -143,10 +147,10 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
               <option value="UPI">UPI / NetBanking</option>
             </MSelect>
           </MField>
-          <MField label="UTR number" required htmlFor="clf-utr" error={bad(utr) ? 'Enter the UTR from your bank.' : undefined}>
+          <MField label="2 UTR Number" required htmlFor="clf-utr" error={bad(utr) ? 'Enter the UTR from your bank.' : undefined}>
             <MInput id="clf-utr" className="font-mono" value={utr} onChange={(e) => setUtr(e.target.value)} placeholder="Enter UTR number" invalid={bad(utr)} />
           </MField>
-          <MField label="CLF count" required htmlFor="clf-count">
+          <MField label="3 CLF Count" required htmlFor="clf-count">
             <MSelect id="clf-count" value={count} onChange={(e) => setCount(e.target.value)}>
               <option value="1st">1st loading</option>
               <option value="2nd">2nd loading</option>
@@ -154,32 +158,35 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
               <option value="4th">4th loading</option>
             </MSelect>
           </MField>
-          <MField label="Deposit amount (₹)" required htmlFor="clf-amt" error={tried && !num(amount) ? 'Enter the amount you deposited.' : undefined}>
-            <MInput id="clf-amt" type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter deposit amount" invalid={tried && !num(amount)} />
-          </MField>
         </>
       ) : null}
 
       {step === 3 ? (
         <>
-          <MField label="Sender name" required htmlFor="clf-sn" error={bad(senderName) ? 'Enter the sender name.' : undefined}>
+          <MField label="4 Sender Name" required htmlFor="clf-sn" error={bad(senderName) ? 'Enter the sender name.' : undefined}>
             <MInput id="clf-sn" value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Enter sender name" invalid={bad(senderName)} />
           </MField>
-          <MField label="Sender contact" required htmlFor="clf-sc" error={bad(senderContact) ? 'Enter the sender phone number.' : undefined}>
+          <MField label="5 Sender Contact" required htmlFor="clf-sc" error={bad(senderContact) ? 'Enter the sender phone number.' : undefined}>
             <MInput id="clf-sc" type="tel" value={senderContact} onChange={(e) => setSenderContact(e.target.value)} placeholder="Enter sender contact" invalid={bad(senderContact)} />
           </MField>
-          <MField label="Sender account number" required htmlFor="clf-sa" error={bad(senderAcc) ? 'Enter the account the money came from.' : undefined}>
+          <MField label="6 Sender Account No" required htmlFor="clf-sa" error={bad(senderAcc) ? 'Enter the account the money came from.' : undefined}>
             <MInput id="clf-sa" inputMode="numeric" className="font-mono" value={senderAcc} onChange={(e) => setSenderAcc(e.target.value)} placeholder="Enter sender account number" invalid={bad(senderAcc)} />
           </MField>
-          <MField label="Sender IFSC" required htmlFor="clf-si" error={bad(senderIfsc) ? 'Enter the sender IFSC.' : undefined}>
+          <MField label="7 Sender IFSC" required htmlFor="clf-si" error={bad(senderIfsc) ? 'Enter the sender IFSC.' : undefined}>
             <MInput id="clf-si" className="font-mono uppercase" value={senderIfsc} onChange={(e) => setSenderIfsc(e.target.value.toUpperCase())} placeholder="ENTER SENDER IFSC" invalid={bad(senderIfsc)} />
+          </MField>
+          <MField label="8 HPY Account Number" required hint="Beneficiary account allocated by Hitachi/Dexter for cash loading">
+            <MCopyField value={master.hpyAccount} label="HPY Account Number" />
           </MField>
         </>
       ) : null}
 
       {step === 4 ? (
         <>
-          <MField label="Payment slip / bank receipt">
+          <MField label="Deposit Amount (₹)" required htmlFor="clf-amt" error={tried && !num(amount) ? 'Enter the amount you deposited.' : undefined}>
+            <MInput id="clf-amt" type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Enter deposit amount" invalid={tried && !num(amount)} />
+          </MField>
+          <MField label="Upload Payment Slip / Bank Receipt">
             <MFilePick file={receipt} onPick={setReceipt} onClear={() => setReceipt(null)} accept="application/pdf,image/*" hint="PNG, JPG or PDF up to 10 MB" label="Choose the receipt or take a photo" />
           </MField>
           <MCard className="p-4">

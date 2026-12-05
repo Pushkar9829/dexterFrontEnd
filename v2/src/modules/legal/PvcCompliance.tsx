@@ -79,7 +79,7 @@ export default function PvcCompliance() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
-        title="PVC compliance"
+        title="Police Verification Report (PVC) compliance"
         meta={d ? <Badge tone={d.rate >= 95 ? 'success' : d.rate >= 80 ? 'warning' : 'danger'}>{d.rate.toFixed(2)}% compliant</Badge> : null}
         singleLine
         actions={can.admin ? <Button variant="secondary" size="sm" icon="refresh" onClick={runNow}>Run PVC check now</Button> : null}

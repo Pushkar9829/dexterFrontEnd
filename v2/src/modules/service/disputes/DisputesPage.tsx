@@ -346,7 +346,7 @@ function FailedList() {
           rows={pageRows}
           rowKey={(r: FailedTxnDisputeRecord) => r.id}
           onRowClick={(r: FailedTxnDisputeRecord) => navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))}
-          minWidth={1080}
+          minWidth={1200}
           empty={
             <EmptyState
               icon={filtered ? 'search' : 'alertTriangle'}
@@ -358,7 +358,7 @@ function FailedList() {
           columns={[
             {
               key: 'id',
-              header: 'Dispute',
+              header: 'Ticket Number',
               cell: (r: FailedTxnDisputeRecord) => (
                 <span className="block">
                   <span className="block font-medium text-ink tabular-nums">{r.id}</span>
@@ -403,6 +403,7 @@ function FailedList() {
             },
             { key: 'amt', header: 'Amount', align: 'right', cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span> },
             { key: 'st', header: 'Status', cell: (r: FailedTxnDisputeRecord) => <Badge tone={FTD_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge> },
+            { key: 'slip', header: 'TXN Slip', cell: (r: FailedTxnDisputeRecord) => (r.txnSlipName ? <span className="block max-w-[10rem] truncate" title={r.txnSlipName}>{r.txnSlipName}</span> : <span className="text-muted">—</span>) },
           ]}
         />
       )}
@@ -576,7 +577,7 @@ function ChargebackList() {
           columns={[
             {
               key: 'id',
-              header: 'Charge-back',
+              header: 'Ticket Number',
               cell: (r: ChargeBackDisputeRecord) => (
                 <span className="block">
                   <span className="block font-medium text-ink tabular-nums">{r.id}</span>
@@ -604,7 +605,7 @@ function ChargebackList() {
                 </span>
               ),
             },
-            { key: 'fund', header: 'Funding', cell: (r: ChargeBackDisputeRecord) => <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge> },
+            { key: 'fund', header: 'Funding Type', cell: (r: ChargeBackDisputeRecord) => <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge> },
             {
               key: 'rrn',
               header: 'RRN / reason',
@@ -617,7 +618,7 @@ function ChargebackList() {
                 </span>
               ),
             },
-            { key: 'amt', header: 'Disputed', align: 'right', cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span> },
+            { key: 'amt', header: 'Dispute Amt (₹)', align: 'right', cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span> },
             {
               key: 'st',
               header: 'Stage / status',

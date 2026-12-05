@@ -30,4 +30,5 @@ export const routes = (
   </>
 )
 
-export const nav = [{ path: '/user/help-support', label: 'Help and support', icon: 'message', group: 'Overview', keywords: 'help centre guides sop faq tickets tour support' }]
+// UAT 05.12.2026 (web §8): Help & Support opens from the account menu (bottom-left), not from a sidebar module.
+export const nav: { path: string; label: string; icon: string; group: string; keywords?: string }[] = []

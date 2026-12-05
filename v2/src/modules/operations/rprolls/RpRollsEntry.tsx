@@ -188,7 +188,7 @@ export default function RpRollsEntry() {
 
       <Section title="Location and address">
         <div className="grid gap-3 p-4 md:grid-cols-12">
-          <Field label="Hub location" className="md:col-span-3">
+          <Field label="Hub Locations" className="md:col-span-3">
             <Select value={f.hubLocations} onChange={set('hubLocations')}>
               {(HUB_LOCATIONS_LIST.includes(f.hubLocations) || !f.hubLocations ? HUB_LOCATIONS_LIST : [f.hubLocations, ...HUB_LOCATIONS_LIST]).map((h) => (
                 <option key={h}>{h}</option>
@@ -216,7 +216,7 @@ export default function RpRollsEntry() {
           <Field label="Despatch challan no." required error={req(f.despatchChallanNo)}>
             <Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} placeholder="e.g. KVP-H-610" />
           </Field>
-          <Field label="Courier" required>
+          <Field label="Dispatched Via Courier Name" required>
             <Select value={f.dispatchedViaCourierName} onChange={set('dispatchedViaCourierName')}>
               {(COURIER_LIST.includes(f.dispatchedViaCourierName) || !f.dispatchedViaCourierName ? COURIER_LIST : [f.dispatchedViaCourierName, ...COURIER_LIST]).map((c) => (
                 <option key={c}>{c}</option>
@@ -228,7 +228,7 @@ export default function RpRollsEntry() {
           </Field>
           {dateInput('dispatchDate', 'Dispatch date', true)}
           {dateInput('deliveryStatusDate', 'Delivery status date')}
-          <Field label="Remarks / status" hint="Empty → Delivered">
+          <Field label="Remarks" hint="Delivery status; empty → Delivered">
             <Input list="rp-statuses" value={f.remarks} onChange={set('remarks')} placeholder="e.g. Delivered" />
             <datalist id="rp-statuses">
               {RP_API_STATUSES.map((s) => (

@@ -192,7 +192,7 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Head name" required error={error || undefined} htmlFor="hd-name" className="sm:col-span-2">
+        <Field label="Expense Head Name" required error={error || undefined} htmlFor="hd-name" className="sm:col-span-2">
           <Input id="hd-name" value={f.name} onChange={(e: InputEv) => set({ name: e.target.value })} />
         </Field>
         <Field label="Category" htmlFor="hd-cat">
@@ -223,7 +223,7 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
           <Switch checked={f.active} onChange={(v: boolean) => set({ active: v })} label="Active" />
           Active
         </label>
-        <Field label="Notes" htmlFor="hd-notes" className="sm:col-span-2">
+        <Field label="Policy Guidelines & Notes" htmlFor="hd-notes" className="sm:col-span-2">
           <Textarea id="hd-notes" rows={2} value={f.notes ?? ''} onChange={(e: TextEv) => set({ notes: e.target.value })} />
         </Field>
       </div>

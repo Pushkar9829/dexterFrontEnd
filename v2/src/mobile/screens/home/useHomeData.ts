@@ -50,9 +50,19 @@ export function useHomeData() {
     const atmCash = [...latestByAtm.values()].reduce((a, v) => a + v, 0)
     const openFaults = complaints.filter((c) => c.status === 'Open').length
     const live = sites.filter((s) => s.operational).length
-    return { total, cash, nonCash: Math.max(0, total - cash), cur, prev, latestMonth, atmCash, atmCashKnown: latestByAtm.size > 0, openFaults, live }
+    // UAT 05.12.2026 (app p1): "My Business Overview" = last calendar month's payout, transactions and average per day.
+    const t = new Date(now)
+    const lm = new Date(Date.UTC(t.getFullYear(), t.getMonth() - 1, 1))
+    const lmKey = lm.toISOString().slice(0, 7)
+    const lmDays = new Date(Date.UTC(lm.getUTCFullYear(), lm.getUTCMonth() + 1, 0)).getUTCDate()
+    const lmTxns = monthTotal(lmKey)
+    return { total, cash, nonCash: Math.max(0, total - cash), cur, prev, latestMonth, atmCash, atmCashKnown: latestByAtm.size > 0, openFaults, live, lmKey, lmDays, lmTxns }
   }, [txns, siteIds, atmIds, cbr, cl, complaints, sites, now])
   const lastPayout = payouts.find((p) => p.credited)
+  const lmPayout = payouts.find((p) => p.month === k.lmKey)
+  // transactions of last month: the transaction feed, else the payout statement's count for that month
+  const lmTxns = k.lmTxns || lmPayout?.txns || 0
+  const overview = { month: k.lmKey, payout: lmPayout ? lmPayout.net : null, credited: !!lmPayout?.credited, txns: lmTxns, avgPerDay: lmTxns / k.lmDays }
   const growth = k.prev ? ((k.cur - k.prev) / k.prev) * 100 : null
 
   // ── what the franchise has to do now ──
@@ -76,5 +86,5 @@ export function useHomeData() {
     return out
   }, [cbr, cl, frId, atmIds, eod.records, legal, inst.records, k.openFaults, circulars, acks])
 
-  return { k, sites, lastPayout, growth, recent: alerts.slice(0, 3), attention }
+  return { k, sites, lastPayout, overview, growth, recent: alerts.slice(0, 3), attention }
 }

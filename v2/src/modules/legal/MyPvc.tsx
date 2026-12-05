@@ -40,7 +40,7 @@ export default function MyPvc() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="My PVC"
+        title="My Police Verification Report (PVC)"
         meta={c ? <ComplianceBadge c={c} /> : null}
         actions={
           canUpload && (person || policy.mandatory) ? (

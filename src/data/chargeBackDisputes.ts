@@ -21,6 +21,11 @@ export const EVIDENCE_KINDS: EvidenceKind[] = ['Transaction confirmation', 'EOD 
 export const TXN_CONFIRMATIONS = ['Successful — cash dispensed', 'Failed — cash not dispensed', 'Partial dispense', 'Not sure — see EOD']
 export const REPORT_DECISIONS = ['Representment — transaction successful', 'Accept chargeback — debit franchise', 'Accept chargeback — overage found', 'Partial representment']
 export const CB_OUTCOMES = ['Won — representment accepted', 'Lost — chargeback debited', 'Partially accepted', 'Withdrawn by issuer']
+export const NATURES_OF_INCIDENT = ['Pre-Arbitration Raise', 'Good Faith Claim', 'Chargeback Representation']
+export const SF_NATURE_OF_INCIDENT = 'Chargeback Raised'
+/** "Communication & Remarks" + incident extras saved with a chargeback (POST /:id/communication or with the evidence). */
+export type CbCommunication = { natureOfIncident?: string; adjustedAmount?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string }
+const COMMS_KEYS = ['natureOfIncident', 'adjustedAmount', 'hitachiEmailDate', 'emailResponseDate', 'frRemark', 'wlaoRemark'] as const
 
 export type CbFile = { name: string; size: number; kind: EvidenceKind | string; at: string; by: string }
 export type CbFieldKey = 'atmId' | 'rrn' | 'amount' | 'txnDate' | 'reason' | 'cardNumber' | 'caseRef' | 'txnTime'
@@ -48,6 +53,14 @@ export interface ChargeBackDisputeRecord {
   txnTime: string
   txnType: string
   reason: string
+  /** Nature of Incident (Full Funding only; Self Funding = "Chargeback Raised"). */
+  natureOfIncident?: string
+  /** Adjusted Amt (₹), rupees. */
+  adjustedAmount?: number
+  hitachiEmailDate?: string
+  emailResponseDate?: string
+  frRemark?: string
+  wlaoRemark?: string
   dataVerified?: { by: string; at: string }
   franchiseNotifiedAt?: string
   evidence?: CbEvidence
@@ -373,7 +386,7 @@ export function verifyCbData(id: string, next: Partial<CbEditable>, reason: stri
 }
 
 /** Franchise response & evidence (mobile app). */
-export function submitCbEvidence(id: string, e: { txnConfirmation: string; eodDetails: string; remarks: string; files: { name: string; size: number; kind: string }[] }, franchise: string): Result {
+export function submitCbEvidence(id: string, e: { txnConfirmation: string; eodDetails: string; remarks: string; files: { name: string; size: number; kind: string }[]; comms?: CbCommunication }, franchise: string): Result {
   // API mode needs uploaded files (fileIds) — use submitCbEvidenceAsync with uploadFile results
   if (apiEnabled) return { ok: false, error: 'Evidence files must be uploaded to the server first (use the franchise app evidence upload).' }
   const r = get(id)
@@ -386,7 +399,7 @@ export function submitCbEvidence(id: string, e: { txnConfirmation: string; eodDe
   const at = nowIso()
   const files: CbFile[] = e.files.map((f) => ({ ...f, at, by }))
   patch(id, (x) => ({
-    ...x, evidence: { txnConfirmation: e.txnConfirmation, eodDetails: e.eodDetails, remarks: e.remarks, files, submittedAt: at, submittedBy: by },
+    ...x, ...(e.comms ?? {}), evidence: { txnConfirmation: e.txnConfirmation, eodDetails: e.eodDetails, remarks: e.remarks, files, submittedAt: at, submittedBy: by },
     trail: { ...x.trail, submittedBy: by, submittedAt: at, documents: [...x.trail.documents, ...files.map((f) => ({ at, by, name: f.name, action: 'Uploaded' as const }))] },
     history: [...x.history, { at, by, text: `Franchise submitted evidence (${files.length} file(s): ${[...new Set(files.map((f) => f.kind))].join(', ')})` }],
   }))
@@ -486,6 +499,7 @@ type ApiCb = {
   extracted?: Record<string, string>
   atmId: string; siteId: string; frId: string; franchiseName: string; funding: FundingModel; cardNumber: string; rrn: string
   txnAmountPaise: number; disputeAmountPaise: number; txnDate: string; txnTime: string; txnType: string; reason: string; status: string
+  natureOfIncident?: string; adjustedAmountPaise?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string
   dataVerified?: { by: string; byName: string; at: string }
   escalation?: { at: string; level: number; note: string }
   evidence?: ApiEvidence
@@ -517,6 +531,8 @@ export function cbFromApi(d: ApiCb): ChargeBackDisputeRecord {
     extracted: (d.extracted ?? {}) as Extracted,
     atmId: d.atmId, siteId: d.siteId, franchiseName: d.franchiseName, fundingModel: d.funding, cardNumber: d.cardNumber ?? '', rrn: d.rrn ?? '',
     txnAmount: fromPaise(d.txnAmountPaise), disputeAmount: fromPaise(d.disputeAmountPaise), txnDate: d.txnDate ?? '', txnTime: d.txnTime ?? '', txnType: d.txnType ?? '', reason: d.reason ?? '',
+    natureOfIncident: d.natureOfIncident, adjustedAmount: d.adjustedAmountPaise === undefined ? undefined : fromPaise(d.adjustedAmountPaise),
+    hitachiEmailDate: d.hitachiEmailDate, emailResponseDate: d.emailResponseDate, frRemark: d.frRemark, wlaoRemark: d.wlaoRemark,
     dataVerified: d.dataVerified ? { by: d.dataVerified.byName ?? d.dataVerified.by, at: d.dataVerified.at } : undefined,
     franchiseNotifiedAt: d.receivedAt,
     evidence: ev,
@@ -634,7 +650,7 @@ export async function verifyCbDataAsync(id: string, next: Partial<CbEditable>, r
  * Evidence: each file must carry the `fileId` returned by `uploadFile`. Franchise (mobile) submits its own; CRM staff
  * may submit **on behalf of** the franchise with a mandatory `onBehalfReason` (recorded in evidence / history / audit).
  */
-export async function submitCbEvidenceAsync(id: string, e: { txnConfirmation: string; eodDetails: string; remarks: string; files: { name: string; size: number; kind: string; fileId?: string }[] }, franchise: string, opts: { onBehalfReason?: string } = {}): Promise<Result> {
+export async function submitCbEvidenceAsync(id: string, e: { txnConfirmation: string; eodDetails: string; remarks: string; files: { name: string; size: number; kind: string; fileId?: string }[]; comms?: CbCommunication }, franchise: string, opts: { onBehalfReason?: string } = {}): Promise<Result> {
   if (!apiEnabled) {
     const res = submitCbEvidence(id, e, franchise)
     if (res.ok && opts.onBehalfReason) patch(id, (x) => ({ ...x, history: [...x.history, { at: nowIso(), by: actorName(), text: `Evidence submitted on behalf of the franchise — ${opts.onBehalfReason}` }] }))
@@ -643,7 +659,37 @@ export async function submitCbEvidenceAsync(id: string, e: { txnConfirmation: st
   if (opts.onBehalfReason !== undefined && opts.onBehalfReason.trim().length < 3) return { ok: false, error: 'Submitting evidence on behalf of the franchise needs a reason' }
   const files = e.files.filter((f) => f.fileId).map((f) => ({ fileId: f.fileId!, kind: f.kind }))
   if (!files.length) return { ok: false, error: 'Upload at least the transaction confirmation or EOD proof' }
-  return actCb(() => httpPost<ApiCb>(CP(id, 'evidence'), { txnConfirmation: e.txnConfirmation, eodDetails: e.eodDetails, remarks: e.remarks, files, ...(opts.onBehalfReason ? { onBehalfReason: opts.onBehalfReason.trim() } : {}) }))
+  return actCb(() => httpPost<ApiCb>(CP(id, 'evidence'), { txnConfirmation: e.txnConfirmation, eodDetails: e.eodDetails, remarks: e.remarks, files, ...(opts.onBehalfReason ? { onBehalfReason: opts.onBehalfReason.trim() } : {}), ...commsBody(e.comms ?? {}) }))
+}
+
+/** API body for the communication fields (rupees → paise; undefined keys dropped). */
+function commsBody(c: CbCommunication) {
+  const b: Record<string, unknown> = {}
+  for (const k of COMMS_KEYS) {
+    const v = c[k]
+    if (v === undefined) continue
+    if (k === 'adjustedAmount') b.adjustedAmountPaise = toPaise(Number(v) || 0)
+    else b[k] = String(v).trim()
+  }
+  return b
+}
+
+/** Saves the Communication & Remarks fields (WLAO / FR remark, Hitachi email + response dates, nature of incident, adjusted amount). */
+export async function saveCbCommunicationAsync(id: string, c: CbCommunication): Promise<Result> {
+  const r = get(id)
+  if (!r) return { ok: false, error: 'Dispute not found' }
+  if (r.closure) return { ok: false, error: 'Dispute is closed' }
+  const keys = COMMS_KEYS.filter((k) => c[k] !== undefined && String(c[k] ?? '') !== String(r[k] ?? ''))
+  if (!keys.length) return { ok: false, error: 'Nothing changed' }
+  if (c.adjustedAmount !== undefined && !(Number(c.adjustedAmount) >= 0)) return { ok: false, error: 'Adjusted amount must be zero or more' }
+  if (apiEnabled) return actCb(() => httpPost<ApiCb>(CP(id, 'communication'), commsBody(Object.fromEntries(keys.map((k) => [k, c[k]])) as CbCommunication)))
+  const at = nowIso()
+  const by = actorName()
+  patch(id, (x) => ({
+    ...x, ...(Object.fromEntries(keys.map((k) => [k, k === 'adjustedAmount' ? Number(c[k]) : String(c[k] ?? '').trim()])) as Partial<ChargeBackDisputeRecord>),
+    history: [...x.history, { at, by, text: `Communication & remarks updated (${keys.join(', ')})` }],
+  }))
+  return { ok: true, id }
 }
 export const verifyCbEvidenceAsync = (id: string, result: 'Matched' | 'Mismatch', note: string): Promise<Result> =>
   apiEnabled ? actCb(() => httpPost<ApiCb>(CP(id, 'evidence-check'), { result, note })) : Promise.resolve(verifyCbEvidence(id, result, note))

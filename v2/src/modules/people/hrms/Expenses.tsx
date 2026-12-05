@@ -243,7 +243,7 @@ export default function Expenses() {
                   { key: 'items', header: 'Items', align: 'right', cell: (c: Claim) => <span className="tabular-nums">{c.items.length}</span> },
                   { key: 'amt', header: 'Amount', align: 'right', cell: (c: Claim) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(c.amountPaise)}</span> },
                   { key: 'status', header: 'Status', cell: (c: Claim) => <span className="whitespace-nowrap"><Badge tone={CLAIM_TONE[c.status]} dot>{claimStatusLabel(c)}</Badge></span> },
-                  { key: 'sub', header: 'Submitted', cell: (c: Claim) => <span className="whitespace-nowrap text-muted">{c.submittedAt ? fmtDateTime(c.submittedAt) : '—'}</span> },
+                  { key: 'sub', header: 'Submitted Date', cell: (c: Claim) => <span className="whitespace-nowrap text-muted">{c.submittedAt ? fmtDateTime(c.submittedAt) : '—'}</span> },
                   {
                     key: 'act',
                     header: '',
@@ -408,7 +408,7 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
             { key: 'o', header: 'Office', align: 'right', cell: (h: Head) => <span className="tabular-nums">{inr(h.officePaise)}</span> },
             { key: 'f', header: 'Field staff', align: 'right', cell: (h: Head) => <span className="tabular-nums">{inr(h.fieldPaise)}</span> },
             { key: 'x', header: 'Other staff', align: 'right', cell: (h: Head) => <span className="tabular-nums">{inr(h.otherPaise)}</span> },
-            { key: 't', header: 'Total', align: 'right', cell: (h: Head) => <span className="font-medium tabular-nums">{inr(h.totalPaise)}</span> },
+            { key: 't', header: 'Total Amount (₹)', align: 'right', cell: (h: Head) => <span className="font-medium tabular-nums">{inr(h.totalPaise)}</span> },
             { key: 'c', header: 'Claims', align: 'right', cell: (h: Head) => <span className="tabular-nums">{h.claims}</span> },
           ]}
         />

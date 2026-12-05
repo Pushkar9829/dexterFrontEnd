@@ -1,16 +1,18 @@
 // Guided CRM EOD request (v1 NewEod): 1 request → 2 counter slip (live ₹40,000 rule) → 3 review & acknowledge.
 import { useMemo, useState } from 'react'
-import { AlertTriangle, ArrowRight, CheckCircle2, Send } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, Send } from 'lucide-react'
 import { useSites } from '@/data/network'
-import { AUDIT_REASONS, COUNTER_SLIP_RULE, EOD_CATEGORIES, categoryRequired, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, validateEodRequest, type EodRequestInput, type EodType } from '@/data/eodStore'
+import { AUDIT_REASONS, CBR_DENOMS, COUNTER_SLIP_RULE, EOD_CATEGORIES, cbrSummaryOf, categoryRequired, frNameOf, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, validateEodRequest, type EodRequestInput, type EodType } from '@/data/eodStore'
 import { todayIso } from '@/pages/operations/eod2/fmt'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSegment, MSelect, MSheet, inr } from '../../ui'
+import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSegment, MSelect, MSheet, inr, MTextarea } from '../../ui'
 import { AckBox, Steps, SumRow, signed, type Lang } from '../ops/parts'
 import { useStep } from '../ops/data'
 
 const STEPS = ['Request', 'Counter slip', 'Review']
+// v1 (Sumit) CBR popup: Note (₹) × Physical Count = Amount (₹); the total is applied to "Declared cash ₹".
+const NOTES = [100, 200, 500] as const
 const KEYS: string[][] = [['siteId', 'eodDate', 'category', 'auditReason', 'auditReasonOther'], ['file', 'slipNo', 'slipDate', 'slipAmount', 'declaredCash'], ['ack']]
 
 export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
@@ -25,10 +27,15 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
   const [ack, setAck] = useState(false)
   const [shown, setShown] = useState<Record<string, string>>({})
   const [popup, setPopup] = useState(false)
+  const [cbrOpen, setCbrOpen] = useState(false)
+  const [counts, setCounts] = useState<Record<number, string>>({ 100: '', 200: '', 500: '' })
+  const [physical, setPhysical] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const { step: asked, next, exit } = useStep(STEPS.length)
   const site = mySites.find((s) => s.siteId === f.siteId)
-  const req: EodRequestInput = { ...f, type, category: f.category as EodRequestInput['category'], file, ackLang: lang, ackChecked: ack }
+  // Store the CBR popup note counts with the request (Sumit: CBR - For Physical Cash Summary).
+  const cbrSummary = physical != null ? cbrSummaryOf({ physical: CBR_DENOMS.map((d) => Math.max(0, Math.trunc(Number(counts[d]) || 0))) }) : undefined
+  const req: EodRequestInput = { ...f, type, category: f.category as EodRequestInput['category'], file, ackLang: lang, ackChecked: ack, cbrSummary }
   const errors = validateEodRequest(req, 'Mobile App')
   const errsOf = (i: number) => KEYS[i].filter((k) => errors[k])
   // Only show a step when every step before it is complete.
@@ -64,6 +71,12 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
     exit()
   }
   const diff = Number(f.declaredCash || 0) - Number(f.slipAmount || 0)
+  const physicalTotal = NOTES.reduce<number>((t, n) => t + n * (Number(counts[n]) || 0), 0)
+  const applyCbr = () => {
+    set('declaredCash')(String(physicalTotal))
+    setPhysical(physicalTotal)
+    setCbrOpen(false)
+  }
 
   return (
     <MScreen>
@@ -82,6 +95,21 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               ))}
             </MSelect>
           </MField>
+          {/* v1 (Sumit) read-only site facts, from the Site Master */}
+          <div className="grid grid-cols-2 gap-3">
+            <MField label="Franchise" htmlFor="eod-fr">
+              <MInput id="eod-fr" value={site ? frNameOf(site.frId) : '—'} readOnly disabled />
+            </MField>
+            <MField label="Machine Type" htmlFor="eod-mt">
+              <MInput id="eod-mt" value={site?.machineType || '—'} readOnly disabled />
+            </MField>
+            <MField label="Model No." htmlFor="eod-model" hint="Not recorded in the Site Master yet">
+              <MInput id="eod-model" className="font-mono" value="—" readOnly disabled />
+            </MField>
+            <MField label="Site Type" htmlFor="eod-st">
+              <MInput id="eod-st" value={site ? `${site.siteType} · ${eodFundingOf(site) ?? ''}` : '—'} readOnly disabled />
+            </MField>
+          </div>
           <MField label="EOD date" required error={err('eodDate')}>
             <MInput type="date" max={todayIso()} value={f.eodDate} onChange={(e) => set('eodDate')(e.target.value)} invalid={!!err('eodDate')} />
           </MField>
@@ -105,7 +133,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               </MField>
               {f.auditReason.startsWith('Other') ? (
                 <MField label="Describe" required error={err('auditReasonOther')}>
-                  <MInput value={f.auditReasonOther} onChange={(e) => set('auditReasonOther')(e.target.value)} invalid={!!err('auditReasonOther')} />
+                  <MTextarea rows={2} value={f.auditReasonOther} onChange={(e) => set('auditReasonOther')(e.target.value)} invalid={!!err('auditReasonOther')} />
                 </MField>
               ) : null}
             </>
@@ -145,6 +173,11 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               <MInput type="number" inputMode="numeric" value={f.declaredCash} onChange={(e) => set('declaredCash')(e.target.value)} invalid={!!err('declaredCash')} />
             </MField>
           </div>
+          <MField label="CBR – For Physical Cash Summary" hint={physical != null ? `Physical: ₹${physical.toLocaleString('en-IN')} applied to Declared cash` : 'Count the notes; the total fills Declared cash ₹.'}>
+            <MButton variant="soft" block icon={Calculator} onClick={() => setCbrOpen(true)}>
+              CBR / CVR
+            </MButton>
+          </MField>
           {Number(f.slipAmount) > 0 ? (
             <MBanner tone={rule.passed ? 'success' : 'warning'} title="₹40,000 counter-slip rule">
               {rule.message}
@@ -186,6 +219,43 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
           </MButton>
         )}
       </MActionBar>
+
+      <MSheet
+        open={cbrOpen}
+        title="CVR Cash Verification"
+        subtitle={site ? `ATM: ${site.atmId} • ${frNameOf(site.frId)}` : undefined}
+        onClose={() => setCbrOpen(false)}
+        footer={
+          <MButton block icon={CheckCircle2} onClick={applyCbr}>
+            Confirm & Apply to EOD
+          </MButton>
+        }
+      >
+        <table className="w-full text-center text-[13px]">
+          <thead className="bg-slate-50 text-[12px] text-slate-600">
+            <tr>
+              <th className="py-1.5">Note (₹)</th>
+              <th className="py-1.5">Physical Count</th>
+              <th className="py-1.5">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {NOTES.map((n) => (
+              <tr key={n}>
+                <td className="py-2 font-bold text-slate-900">₹{n}</td>
+                <td className="py-2">
+                  <MInput aria-label={`Physical Count ₹${n}`} type="number" inputMode="numeric" min={0} className="mx-auto w-24 text-center" value={counts[n]} onChange={(e) => setCounts((c) => ({ ...c, [n]: e.target.value }))} />
+                </td>
+                <td className="py-2 font-semibold text-slate-900">₹{(n * (Number(counts[n]) || 0)).toLocaleString('en-IN')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <MCard className="px-3.5 py-1">
+          <SumRow strong label="Physical Cash Total" value={inr(physicalTotal)} />
+          {Number(f.slipAmount) > 0 ? <SumRow label="Physical − slip amount" value={physicalTotal - Number(f.slipAmount) === 0 ? '₹0 (Exact Match)' : signed(physicalTotal - Number(f.slipAmount))} tone={physicalTotal === Number(f.slipAmount) ? 'emerald' : 'rose'} /> : null}
+        </MCard>
+      </MSheet>
 
       <MSheet
         open={popup}

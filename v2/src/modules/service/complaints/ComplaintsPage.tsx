@@ -41,12 +41,13 @@ const FILTERS = ['view', 'tab', 'q', 'priority', 'category', 'department', 'stat
 const ESC_LABEL = ['', 'L1', 'L2 · Regional Manager', 'L3 · Operations Head']
 
 const COLUMNS: ColumnOption[] = [
-  { key: 'title', label: 'Complaint', locked: true },
+  { key: 'title', label: 'Complaint ID', locked: true },
   { key: 'received', label: 'Received' },
   { key: 'atm', label: 'ATM ID' },
   { key: 'site', label: 'Site' },
   { key: 'state', label: 'State' },
-  { key: 'cat', label: 'Issue' },
+  { key: 'cat', label: 'Category' },
+  { key: 'sub', label: 'Subcategory' },
   { key: 'pri', label: 'Priority' },
   { key: 'owner', label: 'Owner' },
   { key: 'sla', label: 'SLA' },
@@ -237,13 +238,13 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
   const allColumns = [
     {
       key: 'title',
-      header: sortHead('Complaint', 'complaintId'),
+      header: sortHead('Complaint ID', 'complaintId'),
       cell: (c: ApiComplaint) => (
         <span className="block min-w-0">
-          <span className="block max-w-[22rem] truncate font-medium text-ink" title={c.title}>
+          <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{c.complaintId}</span>
+          <span className="block max-w-[22rem] truncate text-[11px] text-muted" title={c.title}>
             {c.title}
           </span>
-          <span className="block text-[11px] text-muted tabular-nums">{c.complaintId}</span>
         </span>
       ),
     },
@@ -280,14 +281,10 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
     { key: 'state', header: sortHead('State', 'state'), cell: (c: ApiComplaint) => <span className="whitespace-nowrap text-ink-soft">{c.state || '—'}</span> },
     {
       key: 'cat',
-      header: sortHead('Issue', 'category'),
-      cell: (c: ApiComplaint) => (
-        <span className="block">
-          <span className="block max-w-[11rem] truncate text-ink-soft" title={c.category}>{c.category}</span>
-          <span className="block max-w-[11rem] truncate text-[11px] text-muted" title={c.subcategory}>{c.subcategory}</span>
-        </span>
-      ),
+      header: sortHead('Category', 'category'),
+      cell: (c: ApiComplaint) => <span className="block max-w-[11rem] truncate text-ink-soft" title={c.category}>{c.category}</span>,
     },
+    { key: 'sub', header: 'Subcategory', cell: (c: ApiComplaint) => <span className="block max-w-[11rem] truncate text-ink-soft" title={c.subcategory}>{c.subcategory || '—'}</span> },
     // slaHours follows priority (Critical 24h … Low 120h), so it sorts by urgency rather than alphabetically.
     { key: 'pri', header: sortHead('Priority', 'slaHours'), className: 'whitespace-nowrap', cell: (c: ApiComplaint) => <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority}</Badge> },
     {
@@ -389,9 +386,9 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
                   </Select>
                 </label>
                 <label className="flex flex-col gap-1">
-                  Sub-category
-                  <Select value={values.sub} onChange={(e: Change) => update({ sub: e.target.value })} aria-label="Sub-category">
-                    <option value="">Any sub-category</option>
+                  Subcategory
+                  <Select value={values.sub} onChange={(e: Change) => update({ sub: e.target.value })} aria-label="Subcategory">
+                    <option value="">Any subcategory</option>
                     {[...new Set([...subOptions, ...(values.sub ? [values.sub] : [])])].map((s) => (
                       <option key={s}>{s}</option>
                     ))}

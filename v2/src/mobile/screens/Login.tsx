@@ -15,6 +15,23 @@ import { ForgotSheet, SupportSheet } from './login/HelpSheets'
 /** Demo franchisee login (Security accounts › USR-009). Same credentials as the web portal. */
 const DEMO_IDENTITY = 'ranjeetpal@gmail.com'
 const RESEND_AFTER = 30
+/** v1 (Sumit) "Remember me": keeps only the email / mobile on this phone — never the password. */
+const REMEMBER_KEY = 'dexter.mobile.rememberedId'
+const remembered = () => {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+const keepIdentifier = (on: boolean, id: string) => {
+  try {
+    if (on && id.trim()) localStorage.setItem(REMEMBER_KEY, id.trim())
+    else localStorage.removeItem(REMEMBER_KEY)
+  } catch {
+    /* storage blocked: nothing to remember */
+  }
+}
 
 type Mode = 'password' | 'otp'
 type Challenge = { id: string; purpose: OtpPurpose }
@@ -23,7 +40,8 @@ const FIELD = 'flex h-14 items-center gap-3 rounded-2xl border-2 border-slate-20
 
 export default function Login() {
   const [mode, setMode] = useState<Mode>('password')
-  const [identifier, setIdentifier] = useState(apiEnabled ? '' : DEMO_IDENTITY)
+  const [identifier, setIdentifier] = useState(() => remembered() || (apiEnabled ? '' : DEMO_IDENTITY))
+  const [rememberMe, setRememberMe] = useState(true)
   const [password, setPassword] = useState(apiEnabled ? '' : DEMO_PASSWORD)
   const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -68,6 +86,7 @@ export default function Login() {
     setError(null)
     if (!identifier.trim()) return setError('Enter your email or mobile number.')
     if (!password) return setError('Enter your password.')
+    keepIdentifier(rememberMe, identifier)
     setBusy(true)
     if (apiEnabled) {
       void mobileApiLogin(identifier, password).then((res) => {
@@ -87,6 +106,7 @@ export default function Login() {
     setError(null)
     setCodeError(null)
     if (!identifier.trim()) return setError('Enter your email or mobile number.')
+    keepIdentifier(rememberMe, identifier)
     if (apiEnabled) {
       // OTP-only sign-in (POST /auth/otp-login/start → /verify → device / session / password-change steps → tokens)
       setBusy(true)
@@ -212,7 +232,11 @@ export default function Login() {
                     {showPw ? <EyeOff size={19} /> : <Eye size={19} />}
                   </button>
                 </label>
-                <div className="-mt-1 flex justify-end">
+                <div className="-mt-1 flex items-center justify-between">
+                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 px-1 text-[14px] font-semibold text-slate-700 select-none">
+                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-5 w-5 accent-[#1e3f95]" />
+                    Remember me
+                  </label>
                   <button type="button" onClick={() => setSheet('forgot')} className="min-h-10 px-1 text-[14px] font-semibold text-[#1e3f95]">
                     Forgot password?
                   </button>

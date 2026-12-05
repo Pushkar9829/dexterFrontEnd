@@ -236,17 +236,23 @@ export default function FranchiseList() {
             }
             columns={[
               {
+                key: 'frId',
+                header: 'Franchise ID',
+                cell: (f: ApiFranchise) => (
+                  <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
+                    {f.frId}
+                  </Link>
+                ),
+              },
+              {
                 key: 'name',
-                header: 'Franchise',
+                header: 'Franchise name',
                 cell: (f: ApiFranchise) => (
                   <span className="block min-w-0">
                     <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
                       {f.name}
                     </Link>
-                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
-                      {f.frId}
-                      {f.code ? ` · ${f.code}` : ''}
-                    </span>
+                    {f.code ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
                   </span>
                 ),
               },

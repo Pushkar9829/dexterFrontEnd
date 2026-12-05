@@ -256,8 +256,8 @@ export function AddActionDialog({ c, onClose, onDone, prefill = '' }: Props & { 
             ))}
           </Select>
         </Field>
-        <Field className="sm:col-span-2" label="What was done or agreed" required htmlFor="act-text" error={tried && text.trim().length < 2 ? 'Write the action' : undefined}>
-          <Textarea id="act-text" rows={3} maxLength={1900} value={text} invalid={tried && text.trim().length < 2} onChange={(e: Change) => setText(e.target.value)} />
+        <Field className="sm:col-span-2" label="Remark" required htmlFor="act-text" error={tried && text.trim().length < 2 ? 'Write the action' : undefined}>
+          <Textarea id="act-text" rows={3} maxLength={1900} placeholder="What was done or agreed" value={text} invalid={tried && text.trim().length < 2} onChange={(e: Change) => setText(e.target.value)} />
         </Field>
         <Field label="ATM impact" hint={`Now: ${c.impact}`} htmlFor="act-impact">
           <Select id="act-impact" value={impact} onChange={(e: Change) => setImpact(e.target.value)}>
@@ -281,7 +281,7 @@ export function AddActionDialog({ c, onClose, onDone, prefill = '' }: Props & { 
           <Input id="act-fix" maxLength={1000} value={fix} onChange={(e: Change) => setFix(e.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-[13px] text-ink sm:col-span-2">
-          <input type="checkbox" checked={withTask} onChange={(e) => setWithTask(e.target.checked)} /> Create a linked follow-up task
+          <input type="checkbox" checked={withTask} onChange={(e) => setWithTask(e.target.checked)} /> Create linked follow-up task
         </label>
         {withTask ? (
           <div className="grid gap-3 rounded-lg bg-sunken p-3 sm:col-span-2 sm:grid-cols-2">
@@ -366,7 +366,7 @@ export function EditDetailsDialog({ c, onClose, onDone }: Props) {
     <Modal open size="xl" title="Edit issue details" description={`${c.complaintId} · the change and its reason are kept in the history. A new priority recalculates the SLA.`} onClose={onClose} footer={<Foot onClose={onClose} onSave={save} label="Save changes" busy={busy} />}>
       <div className="grid gap-3 sm:grid-cols-2">
         {error ? <Alert className="sm:col-span-2">{error}</Alert> : null}
-        <Field label="Category" required htmlFor="ed-cat">
+        <Field label="Issue category" required htmlFor="ed-cat">
           <Select
             id="ed-cat"
             value={category}
@@ -408,10 +408,10 @@ export function EditDetailsDialog({ c, onClose, onDone }: Props) {
             ))}
           </Select>
         </Field>
-        <Field className="sm:col-span-2" label="Title" required htmlFor="ed-title" error={tried && bad.title ? 'At least 4 characters' : undefined}>
+        <Field className="sm:col-span-2" label="Issue title" required htmlFor="ed-title" error={tried && bad.title ? 'At least 4 characters' : undefined}>
           <Input id="ed-title" maxLength={200} value={title} invalid={tried && bad.title} onChange={(e: Change) => setTitle(e.target.value)} />
         </Field>
-        <Field className="sm:col-span-2" label="Details" htmlFor="ed-details">
+        <Field className="sm:col-span-2" label="Issue details" htmlFor="ed-details">
           <Textarea id="ed-details" rows={4} maxLength={4000} value={details} onChange={(e: Change) => setDetails(e.target.value)} />
         </Field>
         <Field className="sm:col-span-2" label="Last action status" hint="Shown as the last action on the record. The next update replaces it." htmlFor="ed-last">

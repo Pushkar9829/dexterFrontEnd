@@ -24,7 +24,7 @@ const TABS: { value: string; label: string; match: (r: EodRecord) => boolean }[]
   { value: 'decisions', label: 'Exception decisions', match: (r) => !!r.rule.decision },
   { value: 'all', label: 'All', match: () => true },
 ]
-const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to'] as const
+const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark'] as const
 
 export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string }) {
   const { records, history } = useEod()
@@ -52,9 +52,11 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           (!values.category || r.category === values.category) &&
           (!values.from || r.eodDate >= values.from) &&
           (!values.to || r.eodDate <= values.to) &&
+          (!values.mobile || (r.mobileNo ?? '').includes(values.mobile.trim())) &&
+          (!values.remark || (r.remark ?? '').toLowerCase().includes(values.remark.trim().toLowerCase())) &&
           contains(values.q, r.id, r.atmId, r.siteId, r.franchiseName, r.docket?.no, r.otc?.code),
       ),
-    [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.q],
+    [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q],
   )
   const rows = useMemo(() => base.filter(tab.match), [base, tab])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
@@ -62,13 +64,13 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
     const monthStart = `${todayIso().slice(0, 8)}01`
     return history.filter((h) => h.source === 'NCR / Perto EOD mark' && h.date >= monthStart).length
   }, [history])
-  const moreActive = [values.stage, values.category, values.from || values.to].filter(Boolean).length
+  const moreActive = [values.stage, values.category, values.from || values.to, values.mobile, values.remark].filter(Boolean).length
   const counts = useMemo(() => ({ verify: records.filter(TABS[0].match).length, exceptions: records.filter(TABS[1].match).length }), [records])
-  const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to)
+  const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark)
   const clearAll = () => {
     search.reset()
     // keeps the current tab (one update, so no clear is overwritten)
-    update({ q: '', type: '', funding: '', stage: '', category: '', from: '', to: '' })
+    update({ q: '', type: '', funding: '', stage: '', category: '', from: '', to: '', mobile: '', remark: '' })
   }
   if (!rights.view) return <NoAccess what="EOD" />
 
@@ -187,7 +189,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           rows={pageRows}
           rowKey={(r: EodRecord) => r.id}
           onRowClick={(r: EodRecord) => navigate(`/operations/eod/record/${r.id}`)}
-          minWidth={1240}
+          minWidth={1460}
           empty={
             <EmptyState
               icon={filtered ? 'search' : 'listChecks'}
@@ -219,9 +221,11 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               ),
             },
             { key: 'fr', header: 'Franchise', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+            { key: 'mob', header: 'Mobile No.', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
             { key: 'fund', header: 'Funding', cell: (r: EodRecord) => <span className="whitespace-nowrap">{r.funding}</span> },
             { key: 'cat', header: 'Category', cell: (r: EodRecord) => <span className="whitespace-nowrap">{r.category ?? <span className="text-muted">Not needed (SF)</span>}</span> },
             { key: 'date', header: 'EOD date', cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
+            { key: 'rmk', header: 'Remark', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>{r.remark || '—'}</span> },
             {
               key: 'slip',
               header: 'Counter slip',
@@ -306,12 +310,19 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               ))}
             </Select>
           </Field>
-          <Field label="EOD date">
-            <span className="flex items-center gap-1.5">
-              <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From EOD date" />
-              <span className="text-muted">–</span>
-              <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To EOD date" />
-            </span>
+          <Field label="Mobile No.">
+            <Input inputMode="tel" value={values.mobile} onChange={onSelect((mobile) => update({ mobile }))} placeholder="Enter mobile number" aria-label="Mobile No." />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="EOD Date From">
+              <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="EOD Date From" />
+            </Field>
+            <Field label="EOD Date To">
+              <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="EOD Date To" />
+            </Field>
+          </div>
+          <Field label="Remark">
+            <Input value={values.remark} onChange={onSelect((remark) => update({ remark }))} placeholder="Search remark" aria-label="Remark" />
           </Field>
         </div>
       </Modal>

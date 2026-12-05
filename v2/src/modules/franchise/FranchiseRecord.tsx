@@ -30,6 +30,7 @@ import {
   type ParentRef,
   type Tier,
 } from './shared'
+import { DossierCard, DossierModal } from './recordDossier'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
 // from separate hubs). Overview + edit + status change, network (children), sites, KYC, transfers, exits and history.
@@ -57,6 +58,7 @@ export default function FranchiseRecord() {
   const tab = params.get('tab') || 'overview'
   const [editing, setEditing] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
+  const [dossierOpen, setDossierOpen] = useState(false)
 
   const fr = useApi(() => get<ApiFranchise>(`/franchises/${encodeURIComponent(frId)}`), [frId])
   // By rights, as the server checks them: PATCH /franchises/:id needs Franchise › Edit, POST …/status needs Franchise › Approve.
@@ -136,7 +138,7 @@ export default function FranchiseRecord() {
         ]}
       />
 
-      {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? <Overview f={f} /> : null}
+      {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? <Overview f={f} onEditDossier={canEdit && !locked ? () => setDossierOpen(true) : undefined} /> : null}
       {tab === 'network' && f.tier !== 'Franchise' ? <NetworkTab f={f} /> : null}
       {tab === 'sites' ? <SitesTab f={f} /> : null}
       {tab === 'kyc' ? <KycTab f={f} /> : null}
@@ -145,12 +147,13 @@ export default function FranchiseRecord() {
       {tab === 'history' ? <HistoryTab f={f} /> : null}
 
       {editing ? <EditModal f={f} onClose={() => setEditing(false)} onSaved={(next) => (fr.setData(next), setEditing(false))} /> : null}
+      {dossierOpen ? <DossierModal f={f} onClose={() => setDossierOpen(false)} onSaved={(next) => (fr.setData(next), setDossierOpen(false))} /> : null}
       {statusOpen ? <StatusModal f={f} onClose={() => setStatusOpen(false)} onSaved={(next) => (fr.setData(next), setStatusOpen(false))} /> : null}
     </div>
   )
 }
 
-export function Overview({ f }: { f: ApiFranchise }) {
+export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?: () => void }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
@@ -199,6 +202,7 @@ export function Overview({ f }: { f: ApiFranchise }) {
           />
         </Card>
       </div>
+      <DossierCard f={f} onEdit={onEditDossier} />
     </div>
   )
 }

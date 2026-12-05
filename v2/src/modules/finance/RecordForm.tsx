@@ -294,7 +294,7 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
               </button>
             ),
           },
-          { key: 'at', header: 'Uploaded', cell: (m: FileMeta) => <span className="whitespace-nowrap">{m.createdAt ? fmtDateTime(m.createdAt) : '—'}</span> },
+          { key: 'at', header: 'Uploaded On', cell: (m: FileMeta) => <span className="whitespace-nowrap">{m.createdAt ? fmtDateTime(m.createdAt) : '—'}</span> },
           ...(onRemove ? [{ key: 'rm', header: '', align: 'right' as const, cell: (m: FileMeta) => <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Remove ${m.fileId}`} onClick={() => onRemove(m.fileId)} /> }] : []),
         ]}
       />

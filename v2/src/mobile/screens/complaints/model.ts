@@ -1,5 +1,4 @@
 // Complaints: data shaping and the "raise" call, same rules and API as the v1 app (MobileComplaintsScreen).
-import { useEffect, useRef, useState } from 'react'
 import { apiEnabled, post } from '@/lib/api'
 import { createComplaintAsync } from '@/data/complaintsApi'
 import { CATEGORIES, DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
@@ -174,53 +173,5 @@ export async function logFlmFix(d: Draft, contacts: ReturnType<typeof contactsFo
   return { id, message: `FLM record ${id} saved for ATM ${d.atmId}. No complaint was raised.` }
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/** Voice typing (Web Speech API, en-IN). `onText` gets each recognised phrase. */
-export function useVoiceTyping(onText: (t: string) => void, onError: (msg: string) => void) {
-  const [listening, setListening] = useState(false)
-  const rec = useRef<any>(null)
-  useEffect(
-    () => () => {
-      try {
-        rec.current?.stop()
-      } catch {
-        /* ignore */
-      }
-    },
-    [],
-  )
-  const toggle = () => {
-    if (listening) {
-      try {
-        rec.current?.stop()
-      } catch {
-        /* ignore */
-      }
-      setListening(false)
-      return
-    }
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) return onError('Voice typing is not available on this device. Please type the remark.')
-    try {
-      const r = new SR()
-      rec.current = r
-      r.continuous = false
-      r.interimResults = false
-      r.lang = 'en-IN'
-      r.onstart = () => setListening(true)
-      r.onresult = (e: any) => {
-        const t = e.results?.[0]?.[0]?.transcript
-        if (t) onText(t)
-      }
-      r.onerror = (e: any) => {
-        setListening(false)
-        if (e.error === 'not-allowed') onError('Microphone access was denied. Allow the microphone in your phone settings.')
-      }
-      r.onend = () => setListening(false)
-      r.start()
-    } catch {
-      setListening(false)
-    }
-  }
-  return { listening, toggle }
-}
+/** Voice typing now lives in the shared mobile kit (every MTextarea has the mic). */
+export { useVoiceTyping } from '../../voice'

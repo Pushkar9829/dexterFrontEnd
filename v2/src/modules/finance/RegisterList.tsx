@@ -53,7 +53,7 @@ export function ViewOnlyBanner() {
 const rangeKeys = (f: Filter) => [`${f.key}From`, `${f.key}To`]
 const urlKeysOf = (cfg: Register) => ['q', 'status', 'atmId', 'sort', ...cfg.filters.flatMap((f) => (f.type === 'dateRange' ? rangeKeys(f) : [f.key]))]
 const isClient = (f: Filter) => !f.server
-const fieldValue = (r: FinRec, path: string) => (path === '@atmId' ? r.atmId : path === '@siteId' ? r.siteId : getPath(r.data, path))
+const fieldValue = (r: FinRec, path: string) => (path === '@atmId' ? r.atmId : path === '@siteId' ? r.siteId : path === '@recordId' ? r.recordId : getPath(r.data, path))
 const contains = (v: unknown, q: string) => String(v ?? '').toLowerCase().includes(q.toLowerCase())
 
 /** A register KPI as a small header badge; still a click filter (click again to clear). Hidden while zero. */

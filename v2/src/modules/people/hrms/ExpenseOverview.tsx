@@ -131,8 +131,8 @@ export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { mont
                 empty={<EmptyState icon="chart" title="No claims yet" description="Heads appear once claims are raised." />}
                 columns={[
                   { key: 'n', header: '#', cell: (h: Head) => <span className="text-muted tabular-nums">{top.indexOf(h) + 1}</span> },
-                  { key: 'h', header: 'Expense head', cell: (h: Head) => <span className="font-medium text-ink">{h.head}</span> },
-                  { key: 'c', header: 'Claims', align: 'right', cell: (h: Head) => <span className="tabular-nums">{h.claims}</span> },
+                  { key: 'h', header: 'Expense Head Name', cell: (h: Head) => <span className="font-medium text-ink">{h.head}</span> },
+                  { key: 'c', header: 'No. of Claims', align: 'right', cell: (h: Head) => <span className="tabular-nums">{h.claims}</span> },
                   { key: 'a', header: 'Amount', align: 'right', cell: (h: Head) => <span className="font-medium tabular-nums">{inr(h.totalPaise)}</span> },
                   { key: 'p', header: '% of total', align: 'right', cell: (h: Head) => <span className="tabular-nums">{pct(h.totalPaise)}</span> },
                 ]}

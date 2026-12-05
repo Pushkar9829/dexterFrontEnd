@@ -13,7 +13,9 @@ import { MiniTable, NoAccess, contains, day, inr, onSelect, when } from '../shar
 import { Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
 
-const FILTERS = ['tab', 'q', 'ver', 'mode', 'batch', 'from', 'to'] as const
+const FILTERS = ['tab', 'q', 'ver', 'mode', 'batch', 'from', 'to', 'ws', 'we'] as const
+/** Week end = week start + 6 days (the weekly TXNs report, Sumit 8d8afe2). */
+const plus6 = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 6 * 86400_000).toISOString().slice(0, 10)
 const verTone = (v: string) => (v === 'Verified' ? 'success' : v === 'Returned for Correction' ? 'danger' : 'warning')
 
 export default function TxnList() {
@@ -41,21 +43,23 @@ export default function TxnList() {
           (!values.batch || r.importBatch === values.batch) &&
           (!values.from || r.txnDate >= values.from) &&
           (!values.to || r.txnDate <= values.to) &&
+          (!values.ws || r.txnDate >= values.ws) &&
+          (!values.we || r.txnDate <= values.we) &&
           contains(values.q, r.id, r.atmId, r.siteId, r.franchiseName, r.sourceRef),
       ),
-    [records, values.ver, values.mode, values.batch, values.from, values.to, values.q],
+    [records, values.ver, values.mode, values.batch, values.from, values.to, values.ws, values.we, values.q],
   )
   const paged = rows.slice((page - 1) * limit, page * limit)
   // selection belongs to the visible page and filters; it clears when they change
-  const viewKey = `${values.ver}|${values.mode}|${values.batch}|${values.from}|${values.to}|${values.q}|${page}|${limit}|${tab}`
+  const viewKey = `${values.ver}|${values.mode}|${values.batch}|${values.from}|${values.to}|${values.ws}|${values.we}|${values.q}|${page}|${limit}|${tab}`
   useEffect(() => setSel([]), [viewKey])
 
   if (!rights.view) return <NoAccess what="transaction data" />
   const pendingOnPage = paged.filter((r) => r.verification === 'Pending Verification').map((r) => r.id)
-  const filtered = Boolean(values.q || values.ver || values.mode || values.batch || values.from || values.to)
+  const filtered = Boolean(values.q || values.ver || values.mode || values.batch || values.from || values.to || values.ws || values.we)
   const clearAll = () => {
     search.reset()
-    update({ q: '', ver: '', mode: '', batch: '', from: '', to: '' })
+    update({ q: '', ver: '', mode: '', batch: '', from: '', to: '', ws: '', we: '' })
   }
   const bulkVerify = async () => {
     setBusy(true)
@@ -70,7 +74,7 @@ export default function TxnList() {
   const sum = rows.reduce((s, r) => s + r.amount, 0)
   const pendingAll = records.filter((r) => r.verification === 'Pending Verification').length
   const returnedAll = records.filter((r) => r.verification === 'Returned for Correction').length
-  const moreActive = [values.batch, values.from || values.to].filter(Boolean).length
+  const moreActive = [values.batch, values.from || values.to, values.ws || values.we].filter(Boolean).length
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -254,6 +258,14 @@ export default function TxnList() {
               ))}
             </Select>
           </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Week Start Date" required>
+              <Input type="date" value={values.ws} max={values.we || undefined} onChange={onSelect((ws) => update(ws ? { ws, we: values.we && values.we >= ws ? values.we : plus6(ws) } : { ws }))} aria-label="Week Start Date" />
+            </Field>
+            <Field label="Week End Date" required>
+              <Input type="date" value={values.we} min={values.ws || undefined} onChange={onSelect((we) => update({ we }))} aria-label="Week End Date" />
+            </Field>
+          </div>
           <Field label="Transaction date">
             <span className="flex items-center gap-1.5">
               <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
