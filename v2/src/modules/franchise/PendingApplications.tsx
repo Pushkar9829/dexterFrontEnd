@@ -5,10 +5,11 @@ import { get } from '@/lib/api'
 import { Badge, Card, DataTable, EmptyState } from '~/ds/ui'
 import { fmtDateTime } from '~/lib/dates'
 import { useApi, type Page } from '~/lib/useApi'
+import type { AppGstRef } from './shared'
 import { useRights } from './shared'
 
 const PENDING_STATUSES = ['Under review', 'KYC pending'] as const
-export type PendingApp = { appId: string; applicantName: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string } }
+export type PendingApp = { appId: string; applicantName: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; gst?: AppGstRef; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string } }
 
 /** Every Under review / KYC pending application (newest submission first); empty when the role cannot view applications. */
 export function usePendingApplications() {

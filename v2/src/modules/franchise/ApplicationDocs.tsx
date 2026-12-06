@@ -2,6 +2,7 @@
 // (name, type, upload date, view / download) and the GST certificate status (Pending → Uploaded → Verified) with
 // upload-later and admin verification. API: GET /onboarding/applications/:id/documents, POST …/gst, POST …/gst/verify.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, apiEnabled, get, post } from '@/lib/api'
 import { DOCUMENTS } from '@/data/applications'
 import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Field, Input, Loading, Select } from '~/ds/ui'
@@ -18,6 +19,30 @@ type DocRow = { name: string; type: string; group: string; fileId?: string; uplo
 const GST_TONE: Record<AppGst['status'], string> = { Pending: 'warning', Uploaded: 'info', Verified: 'success' }
 export function GstBadge({ status }: { status?: AppGst['status'] }) {
   return status ? <Badge tone={GST_TONE[status]}>GST {status}</Badge> : <Badge tone="neutral">GST —</Badge>
+}
+
+/** UAT 06.12 §20 — the application's GST status where Master Data and KYC show a record: badge, GSTIN, the
+ *  certificate (opens it) and a link to the application, where GST is uploaded and verified. */
+export function GstSummary({ gst, appId }: { gst?: Partial<AppGst> & { appId?: string }; appId?: string }) {
+  const toast = useToast()
+  const id = appId ?? gst?.appId
+  if (!gst && !id) return <span className="text-muted">—</span>
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <GstBadge status={gst?.status ?? 'Pending'} />
+      {gst?.gstin ? <span className="font-mono text-[12px] text-ink">{gst.gstin}</span> : null}
+      {gst?.fileId ? (
+        <button type="button" className="text-[12px] text-brand-700 hover:underline" onClick={() => openFile(gst.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+          {gst.name || 'Certificate'}
+        </button>
+      ) : gst?.name ? <span className="text-[12px] text-ink-soft">{gst.name}</span> : null}
+      {id ? (
+        <Link to={`/onboarding/applications/${encodeURIComponent(id)}`} className="text-[12px] text-muted hover:text-brand-700 hover:underline">
+          {gst?.status === 'Verified' ? 'Application' : gst?.status === 'Uploaded' ? 'Verify on application' : 'Upload on application'}
+        </Link>
+      ) : null}
+    </span>
+  )
 }
 
 /** Mock mode: the list is built from the form in this browser (no upload dates / stored files). */

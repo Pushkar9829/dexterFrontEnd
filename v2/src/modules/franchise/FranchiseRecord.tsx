@@ -30,6 +30,7 @@ import {
   type ParentRef,
   type Tier,
 } from './shared'
+import { GstSummary } from './ApplicationDocs'
 import { DossierCard, DossierModal } from './recordDossier'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
@@ -180,6 +181,7 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
             items={[
               { label: 'Network status', value: <ToneBadge map={NETWORK_TONE} value={f.status} /> },
               { label: 'KYC', value: <ToneBadge map={FR_KYC_TONE} value={f.kyc} /> },
+              ...(f.appGst ? [{ label: 'GST certificate', value: <GstSummary gst={f.appGst} /> }] : []),
               { label: 'NOC pending', value: f.nocPending ? <Badge tone="warning">Yes</Badge> : 'No' },
               { label: 'Owner', value: f.owner },
               { label: 'Created', value: f.createdAt ? `${fmtDateTime(f.createdAt)}${f.createdBy ? ` by ${f.createdBy}` : ''}` : undefined },

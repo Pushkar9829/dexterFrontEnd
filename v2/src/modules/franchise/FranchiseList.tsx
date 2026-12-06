@@ -5,6 +5,7 @@ import { fetchAll } from '@/data/bizApi'
 import { STATES } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
+import { GstBadge } from './ApplicationDocs'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -48,7 +49,7 @@ const appRow = (a: PendingApp): FrRow => ({
   key: `app-${a.appId}`,
   app: true,
   atmId: a.form?.existingAtmId || undefined,
-  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt } as unknown as ApiFranchise,
+  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
 })
 const hrefOf = (r: FrRow) => (r.app ? `/onboarding/applications/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
 const atmRows = (list: ApiFranchise[]): FrRow[] =>
@@ -134,8 +135,8 @@ export default function FranchiseList() {
       }
       downloadCsv(
         `franchises-${csvDate()}`,
-        ['Franchise ID', 'Franchise name', 'ATM ID', 'Site ID', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'Status', 'Owner', 'Last updated'],
-        atmRows(all).map(({ f, atmId, siteId }) => [f.frId, f.name, atmId ?? '', siteId ?? '', f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
+        ['Franchise ID', 'Franchise name', 'ATM ID', 'Site ID', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated'],
+        atmRows(all).map(({ f, atmId, siteId }) => [f.frId, f.name, atmId ?? '', siteId ?? '', f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
       )
       toast.success(`${all.length} franchise records exported`)
     } catch (e) {
@@ -306,6 +307,7 @@ export default function FranchiseList() {
                 ),
               },
               { key: 'kyc', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
+              { key: 'gst', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <GstBadge status={f.appGst.status} /> : <span className="text-muted">—</span>}</span> },
               { key: 'status', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },
               { key: 'updated', header: 'Updated', cell: ({ f }: FrRow) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
               {

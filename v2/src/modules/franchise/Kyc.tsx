@@ -9,6 +9,7 @@ import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { kycStore } from '@/data/kyc'
+import { GstSummary } from './ApplicationDocs'
 import { csvDate, KYC_DOCS, KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type KycCase, type KycDocType, type KycStatus } from './shared'
 import { DocViewer } from './DocViewer'
 import { fromLocal, localCase, mockDecide, mockDocsChecked, mockMode, mockUpdate, mockVerify } from './kycLocal'
@@ -451,6 +452,14 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
           </Alert>
         ) : null}
 
+        {k.applicationId || k.appGst ? (
+          <Card>
+            <CardHeader title="GST certificate" icon="receipt" description="From the onboarding application — GST can be uploaded later and is verified by an Admin there." />
+            <div className="px-4 pb-3">
+              <GstSummary gst={k.appGst} appId={k.applicationId} />
+            </div>
+          </Card>
+        ) : null}
         <Card className="overflow-hidden">
           <CardHeader title="Documents" icon="fileText" description={`${k.docs.filter((d) => d.checked).length} of ${KYC_DOCS.length} checked`} />
           <div className="divide-y divide-line">

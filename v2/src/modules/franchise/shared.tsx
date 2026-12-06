@@ -40,8 +40,11 @@ export const FR_KYC_TONE: Record<string, string> = { Pending: 'warning', 'In rev
 export type ParentRef = { kind: 'SMF' | 'MF' | 'Company' | 'Team Leader'; id: string; name?: string }
 export const parentText = (p?: ParentRef) => (!p ? '—' : p.kind === 'Company' ? p.name || 'Dexter India (direct company)' : `${p.name || p.id} (${p.kind} · ${p.id})`)
 
+export type AppGstRef = { appId?: string; status: 'Pending' | 'Uploaded' | 'Verified'; gstin?: string; name?: string; fileId?: string; uploadedAt?: string; verifiedAt?: string; verifiedBy?: string }
 export type ApiFranchise = {
   frId: string
+  /** GST status of the application that created this franchise (UAT 06.12 §20). */
+  appGst?: AppGstRef
   /** The franchise's ATMs (GET /franchises list only). */
   sites?: { siteId: string; atmId: string }[]
   name: string
@@ -85,6 +88,8 @@ export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'Rent Agreement'] as const
 export type KycDocType = (typeof KYC_DOCS)[number]
 export type KycCase = {
   caseId: string
+  /** GST status of the linked application (GET /onboarding/kyc/:id only). */
+  appGst?: AppGstRef
   franchiseId?: string
   applicationId?: string
   applicant: string
