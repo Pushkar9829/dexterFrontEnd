@@ -30,7 +30,9 @@ import { Alert, Field, Input } from '~/ds/ui'
 import { Stat } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { Pills } from '../portability'
-import { ChoiceF, FileF, grid2, grid3, Group, lbl, SelectF, StepIntro, TextF, type Ctx } from './fields'
+import { useOnboardingOptions } from '@/data/onboardingMasters'
+import { ChoiceF, ComboF, FileF, grid2, grid3, Group, lbl, SelectF, StepIntro, TextF, type Ctx } from './fields'
+import { SourcePicker } from './SourceBy'
 
 /** DS icon per section (A–L), in the order of the current form's MASTER_SECTIONS. */
 export const MASTER_ICON: Record<string, string> = { A: 'building', B: 'fileText', C: 'user', D: 'mapPin', E: 'briefcase', F: 'shield', G: 'landmark', H: 'users', I: 'edit', J: 'receipt', K: 'settings', L: 'listChecks' }
@@ -50,6 +52,8 @@ function SystemValue({ num, label, value, empty }: { num: number; label: string;
 // ── A · Franchise & Territory ──
 export function MasterFranchiseTerritory({ c }: { c: Ctx }) {
   const isSuper = c.form.franchiseCategory === 'Super Master Franchise'
+  const o = useOnboardingOptions(c.form)
+  const src = c.form.applicationSource
   return (
     <div>
       <StepIntro num="01" title="Franchise & Territory" sub="Master & Super Master franchise classification, assigned operational zone, and sourcing channels." info="Ensure accurate territory and category details for smooth territorial mapping." />
@@ -59,14 +63,18 @@ export function MasterFranchiseTerritory({ c }: { c: Ctx }) {
         <TextF c={c} k="franchiseName" num={10} label="Franchise Name" req ph="e.g. Shree Sai Financial Services" hint="Primary operating business / network display brand" />
         <SelectF c={c} k="franchiseCategory" num={11} label="Franchise Category" req options={FRANCHISE_CATEGORIES} ph="Select Franchise Tier" />
         <SelectF c={c} k="territoryType" num={12} label="Territory Type" req options={TERRITORY_TYPES} ph="Select territory type" hint="Scope of network jurisdiction" />
-        <SelectF c={c} k="state" num={13} label="State" req options={STATES} ph="Select State" />
+        <ComboF c={c} k="state" num={13} label="State" req options={o.states} ph="Search or select state" onValue={(v) => c.set({ state: v, district: '' })} />
         <TextF c={c} k="regionZone" num={14} label="Region / Zone" ph="e.g. Western Maharashtra / North Zone" />
-        <TextF c={c} k="district" num={15} label="District" req ph="e.g. Pune / Nagpur / Surat" />
+        <ComboF c={c} k="district" num={15} label="District" req options={o.districts} disabled={!c.form.state} ph={c.form.state ? 'Search or select district' : 'Select state first'} />
         <TextF c={c} k="tehsilBlock" num={16} label="Tehsil / Block" ph="e.g. Haveli / Baramati" />
         <TextF c={c} k="proposedOperationalTerritory" num={17} label="Proposed Operational Territory" req className="sm:col-span-2" ph="e.g. Pune District & Pimpri-Chinchwad Metro Area" hint="Exact commercial territories covered under this franchise agreement" />
         <SelectF c={c} k="territoryExclusivity" num={18} label="Territory Exclusivity" req options={TERRITORY_EXCLUSIVITIES} ph="Select exclusivity model" />
-        <SelectF c={c} k="applicationSource" num={19} label="Application Source" req options={APPLICATION_SOURCES} ph="Select source channel" />
-        <TextF c={c} k="referredBy" num={20} label="Referred By" ph="e.g. Rahul Sharma (EMP-8821) / Corporate Partner" hint="Employee name & ID or partner organization (required for Employee, Vendor and Referral sources)" />
+        <SelectF c={c} k="applicationSource" num={19} label="Application Source" req options={APPLICATION_SOURCES} ph="Select source channel" onValue={(v) => c.set({ applicationSource: v as ApplicationForm['applicationSource'], referredBy: '', referredByCode: '' })} />
+        {src === 'Employee' || src === 'Vendor' ? (
+          <SourcePicker c={c} num={20} label="Referred By" fixedType={src} nameKey="referredBy" codeKey="referredByCode" req hint={src === 'Employee' ? 'Search by employee name or code' : 'Only registered vendors are listed'} />
+        ) : (
+          <TextF c={c} k="referredBy" num={20} label="Referred By" ph="e.g. Corporate Partner / Rahul Sharma" hint="Partner organisation or person (required for Referral)" />
+        )}
         <TextF c={c} k="existingDexterFranchiseId" num={21} label="Existing Dexter Franchise / Partner ID" ph="e.g. DXT-MH-0091" hint="Provide if previously affiliated with Dexter network" />
       </div>
     </div>
@@ -132,6 +140,7 @@ export function MasterAuthorizedPerson({ c }: { c: Ctx }) {
 
 // ── D · Address & Location ──
 export function MasterAddressLocation({ c }: { c: Ctx }) {
+  const o = useOnboardingOptions(c.form)
   return (
     <div>
       <StepIntro num="04" title="Address & Location" sub="Permanent & communication addresses, local jurisdiction, and residency stability." info="Accurate address data is cross-verified during site and police verification." />
@@ -150,7 +159,7 @@ export function MasterAddressLocation({ c }: { c: Ctx }) {
         <TextF c={c} k="tehsil" num={54} label="Tehsil" ph="e.g. Haveli" />
         <TextF c={c} k="policeStation" num={55} label="Police Station Jurisdiction" ph="e.g. Chaturshringi Police Station" />
         <TextF c={c} k="cityDistrict" num={56} label="City / District" req ph="e.g. Pune" />
-        <SelectF c={c} k="addressState" num={57} label="State" req options={STATES} ph="Select State" />
+        <ComboF c={c} k="addressState" num={57} label="State" req options={o.states} ph="Search or select state" />
         <TextF c={c} k="pinCode" num={58} label="PIN Code" req maxLength={6} inputMode="numeric" ph="e.g. 411045" />
         <TextF c={c} k="residenceTelephone" num={59} label="Residence Telephone Number" ph="e.g. 020-25678901" />
         <TextF c={c} k="officeTelephone" num={60} label="Office Telephone Number" ph="e.g. 020-67890123" />
@@ -213,12 +222,13 @@ export function MasterDocumentsKYC({ c }: { c: Ctx }) {
 
 // ── G · Bank & Payment Account ──
 export function MasterBankPayment({ c }: { c: Ctx }) {
+  const o = useOnboardingOptions(c.form)
   return (
     <div>
       <StepIntro num="07" title="Bank & Payment Account" sub="Designated settlement account, IFSC validation, and financial statement proofs." info="All network commissions, ATM interchange payouts, and settlements route to this account." />
       <div className={grid2}>
-        <TextF c={c} k="bankName" num={86} label="Bank Name" req ph="e.g. HDFC Bank / State Bank of India / ICICI Bank" />
-        <TextF c={c} k="branchName" num={87} label="Branch Name" req ph="e.g. Senapati Bapat Marg Branch, Pune" />
+        <ComboF c={c} k="bankName" num={86} label="Bank Name" req options={o.banks} ph="Search or select bank" onValue={(v) => c.set({ bankName: v, branchName: '' })} />
+        <ComboF c={c} k="branchName" num={87} label="Branch Name" req options={o.branchesOf(c.form.bankName)} allowCustom disabled={!c.form.bankName} ph={c.form.bankName ? 'Search, select or type branch' : 'Select bank first'} />
         <TextF c={c} k="beneficiaryName" num={88} label="Account Holder / Beneficiary Name" req ph="e.g. Shree Sai Finserve Pvt. Ltd." hint="Must match legal entity or authorized person name" />
         <SelectF c={c} k="accountType" num={92} label="Account Type" req options={BANK_ACCOUNT_TYPES} ph="Select Account Type" />
         <TextF c={c} k="bankAccountNumber" num={89} label="Account Number" req inputMode="numeric" ph="e.g. 50200012345678" />

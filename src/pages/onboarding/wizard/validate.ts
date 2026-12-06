@@ -42,6 +42,12 @@ export function validateStep(step: number, f: ApplicationForm): Errors {
   if (step === 4) {
     if (f.branchManagerNumber && !PHONE.test(digits(f.branchManagerNumber))) e.branchManagerNumber = 'Enter a valid 10-digit number'
     if (f.branchDistance && Number.isNaN(Number(f.branchDistance))) e.branchDistance = 'Enter distance in KM'
+    // UAT 06.12 §11 (point 47): say whether an ATM is nearby; "No" must be confirmed, "Yes" needs a row with distance.
+    const rows = (f.nearestAtms ?? []).filter((r) => r.atmId.trim() || r.bank.trim())
+    if (!f.nearbyAtmAvailable) e.nearbyAtmAvailable = 'Say whether there is an ATM nearby'
+    else if (f.nearbyAtmAvailable === 'Yes' && !rows.length) e.nearbyAtmAvailable = 'Enter at least one nearby ATM (ATM ID or bank and distance)'
+    else if (f.nearbyAtmAvailable === 'Yes' && rows.some((r) => !r.distance.trim())) e.nearbyAtmAvailable = 'Enter the distance for every nearby ATM'
+    else if (f.nearbyAtmAvailable === 'No' && f.noNearbyAtmConfirmed !== true) e.noNearbyAtmConfirmed = 'Confirm that there is no ATM nearby'
   }
   return e
 }
@@ -72,6 +78,7 @@ export function stepStatus(step: number, f: ApplicationForm): { label: string; t
       const ks: (keyof ApplicationForm)[] = ['craCoverage', 'craAgency', 'proposedBranch', 'branchManager', 'branchManagerNumber', 'solIfsc', 'branchDistance']
       const n = filled(ks) + (f.signature ? 1 : 0)
       if (n === 0) return { label: 'Not entered', tone: 'red' }
+      if (!f.nearbyAtmAvailable || (f.nearbyAtmAvailable === 'No' && f.noNearbyAtmConfirmed !== true)) return { label: 'Nearby ATM pending', tone: 'amber' }
       return n === ks.length + 1 ? { label: 'Complete', tone: 'green' } : { label: 'Details pending', tone: 'amber' }
     }
     case 5: {

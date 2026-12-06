@@ -145,13 +145,13 @@ export async function createSite(site: Site, extra: { loiNumber?: string; city?:
 // ── Category masters ─────────────────────────────────────────────────────
 
 /** POST /categories/:key, then GET /categories. */
-export async function addCategory(key: CategoryKey, item: Omit<CategoryItem, 'active'>): Promise<Outcome> {
+export async function addCategory(key: CategoryKey, item: Omit<CategoryItem, 'active' | 'code'> & { code?: string }): Promise<Outcome> {
   if (!apiEnabled) {
-    addCategoryItem(key, item)
+    await addCategoryItem(key, item)
     return OK
   }
   try {
-    await post(`/categories/${key}`, { code: item.code, name: item.name, description: item.description, category: item.category })
+    await post(`/categories/${key}`, { ...item, code: item.code || undefined })
   } catch (e) {
     return fail(msg(e, 'Could not add the category item.'))
   }

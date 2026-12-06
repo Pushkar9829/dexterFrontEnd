@@ -23,11 +23,14 @@ export const uid = (p: string) => `${p}-${Date.now().toString(36).toUpperCase()}
 export const CURRENT_ACTOR = 'Paras Dubey'
 
 // ── Category masters (Admin can add more) — spec §8 ──────────────────────
-export type CategoryKey = 'projectTypes' | 'plans' | 'siteTypes' | 'settlementTypes' | 'machineTypes' | 'engineerTypes' | 'tisCreatedBy'
-export type CategoryItem = { code: string; name: string; description?: string; category?: string; active: boolean }
+export type CategoryKey =
+  | 'projectTypes' | 'plans' | 'siteTypes' | 'settlementTypes' | 'machineTypes' | 'engineerTypes' | 'tisCreatedBy'
+  | 'banks' | 'bankBranches' | 'craAgencies' | 'vendors' | 'states' | 'districts' | 'cities'
+export type CategoryItem = { code: string; name: string; description?: string; category?: string; active: boolean; contact?: string; mobile?: string; email?: string; gstin?: string }
 export type Categories = Record<CategoryKey, CategoryItem[]>
 
-export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; withCategory?: boolean }> = {
+/** `parent` = what the item's `category` field holds for dependent masters (district → state, branch → bank …); `auto` = code generated when left blank. */
+export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; withCategory?: boolean; parent?: string; auto?: boolean; upload?: string }> = {
   projectTypes: { title: 'Project Type', sub: 'HPY, XYZ, BANK and other project types (§8.1)' },
   plans: { title: 'Plan Type', sub: 'Plan ID, plan name and plan category — drives mobile app features (§8.2)', withCategory: true },
   siteTypes: { title: 'Type of Sites', sub: 'FFM / SF / CRA / BM — links project, investment, finance and operations workflow (§8.3)' },
@@ -35,6 +38,13 @@ export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; wi
   machineTypes: { title: 'ATM Machine Type', sub: 'NCR, Perto, CRM (§8.5)' },
   engineerTypes: { title: 'Engineer Type', sub: 'ATM / UPS / Network (§12.1)' },
   tisCreatedBy: { title: 'TIS Created By', sub: 'Franchise, Master Franchise, WLA Operator, Other (§16)' },
+  states: { title: 'States', sub: 'State list for onboarding — empty = built-in list of all states / UTs (UAT 06.12 §1)', auto: true, upload: 'State' },
+  districts: { title: 'Districts', sub: 'District → State mapping; selecting a state shows only its districts (UAT 06.12 §1)', parent: 'State', auto: true, upload: 'State, District' },
+  cities: { title: 'Cities', sub: 'City → State | District mapping (UAT 06.12 §1)', parent: 'State|District', auto: true, upload: 'State, District, City' },
+  banks: { title: 'Banks', sub: 'Bank list for bank dropdowns — empty = built-in list of Indian banks (UAT 06.12 §6)', auto: true, upload: 'Bank' },
+  bankBranches: { title: 'Bank Branches', sub: 'Branch → Bank mapping; selecting a bank shows its branches (UAT 06.12 §9–10)', parent: 'Bank', auto: true, upload: 'Bank, Branch' },
+  craAgencies: { title: 'CRA Agencies', sub: 'Registered CRA agencies (UAT 06.12 §8)', auto: true, upload: 'Agency' },
+  vendors: { title: 'Vendors', sub: 'Registered vendors for "Source By"; a unique vendor code is generated (UAT 06.12 §12)', auto: true },
 }
 
 const seedCategories = (): Categories => ({
@@ -75,27 +85,64 @@ const seedCategories = (): Categories => ({
     { code: 'WLA', name: 'WLA Operator', active: true },
     { code: 'OTHER', name: 'Other', active: true },
   ],
+  // Onboarding masters start empty: the dropdowns fall back to the built-in lists (src/data/onboardingMasters.ts).
+  banks: [],
+  bankBranches: [],
+  craAgencies: [],
+  vendors: [],
+  states: [],
+  districts: [],
+  cities: [],
 })
 export const categoryStore = createStore<Categories>('dexter.categories.v1', seedCategories)
 export const useCategories = () => categoryStore.use()
-export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'active'>) {
+const toItem = (c: CategoryItem): CategoryItem => ({ code: c.code, name: c.name, description: c.description, category: c.category, active: c.active ?? true, contact: c.contact, mobile: c.mobile, email: c.email, gstin: c.gstin })
+/** Adds a master item; resolves with the saved item (its generated code) or undefined when it failed. */
+export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'active' | 'code'> & { code?: string }): Promise<CategoryItem | undefined> {
   if (apiEnabled) {
-    post<CategoryItem>(`/categories/${key}`, { code: item.code, name: item.name, description: item.description, category: item.category })
-      .then((c) => categoryStore.set((cs) => ({ ...cs, [key]: [...cs[key], { code: c.code, name: c.name, description: c.description, category: c.category, active: c.active ?? true }] })))
-      .catch((e: Error) => toast(e.message || 'Could not add the category item.', 'error'))
-    return
+    return post<CategoryItem>(`/categories/${key}`, { ...item, code: item.code || undefined })
+      .then((c) => {
+        const it = toItem(c)
+        categoryStore.set((cs) => ({ ...cs, [key]: [...(cs[key] ?? []), it] }))
+        return it
+      })
+      .catch((e: Error) => {
+        toast(e.message || 'Could not add the category item.', 'error')
+        return undefined
+      })
   }
-  categoryStore.set((c) => ({ ...c, [key]: [...c[key], { ...item, active: true }] }))
-  logMasterAudit({ entity: 'Category', ref: key, action: 'Created', after: item.code })
+  const list = categoryStore.get()[key] ?? []
+  const prefix = ({ banks: 'BNK', bankBranches: 'BR', craAgencies: 'CRA', vendors: 'VEN', states: 'ST', districts: 'DT', cities: 'CT', plans: 'PL' } as Partial<Record<CategoryKey, string>>)[key] ?? 'IT'
+  const code = (key !== 'vendors' && item.code) || `${prefix}-${String(list.length + 1).padStart(4, '0')}`
+  const it = { ...item, code, active: true }
+  categoryStore.set((c) => ({ ...c, [key]: [...(c[key] ?? []), it] }))
+  logMasterAudit({ entity: 'Category', ref: key, action: 'Created', after: code })
+  return Promise.resolve(it)
+}
+/** Bulk upload rows (State/District/City sheet, bank branch list …); existing name + parent rows are skipped by the server. */
+export async function bulkAddCategoryItems(key: CategoryKey, rows: { name: string; category?: string; code?: string }[]) {
+  if (apiEnabled) {
+    const r = await post<{ added: number; skipped: number }>(`/categories/${key}/bulk`, { rows })
+    await loadCategories()
+    return r
+  }
+  let added = 0
+  for (const row of rows) {
+    const have = (categoryStore.get()[key] ?? []).some((x) => x.name.toLowerCase() === row.name.toLowerCase() && (x.category ?? '').toLowerCase() === (row.category ?? '').toLowerCase())
+    if (have) continue
+    await addCategoryItem(key, row)
+    added++
+  }
+  return { added, skipped: rows.length - added }
 }
 export function toggleCategoryItem(key: CategoryKey, code: string) {
   if (apiEnabled) {
     post<CategoryItem>(`/categories/${key}/${encodeURIComponent(code)}/toggle`)
-      .then((c) => categoryStore.set((cs) => ({ ...cs, [key]: cs[key].map((x) => (x.code === code ? { ...x, active: c.active } : x)) })))
+      .then((c) => categoryStore.set((cs) => ({ ...cs, [key]: (cs[key] ?? []).map((x) => (x.code === code ? { ...x, active: c.active } : x)) })))
       .catch((e: Error) => toast(e.message || 'Could not change the category item.', 'error'))
     return
   }
-  categoryStore.set((c) => ({ ...c, [key]: c[key].map((i) => (i.code === code ? { ...i, active: !i.active } : i)) }))
+  categoryStore.set((c) => ({ ...c, [key]: (c[key] ?? []).map((i) => (i.code === code ? { ...i, active: !i.active } : i)) }))
   logMasterAudit({ entity: 'Category', ref: key, action: 'Status changed', after: code })
 }
 

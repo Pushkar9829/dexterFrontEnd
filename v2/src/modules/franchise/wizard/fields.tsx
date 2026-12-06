@@ -1,6 +1,6 @@
 // Form pieces for the v2 franchise application wizard (DS controls). The form shape, option lists and validation are
 // the current app's (`@/data/applications`, `@/pages/onboarding/wizard/validate`); only the controls are new.
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { apiEnabled, uploadFile } from '@/lib/api'
 import type { ApplicationForm } from '@/data/applications'
 import type { Errors } from '@/pages/onboarding/wizard/validate'
@@ -24,6 +24,16 @@ export type Ctx = {
   appRef?: string
 }
 export type Key = keyof ApplicationForm
+
+/**
+ * UAT 06.12 §5 — first letter of every word capitalised as the user types ("rajesh kumar" → "Rajesh Kumar",
+ * "bareilly road" → "Bareilly Road"). Never lower-cases anything, so "HDFC" / "SBI" stay as typed.
+ */
+export const capWords = (v: string) => v.replace(/(^|[\s(/.,-])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase())
+/** Name / address-like keys get auto capitalisation; ids, numbers, emails, codes and free remarks do not. */
+const CAP_KEY = /(name|address|landmark|locality|area|colony|city|village|tehsil|owner|manager|contactPerson|designation|occupation|place|beneficiary|signatory|territory|referredBy|sourcedBy)$/i
+const NO_CAP_KEY = /(email|mail|ifsc|pan|gstin|code|number|mobile|phone|pin|url|id|remarks?|note|description)$/i
+export const autoCap = (k: string) => CAP_KEY.test(k) && !NO_CAP_KEY.test(k)
 
 export const fmtSize = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 
@@ -65,9 +75,11 @@ export function TextF({
   inputMode,
   maxLength,
   upper,
-}: Common & { ph?: string; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']; maxLength?: number; upper?: boolean }) {
+  cap,
+}: Common & { ph?: string; type?: string; inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode']; maxLength?: number; upper?: boolean; cap?: boolean }) {
   const id = `wz-${String(k)}`
   const err = c.errors[k as string]
+  const capitalise = cap ?? (type === 'text' && autoCap(String(k)))
   return (
     <Field label={lbl(num, label)} required={req} hint={hint} error={err} htmlFor={id} className={className}>
       <Input
@@ -80,7 +92,7 @@ export function TextF({
         invalid={!!err}
         disabled={c.readOnly || disabled}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-          const v = upper ? e.target.value.toUpperCase() : e.target.value
+          const v = upper ? e.target.value.toUpperCase() : capitalise ? capWords(e.target.value) : e.target.value
           if (onValue) onValue(v)
           else c.set({ [k]: v } as Patch)
         }}
@@ -111,6 +123,175 @@ export function SelectF({ c, k, label, num, req, hint, className, disabled, onVa
           </option>
         ))}
       </Select>
+    </Field>
+  )
+}
+
+export type ComboOpt = string | { value: string; label?: string; sub?: string }
+const optValue = (o: ComboOpt) => (typeof o === 'string' ? o : o.value)
+const optLabel = (o: ComboOpt) => (typeof o === 'string' ? o : o.label ?? o.value)
+
+/**
+ * Searchable dropdown (UAT 06.12: state / district / city, plan, bank / branch, CRA agency, employee / vendor).
+ * Type to filter, pick with the mouse or ↑ ↓ Enter. `allowCustom` keeps a typed value that is not in the list
+ * (e.g. a branch not yet in the master); otherwise only listed values can be chosen.
+ */
+export function ComboBox({
+  id,
+  value,
+  options,
+  onChange,
+  ph = 'Search or select',
+  disabled,
+  invalid,
+  allowCustom,
+  emptyText = 'No match',
+  footer,
+}: {
+  id?: string
+  value: string
+  options: readonly ComboOpt[]
+  onChange: (v: string, opt?: ComboOpt) => void
+  ph?: string
+  disabled?: boolean
+  invalid?: boolean
+  allowCustom?: boolean
+  emptyText?: string
+  /** Extra action under the list (e.g. "Register a vendor"). */
+  footer?: (close: () => void, query: string) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [hi, setHi] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    const list = s ? options.filter((o) => `${optLabel(o)} ${typeof o === 'string' ? '' : o.sub ?? ''}`.toLowerCase().includes(s)) : options
+    return list.slice(0, 200)
+  }, [options, q])
+  const current = options.find((o) => optValue(o) === value)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) close()
+    }
+    document.addEventListener('mousedown', off)
+    return () => document.removeEventListener('mousedown', off)
+  })
+  const close = () => {
+    if (allowCustom && q.trim() && q.trim() !== value && !shown.some((o) => optLabel(o).toLowerCase() === q.trim().toLowerCase())) onChange(capWords(q.trim()))
+    setOpen(false)
+    setQ('')
+  }
+  const pick = (o: ComboOpt) => {
+    onChange(optValue(o), o)
+    setOpen(false)
+    setQ('')
+  }
+  return (
+    <div ref={box} className="relative">
+      <Input
+        id={id}
+        role="combobox"
+        aria-expanded={open}
+        autoComplete="off"
+        disabled={disabled}
+        invalid={invalid}
+        placeholder={disabled ? undefined : ph}
+        value={open ? q : current ? optLabel(current) : value}
+        onFocus={() => {
+          setOpen(true)
+          setQ('')
+          setHi(0)
+        }}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          setQ(e.target.value)
+          setOpen(true)
+          setHi(0)
+        }}
+        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setHi((h) => Math.min(h + 1, shown.length - 1))
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setHi((h) => Math.max(h - 1, 0))
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            if (shown[hi]) pick(shown[hi]!)
+            else close()
+          } else if (e.key === 'Escape') {
+            // Close only the list, not the dialog the field sits in.
+            if (open) {
+              e.stopPropagation()
+              e.nativeEvent.stopImmediatePropagation()
+            }
+            close()
+          } else if (e.key === 'Tab') close()
+        }}
+      />
+      <Icon name="chevronDown" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" />
+      {open && !disabled ? (
+        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-white py-1 text-[13px] shadow-lg" role="listbox">
+          {shown.length ? (
+            shown.map((o, i) => (
+              <button
+                key={optValue(o)}
+                type="button"
+                role="option"
+                aria-selected={optValue(o) === value}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setHi(i)}
+                onClick={() => pick(o)}
+                className={cx('flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left', i === hi ? 'bg-brand-50 text-brand-700' : 'text-ink', optValue(o) === value && 'font-medium')}
+              >
+                <span className="truncate">{optLabel(o)}</span>
+                {typeof o !== 'string' && o.sub ? <span className="shrink-0 text-[11px] text-muted">{o.sub}</span> : null}
+              </button>
+            ))
+          ) : (
+            <p className="px-3 py-2 text-muted">{allowCustom && q.trim() ? `Press Enter to use "${capWords(q.trim())}"` : emptyText}</p>
+          )}
+          {footer ? <div className="border-t border-line px-2 pt-1">{footer(() => { setOpen(false); setQ('') }, q)}</div> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** Form field wrapper around ComboBox. */
+export function ComboF({
+  c,
+  k,
+  label,
+  num,
+  req,
+  hint,
+  className,
+  disabled,
+  onValue,
+  options,
+  ph,
+  allowCustom,
+  emptyText,
+  footer,
+}: Common & { options: readonly ComboOpt[]; ph?: string; allowCustom?: boolean; emptyText?: string; footer?: (close: () => void, query: string) => ReactNode }) {
+  const id = `wz-${String(k)}`
+  const err = c.errors[k as string]
+  return (
+    <Field label={lbl(num, label)} required={req} hint={hint} error={err} htmlFor={id} className={className}>
+      <ComboBox
+        id={id}
+        value={(c.form[k] as string) ?? ''}
+        options={options}
+        ph={ph}
+        disabled={c.readOnly || disabled}
+        invalid={!!err}
+        allowCustom={allowCustom}
+        emptyText={emptyText}
+        footer={footer}
+        onChange={(v) => (onValue ? onValue(v) : c.set({ [k]: v } as Patch))}
+      />
     </Field>
   )
 }

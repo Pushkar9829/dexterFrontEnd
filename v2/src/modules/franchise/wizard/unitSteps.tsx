@@ -6,11 +6,9 @@ import {
   DOCUMENTS,
   IMAGE_SLOTS,
   LOCATIONS,
-  PLANS,
   PROJECT_TYPES,
   RBI_CATEGORIES,
   SITE_TYPES,
-  STATES,
   TIS_TYPES,
   type ApplicationForm,
   type AppStatus,
@@ -21,22 +19,26 @@ import { stepStatus } from '@/pages/onboarding/wizard/validate'
 import { Alert, Badge, Button, Card, CardHeader, Input, Select } from '~/ds/ui'
 import { Stat } from '~/ds/kit'
 import { Pills } from '../portability'
-import { ChoiceF, FileBox, FileF, fmtSize, grid2, grid3, Group, SelectF, StepIntro, TextF, type Ctx, type WizFile } from './fields'
+import { useOnboardingOptions } from '@/data/onboardingMasters'
+import { ChoiceF, ComboF, FileBox, FileF, fmtSize, grid2, grid3, Group, SelectF, StepIntro, TextF, type Ctx, type WizFile } from './fields'
+import { SourcePicker } from './SourceBy'
 
 const TONE = { green: 'success', amber: 'warning', red: 'danger' } as const
 
 // ── Step 1 · Site details ──
 export function SiteDetails({ c }: { c: Ctx }) {
   const loc = LOCATIONS[c.form.state]
+  const o = useOnboardingOptions(c.form)
+  const cities = [...new Set([...o.cities, ...(loc?.cities ?? [])])].sort((a, b) => a.localeCompare(b))
   return (
     <div>
       <StepIntro num="01" title="Site Details" sub="Please provide the proposed site location and related details." info="Enter accurate site location details to ensure smooth approval and further processing." />
       <div className={grid2}>
         <TextF c={c} k="siteName" label="Proposed Site Location Name" req ph="e.g. Shree Sai Financial Services - Pune" />
-        <SelectF c={c} k="state" label="State" req options={STATES} ph="Select state" onValue={(v) => c.set({ state: v, city: '', circle: '', district: '' })} />
-        <SelectF c={c} k="city" label="City" req options={loc?.cities ?? []} ph={c.form.state ? 'Select city' : 'Select state first'} />
-        <SelectF c={c} k="circle" label="Circle / Zone" req options={loc?.circles ?? []} ph="Select circle / zone" />
-        <SelectF c={c} k="district" label="District" req options={loc?.cities ?? []} ph="Select district" />
+        <ComboF c={c} k="state" label="State" req options={o.states} ph="Search or select state" onValue={(v) => c.set({ state: v, city: '', circle: '', district: '' })} />
+        <ComboF c={c} k="district" label="District" req options={o.districts} disabled={!c.form.state} ph={c.form.state ? 'Search or select district' : 'Select state first'} emptyText="No district for this state" onValue={(v) => c.set({ district: v, city: '' })} />
+        <ComboF c={c} k="city" label="City" req options={cities} allowCustom disabled={!c.form.district} ph={c.form.district ? 'Search, select or type city' : 'Select district first'} />
+        <ComboF c={c} k="circle" label="Circle / Zone" req options={loc?.circles ?? []} allowCustom disabled={!c.form.state} ph="Search, select or type circle / zone" />
         <TextF c={c} k="pinCode" label="Pin Code" req inputMode="numeric" maxLength={6} ph="e.g. 411001" />
         <TextF c={c} k="landmark" label="Landmark" req ph="e.g. Near City Mall, Opp. Petrol Pump" />
         <SelectF c={c} k="rbiCategory" label="RBI Category" req options={RBI_CATEGORIES} ph="Select RBI category" />
@@ -47,7 +49,7 @@ export function SiteDetails({ c }: { c: Ctx }) {
         <SelectF c={c} k="tisType" label="TIS Type" req options={TIS_TYPES} ph="Select TIS type" />
         <SelectF c={c} k="projectType" label="Project Type" req options={PROJECT_TYPES} ph="Select project type" />
         <SelectF c={c} k="businessType" label="Business Type" req options={BUSINESS_TYPES} ph="Select business type" />
-        <SelectF c={c} k="plan" label="Strategy / Plan / Model Name" req options={PLANS} ph="Select strategy / plan" />
+        <ComboF c={c} k="plan" label="Strategy / Plan / Model Name" req options={o.plans} ph="Search or select plan" emptyText="No plan — add it in Master Data › Category masters › Plan Type" />
         <TextF c={c} k="existingAtmId" label="Existing ATM ID" ph="Enter existing ATM ID (if applicable)" />
         <FileF c={c} k="applicantPhoto" label="Latest Color Photograph of Applicant" req large accept="image/png,image/jpeg" maxMb={5} hint="JPG or PNG up to 5 MB" className="sm:col-span-2" />
       </div>
@@ -57,7 +59,7 @@ export function SiteDetails({ c }: { c: Ctx }) {
 
 // ── Step 2 · Franchise & bank ──
 export function FranchiseBank({ c }: { c: Ctx }) {
-  const loc = LOCATIONS[c.form.corrState]
+  const o = useOnboardingOptions(c.form)
   return (
     <div className="space-y-5">
       <StepIntro num="02" title="Franchise & Bank Details" sub="Provide registered franchise credentials and sponsoring bank settlement account details." info="Settlement account details will be used for daily automated CBR and commission disbursements." />
@@ -70,15 +72,15 @@ export function FranchiseBank({ c }: { c: Ctx }) {
           <TextF c={c} k="email" num={18} label="Email ID" type="email" className="sm:col-span-2" ph="official@franchise.in" />
           <TextF c={c} k="corrAddress" num={19} label="Correspondence Address" className="sm:col-span-2" ph="Full correspondence address" />
           <TextF c={c} k="corrLandmark" label="Landmark" ph="Nearby landmark" />
-          <SelectF c={c} k="corrState" label="State" options={STATES} ph="Select state" onValue={(v) => c.set({ corrState: v, corrDistrict: '' })} />
-          <SelectF c={c} k="corrDistrict" label="District" options={loc?.cities ?? []} ph={c.form.corrState ? 'Select district' : 'Select state first'} />
+          <ComboF c={c} k="corrState" label="State" options={o.states} ph="Search or select state" onValue={(v) => c.set({ corrState: v, corrDistrict: '' })} />
+          <ComboF c={c} k="corrDistrict" label="District" options={o.corrDistricts} disabled={!c.form.corrState} ph={c.form.corrState ? 'Search or select district' : 'Select state first'} />
           <TextF c={c} k="corrPin" label="Pin" inputMode="numeric" maxLength={6} ph="6-digit postal code" />
         </div>
       </Group>
       <Group title="Franchise bank's details">
         <div className={grid2}>
-          <TextF c={c} k="bankName" num={20} label="Bank Name" ph="e.g. HDFC Bank, ICICI Bank" />
-          <TextF c={c} k="branchName" num={21} label="Branch Name" ph="e.g. Kothrud Branch" />
+          <ComboF c={c} k="bankName" num={20} label="Bank Name" options={o.banks} ph="Search or select bank" onValue={(v) => c.set({ bankName: v, branchName: '' })} />
+          <ComboF c={c} k="branchName" num={21} label="Branch Name" options={o.branchesOf(c.form.bankName)} allowCustom disabled={!c.form.bankName} ph={c.form.bankName ? 'Search, select or type branch' : 'Select bank first'} />
           <TextF c={c} k="accountNumber" num={22} label="Account Number" inputMode="numeric" ph="Enter bank account number" hint={isMasked(c.form.accountNumber) ? 'Shown masked by the server; the stored number is kept unless you type a new one.' : undefined} />
           <TextF c={c} k="ifsc" num={23} label="IFSC Code" upper ph="e.g. HDFC0001234" />
         </div>
@@ -124,7 +126,7 @@ export function ShopDimensions({ c }: { c: Ctx }) {
         <div className={grid2}>
           <ChoiceF c={c} k="powerAvailable" num={35} label="Power Availability" />
           <ChoiceF c={c} k="meterType" label="Meter Type" options={['Permanent', 'Temporary']} />
-          <TextF c={c} k="meterDetail" label="Meter / Rating Detail" ph="Enter meter number and sanctioned power rating" />
+          <TextF c={c} k="meterDetail" label="Meter Reading" ph="Enter meter number and current reading" />
           <TextF c={c} k="powerHours" num={36} label="Power Available (in Hours)" inputMode="numeric" ph="0–24 hours" />
           <TextF c={c} k="signageWidth" num={37} label="Signage Dimension — Width" ph="e.g. 10 ft" />
           <TextF c={c} k="signageHeight" label="Signage Dimension — Height" ph="e.g. 3 ft" />
@@ -181,14 +183,24 @@ export function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; 
 }
 
 export function CraAtms({ c }: { c: Ctx }) {
+  const o = useOnboardingOptions(c.form)
+  const f = c.form
   return (
     <div className="space-y-5">
       <StepIntro num="04" title="CRA & Nearby ATM Details" sub="Enter cash replenishment agency details and benchmark competitor / Hitachi ATMs." info="Surrounding ATM performance benchmarks are required for projected volume feasibility." />
       <Group title="CRA & nearest sponsoring branch details">
         <div className={grid2}>
           <ChoiceF c={c} k="craCoverage" num={40} label="CRA Coverage" />
-          <TextF c={c} k="craAgency" num={41} label="CRA Agency Name" ph="Enter CRA agency name (CMS, SIS, Writer)" />
-          <TextF c={c} k="proposedBranch" num={42} label="WLA ATM Account Proposed Branch Name" className="sm:col-span-2" ph="Enter proposed branch name" />
+          <ComboF c={c} k="craAgency" num={41} label="CRA Agency Name" options={o.craAgencies} ph="Search or select CRA agency" emptyText="Not in the CRA agency master" />
+          <div className="sm:col-span-2">
+            <p className="mb-1.5 text-[12px] font-medium text-ink">
+              <span className="mr-1 text-subtle tabular-nums">42.</span>WLA ATM Settlement Account — Proposed Bank &amp; Branch
+            </p>
+            <div className="grid grid-cols-2 gap-x-5">
+              <ComboF c={c} k="wlaBankName" label="Bank Name" options={o.banks} ph="Search or select bank" onValue={(v) => c.set({ wlaBankName: v, proposedBranch: '' })} />
+              <ComboF c={c} k="proposedBranch" label="Branch Name" options={o.branchesOf(f.wlaBankName)} allowCustom disabled={!f.wlaBankName} ph={f.wlaBankName ? 'Search, select or type branch' : 'Select bank first'} />
+            </div>
+          </div>
           <TextF c={c} k="branchManager" num={43} label="Branch Manager Name" ph="Enter Branch Manager name" />
           <TextF c={c} k="branchManagerNumber" num={44} label="Branch Manager Number" inputMode="tel" ph="10-digit contact number" />
           <TextF c={c} k="solIfsc" num={45} label="Branch SOL ID / IFSC Code" ph="Enter branch SOL ID or IFSC code" />
@@ -196,7 +208,26 @@ export function CraAtms({ c }: { c: Ctx }) {
         </div>
       </Group>
       <Group title="47 · Nearest competitor ATM details (rows A–E)" aside="Benchmark competitor ATM rows A through E">
-        <AtmTable label="Competitor ATMs" rows={c.form.nearestAtms} onChange={(rows) => c.set({ nearestAtms: rows })} readOnly={c.readOnly} />
+        <div className="space-y-3">
+          <ChoiceF c={c} k="nearbyAtmAvailable" label="Is there an ATM nearby?" onValue={(v) => c.set({ nearbyAtmAvailable: v as 'Yes' | 'No', noNearbyAtmConfirmed: undefined })} />
+          {f.nearbyAtmAvailable === 'Yes' ? (
+            <AtmTable label="Competitor ATMs" rows={f.nearestAtms} onChange={(rows) => c.set({ nearestAtms: rows })} readOnly={c.readOnly} />
+          ) : f.nearbyAtmAvailable === 'No' ? (
+            <div className={'rounded-lg border px-3 py-2.5 ' + (c.errors.noNearbyAtmConfirmed ? 'border-danger-600/60 bg-danger-50/40' : 'border-line bg-sunken/30')}>
+              <Pills
+                label="Confirm: there is no ATM near this site?"
+                options={['Yes', 'No'] as const}
+                value={f.noNearbyAtmConfirmed === true ? 'Yes' : f.noNearbyAtmConfirmed === false ? 'No' : ''}
+                disabled={c.readOnly}
+                error={c.errors.noNearbyAtmConfirmed}
+                onChange={(v) => c.set({ noNearbyAtmConfirmed: v === 'Yes' })}
+              />
+              {f.noNearbyAtmConfirmed === false ? <p className="mt-1 text-[11px] text-danger-700">Not confirmed — the application cannot be submitted. If there is an ATM nearby, answer "Yes" above and enter it.</p> : null}
+            </div>
+          ) : (
+            <p className="text-[12px] text-muted">Answer Yes to enter the nearby ATMs (at least one row with distance), or No and confirm.</p>
+          )}
+        </div>
       </Group>
       <Group title="48 · Nearby Hitachi ATM details (rows A–B)" aside="Nearby Hitachi network ATM rows A and B">
         <AtmTable label="Hitachi ATMs" rows={c.form.hitachiAtms} onChange={(rows) => c.set({ hitachiAtms: rows })} readOnly={c.readOnly} />
@@ -256,6 +287,26 @@ export function Documents({ c }: { c: Ctx }) {
           </tbody>
         </table>
       </Card>
+      <Group title="GST / MSME information" aside="GST certificate and MSME certificate are stored separately on the application">
+        <div className={grid2}>
+          <SelectF c={c} k="gstMsmeType" label="Registration available" options={['GST', 'MSME', 'Both', 'Not available']} ph="Select GST / MSME" />
+          {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? <TextF c={c} k="gstin" label="GSTIN" upper maxLength={15} ph="15-character GSTIN" /> : <div className="hidden sm:block" />}
+          {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? (
+            <div>
+              <p className="mb-1.5 text-[12px] font-medium text-ink">GST Certificate</p>
+              <FileBox value={(c.form.documents[5]?.file ?? null) as WizFile} onChange={(f) => upd(5, { file: f, status: f ? 'Yes' : c.form.documents[5]?.status ?? '' })} accept="image/*,application/pdf" maxMb={5} hint="PDF/Image up to 5 MB" disabled={c.readOnly} appRef={c.appRef} />
+              <p className="mt-1 text-[11px] text-muted">Same file as checklist row 6. Not ready? Submit without it — GST can be uploaded later from the application record (status stays Pending).</p>
+            </div>
+          ) : null}
+          {c.form.gstMsmeType === 'MSME' || c.form.gstMsmeType === 'Both' ? (
+            <>
+              <TextF c={c} k="msmeNumber" label="MSME / Udyam Registration No." upper maxLength={19} ph="e.g. UDYAM-UP-01-0001234" />
+              <FileF c={c} k="msmeCertificate" label="MSME Certificate" accept="image/*,application/pdf" maxMb={5} hint="PDF/Image up to 5 MB" />
+            </>
+          ) : null}
+          {c.form.gstMsmeType === 'Not available' ? <p className="text-[12px] text-muted sm:col-span-2">GST can be uploaded after registration from the application record; it shows as Pending in Master Data and KYC until then.</p> : null}
+        </div>
+      </Group>
       <Alert tone="info">
         <strong>Note:</strong> All submitted documents must be self-attested photocopies with signature and date stamp.
       </Alert>
@@ -297,7 +348,7 @@ export function ImagesOffice({ c }: { c: Ctx }) {
       <Group title="Office use only · Site sourcing SSE / SSM details">
         <div className={grid3}>
           <TextF c={c} k="siteNumber" label="Site Number" ph="e.g. SIT-00482" />
-          <TextF c={c} k="sourcedBy" label="Site Sourced By" ph="Enter SSE / SSM Officer Name" />
+          <SourcePicker c={c} label="Site Sourced By" typeKey="sourcedByType" nameKey="sourcedBy" codeKey="sourcedByCode" />
           <TextF c={c} k="sourcingCode" label="Site Sourcing Code" ph="e.g. SRC-PUN-019" />
         </div>
       </Group>
@@ -306,6 +357,8 @@ export function ImagesOffice({ c }: { c: Ctx }) {
 }
 
 // ── Step 7 · Review ──
+const c_gst = (f: ApplicationForm) =>
+  f.gstMsmeType ? [f.gstMsmeType, f.gstin ? `GSTIN ${f.gstin}` : '', f.documents[5]?.file ? 'GST cert. uploaded' : f.gstMsmeType === 'GST' || f.gstMsmeType === 'Both' ? 'GST cert. pending' : '', f.msmeCertificate ? 'MSME cert. uploaded' : ''].filter(Boolean).join(' · ') : ''
 function V({ v, empty = 'Not entered' }: { v: ReactNode; empty?: string }) {
   if (v == null || v === '' || v === false) return <Badge tone="warning">{empty}</Badge>
   return <span className="font-medium text-ink">{v}</span>
@@ -398,7 +451,7 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
         <Item label="Total Frontage / Frontage Offered"><V v={join(f.totalFrontage, f.frontageOffered)} /></Item>
         <Item label="'L' Signage / V-SAT / AC ODU Space"><V v={join(f.lSignage, f.vsat, f.acOdu)} /></Item>
         <Item label="Power Availability / Meter Type"><V v={join(f.powerAvailable, f.meterType)} /></Item>
-        <Item label="Meter / Sanctioned Load Detail"><V v={f.meterDetail} /></Item>
+        <Item label="Meter Reading"><V v={f.meterDetail} /></Item>
         <Item label="Power Available (Hours / Day)"><V v={f.powerHours ? `${f.powerHours} hours` : ''} /></Item>
         <Item label="Signage Width / Height"><V v={join(f.signageWidth, f.signageHeight)} /></Item>
         <Item label="Shop Status / Shutter Available"><V v={join(f.shopStatus, f.shutter)} /></Item>
@@ -406,7 +459,9 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
 
       <Section n={4} title="CRA & ATMs" icon="shield" f={f} onEdit={edit(4)}>
         <Item label="CRA Coverage / Agency Name"><V v={f.craCoverage || f.craAgency ? `${f.craCoverage || '—'} / ${f.craAgency || '—'}` : ''} empty="Not selected / Not entered" /></Item>
-        <Item label="WLA ATM Proposed Branch"><V v={f.proposedBranch} /></Item>
+        <Item label="GST / MSME"><V v={c_gst(f)} empty="Not selected" /></Item>
+        <Item label="WLA Settlement Bank / Branch"><V v={join(f.wlaBankName ?? '', f.proposedBranch)} /></Item>
+        <Item label="ATM Nearby"><V v={f.nearbyAtmAvailable === 'No' ? (f.noNearbyAtmConfirmed ? 'No ATM nearby (confirmed)' : 'No — not confirmed') : f.nearbyAtmAvailable} empty="Not answered" /></Item>
         <Item label="Branch Manager Name / Number"><V v={join(f.branchManager, f.branchManagerNumber)} /></Item>
         <Item label="Branch SOL ID / IFSC · Distance (KM)"><V v={f.solIfsc || f.branchDistance ? `${f.solIfsc || '—'} · ${f.branchDistance ? f.branchDistance + ' km' : '—'}` : ''} /></Item>
         <Item label="Nearest ATM Benchmark Rows"><V v={atmFilled(f.nearestAtms) ? `${atmFilled(f.nearestAtms)} of 5 rows entered` : ''} empty="Rows A–E: unentered" /></Item>
@@ -438,7 +493,7 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
         <Item label="Site Survey Photographs for PPT"><V v={imgs ? `${imgs} of 15 photo slots uploaded` : ''} empty="All 15 photo slots awaiting upload" /></Item>
         <Item label="PPT Sequence Coverage">Shop, road and terrace views, V-SAT space, Google map and satellite view</Item>
         <Item label="Site Sourcing Verification Details"><V v={f.siteNumber || f.sourcedBy || f.sourcingCode ? 'Entered' : ''} empty="Office use only · Not entered" /></Item>
-        <Item label="Site Number / Sourced By / Sourcing Code"><V v={join(f.siteNumber, f.sourcedBy, f.sourcingCode)} empty="—" /></Item>
+        <Item label="Site Number / Sourced By / Sourcing Code"><V v={join(f.siteNumber, f.sourcedBy ? `${f.sourcedBy}${f.sourcedByCode ? ` (${f.sourcedByType ?? ''} ${f.sourcedByCode})` : ''}` : '', f.sourcingCode)} empty="—" /></Item>
       </Section>
     </div>
   )

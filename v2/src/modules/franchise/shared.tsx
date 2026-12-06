@@ -35,7 +35,7 @@ export const NETWORK_TONE: Record<string, string> = {
   Exited: 'neutral',
 }
 export type FrKyc = 'Pending' | 'In review' | 'Verified'
-export const FR_KYC_TONE: Record<string, string> = { Pending: 'warning', 'In review': 'info', Verified: 'success' }
+export const FR_KYC_TONE: Record<string, string> = { Pending: 'warning', 'In review': 'info', Verified: 'success', 'Awaiting admin approval': 'neutral' }
 
 export type ParentRef = { kind: 'SMF' | 'MF' | 'Company' | 'Team Leader'; id: string; name?: string }
 export const parentText = (p?: ParentRef) => (!p ? '—' : p.kind === 'Company' ? p.name || 'Dexter India (direct company)' : `${p.name || p.id} (${p.kind} · ${p.id})`)
@@ -76,10 +76,11 @@ export const APP_TONE: Record<AppStatus, string> = { 'Under review': 'info', 'KY
 export const APPLICANT_TYPES = ['Franchise', 'Master Franchise', 'Super Master Franchise'] as const
 
 // ── KYC ──
-export type KycStatus = 'Under Verification' | 'Approved' | 'Resubmission requested'
-export const KYC_STATUSES: KycStatus[] = ['Under Verification', 'Approved', 'Resubmission requested']
-export const KYC_TONE: Record<KycStatus, string> = { 'Under Verification': 'info', Approved: 'success', 'Resubmission requested': 'danger' }
-export const KYC_LABEL: Record<KycStatus, string> = { 'Under Verification': 'Awaiting check', Approved: 'Approved', 'Resubmission requested': 'Resubmission requested' }
+/** 'Awaiting admin approval': opened at submit (data visible in KYC at once) but locked until the admin approves the application (UAT 06.12 §17). */
+export type KycStatus = 'Awaiting admin approval' | 'Under Verification' | 'Approved' | 'Resubmission requested'
+export const KYC_STATUSES: KycStatus[] = ['Awaiting admin approval', 'Under Verification', 'Approved', 'Resubmission requested']
+export const KYC_TONE: Record<KycStatus, string> = { 'Awaiting admin approval': 'neutral', 'Under Verification': 'info', Approved: 'success', 'Resubmission requested': 'danger' }
+export const KYC_LABEL: Record<KycStatus, string> = { 'Awaiting admin approval': 'Awaiting admin approval', 'Under Verification': 'Awaiting check', Approved: 'Approved', 'Resubmission requested': 'Resubmission requested' }
 export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'Rent Agreement'] as const
 export type KycDocType = (typeof KYC_DOCS)[number]
 export type KycCase = {

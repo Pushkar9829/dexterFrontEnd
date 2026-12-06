@@ -97,20 +97,32 @@ export type ApplicationForm = {
   // 4 · CRA & ATMs
   craCoverage: YesNo
   craAgency: string
+  /** 42 · WLA ATM (settlement) account bank — with `proposedBranch` as its branch (UAT 06.12.2026 §9–10). */
+  wlaBankName?: string
   proposedBranch: string
   branchManager: string
   branchManagerNumber: string
   solIfsc: string
   branchDistance: string
+  /** 47 · is there an ATM nearby? 'No' needs the explicit confirmation below (UAT 06.12.2026 §11). */
+  nearbyAtmAvailable?: YesNo
+  noNearbyAtmConfirmed?: boolean
   nearestAtms: AtmRow[]
   hitachiAtms: AtmRow[]
   signature: FileRef
   // 5 · Documents
   documents: { status: YesNo; file: FileRef }[]
+  /** GST / MSME information (UAT 06.12.2026 §19): which certificate(s) the applicant has; GST may come later. */
+  gstMsmeType?: '' | 'GST' | 'MSME' | 'Both' | 'Not available'
+  msmeCertificate?: FileRef
+  msmeNumber?: string
   // 6 · Images & office
   images: FileRef[]
   siteNumber: string
   sourcedBy: string
+  /** Source By: a registered employee or vendor (UAT 06.12.2026 §12) and its employee / vendor code. */
+  sourcedByType?: '' | 'Employee' | 'Vendor'
+  sourcedByCode?: string
   sourcingCode: string
   // ── Master & Super Master Franchise Application (Sections A - L) ────────
   // Section A. Franchise & Territory
@@ -124,6 +136,7 @@ export type ApplicationForm = {
   territoryExclusivity: string
   applicationSource: string
   referredBy: string
+  referredByCode?: string
   existingDexterFranchiseId: string
 
   // Section B. Business & Legal Entity
@@ -315,11 +328,11 @@ export const LOCATIONS: Record<string, { cities: string[]; circles: string[] }> 
   Telangana: { cities: ['Hyderabad', 'Warangal'], circles: ['Hyderabad Zone'] },
 }
 export const STATES = Object.keys(LOCATIONS)
-export const RBI_CATEGORIES = ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Tier 5', 'Tier 6']
+export const RBI_CATEGORIES = ['Metro', 'Urban', 'Semi Urban', 'Rural', 'NA']
 export const SITE_TYPES = ['Full Shop', 'Shop in Shop']
 export const TIS_TYPES = ['Full TIS', 'SIS TIS', 'NO TIS']
 export const PROJECT_TYPES = ['WLA Franchise Model']
-export const BUSINESS_TYPES = ['Proprietorship', 'Partnership', 'Private Limited', 'LLP', 'Public Limited']
+export const BUSINESS_TYPES = ['Individual', 'Proprietorship', 'Partnership', 'Private Limited', 'LLP', 'Public Limited']
 export const PLANS = ['Sapphire', 'Topaz', 'Emerald']
 export const APPLICANT_TYPES: ApplicantType[] = ['Franchise', 'Master Franchise', 'Super Master Franchise']
 export const STATUSES: AppStatus[] = ['Under review', 'KYC pending', 'Approved', 'Rejected', 'Draft']

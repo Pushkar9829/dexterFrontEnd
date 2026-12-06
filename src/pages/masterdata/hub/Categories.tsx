@@ -19,8 +19,8 @@ export default function Categories() {
   const [tab, setTab] = useState<CategoryKey>('projectTypes')
   return (
     <PageShell title="Category Masters" sub="Classification masters used across Master Data (§8). Only Super Admin / Admin can add or activate / deactivate items.">
-      <Tabs<CategoryKey> value={tab} onChange={setTab} tabs={KEYS.map((k) => ({ key: k, label: CATEGORY_META[k].title, count: cats[k].length }))} />
-      <CategoryPanel key={tab} catKey={tab} items={cats[tab]} />
+      <Tabs<CategoryKey> value={tab} onChange={setTab} tabs={KEYS.map((k) => ({ key: k, label: CATEGORY_META[k].title, count: (cats[k] ?? []).length }))} />
+      <CategoryPanel key={tab} catKey={tab} items={cats[tab] ?? []} />
     </PageShell>
   )
 }

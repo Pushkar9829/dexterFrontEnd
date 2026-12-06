@@ -32,7 +32,7 @@ const toLocal = (k: KycCase): V1Case => ({
   applicant: k.applicant,
   loi: k.loi,
   region: k.region,
-  status: k.status,
+  status: k.status === 'Awaiting admin approval' ? 'Under Verification' : k.status,
   docs: KYC_DOCS.map((type) => {
     const d = k.docs.find((x) => x.type === type)
     return { type, checked: !!d?.checked, versions: [...(d?.versions ?? [])].sort((a, b) => b.v - a.v).map((v) => ({ v: v.v, file: v.file, at: v.at, by: v.by })) }

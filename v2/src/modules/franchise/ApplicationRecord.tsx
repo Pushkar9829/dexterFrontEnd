@@ -11,6 +11,7 @@ import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { KycReview } from './Kyc'
 import { ReasonModal } from './ReasonModal'
+import { AppDocuments, GstCard, type AppGst } from './ApplicationDocs'
 import { APP_TONE, KYC_LABEL, KYC_TONE, maskTail, message, ToneBadge, useRights, type AppStatus, type KycCase } from './shared'
 
 // Application record: what was applied for, the KYC review in place, decisions and history.
@@ -29,6 +30,8 @@ type ApiApplication = {
   kycCaseId?: string
   decision?: { by: string; at: string; reason?: string }
   network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string }
+  adminApproval?: { by: string; at: string; note?: string }
+  gst?: AppGst
   history?: { at: string; by: string; from?: AppStatus; to: AppStatus; note?: string }[]
   createdBy?: string
   submittedAt?: string
@@ -60,7 +63,7 @@ export default function ApplicationRecord() {
   const kyc = useApi(() => (app.data?.kycCaseId ? get<KycCase>(`/onboarding/kyc/${encodeURIComponent(app.data.kycCaseId)}`) : Promise.resolve(null)), [app.data?.kycCaseId])
   const [wizard, setWizard] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
-  const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | null>(null)
+  const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | null>(null)
   const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(null)
   const tab = params.get('tab') || 'overview'
 
@@ -96,7 +99,7 @@ export default function ApplicationRecord() {
       setBusy(null)
     }
   }
-  const setStatusTo = (status: 'Under review' | 'KYC pending', note?: string) =>
+  const setStatusTo = (status: 'Under review' | 'KYC pending' | 'Draft', note?: string) =>
     apiEnabled ? post(`/onboarding/applications/${enc}/status`, { status, note }) : Promise.resolve(setStatusLocal([a.appId], status, note))
   const decision = (d: 'Approved' | 'Rejected', reason?: string) =>
     apiEnabled ? post(`/onboarding/applications/${enc}/decision`, { decision: d, reason }) : Promise.resolve(setStatusLocal([a.appId], d, reason))
@@ -115,6 +118,14 @@ export default function ApplicationRecord() {
       form: { ...emptyForm(), ...f } as ApplicationForm,
     } as Application)
 
+  /** UAT 06.12 §16–18: the checker (Admin, not the maker) verifies the data and documents; only then may KYC start. */
+  const adminApprove = {
+    key: 'kyc',
+    title: 'Verify & approve the application',
+    text: 'You confirm the application data and documents are correct. The application moves to KYC pending and its KYC case is unlocked for verification. The maker of the application cannot approve it.',
+    label: 'Verify & approve',
+    run: () => setStatusTo('KYC pending', 'Data and documents verified by admin'),
+  }
   // Mock mode has no KYC link on applications and no server check, so approval is not held back there (current app).
   const kycApproved = !apiEnabled || kycCase?.status === 'Approved'
   const docsGiven = Array.isArray(f.documents) ? (f.documents as { status?: string }[]).filter((d) => d?.status === 'Yes').length : 0
@@ -170,9 +181,14 @@ export default function ApplicationRecord() {
                 Reject
               </Button>
             ) : null}
-            {a.status === 'Under review' && allow('Edit') ? (
-              <Button size="sm" icon="arrowRight" onClick={() => setConfirm({ key: 'kyc', title: 'Move to KYC pending', text: 'A KYC case opens for this applicant and appears in the KYC queue.', label: 'Move to KYC pending', run: () => setStatusTo('KYC pending') })}>
-                Move to KYC pending
+            {a.status === 'Under review' && allow('Approve') ? (
+              <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setReasonFor('return')}>
+                Return for correction
+              </Button>
+            ) : null}
+            {a.status === 'Under review' && allow('Approve') ? (
+              <Button size="sm" icon="check" onClick={() => setConfirm(adminApprove)}>
+                Verify &amp; approve
               </Button>
             ) : null}
             {a.status === 'KYC pending' && allow('Approve') ? (
@@ -195,6 +211,23 @@ export default function ApplicationRecord() {
         {a.updatedAt ? ` · updated ${fmtDateTime(a.updatedAt)}` : ''}
       </p>
 
+      {a.status === 'Under review' ? (
+        <Alert tone="info" className="mb-3" title="Waiting for admin approval">
+          The data is already visible in Master Data and in KYC{a.kycCaseId ? ` (case ${a.kycCaseId})` : ''}, but KYC verification starts only after an Admin verifies and approves this application.
+          Wrong or incomplete documents? Use “Return for correction”.
+        </Alert>
+      ) : null}
+      {a.status === 'Draft' && a.history?.length && a.history[a.history.length - 1]?.from === 'Under review' ? (
+        <Alert tone="warning" className="mb-3" title={`Returned for correction by ${a.history[a.history.length - 1]!.by}`}>
+          {a.history[a.history.length - 1]!.note} — correct the form and submit again.
+        </Alert>
+      ) : null}
+      {a.adminApproval && a.status !== 'Under review' && a.status !== 'Draft' ? (
+        <p className="mb-3 text-xs text-muted">
+          Admin approved by <span className="font-medium text-ink">{a.adminApproval.by}</span> on {fmtDateTime(a.adminApproval.at)}
+          {a.adminApproval.note ? ` · ${a.adminApproval.note}` : ''}
+        </p>
+      ) : null}
       {a.status === 'KYC pending' && !kycApproved ? (
         <Alert tone="info" className="mb-3" title="Waiting for KYC">
           Approval opens once the KYC case is approved{kycCase ? ` (now: ${KYC_LABEL[kycCase.status]})` : ''}. Review it on the KYC tab.
@@ -220,6 +253,7 @@ export default function ApplicationRecord() {
         param="tab"
         tabs={[
           { value: 'overview', label: 'Application' },
+          { value: 'documents', label: 'Documents' },
           { value: 'kyc', label: kycCase ? `KYC · ${KYC_LABEL[kycCase.status]}` : 'KYC' },
           { value: 'history', label: 'History', count: a.history?.length ?? 0 },
         ]}
@@ -292,19 +326,26 @@ export default function ApplicationRecord() {
             <DetailList
               items={[
                 !isMaster ? { label: 'Documents attached', value: `${docsGiven} marked as provided` } : null,
-                { label: 'Sourced by', value: str(f.sourcedBy) },
+                { label: 'Sourced by', value: str(f.sourcedBy) ? `${f.sourcedBy}${f.sourcedByCode ? ` · ${f.sourcedByType ?? ''} ${f.sourcedByCode}` : ''}` : undefined },
+                { label: 'GST / MSME', value: str(f.gstMsmeType) },
                 { label: 'Sourcing code', value: str(f.sourcingCode) },
-                { label: 'KYC case', value: a.kycCaseId ? <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(a.kycCaseId)}`}>{a.kycCaseId}</Link> : 'Opens when the application moves to KYC pending' },
+                { label: 'KYC case', value: a.kycCaseId ? <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(a.kycCaseId)}`}>{a.kycCaseId}</Link> : 'Opens when the application is submitted' },
               ]}
             />
-            <div className="border-t border-line px-4 py-2">
+            <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2">
               <Button size="sm" variant="ghost" icon="eye" onClick={() => setWizard(true)}>
                 {a.status === 'Draft' && allow('Edit') ? 'Resume the form' : 'See every section of the form'}
               </Button>
+              <Link to="?tab=documents" className="inline-flex items-center gap-1 px-2 text-[13px] font-medium text-brand-700 hover:underline">
+                All uploaded documents
+              </Link>
             </div>
           </Card>
+          {a.status !== 'Draft' ? <GstCard appId={a.appId} gst={a.gst} formGstin={str(f.gstin)} onChanged={sync} /> : null}
         </div>
       ) : null}
+
+      {tab === 'documents' ? <AppDocuments appId={a.appId} form={f} /> : null}
 
       {tab === 'kyc' ? (
         !a.kycCaseId ? (
@@ -312,11 +353,11 @@ export default function ApplicationRecord() {
             <EmptyState
               icon="checkCircle"
               title="No KYC case yet"
-              description={a.status === 'Under review' ? 'Moving the application to KYC pending opens a KYC case here.' : 'This application has no KYC case.'}
+              description={a.status === 'Under review' ? 'Approving the application (Verify & approve) opens its KYC case for verification.' : 'The KYC case opens when the application is submitted.'}
               action={
-                a.status === 'Under review' && allow('Edit') ? (
-                  <Button size="sm" onClick={() => setConfirm({ key: 'kyc', title: 'Move to KYC pending', text: 'A KYC case opens for this applicant and appears in the KYC queue.', label: 'Move to KYC pending', run: () => setStatusTo('KYC pending') })}>
-                    Move to KYC pending
+                a.status === 'Under review' && allow('Approve') ? (
+                  <Button size="sm" onClick={() => setConfirm(adminApprove)}>
+                    Verify &amp; approve
                   </Button>
                 ) : null
               }
@@ -385,6 +426,17 @@ export default function ApplicationRecord() {
       ) : null}
       {reasonFor === 'reject' ? (
         <ReasonModal title={`Reject ${a.appId}`} description={a.applicantName} confirm="Reject" label="Rejection reason" busy={busy === 'reject'} onClose={() => setReasonFor(null)} onConfirm={(r) => act('reject', () => decision('Rejected', r), `${a.appId} rejected`)} />
+      ) : null}
+      {reasonFor === 'return' ? (
+        <ReasonModal
+          title={`Return ${a.appId} for correction`}
+          description="The application goes back to the maker as a draft with your note. Say what is wrong or missing."
+          confirm="Return for correction"
+          label="What needs correction"
+          busy={busy === 'return'}
+          onClose={() => setReasonFor(null)}
+          onConfirm={(r) => act('return', () => setStatusTo('Draft', r), `${a.appId} returned for correction`)}
+        />
       ) : null}
       {reasonFor === 'delete' ? (
         <ReasonModal

@@ -48,7 +48,7 @@ const appRow = (a: PendingApp): FrRow => ({
   key: `app-${a.appId}`,
   app: true,
   atmId: a.form?.existingAtmId || undefined,
-  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', status: a.status, kyc: '', updatedAt: a.submittedAt } as unknown as ApiFranchise,
+  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt } as unknown as ApiFranchise,
 })
 const hrefOf = (r: FrRow) => (r.app ? `/onboarding/applications/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
 const atmRows = (list: ApiFranchise[]): FrRow[] =>

@@ -64,7 +64,7 @@ export function SiteDetailsSection({ form: f, set, attach, errors: e, readOnly: 
                 value={f.rbiCategory}
                 display={f.rbiCategory && RBI_LABEL[f.rbiCategory] ? `${f.rbiCategory} · ${RBI_LABEL[f.rbiCategory]}` : f.rbiCategory}
                 readOnly={ro}
-                options={RBI_CATEGORIES.map((r) => ({ value: r, label: `${r} · ${RBI_LABEL[r]}` }))}
+                options={RBI_CATEGORIES.map((r) => ({ value: r, label: RBI_LABEL[r] ? `${r} · ${RBI_LABEL[r]}` : r }))}
                 onChange={(v) => set({ rbiCategory: v })}
                 error={e.rbiCategory}
               />

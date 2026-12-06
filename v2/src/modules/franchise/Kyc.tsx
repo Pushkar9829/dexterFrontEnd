@@ -20,6 +20,7 @@ import { ONBOARDING_LINKS, QuickLinks } from './links'
 const FILTERS = ['tab', 'q', 'region'] as const
 const TABS: { value: string; label: string; status?: KycStatus }[] = [
   { value: 'all', label: 'All' },
+  { value: 'admin', label: 'Awaiting admin approval', status: 'Awaiting admin approval' },
   { value: 'open', label: 'Awaiting check', status: 'Under Verification' },
   { value: 'approved', label: 'Approved', status: 'Approved' },
   { value: 'resubmit', label: 'Resubmission requested', status: 'Resubmission requested' },
@@ -301,7 +302,8 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
   const navigate = useNavigate()
   const allow = useRights('Onboarding')
   const canReview = allow('Edit') || allow('Approve')
-  const canDecide = allow('Approve')
+  const awaitingAdmin = k.status === 'Awaiting admin approval'
+  const canDecide = allow('Approve') && !awaitingAdmin
   const canUpload = allow('Edit')
   const locked = k.status !== 'Under Verification'
   const enc = encodeURIComponent(k.caseId)
@@ -428,6 +430,20 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
       <div className="flex min-w-0 flex-col gap-4">
+        {awaitingAdmin ? (
+          <Alert tone="warning" title="Waiting for admin approval of the application">
+            The applicant's data and documents are shown here from registration, but KYC checks, verification and the decision open only after an Admin verifies and approves
+            {k.applicationId ? (
+              <>
+                {' '}application{' '}
+                <Link className="font-medium underline" to={`/onboarding/applications/${encodeURIComponent(k.applicationId)}`}>
+                  {k.applicationId}
+                </Link>
+              </>
+            ) : ' the application'}
+            .
+          </Alert>
+        ) : null}
         {k.status === 'Approved' ? <Alert tone="success" title="KYC approved">The case is locked. Approved by {k.decision?.by ?? '—'} on {k.decision?.at ? fmtDateTime(k.decision.at) : '—'}.</Alert> : null}
         {k.status === 'Resubmission requested' ? (
           <Alert tone="warning" title="Resubmission requested">
