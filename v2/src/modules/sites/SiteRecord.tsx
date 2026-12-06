@@ -4,12 +4,12 @@
 // lib/rbac (Master Data stays hidden from roles without Master Data access: they see only the project tabs).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { getSiteById, loadSite, projectStatusOf, useNetwork, useSites } from '@/data/network'
+import { getSiteById, loadSite, projectStatusOf, useSites } from '@/data/network'
 import { refreshProject } from '@/data/projects'
 import { apiEnabled } from '@/lib/api'
 import { can, currentRole, masterAccess, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { canEditTab, hierarchyOf, visibleTabs } from '@/pages/masterdata/sites/siteData'
+import { canEditTab, visibleTabs } from '@/pages/masterdata/sites/siteData'
 import { useSiteMasterData } from '@/pages/projects/metrics'
 import { Badge, Button, Card, EmptyState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
@@ -89,21 +89,18 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   const role = useRole()
   const access = masterAccess(role)
   const { isReport } = useReportMode()
-  const network = useNetwork()
   const [sp, setSp] = useSearchParams()
   const site = row.site
-  const h = useMemo(() => hierarchyOf(network, site.frId), [network, site.frId])
-  const node = network.nodes[site.frId]
   const master = access !== 'none'
   const vis = visibleTabs(access)
   const edit = (t: Parameters<typeof canEditTab>[1]) => !isReport && canEditTab(access, t)
 
   const tabs = useMemo(() => {
     const list: { value: TabKey; label: string }[] = []
-    if (vis.includes('basic')) list.push({ value: 'details', label: 'Details' })
-    list.push({ value: 'project', label: 'Project' })
-    if (vis.includes('progress')) list.push({ value: 'progress', label: 'Progress' })
+    if (vis.includes('basic')) list.push({ value: 'details', label: 'Site & ATM details' })
+    if (vis.includes('progress')) list.push({ value: 'progress', label: 'Step status' })
     list.push({ value: 'installation', label: 'Installation' })
+    list.push({ value: 'project', label: 'Project' })
     if (vis.includes('account') || vis.includes('payout')) list.push({ value: 'account', label: 'Account and payout' })
     if (vis.includes('legal')) list.push({ value: 'legal', label: 'Legal' })
     if (vis.includes('tis')) list.push({ value: 'tis', label: 'TIS' })
@@ -161,18 +158,16 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         <Facts
           cols={6}
           items={[
-            { label: 'Franchise', value: <Link to={withReport(`/franchise/network/${enc(site.frId)}`, isReport)} className="text-brand-700 hover:underline"><Val v={row.fr?.name} /></Link> },
-            { label: 'FR ID', value: site.frId },
-            { label: 'FR code', value: <Val v={node?.code} /> },
-            { label: 'Parent group', value: <Val v={h.parentLabel} /> },
-            master ? { label: 'Parent SMF', value: <Val v={h.smf} /> } : { label: 'Super master franchise', value: row.hier.smf || '—' },
-            master ? { label: 'Parent MF', value: <Val v={h.mf} /> } : { label: 'Master franchise', value: row.hier.mf || '—' },
-            master ? { label: 'Team leader', value: <Val v={h.tl} /> } : null,
+            // Site master shows the site and its ATM only (client 07.12); the franchise is one link, its hierarchy lives in Franchise master data.
             { label: 'ATM ID', value: <span className="tabular-nums">{site.atmId}</span> },
-            { label: 'Project ID', value: <Val v={site.projectId || row.p.id} /> },
-            { label: 'LOI number', value: row.p.loiNumber || 'LOI pending' },
+            { label: 'Machine type', value: <Val v={site.machineType} /> },
+            { label: 'Project type / plan', value: <Val v={[site.projectType, site.plan].filter(Boolean).join(' · ')} /> },
+            { label: 'Site type', value: <Val v={site.siteType} /> },
             { label: 'Location', value: [site.location, site.district, site.state].filter(Boolean).join(', ') || '—' },
-            !master ? { label: 'Address', value: [site.address, site.pin ? `PIN ${site.pin}` : ''].filter(Boolean).join(' · ') || '—' } : null,
+            { label: 'Address', value: [site.address, site.pin ? `PIN ${site.pin}` : ''].filter(Boolean).join(' · ') || '—' },
+            { label: 'Installation', value: <Status s={site.installation} /> },
+            { label: 'Project ID', value: <Val v={site.projectId || row.p.id} /> },
+            { label: 'Franchise', value: <Link to={withReport(`/franchise/master-data/${enc(site.frId)}`, isReport)} className="text-brand-700 hover:underline"><Val v={row.fr?.name || site.frId} /></Link> },
             { label: 'Overall completion', value: <Progress pct={row.pct} className="max-w-40" /> },
           ]}
         />

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFranchises, type Franchise } from '@/data/franchises'
-import { ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
+import { COMPLETION_STEPS, ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
 import { can, masterAccess, useRole, type MasterAccess } from '@/lib/rbac'
 import { maskAccount } from '@/lib/mask'
 import { downloadCsv } from '@/lib/export'
@@ -41,9 +41,6 @@ const BASE_COLS: Col[] = [
   text('projectId', 'Project ID', PROJ, (r) => r.site.projectId),
   text('frId', 'FR ID', ALL, (r) => r.site.frId),
   { key: 'frName', label: 'Franchise', access: ALL, cell: (r) => <span className="block max-w-56 truncate" title={r.frName}><Val v={r.frName} /></span>, csv: (r) => pend(r.frName) },
-  text('smf', 'Parent SMF', PROJ, (r) => r.h.smf),
-  text('mf', 'Parent MF', PROJ, (r) => r.h.mf),
-  text('tl', 'Team leader', PROJ, (r) => r.h.tl),
   text('projectType', 'Project type', PROJ, (r) => r.site.projectType),
   text('plan', 'Plan', PROJ, (r) => r.site.plan),
   text('siteType', 'Site type', PROJ, (r) => r.site.siteType),
@@ -63,6 +60,8 @@ const BASE_COLS: Col[] = [
   status('accountStatus', 'Account mapping', FIN, (r) => r.accountStatus),
   status('agreementStatus', 'Agreement', LEG, (r) => r.agreementStatus),
   text('tisBy', 'TIS created by', PROJ, (r) => r.tisBy),
+  // Status of each completion step (client 07.12: Site master shows every step's status; update on the site's Step status tab).
+  ...COMPLETION_STEPS.map((st) => status(`step_${st.key}`, st.label.split(' (')[0], ALL, (r) => r.site.steps?.[st.key]?.status ?? 'Not Started')),
   { key: 'completion', label: 'Completion', access: PROJ, cell: (r) => <Progress pct={r.pct} className="w-28" />, csv: (r) => `${r.pct}%` },
   { key: 'updated', label: 'Last updated', access: ALL, cell: (r) => <span className="whitespace-nowrap text-muted">{dDate(r.site.updatedAt)}</span>, csv: (r) => dDate(r.site.updatedAt) },
   {
@@ -80,15 +79,15 @@ const BASE_COLS: Col[] = [
 ]
 // The Sr. No. column (fixed, as in the current app) is the row position on screen; added in the table below.
 
-const FILTERS = ['q', 'status', 'siteId', 'atmId', 'frName', 'smf', 'mf', 'tl', 'projectType', 'plan', 'siteType', 'accountType', 'machineType', 'manager', 'engineer', 'projectStatus', 'legalStatus', 'accountStatus', 'completion'] as const
+const FILTERS = ['q', 'status', 'siteId', 'atmId', 'frName', 'projectType', 'plan', 'siteType', 'accountType', 'machineType', 'manager', 'engineer', 'projectStatus', 'legalStatus', 'accountStatus', 'completion'] as const
 type FKey = (typeof FILTERS)[number]
 type DialogKey = Exclude<FKey, 'q' | 'status'>
 const FILTER_LABEL: Record<DialogKey, string> = {
-  siteId: 'Site ID', atmId: 'ATM ID', frName: 'Franchise', smf: 'SMF', mf: 'MF', tl: 'Team leader', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', accountType: 'Account type',
+  siteId: 'Site ID', atmId: 'ATM ID', frName: 'Franchise', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', accountType: 'Account type',
   machineType: 'Machine type', manager: 'Manager / RM', engineer: 'Engineer', projectStatus: 'Project status', legalStatus: 'Legal status', accountStatus: 'Account mapping', completion: 'Completion',
 }
 const FILTER_ACCESS: Record<DialogKey, MasterAccess[]> = {
-  siteId: ALL, atmId: ALL, frName: ALL, smf: PROJ, mf: PROJ, tl: PROJ, projectType: PROJ, plan: PROJ, siteType: PROJ, accountType: FIN, machineType: PROJ,
+  siteId: ALL, atmId: ALL, frName: ALL, projectType: PROJ, plan: PROJ, siteType: PROJ, accountType: FIN, machineType: PROJ,
   manager: PROJ, engineer: PROJ, projectStatus: PROJ, legalStatus: LEG, accountStatus: FIN, completion: PROJ,
 }
 const TEXT_FILTERS: DialogKey[] = ['siteId', 'atmId', 'frName']
@@ -129,9 +128,6 @@ export default function SitesList() {
   }, [sm.custom, sm.hidden, access])
 
   const options = useMemo<Partial<Record<DialogKey, string[]>>>(() => ({
-    smf: uniq(rows.map((r) => r.h.smf)),
-    mf: uniq(rows.map((r) => r.h.mf)),
-    tl: uniq(rows.map((r) => r.h.tl)),
     projectType: uniq([...cats.projectTypes.map((c) => c.name), ...rows.map((r) => r.site.projectType)]),
     plan: uniq([...cats.plans.map((c) => c.name), ...rows.map((r) => r.site.plan)]),
     siteType: uniq([...cats.siteTypes.map((c) => c.code), ...rows.map((r) => r.site.siteType)]),
@@ -155,9 +151,6 @@ export default function SitesList() {
       if (f.siteId && !has(s.siteId, f.siteId)) return false
       if (f.atmId && !has(s.atmId, f.atmId)) return false
       if (f.frName && !has(r.frName, f.frName) && !has(s.frId, f.frName)) return false
-      if (f.smf && r.h.smf !== f.smf) return false
-      if (f.mf && r.h.mf !== f.mf) return false
-      if (f.tl && r.h.tl !== f.tl) return false
       if (f.projectType && s.projectType !== f.projectType) return false
       if (f.plan && s.plan !== f.plan) return false
       if (f.siteType && s.siteType !== f.siteType) return false
