@@ -98,7 +98,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'sites', title: 'Sites by state', icon: 'mapPin', to: '/master-data/sites', items: (d) => (d.byState ?? []).slice(0, 10).map((s: Data) => ({ label: s.state || '—', value: s.count })) },
       { from: 'sites', title: 'Sites by type', icon: 'atm', items: (d) => (d.byType ?? []).map((s: Data) => ({ label: s.siteType || '—', value: s.count })) },
       { from: 'proj', title: 'Projects by stage', icon: 'folder', to: '/projects/active', items: (d) => bars(d.lifecycle) },
-      { from: 'sites', title: 'Site setup progress', icon: 'listChecks', to: '/master-data/setup-tracker', items: (d) => (d.steps ?? []).map((s: Data) => ({ label: s.label, value: s.completed, hint: s.dept ? `· ${s.dept}` : undefined })) },
+      { from: 'sites', title: 'Site setup progress', icon: 'listChecks', items: (d) => (d.steps ?? []).map((s: Data) => ({ label: s.label, value: s.completed, hint: s.dept ? `· ${s.dept}` : undefined })) },
     ],
   },
 

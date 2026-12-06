@@ -436,7 +436,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
     <div>
       <PageHeader
         title={isReport ? 'Apna app user details' : isNew ? 'New Apna app registration' : `Apna app registration · S.N. ${initial.sn}`}
-        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Franchises', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
+        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Master data', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
         meta={isReport ? <Badge tone="info">View only (report)</Badge> : ro ? <Badge tone="neutral">View only</Badge> : null}
         actions={
           <>

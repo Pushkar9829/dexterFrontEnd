@@ -6,19 +6,20 @@ export const NAV_DESC: Record<string, string> = {
   '/notifications': 'Alerts and notices for you',
   '/reports': 'Registers, data reports and exports',
   '/governance/atm-audit-trail': 'Every ATM with a downloadable audit-trail PDF',
-  '/operations/mis': 'MIS reports for operations',
+  '/operations/mis': 'MIS reports, AI insights and escalation rules',
+  '/operations/hamp-report': 'HAMP compliance by site and month',
   '/operations/ai-overview': 'Insights, rules and escalations',
   '/mobile': 'Try the franchise app in the browser',
   '/user/help-support': 'Guides, FAQs and support tickets',
   '/my-pvc': 'Your police verification certificate',
   // Sites & franchises
   '/master-data/sites': 'ATM sites, IDs and mappings',
-  '/projects/active': 'Site projects and their lifecycle',
+  '/projects/active': 'Every site, its mapping and lifecycle',
   '/projects/installation': 'Readiness and site activation',
-  '/franchise': 'Franchise network and tiers',
+  '/franchise': 'Franchise master data: every franchise, tier and ATM',
   '/franchise/apna-app': 'Apna app franchise records',
   '/franchise/onboarding': 'Network registration links',
-  '/franchise/transfers': 'Franchise transfers and portability',
+  '/franchise/transfers': 'Re-map a franchise to a new parent (SMF / MF / Company / Team Leader)',
   '/franchise/exits': 'Franchise exits and settlement',
   '/onboarding/applications': 'New franchise applications',
   '/kyc': 'Verify franchise documents',
@@ -40,7 +41,6 @@ export const NAV_DESC: Record<string, string> = {
   '/operations/txn-data': 'ATM transaction data',
   '/operations/wla-statement': 'White-label ATM statements',
   '/operations/rp-rolls': 'Receipt paper roll stock',
-  '/operations/hamp-report': 'HAMP report',
   '/operations/tds': 'TDS letters and certificates',
   '/operations/site-expenses': 'Rent, electricity and site costs',
   // Money
@@ -104,8 +104,8 @@ export const NAV_DESC: Record<string, string> = {
 }
 
 /** The box's one-line description: the written one, else the first few search keywords. */
-export function descFor(link: { to: string; keywords?: string }): string {
-  const d = NAV_DESC[link.to]
+export function descFor(link: { to: string; keywords?: string; desc?: string }): string {
+  const d = link.desc ?? NAV_DESC[link.to]
   if (d) return d
   if (link.to.startsWith('/section/') && link.to.endsWith('/overview')) return 'Key numbers, queues and trends across every page in this area'
   const words = (link.keywords ?? '').split(/\s+/).filter(Boolean).slice(0, 5).join(' ')

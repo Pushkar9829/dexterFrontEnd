@@ -97,9 +97,9 @@ export const routes = (
 )
 
 export const nav = [
-  { path: '/franchise', label: 'Franchises', icon: 'building', group: 'Franchise', keywords: 'network tiers smf mf fr dossier sd master data database registration' },
+  { path: '/franchise', label: 'Master data', icon: 'building', group: 'Franchise', keywords: 'network tiers smf mf fr dossier sd master data database registration' },
   { path: '/onboarding/applications', label: 'Franchise registrations', icon: 'userPlus', group: 'Franchise', keywords: 'applications onboarding registration approvals wizard network smf mf fr method a b apna app field app' },
   { path: '/kyc', label: 'KYC queue', icon: 'checkCircle', group: 'Franchise', keywords: 'kyc verification documents pan aadhaar upload' },
-  { path: '/franchise/transfers', label: 'Franchise transfers', icon: 'arrowLeftRight', group: 'Franchise', keywords: 'portability noc transfer history remap parent' },
+  { path: '/franchise/transfers', label: 'Franchise mapping', icon: 'arrowLeftRight', group: 'Franchise', keywords: 'franchise transfers portability noc transfer history remap parent mapping' },
   { path: '/franchise/exits', label: 'Franchise exits', icon: 'logOut', group: 'Franchise', keywords: 'exit hand over network close franchise' },
 ]

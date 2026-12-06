@@ -81,6 +81,15 @@ export function SetupTracker() {
   )
 }
 
+/** The tracker without its own page frame: shown as a section of the Sites & Projects Overview (the box was merged there). */
+export function SetupTrackerPanel() {
+  return (
+    <HubLoad which={['sites']}>
+      <Monitoring />
+    </HubLoad>
+  )
+}
+
 function Monitoring() {
   const { sites } = useSites()
   const frMap = useFrMap()

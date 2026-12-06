@@ -207,7 +207,7 @@ function Hierarchy() {
     <div>
       <PageHeader
         title="Franchise hierarchy"
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
         actions={
           <>
             <Button variant="secondary" size="sm" icon="chevronDown" onClick={expandTop}>

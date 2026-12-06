@@ -126,10 +126,10 @@ function TransferHistory() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Transfer history"
+        title="Mapping history"
         breadcrumbs={[
-          { label: 'Franchises', to: '/franchise' },
-          { label: 'Franchise transfers', to: '/franchise/transfers' },
+          { label: 'Master data', to: '/franchise' },
+          { label: 'Franchise mapping', to: '/franchise/transfers' },
         ]}
         meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
         singleLine

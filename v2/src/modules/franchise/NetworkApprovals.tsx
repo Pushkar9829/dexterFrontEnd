@@ -156,7 +156,7 @@ function NetworkApprovals() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Admin approvals"
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
         actions={
           <>
             <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Registration, code, name, request…" aria-label="Search approvals" />

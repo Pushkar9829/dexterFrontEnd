@@ -190,7 +190,7 @@ function DashboardView({ tier }: { tier: Tier }) {
     <div>
       <PageHeader
         title={`${TIER_LONG[tier]} dashboard`}
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
         actions={
           <>
             <Button variant="secondary" size="sm" icon="layers" onClick={() => navigate('/franchise/hierarchy')}>

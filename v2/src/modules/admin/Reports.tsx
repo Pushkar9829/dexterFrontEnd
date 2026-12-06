@@ -34,71 +34,11 @@ import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkBu
 import { useToast } from '~/ds/useToast'
 import { usePageSize } from '~/lib/listState'
 import { ClientList, ReasonDialog, fmtD, fmtDT, type Col } from './shared'
+import { REPORT_HUB as HUB } from './reportHub'
 
 // ── Catalogue ──────────────────────────────────────────────────────────────
 type Entry = { key: string; name: string; desc: string; group: string; kind: 'Module register' | 'Data report' | 'Financial sheet'; to: string; source?: string }
 
-/** The current Reports hub's five sections (each opens the module's own register in report mode). */
-const HUB: { group: string; items: [string, string, string][] }[] = [
-  {
-    group: 'Operations',
-    items: [
-      ['Monthly TXNs', '/reports/monthly-txns', 'Monthly transaction count and amount with date-wise details'],
-      ['Cash loading register', '/operations/cash-loading/register?source=report', 'Daily cash loading and vault replenishment records'],
-      ['EOD consolidated report', '/operations/eod/overview?source=report', 'Consolidated end of day machine balance, physical cash and overage'],
-      ['Monthly EOD (FFM & SF)', '/operations/eod/monthly?source=report', 'Monthly EOD reconciliation for full funding and self funding sites'],
-      ['CRM EOD docket report', '/operations/eod/crm?source=report', 'CRM EOD request docket numbers and counter slips'],
-      ['Charge-back dispute', '/operations/reconciliation/charge-back?source=report', 'Disputed transactions and charge-backs'],
-      ['Dispute / failed TXNs', '/operations/reconciliation/failed-txns?source=report', 'Customer failed transaction complaints and resolution report'],
-      ['Complaints queue', '/operations/complaints?source=report', 'Customer and site complaints queue report'],
-      ['Apna App', '/franchise/apna-app?source=report', 'Apna App sync, downloads and usage report'],
-    ],
-  },
-  {
-    group: 'Accounts',
-    items: [
-      ['Security deposit', '/finance/sd?source=report', 'Franchisee security deposit payments and receipts'],
-      ['Cash loading funds (CLF)', '/finance/clf?source=report', 'CLF instalments and loading fund ledger'],
-      ['GST invoice report', '/finance/gst/invoice/data?source=report', 'GST invoice generation, tax deductions and reconciliation'],
-      ['Payout report', '/finance/payout?source=report', 'Franchise settlement payout records'],
-      ['Settlement account mapping', '/finance/settlement-bank/account-mapping?source=report', 'WLA, Axis indent and ICICI nodal sweep mappings'],
-      ['A/C change request', '/finance/settlement-bank/ac-change-request?source=report', 'Settlement and payout account change requests'],
-      ['Account opening pipeline', '/finance/settlement-bank/account-opening?source=report', 'Bank account opening status and KYC compliance'],
-      ['WLA statement', '/operations/wla-statement?source=report', 'WLA monthly statements and bank reconciliation'],
-      ['TDS letters & compliance', '/operations/tds?source=report', 'Tax deduction certificates and letters'],
-    ],
-  },
-  {
-    group: 'Daily reports',
-    items: [
-      ['Monthly CBR report', '/reports/monthly-cbr', 'ATM cash loading, denomination-wise balances and CBR records'],
-      ['Cash replenishment (CBR)', '/cbr/replenishment?source=report', 'Physical cash replenishment and vault balances'],
-      ['EOD summary', '/cbr/eod-summary?source=report', 'End of day summary and cash positions'],
-      ['CBR HAMP', '/cbr/consolidated?source=report', 'HAMP compliance cash reports'],
-      ['Additional cash loading fund', '/finance/clf?source=report', 'Overage deposits and auxiliary funds'],
-    ],
-  },
-  {
-    group: 'Compliance & legal',
-    items: [
-      ['Legal LOI report', '/legal/loi?source=report', 'Letters of intent and agreement status'],
-      ['Legal affidavit report', '/legal/affidavit?source=report', 'Sworn affidavits and notary verification records'],
-      ['Legal agreement report', '/legal/agreement?source=report', 'Master franchise agreements and legal contracts'],
-      ['FFM cheques', '/legal/fm-checks?source=report', 'Franchise fee management and post-dated cheques'],
-      ['PVC status report', '/legal/pvc?source=report', 'Police verification certificates and security clearance'],
-    ],
-  },
-  {
-    group: 'Projects',
-    items: [
-      ['Site master / projects', '/projects/active?source=report', 'Active site rollouts, coordinates and readiness status'],
-      ['Site installation', '/projects/installation?source=report', 'ATM installation, site preparation and deployment checklist'],
-      ['Task report', '/tasks/my?source=report', 'Project deliverables, milestones and routine tasks'],
-      ['Email tracker', '/email/inbox?source=report', 'Incoming and outgoing communications report'],
-      ['Notifications broadcast', '/work-management/broadcast/all?source=report','Regulatory, system and operations broadcast history'],
-    ],
-  },
-]
 const SAMPLE_DAY = fmtD(`${REF_DATE}T12:00:00+05:30`)
 const catName = (id: string) => CATEGORIES.find((c) => c.id === id)?.name ?? id
 const ENTRIES: Entry[] = [

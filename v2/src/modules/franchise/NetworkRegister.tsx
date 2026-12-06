@@ -125,7 +125,7 @@ function RegisterForm({ tier, existing, missing }: { tier: ApiReg['tier']; exist
     <div className="max-w-[1200px] pb-12">
       <PageHeader
         title={`${TIER_LONG[tier]} registration`}
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
         actions={
           <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate(-1)}>
             Back

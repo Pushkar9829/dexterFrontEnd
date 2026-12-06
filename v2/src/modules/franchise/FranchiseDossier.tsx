@@ -113,7 +113,7 @@ function FranchiseDossier() {
     [frId, payoutRole],
   )
 
-  const back = [{ label: 'Franchises', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${enc}` }]
+  const back = [{ label: 'Master data', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${enc}` }]
   if (fr.error) return <ErrorState message={fr.error} onRetry={fr.reload} />
   if (!fr.data) return <Loading label="Loading dossier…" />
   if (!fr.data.ok) {

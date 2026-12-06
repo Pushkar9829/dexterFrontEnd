@@ -68,7 +68,7 @@ function NewInstallation() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="New site installation" breadcrumbs={[{ label: 'Projects', to: '/projects/active' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
+      <PageHeader title="New site installation" breadcrumbs={[{ label: 'Site mapping', to: '/projects/active' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
       <p className="-mt-2 text-[13px] text-muted">Search the Site / LOI number given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
 
       <Card className="p-4">
@@ -268,7 +268,7 @@ function InstallationRecord({ id }: { id: string }) {
     <div className="space-y-4">
       <PageHeader
         title={r.siteId}
-        breadcrumbs={[{ label: 'Projects', to: link('/projects/active') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
+        breadcrumbs={[{ label: 'Site mapping', to: link('/projects/active') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
         meta={
           <>
             <Badge tone={toneOf(r.status)}>{r.status}</Badge>

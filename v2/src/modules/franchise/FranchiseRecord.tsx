@@ -71,7 +71,7 @@ export default function FranchiseRecord() {
   if (fr.error && !fr.data) {
     return (
       <div>
-        <PageHeader title={frId} breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]} />
+        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise' }]} />
         <ErrorState message={fr.error} onRetry={fr.reload} />
       </div>
     )
@@ -85,7 +85,7 @@ export default function FranchiseRecord() {
     <div>
       <PageHeader
         title={f.name}
-        breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
         meta={
           <>
             <Badge tone="indigo">{TIER_SHORT[f.tier]}</Badge>

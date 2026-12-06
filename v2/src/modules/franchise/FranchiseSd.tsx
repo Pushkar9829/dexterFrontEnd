@@ -76,7 +76,7 @@ function FranchiseSd() {
   if (fr.error && !fr.data)
     return (
       <div>
-        <PageHeader title={frId} breadcrumbs={[{ label: 'Franchises', to: '/franchise' }]} />
+        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise' }]} />
         <ErrorState title="Franchise not found or could not be loaded" message={fr.error} onRetry={fr.reload} />
       </div>
     )
@@ -99,7 +99,7 @@ function FranchiseSd() {
       <PageHeader
         title="Security deposits"
         breadcrumbs={[
-          { label: 'Franchises', to: '/franchise' },
+          { label: 'Master data', to: '/franchise' },
           { label: f.name, to: `/franchise/master-data/${encodeURIComponent(f.frId)}` },
         ]}
         meta={<Badge tone="indigo">{TIER_SHORT[f.tier]}</Badge>}

@@ -248,7 +248,7 @@ function TransferForm() {
       <PageHeader
         title="New transfer request"
         breadcrumbs={[
-          { label: 'Franchise transfers', to: '/franchise/transfers' },
+          { label: 'Franchise mapping', to: '/franchise/transfers' },
           ...(subject && frParam === subject.frId ? [{ label: subject.name, to: `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` }] : []),
         ]}
       />

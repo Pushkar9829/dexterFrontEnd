@@ -54,15 +54,15 @@ export const FRANCHISE_LINKS: QuickLink[] = [
   { to: '/franchise/dashboard/super-master', label: 'Network dashboards' },
   { to: '/franchise/onboarding', label: 'Network registrations' },
   { to: '/franchise/onboarding/approvals', label: 'Admin approvals' },
-  { to: '/franchise/transfers', label: 'Transfers' },
-  { to: '/franchise/transfers/history', label: 'Transfer history' },
+  { to: '/franchise/transfers', label: 'Franchise mapping' },
+  { to: '/franchise/transfers/history', label: 'Mapping history' },
   { to: '/franchise/exits', label: 'Exits' },
   { to: '/franchise/apna-app', label: 'Apna app registrations' },
   { to: '/master-data', label: 'Site master' },
 ]
 export const ONBOARDING_LINKS: QuickLink[] = [
   { to: '/onboarding/users', label: 'Employees' },
-  { to: '/franchise', label: 'Franchises' },
+  { to: '/franchise', label: 'Master data' },
   { to: '/kyc', label: 'KYC queue' },
   { to: '/kyc/upload', label: 'KYC upload' },
   { to: '/onboarding/applications?tab=Under%20review', label: 'Approvals' },

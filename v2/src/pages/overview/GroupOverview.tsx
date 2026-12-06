@@ -1,11 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Card, EmptyState, Skeleton } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { cx } from '~/ds/cx'
 import { NAV, hubPath, slugOf } from '~/shell/nav'
 import { useNavGroups } from '~/shell/navContext'
+import { routeBlock, useRole } from '@/lib/rbac'
 import { OVERVIEWS, inr, type Bar, type BarDef, type Row, type StatDef } from './config'
+
+// Sites & Projects: the Site setup tracker (department / AI pending tasks / insights) is part of this Overview.
+const SetupTrackerPanel = lazy(() => import('~/modules/sites/hub/MasterOverview').then((m) => ({ default: m.SetupTrackerPanel })))
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Loaded = Record<string, any> // source key -> data, or null when the role may not read it
@@ -50,6 +54,7 @@ export default function GroupOverview() {
   const { slug = '' } = useParams()
   const group = useNavGroups().find((g) => slugOf(g.title) === slug)
   const def = group?.key ? OVERVIEWS[group.key] : undefined
+  const role = useRole()
   const [data, setData] = useState<Loaded | null>(null)
   const [stamp, setStamp] = useState(0)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
@@ -85,6 +90,8 @@ export default function GroupOverview() {
     return path && group.links.some((l) => [l.to, ...(l.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`))) ? to : undefined
   }
   const loading = data === null
+  // Same access rule the tracker page had (Master Data overview: Admin / Project Head).
+  const tracker = group.key === 'Sites & franchises' && !routeBlock('/master-data/setup-tracker', role)
   const has = (from: string) => loading || data?.[from] != null
   const stats = def.stats.filter((s) => has(s.from)).map((s) => ({ ...s, to: own(s.to) }))
   const barCards = def.bars
@@ -157,6 +164,16 @@ export default function GroupOverview() {
                 })}
               </div>
             </Section>
+          )}
+
+          {tracker && (
+            <div id="setup-tracker" className="scroll-mt-4">
+              <Section title="Site setup tracker">
+                <Suspense fallback={<Lines />}>
+                  <SetupTrackerPanel />
+                </Suspense>
+              </Section>
+            </div>
           )}
 
           {barCards.length > 0 && (

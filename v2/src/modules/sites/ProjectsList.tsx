@@ -116,7 +116,7 @@ export default function ProjectsList() {
   const awaiting = installs.filter((r) => r.status === 'Pending Admin Approval').length
   const lifecycles: Lifecycle[] = isOther ? ['Closed', 'Archived'] : LIFECYCLES
   const recordPath = (r: SiteMasterRow) => `/projects/${r.lifecycle === 'Archived' ? 'archived' : 'active'}/${enc(r.p.id || r.site.siteId)}`
-  const title = isOther ? 'Closed and archived projects' : 'Projects'
+  const title = isOther ? 'Closed and archived sites' : 'Site mapping'
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">

@@ -4,7 +4,7 @@
 // `keywords` extra words the menu search matches.
 
 // `also`   other path prefixes whose screens belong to this page (its sub-pages and tabs that live at their own address).
-export type NavLink = { to: string; label: string; icon: string; classic?: string; keywords?: string; end?: boolean; badge?: number; also?: string[] }
+export type NavLink = { to: string; label: string; icon: string; classic?: string; keywords?: string; end?: boolean; badge?: number; also?: string[]; desc?: string }
 export type NavGroup = { title: string; icon: string; tile: string; links: NavLink[]; key?: string }
 
 const c = (classic: string, label: string, icon: string, keywords?: string): NavLink => ({ to: classic, classic, label, icon, keywords })
@@ -51,9 +51,8 @@ export const NAV: NavGroup[] = [
     tile: 'bg-brand-500',
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
-      c('/projects/active', 'Projects', 'folder', 'project site register lifecycle'),
+      c('/projects/active', 'Site mapping', 'folder', 'projects project site register lifecycle mapping'),
       c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
-      c('/master-data/setup-tracker', 'Site setup tracker', 'sparkles', 'department wise pending tasks ai insights employee wise completion prediction alerts reminders'),
     ],
   },
   {
@@ -61,7 +60,7 @@ export const NAV: NavGroup[] = [
     icon: 'building',
     tile: 'bg-orange-500',
     links: [
-      c('/franchise', 'Franchises', 'building', 'network tiers hierarchy transfers exits'),
+      c('/franchise', 'Master data', 'building', 'network tiers hierarchy transfers exits'),
       { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding', '/franchise/apna-app'] },
       c('/kyc', 'KYC', 'checkCircle', 'verification documents'),
       c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),

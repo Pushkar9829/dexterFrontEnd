@@ -30,7 +30,7 @@ export default function LegacyDossier() {
     }
   }, [frId])
 
-  const back = [{ label: 'Franchises', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${encodeURIComponent(frId)}` }]
+  const back = [{ label: 'Master data', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${encodeURIComponent(frId)}` }]
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />
   if (!state.data) return <Loading label="Loading dossier…" />
   if (!state.data.ok) {

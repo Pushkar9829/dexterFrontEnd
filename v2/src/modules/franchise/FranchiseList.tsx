@@ -132,7 +132,7 @@ export default function FranchiseList() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Franchises"
+        title="Master data"
         meta={
           total != null ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
