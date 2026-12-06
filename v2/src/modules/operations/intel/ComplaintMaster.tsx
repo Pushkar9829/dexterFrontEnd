@@ -1,12 +1,15 @@
 // Complaint master (`/operations/complaint-master`): configurable complaint categories. Each category sets the
 // department, CRM / Field team, default assignee, default priority and resolution SLA per priority used by Create
 // complaint and the task engine. Same store, audit entries and rights as the current page (Complaint › View to see,
-// Complaint › Control to add / edit / activate). As in the current app the list is kept in this browser.
+// Complaint › Control to add / edit / activate). Mock mode: as in the current app the list is kept in this browser.
+// API mode: the server's Complaint Type Master (/setup-config/complaint-types; changes Super Admin / Admin).
 import { useMemo, useState } from 'react'
 import { DEPARTMENTS, PRIORITIES, SLA_HOURS, type Department, type Priority } from '@/data/complaints'
 import { actorName, logAudit, nowIso, useHierarchy } from '@/data/workflow'
 import { complaintMasterStore, opsCan, useComplaintMaster, type AssignTeam, type ComplaintCategory } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select } from '~/ds/ui'
+import { apiEnabled } from '@/lib/api'
+import { Alert, Badge, Button, DataTable, EmptyState, Field, Input, LinkButton, Modal, Pagination, SearchInput, Select } from '~/ds/ui'
+import { ComplaintTypePanel } from '~/modules/setup/config/ComplaintTypes'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect, when } from '../shared'
@@ -108,7 +111,29 @@ function Editor({ initial, code, onClose }: { initial: Draft; code?: string; onC
   )
 }
 
+/** API mode: the server's Complaint Type Master (Setup › Complaint Type Master), the list new complaints use. */
+function ServerComplaintMaster() {
+  useOpsRights()
+  const canView = opsCan('Complaint', 'View')
+  return (
+    <IntelFrame
+      title="Complaint master"
+      active="/operations/complaint-master"
+      fill
+      sub="The client's Complaint Type Master, stored on the server and also edited in Setup › Complaint Type Master. Active types are offered when a complaint is raised (web and franchise app)."
+      actions={canView ? <LinkButton to="/setup/complaint-types" variant="secondary" size="sm" icon="settings">Open in Setup</LinkButton> : undefined}
+    >
+      {canView ? <ComplaintTypePanel /> : <AccessDenied what="Complaint master" />}
+    </IntelFrame>
+  )
+}
+
 export default function ComplaintMaster() {
+  return apiEnabled ? <ServerComplaintMaster /> : <LocalComplaintMaster />
+}
+
+/** Mock mode: the current app's browser-only complaint master (category SLA, team, default assignee). */
+function LocalComplaintMaster() {
   useOpsRights()
   const meta = useComplaintMeta()
   const rows = useComplaintMaster()

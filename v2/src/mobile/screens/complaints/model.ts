@@ -1,14 +1,25 @@
 // Complaints: data shaping and the "raise" call, same rules and API as the v1 app (MobileComplaintsScreen).
 import { apiEnabled, post } from '@/lib/api'
 import { createComplaintAsync } from '@/data/complaintsApi'
-import { CATEGORIES, DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
+import { DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
 import { emitWorkflow } from '@/data/workflow'
 import type { MobileUser } from '@/pages/mobile/data/mobileSession'
 import type { Site } from '@/data/network'
 import type { Tone } from '../../ui'
+import { typeKey, useActiveComplaintTypes, type MetaComplaintType } from '~/modules/setup/config/complaintTypeData'
 
-/** Issue master (Complaint Master categories): "Category / Sub-category". */
-export const COMPLAINT_TYPES = Object.entries(CATEGORIES).flatMap(([c, subs]) => subs.map((x) => `${c} / ${x}`))
+/** One problem type of the Complaint Type Master (FLM required, engineer type, department). */
+export type ProblemType = MetaComplaintType
+
+/**
+ * Problem types "Category / Type": API mode → the ACTIVE rows of the server's Complaint Type Master (GET /complaints/meta;
+ * edited in Setup › Complaint Type Master), demo mode → the client's sheet. `rowFor` gives the row of a picked value.
+ */
+export function useProblemTypes() {
+  const t = useActiveComplaintTypes(apiEnabled)
+  const list = (t.rows ?? []).map(typeKey)
+  return { list, loading: t.loading, rowFor: (problemType: string): ProblemType | undefined => t.find(problemType) }
+}
 export const REMARK_MIN = 10
 export const REMARK_MAX = 500
 
@@ -39,7 +50,7 @@ export function sortComplaints(xs: Complaint[]) {
 /** GPS fix taken when the photo / video was captured (UAT 04.12.2026: evidence must carry its location). */
 export type GeoFix = { lat: number; lng: number; accuracyM?: number; at: string }
 export type Draft = { atmId: string; problemType: string; flm: 'Done' | 'Not Done'; flmFixed: boolean; remark: string; photo: File | null; video: File | null; photoGeo: GeoFix | null; videoGeo: GeoFix | null }
-export const emptyDraft = (atmId: string): Draft => ({ atmId, problemType: COMPLAINT_TYPES[0], flm: 'Done', flmFixed: false, remark: '', photo: null, video: null, photoGeo: null, videoGeo: null })
+export const emptyDraft = (atmId: string): Draft => ({ atmId, problemType: '', flm: 'Done', flmFixed: false, remark: '', photo: null, video: null, photoGeo: null, videoGeo: null })
 
 /** Current position (high accuracy, 20 s). Rejects with a readable sentence when location is off or denied. */
 export function getGeoFix(): Promise<GeoFix> {
@@ -54,15 +65,21 @@ export function getGeoFix(): Promise<GeoFix> {
 }
 export const geoText = (g: GeoFix) => `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}${g.accuracyM ? ` (±${g.accuracyM} m)` : ''}`
 
-/** Which engineer handles a problem: network problems → Network engineer, power / UPS → UPS engineer, rest → ATM engineer. */
-export const engineerTypeFor = (problemType: string) => (/^Network/i.test(problemType) ? 'Network' : /^Power|UPS/i.test(problemType) ? 'UPS' : 'ATM')
+/**
+ * Which engineer handles a problem: the master row's engineer type (Setup › Complaint Type Master); without a row,
+ * network problems → Network engineer, power / UPS / electrical → UPS engineer, rest → ATM engineer.
+ */
+export const engineerTypeFor = (problemType: string, row?: Pick<ProblemType, 'engineerType'>) =>
+  row?.engineerType ?? (/^Network/i.test(problemType) ? 'Network' : /^(Power|UPS|Electrical)/i.test(problemType) ? 'UPS' : 'ATM')
+/** FLM is asked only when the master row says FLM Required = Yes (no row known: asked, as before). */
+export const flmRequiredFor = (row?: Pick<ProblemType, 'flmRequired'>) => row?.flmRequired ?? true
 
 /** Contact block shown on the form: FR (signed-in user) + site engineer (Site Master, then asset register). */
-export function contactsFor(user: MobileUser | null, sites: Site[], atmId: string, problemType = '') {
+export function contactsFor(user: MobileUser | null, sites: Site[], atmId: string, problemType = '', row?: ProblemType) {
   const atm = atmById(atmId)
   const site = sites.find((x) => x.atmId === atmId)
   // UAT 04.12.2026: show the engineer for the kind of problem (ATM / Network / UPS) — from the site's engineer mapping.
-  const type = engineerTypeFor(problemType)
+  const type = engineerTypeFor(problemType, row)
   const all = [site?.engineer, ...[...(site?.engineerHistory ?? [])].reverse()].filter((e): e is NonNullable<Site['engineer']> => !!e)
   const eng = all.find((e) => (e.type ?? 'ATM').toLowerCase() === type.toLowerCase())
   return {
@@ -80,6 +97,7 @@ export function contactsFor(user: MobileUser | null, sites: Site[], atmId: strin
 /** Checks the draft; returns an error sentence or null. */
 export function checkDraft(d: Draft, sites: Site[]): string | null {
   if (!atmById(d.atmId) || !sites.find((x) => x.atmId === d.atmId)) return 'Select one of your ATMs.'
+  if (!d.problemType) return 'Pick the problem type.'
   if (d.remark.trim().length < REMARK_MIN) return `Please enter a remark describing the issue (at least ${REMARK_MIN} characters).`
   if (d.photo && !d.photoGeo) return 'The photo has no GPS location. Tap “Get location” under the photo (GPS on), or retake it.'
   if (d.video && !d.videoGeo) return 'The video has no GPS location. Tap “Get location” under the video (GPS on), or record it again.'
@@ -91,11 +109,13 @@ export function checkDraft(d: Draft, sites: Site[]): string | null {
  * docket and escalation are done by the server. Mock mode: same local record + workflow event as v1.
  * Resolves to the success message, or null when the API call failed (apiCall already showed the server's message).
  */
-export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: Site[]): Promise<{ id: string; message: string } | null> {
+export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: Site[], row?: ProblemType): Promise<{ id: string; message: string } | null> {
   const atm = atmById(d.atmId)!
   const site = sites.find((x) => x.atmId === d.atmId)!
   const [category, subcategory] = d.problemType.split(' / ')
-  const details = `${d.remark.trim()} (FLM: ${d.flm})`
+  // FLM Required = NO (Complaint Type Master): no FLM question, nothing sent.
+  const flm = flmRequiredFor(row) ? d.flm : undefined
+  const details = flm ? `${d.remark.trim()} (FLM: ${flm})` : d.remark.trim()
   if (apiEnabled) {
     try {
       const c = await createComplaintAsync({
@@ -107,7 +127,7 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
         details,
         reportingAuthority: 'Franchise representative (FR)',
         files: [d.photo, d.video].filter((f): f is File => !!f),
-        flm: d.flm,
+        ...(flm ? { flm } : {}),
         geo: [d.photo ? (d.photoGeo ? { kind: 'photo' as const, ...d.photoGeo } : null) : undefined, d.video ? (d.videoGeo ? { kind: 'video' as const, ...d.videoGeo } : null) : undefined].filter((g) => g !== undefined),
       })
       return { id: c.id, message: `Your complaint has been registered: ${c.id}${c.department ? `, sent to the ${c.department}` : ''}. The ticket number follows by e-mail within 3–5 hours.` }
@@ -115,7 +135,7 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
       return null
     }
   }
-  const dept = DEPARTMENT_FOR[category] ?? 'HD Team'
+  const dept = (row?.department ?? DEPARTMENT_FOR[category] ?? 'HD Team') as Complaint['department']
   const chain = escalationChain(dept, atm)
   const owner = site.engineer?.name ?? atm.engineer
   const at = new Date(nowMs()).toISOString()
@@ -129,7 +149,7 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
     remark: '', proposedFix: '', outcome: 'Pending', outcomeRemark: '', frSignOff: false, hdValidation: false, evidence: attachments.length > 0,
     escalationLevel: 1, escalations: [], impact: 'None', tasks: [], emails: [], visits: [], vendors: [], spares: [],
     audit: [
-      { at, title: 'Complaint registered', meta: `${by} · FR / Field Officer Mobile App · FLM ${d.flm}` },
+      { at, title: 'Complaint registered', meta: `${by} · FR / Field Officer Mobile App · ${flm ? `FLM ${flm}` : 'FLM not required'}` },
       { at, title: 'Routing applied', meta: `System · ${dept} escalation matrix · L1 ${chain[0]?.person ?? '—'}` },
       { at, title: 'Site Master mapped', meta: `System · ${site.siteId} · ATM ${site.atmId}` },
       ...(attachments.length ? [{ at, title: 'Evidence attached', meta: attachments.join(' · ') }] : []),

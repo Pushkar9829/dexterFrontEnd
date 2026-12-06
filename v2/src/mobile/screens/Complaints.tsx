@@ -12,7 +12,7 @@ import { ComplaintList } from './complaints/ComplaintList'
 import { ComplaintRecord } from './complaints/ComplaintRecord'
 import { AtmStep, DetailsStep, ProblemStep, ReviewStep } from './complaints/RaiseSteps'
 import { MSteps } from './complaints/parts'
-import { REMARK_MIN, checkDraft, contactsFor, emptyDraft, logFlmFix, raiseComplaint, sortComplaints, type Draft } from './complaints/model'
+import { REMARK_MIN, checkDraft, contactsFor, emptyDraft, flmRequiredFor, logFlmFix, raiseComplaint, sortComplaints, useProblemTypes, type Draft } from './complaints/model'
 
 const STEPS = ['atm', 'problem', 'details', 'review'] as const
 const STEP_LABEL = ['ATM', 'Problem', 'Details', 'Review']
@@ -37,8 +37,13 @@ export default function Complaints() {
   const [notice, setNotice] = useState<string | null>(null)
   // The ATM list can arrive after the first render: default to the first ATM once it does.
   const atmId = draft.atmId || sites[0]?.atmId || ''
-  const d = atmId === draft.atmId ? draft : { ...draft, atmId }
-  const contacts = contactsFor(user, sites, d.atmId, d.problemType)
+  // Complaint Type Master row of the picked "Category / Type": FLM Required = NO skips FLM (no FLM-only record either).
+  const types = useProblemTypes()
+  const row = types.rowFor(draft.problemType)
+  const flmRequired = flmRequiredFor(row)
+  const base = atmId === draft.atmId ? draft : { ...draft, atmId }
+  const d = flmRequired || !base.flmFixed ? base : { ...base, flmFixed: false }
+  const contacts = contactsFor(user, sites, d.atmId, d.problemType, row)
 
   if (v.view === 'record') return <ComplaintRecord c={mine.find((c) => c.id === v.id)} onBack={v.close} />
   if (v.view !== 'new') return <ComplaintList list={list} notice={notice} onDismiss={() => setNotice(null)} onOpen={(id) => v.open('record', id)} onRaise={() => v.open('new', 'atm')} />
@@ -76,7 +81,7 @@ export default function Complaints() {
       }
       return
     }
-    const res = await raiseComplaint(d, user, sites)
+    const res = await raiseComplaint(d, user, sites, row)
     setBusy(false)
     setConfirm(false)
     if (!res) return
@@ -90,9 +95,9 @@ export default function Complaints() {
     <MScreen>
       <MSteps steps={STEP_LABEL} index={idx} />
       {step === 'atm' ? <AtmStep d={d} set={set} sites={sites} contacts={contacts} onPicked={() => v.open('new', 'problem')} /> : null}
-      {step === 'problem' ? <ProblemStep d={d} set={set} onPicked={() => v.open('new', 'details')} /> : null}
-      {step === 'details' ? <DetailsStep d={d} contacts={contacts} set={(p) => (set(p), p.remark !== undefined && setRemarkErr(undefined))} error={remarkErr} /> : null}
-      {step === 'review' ? <ReviewStep d={d} contacts={contacts} /> : null}
+      {step === 'problem' ? <ProblemStep d={d} set={set} types={types.list} loading={types.loading} onPicked={() => v.open('new', 'details')} /> : null}
+      {step === 'details' ? <DetailsStep d={d} contacts={contacts} flmRequired={flmRequired} set={(p) => (set(p), p.remark !== undefined && setRemarkErr(undefined))} error={remarkErr} /> : null}
+      {step === 'review' ? <ReviewStep d={d} contacts={contacts} flmRequired={flmRequired} /> : null}
 
       <MActionBar>
         <MButton variant="secondary" icon={ArrowLeft} onClick={v.close} className="w-28 shrink-0">
@@ -103,7 +108,7 @@ export default function Complaints() {
             {d.flmFixed ? 'Save FLM record' : 'Submit complaint'}
           </MButton>
         ) : (
-          <MButton block icon={ArrowRight} onClick={next} disabled={step === 'atm' && !sites.length}>
+          <MButton block icon={ArrowRight} onClick={next} disabled={(step === 'atm' && !sites.length) || (step === 'problem' && !row)}>
             Next
           </MButton>
         )}

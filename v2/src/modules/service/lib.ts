@@ -74,7 +74,13 @@ export type ComplaintMeta = {
   slaRuleCategory?: string
   departments: string[]
   escalationMatrix: Record<string, [string, string, string]>
+  /** Setup › Complaint Type Master: ACTIVE rows as Record<category, type[]> (what new complaints may use). */
   categories: Record<string, string[]>
+  /** The active master rows (FLM required, routing department, engineer type). Older servers: absent. */
+  types?: { typeId: string; category: string; type: string; flmRequired: boolean; department: string; engineerType: 'ATM' | 'Network' | 'UPS' }[]
+  /** Inactive / pre-master values that existing complaints may still carry (valid as a complaint's current value). */
+  legacyCategories?: Record<string, string[]>
+  engineerTypes?: string[]
   components: string[]
   reportingAuthorities: string[]
   subStatuses: string[]

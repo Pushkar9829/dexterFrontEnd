@@ -442,10 +442,16 @@ export default function CreateComplaint() {
   const perms = usePermState()
   const allow = useCanIn('Complaints')
   const canClose = opsCan('Complaint', 'Close', perms) && allow('Close')
+  // API mode: the server's Complaint Type Master (active rows from /complaints/meta) — the list POST /complaints accepts.
+  // Mock mode: the browser-only Operations complaint master, as before.
+  const serverTypes = useMemo(
+    () => (apiEnabled ? (meta?.types ?? (meta ? Object.entries(meta.categories).flatMap(([category, types]) => types.map((type) => ({ category, type, department: '' }))) : [])) : null),
+    [meta],
+  )
   const issueOptions = useMemo(() => {
-    const act = master.filter((c) => c.active).map(issueKey)
+    const act = serverTypes ? serverTypes.map((t) => `${t.category} / ${t.type}`) : master.filter((c) => c.active).map(issueKey)
     return f.issue && !act.includes(f.issue) ? [f.issue, ...act] : act
-  }, [master, f.issue])
+  }, [master, f.issue, serverTypes])
   const atm = atmById(f.atmId)
   const facts = f.atmId ? factsFor(f.atmId) : null
   const [category, subcategory] = f.issue ? f.issue.split(' / ') : ['', '']
@@ -714,7 +720,7 @@ export default function CreateComplaint() {
           <ReadOnly label="Project" required value={facts?.project} />
           <ReadOnly label={apiEnabled ? 'Machine type' : 'Asset / model'} value={facts?.model} />
           {sel('component', 'Component', COMPONENTS, f.component, (v) => set('component', v), { required: true, blankLabel: 'Select' })}
-          <Field label="Issue category" required error={e('issue')} hint={e('issue') ? undefined : 'From Complaint Master (Operations › Complaint Master)'} htmlFor="cc-issue">
+          <Field label="Issue category" required error={e('issue')} hint={e('issue') ? undefined : apiEnabled ? 'From the Complaint Type Master (Setup › Complaint Type Master)' : 'From Complaint Master (Operations › Complaint Master)'} htmlFor="cc-issue">
             <Select
               id="cc-issue"
               value={f.issue}
@@ -723,11 +729,12 @@ export default function CreateComplaint() {
                 const v = x.target.value
                 const [cg, sub] = v.split(' / ')
                 const m = master.find((r) => r.category === cg && r.subcategory === sub)
+                const row = serverTypes?.find((t) => t.category === cg && t.type === sub)
                 setF((s) => ({
                   ...s,
                   issue: v,
                   component: v ? (DEFAULT_COMPONENT[sub] ?? s.component) : s.component,
-                  department: s.department || (m?.department ?? (v ? (DEPARTMENT_FOR[cg] ?? '') : '')),
+                  department: s.department || ((row?.department as Department | undefined) || (m?.department ?? (v ? (DEPARTMENT_FOR[cg] ?? '') : ''))),
                   priority: s.priority || (m?.defaultPriority ?? ''),
                   team: m?.team ?? s.team,
                   assigneeId: m ? m.defaultAssignee : s.assigneeId,

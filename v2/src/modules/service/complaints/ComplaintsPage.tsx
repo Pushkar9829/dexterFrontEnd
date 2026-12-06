@@ -232,7 +232,10 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
     }
   }
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
-  const subOptions = values.category ? (meta?.categories[values.category] ?? []) : [...new Set(Object.values(meta?.categories ?? {}).flat())].sort()
+  // Filters offer the active Complaint Type Master values plus the older ones existing complaints still carry.
+  const allCats: Record<string, string[]> = { ...(meta?.categories ?? {}) }
+  for (const [k, v] of Object.entries(meta?.legacyCategories ?? {})) allCats[k] = [...new Set([...(allCats[k] ?? []), ...v])]
+  const subOptions = values.category ? (allCats[values.category] ?? []) : [...new Set(Object.values(allCats).flat())].sort()
   const sortHead = (label: string, field: string) => <SortHeader label={label} field={field} sort={sort} onSort={onSort} />
 
   const allColumns = [
@@ -380,7 +383,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
                   Category
                   <Select value={values.category} onChange={(e: Change) => update({ category: e.target.value, sub: '' })} aria-label="Category">
                     <option value="">Any category</option>
-                    {Object.keys(meta?.categories ?? {}).map((k) => (
+                    {Object.keys(allCats).map((k) => (
                       <option key={k}>{k}</option>
                     ))}
                   </Select>

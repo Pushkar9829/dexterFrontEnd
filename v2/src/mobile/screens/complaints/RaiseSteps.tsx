@@ -4,7 +4,7 @@ import { Check, LocateFixed, MapPin, Phone, SearchX } from 'lucide-react'
 import type { Site } from '@/data/network'
 import { MBanner, MEmpty, MFacts, MField, MFilePick, MList, MRow, MSearch, MSegment, MTextarea, cx } from '../../ui'
 import { MBlock } from './parts'
-import { COMPLAINT_TYPES, REMARK_MAX, REMARK_MIN, geoText, getGeoFix, type Draft, type GeoFix } from './model'
+import { REMARK_MAX, REMARK_MIN, geoText, getGeoFix, type Draft, type GeoFix } from './model'
 
 type Contacts = { frName: string; frMobile: string; frEmail: string; location: string; engineerName: string; engineerMobile: string; engineerType: string; engineerMatched: boolean }
 type StepProps = { d: Draft; set: (p: Partial<Draft>) => void }
@@ -50,26 +50,27 @@ export function AtmStep({ d, set, sites, contacts, onPicked }: StepProps & { sit
   )
 }
 
-export function ProblemStep({ d, set, onPicked }: StepProps & { onPicked: () => void }) {
+/** Problem types from the Complaint Type Master ("Category / Type"; API mode: GET /complaints/meta). */
+export function ProblemStep({ d, set, onPicked, types, loading = false }: StepProps & { onPicked: () => void; types: string[]; loading?: boolean }) {
   const [q, setQ] = useState('')
   const groups = useMemo(() => {
     const t = q.toLowerCase().trim()
-    const hits = COMPLAINT_TYPES.filter((x) => x.toLowerCase().includes(t))
+    const hits = types.filter((x) => x.toLowerCase().includes(t))
     const m = new Map<string, string[]>()
     hits.forEach((x) => {
       const [c, s] = x.split(' / ')
       m.set(c, [...(m.get(c) ?? []), s])
     })
     return { hits: hits.length, list: [...m.entries()] }
-  }, [q])
+  }, [q, types])
   return (
     <>
       <p className="text-[15px] font-semibold text-slate-800">
-        Problem Type <span className="text-rose-600">*</span>
+        Category / Type <span className="text-rose-600">*</span>
       </p>
       <MSearch value={q} onChange={setQ} placeholder="Search, e.g. jam, network, UPS" />
       <p className="-mt-2 px-0.5 text-[12px] text-slate-500">
-        {groups.hits} of {COMPLAINT_TYPES.length} problem types
+        {loading ? 'Loading problem types…' : `${groups.hits} of ${types.length} problem types`}
       </p>
       {groups.list.length ? (
         groups.list.map(([cat, subs]) => (
@@ -116,7 +117,8 @@ function GeoLine({ geo, busy, error, onRetry }: { geo: GeoFix | null; busy: bool
   )
 }
 
-export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: string; contacts: Contacts }) {
+/** `flmRequired` false (Complaint Type Master FLM Required = NO): the FLM questions are skipped. */
+export function DetailsStep({ d, set, error, contacts, flmRequired = true }: StepProps & { error?: string; contacts: Contacts; flmRequired?: boolean }) {
   const [geoBusy, setGeoBusy] = useState<'photo' | 'video' | null>(null)
   const [geoErr, setGeoErr] = useState<{ photo?: string; video?: string }>({})
   // UAT 04.12.2026: photo and video are taken with the GPS location of the site.
@@ -145,8 +147,9 @@ export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: s
             </a>
           ) : null}
         </div>
-        <p className="mt-2 text-[12px] text-slate-500">Call the engineer first and try FLM (First Line Maintenance) on the phone.</p>
+        <p className="mt-2 text-[12px] text-slate-500">{flmRequired ? 'Call the engineer first and try FLM (First Line Maintenance) on the phone.' : 'No FLM is needed for this problem type: describe it below and submit.'}</p>
       </div>
+      {flmRequired ? (
       <MField label="FLM (First Line Maintenance)" required hint="Did you try the basic checks with the engineer on the phone?">
         <MSegment<'Done' | 'Not Done'>
           value={d.flm}
@@ -157,7 +160,8 @@ export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: s
           ]}
         />
       </MField>
-      {d.flm === 'Done' ? (
+      ) : null}
+      {flmRequired && d.flm === 'Done' ? (
         <MField label="Did FLM fix the problem?" required>
           <MSegment<'yes' | 'no'>
             value={d.flmFixed ? 'yes' : 'no'}
@@ -205,7 +209,7 @@ export function DetailsStep({ d, set, error, contacts }: StepProps & { error?: s
   )
 }
 
-export function ReviewStep({ d, contacts }: { d: Draft; contacts: Contacts }) {
+export function ReviewStep({ d, contacts, flmRequired = true }: { d: Draft; contacts: Contacts; flmRequired?: boolean }) {
   return (
     <>
       <p className="text-[15px] font-semibold text-slate-800">Check and submit</p>
@@ -214,8 +218,8 @@ export function ReviewStep({ d, contacts }: { d: Draft; contacts: Contacts }) {
           items={[
             { label: 'ATM ID', value: d.atmId },
             { label: 'Site location', value: contacts.location },
-            { label: 'Problem Type', value: d.problemType },
-            { label: 'FLM', value: d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done' },
+            { label: 'Category / Type', value: d.problemType },
+            { label: 'FLM', value: !flmRequired ? 'Not required' : d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done' },
             { label: 'Photo', value: d.photo ? `${d.photo.name}${d.photoGeo ? ` · GPS ${geoText(d.photoGeo)}` : ' · no GPS'}` : 'None' },
             { label: 'Video', value: d.video ? `${d.video.name}${d.videoGeo ? ` · GPS ${geoText(d.videoGeo)}` : ' · no GPS'}` : 'None' },
           ]}

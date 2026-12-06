@@ -96,6 +96,7 @@ export const NAV_DESC: Record<string, string> = {
   '/setup': 'SLA rules, escalation, business settings, email templates, notifications and checklists',
   '/operations/masters': 'The 15 operational masters and the complaint master',
   '/setup/sla-rules': 'SLA and escalation matrix',
+  '/setup/complaint-types': 'Complaint categories, types and FLM required',
   '/setup/email-templates': 'Email templates',
   '/governance/security-admin': 'Password, OTP and lockout rules',
   '/governance/backup': 'Backups and restore',

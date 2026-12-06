@@ -154,7 +154,7 @@ export const NAV: NavGroup[] = [
     tile: 'bg-slate-500',
     links: [
       { ...c('/master-data/overview', 'Master data', 'database', 'master data hub engineers managers staff mapping tis accounts audit'), also: ['/master-data'] },
-      c('/setup', 'Setup', 'settings', 'setup sla rules escalation contacts business settings org unit hierarchy email templates email log notifications address checklists workflow audit categories'),
+      c('/setup', 'Setup', 'settings', 'setup sla rules escalation contacts business settings org unit hierarchy email templates email log notifications address checklists workflow audit categories complaint type master flm'),
       { ...c('/operations/masters', 'Operations master data', 'layers', 'operations masters complaint master'), also: ['/operations/complaint-master'] },
       c('/governance/security-admin', 'Security policy', 'shield', 'password otp mfa lockout watermark'),
       c('/governance/backup', 'Backup & recovery', 'database', 'backup restore'),

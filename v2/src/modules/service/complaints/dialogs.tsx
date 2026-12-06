@@ -329,7 +329,10 @@ export function EditDetailsDialog({ c, onClose, onDone }: Props) {
   const [reason, setReason] = useState('')
   const [tried, setTried] = useState(false)
   const { busy, error, run } = useRun(onDone)
-  const subs = meta?.categories[category] ?? [subcategory]
+  // Complaint Type Master: active types; the complaint's own (possibly legacy / deactivated) value stays selectable.
+  const activeSubs = meta?.categories[category] ?? []
+  const subs = category === c.category && !activeSubs.includes(c.subcategory) ? [c.subcategory, ...activeSubs] : meta ? activeSubs : [subcategory]
+  const catOptions = meta ? [...(meta.categories[c.category] ? [] : [c.category]), ...Object.keys(meta.categories)] : [c.category]
   const bad = { title: title.trim().length < 4, reason: reason.trim().length < 3, sub: !subs.includes(subcategory) }
   const save = () => {
     setTried(true)
@@ -372,10 +375,10 @@ export function EditDetailsDialog({ c, onClose, onDone }: Props) {
             value={category}
             onChange={(e: Change) => {
               setCategory(e.target.value)
-              setSubcategory(meta?.categories[e.target.value]?.[0] ?? '')
+              setSubcategory(e.target.value === c.category ? c.subcategory : (meta?.categories[e.target.value]?.[0] ?? ''))
             }}
           >
-            {Object.keys(meta?.categories ?? { [c.category]: [] }).map((k) => (
+            {catOptions.map((k) => (
               <option key={k}>{k}</option>
             ))}
           </Select>

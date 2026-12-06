@@ -137,7 +137,7 @@ export function ShopDimensions({ c }: { c: Ctx }) {
 }
 
 // ── Step 4 · CRA & ATMs ──
-function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; onChange: (rows: AtmRow[]) => void; readOnly: boolean; label: string }) {
+export function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; onChange: (rows: AtmRow[]) => void; readOnly: boolean; label: string }) {
   const upd = (i: number, k: keyof AtmRow, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   const cell = (i: number, k: Exclude<keyof AtmRow, 'siteType'>, ph: string, inputMode?: 'decimal' | 'numeric') => (
     <Input aria-label={`${label} row ${String.fromCharCode(65 + i)} ${ph}`} value={rows[i][k]} placeholder={readOnly ? undefined : ph} inputMode={inputMode} disabled={readOnly} onChange={(e: React.ChangeEvent<HTMLInputElement>) => upd(i, k, e.target.value)} />

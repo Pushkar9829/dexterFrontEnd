@@ -18,6 +18,7 @@ import { useNetworkData } from './networkData'
 import { netreg, type ApiReg, type RegTab } from './networkReg'
 import { csvDate, message } from './shared'
 import { STAGE_TONE, methodLabel } from './NetworkOnboarding'
+import { PendingFranchises, usePendingFranchiseCount } from './PendingFranchises'
 
 // Admin approvals (/franchise/onboarding/approvals) — §14 Step 4 mandatory gate for new SMF / MF / FR registrations
 // plus §25 mapping / entity change requests. Same tabs, filters, columns, CSV, view dialog and decisions as the current
@@ -30,7 +31,7 @@ import { STAGE_TONE, methodLabel } from './NetworkOnboarding'
 // the server applies the remap / entity change). No backend: current screen.
 const LegacyApprovals = lazy(() => import('@/pages/franchise/network/Approvals'))
 
-const TABS = ['Pending', 'Approved', 'Rejected', 'Returned', 'Mapping changes', 'Entity changes'] as const
+const TABS = ['Pending', 'Franchises', 'Approved', 'Rejected', 'Returned', 'Mapping changes', 'Entity changes'] as const
 type Tab = (typeof TABS)[number]
 const TAB_OF: Partial<Record<Tab, RegTab>> = { Pending: 'pending', Approved: 'approved', Rejected: 'rejected', Returned: 'returned' }
 const REQ_TONE: Record<string, string> = { Pending: 'warning', Approved: 'success', Rejected: 'danger' }
@@ -100,6 +101,8 @@ function NetworkApprovals() {
   const tierOk = (t?: string) => !values.tier || t === values.tier
 
   const isReq = tab === 'Mapping changes' || tab === 'Entity changes'
+  const isFr = tab === 'Franchises'
+  const frPending = usePendingFranchiseCount()
   const reqType = tab === 'Mapping changes' ? 'mapping' : 'entity'
   // server requests: the open tab's page (search / tier filters) and the pending counts for the tab badges
   const reqList = useApi(() => (isReq ? get<ReqPage>('/franchises/change-requests', { type: reqType, q: values.q.trim(), tier: values.tier, page, limit }) : Promise.resolve(null)), [isReq, reqType, values.q, values.tier, page, limit])
@@ -120,6 +123,7 @@ function NetworkApprovals() {
 
   const download = async () => {
     const d = csvDate()
+    if (isFr) return void toast.info('Export pending franchises from the Franchises list', 'Filter it by status Pending Approval, then Export CSV.')
     if (tab === 'Mapping changes')
       downloadCsv(`mapping-change-requests-${d}`, ['Request', 'Franchise', 'From', 'To', 'Reason', 'Requested by', 'Requested on', 'Status', 'Decided by', 'Remark'], mapReqs.map((r) => [r.requestId, `${r.frId} ${r.frName ?? frName(r.frId)}`, parentLabel(r.fromParent), parentLabel(r.toParent), r.reason, r.requestedBy.name, r.requestedAt, r.status, r.decidedBy?.name ?? '', r.remark ?? '']))
     else if (tab === 'Entity changes')
@@ -138,7 +142,7 @@ function NetworkApprovals() {
   const tabs = TABS.map((t) => ({
     value: t,
     label: t,
-    count: t === 'Mapping changes' ? (reqCounts.data?.counts.mapping?.Pending ?? 0) : t === 'Entity changes' ? (reqCounts.data?.counts.entity?.Pending ?? 0) : regList.data?.counts.byTab[TAB_OF[t] ?? 'pending'],
+    count: t === 'Franchises' ? (frPending.data?.total ?? 0) : t === 'Mapping changes' ? (reqCounts.data?.counts.mapping?.Pending ?? 0) : t === 'Entity changes' ? (reqCounts.data?.counts.entity?.Pending ?? 0) : regList.data?.counts.byTab[TAB_OF[t] ?? 'pending'],
   }))
   const viewing = view ? regs.find((r) => r.regId === view) : undefined
   const frLink = (frId: string) => (
@@ -197,10 +201,12 @@ function NetworkApprovals() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted">{count} record(s)</span>
+          {isFr ? null : <span className="ml-auto text-xs text-muted">{count} record(s)</span>}
         </div>
 
-        {!isReq ? (
+        {isFr ? (
+          <PendingFranchises tier={values.tier} q={values.q} page={page} limit={limit} onPage={(p: number) => update({ page: p })} onLimit={setLimit} canDecide={isAdmin} onChanged={frPending.reload} />
+        ) : !isReq ? (
           <DataTable
             rows={regs}
             rowKey={(r: ApiReg) => r.regId}
@@ -343,7 +349,7 @@ function NetworkApprovals() {
             ]}
           />
         )}
-        {count ? <Pagination page={page} limit={limit} total={count} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+        {!isFr && count ? <Pagination page={page} limit={limit} total={count} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
       {viewing ? <RegistrationView reg={viewing} parent={regParent(viewing, frName)} onClose={() => setView(null)} /> : null}

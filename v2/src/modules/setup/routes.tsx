@@ -1,4 +1,5 @@
-// Setup (v2): the Setup hub and its sub-hubs, SLA rules, escalation hierarchy, organisation units and the workflow
+// Setup (v2): the Setup hub and its sub-hubs, SLA rules, escalation hierarchy, organisation units, the complaint type
+// master (/setup/complaint-types) and the workflow
 // engine screens (email templates, email log, hierarchy & escalation, notifications, address master, installation
 // checklists, workflow audit). Same paths as the current app, so links, bookmarks and lib/rbac routeBlock still apply.
 // Not here: /work-management/workflow-tasks (Work management area).
@@ -10,6 +11,7 @@ const BusinessSettingsHub = lazy(() => import('./config/SetupHome').then((m) => 
 const SlaRules = lazy(() => import('./config/SlaRules'))
 const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
 const OrgUnitList = lazy(() => import('./config/OrgUnitList'))
+const ComplaintTypes = lazy(() => import('./config/ComplaintTypes'))
 
 const EmailTemplates = lazy(() => import('./workflow/EmailTemplates'))
 const EmailTemplateForm = lazy(() => import('./workflow/EmailTemplateForm'))
@@ -28,6 +30,7 @@ export const routes = (
     <Route path="/setup/escalation-matrix/hierarchy" element={<EscalationHierarchy />} />
     <Route path="/setup/business-settings" element={<BusinessSettingsHub />} />
     <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />
+    <Route path="/setup/complaint-types" element={<ComplaintTypes />} />
 
     <Route path="/setup/email-templates" element={<EmailTemplates />} />
     <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />

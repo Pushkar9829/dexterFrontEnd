@@ -1,16 +1,21 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { patch } from '@/lib/api'
-import { APPLICANT_TYPES_OPTIONS, BUSINESS_TYPES, PLANS, PROJECT_TYPES, RBI_CATEGORIES, SITE_TYPES, TIS_TYPES } from '@/data/applications'
+import { APPLICANT_TYPES_OPTIONS, BUSINESS_TYPES, DOCUMENTS, IMAGE_SLOTS, LOCATIONS, PLANS, PROJECT_TYPES, RBI_CATEGORIES, SITE_TYPES, STATES, TIS_TYPES, type AtmRow } from '@/data/applications'
 import { RBI_LABEL } from '@/data/franchises'
-import { Button, Card, CardHeader, Field, Input, Modal, Select } from '~/ds/ui'
+import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { maskTail, message, type ApiFranchise } from './shared'
+import { Pills } from './portability'
+import { maskTail, message, openFile, type ApiFranchise } from './shared'
+import { FileBox, fmtSize, type WizFile } from './wizard/fields'
+import { AtmTable } from './wizard/unitSteps'
 
-// Franchise record › dossier fields. Unit franchises show the v1 dossier's numbered fields (1–46, Sumit's labels and
-// order; there is no 19 in the field list — "19. Correspondence Address" was a section title). Master / Super Master
-// show the master-form fields kept on the franchise (17 Proposed Operational Territory, 22 Applicant Type,
-// 146 Dexter ERP User ID). Stored on the franchise (PATCH /franchises/:id { dossier }); 14 / 16 / 18 and the bank
-// fields 20 / 22 / 23 are the franchise's own name, contact mobile, email and bank details.
+// Franchise record › dossier fields. Unit franchises show the whole WLA Franchise Application Form as Sumit's dossier
+// does (src/pages/franchise/dossier/sections.tsx at 8d8afe2: numbered fields 1–48, State / City / Circle / Zone,
+// applicant photograph, 19 Correspondence Address, Shop Owner, meter type, the 47 / 48 ATM tables, Franchise
+// Signature, the 8-document checklist, the 15 PPT images and Office Use). Master / Super Master show the master-form
+// fields kept on the franchise (17 Proposed Operational Territory, 22 Applicant Type, 146 Dexter ERP User ID). Stored
+// on the franchise (PATCH /franchises/:id { dossier }); 14 / 16 / 18 and the bank fields 20 / 22 / 23 are the
+// franchise's own name, contact mobile, email and bank details. Approving an application copies its form in.
 
 export type Dossier = Partial<Record<
   | 'siteName' | 'district' | 'pinCode' | 'landmark' | 'rbiCategory' | 'siteAddress' | 'latitude' | 'longitude'
@@ -19,10 +24,26 @@ export type Dossier = Partial<Record<
   | 'shopStatus' | 'totalArea' | 'offeredArea' | 'carpetArea' | 'depth' | 'width' | 'height' | 'totalFrontage' | 'frontageOffered' | 'signageWidth' | 'signageHeight'
   | 'lSignage' | 'vsat' | 'acOdu' | 'shutter' | 'powerAvailable' | 'powerHours'
   | 'craCoverage' | 'craAgency' | 'proposedBranch' | 'branchManager' | 'branchManagerNumber' | 'solIfsc' | 'branchDistance'
-  | 'proposedOperationalTerritory' | 'applicantType' | 'dexterErpUserId',
+  | 'proposedOperationalTerritory' | 'applicantType' | 'dexterErpUserId'
+  | 'siteState' | 'siteCity' | 'circle'
+  | 'corrAddress' | 'corrLandmark' | 'corrDistrict' | 'corrState' | 'corrPin'
+  | 'shopOwnerName' | 'shopOwnerNumber' | 'meterType' | 'permanentMeter' | 'meterDetail'
+  | 'sourcedBy' | 'siteNumber' | 'siteSourcedBy' | 'sourcingCode',
   string
->>
-type DKey = keyof Dossier
+>> & Partial<Struct>
+type FileRef = NonNullable<WizFile>
+type DocRow = { status?: '' | 'Yes' | 'No'; file?: FileRef | null }
+/** Structured dossier fields (server: franchises/dossier.ts; bounded A–E / A–B rows, 8 documents, 15 images). */
+type Struct = {
+  applicantPhoto: FileRef | null
+  signature: FileRef | null
+  nearestAtms: Partial<AtmRow>[] | null
+  hitachiAtms: Partial<AtmRow>[] | null
+  documents: DocRow[] | null
+  images: (FileRef | null)[] | null
+}
+type SKey = keyof Struct
+type DKey = Exclude<keyof Dossier, SKey>
 export type DossierFranchise = ApiFranchise & { dossier?: Dossier; bank?: { name?: string; ifsc?: string; accountNo?: string } }
 
 /** Form keys: dossier keys plus the franchise's own fields used as 14 / 16 / 18 / 20 / 22 / 23. */
@@ -30,8 +51,22 @@ type FKey = DKey | 'name' | 'contactMobile' | 'contactEmail' | 'bankName' | 'acc
 type Form = Record<FKey, string>
 
 type Kind = 'text' | 'select' | 'radio'
-type Def = { k: FKey; label: string; kind?: Kind; options?: readonly string[]; inputMode?: 'numeric' | 'decimal' | 'tel' | 'email'; placeholder?: string; required?: boolean; wide?: boolean }
-type Group = { title: string; description: string; fields: Def[] }
+type Def = {
+  k: FKey
+  label: string
+  kind?: Kind
+  options?: readonly string[]
+  /** options that depend on other fields (City / Circle by State) */
+  optionsOf?: (form: Form) => readonly string[]
+  /** label that depends on other fields ("Permanent meter detail") */
+  labelOf?: (v: (k: FKey) => string | undefined) => string
+  inputMode?: 'numeric' | 'decimal' | 'tel' | 'email'
+  placeholder?: string
+  required?: boolean
+  wide?: boolean
+}
+/** A field group, optionally followed by structured parts (photo, tables, checklist, images) in Sumit's order. */
+type Group = { title: string; description: string; fields: Def[]; parts?: SKey[] }
 
 const YN = ['Yes', 'No'] as const
 const RBI_OPTIONS = RBI_CATEGORIES
@@ -40,9 +75,12 @@ const RBI_OPTIONS = RBI_CATEGORIES
 const UNIT_GROUPS: Group[] = [
   {
     title: 'Site Details',
-    description: 'Location and geographic coordinates',
+    description: 'Location, applicant photograph and geographic coordinates',
     fields: [
       { k: 'siteName', label: '1. Proposed Site Location Name', required: true },
+      { k: 'siteState', label: 'State', kind: 'select', options: STATES },
+      { k: 'siteCity', label: 'City', kind: 'select', optionsOf: (f) => LOCATIONS[f.siteState]?.cities ?? [] },
+      { k: 'circle', label: 'Circle / Zone', kind: 'select', optionsOf: (f) => LOCATIONS[f.siteState]?.circles ?? [] },
       { k: 'district', label: 'District', required: true },
       { k: 'pinCode', label: '2. Pin Code', inputMode: 'numeric', required: true },
       { k: 'landmark', label: '3. Landmark', required: true },
@@ -51,6 +89,7 @@ const UNIT_GROUPS: Group[] = [
       { k: 'latitude', label: '6. Site Latitude', inputMode: 'decimal', required: true },
       { k: 'longitude', label: '7. Site Longitude', inputMode: 'decimal', required: true },
     ],
+    parts: ['applicantPhoto'],
   },
   {
     title: 'Site configuration',
@@ -76,6 +115,17 @@ const UNIT_GROUPS: Group[] = [
     ],
   },
   {
+    title: '19. Correspondence Address',
+    description: 'Address for franchise communication and correspondence',
+    fields: [
+      { k: 'corrAddress', label: 'Correspondence Address', wide: true },
+      { k: 'corrLandmark', label: 'Landmark' },
+      { k: 'corrDistrict', label: 'District' },
+      { k: 'corrState', label: 'State', kind: 'select', options: STATES },
+      { k: 'corrPin', label: 'Pin', inputMode: 'numeric' },
+    ],
+  },
+  {
     title: 'Franchise Bank’s Details',
     description: 'Settlement account · account number masked',
     fields: [
@@ -87,8 +137,10 @@ const UNIT_GROUPS: Group[] = [
   },
   {
     title: 'Shop / Site Dimensional Details',
-    description: 'Offered area and physical measurements',
+    description: 'Ownership, offered area and physical measurements',
     fields: [
+      { k: 'shopOwnerName', label: 'Shop Owner Name' },
+      { k: 'shopOwnerNumber', label: 'Shop Owner Number', inputMode: 'tel' },
       { k: 'shopStatus', label: '38. Shop Status', kind: 'radio', options: ['Rented', 'Owned'] },
       { k: 'totalArea', label: '24. Total Shop Area (Sq.ft.)', inputMode: 'numeric' },
       { k: 'offeredArea', label: '25. Shop Area Offered (Sq.ft.)', inputMode: 'numeric' },
@@ -117,7 +169,10 @@ const UNIT_GROUPS: Group[] = [
     description: '35. Power Availability (confirm permanent meter and rating)',
     fields: [
       { k: 'powerAvailable', label: '35. Power Availability', kind: 'radio', options: YN },
+      { k: 'meterType', label: 'Meter type', kind: 'radio', options: ['Permanent', 'Temporary'] },
       { k: 'powerHours', label: '36. Power Available (in Hours)', inputMode: 'numeric' },
+      { k: 'permanentMeter', label: 'Permanent meter detail', labelOf: (v) => `${v('meterType') || 'Permanent'} meter detail` },
+      { k: 'meterDetail', label: 'Meter / rating detail' },
     ],
   },
   {
@@ -131,6 +186,17 @@ const UNIT_GROUPS: Group[] = [
       { k: 'branchManagerNumber', label: '44. Branch Manager Number', inputMode: 'tel' },
       { k: 'solIfsc', label: '45. Branch SOL ID / IFSC Code' },
       { k: 'branchDistance', label: '46. Site distance from nearest branch (KM)', inputMode: 'decimal' },
+    ],
+    parts: ['nearestAtms', 'hitachiAtms', 'signature', 'documents', 'images'],
+  },
+  {
+    title: 'Office Use Only',
+    description: 'Internal sourcing record',
+    fields: [
+      { k: 'sourcedBy', label: 'Site Sourcing SSE / SSM Details', wide: true },
+      { k: 'siteNumber', label: 'Site Number' },
+      { k: 'siteSourcedBy', label: 'Site Sourced By' },
+      { k: 'sourcingCode', label: 'Site Sourcing Code' },
     ],
   },
 ]
@@ -152,7 +218,7 @@ const isMasterTier = (f: ApiFranchise) => f.tier !== 'Franchise'
 function initialForm(f: DossierFranchise): Form {
   const d = f.dossier ?? {}
   const form = {} as Form
-  for (const g of [...UNIT_GROUPS, ...MASTER_GROUPS]) for (const x of g.fields) form[x.k] = (d as Record<string, string | undefined>)[x.k] ?? ''
+  for (const g of [...UNIT_GROUPS, ...MASTER_GROUPS]) for (const x of g.fields) form[x.k] = typeof (d as Record<string, unknown>)[x.k] === 'string' ? ((d as Record<string, string>)[x.k] as string) : ''
   form.signageHeight = d.signageHeight ?? ''
   form.dexterErpUserId = d.dexterErpUserId ?? ''
   form.name = f.name ?? ''
@@ -162,6 +228,138 @@ function initialForm(f: DossierFranchise): Form {
   form.accountNumber = f.bank?.accountNo ?? ''
   form.ifsc = f.bank?.ifsc ?? ''
   return form
+}
+
+// ── Structured parts (photo, 47 / 48 tables, signature, checklist, PPT images) ──
+const PART_TITLE: Record<SKey, string> = {
+  applicantPhoto: 'Latest Color Photograph of Applicant',
+  nearestAtms: '47. Nearest ATM Details',
+  hitachiAtms: '48. Nearby Hitachi ATM Details',
+  signature: 'Franchise Signature',
+  documents: 'Checklist for WLA Site',
+  images: 'Site Images for PPT',
+}
+const ROWS = { nearestAtms: 5, hitachiAtms: 2 } as const
+const EMPTY_ROW: AtmRow = { atmId: '', bank: '', siteType: '', distance: '', direction: '', avgTxn: '' }
+const pad = <T,>(xs: T[] | null | undefined, n: number, empty: () => T): T[] => Array.from({ length: n }, (_, i) => xs?.[i] ?? empty())
+const fullRows = (xs: Partial<AtmRow>[] | null | undefined, n: number): AtmRow[] => pad(xs, n, () => ({})).map((r) => ({ ...EMPTY_ROW, ...r }))
+const ATM_COLS: { k: keyof AtmRow; h: string }[] = [
+  { k: 'atmId', h: 'ATM ID' },
+  { k: 'bank', h: 'Bank Name' },
+  { k: 'siteType', h: 'Onsite / Offsite' },
+  { k: 'distance', h: 'Distance' },
+  { k: 'direction', h: 'Direction' },
+  { k: 'avgTxn', h: 'Per day Avg. Approx TXN' },
+]
+
+function initialStruct(f: DossierFranchise): Struct {
+  const d = f.dossier ?? {}
+  return {
+    applicantPhoto: d.applicantPhoto ?? null,
+    signature: d.signature ?? null,
+    nearestAtms: fullRows(d.nearestAtms, ROWS.nearestAtms),
+    hitachiAtms: fullRows(d.hitachiAtms, ROWS.hitachiAtms),
+    documents: pad(d.documents, DOCUMENTS.length, () => ({ status: '' as const, file: null })).map((x) => ({ status: x.status ?? '', file: x.file ?? null })),
+    images: pad(d.images, IMAGE_SLOTS.length, () => null),
+  }
+}
+
+/** A stored file: name, size and Open (authenticated download) when it has a server file id. */
+function FileLink({ file, empty = 'Not attached' }: { file?: FileRef | null; empty?: string }) {
+  const toast = useToast()
+  if (!file) return <span className="text-subtle">{empty}</span>
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="min-w-0 break-all text-ink">{file.name}</span>
+      <span className="text-[11px] text-muted">{fmtSize(file.size)}</span>
+      {file.fileId ? (
+        <Button size="sm" variant="ghost" icon="eye" onClick={() => openFile(file.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+          Open
+        </Button>
+      ) : (
+        <Badge tone="neutral">Name only</Badge>
+      )}
+    </span>
+  )
+}
+
+function AtmRowsView({ rows, n }: { rows?: Partial<AtmRow>[] | null; n: number }) {
+  const all = fullRows(rows, n)
+  if (!all.some((r) => Object.values(r).some(Boolean))) return <p className="text-[13px] text-subtle">No rows entered (A–{String.fromCharCode(64 + n)})</p>
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line">
+      <table className="w-full min-w-[640px] text-[12px]">
+        <thead className="bg-sunken/60 text-left text-[11px] text-muted">
+          <tr>
+            <th className="w-10 px-2 py-1.5 font-medium">S.N.</th>
+            {ATM_COLS.map((c) => (
+              <th key={c.k} className="px-2 py-1.5 font-medium">
+                {c.h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {all.map((r, i) => (
+            <tr key={i}>
+              <td className="px-2 py-1.5 font-semibold text-brand-700">{String.fromCharCode(65 + i)}</td>
+              {ATM_COLS.map((c) => (
+                <td key={c.k} className="px-2 py-1.5 text-ink">
+                  {r[c.k] ? (c.k === 'distance' ? `${r[c.k]} km` : r[c.k]) : <span className="text-subtle">—</span>}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function PartView({ d, k }: { d: Dossier; k: SKey }) {
+  switch (k) {
+    case 'applicantPhoto':
+    case 'signature':
+      return <FileLink file={d[k]} />
+    case 'nearestAtms':
+    case 'hitachiAtms':
+      return <AtmRowsView rows={d[k]} n={ROWS[k]} />
+    case 'documents': {
+      const docs = pad(d.documents, DOCUMENTS.length, () => ({}) as DocRow)
+      return (
+        <ol className="divide-y divide-line rounded-lg border border-line text-[13px]">
+          {DOCUMENTS.map((name, i) => (
+            <li key={name} className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_80px_minmax(0,1fr)] sm:items-center">
+              <span className="text-ink">
+                <span className="mr-1 text-subtle tabular-nums">{i + 1}.</span>
+                {name}
+              </span>
+              <span>{docs[i].status ? <Badge tone={docs[i].status === 'Yes' ? 'success' : 'neutral'}>{docs[i].status}</Badge> : <span className="text-subtle">—</span>}</span>
+              <FileLink file={docs[i].file} empty="No attachment" />
+            </li>
+          ))}
+        </ol>
+      )
+    }
+    case 'images': {
+      const imgs = pad(d.images, IMAGE_SLOTS.length, () => null)
+      return (
+        <div>
+          <p className="mb-2 text-xs text-muted">{imgs.filter(Boolean).length} of {IMAGE_SLOTS.length} images · keep this order in the PPT</p>
+          <ol className="grid gap-x-5 gap-y-2 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+            {IMAGE_SLOTS.map((slot, i) => (
+              <li key={slot} className="min-w-0">
+                <div className="text-xs text-muted">
+                  {i + 1}. {slot}
+                </div>
+                <FileLink file={imgs[i]} />
+              </li>
+            ))}
+          </ol>
+        </div>
+      )
+    }
+  }
 }
 
 // ── Display ──
@@ -199,27 +397,40 @@ function display(f: DossierFranchise, k: FKey): React.ReactNode {
       return d.powerHours ? `${d.powerHours} hours / day` : undefined
     case 'branchDistance':
       return unit(d.branchDistance, 'km')
-    default:
-      return (d as Record<string, string | undefined>)[k] || undefined
+    default: {
+      const v = (d as Record<string, unknown>)[k]
+      return typeof v === 'string' && v ? v : undefined
+    }
   }
 }
 
+const labelOf = (x: Def, v: (k: FKey) => string | undefined) => x.labelOf?.(v) ?? x.label
+
 function GroupView({ f, g }: { f: DossierFranchise; g: Group }) {
+  const raw = (k: FKey) => (f.dossier as Record<string, unknown> | undefined)?.[k] as string | undefined
   return (
-    <div className="border-t border-line px-4 py-3 first:border-t-0">
-      <h3 className="mb-2 text-xs font-semibold text-ink">{g.title}</h3>
-      <dl className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {g.fields.map((x) => {
-          const v = display(f, x.k)
-          return (
-            <div key={x.k} className={x.wide ? 'sm:col-span-2 lg:col-span-3' : undefined}>
-              <dt className="text-xs text-muted">{x.label}</dt>
-              <dd className="min-w-0 text-[13px] break-words text-ink">{v ?? <span className="text-subtle">—</span>}</dd>
-            </div>
-          )
-        })}
-      </dl>
-    </div>
+    <>
+      <div className="border-t border-line px-4 py-3 first:border-t-0">
+        <h3 className="mb-2 text-xs font-semibold text-ink">{g.title}</h3>
+        <dl className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {g.fields.map((x) => {
+            const v = display(f, x.k)
+            return (
+              <div key={x.k} className={x.wide ? 'sm:col-span-2 lg:col-span-3' : undefined}>
+                <dt className="text-xs text-muted">{labelOf(x, raw)}</dt>
+                <dd className="min-w-0 text-[13px] break-words text-ink">{v ?? <span className="text-subtle">—</span>}</dd>
+              </div>
+            )
+          })}
+        </dl>
+      </div>
+      {g.parts?.map((k) => (
+        <div key={k} className="border-t border-line px-4 py-3">
+          <h3 className="mb-2 text-xs font-semibold text-ink">{PART_TITLE[k]}</h3>
+          <PartView d={f.dossier ?? {}} k={k} />
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -232,7 +443,7 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
       <CardHeader
         title="Dossier details"
         icon="fileText"
-        description={master ? 'Master franchise form fields' : 'Site, franchise, bank, shop and CRA details (dossier fields 1–46)'}
+        description={master ? 'Master franchise form fields' : 'WLA Franchise Application Form: site, franchise, bank, shop, CRA and nearby ATMs, documents, PPT images (1–48)'}
         action={
           onEdit ? (
             <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>
@@ -275,6 +486,8 @@ function validate(form: Form, master: boolean): Partial<Record<FKey, string>> {
   if (form.longitude && (Number.isNaN(lng) || lng < -180 || lng > 180)) e.longitude = 'Longitude must be between -180 and 180'
   if (form.contactMobile && !PHONE.test(digits(form.contactMobile))) e.contactMobile = 'Enter a valid 10-digit number'
   if (form.alternateNumber && !PHONE.test(digits(form.alternateNumber))) e.alternateNumber = 'Enter a valid 10-digit number'
+  if (form.corrPin && !PIN.test(form.corrPin)) e.corrPin = 'Enter a 6-digit pin code'
+  if (form.shopOwnerNumber && !PHONE.test(digits(form.shopOwnerNumber))) e.shopOwnerNumber = 'Enter a valid 10-digit number'
   if (form.contactEmail && !EMAIL.test(form.contactEmail)) e.contactEmail = 'Enter a valid email'
   if (form.ifsc && !IFSC.test(form.ifsc)) e.ifsc = 'IFSC looks like HDFC0001234'
   if (form.accountNumber && !masked(form.accountNumber) && !/^\d{9,18}$/.test(form.accountNumber)) e.accountNumber = 'Account number is 9–18 digits'
@@ -305,10 +518,14 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
   const groups = master ? MASTER_GROUPS : UNIT_GROUPS
   const [initial] = useState(() => initialForm(f))
   const [form, setForm] = useState<Form>(initial)
+  const [initialParts] = useState(() => initialStruct(f))
+  const [parts, setParts] = useState<Struct>(initialParts)
+  const putPart = <K extends SKey>(k: K, v: Struct[K]) => setParts((x) => ({ ...x, [k]: v }))
   const [errors, setErrors] = useState<Partial<Record<FKey, string>>>({})
   const [busy, setBusy] = useState(false)
   const put = (k: FKey, v: string) => {
-    setForm((x) => ({ ...x, [k]: v }))
+    // City and Circle / Zone lists follow the site State (as Sumit's dossier resets them)
+    setForm((x) => ({ ...x, [k]: v, ...(k === 'siteState' && v !== x.siteState ? { siteCity: '', circle: '' } : {}) }))
     setErrors((x) => ({ ...x, [k]: undefined }))
   }
 
@@ -325,6 +542,9 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
     for (const g of groups) for (const x of g.fields) if (!['name', 'contactMobile', 'contactEmail', 'bankName', 'accountNumber', 'ifsc'].includes(x.k)) keys.push(x.k as DKey)
     if (!master) keys.push('signageHeight')
     for (const k of keys) if (changed(k)) dossier[k] = form[k].trim()
+    if (!master)
+      for (const g of groups)
+        for (const k of g.parts ?? []) if (JSON.stringify(parts[k]) !== JSON.stringify(initialParts[k])) Object.assign(dossier, { [k]: parts[k] })
     const body: Record<string, unknown> = {}
     if (Object.keys(dossier).length) body.dossier = dossier
     if (!master) {
@@ -367,7 +587,7 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
       return (
         <Select id={id} value={form[x.k]} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => put(x.k, ev.target.value)} invalid={!!errors[x.k]}>
           <option value="">Select</option>
-          {[...new Set([form[x.k], ...(x.options ?? [])])].filter(Boolean).map((o) => (
+          {[...new Set([form[x.k], ...(x.optionsOf?.(form) ?? x.options ?? [])])].filter(Boolean).map((o) => (
             <option key={o} value={o}>
               {x.k === 'rbiCategory' && RBI_LABEL[o] ? `${o} · ${RBI_LABEL[o]}` : o}
             </option>
@@ -386,6 +606,76 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
         invalid={!!errors[x.k]}
       />
     )
+  }
+
+  const fileHint = 'PDF / JPG / PNG up to 5 MB'
+  const partEdit = (k: SKey): ReactNode => {
+    switch (k) {
+      case 'applicantPhoto':
+      case 'signature':
+        return (
+          <FileBox
+            value={parts[k]}
+            onChange={(v) => putPart(k, v)}
+            accept={k === 'applicantPhoto' ? 'image/png,image/jpeg' : 'image/png,image/jpeg,application/pdf'}
+            hint={k === 'applicantPhoto' ? 'JPG or PNG up to 5 MB' : 'PNG, JPG or PDF · Max 5 MB'}
+            entity="Franchise"
+            appRef={f.frId}
+          />
+        )
+      case 'nearestAtms':
+      case 'hitachiAtms':
+        return <AtmTable label={PART_TITLE[k]} rows={fullRows(parts[k], ROWS[k])} onChange={(rows) => putPart(k, rows)} readOnly={false} />
+      case 'documents': {
+        const docs = parts.documents ?? []
+        const upd = (i: number, p: DocRow) => putPart('documents', docs.map((d, j) => (j === i ? { ...d, ...p } : d)))
+        return (
+          <ol className="divide-y divide-line rounded-lg border border-line text-[13px]">
+            {DOCUMENTS.map((name, i) => (
+              <li key={name} className="grid gap-2 px-3 py-2 md:grid-cols-[minmax(0,1fr)_120px_minmax(0,280px)] md:items-center">
+                <span className="text-ink">
+                  <span className="mr-1 text-subtle tabular-nums">{i + 1}.</span>
+                  {name}
+                </span>
+                <Pills options={['Yes', 'No'] as const} value={docs[i]?.status || ''} onChange={(v) => upd(i, { status: v })} />
+                <FileBox
+                  value={docs[i]?.file ?? null}
+                  onChange={(v) => upd(i, { file: v, status: v ? 'Yes' : docs[i]?.status })}
+                  accept={i === 0 ? '.ppt,.pptx,.pdf' : 'image/*,application/pdf'}
+                  maxMb={i === 0 ? 25 : 5}
+                  hint={i === 0 ? 'PPT/PDF up to 25 MB' : fileHint}
+                  entity="Franchise"
+                  appRef={f.frId}
+                />
+              </li>
+            ))}
+          </ol>
+        )
+      }
+      case 'images': {
+        const imgs = parts.images ?? []
+        return (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {IMAGE_SLOTS.map((slot, i) => (
+              <div key={slot} className="min-w-0">
+                <div className="mb-1 truncate text-xs text-muted" title={slot}>
+                  {i + 1}. {slot}
+                </div>
+                <FileBox
+                  value={imgs[i] ?? null}
+                  onChange={(v) => putPart('images', imgs.map((x, j) => (j === i ? v : x)))}
+                  accept="image/png,image/jpeg"
+                  maxMb={10}
+                  hint="JPG/PNG up to 10 MB"
+                  entity="Franchise"
+                  appRef={f.frId}
+                />
+              </div>
+            ))}
+          </div>
+        )
+      }
+    }
   }
 
   return (
@@ -413,7 +703,7 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
               {g.fields.map((x) => (
                 <Field
                   key={x.k}
-                  label={x.label}
+                  label={labelOf(x, (k) => form[k])}
                   htmlFor={`dossier-${x.k}`}
                   required={x.required}
                   error={errors[x.k]}
@@ -424,6 +714,12 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
                 </Field>
               ))}
             </div>
+            {g.parts?.map((k) => (
+              <div key={k} className="mt-4">
+                <h4 className="mb-2 text-xs font-semibold text-ink">{PART_TITLE[k]}</h4>
+                {partEdit(k)}
+              </div>
+            ))}
           </section>
         ))}
         {master ? (

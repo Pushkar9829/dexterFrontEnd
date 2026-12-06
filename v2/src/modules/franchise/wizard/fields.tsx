@@ -143,6 +143,7 @@ export function FileBox({
   invalid,
   large,
   id,
+  entity = 'OnboardingApplication',
 }: {
   value: WizFile
   onChange: (f: WizFile) => void
@@ -154,6 +155,8 @@ export function FileBox({
   invalid?: boolean
   large?: boolean
   id?: string
+  /** Owning record type the stored file is tagged with (`appRef` is its id): the application, or 'Franchise' on the dossier. */
+  entity?: string
 }) {
   const toast = useToast()
   const ref = useRef<HTMLInputElement>(null)
@@ -164,7 +167,7 @@ export function FileBox({
     if (!apiEnabled) return onChange({ name: file.name, size: file.size })
     setBusy(true)
     try {
-      const r = await uploadFile(file, { entity: 'OnboardingApplication', purpose: 'application', ref: appRef })
+      const r = await uploadFile(file, { entity, purpose: 'application', ref: appRef })
       onChange({ name: file.name, size: file.size, fileId: r.fileId })
     } catch (e) {
       // The current form only ever kept the name and size; keep that much and say the file itself was not stored.
