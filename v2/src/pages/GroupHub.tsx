@@ -34,10 +34,7 @@ export default function GroupHub() {
   const def = group.key ? OVERVIEWS[group.key] : undefined
   const targets = def ? [...def.stats, ...def.bars, ...(def.lists ?? [])].map((x) => x.to).filter((t): t is string => !!t) : []
   const useful = targets.some((t) => matchLink([group], t.split('?')[0]))
-  // Franchise Network opens with its Master data box; every other group with its Overview.
-  const first = group.key === 'Franchise' ? group.links.filter((l) => l.to === '/franchise') : []
-  const rest = group.links.filter((l) => !first.includes(l))
-  const links = def && useful ? [...first, overview, ...rest] : group.links
+  const links = def && useful ? [overview, ...group.links] : group.links
   // MIS & Reports: after its own boxes, one small box per report of the current Reports hub, under its five headings.
   // A report shows only when this role may open its page (route gate, and its sidebar page when it has one).
   const reports =

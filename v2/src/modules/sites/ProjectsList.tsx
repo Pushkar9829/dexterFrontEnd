@@ -17,6 +17,7 @@ import { Menu } from './RowMenu'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, dDate, enc, todayIso, uniq, useSitesReady, withReport } from './lib'
+import { PendingApplicationsBox } from '~/modules/franchise/PendingApplications'
 
 const PATH_STATUS: [string, Lifecycle][] = [
   ['/projects/complete', 'Completed'],
@@ -168,6 +169,8 @@ export default function ProjectsList() {
       />
 
       {!isOther ? <AiStrip rows={rows} isReport={isReport} /> : null}
+      {/* Applications submitted but not approved yet: their sites arrive here on approval. */}
+      {!isOther && !isReport ? <PendingApplicationsBox title="Sites awaiting approval" /> : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">

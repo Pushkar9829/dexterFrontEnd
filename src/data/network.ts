@@ -171,10 +171,10 @@ function seedNetwork(): NetworkState {
   frs.forEach((f) => {
     counters[f.tier]++
     let parent: ParentRef = COMPANY
-    if (f.tier === 'Master') parent = r() < 0.75 ? ref(pick(r, smfs), 'SMF') : COMPANY
+    if (f.tier === 'Master') parent = r() < 0.75 && smfs.length ? ref(pick(r, smfs), 'SMF') : COMPANY
     if (f.tier === 'Franchise') {
       const x = r()
-      parent = x < 0.8 ? ref(pick(r, mfs), 'MF') : x < 0.9 ? { kind: 'Team Leader', ...pick(r, TEAM_LEADERS) } : COMPANY
+      parent = x < 0.8 && mfs.length ? ref(pick(r, mfs), 'MF') : x < 0.9 ? { kind: 'Team Leader', ...pick(r, TEAM_LEADERS) } : COMPANY
       parent = { kind: parent.kind, id: parent.id, name: parent.name }
     }
     const ad = new Date(base + Math.floor(r() * 400) * 86400_000)
@@ -512,18 +512,21 @@ function seedPortability(): PortabilityState {
     adminApproval: status === 'Approved' || status === 'Completed' ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Approved', remark: 'Approved' } : status === 'Rejected' ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Rejected', remark: 'NOC not valid' } : undefined,
     nocOverride: false, effectiveDate: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10), stage, status, log: [{ at: new Date(Date.UTC(2026, 9, 2 + i * 3)).toISOString(), by: 'Rohit Verma', text: 'Transfer request raised' }],
   })
+  // Demo entries only where the franchises they name exist (an empty or small network — e.g. a cleared demo
+  // database — must not crash every page that reads this store).
+  const ok = (...xs: unknown[]) => xs.every(Boolean)
   return {
     transfers: [
-      mk(0, 'FR to FR/MF', fr[3], P(mf[0], 'MF'), P(mf[1], 'MF'), 1, 'Pending'),
-      mk(1, 'MF to MF', mf[2], P(smf[0], 'SMF'), P(smf[1], 'SMF'), 3, 'Under Review'),
-      mk(2, 'SMF to Company', smf[2], COMPANY, COMPANY, 4, 'Under Review'),
-      mk(3, 'MF to Company', mf[4], P(smf[3], 'SMF'), COMPANY, 6, 'Completed'),
-      mk(4, 'FR to FR/MF', fr[9], P(mf[5], 'MF'), P(mf[6], 'MF'), 4, 'Rejected'),
-      mk(5, 'SMF to Team Leader', smf[4], COMPANY, { kind: 'Team Leader', id: TEAM_LEADERS[0].id, name: TEAM_LEADERS[0].name }, 2, 'Pending'),
+      ...(ok(fr[3], mf[0], mf[1]) ? [mk(0, 'FR to FR/MF', fr[3], P(mf[0], 'MF'), P(mf[1], 'MF'), 1, 'Pending')] : []),
+      ...(ok(mf[2], smf[0], smf[1]) ? [mk(1, 'MF to MF', mf[2], P(smf[0], 'SMF'), P(smf[1], 'SMF'), 3, 'Under Review')] : []),
+      ...(ok(smf[2]) ? [mk(2, 'SMF to Company', smf[2], COMPANY, COMPANY, 4, 'Under Review')] : []),
+      ...(ok(mf[4], smf[3]) ? [mk(3, 'MF to Company', mf[4], P(smf[3], 'SMF'), COMPANY, 6, 'Completed')] : []),
+      ...(ok(fr[9], mf[5], mf[6]) ? [mk(4, 'FR to FR/MF', fr[9], P(mf[5], 'MF'), P(mf[6], 'MF'), 4, 'Rejected')] : []),
+      ...(ok(smf[4]) ? [mk(5, 'SMF to Team Leader', smf[4], COMPANY, { kind: 'Team Leader', id: TEAM_LEADERS[0].id, name: TEAM_LEADERS[0].name }, 2, 'Pending')] : []),
     ],
     exits: [
-      { id: 'EXT-0201', frId: fr[12].id, tier: 'Franchise', requestedOn: '2026-10-28T10:00:00.000Z', reason: 'Closing business', settlementCleared: false, documentsReturned: false, nocIssued: false, status: 'Under Review', log: [{ at: '2026-10-28T10:00:00.000Z', by: 'Priya Nair', text: 'Exit requested' }] },
-      { id: 'EXT-0202', frId: smf[5].id, tier: 'Super Master', requestedOn: '2026-11-04T10:00:00.000Z', reason: 'Retirement', networkTo: COMPANY, settlementCleared: true, documentsReturned: true, nocIssued: false, status: 'Requested', log: [{ at: '2026-11-04T10:00:00.000Z', by: 'Rohit Verma', text: 'Exit requested' }] },
+      ...(ok(fr[12]) ? [{ id: 'EXT-0201', frId: fr[12].id, tier: 'Franchise', requestedOn: '2026-10-28T10:00:00.000Z', reason: 'Closing business', settlementCleared: false, documentsReturned: false, nocIssued: false, status: 'Under Review', log: [{ at: '2026-10-28T10:00:00.000Z', by: 'Priya Nair', text: 'Exit requested' }] }] as ExitRequest[] : []),
+      ...(ok(smf[5]) ? [{ id: 'EXT-0202', frId: smf[5].id, tier: 'Super Master', requestedOn: '2026-11-04T10:00:00.000Z', reason: 'Retirement', networkTo: COMPANY, settlementCleared: true, documentsReturned: true, nocIssued: false, status: 'Requested', log: [{ at: '2026-11-04T10:00:00.000Z', by: 'Rohit Verma', text: 'Exit requested' }] }] as ExitRequest[] : []),
     ],
   }
 }

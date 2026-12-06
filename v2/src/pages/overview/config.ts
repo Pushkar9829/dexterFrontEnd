@@ -87,11 +87,13 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
   },
 
   'Sites & franchises': {
-    sources: { sites: q('/sites/overview'), proj: q('/projects/summary') },
+    sources: { sites: q('/sites/overview'), proj: q('/projects/summary'), apps: q('/onboarding/applications', { limit: 1 }) },
     stats: [
       { from: 'sites', label: 'ATM sites', icon: 'atm', tone: 'teal', to: '/master-data/sites', value: (d) => nf(d.total), hint: (d) => `${nf(d.operational)} operational` },
       { from: 'sites', label: 'Legal complete', icon: 'scale', to: '/legal', value: (d) => nf(d.legalComplete), hint: (d) => `${pct(d.legalComplete, d.total)} of sites` },
       { from: 'sites', label: 'Account mapped', icon: 'landmark', to: '/finance/settlement-bank', value: (d) => nf(d.accountMapped), hint: (d) => `${pct(d.accountMapped, d.total)} of sites` },
+      // Submitted applications (Under review / KYC pending): their sites are created on approval.
+      { from: 'apps', label: 'Sites awaiting approval', icon: 'clock', tone: 'warning', to: '/franchise/onboarding/approvals?tab=Applications', value: (d) => nf((d.counts?.['Under review'] ?? 0) + (d.counts?.['KYC pending'] ?? 0)), hint: () => 'Applications under review or KYC' },
       { from: 'proj', label: 'Installations running', icon: 'wrench', tone: 'info', to: '/projects/installation', value: (d) => nf(d.installationsRunning), hint: (d) => `${nf(d.pendingAdminApproval)} awaiting admin approval` },
     ],
     bars: [

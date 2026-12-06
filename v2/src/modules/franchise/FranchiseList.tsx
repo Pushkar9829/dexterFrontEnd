@@ -11,6 +11,7 @@ import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { useFranchiseImport } from './ImportFranchises'
+import { PendingApplicationsBox } from './PendingApplications'
 import { FRANCHISE_LINKS, QuickLinks } from './links'
 import { csvDate, FR_KYC_TONE, sdListLink, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
 
@@ -167,6 +168,7 @@ export default function FranchiseList() {
       />
       <QuickLinks links={FRANCHISE_LINKS} />
 
+      <PendingApplicationsBox />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickTab(e.target.value)} aria-label="View">
