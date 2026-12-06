@@ -9,7 +9,7 @@ import type { AppGstRef } from './shared'
 import { useRights } from './shared'
 
 const PENDING_STATUSES = ['Under review', 'KYC pending'] as const
-export type PendingApp = { appId: string; applicantName: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; gst?: AppGstRef; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string } }
+export type PendingApp = { appId: string; applicantName: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; gst?: AppGstRef; network?: { frId?: string; siteIds?: string[] }; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string } }
 
 /** Every Under review / KYC pending application (newest submission first); empty when the role cannot view applications. */
 export function usePendingApplications() {
@@ -53,7 +53,8 @@ export function PendingApplicationsTable({ rows, loading, empty }: { rows: Pendi
 /** Box above a list: hidden when nothing is waiting; scrolls after about five rows so the list below stays in view. */
 export function PendingApplicationsBox({ title = 'Submitted applications' }: { title?: string }) {
   const pending = usePendingApplications()
-  const rows = pending.data ?? []
+  // An application whose site installation has started already has its site in the list below.
+  const rows = (pending.data ?? []).filter((a) => !a.network?.siteIds?.length)
   if (!rows.length) return null
   return (
     <Card className="mb-4 shrink-0 overflow-hidden">

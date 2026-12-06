@@ -11,6 +11,7 @@ import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { KycReview } from './Kyc'
 import { ReasonModal } from './ReasonModal'
+import { StartInstallation } from './StartInstallation'
 import { AppDocuments, GstCard, type AppGst } from './ApplicationDocs'
 import { APP_TONE, KYC_LABEL, KYC_TONE, maskTail, message, ToneBadge, useRights, type AppStatus, type KycCase } from './shared'
 
@@ -29,7 +30,7 @@ type ApiApplication = {
   source?: string
   kycCaseId?: string
   decision?: { by: string; at: string; reason?: string }
-  network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string }
+  network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string; installation?: { siteId: string; atmId: string; at: string; by: string } }
   adminApproval?: { by: string; at: string; note?: string }
   gst?: AppGst
   history?: { at: string; by: string; from?: AppStatus; to: AppStatus; note?: string }[]
@@ -62,6 +63,7 @@ export default function ApplicationRecord() {
   )
   const kyc = useApi(() => (app.data?.kycCaseId ? get<KycCase>(`/onboarding/kyc/${encodeURIComponent(app.data.kycCaseId)}`) : Promise.resolve(null)), [app.data?.kycCaseId])
   const [wizard, setWizard] = useState(false)
+  const [installing, setInstalling] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | null>(null)
   const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(null)
@@ -191,8 +193,13 @@ export default function ApplicationRecord() {
                 Verify &amp; approve
               </Button>
             ) : null}
+            {apiEnabled && a.status === 'KYC pending' && a.type === 'Franchise' && !a.network?.siteIds?.length && allow('Edit') ? (
+              <Button variant="secondary" size="sm" icon="building" onClick={() => setInstalling(true)}>
+                Start site installation
+              </Button>
+            ) : null}
             {a.status === 'KYC pending' && allow('Approve') ? (
-              <Button size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
+              <Button size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: a.network?.frId ? `Final approval. Franchise ${a.network.frId}${a.network.siteIds?.length ? ` and site ${a.network.siteIds.join(', ')}` : ''} already exist from the site installation.` : 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
                 Approve
               </Button>
             ) : null}
@@ -237,6 +244,21 @@ export default function ApplicationRecord() {
         <Alert tone="error" className="mb-3" title={`Rejected by ${a.decision.by}, ${fmtDateTime(a.decision.at)}`}>
           {a.decision.reason}
         </Alert>
+      ) : null}
+      {a.status !== 'Approved' && a.network?.installation ? (
+        <Alert tone="info" className="mb-3" title="Site installation in progress (in parallel with KYC)">
+          Site{' '}
+          <Link className="font-medium underline" to={`/master-data/sites/${encodeURIComponent(a.network.installation.siteId)}`}>
+            {a.network.installation.siteId}
+          </Link>{' '}
+          · ATM {a.network.installation.atmId} · franchise{' '}
+          <Link className="font-medium underline" to={`/franchise/master-data/${encodeURIComponent(a.network.frId)}`}>
+            {a.network.frId}
+          </Link>{' '}
+          (Pending Approval) · started by {a.network.installation.by}, {fmtDateTime(a.network.installation.at)}
+        </Alert>
+      ) : a.status === 'KYC pending' && a.type === 'Franchise' && !a.network?.siteIds?.length ? (
+        <p className="mb-3 text-xs text-muted">Admin approved — site installation can start now alongside KYC (“Start site installation”, Site ID and ATM ID needed).</p>
       ) : null}
       {a.status === 'Approved' && a.network?.frId ? (
         <Alert tone="success" className="mb-3" title="Approved and added to the network">
@@ -458,6 +480,18 @@ export default function ApplicationRecord() {
             } finally {
               setBusy(null)
             }
+          }}
+        />
+      ) : null}
+      {installing ? (
+        <StartInstallation
+          appId={a.appId}
+          initialSiteId={typeof f.siteNumber === 'string' ? f.siteNumber : undefined}
+          initialAtmId={typeof f.existingAtmId === 'string' ? f.existingAtmId : undefined}
+          onClose={() => setInstalling(false)}
+          onStarted={() => {
+            setInstalling(false)
+            sync()
           }}
         />
       ) : null}

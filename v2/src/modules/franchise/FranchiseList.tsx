@@ -104,6 +104,7 @@ export default function FranchiseList() {
   const qq = values.q.trim().toLowerCase()
   const appRows = showApps
     ? (pending.data ?? [])
+        .filter((a) => !a.network?.frId) // installation started → the franchise itself is in the list
         .map(appRow)
         .filter(({ f, atmId }) => (!tier || f.tier === tier) && (!values.state || f.state === values.state) && (!qq || [f.frId, f.name, atmId, f.city, f.state].some((x) => (x ?? '').toLowerCase().includes(qq))))
     : []
