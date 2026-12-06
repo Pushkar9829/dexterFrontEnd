@@ -5,7 +5,6 @@ import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
 
 const SitesList = lazy(() => import('./SitesList'))
-const SiteCreate = lazy(() => import('./SiteCreate'))
 const SiteRecord = lazy(() => import('./SiteRecord'))
 const ProjectAuditRedirect = lazy(() => import('./SiteRecord').then((m) => ({ default: m.ProjectAuditRedirect })))
 const ProjectsList = lazy(() => import('./ProjectsList'))
@@ -37,7 +36,8 @@ export const routes = (
     <Route path="/master-data/accounts" element={<AccountMapping />} />
     <Route path="/master-data/audit" element={<AuditLog />} />
     <Route path="/master-data/sites" element={<SitesList />} />
-    <Route path="/master-data/sites/new" element={<SiteCreate />} />
+    {/* Sites are created only by approving a franchise application with its Site Number (no manual "Add site"). */}
+    <Route path="/master-data/sites/new" element={<Navigate to="/master-data/sites" replace />} />
     <Route path="/master-data/sites/:siteId" element={<SiteRecord entry="sites" />} />
 
     {/* The Projects hub of tiles is replaced by the list. */}

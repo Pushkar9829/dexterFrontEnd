@@ -18,6 +18,7 @@ const DevicesPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: 
 const SessionsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.SessionsPage })))
 const LoginHistoryPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.LoginHistoryPage })))
 const AlertsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.AlertsPage })))
+const AtmAuditTrail = lazy(() => import('./AtmAuditTrail'))
 const AuditPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.AuditPage })))
 const GrievancesPage = lazy(() => import('./PrivacyLists').then((m) => ({ default: m.GrievancesPage })))
 const BreachesPage = lazy(() => import('./PrivacyLists').then((m) => ({ default: m.BreachesPage })))
@@ -45,6 +46,7 @@ export const routes = (
     <Route path="/governance/login-history" element={<LoginHistoryPage />} />
     <Route path="/governance/alerts" element={<AlertsPage />} />
     <Route path="/governance/security-audit" element={<AuditPage />} />
+    <Route path="/governance/atm-audit-trail" element={<AtmAuditTrail />} />
     <Route path="/governance/security-admin" element={<SecurityPolicy />} />
     {/* The old "Security policies" view showed hard-coded demo data; the real policy page replaces it. */}
     <Route path="/governance/security" element={<Navigate to="/governance/security-admin" replace />} />
@@ -63,5 +65,6 @@ export const nav = [
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },
+  { path: '/governance/atm-audit-trail', label: 'Audit trail', icon: 'history', group: 'Sites & franchises', keywords: 'atm audit trail pdf download esign activity ip device history' },
   { path: '/reports', label: 'Reports', icon: 'chart', group: 'Reports', keywords: 'mis export schedules saved views data reports' },
 ]

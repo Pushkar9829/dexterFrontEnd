@@ -105,10 +105,9 @@ function NewInstallation() {
 
       {searched && !site ? (
         <Alert tone="warning" title={`“${searched}” is not in the Site Master / Master Data`}>
-          Complete Franchise Onboarding and save the Master Data site record first. The Site Installation workflow can start only after the master record exists.
+          Site Master records are created only when the franchise application is approved with its Site Number. Complete Franchise Onboarding first. The Site Installation workflow can start only after the master record exists.
           <div className="mt-3 flex flex-wrap gap-2">
             <LinkButton to="/franchise/onboarding" size="sm">Go to Franchise Onboarding</LinkButton>
-            <LinkButton to="/master-data/sites/new" size="sm" variant="secondary">Create Site Master record</LinkButton>
           </div>
         </Alert>
       ) : null}

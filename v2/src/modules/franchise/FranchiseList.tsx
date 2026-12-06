@@ -39,6 +39,10 @@ const TAB_QUERY: Record<TabKey, { status?: string; kyc?: string; notStatus?: str
   'not-active': { notStatus: 'Active' },
 }
 const FILTERS = ['tab', 'q', 'tier', 'state', 'status', 'kyc'] as const
+/** One list row per ATM: a franchise with several ATMs shows one row for each (its details repeated); none → one row. */
+type FrRow = { f: ApiFranchise; atmId?: string; siteId?: string; key: string }
+const atmRows = (list: ApiFranchise[]): FrRow[] =>
+  list.flatMap((f) => (f.sites?.length ? f.sites.map((s) => ({ f, atmId: s.atmId, siteId: s.siteId, key: `${f.frId}:${s.siteId}` })) : [{ f, key: f.frId }]))
 type Base = { tier?: string; state?: string; status?: string; kyc?: string; q?: string; notStatus?: string }
 
 /** Query for a tab on top of the dropdown filters; null when the two contradict (the tab then has nothing). */
@@ -83,7 +87,7 @@ export default function FranchiseList() {
   )
   const counts: Partial<Record<TabKey, number>> | null = serverCounts.data
   const total = list.data?.total
-  const rows = list.data?.items ?? []
+  const rows = atmRows(list.data?.items ?? [])
   const loading = list.loading
   const error = list.error
   const reload = () => (list.reload(), serverCounts.reload())
@@ -111,8 +115,8 @@ export default function FranchiseList() {
       }
       downloadCsv(
         `franchises-${csvDate()}`,
-        ['Franchise ID', 'Franchise name', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'Status', 'Owner', 'Last updated'],
-        all.map((f) => [f.frId, f.name, f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
+        ['Franchise ID', 'Franchise name', 'ATM ID', 'Site ID', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'Status', 'Owner', 'Last updated'],
+        atmRows(all).map(({ f, atmId, siteId }) => [f.frId, f.name, atmId ?? '', siteId ?? '', f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
       )
       toast.success(`${all.length} franchise records exported`)
     } catch (e) {
@@ -173,7 +177,7 @@ export default function FranchiseList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, ID, code, city, state or owner" aria-label="Search franchises" />
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, ID, ATM ID, Site ID, city or owner" aria-label="Search franchises" />
           <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
             <option value="">All tiers</option>
             {TIERS.map((t) => (
@@ -217,9 +221,9 @@ export default function FranchiseList() {
           <DataTable
             loading={loading}
             rows={rows}
-            rowKey={(f: ApiFranchise) => f.frId}
-            onRowClick={(f: ApiFranchise) => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}
-            minWidth={1100}
+            rowKey={(r: FrRow) => r.key}
+            onRowClick={({ f }: FrRow) => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}
+            minWidth={1250}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'building'}
@@ -238,7 +242,7 @@ export default function FranchiseList() {
               {
                 key: 'frId',
                 header: 'Franchise ID',
-                cell: (f: ApiFranchise) => (
+                cell: ({ f }: FrRow) => (
                   <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
                     {f.frId}
                   </Link>
@@ -247,7 +251,7 @@ export default function FranchiseList() {
               {
                 key: 'name',
                 header: 'Franchise name',
-                cell: (f: ApiFranchise) => (
+                cell: ({ f }: FrRow) => (
                   <span className="block min-w-0">
                     <Link to={`/franchise/master-data/${encodeURIComponent(f.frId)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
                       {f.name}
@@ -256,27 +260,39 @@ export default function FranchiseList() {
                   </span>
                 ),
               },
-              { key: 'tier', header: 'Tier', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge></span> },
-              { key: 'parent', header: 'Parent', cell: (f: ApiFranchise) => <span className="block max-w-[14rem] truncate text-ink-soft" title={parentText(f.parent)}>{f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '—'}</span> },
+              { key: 'atmId', header: 'ATM ID', cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">—</span>) },
+              {
+                key: 'siteId',
+                header: 'Site ID',
+                cell: (r: FrRow) =>
+                  r.siteId ? (
+                    <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+                      {r.siteId}
+                    </Link>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  ),
+              },
+              { key: 'tier', header: 'Tier', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge></span> },
+              { key: 'parent', header: 'Parent', cell: ({ f }: FrRow) => <span className="block max-w-[14rem] truncate text-ink-soft" title={parentText(f.parent)}>{f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '—'}</span> },
               {
                 key: 'loc',
                 header: 'Location',
-                cell: (f: ApiFranchise) => (
+                cell: ({ f }: FrRow) => (
                   <span className="block max-w-[12rem]">
                     <span className="block truncate text-ink-soft" title={f.city || undefined}>{f.city}</span>
                     <span className="block truncate text-[11px] text-muted" title={f.state || undefined}>{f.state}</span>
                   </span>
                 ),
               },
-              { key: 'atms', header: 'ATMs', align: 'right', cell: (f: ApiFranchise) => <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
-              { key: 'kyc', header: 'KYC', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
-              { key: 'status', header: 'Status', cell: (f: ApiFranchise) => <span className="whitespace-nowrap"><ToneBadge map={NETWORK_TONE} value={f.status} /></span> },
-              { key: 'updated', header: 'Updated', cell: (f: ApiFranchise) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
+              { key: 'kyc', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
+              { key: 'status', header: 'Status', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={NETWORK_TONE} value={f.status} /></span> },
+              { key: 'updated', header: 'Updated', cell: ({ f }: FrRow) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
               {
                 key: 'act',
                 header: '',
                 align: 'right',
-                cell: (f: ApiFranchise) => (
+                cell: ({ f }: FrRow) => (
                   <span className="flex justify-end gap-1">
                     <Button size="sm" variant="ghost" title="Security deposits of this franchise" onClick={() => navigate(sdListLink(f.frId))}>
                       SD

@@ -42,6 +42,8 @@ export const parentText = (p?: ParentRef) => (!p ? '—' : p.kind === 'Company' 
 
 export type ApiFranchise = {
   frId: string
+  /** The franchise's ATMs (GET /franchises list only). */
+  sites?: { siteId: string; atmId: string }[]
   name: string
   tier: Tier
   code: string

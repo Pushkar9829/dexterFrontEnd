@@ -5,6 +5,7 @@ export const NAV_DESC: Record<string, string> = {
   '/my-work': 'Tasks and approvals assigned to you',
   '/notifications': 'Alerts and notices for you',
   '/reports': 'Registers, data reports and exports',
+  '/governance/atm-audit-trail': 'Every ATM with a downloadable audit-trail PDF',
   '/operations/mis': 'MIS reports for operations',
   '/operations/ai-overview': 'Insights, rules and escalations',
   '/mobile': 'Try the franchise app in the browser',

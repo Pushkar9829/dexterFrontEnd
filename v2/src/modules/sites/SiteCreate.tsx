@@ -16,7 +16,7 @@ import { clearDraft, saveDraft as saveServerDraft, useDraftRestore } from './sit
 const DRAFT_KEY = 'site-create'
 
 type Errors = Partial<Record<keyof SiteDraft, string>>
-const CRUMBS = [{ label: 'Sites', to: '/master-data/sites' }]
+const CRUMBS = [{ label: 'Site master', to: '/master-data/sites' }]
 
 export default function SiteCreate() {
   const navigate = useNavigate()

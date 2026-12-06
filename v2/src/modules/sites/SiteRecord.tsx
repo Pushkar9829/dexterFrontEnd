@@ -64,7 +64,7 @@ export default function SiteRecord({ entry }: { entry: 'sites' | 'projects' }) {
   }, [siteId, entry, access])
 
   const { isReport } = useReportMode()
-  const crumbs = entry === 'sites' ? [{ label: 'Sites', to: withReport('/master-data/sites', isReport) }] : [{ label: 'Projects', to: withReport('/projects/active', isReport) }]
+  const crumbs = entry === 'sites' ? [{ label: 'Site master', to: withReport('/master-data/sites', isReport) }] : [{ label: 'Projects', to: withReport('/projects/active', isReport) }]
 
   if (!site || !row) {
     if (fetching || (sitesLoading && !state.sites.length)) return <Loading label="Loading the site…" />

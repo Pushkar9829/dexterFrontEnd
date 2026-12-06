@@ -150,7 +150,7 @@ export function routeBlock(pathname: string, role: Role = currentRole()): string
     if (ma !== 'full' && (sub === '' || sub === 'overview' || sub === 'audit' || sub === 'setup-tracker')) return 'The Master Data Overview and AI analysis are limited to Admin and Project Head.'
     return null
   }
-  if (pathname.startsWith('/governance/security-admin') || pathname.startsWith('/governance/roles') || pathname.startsWith('/governance/backup')) {
+  if (pathname.startsWith('/governance/security-admin') || pathname.startsWith('/governance/roles') || pathname.startsWith('/governance/backup') || pathname.startsWith('/governance/atm-audit-trail')) {
     return role === 'Super Admin' || role === 'Admin' ? null : 'Security administration is limited to Super Admin and Admin.'
   }
   // Payout Management roles (Payout spec §18): Admin, Finance, Payout team, Approver, Viewer (MIS = view only).

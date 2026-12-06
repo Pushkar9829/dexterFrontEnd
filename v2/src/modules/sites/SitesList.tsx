@@ -187,7 +187,6 @@ export default function SitesList() {
   }
 
   const mayExport = can('Export', role) || can('Download', role)
-  const canCreate = access === 'full' || access === 'project'
   const admin = isAdmin(role)
   const exportCsv = () => {
     if (!mayExport) return toast.error('Your role cannot download Master Data.')
@@ -205,7 +204,7 @@ export default function SitesList() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Sites"
+        title="Site master"
         meta={<Badge>{rows.length.toLocaleString('en-IN')}</Badge>}
         singleLine
         actions={
@@ -219,11 +218,6 @@ export default function SitesList() {
               <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
                 Export CSV
               </Button>
-            ) : null}
-            {canCreate ? (
-              <LinkButton to="/master-data/sites/new" size="sm" icon="plus">
-                Add site
-              </LinkButton>
             ) : null}
           </>
         }
@@ -267,16 +261,12 @@ export default function SitesList() {
               <EmptyState
                 icon={anyFilter || values.status ? 'search' : 'atm'}
                 title={anyFilter || values.status ? 'No sites match these filters' : 'No sites yet'}
-                description={anyFilter ? 'Try another search or clear the filters.' : values.status ? 'Pick another tab to see the other sites.' : canCreate ? 'Add the first site under a franchise.' : 'Sites appear here once the project team adds them.'}
+                description={anyFilter ? 'Try another search or clear the filters.' : values.status ? 'Pick another tab to see the other sites.' : 'Sites appear here once a franchise application is approved with its Site Number.'}
                 action={
                   anyFilter ? (
                     <Button variant="secondary" size="sm" onClick={clearAll}>
                       Clear filters
                     </Button>
-                  ) : canCreate ? (
-                    <LinkButton to="/master-data/sites/new" size="sm" icon="plus">
-                      Add site
-                    </LinkButton>
                   ) : null
                 }
               />

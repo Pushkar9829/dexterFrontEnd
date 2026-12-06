@@ -113,7 +113,6 @@ export default function ProjectsList() {
   const mayStartInstall = !isReport && canInstall('Start')
   const installBlocked = Boolean(routeBlock('/projects/installation', role))
   const masterBlocked = Boolean(routeBlock('/master-data/sites', role))
-  const mayAddSite = !isReport && can('Create') && !routeBlock('/master-data/sites/new', role) && ['full', 'project'].includes(masterAccess(role))
   const awaiting = installs.filter((r) => r.status === 'Pending Admin Approval').length
   const lifecycles: Lifecycle[] = isOther ? ['Closed', 'Archived'] : LIFECYCLES
   const recordPath = (r: SiteMasterRow) => `/projects/${r.lifecycle === 'Archived' ? 'archived' : 'active'}/${enc(r.p.id || r.site.siteId)}`
@@ -163,11 +162,6 @@ export default function ProjectsList() {
               >
                 Export
               </Button>
-            ) : null}
-            {mayAddSite ? (
-              <LinkButton to="/master-data/sites/new" size="sm" icon="plus">
-                Add site
-              </LinkButton>
             ) : null}
           </>
         }
