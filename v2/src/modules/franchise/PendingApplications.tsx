@@ -1,5 +1,5 @@
 // Submitted franchise applications that are not franchises / sites yet (approval creates them): Under review and
-// KYC pending. Shown on Master data and Site mapping (box above the list) and in Admin approvals (Applications tab).
+// KYC pending. Shown on Master data and the projects list (box above the list) and in Admin approvals (Applications tab).
 import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { Badge, Card, DataTable, EmptyState } from '~/ds/ui'

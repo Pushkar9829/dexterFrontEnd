@@ -170,7 +170,7 @@ export default function InstallationList() {
     <div data-fill={showCharts ? undefined : true} className={showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'}>
       <PageHeader
         title="Site installation"
-        breadcrumbs={[{ label: 'Site mapping', to: link('/projects/active') }, { label: 'Site installation' }]}
+        breadcrumbs={[{ label: 'Site master', to: link('/master-data/sites') }, { label: 'Site installation' }]}
         singleLine
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap" title="Readiness, equipment installation, operational activation, documentation and final approval — one workflow shared with the franchise mobile app. Only running records are listed; completed, closed and archived records are under History.">
