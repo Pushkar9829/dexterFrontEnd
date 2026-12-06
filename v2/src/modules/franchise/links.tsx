@@ -21,10 +21,14 @@ export function QuickLinks({ links, className = '' }: { links: QuickLink[]; clas
   const shown = links.filter((l) => !routeBlock(l.to, role) && inGroup(l.to))
   if (!shown.length) return null
   return (
-    <nav aria-label="Related pages" className={`-mt-2 mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs ${className}`}>
-      <span className="text-muted">Go to</span>
+    <nav aria-label="Related pages" className={`mb-3 flex shrink-0 flex-wrap items-center gap-1 ${className}`}>
+      <span className="mr-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Go to</span>
       {shown.map((l) => (
-        <Link key={l.to} to={l.to} className="text-brand-700 hover:underline">
+        <Link
+          key={l.to}
+          to={l.to}
+          className="inline-flex h-6 items-center rounded-full border border-line bg-white px-2.5 text-xs font-medium whitespace-nowrap text-ink-soft transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:outline-none"
+        >
           {l.label}
         </Link>
       ))}

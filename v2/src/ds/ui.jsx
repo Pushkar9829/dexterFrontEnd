@@ -142,7 +142,7 @@ function buttonClass({ variant = "primary", size = "md", className = "" } = {}) 
 
 export function Button({ variant = "primary", size = "md", loading = false, icon, iconRight, className = "", children, disabled, type = "button", ...props }) {
   return (
-    <button type={type} className={buttonClass({ variant, size, className })} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+    <button type={type} data-variant={variant} className={buttonClass({ variant, size, className })} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading ? <Spinner size={size === "sm" ? 12 : 14} /> : icon ? <Icon name={icon} size={size === "sm" ? 13 : 15} /> : null}
       {children}
       {iconRight && !loading ? <Icon name={iconRight} size={size === "sm" ? 13 : 15} /> : null}
@@ -152,7 +152,7 @@ export function Button({ variant = "primary", size = "md", loading = false, icon
 
 export function LinkButton({ to, variant = "primary", size = "md", icon, iconRight, className = "", children, ...props }) {
   return (
-    <Link to={to} className={buttonClass({ variant, size, className })} {...props}>
+    <Link to={to} data-variant={variant} className={buttonClass({ variant, size, className })} {...props}>
       {icon ? <Icon name={icon} size={size === "sm" ? 13 : 15} /> : null}
       {children}
       {iconRight ? <Icon name={iconRight} size={size === "sm" ? 13 : 15} /> : null}
@@ -311,6 +311,13 @@ export function CardHeader({ title, description, action, icon, tone, className =
 }
 
 /** `singleLine` keeps the title and actions on one row from `lg` up; actions shrink instead of wrapping. */
+// Header links / quiet actions (ghost buttons) read as outlined pills, same as the "Go to" strip, on every page.
+const HEADER_GHOST_PILLS =
+  "[&_[data-variant=ghost]]:rounded-full [&_[data-variant=ghost]]:border-line [&_[data-variant=ghost]]:bg-white [&_[data-variant=ghost]]:px-2.5 [&_[data-variant=ghost]:hover]:border-brand-300 [&_[data-variant=ghost]:hover]:bg-brand-50 [&_[data-variant=ghost]:hover]:text-brand-700";
+
+// `singleLine` is accepted but no longer forces one line: actions that do not fit next to the title wrap below it
+// instead of sliding under the title's badges.
+// eslint-disable-next-line no-unused-vars
 export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = false }) {
   // One format everywhere: Group › [parent page of the same group] › Page (see ds/pageTrail).
   const section = useContext(PageTrailContext);
@@ -318,8 +325,8 @@ export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = fal
   const { pathname } = useLocation();
   const trail = section ? trailFor(section, own, title, pathname) : own;
   return (
-    <header className={cx("mb-3 flex shrink-0 flex-wrap items-center gap-2", singleLine && "lg:flex-nowrap")}>
-      <div className={cx("flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap", singleLine && "lg:shrink-0")}>
+    <header className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
         {trail.map((crumb) => (
           <span key={crumb.label} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
             <Link to={crumb.to} className="hover:text-brand-700">{crumb.label}</Link>
@@ -329,7 +336,7 @@ export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = fal
         <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
         {meta ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-brand-50 [&_[data-tone=neutral]]:text-brand-700 [&_[data-tone=neutral]]:ring-brand-600/20">{meta}</div> : null}
       </div>
-      {actions ? <div className={cx("flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap", singleLine && "lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:[&>div]:flex-nowrap lg:[&>span]:flex-nowrap")}>{actions}</div> : null}
+      {actions ? <div className={cx(HEADER_GHOST_PILLS, "flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap")}>{actions}</div> : null}
     </header>
   );
 }

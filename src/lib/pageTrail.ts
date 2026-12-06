@@ -5,7 +5,7 @@ import { createContext } from 'react'
  * Set only by the v2 shell; null in the current app. Page headers show it first, then only those of the page's own crumbs
  * that are pages of the same group: every header reads  Group › [parent page in the group] › Page.
  */
-export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[] }
+export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[]; parent?: { label: string; to: string } }
 export const PageTrailContext = createContext<PageTrail | null>(null)
 
 /** The crumbs a header shows inside v2 for a page whose own path is `own` (old-app crumbs into other groups are dropped). */
@@ -22,5 +22,7 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
       return links.some((l) => [l.to, ...(l.also ?? [])].some((to) => c.to!.startsWith(`${to}/`))) ? { label: c.label, to: c.to! } : null
     })
     .filter((c): c is { label: string; to: string } => !!c && c.label !== title)
+  // A page opened from another page of the group (a register opened from Reports) shows that page as its parent.
+  if (section.parent && section.parent.label !== title) return [{ label: section.label, to: section.to }, section.parent]
   return [{ label: section.label, to: section.to }, ...keep.slice(-1)]
 }

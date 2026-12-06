@@ -142,6 +142,12 @@ function filterGroups(groups, query) {
     .filter((group) => group.links.length);
 }
 
+/** Same report-view markers as useReportMode (the Reports list opens registers with ?source=report). */
+function isReportView(search) {
+  const q = new URLSearchParams(search);
+  return q.get("source") === "report" || q.get("from") === "reports" || q.get("mode") === "report" || q.get("view") === "report";
+}
+
 /** The sidebar group the current page belongs to: its own box page, or the group of the page's link. */
 function groupForPath(groups, pathname, previous) {
   // A page listed in two groups (TDS) stays in the group it was opened from.
@@ -221,11 +227,14 @@ export function DeskFrame({ label, groups: sections, children }) {
 
   // The sidebar lists only the groups; a group opens its page of boxes. Menu search still lists the matching pages.
   const lastGroup = useRef(null);
-  const activeGroup = groupForPath(sections, location.pathname, lastGroup.current);
+  // A register opened from MIS & Reports (?source=report …) stays in MIS & Reports: sidebar, header path and the way back.
+  const fromReports = isReportView(location.search);
+  const reportsGroup = fromReports ? sections.find((group) => group.key === "Reports") : null;
+  const activeGroup = reportsGroup || groupForPath(sections, location.pathname, lastGroup.current);
   lastGroup.current = activeGroup;
   const searching = Boolean(query.trim());
   // Pages inside a group show the group first in their header path ("Money › GST"); the group's own page and the Dashboard don't.
-  const trail = activeGroup && location.pathname !== hubPath(activeGroup) ? { label: activeGroup.title, to: hubPath(activeGroup), links: activeGroup.links.map((link) => ({ to: link.to, label: link.label, also: link.also })) } : null;
+  const trail = activeGroup && location.pathname !== hubPath(activeGroup) ? { label: activeGroup.title, to: hubPath(activeGroup), links: activeGroup.links.map((link) => ({ to: link.to, label: link.label, also: link.also })), parent: reportsGroup && location.pathname !== "/reports" ? { label: "Reports", to: "/reports" } : undefined } : null;
 
   // On navigation: close the mobile drawer and clear the menu search.
   if (lastPath !== location.pathname) {
