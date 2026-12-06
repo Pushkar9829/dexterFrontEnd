@@ -1,7 +1,7 @@
 // One common Site Master (Franchise spec §2 / §8.7): every module refers to a site by its Site Master
 // Site ID (SITE-MH-0001) and ATM ID (DXMH70007). Use these helpers instead of inventing module-specific IDs.
 import { Link } from 'react-router-dom'
-import { siteStore, type Site } from '@/data/network'
+import { siteStore, toSite, type Site } from '@/data/network'
 import { franchiseStore } from '@/data/franchises'
 import { masterAccess, useRole } from './rbac'
 
@@ -13,6 +13,8 @@ export const allSites = (): Site[] => siteStore.get().sites
 export function siteAt(i: number, filter?: (s: Site) => boolean): Site {
   const pool = filter ? allSites().filter(filter) : allSites()
   const list = pool.length ? pool : allSites()
+  // No sites yet (empty Site Master, e.g. a fresh database): a blank placeholder keeps sample-data builders working.
+  if (!list.length) return toSite({ siteId: '', atmId: '' })
   return list[((i % list.length) + list.length) % list.length]
 }
 
