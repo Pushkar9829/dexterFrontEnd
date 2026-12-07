@@ -19,13 +19,11 @@ import { DetailsTab } from './TabDetails'
 import { ProjectTab } from './TabProject'
 import { ProgressTab } from './TabProgress'
 import { InstallationTab } from './TabInstallation'
-import { AccountTab } from './TabAccount'
-import { LegalTab } from './TabLegal'
 import { TisTab } from './TabTis'
 import { PeopleTab } from './TabPeople'
 import { ActivityTab } from './TabActivity'
 
-type TabKey = 'details' | 'project' | 'progress' | 'installation' | 'account' | 'legal' | 'tis' | 'people' | 'activity'
+type TabKey = 'details' | 'project' | 'progress' | 'installation' | 'tis' | 'people' | 'activity'
 
 export default function SiteRecord({ entry }: { entry: 'sites' | 'projects' }) {
   const params = useParams()
@@ -101,8 +99,8 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
     if (vis.includes('progress')) list.push({ value: 'progress', label: 'Step status' })
     list.push({ value: 'installation', label: 'Installation' })
     list.push({ value: 'project', label: 'Project' })
-    if (vis.includes('account') || vis.includes('payout')) list.push({ value: 'account', label: 'Account and payout' })
-    if (vis.includes('legal')) list.push({ value: 'legal', label: 'Legal' })
+    // Client 07.12: the site record holds site data and step status only — settlement / payout accounts live in
+    // Finance › Settlement account / Payout account, legal documents in Legal & Compliance.
     if (vis.includes('tis')) list.push({ value: 'tis', label: 'TIS' })
     if (vis.includes('engineer') || vis.includes('manager')) list.push({ value: 'people', label: 'Engineer and manager' })
     list.push({ value: 'activity', label: 'History' })
@@ -187,8 +185,6 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         {tab === 'project' ? <ProjectTab row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
         {tab === 'progress' ? <ProgressTab site={site} edit={edit('progress')} /> : null}
         {tab === 'installation' ? <InstallationTab row={row} isReport={isReport} /> : null}
-        {tab === 'account' ? <AccountTab site={site} edit={edit('account')} /> : null}
-        {tab === 'legal' ? <LegalTab site={site} edit={edit('legal')} /> : null}
         {tab === 'tis' ? <TisTab site={site} edit={edit('tis')} /> : null}
         {tab === 'people' ? <PeopleTab site={site} edit={edit('engineer')} /> : null}
         {tab === 'activity' ? <ActivityTab site={site} master={master} view={sp.get('view') ?? 'activity'} onView={(v) => setParam({ view: v === 'activity' ? null : v })} /> : null}

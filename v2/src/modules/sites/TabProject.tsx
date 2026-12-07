@@ -2,8 +2,8 @@
 // pending modules, LOI / dates (edit), ownership changes, close / archive / restore, linked-module status.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { COMPLETION_STEPS, agreementStatusOf, legalStatusOf, useNetwork } from '@/data/network'
-import { franchiseContactOf, useExecutives, useSiteInfo } from '@/data/siteInstallation'
+import { COMPLETION_STEPS, useNetwork } from '@/data/network'
+import { useExecutives } from '@/data/siteInstallation'
 import { changeProjectOwnership, closeProjectAs, restoreProjectFrom, saveProjectFields } from './actions'
 import { LIFECYCLE_MEANING, PENDING_MODULE, SITE_CATEGORIES, isLoiUnique, type OwnershipField, type SiteMasterRow } from '@/data/projects'
 import { Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
@@ -15,9 +15,6 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
   const net = useNetwork()
   const { p, site } = row
   const node = net.nodes[site.frId]
-  // FR contact / e-mail from the backend franchise record (API mode)
-  const info = useSiteInfo(site.siteId)
-  const contact = franchiseContactOf(row.fr, info?.franchise)
   const { isReport } = useReportMode()
   const rl = (to: string) => withReport(to, isReport)
   const [editing, setEditing] = useState(false)
@@ -144,10 +141,6 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
               { label: 'Parent franchise group', value: node ? `${node.parent.kind} · ${node.parent.name}` : '—', wide: true },
               { label: 'Site owner', value: p.siteOwner || '—' },
               { label: 'Project executive', value: p.executiveId ? `${p.executive} · ${p.executiveId}` : p.executive || '—' },
-              { label: 'Master franchise', value: row.hier.mf || 'Not applicable' },
-              { label: 'Super master franchise', value: row.hier.smf || 'Not applicable' },
-              { label: 'Franchise contact', value: contact.mobile || '—' },
-              { label: 'Franchise email', value: contact.email || '—' },
             ]}
           />
         </Panel>
@@ -156,8 +149,6 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
           <Facts
             cols={2}
             items={[
-              { label: 'Legal', value: <Link to={rl('/legal')} className="hover:underline"><Status s={legalStatusOf(site)} /></Link> },
-              { label: 'Agreement', value: <Link to={rl('/legal/agreement')} className="hover:underline"><Status s={agreementStatusOf(site)} /></Link> },
               { label: 'Onboarding', value: <Status s={site.steps.onboarding?.status ?? 'Pending'} /> },
               {
                 label: 'Installation',
@@ -170,7 +161,6 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
                   <Status s={site.installation} />
                 ),
               },
-              { label: 'Account mapping', value: <Link to={rl('/finance/settlement-bank/account-mapping')} className="text-brand-700 hover:underline">Open in finance</Link> },
               { label: 'Franchise network', value: <Link to={rl(`/franchise/network/${enc(site.frId)}`)} className="text-brand-700 hover:underline">{row.frName}</Link> },
             ]}
           />
