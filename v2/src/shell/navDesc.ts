@@ -53,6 +53,8 @@ export const NAV_DESC: Record<string, string> = {
   '/finance/gst': 'GST invoices and mapping',
   '/finance/tds-compliance': 'TDS challans and compliance',
   '/finance/settlement-bank': 'Settlement banks and accounts',
+  '/finance/settlement-account': 'New account mapping (WLA, Axis indent, ICICI SR) or change request',
+  '/finance/payout-account': 'New payout account mapping or change request',
   '/finance/hr-payments': 'Salaries and staff expenses',
   '/finance/company-settings': 'Company, GSTIN and bank details',
   // Legal

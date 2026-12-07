@@ -89,13 +89,16 @@ export const NAV: NavGroup[] = [
     title: 'Money',
     icon: 'wallet',
     tile: 'bg-amber-500',
+    // Client 07.12.2026: the five priority options first, in this order — Security deposit, Settlement account,
+    // Payout account, Cash loading funds, GST — each linked with the Site Master; the rest follow.
     links: [
-      c('/finance/payouts', 'Payouts', 'wallet', 'commission franchise mf smf team leader plans monthly'),
       c('/finance/sd', 'Security deposits', 'shield', 'sd security deposit'),
+      { to: '/finance/settlement-account', classic: '/finance/settlement-bank', label: 'Settlement account', icon: 'landmark', keywords: 'settlement account mapping wla axis indent icici sr change request bank', also: ['/finance/settlement-bank'] },
+      { to: '/finance/payout-account', classic: '/finance/payouts/accounts', label: 'Payout account', icon: 'wallet', keywords: 'payout account mapping beneficiary bank change request', also: ['/finance/payouts/accounts'] },
       c('/finance/clf', 'Cash loading funds', 'banknote', 'clf'),
       c('/finance/gst', 'GST', 'percent', 'invoice mapping gstin'),
+      c('/finance/payouts', 'Payouts', 'wallet', 'commission franchise mf smf team leader plans monthly'),
       { ...c('/finance/tds-compliance', 'TDS', 'fileText', 'tds letters certificate form 16a upload compliance'), also: ['/operations/tds'] },
-      c('/finance/settlement-bank', 'Bank & settlement', 'landmark', 'accounts settlement bank mapping'),
       c('/finance/hr-payments', 'HR payments', 'users', 'salary staff expenses'),
       c('/operations/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),
     ],
@@ -178,11 +181,11 @@ for (const m of moduleNav) {
 
 // Sidebar names shown to users (modules above still name their group by the short key on the left).
 const GROUP_NAMES: Record<string, string> = {
-  Overview: 'Workspace & Communications',
+  Overview: 'Communication Hub',
   Reports: 'MIS & Reports',
-  'Sites & franchises': 'Sites & Projects',
+  'Sites & franchises': 'Projects',
   Franchise: 'Franchise Network',
-  'Cash & ATM operations': 'ATM Operations',
+  'Cash & ATM operations': 'Operations',
   Money: 'Finance & Accounts',
   Legal: 'Legal & Compliance',
   People: 'HR Management',
@@ -194,6 +197,11 @@ for (const g of NAV) {
   g.key = g.title
   g.title = GROUP_NAMES[g.title] ?? g.title
 }
+// Sidebar order (client 07.12.2026): Dashboard, Communication Hub, Franchise Network, Projects, Operations,
+// Finance & Accounts, Legal & Compliance, MIS & Reports, HR Management, Identity & Access, System Configuration,
+// Data Privacy (DPDP).
+const GROUP_ORDER = ['Dashboard', 'Overview', 'Franchise', 'Sites & franchises', 'Cash & ATM operations', 'Money', 'Legal', 'Reports', 'People', 'Access control', 'Settings', 'Privacy']
+NAV.sort((a, b) => GROUP_ORDER.indexOf(a.key ?? '') - GROUP_ORDER.indexOf(b.key ?? ''))
 
 export const CLASSIC_URL = ((import.meta.env.VITE_CLASSIC_URL as string | undefined) ?? '').replace(/\/$/, '')
 

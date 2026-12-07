@@ -58,7 +58,7 @@ function show(f: FieldDef, r: FinRec): ReactNode {
   }
 }
 
-const formFrom = (cfg: Register, r?: FinRec): FormValue => ({ data: r ? structuredClone(r.data) : cfg.defaults(), atmId: r?.atmId ?? '', siteId: r?.siteId ?? '', overrides: savedOverrides(r), overrideReason: '' })
+const formFrom = (cfg: Register, r?: FinRec, preset?: Record<string, any>): FormValue => ({ data: r ? structuredClone(r.data) : { ...cfg.defaults(), ...preset }, atmId: r?.atmId ?? '', siteId: r?.siteId ?? '', overrides: savedOverrides(r), overrideReason: '' })
 
 /** Breadcrumbs: back to Finance › list, or in report mode back to Reports › the report. */
 function crumbs(cfg: Register, report: boolean) {
@@ -79,16 +79,17 @@ export default function RegisterRecord({ cfg, report = false }: { cfg: Register;
   const { isReport } = useReportMode()
   const isNew = id === 'new'
   const rep = report || isReport
+  const [query] = useSearchParams()
   if (isNew && rep) return <ErrorState title="Not available in reports" message="Reports are view-only; new records are added from Finance." />
-  return isNew ? <Editor cfg={cfg} mode="create" /> : <Viewer key={id} cfg={cfg} id={id} report={rep} />
+  return isNew ? <Editor cfg={cfg} mode="create" preset={cfg.presets?.(query)} /> : <Viewer key={id} cfg={cfg} id={id} report={rep} />
 }
 
 /** Create / edit / correct one record. */
-function Editor({ cfg, mode, rec, onDone, onCancel }: { cfg: Register; mode: 'create' | 'edit' | 'correct'; rec?: FinRec; onDone?: (r: FinRec) => void; onCancel?: () => void }) {
+function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; mode: 'create' | 'edit' | 'correct'; rec?: FinRec; preset?: Record<string, any>; onDone?: (r: FinRec) => void; onCancel?: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Finance')
-  const [value, setValue] = useState<FormValue>(() => formFrom(cfg, rec))
+  const [value, setValue] = useState<FormValue>(() => formFrom(cfg, rec, preset))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null)
@@ -99,7 +100,7 @@ function Editor({ cfg, mode, rec, onDone, onCancel }: { cfg: Register; mode: 'cr
   const allowed = mode === 'create' ? allow('Create') : allow('Edit')
 
   const reset = () => {
-    setValue(formFrom(cfg, rec))
+    setValue(formFrom(cfg, rec, preset))
     setErrors({})
     setFormKey((k) => k + 1)
   }

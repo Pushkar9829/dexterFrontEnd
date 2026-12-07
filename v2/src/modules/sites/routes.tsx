@@ -26,7 +26,7 @@ export const routes = (
     <Route path="/master-data" element={<MasterOverview />} />
     <Route path="/master-data/overview" element={<MasterOverview />} />
     {/* Site setup tracker merged into the Sites & Projects Overview. */}
-    <Route path="/master-data/setup-tracker" element={<Navigate to="/section/sites-and-projects/overview#setup-tracker" replace />} />
+    <Route path="/master-data/setup-tracker" element={<Navigate to="/section/projects/overview#setup-tracker" replace />} />
     <Route path="/master-data/engineers" element={<EngineerMapping />} />
     <Route path="/master-data/managers" element={<ManagerMapping />} />
     <Route path="/master-data/staff" element={<StaffMapping />} />

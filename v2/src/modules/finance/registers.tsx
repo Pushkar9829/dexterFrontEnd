@@ -110,6 +110,8 @@ export type Register = {
   onChange?: (prev: Record<string, any>, next: Record<string, any>) => Record<string, any>
   /** shown above the form */
   formNote?: string
+  /** values a new record starts with, taken from the address (e.g. ?type=WLA from the Settlement account page) */
+  presets?: (q: URLSearchParams) => Record<string, any>
 }
 
 // ── shared cells ──────────────────────────────────────────────────────────
@@ -744,6 +746,10 @@ export const REGISTERS: Register[] = [
     serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.mappingType} · ${r.data.bankName} ${r.data.accountNumber}`,
     defaults: () => ({ mappingType: 'WLA', vendorKyc: [], documentFileIds: [] }),
+    presets: (q) => {
+      const t = q.get('type')
+      return t && (MAPPING_TYPES as readonly string[]).includes(t) ? { mappingType: t } : {}
+    },
     autofill: ({ site, frName, last }) => ({
       franchiseeName: frName,
       hpyCode: last?.data.hpyCode,
@@ -845,6 +851,8 @@ export const REGISTERS: Register[] = [
     serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.mobileNo ?? ''}`,
     defaults: () => ({ hasSettlementChange: true, hasPayoutChange: false, documentFileIds: [] }),
+    // Payout account › Change request opens with only the payout change on
+    presets: (q) => (q.get('for') === 'payout' ? { hasSettlementChange: false, hasPayoutChange: true } : {}),
     autofill: ({ site, frName }) => ({
       franchiseeName: frName,
       'settlementExisting.nameAsPerBank': site?.account?.holder,
@@ -1295,4 +1303,4 @@ export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }
     { label: 'Expenses', to: '/finance/hr-payments/expenses', key: 'staff-expenses' },
   ],
 }
-export const GROUP_TITLE: Record<GroupKey, string> = { gst: 'GST', bank: 'Bank & settlement', hr: 'HR payments', tds: 'TDS' }
+export const GROUP_TITLE: Record<GroupKey, string> = { gst: 'GST', bank: 'Settlement account', hr: 'HR payments', tds: 'TDS' }
