@@ -211,7 +211,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
       if (emp.emergencyContactNo && !/^\d{10}$/.test(emp.emergencyContactNo)) e.emergencyContactNo = 'Enter 10 digits'
       if (emp.panNo && !/^[A-Z]{5}\d{4}[A-Z]$/.test(emp.panNo)) e.panNo = 'PAN format: ABCDE1234F'
       if (emp.pinCode && !/^\d{6}$/.test(emp.pinCode)) e.pinCode = 'Enter a 6-digit PIN code'
-      if (emp.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(emp.ifscCode)) e.ifscCode = 'IFSC format: SBIN0001234'
+      if (emp.ifscCode && !/^[A-Z]{4}[A-Z0-9]{7}$/.test(emp.ifscCode)) e.ifscCode = 'IFSC format: SBIN0001234'
     }
     return e
   }

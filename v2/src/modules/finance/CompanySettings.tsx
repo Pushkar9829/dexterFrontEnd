@@ -53,7 +53,7 @@ export function validateCompany(s: CompanySettings): Errors {
     if (a.accountName.trim().length < 2) e[`bankAccounts.${i}.accountName`] = 'Enter the account name'
     if (!/^\d{6,18}$/.test(a.accountNo)) e[`bankAccounts.${i}.accountNo`] = '6–18 digits'
     else if (s.bankAccounts.findIndex((x) => x.accountNo === a.accountNo) !== i) e[`bankAccounts.${i}.accountNo`] = 'Listed twice'
-    if (a.ifsc && !IFSC_RE.test(a.ifsc)) e[`bankAccounts.${i}.ifsc`] = 'IFSC format AAAA0XXXXXX'
+    if (a.ifsc && !IFSC_RE.test(a.ifsc)) e[`bankAccounts.${i}.ifsc`] = 'IFSC: 11 characters (4 letters + 7 letters or digits)'
   })
   if (!s.banks.length) e.banks = 'Keep at least one bank'
   const dupBank = s.banks.find((b, i) => s.banks.findIndex((x) => x.toLowerCase() === b.toLowerCase()) !== i)

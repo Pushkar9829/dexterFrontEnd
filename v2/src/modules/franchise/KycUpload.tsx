@@ -29,7 +29,7 @@ const SLOTS: { key: DocKey; title: string; hint: string; required?: boolean; typ
 ]
 const MAX = 10 * 1024 * 1024
 const PAN_RX = /^[A-Z]{5}\d{4}[A-Z]$/
-const IFSC_RX = /^[A-Z]{4}0[A-Z0-9]{6}$/
+const IFSC_RX = /^[A-Z]{4}[A-Z0-9]{7}$/
 
 export default function KycUploadPage() {
   if (!apiEnabled)

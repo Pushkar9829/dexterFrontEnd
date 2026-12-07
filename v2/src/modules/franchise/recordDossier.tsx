@@ -469,7 +469,7 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
 const PIN = /^\d{6}$/
 const PHONE = /^[6-9]\d{9}$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/i
+const IFSC = /^[A-Z]{4}[A-Z0-9]{7}$/i
 const digits = (v: string) => v.replace(/\D/g, '')
 const masked = (v: string) => /[•*]/.test(v) || /^[Xx]{2,}\d{0,4}$/.test(v.replace(/[\s-]/g, ''))
 

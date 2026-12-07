@@ -17,7 +17,7 @@ import { DataTable, FilterSelect, FormActions, HubLoad, PageShell, Panel, PickFi
 
 type Tab = 'register' | 'map' | 'history'
 const DRAFT = 'account-mapping'
-const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/
+const IFSC = /^[A-Z]{4}[A-Z0-9]{7}$/
 type Ev = { target: { value: string } }
 
 export default function AccountMapping() {

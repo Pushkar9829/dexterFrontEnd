@@ -29,7 +29,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
 
   const check = () => {
     if (!site || !num(amount) || !utr.trim() || !bank.trim()) return setError('Select the ATM and enter the amount, UTR number and bank.'), false
-    if (d.apiFin && (!/^\d{9,18}$/.test(account.trim()) || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc.trim().toUpperCase()))) return setError('Enter the account number (9–18 digits) and IFSC the deposit was paid from.'), false
+    if (d.apiFin && (!/^\d{9,18}$/.test(account.trim()) || !/^[A-Z]{4}[A-Z0-9]{7}$/.test(ifsc.trim().toUpperCase()))) return setError('Enter the account number (9–18 digits) and IFSC the deposit was paid from.'), false
     if (d.apiFin && !file) return setError('Upload the payment slip: Finance cannot verify a bank deposit without proof.'), false
     setError('')
     return true

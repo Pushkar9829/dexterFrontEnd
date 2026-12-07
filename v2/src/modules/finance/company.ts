@@ -29,7 +29,7 @@ export type CompanySettings = {
 
 export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/
-export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/
+export const IFSC_RE = /^[A-Z]{4}[A-Z0-9]{7}$/
 
 export const maskAccountNo = (n: string) => (n ? `${'X'.repeat(Math.max(0, n.length - 4))}${n.slice(-4)}` : '')
 /** Debit-account text a payout release records ("Name - number", the format of the old hard-coded list). */
