@@ -180,9 +180,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
           <DetailsTab
             site={site}
             editBasic={edit('basic')}
-            editInvestment={edit('investment')}
             editCustom={edit('custom')}
-            showInvestment={vis.includes('investment')}
             showCustom={vis.includes('custom')}
           />
         ) : null}

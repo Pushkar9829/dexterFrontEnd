@@ -1,18 +1,16 @@
-// Site record › Details: basic and site details, investment and Admin-defined custom fields
+// Site record › Details: basic and site details and Admin-defined custom fields (investment section removed 07.12)
 // (three tabs in the current Site Profile). Same validation, audit text and updateSite calls.
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { STATES } from '@/data/applications'
-import { completionOf, updateSite, useCategories, useSites, type Site } from '@/data/network'
+import { updateSite, useCategories, type Site } from '@/data/network'
 import { PIN_RE, useSiteMaster } from '@/pages/masterdata/sites/siteData'
 import { apiEnabled } from '@/lib/api'
-import { Button, DataTable, Field, Input, Select, Textarea } from '~/ds/ui'
+import { Button, Field, Input, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { useReportMode } from '@/hooks/useReportMode'
 import { saveSite } from './actions'
 import { FundingChangePanel } from '../operations/FundingChangePanel'
 import { saveCustomValues, useSiteMetaLoad } from './siteMeta'
-import { Facts, Panel, Progress, RupeeInput, Status, Val, enc, inr, withReport } from './lib'
+import { Facts, Panel, Status, Val } from './lib'
 
 type BasicForm = Pick<Site, 'projectId' | 'projectType' | 'plan' | 'siteType' | 'machineType' | 'location' | 'address' | 'state' | 'district' | 'pin'> & { modelNo: string }
 /** Optional basic fields (Sumit 8d8afe2 "Model No."). */
@@ -30,12 +28,11 @@ const basicOf = (s: Site): BasicForm => ({
   location: s.location, address: s.address, state: s.state, district: s.district, pin: s.pin,
 })
 
-export function DetailsTab({ site, editBasic, editInvestment, editCustom, showInvestment, showCustom }: { site: Site; editBasic: boolean; editInvestment: boolean; editCustom: boolean; showInvestment: boolean; showCustom: boolean }) {
+export function DetailsTab({ site, editBasic, editCustom, showCustom }: { site: Site; editBasic: boolean; editCustom: boolean; showCustom: boolean }) {
   return (
     <div className="space-y-4">
       <BasicPanel site={site} edit={editBasic} />
       {apiEnabled ? <FundingChangePanel siteId={site.siteId} siteType={site.siteType} /> : null}
-      {showInvestment ? <InvestmentPanel site={site} edit={editInvestment} /> : null}
       {showCustom ? <CustomPanel site={site} edit={editCustom} /> : null}
     </div>
   )
@@ -195,91 +192,6 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
           ]}
         />
       )}
-    </Panel>
-  )
-}
-
-function InvestmentPanel({ site, edit }: { site: Site; edit: boolean }) {
-  const { sites } = useSites()
-  const toast = useToast()
-  const { isReport } = useReportMode()
-  const frSites = useMemo(() => sites.filter((s) => s.frId === site.frId), [sites, site.frId])
-  const total = frSites.reduce((a, s) => a + (s.investment || 0), 0)
-  const [val, setVal] = useState<number | null | undefined>(undefined) // undefined = not editing; value in whole rupees
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const save = async () => {
-    if (busy) return
-    const n = val ?? 0
-    if (!(n > 0)) return setErr('Enter an amount greater than ₹0.')
-    if (n !== site.investment) {
-      setBusy(true)
-      const res = await saveSite(site.siteId, { investment: n }, { action: 'Site investment updated', before: `₹ ${site.investment.toLocaleString('en-IN')}`, after: `₹ ${n.toLocaleString('en-IN')}` })
-      setBusy(false)
-      if (!res.ok) return setErr(res.error)
-    }
-    setVal(undefined)
-    toast.success('Investment saved')
-  }
-  return (
-    <Panel
-      title="Investment"
-      icon="wallet"
-      action={
-        edit ? (
-          val === undefined ? (
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => setVal(site.investment || null)}>
-              Edit
-            </Button>
-          ) : (
-            <>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setVal(undefined), setErr(''))}>
-                Cancel
-              </Button>
-              <Button size="sm" icon="check" loading={busy} disabled={busy} onClick={save}>
-                Save
-              </Button>
-            </>
-          )
-        ) : null
-      }
-    >
-      <Facts
-        cols={3}
-        items={[
-          {
-            label: 'Site investment',
-            value:
-              val === undefined ? (
-                <Val v={site.investment ? inr(site.investment) : ''} />
-              ) : (
-                <Field error={err} htmlFor="inv">
-                  <RupeeInput id="inv" invalid={!!err} value={val ?? null} onChange={(p) => (setVal(p), setErr(''))} />
-                </Field>
-              ),
-          },
-          { label: 'Franchise total investment', value: <span className="tabular-nums">{inr(total)}</span> },
-          { label: 'Sites under this franchise', value: <span className="tabular-nums">{frSites.length}</span> },
-        ]}
-      />
-      <div className="border-t border-line">
-        <DataTable
-          rows={frSites}
-          rowKey={(s: Site) => s.siteId}
-          minWidth={640}
-          columns={[
-            {
-              key: 'id',
-              header: 'Site ID',
-              cell: (s: Site) => (s.siteId === site.siteId ? <span className="font-medium">{s.siteId} (this site)</span> : <Link className="text-brand-700 hover:underline" to={withReport(`/master-data/sites/${enc(s.siteId)}`, isReport)}>{s.siteId}</Link>),
-            },
-            { key: 'atm', header: 'ATM ID', cell: (s: Site) => s.atmId },
-            { key: 'type', header: 'Site type', cell: (s: Site) => s.siteType || '—' },
-            { key: 'inv', header: 'Investment', align: 'right', cell: (s: Site) => <span className="tabular-nums">{inr(s.investment || 0)}</span> },
-            { key: 'pct', header: 'Completion', cell: (s: Site) => <Progress pct={completionOf(s).pct} className="w-32" /> },
-          ]}
-        />
-      </div>
     </Panel>
   )
 }
