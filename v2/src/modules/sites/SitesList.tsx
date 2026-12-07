@@ -5,27 +5,24 @@ import { useNavigate } from 'react-router-dom'
 import { useFranchises, type Franchise } from '@/data/franchises'
 import { COMPLETION_STEPS, ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
 import { can, masterAccess, useRole, type MasterAccess } from '@/lib/rbac'
-import { maskAccount } from '@/lib/mask'
 import { downloadCsv } from '@/lib/export'
-import { COMPLETION_BUCKETS, bucketOf, buildRows, canSeeAccountNo, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
+import { COMPLETION_BUCKETS, bucketOf, buildRows, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, Val, dDate, enc, selectChange, uniq } from './lib'
 import { saveColumns, useSiteMetaLoad } from './siteMeta'
 
-type Ctx = { showAcc: boolean; custom: Record<string, Record<string, string>> }
+type Ctx = { custom: Record<string, Record<string, string>> }
 type Col = { key: string; label: string; access: MasterAccess[]; fixed?: boolean; cell: (r: SiteRow, c: Ctx) => ReactNode; csv: (r: SiteRow, c: Ctx) => string }
 
 const ALL: MasterAccess[] = ['full', 'project', 'finance', 'legal']
 const PROJ: MasterAccess[] = ['full', 'project']
-const FIN: MasterAccess[] = ['full', 'project', 'finance']
-const LEG: MasterAccess[] = ['full', 'project', 'legal']
 const pend = (v?: string | number) => (v === undefined || v === '' ? 'Pending' : String(v))
 const text = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined): Col => ({ key, label, access, cell: (r) => <Val v={get(r)} />, csv: (r) => pend(get(r)) })
 const status = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined): Col => ({ key, label, access, cell: (r) => <Status s={get(r)} />, csv: (r) => pend(get(r)) })
 
-// The current Site Master columns (§9.1), then the Finance-only and Legal-only extras. Same keys, so the
+// The current Site Master columns (§9.1); legal / account / payout columns removed (client 07.12). Same keys, so the
 // Admin "hidden columns" and custom columns kept in the shared store apply to both apps.
 const BASE_COLS: Col[] = [
   {
@@ -50,52 +47,35 @@ const BASE_COLS: Col[] = [
   text('state', 'State', PROJ, (r) => r.site.state),
   text('district', 'District', PROJ, (r) => r.site.district),
   text('pin', 'PIN code', PROJ, (r) => r.site.pin),
-  text('accountType', 'Account type', FIN, (r) => r.accountType),
-  text('settlementBank', 'Settlement bank', FIN, (r) => r.site.account?.bank),
   text('manager', 'Manager / RM', PROJ, (r) => r.site.manager?.name),
   text('engineer', 'Engineer', PROJ, (r) => r.site.engineer?.name),
   status('projectStatus', 'Project status', PROJ, (r) => r.projectStatus),
   status('installation', 'Installation', PROJ, (r) => r.site.installation),
-  status('legalStatus', 'Legal status', LEG, (r) => r.legalStatus),
-  status('accountStatus', 'Account mapping', FIN, (r) => r.accountStatus),
-  status('agreementStatus', 'Agreement', LEG, (r) => r.agreementStatus),
   text('tisBy', 'TIS created by', PROJ, (r) => r.tisBy),
   // Status of each completion step (client 07.12: Site master shows every step's status; update on the site's Step status tab).
   ...COMPLETION_STEPS.map((st) => status(`step_${st.key}`, st.label.split(' (')[0], ALL, (r) => r.site.steps?.[st.key]?.status ?? 'Not Started')),
   { key: 'completion', label: 'Completion', access: PROJ, cell: (r) => <Progress pct={r.pct} className="w-28" />, csv: (r) => `${r.pct}%` },
   { key: 'updated', label: 'Last updated', access: ALL, cell: (r) => <span className="whitespace-nowrap text-muted">{dDate(r.site.updatedAt)}</span>, csv: (r) => dDate(r.site.updatedAt) },
-  {
-    key: 'accountNo', label: 'Account no.', access: ['finance'],
-    cell: (r, c) => <span className="tabular-nums"><Val v={r.site.account ? (c.showAcc ? r.site.account.accountNo : maskAccount(r.site.account.accountNo)) : ''} /></span>,
-    csv: (r, c) => pend(r.site.account ? (c.showAcc ? r.site.account.accountNo : maskAccount(r.site.account.accountNo)) : ''),
-  },
-  text('ifsc', 'IFSC', ['finance'], (r) => r.site.account?.ifsc),
-  status('settlement', 'Settlement', ['finance'], (r) => r.site.account?.settlement),
-  text('payoutBank', 'Payout bank', ['finance'], (r) => r.site.payout?.bank),
-  status('payoutStatus', 'Payout', ['finance'], (r) => r.site.payout?.status),
-  ...(['LOI', 'Affidavit', 'Agreement', 'KYC', 'PVC'] as const).map((d) =>
-    status(`legal_${d}`, `${d}`, ['legal'], (r) => (r.site.legal[d].verification === 'Re-upload Required' ? 'Re-upload Required' : r.site.legal[d].final)),
-  ),
 ]
 // The Sr. No. column (fixed, as in the current app) is the row position on screen; added in the table below.
 
-const FILTERS = ['q', 'status', 'siteId', 'atmId', 'frName', 'projectType', 'plan', 'siteType', 'accountType', 'machineType', 'manager', 'engineer', 'projectStatus', 'legalStatus', 'accountStatus', 'completion'] as const
+const FILTERS = ['q', 'status', 'siteId', 'atmId', 'frName', 'projectType', 'plan', 'siteType', 'machineType', 'manager', 'engineer', 'projectStatus', 'completion'] as const
 type FKey = (typeof FILTERS)[number]
 type DialogKey = Exclude<FKey, 'q' | 'status'>
 const FILTER_LABEL: Record<DialogKey, string> = {
-  siteId: 'Site ID', atmId: 'ATM ID', frName: 'Franchise', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', accountType: 'Account type',
-  machineType: 'Machine type', manager: 'Manager / RM', engineer: 'Engineer', projectStatus: 'Project status', legalStatus: 'Legal status', accountStatus: 'Account mapping', completion: 'Completion',
+  siteId: 'Site ID', atmId: 'ATM ID', frName: 'Franchise', projectType: 'Project type', plan: 'Plan', siteType: 'Site type',
+  machineType: 'Machine type', manager: 'Manager / RM', engineer: 'Engineer', projectStatus: 'Project status', completion: 'Completion',
 }
 const FILTER_ACCESS: Record<DialogKey, MasterAccess[]> = {
-  siteId: ALL, atmId: ALL, frName: ALL, projectType: PROJ, plan: PROJ, siteType: PROJ, accountType: FIN, machineType: PROJ,
-  manager: PROJ, engineer: PROJ, projectStatus: PROJ, legalStatus: LEG, accountStatus: FIN, completion: PROJ,
+  siteId: ALL, atmId: ALL, frName: ALL, projectType: PROJ, plan: PROJ, siteType: PROJ, machineType: PROJ,
+  manager: PROJ, engineer: PROJ, projectStatus: PROJ, completion: PROJ,
 }
 const TEXT_FILTERS: DialogKey[] = ['siteId', 'atmId', 'frName']
 
 /** The status tab strip follows the part of Master Data the role works on. */
-function tabSetFor(access: MasterAccess): { key: 'projectStatus' | 'legalStatus' | 'accountStatus'; values: string[] } {
-  if (access === 'legal') return { key: 'legalStatus', values: ['Pending', 'Complete'] }
-  if (access === 'finance') return { key: 'accountStatus', values: ['Approval Pending', 'Pending', 'Mapped'] }
+// Client 07.12: Site master shows site data and step status only (legal / account columns removed), so every role
+// gets the project-status split.
+function tabSetFor(_access: MasterAccess): { key: 'projectStatus'; values: string[] } {
   return { key: 'projectStatus', values: ['Incomplete', 'Completed'] }
 }
 
@@ -119,7 +99,7 @@ export default function SitesList() {
 
   const frMap = useMemo(() => new Map<string, Franchise>(franchises.map((f) => [f.id, f])), [franchises])
   const rows = useMemo(() => buildRows(sites, frMap, network, cats), [sites, frMap, network, cats])
-  const ctx: Ctx = useMemo(() => ({ showAcc: canSeeAccountNo(role), custom: sm.values }), [role, sm.values])
+  const ctx: Ctx = useMemo(() => ({ custom: sm.values }), [sm.values])
   const tabSet = tabSetFor(access)
 
   const columns = useMemo(() => {
@@ -131,13 +111,10 @@ export default function SitesList() {
     projectType: uniq([...cats.projectTypes.map((c) => c.name), ...rows.map((r) => r.site.projectType)]),
     plan: uniq([...cats.plans.map((c) => c.name), ...rows.map((r) => r.site.plan)]),
     siteType: uniq([...cats.siteTypes.map((c) => c.code), ...rows.map((r) => r.site.siteType)]),
-    accountType: uniq(cats.settlementTypes.map((c) => c.name)),
     machineType: uniq([...cats.machineTypes.map((c) => c.name), ...rows.map((r) => r.site.machineType)]),
     manager: uniq([...MANAGERS.map((m) => m.name), ...rows.map((r) => r.site.manager?.name)]),
     engineer: uniq([...ENGINEERS.map((m) => m.name), ...rows.map((r) => r.site.engineer?.name)]),
     projectStatus: ['Completed', 'Incomplete'],
-    legalStatus: ['Complete', 'Pending'],
-    accountStatus: ['Mapped', 'Approval Pending', 'Pending'],
     completion: [...COMPLETION_BUCKETS],
   }), [rows, cats])
 
@@ -154,13 +131,10 @@ export default function SitesList() {
       if (f.projectType && s.projectType !== f.projectType) return false
       if (f.plan && s.plan !== f.plan) return false
       if (f.siteType && s.siteType !== f.siteType) return false
-      if (f.accountType && r.accountType !== f.accountType) return false
       if (f.machineType && s.machineType !== f.machineType) return false
       if (f.manager && s.manager?.name !== f.manager) return false
       if (f.engineer && s.engineer?.name !== f.engineer) return false
       if (f.projectStatus && r.projectStatus !== f.projectStatus) return false
-      if (f.legalStatus && r.legalStatus !== f.legalStatus) return false
-      if (f.accountStatus && r.accountStatus !== f.accountStatus) return false
       if (f.completion && bucketOf(r.pct) !== f.completion) return false
       if (q && !`${s.siteId} ${s.atmId} ${s.projectId} ${s.frId} ${r.frName} ${s.location} ${s.district} ${s.state}`.toLowerCase().includes(q)) return false
       return true
