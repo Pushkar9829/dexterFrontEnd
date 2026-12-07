@@ -25,14 +25,14 @@ export const CURRENT_ACTOR = 'Paras Dubey'
 // ── Category masters (Admin can add more) — spec §8 ──────────────────────
 export type CategoryKey =
   | 'projectTypes' | 'plans' | 'siteTypes' | 'settlementTypes' | 'machineTypes' | 'engineerTypes' | 'tisCreatedBy'
-  | 'banks' | 'bankBranches' | 'craAgencies' | 'vendors' | 'states' | 'districts' | 'cities'
-export type CategoryItem = { code: string; name: string; description?: string; category?: string; active: boolean; contact?: string; mobile?: string; email?: string; gstin?: string }
+  | 'banks' | 'bankBranches' | 'craAgencies' | 'vendors' | 'states' | 'districts' | 'cities' | 'payeeAccounts'
+export type CategoryItem = { code: string; name: string; description?: string; category?: string; active: boolean; contact?: string; mobile?: string; email?: string; gstin?: string; amount?: number }
 export type Categories = Record<CategoryKey, CategoryItem[]>
 
 /** `parent` = what the item's `category` field holds for dependent masters (district → state, branch → bank …); `auto` = code generated when left blank. */
 export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; withCategory?: boolean; parent?: string; auto?: boolean; upload?: string }> = {
   projectTypes: { title: 'Project Type', sub: 'HPY, XYZ, BANK and other project types (§8.1)' },
-  plans: { title: 'Plan Type', sub: 'Plan ID, plan name and plan category — drives mobile app features (§8.2)', withCategory: true },
+  plans: { title: 'Plan Type', sub: 'Plan ID, plan name, plan category and the plan’s Security Deposit amount — the Required SD is checked against it (§8.2, UAT 07.12 §2)', withCategory: true },
   siteTypes: { title: 'Type of Sites', sub: 'FFM / SF / CRA / BM — links project, investment, finance and operations workflow (§8.3)' },
   settlementTypes: { title: 'Account / Settlement Type', sub: 'WLA Account, Axis Indent, ICICI Bank (§8.4)' },
   machineTypes: { title: 'ATM Machine Type', sub: 'NCR, Perto, CRM (§8.5)' },
@@ -45,6 +45,7 @@ export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; wi
   bankBranches: { title: 'Bank Branches', sub: 'Branch → Bank mapping; selecting a bank shows its branches (UAT 06.12 §9–10)', parent: 'Bank', auto: true, upload: 'Bank, Branch' },
   craAgencies: { title: 'CRA Agencies', sub: 'Registered CRA agencies (UAT 06.12 §8)', auto: true, upload: 'Agency' },
   vendors: { title: 'Vendors', sub: 'Registered vendors for "Source By"; a unique vendor code is generated (UAT 06.12 §12)', auto: true },
+  payeeAccounts: { title: 'HPY / vendor accounts', sub: 'Account numbers a Security Deposit is paid into: HPY and other vendors, listed by vendor category (UAT 07.12 §1)', parent: 'Vendor category', auto: true, upload: 'Vendor category, Account number' },
 }
 
 const seedCategories = (): Categories => ({
@@ -93,10 +94,11 @@ const seedCategories = (): Categories => ({
   states: [],
   districts: [],
   cities: [],
+  payeeAccounts: [],
 })
 export const categoryStore = createStore<Categories>('dexter.categories.v1', seedCategories)
 export const useCategories = () => categoryStore.use()
-const toItem = (c: CategoryItem): CategoryItem => ({ code: c.code, name: c.name, description: c.description, category: c.category, active: c.active ?? true, contact: c.contact, mobile: c.mobile, email: c.email, gstin: c.gstin })
+const toItem = (c: CategoryItem): CategoryItem => ({ code: c.code, name: c.name, description: c.description, category: c.category, active: c.active ?? true, contact: c.contact, mobile: c.mobile, email: c.email, gstin: c.gstin, amount: c.amount })
 /** Adds a master item; resolves with the saved item (its generated code) or undefined when it failed. */
 export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'active' | 'code'> & { code?: string }): Promise<CategoryItem | undefined> {
   if (apiEnabled) {
@@ -112,7 +114,7 @@ export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'acti
       })
   }
   const list = categoryStore.get()[key] ?? []
-  const prefix = ({ banks: 'BNK', bankBranches: 'BR', craAgencies: 'CRA', vendors: 'VEN', states: 'ST', districts: 'DT', cities: 'CT', plans: 'PL' } as Partial<Record<CategoryKey, string>>)[key] ?? 'IT'
+  const prefix = ({ banks: 'BNK', bankBranches: 'BR', craAgencies: 'CRA', vendors: 'VEN', states: 'ST', districts: 'DT', cities: 'CT', plans: 'PL', payeeAccounts: 'PA' } as Partial<Record<CategoryKey, string>>)[key] ?? 'IT'
   const code = (key !== 'vendors' && item.code) || `${prefix}-${String(list.length + 1).padStart(4, '0')}`
   const it = { ...item, code, active: true }
   categoryStore.set((c) => ({ ...c, [key]: [...(c[key] ?? []), it] }))
@@ -754,7 +756,7 @@ export async function loadCategories() {
   const r = await get<Record<CategoryKey, CategoryItem[]>>('/categories')
   categoryStore.set((c) => {
     const next = { ...c }
-    for (const k of Object.keys(CATEGORY_META) as CategoryKey[]) if (r[k]) next[k] = r[k].map((i) => ({ code: i.code, name: i.name, description: i.description, category: i.category, active: i.active }))
+    for (const k of Object.keys(CATEGORY_META) as CategoryKey[]) if (r[k]) next[k] = r[k].map((i) => ({ code: i.code, name: i.name, description: i.description, category: i.category, active: i.active, amount: i.amount }))
     return next
   })
 }

@@ -110,7 +110,18 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
     if (!ok) toast.error('The preview window was blocked', 'Allow pop-ups for this site, then try again.')
   }
 
+  /** Submit opens a review of the whole entry first (UAT 07.12.2026 §4: Data entry → Review → Admin approval → Lock). */
+  const [review, setReview] = useState(false)
+  const askReview = () => {
+    if (uploading) return toast.error('Wait for the upload to finish')
+    const errs: Record<string, string> = { ...validateForm(cfg, value), ...blankErrors(cfg, value, rec) }
+    if (mode === 'correct' && reason.trim().length < 5) errs.__reason = 'Give the reason for the correction (at least 5 characters)'
+    setErrors(errs)
+    if (Object.keys(errs).length) return toast.error('Check the highlighted fields')
+    setReview(true)
+  }
   const save = async (submit: boolean) => {
+    setReview(false)
     if (uploading) {
       toast.error('Wait for the upload to finish')
       return
@@ -143,7 +154,8 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
       if (mode === 'create') out = await post<FinRec>(base, { ...body, submit })
       else if (mode === 'edit') {
         out = saved = await patch<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}`, body)
-        if (submit) out = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/submit`)
+        // a record already waiting for approval stays in the queue after the edit (no second submit)
+        if (submit && (out.status === 'Draft' || out.status === 'Rejected')) out = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/submit`)
       } else {
         out = saved = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/correct`, { reason: reason.trim(), changes: body })
         if (submit) out = await post<FinRec>(`${base}/${encodeURIComponent(rec!.recordId)}/submit`)
@@ -191,8 +203,8 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
               </Button>
             ) : null}
             {allowed && canSubmit ? (
-              <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy || uploading} onClick={() => save(true)} title={uploading ? 'Wait for the upload to finish' : undefined}>
-                Save and submit
+              <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy || uploading} onClick={askReview} title={uploading ? 'Wait for the upload to finish' : undefined}>
+                {rec && (rec.status === 'Submitted' || rec.status === 'Verified') ? 'Review and save' : 'Review and submit'}
               </Button>
             ) : null}
           </>
@@ -231,7 +243,53 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
           {rec.rejectReason}
         </Alert>
       ) : null}
+      {mode === 'edit' && rec && (rec.status === 'Submitted' || rec.status === 'Verified') ? (
+        <Alert tone="info" className="mb-4" title="Waiting for approval — still editable">
+          Corrections are allowed until the Admin approves it. After saving it goes back to the first check{rec.status === 'Verified' ? ' (Finance verifies it again)' : ''}.
+        </Alert>
+      ) : null}
       <RecordForm key={formKey} cfg={cfg} value={value} onChange={setValue} errors={errors} refId={rec?.recordId} onUploading={setUploading} />
+      <Modal
+        open={review}
+        onClose={() => setReview(false)}
+        size="lg"
+        title="Review before submitting"
+        description="Check every value. You can still correct it until the Admin approves it; after the approval it is locked."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setReview(false)}>
+              Back to edit
+            </Button>
+            <Button icon="send" loading={busy === 'submit'} onClick={() => save(true)}>
+              Confirm and submit
+            </Button>
+          </>
+        }
+      >
+        <ReviewSummary cfg={cfg} value={value} />
+      </Modal>
+    </div>
+  )
+}
+
+/** Read-only summary of what is about to be submitted, section by section. */
+function ReviewSummary({ cfg, value }: { cfg: Register; value: FormValue }) {
+  const fake = { recordId: '', status: 'Draft', version: 1, data: value.data, atmId: value.atmId, siteId: value.siteId } as unknown as FinRec
+  return (
+    <div className="flex flex-col gap-3">
+      {cfg.sections.map((s) => {
+        const items = s.fields
+          .filter((f) => !f.showIf || f.showIf(value.data))
+          .map((f) => ({ label: labelOf(f, value.data), value: show(f, fake) }))
+          .filter((x) => x.value !== null)
+        if (!items.length) return null
+        return (
+          <div key={s.title}>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{s.title}</p>
+            <DetailList items={items} />
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -361,7 +419,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
 
   // ?mode=edit on a record that cannot be edited (locked, or no Edit right): show the view and drop the param
   const loaded = one.data
-  const editBlocked = mode === 'edit' && !!loaded && !((loaded.status === 'Draft' || loaded.status === 'Rejected') && allow('Edit'))
+  // UAT 07.12.2026 §4: editable until the final (Admin) approval; only an approved record is locked
+  const editBlocked = mode === 'edit' && !!loaded && !(loaded.status !== 'Approved' && allow('Edit'))
   useEffect(() => {
     if (editBlocked) toView()
   }, [editBlocked]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -370,6 +429,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   if (!one.data) return <Loading />
   const r = one.data
   const editable = r.status === 'Draft' || r.status === 'Rejected'
+  const pendingEdit = r.status === 'Submitted' || r.status === 'Verified'
   if (editBlocked) return <Loading />
   if (mode !== 'view') return <Editor cfg={cfg} mode={mode} rec={r} onCancel={toView} onDone={(out) => (one.setData(out), toView())} />
 
@@ -422,8 +482,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
           Delete draft
         </Button>
       ) : null}
-      {editable && allow('Edit') ? (
-        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('edit')}>
+      {(editable || pendingEdit) && allow('Edit') ? (
+        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('edit')} title={pendingEdit ? 'Correct it before the Admin approval; it goes back to the first check' : undefined}>
           Edit
         </Button>
       ) : null}

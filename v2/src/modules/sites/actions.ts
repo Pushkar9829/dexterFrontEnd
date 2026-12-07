@@ -159,6 +159,18 @@ export async function addCategory(key: CategoryKey, item: Omit<CategoryItem, 'ac
   return OK
 }
 
+/** PATCH /categories/:key/:code (e.g. a plan's SD amount in paise), then GET /categories. API mode only. */
+export async function updateCategory(key: CategoryKey, code: string, changes: Partial<Omit<CategoryItem, 'code' | 'active'>>): Promise<Outcome> {
+  if (!apiEnabled) return fail('Editing master items needs the server.')
+  try {
+    await apiPatch(`/categories/${key}/${enc(code)}`, changes)
+  } catch (e) {
+    return fail(msg(e, 'Could not change the category item.'))
+  }
+  await loadCategories().catch(() => undefined)
+  return OK
+}
+
 /** POST /categories/:key/:code/toggle, then GET /categories. */
 export async function toggleCategory(key: CategoryKey, code: string): Promise<Outcome> {
   if (!apiEnabled) {

@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { CATEGORY_META, bulkAddCategoryItems, useCategories, type CategoryItem, type CategoryKey } from '@/data/network'
-import { addCategory, toggleCategory } from '../actions'
+import { addCategory, toggleCategory, updateCategory } from '../actions'
 import { useHubRights } from '@/pages/masterdata/hub/hooks'
 import { clearDraft, getDraft, saveDraft, useDraftRestore } from '../siteMeta'
 import { Badge, Button } from '~/ds/ui'
@@ -12,7 +12,10 @@ import { useToast } from '~/ds/useToast'
 import { DataTable, FilterSelect, FormActions, HubLoad, PageShell, Panel, ReadOnlyNote, TableBar, Tabs, TextField, type Col } from './kit'
 
 const KEYS = Object.keys(CATEGORY_META) as CategoryKey[]
-const EMPTY: Record<string, string> = { code: '', name: '', description: '', category: '', state: '', district: '', contact: '', mobile: '', email: '', gstin: '' }
+const EMPTY: Record<string, string> = { code: '', name: '', description: '', category: '', state: '', district: '', contact: '', mobile: '', email: '', gstin: '', amount: '' }
+const rupees = (p?: number) => (p ? `₹${(p / 100).toLocaleString('en-IN')}` : '—')
+/** "2,00,000" / "200000.50" → paise; NaN when not a number. */
+const toPaise = (v: string) => Math.round(Number(v.replace(/[,₹\s]/g, '')) * 100)
 /** "uttar pradesh" → "Uttar Pradesh" (UAT 06.12 §5). */
 const titleCase = (v: string) => v.trim().replace(/\s+/g, ' ').replace(/(^|[\s(/-])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase())
 
@@ -45,6 +48,8 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
   const isPlan = catKey === 'plans'
   const isVendor = catKey === 'vendors'
   const isCity = catKey === 'cities'
+  const isPayee = catKey === 'payeeAccounts'
+  const [editAmt, setEditAmt] = useState<{ code: string; v: string } | null>(null)
   const autoCode = !!meta.auto || isPlan
   const parentLabel = isCity ? 'State | District' : meta.parent
   const fileRef = useRef<HTMLInputElement>(null)
@@ -69,8 +74,10 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
     if (busy) return
     const e: Record<string, string> = {}
     const code = f.code.trim().toUpperCase()
-    const parent = isCity ? (f.state.trim() && f.district.trim() ? `${titleCase(f.state)}|${titleCase(f.district)}` : '') : meta.parent ? titleCase(f.category) : meta.withCategory ? f.category.trim() : ''
-    const name = meta.parent || meta.auto ? titleCase(f.name) : f.name.trim()
+    const payeeCat = f.category.trim() || 'HPY'
+    const parent = isPayee ? (/^hpy$/i.test(payeeCat) ? 'HPY' : titleCase(payeeCat)) : isCity ? (f.state.trim() && f.district.trim() ? `${titleCase(f.state)}|${titleCase(f.district)}` : '') : meta.parent ? titleCase(f.category) : meta.withCategory ? f.category.trim() : ''
+    const name = isPayee ? f.name.replace(/\s/g, '') : meta.parent || meta.auto ? titleCase(f.name) : f.name.trim()
+    const amount = isPlan && f.amount.trim() ? toPaise(f.amount) : undefined
     if (!isVendor) {
       if (!code && !autoCode) e.code = `${isPlan ? 'Plan ID' : 'Code'} is required`
       else if (code && !/^[A-Z0-9-]{2,12}$/.test(code)) e.code = 'Use 2–12 letters, numbers or hyphens'
@@ -79,10 +86,12 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
     if (!name) e.name = 'Name is required'
     else if (items.some((i) => i.name.toLowerCase() === name.toLowerCase() && (i.category ?? '').toLowerCase() === parent.toLowerCase())) e.name = 'This name already exists'
     if (meta.withCategory && !parent) e.category = 'Plan category is required'
-    if (meta.parent && !isCity && !parent) e.category = `${meta.parent} is required`
+    if (meta.parent && !isCity && !isPayee && !parent) e.category = `${meta.parent} is required`
     if (isCity && !f.state.trim()) e.state = 'State is required'
     if (isCity && !f.district.trim()) e.district = 'District is required'
     if (isVendor && f.mobile.trim() && !/^[6-9][0-9]{9}$/.test(f.mobile.trim())) e.mobile = 'Enter a 10-digit mobile number'
+    if (isPayee && name && !/^[0-9A-Za-z]{6,20}$/.test(name)) e.name = 'Account number: 6–20 letters or digits'
+    if (isPlan && amount !== undefined && !(amount >= 0)) e.amount = 'Enter the SD amount in rupees'
     if (isVendor && f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'Enter a valid email'
     setErrors(e)
     if (Object.values(e).some(Boolean)) return
@@ -92,6 +101,7 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
       name,
       description: f.description.trim() || undefined,
       category: parent || undefined,
+      ...(amount !== undefined ? { amount } : {}),
       ...(isVendor ? { contact: titleCase(f.contact) || undefined, mobile: f.mobile.trim() || undefined, email: f.email.trim() || undefined, gstin: f.gstin.trim().toUpperCase() || undefined } : {}),
     })
     setBusy(null)
@@ -127,6 +137,18 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
     }
   }
 
+  const saveAmount = async (i: CategoryItem) => {
+    if (!editAmt) return
+    const p = editAmt.v.trim() ? toPaise(editAmt.v) : 0
+    if (!(p >= 0)) return toast.error('Enter the SD amount in rupees')
+    setBusy(`amt-${i.code}`)
+    const res = await updateCategory(catKey, i.code, { amount: p })
+    setBusy(null)
+    if (!res.ok) return toast.error(res.error)
+    setEditAmt(null)
+    toast.success(`${i.name}: SD amount ${rupees(p)}`)
+  }
+
   const toggle = async (i: CategoryItem) => {
     if (busy) return
     setBusy(i.code)
@@ -140,6 +162,33 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
     { key: 'c', header: isPlan ? 'Plan ID' : 'Code', render: (i) => <span className="font-medium text-ink">{i.code}</span> },
     { key: 'n', header: isPlan ? 'Plan name' : 'Name', render: (i) => i.name },
     ...(meta.withCategory || parentLabel ? [{ key: 'cat', header: meta.withCategory ? 'Plan category' : parentLabel!, render: (i: CategoryItem) => (i.category ?? '—').replace('|', ' › ') }] : []),
+    ...(isPlan
+      ? [
+          {
+            key: 'amt',
+            header: 'SD amount',
+            render: (i: CategoryItem) =>
+              editAmt?.code === i.code ? (
+                <span className="flex items-center gap-1.5">
+                  <input aria-label="SD amount in rupees" className="h-8 w-28 rounded-md border border-line px-2 text-[13px] tabular-nums" value={editAmt.v} onChange={(e) => setEditAmt({ code: i.code, v: e.target.value })} />
+                  <Button size="sm" loading={busy === `amt-${i.code}`} onClick={() => void saveAmount(i)}>
+                    Save
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setEditAmt(null)}>
+                    Cancel
+                  </Button>
+                </span>
+              ) : (
+                <span className="flex items-center gap-2 tabular-nums">
+                  {rupees(i.amount)}
+                  {admin ? (
+                    <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit SD amount of ${i.name}`} onClick={() => setEditAmt({ code: i.code, v: i.amount ? String(i.amount / 100) : '' })} />
+                  ) : null}
+                </span>
+              ),
+          },
+        ]
+      : []),
     ...(isVendor ? [{ key: 'v', header: 'Contact', render: (i: CategoryItem) => [i.contact, i.mobile, i.email].filter(Boolean).join(' · ') || '—' }, { key: 'g', header: 'GSTIN', render: (i: CategoryItem) => i.gstin ?? '—' }] : []),
     { key: 'd', header: 'Description', render: (i) => i.description ?? '—' },
     { key: 's', header: 'Status', render: (i) => <Badge tone={i.active ? 'success' : 'neutral'}>{i.active ? 'Active' : 'Inactive'}</Badge> },
@@ -199,9 +248,10 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
                   <TextField label="District" required value={f.district} onChange={(e: { target: { value: string } }) => set('district', e.target.value)} error={errors.district} />
                 </>
               ) : meta.parent ? (
-                <TextField label={meta.parent} required value={f.category} onChange={(e: { target: { value: string } }) => set('category', e.target.value)} error={errors.category} />
+                <TextField label={meta.parent} required={!isPayee} placeholder={isPayee ? 'HPY (default) or the vendor category' : undefined} value={f.category} onChange={(e: { target: { value: string } }) => set('category', e.target.value)} error={errors.category} />
               ) : null}
-              <TextField label={isPlan ? 'Plan name' : isVendor ? 'Vendor name' : 'Name'} required value={f.name} onChange={(e: { target: { value: string } }) => set('name', e.target.value)} error={errors.name} />
+              <TextField label={isPlan ? 'Plan name' : isVendor ? 'Vendor name' : isPayee ? 'Account number' : 'Name'} required value={f.name} onChange={(e: { target: { value: string } }) => set('name', e.target.value)} error={errors.name} />
+              {isPlan ? <TextField label="SD amount (₹)" value={f.amount} onChange={(e: { target: { value: string } }) => set('amount', e.target.value)} error={errors.amount} placeholder="e.g. 200000" /> : null}
               {meta.withCategory ? <TextField label="Plan category" required value={f.category} onChange={(e: { target: { value: string } }) => set('category', e.target.value)} error={errors.category} placeholder="e.g. Standard / Premium" /> : null}
               {isVendor ? (
                 <>
@@ -211,7 +261,7 @@ function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: Category
                   <TextField label="GSTIN" value={f.gstin} onChange={(e: { target: { value: string } }) => set('gstin', e.target.value.toUpperCase())} placeholder="Optional" />
                 </>
               ) : null}
-              <TextField className={meta.withCategory || meta.parent || isVendor ? '' : 'md:col-span-2'} label="Description" value={f.description} onChange={(e: { target: { value: string } }) => set('description', e.target.value)} placeholder="Optional" />
+              <TextField className={meta.withCategory || meta.parent || isVendor ? '' : 'md:col-span-2'} label={isPayee ? 'Bank / account holder' : 'Description'} value={f.description} onChange={(e: { target: { value: string } }) => set('description', e.target.value)} placeholder="Optional" />
             </div>
             <div className="mt-5">
               <FormActions

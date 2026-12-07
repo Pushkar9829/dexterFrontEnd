@@ -11,7 +11,7 @@ import { fmtDateTime } from '~/lib/dates'
 import { useCanIn } from '@/lib/guard'
 import { CALC, OVERRIDABLE } from './calc'
 import { errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
-import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, useEmployees, useHpyCodes } from './lookup'
+import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, loadCategory, lookupIfsc, siteAccounts, useCategory, useEmployees, useHpyCodes } from './lookup'
 import type { Field as FieldDef, OptionSource, Register } from './registers'
 
 /** `overrides`: calculated fields replaced by hand (field → paise); `overrideReason` is sent with a new / changed one. */
@@ -444,6 +444,10 @@ export default function RecordForm({
   onUploading?: (busy: boolean) => void
 }) {
   const hpyCodes = useHpyCodes()
+  const plans = useCategory('plans')
+  const payees = useCategory('payeeAccounts')
+  const payeeCategories = [...new Set(['HPY', ...payees.map((p) => p.category || 'HPY')])]
+  const payeeAccounts = (cat?: string) => payees.filter((p) => (p.category || 'HPY') === (cat || 'HPY')).map((p) => p.name)
   const latest = useRef(value)
   latest.current = value
   const uploads = useRef(0)
@@ -462,13 +466,21 @@ export default function RecordForm({
     else next[key] = v
     onChange({ ...cur, overrides: next })
   }
-  const optionsOf = (src?: OptionSource): readonly string[] => (src === 'banks' ? BANK_NAMES : src === 'states' ? STATES : src === 'clfBanks' ? CLF_BANKS : src === 'hpy' ? hpyCodes : [])
+  const optionsOf = (src?: OptionSource): readonly string[] =>
+    src === 'banks' ? BANK_NAMES : src === 'states' ? STATES : src === 'clfBanks' ? CLF_BANKS : src === 'hpy' ? hpyCodes : src === 'plans' ? plans.map((p) => p.name) : src === 'payeeCategories' ? payeeCategories : src === 'payeeAccounts' ? payeeAccounts(value.data.payeeCategory) : []
 
   const emit = (next: FormValue) => onChange(cfg.onChange ? { ...next, data: cfg.onChange(latest.current.data, next.data) } : next)
   const set = (f: FieldDef, v: unknown) => {
     const cur = latest.current
     if (f.key === '@atmId') emit({ ...cur, atmId: String(v ?? '') })
     else if (f.key === '@siteId') emit({ ...cur, siteId: String(v ?? '') })
+    else if (f.source === 'plans') {
+      // SD plan picked: its SD amount (Master Data › Plans) becomes the Required SD (UAT 07.12.2026 §2)
+      const plan = plans.find((p) => p.name === v)
+      let data = setPath(cur.data, f.key, v)
+      if (plan?.amount) data = setPath(data, 'requiredSd', plan.amount)
+      emit({ ...cur, data })
+    } else if (f.source === 'payeeCategories') emit({ ...cur, data: { ...setPath(cur.data, f.key, v), hpyAccount: '' } })
     else emit({ ...cur, data: setPath(cur.data, f.key, v) })
   }
   const fieldOf = (key: string) => cfg.sections.flatMap((s) => s.fields).find((x) => x.key === key)
@@ -489,23 +501,31 @@ export default function RecordForm({
     return filled
   }
 
-  const siteLookup = async (ref: string) => {
+  const siteLookup = async (ref: string, by: 'atm' | 'site' = 'atm') => {
     const key = ref.trim().toUpperCase()
     if (!key || key === looked.current) return
     looked.current = key
     setLooking(true)
     try {
-      const site = await findSite(ref)
+      const site = await findSite(ref, by)
       if (!site) {
-        setNote({ tone: 'warn', text: `${ref.trim()} is not in the Site Master.` })
+        setNote({ tone: 'warn', text: `${by === 'atm' ? 'ATM ID' : 'Site ID'} ${ref.trim()} is not in the Site Master.` })
         return
       }
       const needsGst = cfg.key === 'gst-invoices' || cfg.key === 'tds-compliance'
       const needsLast = ['clf', 'settlement-mappings', 'security-deposits'].includes(cfg.key)
-      const [fr, gst, last] = await Promise.all([site.frId ? findFranchise(site.frId) : null, needsGst && site.frId ? approvedGstMapping(site.frId) : null, needsLast ? lastRecordFor(cfg.key, site.atmId) : null])
-      looked.current = site.atmId.toUpperCase()
-      const filled = applyPatch(cfg.autofill?.({ site, frName: fr?.name, franchise: fr, gst, last }, latest.current.data) ?? {}, { atmId: site.atmId, siteId: site.siteId })
-      setNote({ tone: 'ok', text: `Site Master: ATM ${site.atmId} · site ${site.siteId}${fr?.name ? ` · ${fr.name}` : site.frId ? ` · ${site.frId}` : ''}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}` })
+      const needsAcc = ['clf', 'security-deposits', 'settlement-mappings', 'ac-change-requests'].includes(cfg.key)
+      const [fr, gst, last, accounts, planList] = await Promise.all([
+        site.frId ? findFranchise(site.frId) : null,
+        needsGst && site.frId ? approvedGstMapping(site.frId) : null,
+        needsLast ? lastRecordFor(cfg.key, site.atmId) : null,
+        needsAcc ? siteAccounts({ siteId: site.siteId }) : null,
+        cfg.key === 'security-deposits' ? loadCategory('plans') : [],
+      ])
+      looked.current = (by === 'atm' ? site.atmId : site.siteId).toUpperCase()
+      const filled = applyPatch(cfg.autofill?.({ site, frName: fr?.name, franchise: fr, gst, last, accounts, plans: planList }, latest.current.data) ?? {}, { atmId: site.atmId, siteId: site.siteId })
+      const missing = accounts?.missing?.length ? ` Account mapping missing: ${accounts.missing.join(', ')} — it cannot go to approval until mapped.` : ''
+      setNote({ tone: missing ? 'warn' : 'ok', text: `Site Master: ATM ${site.atmId} · site ${site.siteId}${fr?.name ? ` · ${fr.name}` : site.frId ? ` · ${site.frId}` : ''}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}${missing}` })
     } catch (e) {
       looked.current = ''
       setNote({ tone: 'warn', text: `Could not read the Site Master: ${errText(e)}` })
@@ -532,8 +552,20 @@ export default function RecordForm({
     const filled = applyPatch(cfg.autofill?.({ franchise: fr, frName: fr.name }, latest.current.data) ?? {})
     setNote({ tone: 'ok', text: `Franchise: ${fr.name ?? frId}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}` })
   }
+  /** IFSC entered: fetch the bank and branch (UAT 07.12.2026 §6); any valid IFSC is accepted even if not found. */
+  const ifscLookup = async (f: FieldDef, code: string) => {
+    if (!f.ifscFill || !code.trim()) return
+    const info = await lookupIfsc(code)
+    if (!info) return setNote({ tone: 'warn', text: `IFSC ${code.trim().toUpperCase()}: bank details not found; enter them by hand.` })
+    const cur = latest.current
+    let data = cur.data
+    if (f.ifscFill.bank && info.bank) data = setPath(data, f.ifscFill.bank, info.bank)
+    if (f.ifscFill.branch && info.branch) data = setPath(data, f.ifscFill.branch, info.branch)
+    emit({ ...cur, data })
+    setNote({ tone: 'ok', text: `IFSC ${info.ifsc}: ${info.bank ?? ''}${info.branch ? `, ${info.branch}` : ''}${info.city ? ` (${info.city})` : ''}.` })
+  }
   const lookup = (f: FieldDef, v: string) => {
-    if (f.lookup === 'site') void siteLookup(v)
+    if (f.lookup === 'site') void siteLookup(v, f.key === '@siteId' ? 'site' : 'atm')
     else if (f.lookup === 'hpy') void hpyLookup(v)
     else if (f.lookup === 'franchise') void franchiseLookup(v)
   }
@@ -644,7 +676,9 @@ export default function RecordForm({
             placeholder={f.placeholder}
             value={v ?? ''}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(f, f.type === 'upper' ? e.target.value.toUpperCase() : e.target.value)}
-            onBlur={f.lookup ? (e: React.FocusEvent<HTMLInputElement>) => lookup(f, e.target.value) : undefined}
+            maxLength={f.maxLength}
+            inputMode={f.numeric ? 'numeric' : undefined}
+            onBlur={f.lookup || f.ifscFill ? (e: React.FocusEvent<HTMLInputElement>) => (f.ifscFill ? void ifscLookup(f, e.target.value) : lookup(f, e.target.value)) : undefined}
             onKeyDown={f.lookup ? (e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && lookup(f, (e.target as HTMLInputElement).value) : undefined}
           />
         )
@@ -662,11 +696,11 @@ export default function RecordForm({
             {i === 0 && (note || looking) ? (
               <p className={`border-b border-line px-4 py-2 text-xs ${note?.tone === 'warn' ? 'text-warning-700' : 'text-muted'}`}>{looking ? 'Looking up the Site Master…' : note?.text}</p>
             ) : null}
-            <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
               {fields.map((f) => (
                 <Field
                   key={f.key}
-                  className={f.half ? '' : 'sm:col-span-2'}
+                  className={f.half ? '' : 'sm:col-span-2 lg:col-span-3'}
                   label={labelOf(f, value.data)}
                   required={required(f, value.data) && !f.computed}
                   hint={

@@ -190,7 +190,7 @@ const CLF: ReportDef = {
       groupRow: true,
       cols: [
         { key: 'clfAmount', label: 'CLF Amount', kind: 'money', group: 'Payment fields', width: 140 },
-        { key: 'paymentDate', label: 'Payment Date', kind: 'date', group: 'Payment fields', width: 130 },
+        { key: 'paymentDate', label: 'Transaction Date', kind: 'date', group: 'Payment fields', width: 130 },
         { key: 'transferTime', label: 'Payment Transfer Time', kind: 'time', group: 'Payment fields', width: 160 },
         { key: 'frBank', label: 'FR Bank Name', group: 'FR / Sender Details', width: 170 },
         { key: 'holder', label: 'Account Holder Name', group: 'FR / Sender Details', width: 190 },
@@ -257,7 +257,7 @@ const SD: ReportDef = {
       extra: 'Continued',
       note: sameRow(ctx, 'One row per source row', 'Same source row'),
       cols: [
-        { key: 'paymentDate', label: 'Payment Date', kind: 'date', width: 130 },
+        { key: 'paymentDate', label: 'Transaction Date', kind: 'date', width: 130 },
         { key: 'transferTime', label: 'Payment Transfer Time', kind: 'time', width: 150 },
         { key: 'txnNumber', label: 'TXN Number', width: 200 },
         { key: 'amount', label: 'Amount', kind: 'money', width: 130, render: (r) => (r.amount ? <span className="font-medium">{Number(r.amount).toLocaleString('en-IN')}/-</span> : <span className="text-subtle">—</span>) },
@@ -282,7 +282,7 @@ const SD: ReportDef = {
         <SourceEntries
           sub="Source continuations only · Not additional payment transactions"
           groups={[{ label: 'Payment Type', values: PAYMENT_TYPES }]}
-          foot="The source places NEFT, RTGS and IMPS under Payment Date; they are the allowed values of Payment Type, and Payment Date holds the calendar date."
+          foot="The source places NEFT, RTGS and IMPS under Payment Date; they are the allowed values of Payment Type, and Transaction Date holds the calendar date."
         />
       )}
       <InfoNote title="Source format preserved">

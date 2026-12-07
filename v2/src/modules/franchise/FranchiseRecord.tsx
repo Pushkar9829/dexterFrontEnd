@@ -157,6 +157,7 @@ export default function FranchiseRecord() {
 export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?: () => void }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-4">
       <Card>
         <CardHeader title="Franchise" icon="building" />
         <DetailList
@@ -174,6 +175,8 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
           ]}
         />
       </Card>
+      <SiteMasterCard frId={f.frId} />
+      </div>
       <div className="flex flex-col gap-4">
         <Card>
           <CardHeader title="Status" icon="checkCircle" />
@@ -206,6 +209,76 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
       </div>
       <DossierCard f={f} onEdit={onEditDossier} />
     </div>
+  )
+}
+
+type MasterAcc = { bank?: string; accountNo?: string; ifsc?: string; status?: string; source?: string }
+type SiteMasterRow = {
+  siteId: string
+  atmId: string
+  plan?: string
+  saving?: MasterAcc
+  settlement?: MasterAcc
+  wla?: MasterAcc
+  payout?: MasterAcc
+  missing: string[]
+  sd: { required: number; received: number; refunded: number; pending: number; waiting: number; entries: number }
+  clf: { count: number; total: number; waiting: number }
+}
+const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`
+const accText = (a?: MasterAcc) => (a?.accountNo ? `${a.bank ?? ''} ${a.accountNo.length > 4 ? `••${a.accountNo.slice(-4)}` : a.accountNo}`.trim() : null)
+
+/**
+ * Site-wise master record (UAT 07.12.2026 §8): every ATM site of the franchise has its own row — mapped accounts
+ * (saving, settlement, WLA, payout), Security Deposit and CLF — so the sites' data is never mixed. Updated
+ * automatically as SD / CLF / account mappings are approved. Needs Finance › View; hidden otherwise.
+ */
+function SiteMasterCard({ frId }: { frId: string }) {
+  const navigate = useNavigate()
+  const r = useApi(() => get<{ sites: SiteMasterRow[] }>(`/finance/accounts/site-master/${encodeURIComponent(frId)}`), [frId])
+  if (r.error && !r.data) return null
+  const sites = r.data?.sites ?? []
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title="Site-wise master record" description="Accounts, security deposit and CLF per ATM site" icon="atm" />
+      {!r.data ? (
+        <p className="px-4 py-3 text-xs text-muted">Loading…</p>
+      ) : !sites.length ? (
+        <p className="px-4 py-3 text-xs text-muted">No sites mapped to this franchise yet.</p>
+      ) : (
+        <div className="divide-y divide-line">
+          {sites.map((s) => (
+            <div key={s.siteId} className="px-4 py-2.5 text-[13px]">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <button type="button" className="font-medium text-brand-700 tabular-nums hover:underline" onClick={() => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}>
+                  ATM {s.atmId} · Site {s.siteId}
+                </button>
+                {s.plan ? <Badge>{s.plan}</Badge> : null}
+                {s.missing.length ? <Badge tone="warning">Mapping missing: {s.missing.join(', ')}</Badge> : <Badge tone="success">Accounts mapped</Badge>}
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-3">
+                <span className="text-muted">Saving: <span className="text-ink">{accText(s.saving) ?? '—'}</span></span>
+                <span className="text-muted">Settlement: <span className="text-ink">{accText(s.settlement) ?? '—'}</span></span>
+                <span className="text-muted">WLA: <span className="text-ink">{accText(s.wla) ?? '—'}</span></span>
+                <span className="text-muted">Payout: <span className="text-ink">{accText(s.payout) ?? '—'}</span></span>
+                <span className="text-muted">
+                  SD:{' '}
+                  <span className="text-ink tabular-nums">
+                    {rs(s.sd.received - s.sd.refunded)} / {s.sd.required ? rs(s.sd.required) : '—'}
+                  </span>
+                  {s.sd.pending ? <span className="text-warning-700"> · due {rs(s.sd.pending)}</span> : null}
+                  {s.sd.waiting ? <span> · {s.sd.waiting} waiting</span> : null}
+                </span>
+                <span className="text-muted">
+                  CLF: <span className="text-ink tabular-nums">{s.clf.count} · {rs(s.clf.total)}</span>
+                  {s.clf.waiting ? <span> · {s.clf.waiting} waiting</span> : null}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   )
 }
 

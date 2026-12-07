@@ -33,6 +33,7 @@ type SdRecord = {
     hpyAccount?: string
     paymentType?: string
     paymentDate?: string
+    transactionDate?: string
     transferTime?: string
     txnNumber?: string
     amount?: number
@@ -88,8 +89,8 @@ function FranchiseSd() {
     if (!rows.length) return void toast.info('No records to export')
     downloadCsv(
       `${f.frId}-security-deposits-${csvDate()}`,
-      ['S.N.', 'Record', 'Site ID', 'ATM ID', 'Franchisee name', 'Franchisee no.', 'Cash live date', 'HPY account', 'Payment type', 'Payment date', 'Transfer time', 'TXN number', 'Amount (INR)', 'FR bank', 'Account holder', 'FR account (last 4)', 'FR IFSC', 'Deposit status', 'Status'],
-      rows.map((r, i) => [String(i + 1), r.recordId, r.siteId ?? '', r.atmId ?? '', r.data.franchiseeName ?? '', r.data.franchiseeNo ?? '', r.data.cashLiveDate ?? '', r.data.hpyAccount ?? '', r.data.paymentType ?? '', r.data.paymentDate ?? '', r.data.transferTime ?? '', r.data.txnNumber ?? '', r.data.amount != null ? String(r.data.amount / 100) : '', r.data.frBankName ?? '', r.data.accountHolder ?? '', (r.data.frAccount ?? '').slice(-4), r.data.frIfsc ?? '', r.data.sdStatus ?? '', r.status]),
+      ['S.N.', 'Record', 'Site ID', 'ATM ID', 'Franchisee name', 'Franchisee no.', 'Cash live date', 'HPY account', 'Payment type', 'Transaction date', 'Transfer time', 'TXN number', 'Amount (INR)', 'FR bank', 'Account holder', 'FR account (last 4)', 'FR IFSC', 'Deposit status', 'Status'],
+      rows.map((r, i) => [String(i + 1), r.recordId, r.siteId ?? '', r.atmId ?? '', r.data.franchiseeName ?? '', r.data.franchiseeNo ?? '', r.data.cashLiveDate ?? '', r.data.hpyAccount ?? '', r.data.paymentType ?? '', r.data.transactionDate ?? r.data.paymentDate ?? '', r.data.transferTime ?? '', r.data.txnNumber ?? '', r.data.amount != null ? String(r.data.amount / 100) : '', r.data.frBankName ?? '', r.data.accountHolder ?? '', (r.data.frAccount ?? '').slice(-4), r.data.frIfsc ?? '', r.data.sdStatus ?? '', r.status]),
     )
     toast.success(`${rows.length} record(s) exported`)
   }
@@ -155,7 +156,7 @@ function FranchiseSd() {
               { key: 'live', header: 'Cash live', cell: (r: SdRecord) => <span className="whitespace-nowrap">{r.data.cashLiveDate ? fmtDate(r.data.cashLiveDate) : '—'}</span> },
               { key: 'hpy', header: 'HPY account', cell: (r: SdRecord) => r.data.hpyAccount ?? '—' },
               { key: 'pt', header: 'Payment type', cell: (r: SdRecord) => r.data.paymentType ?? '—' },
-              { key: 'pd', header: 'Payment date', cell: (r: SdRecord) => <span className="whitespace-nowrap">{r.data.paymentDate ? fmtDate(r.data.paymentDate) : '—'}{r.data.transferTime ? ` · ${r.data.transferTime}` : ''}</span> },
+              { key: 'pd', header: 'Transaction date', cell: (r: SdRecord) => <span className="whitespace-nowrap">{(r.data.transactionDate ?? r.data.paymentDate) ? fmtDate((r.data.transactionDate ?? r.data.paymentDate)!) : '—'}{r.data.transferTime ? ` · ${r.data.transferTime}` : ''}</span> },
               { key: 'txn', header: 'TXN number', cell: (r: SdRecord) => <span className="font-mono text-[12px]">{r.data.txnNumber ?? '—'}</span> },
               { key: 'amt', header: 'Amount', align: 'right', cell: (r: SdRecord) => <b className="tabular-nums">{rupees(r.data.amount)}</b> },
               { key: 'bank', header: 'FR bank', cell: (r: SdRecord) => r.data.frBankName ?? '—' },

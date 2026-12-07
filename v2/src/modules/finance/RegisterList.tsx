@@ -113,7 +113,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       const [from, to] = rangeKeys(f).map((k) => values[k])
       if (from || to)
         clientChecks.push((r) => {
-          const v = String(fieldValue(r, paths[0]) ?? '').slice(0, 10)
+          const v = String(paths.map((p) => fieldValue(r, p)).find((x) => x) ?? '').slice(0, 10)
           return !!v && (!from || v >= from) && (!to || v <= to)
         })
     } else if (eff(f)) {
