@@ -60,7 +60,9 @@ export const NAV: NavGroup[] = [
     tile: 'bg-orange-500',
     links: [
       c('/franchise', 'Master data', 'building', 'network tiers hierarchy transfers exits'),
-      { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding', '/franchise/apna-app'] },
+      { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
+      // UAT 07.12.2026: Apna App Registration belongs with onboarding (moved out of Projects)
+      c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app onboarding'),
       c('/kyc', 'KYC', 'checkCircle', 'verification documents'),
       c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
     ],

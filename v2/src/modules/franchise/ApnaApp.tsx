@@ -10,6 +10,7 @@ import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { useApi } from '~/lib/useApi'
+import { openStored } from '~/modules/legal/shared'
 import { csvDate, message, useRights } from './shared'
 
 // Apna app registrations (/franchise/apna-app, /franchise/apna-app/new, /franchise/apna-app/:id), also opened from
@@ -25,7 +26,9 @@ const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
 
 /** Server record (password never returned). */
 type ApiApna = Omit<ApnaAppRegistration, 'id' | 'password'> & { appId: string; hasPassword?: boolean; passwordSetAt?: string; passwordSetBy?: string; createdBy?: string; updatedBy?: string }
-type Rec = ApnaAppRegistration & { hasPassword?: boolean; passwordSetAt?: string }
+/** UAT 07.12.2026 p20: shared status + remark are stored; site ID, model and the latest PVC are joined by the server. */
+type Extra = { sharedStatus?: 'Shared' | 'Not shared'; remark?: string; siteId?: string; model?: string; pvcDate?: string; expiryDate?: string; pvcStatus?: string; pvcFileId?: string; pvcFileName?: string }
+type Rec = ApnaAppRegistration & Extra & { hasPassword?: boolean; passwordSetAt?: string }
 const fromApi = (r: ApiApna): Rec => ({ ...r, id: r.appId, password: '' })
 type Options = { siteLoiNumber: string[]; atmId: string[]; location: string[]; franchiseName: string[]; masterFranchise: string[]; nextSn: string }
 type Page = { items: ApiApna[]; total: number; page: number; limit: number; pages: number }
@@ -138,6 +141,33 @@ export function ApnaAppList() {
     }
   }
 
+  // Consolidated report (p20): Site ID, ATM ID, Franchisee, Mobile, Model, PVC date, expiry, shared status, upload, remark, MF
+  const dash = (x?: string) => x || '—'
+  const reportColumns = [
+    { key: 'sid', header: 'Site ID', cell: (r: Rec) => <span className="whitespace-nowrap font-medium">{dash(r.siteId ?? r.siteLoiNumber)}</span> },
+    { key: 'atm', header: 'ATM ID', cell: (r: Rec) => <span className="whitespace-nowrap tabular-nums">{dash(r.atmId)}</span> },
+    { key: 'rfr', header: 'Franchisee Name', cell: (r: Rec) => <span className="font-medium">{dash(r.franchiseName)}</span> },
+    { key: 'rph', header: 'Mobile Number', cell: (r: Rec) => <span className="whitespace-nowrap">{dash(r.franchiseContact)}</span> },
+    { key: 'model', header: 'Model', cell: (r: Rec) => dash(r.model) },
+    { key: 'pvc', header: 'PVC Date', cell: (r: Rec) => <span className="whitespace-nowrap">{r.pvcDate ? fmtDate(r.pvcDate) : '—'}</span> },
+    { key: 'exp', header: 'Expiry Date', cell: (r: Rec) => <span className="whitespace-nowrap">{r.expiryDate ? fmtDate(r.expiryDate) : '—'}</span> },
+    { key: 'shared', header: 'Shared Status', cell: (r: Rec) => <Badge tone={r.sharedStatus === 'Shared' ? 'success' : 'warning'}>{r.sharedStatus ?? 'Not shared'}</Badge> },
+    {
+      key: 'up',
+      header: 'Upload',
+      cell: (r: Rec) =>
+        r.pvcFileId ? (
+          <Button size="sm" variant="ghost" icon="eye" title={r.pvcFileName} onClick={(e: React.MouseEvent) => (e.stopPropagation(), void openStored(r.pvcFileId).catch((x) => toast.error('Could not open the PVC', message(x))))}>
+            PVC
+          </Button>
+        ) : (
+          <span className="text-muted">—</span>
+        ),
+    },
+    { key: 'rm', header: 'Remark', cell: (r: Rec) => <span className="block max-w-[12rem] truncate" title={r.remark}>{dash(r.remark)}</span> },
+    { key: 'mf', header: 'MF', cell: (r: Rec) => dash(r.masterFranchise) },
+  ]
+
   const confirmDelete = async () => {
     if (!del_) return
     if (!apiEnabled) {
@@ -244,6 +274,7 @@ export function ApnaAppList() {
             }
             columns={[
               { key: 'sn', header: 'S.N.', cell: (r: Rec) => <span className="tabular-nums text-muted">{r.sn}</span> },
+              ...(isReport ? reportColumns : []),
               {
                 key: 'site',
                 header: 'Site/LOI Number',
@@ -381,6 +412,8 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
   const toBody = () => {
     const keys: Key[] = ['sn', 'siteLoiNumber', 'atmId', 'location', 'franchiseName', 'franchiseContact', 'franchiseEmail', 'masterFranchise', 'masterContact', 'masterEmail', 'userId']
     const body: Record<string, string> = Object.fromEntries(keys.map((k) => [k, String(form[k] ?? '').trim()]))
+    body.sharedStatus = form.sharedStatus ?? 'Not shared'
+    body.remark = (form.remark ?? '').trim()
     if (form.password) body.password = form.password
     return body
   }
@@ -492,6 +525,15 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
                 <Input type={show ? 'text' : 'password'} value={form.password} readOnly={ro} placeholder={pwOptional && !ro ? 'Unchanged' : pwOptional ? '••••••••' : undefined} invalid={!!errors.password} autoComplete="new-password" onChange={set('password')} />
                 <Button variant="ghost" size="sm" icon="eye" title={show ? 'Hide password' : 'Show password'} onClick={() => setShow((s) => !s)} />
               </span>
+            </Field>
+            <Field label="Shared status">
+              <Select value={form.sharedStatus ?? 'Not shared'} disabled={ro} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setForm((f) => ({ ...f, sharedStatus: e.target.value as Extra['sharedStatus'] }))}>
+                <option>Not shared</option>
+                <option>Shared</option>
+              </Select>
+            </Field>
+            <Field label="Remark">
+              <Input value={form.remark ?? ''} readOnly={ro} maxLength={500} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, remark: e.target.value }))} />
             </Field>
             {!ro ? (
               <div className="sm:col-span-2">

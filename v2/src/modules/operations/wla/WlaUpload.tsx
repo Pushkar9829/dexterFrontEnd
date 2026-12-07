@@ -10,6 +10,8 @@ import { useToast } from '~/ds/useToast'
 import { DropZone, NoAccess, fmtSize, onSelect } from '../shared'
 import { CheckList } from '../kit'
 import { useEodRights } from '../eod/common'
+import { useApi } from '~/lib/useApi'
+import { siteAccounts } from '~/modules/finance/lookup'
 
 export default function WlaUpload() {
   const [params] = useSearchParams()
@@ -40,7 +42,10 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const site = sites.find((s) => s.siteId === siteId)
-  const shown = useMemo(() => sites.filter((s) => !q.trim() || `${s.atmId} ${s.siteId} ${frNameOf(s.frId)}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [sites, q])
+  // UAT 07.12.2026 p22: searched by ATM ID only; Site ID, franchisee, mobile, model and email are fetched
+  const shown = useMemo(() => sites.filter((s) => !q.trim() || s.atmId.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0, 80), [sites, q])
+  const contact = useApi(() => (site ? siteAccounts({ atmId: site.atmId }) : Promise.resolve(null)), [site?.atmId]).data
+  const uploaded = list.filter((x) => site && x.siteId === site.siteId && (!period || x.period === period))
   const checks = runChecks({ site, period, fileName: file?.name ?? '', size: file?.size ?? 0, readable }, list, replacing?.id)
   const account = site ? accountOf(site) : null
 
@@ -87,31 +92,46 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
       ) : null}
       <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
         <Card>
-          <CardHeader title="Statement details" />
+          <CardHeader title="ATM & month details" description="Search the ATM ID; the franchise details are fetched automatically." />
           <div className="space-y-3 p-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Search site">
-                <Input value={q} onChange={onSelect(setQ)} placeholder="ATM, site or franchise" disabled={!!replacing} />
-              </Field>
-              <Field label="Site / ATM" required>
-                <Select value={siteId} onChange={onSelect(setSiteId)} disabled={!!replacing}>
-                  <option value="">Select</option>
-                  {shown.map((s) => (
-                    <option key={s.siteId} value={s.siteId}>
-                      {s.siteId} · {s.atmId}
-                    </option>
-                  ))}
-                  {site && !shown.includes(site) ? <option value={site.siteId}>{site.siteId} · {site.atmId}</option> : null}
-                </Select>
-              </Field>
-              <Field label="Franchise">
-                <Input value={site ? frNameOf(site.frId) : ''} readOnly />
-              </Field>
-              <Field label="Mapped WLA account">
-                <Input value={site ? (account ? `${account.bank} · ${account.ref}` : 'Not mapped') : ''} readOnly />
+              <Field label="ATM ID" required>
+                <span className="grid gap-1.5 sm:grid-cols-[minmax(0,10rem)_1fr]">
+                  <Input value={q} onChange={onSelect(setQ)} placeholder="Search ATM ID" disabled={!!replacing} />
+                  <Select value={siteId} onChange={onSelect(setSiteId)} disabled={!!replacing} aria-label="ATM ID">
+                    <option value="">Select ATM ID</option>
+                    {shown.map((s) => (
+                      <option key={s.siteId} value={s.siteId}>
+                        {s.atmId}
+                      </option>
+                    ))}
+                    {site && !shown.includes(site) ? <option value={site.siteId}>{site.atmId}</option> : null}
+                  </Select>
+                </span>
               </Field>
               <Field label="Month" required hint={period ? periodLabel(period) : undefined}>
                 <Input type="month" value={period} onChange={onSelect(setPeriod)} disabled={!!replacing} />
+              </Field>
+            </div>
+            <dl className="grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5 sm:grid-cols-3 lg:grid-cols-5" aria-label="Fetched details">
+              {(
+                [
+                  ['Site ID', site?.siteId],
+                  ['Franchisee Name', site ? (contact?.frName ?? frNameOf(site.frId)) : ''],
+                  ['Mobile Number', contact?.frMobile],
+                  ['Model', site?.modelNo || site?.machineType],
+                  ['Email ID', contact?.frEmail],
+                ] as [string, string | undefined][]
+              ).map(([l, v]) => (
+                <div key={l} className="min-w-0">
+                  <dt className="text-[11px] font-medium text-muted">{l}</dt>
+                  <dd className="truncate text-[13px] text-ink" title={v}>{v || <span className="text-subtle">—</span>}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Mapped WLA account">
+                <Input value={site ? (account ? `${account.bank} · ${account.ref}` : 'Not mapped') : ''} readOnly />
               </Field>
               <Field label="Hitachi Code" hint="Optional">
                 <Input value={hitachiCode} maxLength={40} onChange={onSelect(setHitachiCode)} placeholder="e.g. HTH-1001" />
@@ -139,6 +159,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               <DropZone label="Upload bank statement" hint={`${WLA_FILE_TYPES.join(', ').toUpperCase()} · max ${WLA_MAX_MB} MB`} onFile={pick} />
             )}
             {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
+            <UploadedDocs rows={uploaded.map((x) => ({ id: x.id, name: x.file.name, at: x.uploadedAt, by: x.uploadedBy, size: x.file.size, status: x.status }))} />
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" checked={pwd} onChange={(e) => setPwd(e.target.checked)} className="h-4 w-4 accent-brand-600" /> File is password protected
             </label>
@@ -163,6 +184,46 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
           </div>
         </Card>
       </div>
+    </div>
+  )
+}
+
+/** Uploaded documents for the selected ATM and month (UAT 07.12.2026 p22/p23). */
+export function UploadedDocs({ rows }: { rows: { id: string; name: string; at: string; by: string; size: number; status: string }[] }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line">
+      <p className="border-b border-line bg-sunken/40 px-3 py-1.5 text-[12px] font-semibold text-ink">Uploaded documents ({rows.length})</p>
+      <table className="w-full min-w-[560px] text-left text-[12px]">
+        <thead>
+          <tr className="text-muted">
+            {['S.No.', 'File name', 'Uploaded on', 'Uploaded by', 'Size', 'Status'].map((h) => (
+              <th key={h} className="px-3 py-1.5 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length ? (
+            rows.map((r, i) => (
+              <tr key={r.id} className="border-t border-line">
+                <td className="px-3 py-1.5 tabular-nums">{i + 1}</td>
+                <td className="max-w-[16rem] truncate px-3 py-1.5" title={r.name}>{r.name}</td>
+                <td className="px-3 py-1.5 whitespace-nowrap">{r.at ? new Date(r.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+                <td className="px-3 py-1.5">{r.by || '—'}</td>
+                <td className="px-3 py-1.5 whitespace-nowrap">{fmtSize(r.size)}</td>
+                <td className="px-3 py-1.5">{r.status}</td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={6} className="px-3 py-3 text-center text-muted">
+                No documents uploaded yet.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   )
 }

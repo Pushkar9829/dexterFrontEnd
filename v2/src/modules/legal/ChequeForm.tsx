@@ -4,6 +4,7 @@ import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useEmployees } from '~/modules/finance/lookup'
 import { CHEQUE_ACK, CHEQUE_BASE, CHEQUE_TYPES } from './ChequeList'
 import { FilePicker, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type ChequeRec, type FileRef, type SiteInfo } from './shared'
 
@@ -28,6 +29,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
+  const staff = useEmployees()
   const [site, setSite] = useState(rec?.siteId ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
   const [f, setF] = useState({
@@ -71,6 +73,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
     const x: Record<string, string> = {}
     if (!rec && !resolved) x.site = site.trim() ? 'This site is not in Site Master' : 'Enter a Site ID or ATM ID'
     if (!f.type) x.type = 'Choose the collection type'
+    if (!f.handoverStaff.trim()) x.handoverStaff = 'Enter the handover staff name'
     if (f.mobileNumber && !/^[6-9]\d{9}$/.test(mobile10(f.mobileNumber))) x.mobileNumber = 'Enter a 10-digit Indian mobile number or leave it empty'
     if (entries.length < MIN_ENTRIES) x.entries = `At least ${MIN_ENTRIES} cheque entries are required`
     entries.forEach((en, i) => {
@@ -143,28 +146,58 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
       <ViewOnlyNote />
       {err.form ? <Alert className="mb-3">{err.form}</Alert> : null}
       <div className="grid max-w-5xl gap-4">
+        {/* UAT 07.12.2026 p21: 1 Site details › 2 Auto-fetched details › 3 Cheque collection details › 4 Cheque details › 5 Upload documents › 6 Remark */}
         <Card>
-          <CardHeader title="Site and franchise" icon="atm" />
-          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="sm:col-span-2 lg:col-span-3">
-              <SitePicker id="chq-site" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
-            </div>
-            <Field label="FR name" htmlFor="chq-fr" hint="Filled from the franchise when left empty.">
-              <Input id="chq-fr" maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
+          <CardHeader title="1 · Site details" icon="atm" />
+          <div className="p-4">
+            <SitePicker id="chq-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="2 · Auto-fetched details" icon="file" description="From the Site Master and the franchise; editable when blank." />
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <Field label="ATM ID" htmlFor="chq-atm">
+              <Input id="chq-atm" value={resolved?.atmId ?? rec?.atmId ?? ''} readOnly disabled />
             </Field>
-            <Field label="Mobile number" htmlFor="chq-mob" error={err.mobileNumber}>
-              <Input id="chq-mob" inputMode="tel" maxLength={14} value={f.mobileNumber} invalid={!!err.mobileNumber} onChange={set('mobileNumber')} />
+            <Field label="FR Name" htmlFor="chq-fr">
+              <Input id="chq-fr" maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
             </Field>
             <Field label="Model" htmlFor="chq-model">
               <Input id="chq-model" maxLength={20} value={f.model} onChange={set('model')} />
             </Field>
-            <Field label="Collection type" required htmlFor="chq-type" error={err.type}>
+            <Field label="Mobile Number" htmlFor="chq-mob" error={err.mobileNumber}>
+              <Input id="chq-mob" inputMode="tel" maxLength={14} value={f.mobileNumber} invalid={!!err.mobileNumber} onChange={set('mobileNumber')} />
+            </Field>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="3 · Cheque collection details" icon="truck" />
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <Field label="Type" required htmlFor="chq-type" error={err.type}>
               <Select id="chq-type" value={f.type} invalid={!!err.type} onChange={set('type')}>
-                <option value="">Choose type</option>
+                <option value="">Select type</option>
                 {CHEQUE_TYPES.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </Select>
+            </Field>
+            <Field label="Received By" htmlFor="chq-rby">
+              <Input id="chq-rby" maxLength={100} value={f.receivedBy} onChange={set('receivedBy')} />
+            </Field>
+            <Field label="Dispatched By" htmlFor="chq-dby">
+              <Input id="chq-dby" maxLength={100} value={f.dispatchedBy} onChange={set('dispatchedBy')} />
+            </Field>
+            <Field label="FR POD" htmlFor="chq-fp">
+              <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
+            </Field>
+            <Field label="POD to Bank" htmlFor="chq-pb">
+              <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
+            </Field>
+            <Field label="FR POD Date" htmlFor="chq-fpd">
+              <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
+            </Field>
+            <Field label="Bank POD date" htmlFor="chq-pbd">
+              <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
             </Field>
             <Field label="Acknowledgement" htmlFor="chq-ack">
               <Select id="chq-ack" value={f.acknowledgement} onChange={set('acknowledgement')}>
@@ -176,31 +209,8 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           </div>
         </Card>
         <Card>
-          <CardHeader title="Dispatch and POD" icon="truck" />
-          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Dispatched by" htmlFor="chq-dby">
-              <Input id="chq-dby" maxLength={100} value={f.dispatchedBy} onChange={set('dispatchedBy')} />
-            </Field>
-            <Field label="POD to bank" htmlFor="chq-pb">
-              <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
-            </Field>
-            <Field label="Bank POD date" htmlFor="chq-pbd">
-              <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
-            </Field>
-            <Field label="Received by" htmlFor="chq-rby">
-              <Input id="chq-rby" maxLength={100} value={f.receivedBy} onChange={set('receivedBy')} />
-            </Field>
-            <Field label="FR POD" htmlFor="chq-fp">
-              <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
-            </Field>
-            <Field label="FR POD date" htmlFor="chq-fpd">
-              <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
-            </Field>
-          </div>
-        </Card>
-        <Card>
           <CardHeader
-            title="Cheque entries"
+            title="4 · Cheque details — minimum 05 entries"
             icon="banknote"
             description={`At least ${MIN_ENTRIES}. FR bank and the Hitachi / Dexter cheque numbers come from these rows.`}
             action={
@@ -213,7 +223,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[13px]">
               <thead>
                 <tr>
-                  {['S.N.', 'Bank name', 'Account number', 'Cheque number', 'Allotted to', ''].map((h) => (
+                  {['S.N.', 'FR Bank Name', 'Account Number', 'Cheque Number', 'Allotted to', ''].map((h) => (
                     <th key={h} className="border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-800">
                       {h}
                     </th>
@@ -251,25 +261,35 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           {err.entries ? <p className="px-4 py-2 text-xs text-danger-700">{err.entries}: bank name, account number (6–18 digits) and cheque number (6 digits) on every row.</p> : null}
         </Card>
         <Card>
-          <CardHeader title="Documents and handover" icon="file" />
+          <CardHeader title="5 · Upload documents" icon="file" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
-            <Field label="Document type" htmlFor="chq-dt">
+            <Field label="Documents Type" required htmlFor="chq-dt">
               <Select id="chq-dt" value={f.documentType} onChange={set('documentType')}>
                 <option>Cheque Scan PDF</option>
                 <option>Email Acknowledgment</option>
               </Select>
             </Field>
-            <Field label="Handover staff" htmlFor="chq-hs">
-              <Input id="chq-hs" maxLength={100} value={f.handoverStaff} onChange={set('handoverStaff')} />
+            <Field label="Handover · Staff Name" required htmlFor="chq-hs" error={err.handoverStaff}>
+              <Input id="chq-hs" list="chq-staff" maxLength={100} value={f.handoverStaff} invalid={!!err.handoverStaff} onChange={set('handoverStaff')} />
+              <datalist id="chq-staff">
+                {(staff.data ?? []).map((s) => (
+                  <option key={s.employeeId} value={s.name}>
+                    {[s.employeeId, s.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </datalist>
             </Field>
             <div className="sm:col-span-2">
               <FilePicker id="chq-files" label="Uploaded documents" multiple files={files} onFiles={setFiles} stored={stored} onRemoveStored={(i) => setStored((s) => s.filter((_, j) => j !== i))} />
             </div>
-            <div className="sm:col-span-2">
-              <Field label="Remark" htmlFor="chq-rm">
-                <Textarea id="chq-rm" rows={3} maxLength={500} value={f.remark} onChange={set('remark')} />
-              </Field>
-            </div>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="6 · Remark" icon="file" />
+          <div className="p-4">
+            <Field label="Remark" htmlFor="chq-rm">
+              <Textarea id="chq-rm" rows={3} maxLength={500} value={f.remark} onChange={set('remark')} />
+            </Field>
           </div>
         </Card>
       </div>

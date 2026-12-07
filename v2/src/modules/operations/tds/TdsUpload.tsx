@@ -10,6 +10,10 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { DropZone, NoAccess, fmtSize, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
+import { UploadedDocs } from '../wla/WlaUpload'
+import { useSites } from '@/data/network'
+import { useApi } from '~/lib/useApi'
+import { siteAccounts } from '~/modules/finance/lookup'
 
 const FLOW = ['Upload TDS PDF', 'Franchise / FY mapping', 'Document validation', 'TDS Document Master', 'Franchise app view / download', 'Audit log']
 
@@ -46,6 +50,18 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const [busy, setBusy] = useState(false)
   const shown = useMemo(() => franchises.filter((f) => !q.trim() || `${f.id} ${f.name}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [franchises, q])
   const fr = franchises.find((f) => f.id === frId)
+  // UAT 07.12.2026 p23: ATM ID search fills the franchise (TDS letters stay franchise + FY / period documents)
+  const { sites } = useSites()
+  const [atmQ, setAtmQ] = useState('')
+  const atmSite = sites.find((s) => s.atmId.toLowerCase() === atmQ.trim().toLowerCase())
+  const atmOpts = useMemo(() => (atmQ.trim() ? sites.filter((s) => s.atmId.toLowerCase().startsWith(atmQ.trim().toLowerCase())).slice(0, 40) : []), [sites, atmQ])
+  const contact = useApi(() => (atmSite ? siteAccounts({ atmId: atmSite.atmId }) : Promise.resolve(null)), [atmSite?.atmId]).data
+  const pickAtm = (v: string) => {
+    setAtmQ(v)
+    const s = sites.find((x) => x.atmId.toLowerCase() === v.trim().toLowerCase())
+    if (s && !replacing) setFrId(s.frId)
+  }
+  const uploaded = docs.filter((d) => frId && d.frId === frId && d.fy === fy && (!period || d.period === period))
   const checks = checksFor({ frId, fy, period, docType, fileName: file?.name ?? '', size: file?.size ?? 0 }, docs, replacing?.id)
 
   if (!rights.create || role === 'Franchisee') return <NoAccess what="uploading TDS letters" />
@@ -91,9 +107,35 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
       ) : null}
       <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
         <Card>
-          <CardHeader title="Franchise and financial-year mapping" />
+          <CardHeader title="ATM & period details" description="Search the ATM ID; the franchise details are fetched automatically." />
           <div className="space-y-3 p-4">
             <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="ATM ID" hint={atmQ && !atmSite ? 'Pick an ATM ID from the list' : undefined}>
+                <Input list="tds-atm" value={atmQ} onChange={onSelect(pickAtm)} placeholder="Search ATM ID" disabled={!!replacing} autoComplete="off" />
+                <datalist id="tds-atm">
+                  {atmOpts.map((s) => (
+                    <option key={s.siteId} value={s.atmId}>
+                      {s.siteId}
+                    </option>
+                  ))}
+                </datalist>
+              </Field>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg border border-line bg-sunken/40 px-3 py-2 sm:col-span-2 sm:grid-cols-5" aria-label="Fetched details">
+                {(
+                  [
+                    ['Site ID', atmSite?.siteId],
+                    ['Franchisee Name', contact?.frName ?? fr?.name],
+                    ['Mobile Number', contact?.frMobile],
+                    ['Model', atmSite?.modelNo || atmSite?.machineType],
+                    ['Email ID', contact?.frEmail],
+                  ] as [string, string | undefined][]
+                ).map(([l, v]) => (
+                  <div key={l} className="min-w-0">
+                    <dt className="text-[11px] font-medium text-muted">{l}</dt>
+                    <dd className="truncate text-[13px] text-ink" title={v}>{v || <span className="text-subtle">—</span>}</dd>
+                  </div>
+                ))}
+              </dl>
               <Field label="Search franchise">
                 <Input value={q} onChange={onSelect(setQ)} placeholder="Franchise ID or name" disabled={!!replacing} />
               </Field>
@@ -160,6 +202,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               <DropZone label="Upload TDS PDF" hint={`PDF only · max ${TDS_MAX_MB} MB`} onFile={pick} />
             )}
             {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
+            <UploadedDocs rows={uploaded.map((d) => ({ id: d.id, name: d.file.name, at: d.uploadedAt, by: d.uploadedBy, size: d.file.size, status: d.status }))} />
             <Field label="Remark">
               <Textarea rows={3} value={remarks} onChange={onSelect(setRemarks)} />
             </Field>
