@@ -8,7 +8,7 @@
 import { api, apiEnabled, patch as apiPatch, post, put, uploadFile } from '@/lib/api'
 import { currentRole } from '@/lib/rbac'
 import {
-  LEGAL_SEQUENCE, addCategoryItem, addSite, loadCategories, loadSite, loadSites, siteStore, toggleCategoryItem, updateSite,
+  LEGAL_SEQUENCE, addCategoryItem, addSite, loadCategories, loadSite, loadSites, siteStore, toggleCategoryItem, updateSite, tisBody,
   type CategoryItem, type CategoryKey, type Site,
 } from '@/data/network'
 import {
@@ -69,7 +69,7 @@ async function pushSiteChange(before: Site, after: Site, remark?: string) {
   }
   if (!same(before.tis, after.tis) && after.tis) {
     const t = after.tis
-    await put(`/sites/${id}/tis`, { createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos, verification: t.verification, verifiedBy: t.verifiedBy || undefined, remarks: t.remarks || undefined })
+    await put(`/sites/${id}/tis`, tisBody(t))
   }
   for (const k of Object.keys(after.steps ?? {})) {
     const a = after.steps[k]
@@ -267,12 +267,12 @@ async function installCall(id: string, fn: () => Promise<unknown>): Promise<Outc
 const lockedMsg = (locked: boolean) => (locked ? 'Approved data is locked. An authorized Admin must reopen it.' : 'Record is with Admin for approval — editing is blocked.')
 
 /** Checklist entry: PATCH /installations/:id/entries/:stage/:key. */
-export async function saveEntry(id: string, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'franchiseRemark'>>, role: ActorRole): Promise<Outcome> {
+export async function saveEntry(id: string, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate' | 'franchiseRemark'>>, role: ActorRole): Promise<Outcome> {
   if (!apiEnabled) return local(updateEntry(id, stage, key, next, role))
   const r = getInstall(id)
   if (!r) return fail('Record not found')
   if (!isEditable(r)) return fail(lockedMsg(r.locked))
-  return installCall(id, () => apiPatch(`${instBase(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value }))
+  return installCall(id, () => apiPatch(`${instBase(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value, vendor: next.vendor, deliveryDate: next.deliveryDate }))
 }
 
 /** Operational activation: PATCH /installations/:id/activation. */

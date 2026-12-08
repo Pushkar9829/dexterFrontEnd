@@ -247,7 +247,11 @@ export type FileValue = { name: string; size: number; fileId?: string; uploading
 export function FilePick({ value, onChange, accept, maxMb = 5, purpose, entity, fileRef }: { value: FileValue; onChange: (f: FileValue) => void; accept?: string; maxMb?: number; purpose?: string; entity?: string; fileRef?: string }) {
   const input = useRef<HTMLInputElement>(null)
   const alive = useRef(true)
-  useEffect(() => () => void (alive.current = false), [])
+  // StrictMode mounts twice in dev: set it back to true on every mount, or the upload result is dropped
+  useEffect(() => {
+    alive.current = true
+    return () => void (alive.current = false)
+  }, [])
   const pick = (f?: File) => {
     if (!f) return
     if (f.size > maxMb * 1024 * 1024) return onChange({ name: f.name, size: f.size, error: `The file is larger than ${maxMb} MB.` })
@@ -255,7 +259,7 @@ export function FilePick({ value, onChange, accept, maxMb = 5, purpose, entity, 
     if (!apiEnabled) return onChange(base)
     onChange({ ...base, uploading: true })
     uploadFile(f, { purpose, entity, ref: fileRef })
-      .then((r: unknown) => alive.current && onChange({ ...base, fileId: (r as { id?: string; _id?: string } | undefined)?.id ?? (r as { _id?: string } | undefined)?._id }))
+      .then((r: unknown) => alive.current && onChange({ ...base, fileId: (r as { fileId?: string; id?: string; _id?: string } | undefined)?.fileId ?? (r as { id?: string } | undefined)?.id ?? (r as { _id?: string } | undefined)?._id }))
       .catch((e: Error) => alive.current && onChange({ ...base, error: e.message || 'Upload failed.' }))
   }
   return (

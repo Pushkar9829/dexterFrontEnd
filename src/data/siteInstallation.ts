@@ -34,6 +34,9 @@ export type ActorRole = 'Franchise' | 'CRM' | 'Admin' | 'System'
 export type ChecklistEntry = {
   status: string
   value?: string // company name / linked reference
+  /** UAT 08.12 §7.3/§7.4: responsible vendor + delivery date (equipment / installation sequence). */
+  vendor?: string
+  deliveryDate?: string
   franchiseRemark?: string
   crmReview: ItemReview
   crmRemark?: string
@@ -172,7 +175,8 @@ export function itemLabel(stage: PhotoStage, key: string) {
 
 /** Applicable mandatory items (N/A excluded from the denominator — §9.2). */
 export function stageCounts(r: InstallRecord, stage: EntryStage) {
-  const keys = stage === 'documentation' ? DOC_FIELDS.map((d) => d.key) : checklistItems(stage).filter((i) => i.mandatory).map((i) => i.key)
+  // UAT §7.6 (same rule as the server): Apna App registration follows the first transaction — not counted until done
+  const keys = stage === 'documentation' ? DOC_FIELDS.map((d) => d.key).filter((k) => k !== 'apnaApp' || isDone(r.documentation[k]?.status)) : checklistItems(stage).filter((i) => i.mandatory).map((i) => i.key)
   const entries = keys.map((k) => r[stage][k] ?? blank())
   const applicable = entries.filter((e) => !isNA(e.status))
   const done = applicable.filter((e) => isDone(e.status)).length

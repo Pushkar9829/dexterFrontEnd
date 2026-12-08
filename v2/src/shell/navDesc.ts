@@ -14,6 +14,7 @@ export const NAV_DESC: Record<string, string> = {
   '/my-pvc': 'Your police verification certificate',
   // Sites & franchises
   '/master-data/sites': 'ATM sites, IDs and mappings',
+  '/master-data/lifecycle': 'LOI → project → legal → finance → first txn → handover, per site',
   '/projects/active': 'Every site, its mapping and lifecycle',
   '/projects/installation': 'Readiness and site activation',
   '/franchise': 'Franchise master data: every franchise, tier and ATM',

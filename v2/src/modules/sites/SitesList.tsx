@@ -12,6 +12,7 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, Val, dDate, enc, selectChange, uniq } from './lib'
 import { saveColumns, useSiteMetaLoad } from './siteMeta'
+import { LifecycleStatus } from './Lifecycle'
 
 type Ctx = { custom: Record<string, Record<string, string>> }
 type Col = { key: string; label: string; access: MasterAccess[]; fixed?: boolean; cell: (r: SiteRow, c: Ctx) => ReactNode; csv: (r: SiteRow, c: Ctx) => string }
@@ -35,6 +36,8 @@ const BASE_COLS: Col[] = [
     ),
     csv: (r) => r.site.siteId,
   },
+  // UAT 08.12 §6.1: overall status only (detail stays in the modules)
+  { key: 'lifecycle', label: 'Overall status', access: ALL, cell: (r) => <LifecycleStatus s={(r.site as { lifecycleStatus?: string }).lifecycleStatus} />, csv: (r) => (r.site as { lifecycleStatus?: string }).lifecycleStatus ?? '' },
   text('projectId', 'Project ID', PROJ, (r) => r.site.projectId),
   text('frId', 'FR ID', ALL, (r) => r.site.frId),
   { key: 'frName', label: 'Franchise', access: ALL, cell: (r) => <span className="block max-w-56 truncate" title={r.frName}><Val v={r.frName} /></span>, csv: (r) => pend(r.frName) },

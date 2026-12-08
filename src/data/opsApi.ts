@@ -1,5 +1,6 @@
 // Shared plumbing for the Operations data modules when the backend API is enabled (VITE_API_URL).
 // In mock mode (apiEnabled = false) none of this runs: the createStore seeds stay the source of truth.
+import { onLiveChange } from '@/lib/live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiEnabled, ApiError, get } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
@@ -83,6 +84,21 @@ export function createLoader(name: string, fn: () => Promise<void>) {
     return inflight
   }
   const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
+  // Real time: while a screen shows this store, re-read it quietly on any change; otherwise mark it stale so the next
+  // screen that mounts it loads fresh data.
+  if (apiEnabled)
+    onLiveChange(() => {
+      if (!state.loaded || inflight) return
+      if (!listeners.size) {
+        state = { ...state, loaded: false }
+        return
+      }
+      inflight = fn()
+        .catch(() => undefined)
+        .finally(() => {
+          inflight = null
+        })
+    })
   return {
     load,
     reload: () => load(true),

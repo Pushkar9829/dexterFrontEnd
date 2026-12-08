@@ -1,6 +1,7 @@
 // Shared pieces for the v2 transfer / exit lists and records: server types, tones, a cached franchise lookup (names,
 // parents and mapping history for the ids a transfer mentions, without loading the whole network), the workflow
 // stepper and the activity log.
+import { onLiveChange } from '@/lib/live'
 import { useEffect, useState } from 'react'
 import { get } from '@/lib/api'
 import { COMPANY, TEAM_LEADERS, TRANSFER_TYPES, type TransferScope, type TransferType } from '@/data/network'
@@ -76,6 +77,7 @@ export const stageText = (t: ApiTransfer) => (t.status === 'Completed' ? 'Histor
 // ── Franchise lookup (cached per session) ──
 type FrFull = ApiFranchise & { mappingHistory?: { id: string; from?: ParentRef; to: ParentRef; at: string; by: string; approvedBy?: string; reason: string; transferId?: string }[] }
 const cache = new Map<string, Promise<FrFull | null>>()
+onLiveChange(() => cache.clear())
 const special = (id: string) => id === COMPANY.id || TEAM_LEADERS.some((t) => t.id === id)
 /** One franchise (cached); null for Team Leaders, the company and ids the role cannot read. */
 export function lookupFranchise(id: string, fresh = false): Promise<FrFull | null> {

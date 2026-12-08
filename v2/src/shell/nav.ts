@@ -51,6 +51,7 @@ export const NAV: NavGroup[] = [
     tile: 'bg-brand-500',
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
+      c('/master-data/lifecycle', 'Site lifecycle', 'layers', 'lifecycle loi project legal settlement payout clf first transaction handover operations takeover dashboard'),
       c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
     ],
   },

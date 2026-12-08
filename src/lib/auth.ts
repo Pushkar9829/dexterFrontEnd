@@ -4,6 +4,32 @@
 import { apiEnabled, hasTokens, post, setTokens } from './api'
 
 const KEY = 'dexter.session'
+/** Fired on every change of the stored session, so mounted UI (avatar, account menu) follows a sign-in / switch. */
+export const SESSION_EVENT = 'dexter:session'
+function notify() {
+  try {
+    window.dispatchEvent(new Event(SESSION_EVENT))
+  } catch {
+    /* no window (tests) */
+  }
+}
+/** Raw stored session string — a stable snapshot for useSyncExternalStore. */
+export function sessionSnapshot(): string {
+  try {
+    return localStorage.getItem(KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+/** Subscribe to session changes (this tab and other tabs). */
+export function subscribeSession(cb: () => void): () => void {
+  window.addEventListener(SESSION_EVENT, cb)
+  window.addEventListener('storage', cb)
+  return () => {
+    window.removeEventListener(SESSION_EVENT, cb)
+    window.removeEventListener('storage', cb)
+  }
+}
 
 export type Session = {
   name: string
@@ -46,6 +72,7 @@ export function signIn() {
   } catch {
     /* storage blocked — ignore */
   }
+  notify()
 }
 
 /** Sign in as a specific person / role (demo personas on the login page; API mode: from the backend user). */
@@ -55,6 +82,7 @@ export function signInAs(s: Session) {
   } catch {
     /* storage blocked — ignore */
   }
+  notify()
 }
 
 /** Merge fields into the stored session (API mode: refreshed from GET /auth/me). */
@@ -74,6 +102,7 @@ export function setSessionRole(role: string) {
   } catch {
     /* ignore */
   }
+  notify()
 }
 
 /** Sign out. API mode: ends the server session (POST /auth/logout) and drops the tokens. */
@@ -88,4 +117,5 @@ export function signOut() {
   } catch {
     /* ignore */
   }
+  notify()
 }

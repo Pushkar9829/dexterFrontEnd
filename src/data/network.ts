@@ -3,6 +3,7 @@
 // Mock only: everything lives in localStorage via createStore until the backend exists.
 import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
+import { onLiveChange } from '@/lib/live'
 import { ApiError, apiEnabled, get, patch as apiPatch, post, put } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { franchiseStore, STATE_CODE, type Franchise, type Tier } from './franchises'
@@ -320,7 +321,24 @@ export type SettlementRequest = { to: AccountMapping['settlement']; reason: stri
 export type SettlementChange = { from: string; to: string; reason?: string; requestedByName?: string; requestedAt?: string; decision: 'Approved' | 'Rejected'; decidedByName?: string; decidedAt?: string; remark?: string }
 export type EngineerAssignment = { engineerId: string; name: string; mobile: string; type: string; assignedOn: string; assignedBy: string }
 export type ManagerAssignment = { managerId: string; name: string; empCode: string; mobile: string; email: string; department: string; reportingManager: string; mappedOn: string }
-export type TisDetails = { createdBy: string; otherName?: string; responsible: string; createdOn: string; photos: number; verification: 'Pending' | 'Verified' | 'Rejected'; verifiedBy?: string; remarks?: string }
+/** UAT 08.12 §7.2: the TIS works (Back Room / Cabinet model decides which of the two applies). */
+export const TIS_WORKS = [
+  { key: 'backRoom', label: 'Back Room' }, { key: 'stand', label: 'Stand' }, { key: 'cabinet', label: 'Cabinet' }, { key: 'frontDoor', label: 'Front Door' },
+  { key: 'civil', label: 'Civil Work' }, { key: 'paint', label: 'Paint' }, { key: 'electrical', label: 'Electrical' }, { key: 'fabrication', label: 'Fabrication' },
+] as const
+export type TisWorkKey = (typeof TIS_WORKS)[number]['key']
+export const TIS_WORK_STATUSES = ['Pending', 'In Progress', 'Completed', 'N/A'] as const
+export type TisWork = { status: (typeof TIS_WORK_STATUSES)[number]; vendor?: string; remark?: string }
+/** UAT 08.12 §7.1: Site Feasibility Report — inspection + report; the TIS vendor is assigned from it. */
+export type SfrDetails = { status: 'Pending' | 'Done'; inspectedOn?: string; inspectedBy?: string; reportFileId?: string; reportName?: string; vendor?: string; remark?: string }
+export type TisDetails = { createdBy: string; otherName?: string; responsible: string; createdOn: string; photos: number; verification: 'Pending' | 'Verified' | 'Rejected'; verifiedBy?: string; remarks?: string; model?: 'Back Room' | 'Cabinet'; sfr?: SfrDetails; works?: Partial<Record<TisWorkKey, TisWork>> }
+/** Works that apply for the chosen model (same rule as the backend). */
+export const tisWorksFor = (model?: TisDetails['model']) => TIS_WORKS.filter((w) => !(model === 'Back Room' && w.key === 'cabinet') && !(model === 'Cabinet' && w.key === 'backRoom'))
+/** Body of PUT /sites/:id/tis — every field, so a save never drops the SFR / works recorded elsewhere. */
+export const tisBody = (t: TisDetails) => ({
+  createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos, verification: t.verification,
+  verifiedBy: t.verifiedBy || undefined, remarks: t.remarks || undefined, model: t.model, sfr: t.sfr, works: t.works,
+})
 
 export type Site = {
   siteId: string // manual unique Site ID (§2 principle)
@@ -686,7 +704,7 @@ async function pushSiteChange(before: Site, after: Site): Promise<Site | null> {
   }
   if (!same(before.tis, after.tis) && after.tis) {
     const t = after.tis
-    await run(put<Site>(`/sites/${id}/tis`, { createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos, verification: t.verification, verifiedBy: t.verifiedBy || undefined, remarks: t.remarks || undefined }))
+    await run(put<Site>(`/sites/${id}/tis`, tisBody(t)))
   }
   for (const k of Object.keys(after.steps ?? {})) {
     const a = after.steps[k]
@@ -794,6 +812,16 @@ export function loadNetwork(force = false): Promise<boolean> {
     })
   return networkLoaded
 }
+
+// Real time: once loaded, the Site Master and franchise network stores re-read on every change any user makes (site
+// status, steps, payout / account mapping, legal, installation and franchise data all feed them). Stores update in
+// place, so every list and record screen reading them shows the same values.
+if (apiEnabled)
+  onLiveChange(() => {
+    const done = (p: Promise<boolean> | null) => p !== null
+    if (done(sitesLoaded)) void loadSites(true).catch(() => undefined)
+    if (done(networkLoaded)) void loadNetwork(true).catch(() => undefined)
+  })
 
 /** Master-data audit (GET /audit?category=data, entities Site / Category / Franchise). */
 export async function loadMasterAudit() {

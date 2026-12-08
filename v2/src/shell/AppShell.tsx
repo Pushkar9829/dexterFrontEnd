@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { getSession, patchSession, signOut } from '@/lib/auth'
+import { getSession, patchSession, sessionSnapshot, signOut, subscribeSession } from '@/lib/auth'
 import { ApiError, apiEnabled, get, onSessionEnded, post } from '@/lib/api'
 import { applyServerRights, can, rbacChanged, routeBlock, usePerms, useRole, type ServerRights } from '@/lib/rbac'
 import { Card, EmptyState } from '~/ds/ui'
@@ -33,7 +33,9 @@ export function AppShell() {
   const { pathname } = useLocation()
   const role = useRole()
   const policy = usePolicy()
+  useSyncExternalStore(subscribeSession, sessionSnapshot) // re-render on sign-in / user switch
   const session = getSession()
+  const who = session?.userId ?? session?.email ?? session?.name ?? ''
   const [, bump] = useState(0)
   const [now, setNow] = useState(stamp)
   const unread = useUnread()
@@ -72,7 +74,7 @@ export function AppShell() {
     return () => {
       off()
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [who]) // eslint-disable-line react-hooks/exhaustive-deps — re-load profile + rights when a different user signs in
 
   // Sign out after the policy's idle time; while active, a heartbeat keeps the server idle timer alive.
   useEffect(() => {

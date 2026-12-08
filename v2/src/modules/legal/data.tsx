@@ -1,5 +1,6 @@
 // Legal (v2) data helpers: franchisee self-service (/my/*) loaders, the franchise hierarchy index (tier, ATMs, MF),
 // a per-session cache of GET /legal/sites/:ref, sortable table headers and report-mode links.
+import { onLiveChange } from '@/lib/live'
 import { useEffect, useMemo, useState } from 'react'
 import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
@@ -108,6 +109,12 @@ export function useNetworkIndex(): Map<string, FrInfo> | null {
 // ───────────────────────── Site info cache (GET /legal/sites/:ref) ─────────────────────────
 
 const siteCache = new Map<string, Promise<SiteInfo | null>>()
+// real time: cached look-ups are re-read after any change
+onLiveChange(() => {
+  siteCache.clear()
+  mySitesCache = null
+  myFranchiseCache = null
+})
 export const siteInfo = (siteId: string) => {
   let p = siteCache.get(siteId)
   if (!p) {

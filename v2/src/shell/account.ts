@@ -1,9 +1,12 @@
+import { useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getSession, signOut } from '@/lib/auth'
+import { getSession, sessionSnapshot, signOut, subscribeSession } from '@/lib/auth'
 
-/** The signed-in user (from the shared session store) and a sign-out that ends the server session. */
+/** The signed-in user (from the shared session store, re-read whenever it changes) and a sign-out that ends the server session. */
 export function useAccount() {
   const navigate = useNavigate()
+  // Re-render on sign-in / user switch so the avatar and account menu never show the previous user.
+  useSyncExternalStore(subscribeSession, sessionSnapshot)
   const s = getSession()
   return {
     user: { name: s?.name ?? '', role: s?.role ?? '', email: s?.email ?? '', mobile: s?.mobile ?? '' },

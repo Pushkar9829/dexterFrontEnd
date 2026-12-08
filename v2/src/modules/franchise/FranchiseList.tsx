@@ -9,7 +9,7 @@ import { GstBadge } from './ApplicationDocs'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
-import { fmtDateTime } from '~/lib/dates'
+import { fmtDate, fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { useFranchiseImport } from './ImportFranchises'
 import { usePendingApplications, type PendingApp } from './PendingApplications'
@@ -42,18 +42,24 @@ const TAB_QUERY: Record<TabKey, { status?: string; kyc?: string; notStatus?: str
 }
 const FILTERS = ['tab', 'q', 'tier', 'state', 'status', 'kyc'] as const
 /** One list row per ATM: a franchise with several ATMs shows one row for each (its details repeated); none → one row. */
-type FrRow = { f: ApiFranchise; atmId?: string; siteId?: string; key: string; app?: boolean }
+type SiteInfo = NonNullable<ApiFranchise['sites']>[number]
+type FrRow = { f: ApiFranchise; atmId?: string; siteId?: string; site?: SiteInfo; key: string; app?: boolean }
 /** A submitted application (not a franchise yet) as a Master data row: Under review / KYC pending until approved. */
 const APP_TIER: Record<string, Tier> = { Franchise: 'Franchise', 'Master Franchise': 'Master', 'Super Master Franchise': 'Super Master' }
 const appRow = (a: PendingApp): FrRow => ({
   key: `app-${a.appId}`,
   app: true,
   atmId: a.form?.existingAtmId || undefined,
-  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
+  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', contactMobile: a.form?.contactNumber, contactEmail: a.form?.email ?? a.applicantEmail, status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
 })
 const hrefOf = (r: FrRow) => (r.app ? `/onboarding/applications/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
 const atmRows = (list: ApiFranchise[]): FrRow[] =>
-  list.flatMap((f) => (f.sites?.length ? f.sites.map((s) => ({ f, atmId: s.atmId, siteId: s.siteId, key: `${f.frId}:${s.siteId}` })) : [{ f, key: f.frId }]))
+  list.flatMap((f) => (f.sites?.length ? f.sites.map((s) => ({ f, atmId: s.atmId, siteId: s.siteId, site: s, key: `${f.frId}:${s.siteId}` })) : [{ f, key: f.frId }]))
+/** MF column: the parent franchise group (Dexter India when mapped directly to the company). */
+const mfOf = (f: ApiFranchise) => (f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '')
+const districtOf = (r: FrRow) => r.site?.district || ''
+const stateOf = (r: FrRow) => r.site?.state || r.f.state || ''
+const mobileOf = (f: ApiFranchise) => (f.contactMobile ? `+91 ${f.contactMobile}` : '')
 type Base = { tier?: string; state?: string; status?: string; kyc?: string; q?: string; notStatus?: string }
 
 /** Query for a tab on top of the dropdown filters; null when the two contradict (the tab then has nothing). */
@@ -136,8 +142,11 @@ export default function FranchiseList() {
       }
       downloadCsv(
         `franchises-${csvDate()}`,
-        ['Franchise ID', 'Franchise name', 'ATM ID', 'Site ID', 'Tier', 'Code', 'Parent', 'State', 'City', 'ATMs', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated'],
-        atmRows(all).map(({ f, atmId, siteId }) => [f.frId, f.name, atmId ?? '', siteId ?? '', f.tier, f.code, parentText(f.parent), f.state, f.city, String(f.atms ?? 0), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']),
+        ['Franchise ID', 'Site ID', 'ATM ID', 'Franchise name', 'Mobile number', 'Email ID', 'MF', 'Location', 'District', 'State', 'Project cash live date', 'Tier', 'Code', 'Parent', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated'],
+        atmRows(all).map((r) => {
+          const { f, atmId, siteId } = r
+          return [f.frId, siteId ?? '', atmId ?? '', f.name, f.contactMobile ?? '', f.contactEmail ?? '', mfOf(f), f.city, districtOf(r), stateOf(r), r.site?.cashLiveDate ?? '', f.tier, f.code, parentText(f.parent), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']
+        }),
       )
       toast.success(`${all.length} franchise records exported`)
     } catch (e) {
@@ -245,7 +254,7 @@ export default function FranchiseList() {
             rows={rows}
             rowKey={(r: FrRow) => r.key}
             onRowClick={(r: FrRow) => navigate(hrefOf(r))}
-            minWidth={1250}
+            minWidth={1900}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'building'}
@@ -271,19 +280,6 @@ export default function FranchiseList() {
                 ),
               },
               {
-                key: 'name',
-                header: 'Franchise name',
-                cell: ({ f, ...r }: FrRow) => (
-                  <span className="block min-w-0">
-                    <Link to={hrefOf({ f, ...r })} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
-                      {f.name}
-                    </Link>
-                    {r.app ? <span className="block text-[11px] whitespace-nowrap text-muted">Application · not approved yet</span> : f.code ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
-                  </span>
-                ),
-              },
-              { key: 'atmId', header: 'ATM ID', cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">—</span>) },
-              {
                 key: 'siteId',
                 header: 'Site ID',
                 cell: (r: FrRow) =>
@@ -295,18 +291,26 @@ export default function FranchiseList() {
                     <span className="text-muted">—</span>
                   ),
               },
-              { key: 'tier', header: 'Tier', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><Badge tone="indigo">{TIER_SHORT[f.tier] ?? f.tier}</Badge></span> },
-              { key: 'parent', header: 'Parent', cell: ({ f, app }: FrRow) => app ? <span className="text-muted">—</span> : <span className="block max-w-[14rem] truncate text-ink-soft" title={parentText(f.parent)}>{f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '—'}</span> },
+              { key: 'atmId', header: 'ATM ID', cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">—</span>) },
               {
-                key: 'loc',
-                header: 'Location',
-                cell: ({ f }: FrRow) => (
-                  <span className="block max-w-[12rem]">
-                    <span className="block truncate text-ink-soft" title={f.city || undefined}>{f.city}</span>
-                    <span className="block truncate text-[11px] text-muted" title={f.state || undefined}>{f.state}</span>
+                key: 'name',
+                header: 'Franchise name',
+                cell: ({ f, ...r }: FrRow) => (
+                  <span className="block min-w-0">
+                    <Link to={hrefOf({ f, ...r })} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
+                      {f.name}
+                    </Link>
+                    {r.app ? <span className="block text-[11px] whitespace-nowrap text-muted">Application · not approved yet</span> : f.code ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
                   </span>
                 ),
               },
+              { key: 'mobile', header: 'Mobile number', cell: ({ f }: FrRow) => (f.contactMobile ? <span className="whitespace-nowrap tabular-nums">{mobileOf(f)}</span> : <span className="text-muted">—</span>) },
+              { key: 'email', header: 'Email ID', cell: ({ f }: FrRow) => (f.contactEmail ? <span className="block max-w-[14rem] truncate" title={f.contactEmail}>{f.contactEmail}</span> : <span className="text-muted">—</span>) },
+              { key: 'mf', header: 'MF', cell: ({ f, app }: FrRow) => (app || !mfOf(f) ? <span className="text-muted">—</span> : <span className="block max-w-[12rem] truncate text-ink-soft" title={parentText(f.parent)}>{mfOf(f)}</span>) },
+              { key: 'loc', header: 'Location', cell: ({ f }: FrRow) => <span className="block max-w-[10rem] truncate text-ink-soft" title={f.city || undefined}>{f.city || '—'}</span> },
+              { key: 'district', header: 'District', cell: (r: FrRow) => <span className="whitespace-nowrap">{districtOf(r) || <span className="text-muted">—</span>}</span> },
+              { key: 'state', header: 'State', cell: (r: FrRow) => <span className="whitespace-nowrap">{stateOf(r) || <span className="text-muted">—</span>}</span> },
+              { key: 'live', header: 'Project cash live date', cell: (r: FrRow) => (r.site?.cashLiveDate ? <span className="whitespace-nowrap tabular-nums">{fmtDate(r.site.cashLiveDate)}</span> : <span className="text-muted">—</span>) },
               { key: 'kyc', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
               { key: 'gst', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <GstBadge status={f.appGst.status} /> : <span className="text-muted">—</span>}</span> },
               { key: 'status', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },

@@ -13,7 +13,7 @@ import { PRIORITY_TONE } from './MyWork'
 
 type Summary = {
   kpis?: { key: string; title: string; value: number | null; trendPct?: number; caption: string }[]
-  approvals?: { legal: number; installations: number; applications: number; kyc: number; expenseClaims: number; broadcasts: number }
+  approvals?: { legal: number; installations: number; applications: number; franchises?: number; kyc: number; expenseClaims: number; broadcasts: number }
   tickets?: { name: string; value: number | null }[]
   finance?: { label: string; amountPaise: number | null }[]
   activities?: { at: string; activity: string; module: string; by?: string; status: string }[]
@@ -43,6 +43,7 @@ const APPROVALS: { key: keyof NonNullable<Summary['approvals']>; label: string; 
   { key: 'legal', label: 'Legal documents', to: '/legal' },
   { key: 'installations', label: 'Site installations', to: '/projects/installation' },
   { key: 'applications', label: 'Franchise applications', to: '/onboarding/applications' },
+  { key: 'franchises', label: 'Franchise network approval', to: '/franchise/onboarding/approvals?tab=Franchises' },
   { key: 'kyc', label: 'KYC', to: '/kyc' },
   { key: 'expenseClaims', label: 'Expense claims', to: '/hrms/expenses' },
   { key: 'broadcasts', label: 'Announcements', to: '/work-management/broadcast' },
@@ -181,7 +182,7 @@ export default function Dashboard() {
                   <Link to={a.to} className="flex items-center justify-between px-4 py-2 text-[13px] hover:bg-canvas">
                     <span className="text-ink-soft">{a.label}</span>
                     <span className="flex items-center gap-2">
-                      {s.approvals![a.key] > 0 ? <Badge tone="warning">{nf(s.approvals![a.key])}</Badge> : <span className="text-subtle">0</span>}
+                      {(s.approvals![a.key] ?? 0) > 0 ? <Badge tone="warning">{nf(s.approvals![a.key])}</Badge> : <span className="text-subtle">0</span>}
                       <Icon name="chevronRight" size={13} className="text-subtle" />
                     </span>
                   </Link>

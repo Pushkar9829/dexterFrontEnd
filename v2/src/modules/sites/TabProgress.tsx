@@ -1,12 +1,17 @@
 // Site record › Progress: the 11-step completion pipeline (§10). Status / assignee changes, On Hold needs a remark.
 import { useState } from 'react'
+import { apiEnabled, post, get } from '@/lib/api'
+import { useApi } from '~/lib/useApi'
 import { COMPLETION_STEPS, STEP_STATUSES, completionOf, deptUsers, nowIso, type Site, type StepStatus } from '@/data/network'
 import { Button, DataTable, Field, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { Panel, Progress, Status, dDate, daysSince } from './lib'
-import { saveSite } from './actions'
+import { reloadSite, saveSite } from './actions'
+import { LifecyclePanel, type LifecycleRow } from './Lifecycle'
 
 type Step = (typeof COMPLETION_STEPS)[number]
+/** What the owning module says about a step (GET /sites/:id/steps-check — Site flow, 08.12). */
+type Check = { key: string; status: StepStatus; derived: { done: boolean; started: boolean; source: string; missing?: string[] } }
 const short = (label: string) => label.split(' (')[0]
 
 export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
@@ -14,6 +19,24 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
   const [hold, setHold] = useState<{ key: string; remark: string; error: string } | null>(null)
   const c = completionOf(site)
   const [busy, setBusy] = useState<string | null>(null) // step key being saved
+  // Each step is completed by its own module (Finance, Legal, TIS, installation …); this shows where it stands there.
+  const checks = useApi(() => (apiEnabled ? get<{ items: Check[]; lifecycle?: LifecycleRow | null }>(`/sites/${encodeURIComponent(site.siteId)}/steps-check`) : Promise.resolve({ items: [] as Check[], lifecycle: null })), [site.siteId, JSON.stringify(site.steps)])
+  const checkOf = (key: string) => checks.data?.items.find((x) => x.key === key)
+  const [rechecking, setRechecking] = useState(false)
+  const recheck = async () => {
+    setRechecking(true)
+    try {
+      const r = await post<{ changed: string[] }>(`/sites/${encodeURIComponent(site.siteId)}/recompute-steps`)
+      await reloadSite(site.siteId)
+      checks.reload()
+      if (r.changed.length) toast.success('Steps updated from the source modules', r.changed.join(' · '))
+      else toast.success('Steps are up to date', 'Nothing new was approved in Finance, Legal, TIS or the installation.')
+    } catch (e) {
+      toast.error('Could not re-check the steps', e instanceof Error ? e.message : undefined)
+    } finally {
+      setRechecking(false)
+    }
+  }
 
   /** Returns the server's error (or '') so the hold dialog can show it inline. */
   const applyStatus = async (key: string, status: StepStatus, remark?: string): Promise<string> => {
@@ -55,11 +78,18 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
   }
 
   return (
+    <>
+    <LifecyclePanel siteId={site.siteId} row={checks.data?.lifecycle} onChanged={checks.reload} />
     <Panel title="Project progress" icon="listChecks" description={`${c.done} of ${c.total} steps completed`}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Progress pct={c.pct} className="w-64" />
         <Status s={c.complete ? 'Completed' : 'Incomplete'} />
-        <span className="text-xs text-muted">The project stays Incomplete until every mandatory step is Completed.</span>
+        <span className="text-xs text-muted">The project stays Incomplete until every mandatory step is Completed. Steps complete themselves when the owning module approves its record.</span>
+        {apiEnabled ? (
+          <Button size="sm" variant="secondary" icon="refresh" className="ml-auto" loading={rechecking} onClick={recheck}>
+            Re-check steps
+          </Button>
+        ) : null}
       </div>
       <DataTable
         rows={COMPLETION_STEPS}
@@ -102,7 +132,9 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
               const s = site.steps[st.key]
               const users = [...new Set([...deptUsers[st.dept], s?.assignedTo ?? ''].filter(Boolean))]
               return edit ? (
-                <Select className="w-40" aria-label={`Assignee of ${st.label}`} disabled={!!busy} value={s?.assignedTo ?? ''} onChange={(e: { target: { value: string } }) => reassign(st.key, e.target.value)}>
+                <Select className="w-40" aria-label={`Assignee of ${st.label}`} disabled={!!busy} value={s?.assignedTo ?? ''} onChange={(e: { target: { value: string } }) => e.target.value && reassign(st.key, e.target.value)}>
+                  {/* an unassigned step shows as such (the browser would otherwise display the first name as if picked) */}
+                  {s?.assignedTo ? null : <option value="">Unassigned</option>}
                   {users.map((u) => (
                     <option key={u}>{u}</option>
                   ))}
@@ -120,6 +152,21 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
               if (!s || s.status === 'Not Started') return <span className="text-muted">—</span>
               if (s.status === 'Completed') return <span className="whitespace-nowrap text-muted">Done {dDate(s.updatedAt ?? s.since)}</span>
               return <span className="whitespace-nowrap">{dDate(s.since)} · {daysSince(s.since)}d</span>
+            },
+          },
+          {
+            key: 'source',
+            header: 'Source module says',
+            cell: (st: Step) => {
+              const c = checkOf(st.key)
+              if (!c) return <span className="text-muted">—</span>
+              const tone = c.derived.done ? 'text-emerald-700' : c.derived.started ? 'text-amber-700' : 'text-muted'
+              return (
+                <span className={`block max-w-72 text-xs ${tone}`} title={c.derived.missing?.length ? `Missing: ${c.derived.missing.join(', ')}` : undefined}>
+                  {c.derived.done ? '✓ ' : ''}
+                  {c.derived.source}
+                </span>
+              )
             },
           },
           { key: 'remark', header: 'Remark', cell: (st: Step) => <span className="block max-w-64 text-muted">{site.steps[st.key]?.remark || '—'}</span> },
@@ -158,5 +205,6 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
         ) : null}
       </Modal>
     </Panel>
+    </>
   )
 }

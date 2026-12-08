@@ -32,6 +32,7 @@ import {
 } from './shared'
 import { GstSummary } from './ApplicationDocs'
 import { DossierCard, DossierModal } from './recordDossier'
+import { AccountsTab, ApnaTab, ClfTab, LegalTab, ProjectTab, SdTab, TeamTab } from './FranchiseTabs'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
 // from separate hubs). Overview + edit + status change, network (children), sites, KYC, transfers, exits and history.
@@ -136,6 +137,13 @@ export default function FranchiseRecord() {
           { value: 'transfers', label: 'Transfers' },
           { value: 'exits', label: 'Exits' },
           { value: 'history', label: 'History' },
+          { value: 'legal', label: 'Legal' },
+          { value: 'accounts', label: 'Accounts' },
+          { value: 'sd', label: 'SD' },
+          { value: 'clf', label: 'CLF' },
+          { value: 'apna', label: 'Apna App' },
+          { value: 'project', label: 'Project' },
+          { value: 'team', label: 'Team' },
         ]}
       />
 
@@ -146,6 +154,13 @@ export default function FranchiseRecord() {
       {tab === 'transfers' ? <TransfersTab f={f} /> : null}
       {tab === 'exits' ? <ExitsTab f={f} /> : null}
       {tab === 'history' ? <HistoryTab f={f} /> : null}
+      {tab === 'legal' ? <LegalTab f={f} /> : null}
+      {tab === 'accounts' ? <AccountsTab f={f} /> : null}
+      {tab === 'sd' ? <SdTab f={f} /> : null}
+      {tab === 'clf' ? <ClfTab f={f} /> : null}
+      {tab === 'apna' ? <ApnaTab f={f} /> : null}
+      {tab === 'project' ? <ProjectTab f={f} /> : null}
+      {tab === 'team' ? <TeamTab f={f} /> : null}
 
       {editing ? <EditModal f={f} onClose={() => setEditing(false)} onSaved={(next) => (fr.setData(next), setEditing(false))} /> : null}
       {dossierOpen ? <DossierModal f={f} onClose={() => setDossierOpen(false)} onSaved={(next) => (fr.setData(next), setDossierOpen(false))} /> : null}
@@ -187,7 +202,7 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
               ...(f.appGst ? [{ label: 'GST certificate', value: <GstSummary gst={f.appGst} /> }] : []),
               { label: 'NOC pending', value: f.nocPending ? <Badge tone="warning">Yes</Badge> : 'No' },
               { label: 'Owner', value: f.owner },
-              { label: 'Created', value: f.createdAt ? `${fmtDateTime(f.createdAt)}${f.createdBy ? ` by ${f.createdBy}` : ''}` : undefined },
+              { label: 'Created', value: f.createdAt ? `${fmtDateTime(f.createdAt)}${f.createdByName || f.createdBy ? ` by ${f.createdByName || f.createdBy}` : ''}` : undefined },
               { label: 'Last updated', value: f.updatedAt ? fmtDateTime(f.updatedAt) : undefined },
             ]}
           />

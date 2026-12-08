@@ -5,7 +5,7 @@
 //   (§5.3–§6.1). Keyed on the URL id, so switching records never shows the previous one.
 // Workflow actions call the same endpoints as the current data layer through ../actions and wait for the server (API mode);
 // photo upload / review / delete use the v2 PhotoStrip (./PhotoStrip): awaited, with uploading and error states.
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
@@ -381,7 +381,7 @@ function useEntryActions() {
   return {
     busy,
     verify: (r: InstallRecord, stage: EntryStage | 'activation', key: string) => run(() => reviewInstallEntry(r.id, stage, key, 'Verified')),
-    saveEntry: (r: InstallRecord, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value'>>) => run(() => saveInstallEntry(r.id, stage, key, next, 'CRM')),
+    saveEntry: (r: InstallRecord, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate'>>) => run(() => saveInstallEntry(r.id, stage, key, next, 'CRM')),
   }
 }
 
@@ -470,10 +470,10 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
       sub="Items are configurable in Setup. Each photo is linked to this item and Site ID. N/A items are excluded from completion %."
     >
       <div className="-m-4 overflow-x-auto">
-        <table className="w-full min-w-[980px] text-[13px]">
+        <table className={`w-full ${stage === 'equipment' ? 'min-w-[1240px]' : 'min-w-[980px]'} text-[13px]`}>
           <thead className="bg-brand-50 text-left">
             <tr>
-              {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
+              {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', ...(stage === 'equipment' ? ['Vendor', 'Delivery date'] : []), 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
                 <th key={h} className={TH}>{h}</th>
               ))}
             </tr>
@@ -516,6 +516,26 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                       </div>
                     )}
                   </td>
+                  {stage === 'equipment' ? (
+                    <>
+                      <td className="px-3 py-2.5">
+                        {canEdit ? (
+                          <Input key={`v-${e.vendor ?? ''}`} className="min-w-[140px]" defaultValue={e.vendor ?? ''} placeholder="Responsible vendor" aria-label={`${label} vendor`} disabled={busy} onBlur={(ev: Ev) => ev.target.value.trim() !== (e.vendor ?? '') && saveEntry(r, ds, it.key, { vendor: ev.target.value.trim() })} />
+                        ) : (
+                          (e.vendor ?? '—')
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {canEdit ? (
+                          <Input type="date" className="min-w-[140px]" value={e.deliveryDate ?? ''} aria-label={`${label} delivery date`} disabled={busy} onChange={(ev: Ev) => ev.target.value !== (e.deliveryDate ?? '') && saveEntry(r, ds, it.key, { deliveryDate: ev.target.value })} />
+                        ) : e.deliveryDate ? (
+                          fmtD(e.deliveryDate)
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </>
+                  ) : null}
                   <td className="max-w-[180px] px-3 py-2.5 text-[12px] text-ink-soft">{e.franchiseRemark ?? '—'}</td>
                   <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={ds} itemKey={it.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /> : <span className="text-muted">—</span>}</td>
                   <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, ds, it.key)} onCorrection={() => onReview(ds, it.key, label)} /></td>
@@ -590,10 +610,13 @@ function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: 
   )
 }
 
+/** Site flow (08.12): these items are completed by their own module and read here live — no hand-set "Complete". */
+const LINKED_DOC: Record<string, string> = { loi: 'Legal › LOI', affidavit: 'Legal › Affidavit', agreement: 'Legal › Agreement', wla: 'Site master › WLA account', payout: 'Finance › Payout account', apnaApp: 'Franchise › Apna App' }
+
 function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean; onReview: (key: string, label: string) => void }) {
   const { verify, saveEntry, busy } = useEntryActions()
   return (
-    <Section title="Stage 5 · Documentation & account status" sub="LOI / Affidavit / Agreement are pre-filled from Legal; payout and GST can carry the linked reference">
+    <Section title="Stage 5 · Documentation & account status" sub="LOI / Affidavit / Agreement (Legal), WLA / payout (Finance) and Apna App complete from their own module; GST can carry the linked reference">
       <div className="-m-4 overflow-x-auto">
         <table className="w-full min-w-[900px] text-[13px]">
           <thead className="bg-brand-50 text-left">
@@ -608,16 +631,19 @@ function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean
               const e = r.documentation[d.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
               return (
                 <tr key={d.key} className="align-top">
-                  <td className="px-3 py-2.5 font-medium text-ink">{d.label}</td>
+                  <td className="px-3 py-2.5 font-medium text-ink">
+                    {d.label}
+                    {d.key === 'apnaApp' && <div className="mt-0.5 text-[11px] font-normal text-muted">After the first transaction — not needed to submit</div>}
+                  </td>
                   <td className="px-3 py-2.5">
                     {canEdit && !e.linked ? (
                       <Select className="min-w-[140px]" value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, 'documentation', d.key, { status: ev.target.value })} aria-label={`${d.label} status`}>
-                        {DOC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                        {DOC_STATUSES.filter((s) => !(LINKED_DOC[d.key] && s === 'Complete')).map((s) => <option key={s} value={s}>{s}</option>)}
                       </Select>
                     ) : (
                       <Badge tone={toneOf(e.status)}>{e.status}</Badge>
                     )}
-                    {e.linked ? <div className="mt-1 text-[11px] text-muted">Live from {e.linked}</div> : null}
+                    {e.linked ? <div className="mt-1 text-[11px] text-muted">Live from {e.linked}</div> : LINKED_DOC[d.key] ? <div className="mt-1 text-[11px] text-muted">Completes from {LINKED_DOC[d.key]}</div> : null}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit ? (
@@ -801,6 +827,7 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
   const [field, setField] = useState<'executive' | 'crmExecutive'>('executive')
   const [to, setTo] = useState('')
   const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
   const [err, setErr] = useState('')
   const pes = useExecutives('Project Executive')
   const crms = useExecutives('CRM Executive')
@@ -824,7 +851,9 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
   }
 
   const run = async () => {
-    if (busy) return
+    // a ref, not the busy state: a second click before the re-render must not send the decision twice
+    if (inFlight.current) return
+    inFlight.current = true
     let res: { ok: boolean; error?: string } = { ok: true }
     let msg = ''
     setBusy(true)
@@ -860,6 +889,7 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
         break
     }
     setBusy(false)
+    inFlight.current = false
     if (!res.ok) {
       setErr(res.error || 'Action failed')
       return

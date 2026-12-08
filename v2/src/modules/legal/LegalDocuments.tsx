@@ -1,3 +1,4 @@
+import { onLiveChange } from '@/lib/live'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
@@ -31,6 +32,7 @@ const needsAction = (s: string) => s === 'Action Required' || s === 'Resubmissio
 
 /** Site directory (location / district / state / franchise) cached for the session. */
 let dirCache: Promise<Map<string, DirSite>> | null = null
+onLiveChange(() => (dirCache = null))
 const directory = () =>
   (dirCache ??= get<{ items: DirSite[] }>('/sites/directory')
     .then((r) => new Map(r.items.map((s) => [s.siteId, s])))

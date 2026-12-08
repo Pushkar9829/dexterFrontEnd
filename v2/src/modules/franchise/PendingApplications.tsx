@@ -9,7 +9,7 @@ import type { AppGstRef } from './shared'
 import { useRights } from './shared'
 
 const PENDING_STATUSES = ['Under review', 'KYC pending'] as const
-export type PendingApp = { appId: string; applicantName: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; gst?: AppGstRef; network?: { frId?: string; siteIds?: string[] }; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string } }
+export type PendingApp = { appId: string; applicantName: string; applicantEmail?: string; type: string; status: string; city?: string; state?: string; submittedAt?: string; gst?: AppGstRef; network?: { frId?: string; siteIds?: string[] }; form?: { franchiseName?: string; siteName?: string; existingAtmId?: string; contactNumber?: string; email?: string } }
 
 /** Every Under review / KYC pending application (newest submission first); empty when the role cannot view applications. */
 export function usePendingApplications() {

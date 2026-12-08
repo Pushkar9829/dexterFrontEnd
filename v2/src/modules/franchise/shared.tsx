@@ -46,7 +46,7 @@ export type ApiFranchise = {
   /** GST status of the application that created this franchise (UAT 06.12 §20). */
   appGst?: AppGstRef
   /** The franchise's ATMs (GET /franchises list only). */
-  sites?: { siteId: string; atmId: string }[]
+  sites?: { siteId: string; atmId: string; location?: string; district?: string; state?: string; cashLiveDate?: string }[]
   name: string
   tier: Tier
   code: string
@@ -68,6 +68,8 @@ export type ApiFranchise = {
   contactEmail?: string
   contactMobile?: string
   createdBy?: string
+  /** name of the user who created it (GET /franchises/:frId) */
+  createdByName?: string
   createdAt?: string
   updatedAt?: string
 }

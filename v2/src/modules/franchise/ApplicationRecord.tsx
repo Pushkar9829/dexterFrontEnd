@@ -30,7 +30,7 @@ type ApiApplication = {
   source?: string
   kycCaseId?: string
   decision?: { by: string; at: string; reason?: string }
-  network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string; installation?: { siteId: string; atmId: string; at: string; by: string } }
+  network?: { frId: string; siteIds: string[]; skipped: { reason: string }[]; at: string; by: string; installation?: { siteId: string; atmId: string; installId?: string; at: string; by: string; pending?: unknown } }
   adminApproval?: { by: string; at: string; note?: string }
   gst?: AppGst
   history?: { at: string; by: string; from?: AppStatus; to: AppStatus; note?: string }[]
@@ -85,6 +85,7 @@ export default function ApplicationRecord() {
 
   const sync = () => {
     app.reload()
+    kyc.reload()
     if (apiEnabled) refreshApplication(a.appId).catch(() => undefined)
   }
   const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
@@ -246,7 +247,11 @@ export default function ApplicationRecord() {
         </Alert>
       ) : null}
       {a.status !== 'Approved' && a.network?.installation ? (
-        <Alert tone="info" className="mb-3" title="Site installation in progress (in parallel with KYC)">
+        <Alert
+          tone={a.network.installation.installId ? 'info' : 'warning'}
+          className="mb-3"
+          title={a.network.installation.installId ? 'Site installation in progress (KYC continues in parallel)' : 'Site created — installation locked until the LOI is verified'}
+        >
           Site{' '}
           <Link className="font-medium underline" to={`/master-data/sites/${encodeURIComponent(a.network.installation.siteId)}`}>
             {a.network.installation.siteId}
@@ -255,10 +260,21 @@ export default function ApplicationRecord() {
           <Link className="font-medium underline" to={`/franchise/master-data/${encodeURIComponent(a.network.frId)}`}>
             {a.network.frId}
           </Link>{' '}
-          (Pending Approval) · started by {a.network.installation.by}, {fmtDateTime(a.network.installation.at)}
+          (Pending Approval)
+          {a.network.installation.installId ? (
+            <>
+              {' '}· installation{' '}
+              <Link className="font-medium underline" to={`/projects/installation/${encodeURIComponent(a.network.installation.installId)}`}>
+                {a.network.installation.installId}
+              </Link>
+            </>
+          ) : (
+            <> · installation opens automatically once Legal verifies the signed LOI (Legal › LOI)</>
+          )}{' '}
+          · started by {a.network.installation.by}, {fmtDateTime(a.network.installation.at)}
         </Alert>
       ) : a.status === 'KYC pending' && a.type === 'Franchise' && !a.network?.siteIds?.length ? (
-        <p className="mb-3 text-xs text-muted">Admin approved — site installation can start now alongside KYC (“Start site installation”, Site ID and ATM ID needed).</p>
+        <p className="mb-3 text-xs text-muted">Admin approved — start the site now alongside KYC (“Start site installation”: Site ID, ATM ID, Project Executive, CRM Executive and target date). The installation record opens once the signed LOI is verified in Legal.</p>
       ) : null}
       {a.status === 'Approved' && a.network?.frId ? (
         <Alert tone="success" className="mb-3" title="Approved and added to the network">
@@ -488,6 +504,7 @@ export default function ApplicationRecord() {
           appId={a.appId}
           initialSiteId={typeof f.siteNumber === 'string' ? f.siteNumber : undefined}
           initialAtmId={typeof f.existingAtmId === 'string' ? f.existingAtmId : undefined}
+          initialExecutive={typeof f.sourcedByCode === 'string' ? f.sourcedByCode : undefined}
           onClose={() => setInstalling(false)}
           onStarted={() => {
             setInstalling(false)

@@ -148,10 +148,13 @@ function NetworkApprovals() {
     toast.success('Download started')
   }
 
+  // franchises created from approved / installing applications wait here for the network approval (Franchises tab);
+  // "Pending" counts them too so nothing waiting is hidden behind a zero
+  const frWaiting = frPending.data?.total ?? 0
   const tabs = TABS.map((t) => ({
     value: t,
     label: t,
-    count: t === 'Applications' ? (apps.data?.length ?? 0) : t === 'Franchises' ? (frPending.data?.total ?? 0) : t === 'Mapping changes' ? (reqCounts.data?.counts.mapping?.Pending ?? 0) : t === 'Entity changes' ? (reqCounts.data?.counts.entity?.Pending ?? 0) : regList.data?.counts.byTab[TAB_OF[t] ?? 'pending'],
+    count: t === 'Applications' ? (apps.data?.length ?? 0) : t === 'Franchises' ? (frPending.data?.total ?? 0) : t === 'Mapping changes' ? (reqCounts.data?.counts.mapping?.Pending ?? 0) : t === 'Entity changes' ? (reqCounts.data?.counts.entity?.Pending ?? 0) : t === 'Pending' ? (regList.data?.counts.byTab.pending ?? 0) + frWaiting : regList.data?.counts.byTab[TAB_OF[t] ?? 'pending'],
   }))
   const viewing = view ? regs.find((r) => r.regId === view) : undefined
   const frLink = (frId: string) => (
@@ -213,6 +216,14 @@ function NetworkApprovals() {
           {isFr ? null : <span className="ml-auto text-xs text-muted">{isApp ? appRows.length : count} record(s)</span>}
         </div>
 
+        {tab === 'Pending' && frWaiting > 0 ? (
+          <Alert tone="warning" className="m-3" title={`${frWaiting} franchise${frWaiting === 1 ? '' : 's'} waiting for network approval`}>
+            Created from approved applications (or at site installation start) with status Pending Approval.{' '}
+            <button type="button" className="font-medium underline" onClick={() => update({ tab: 'Franchises' })}>
+              Review under Franchises
+            </button>
+          </Alert>
+        ) : null}
         {isApp ? (
           <PendingApplicationsTable rows={appRows} loading={apps.loading && !apps.data} />
         ) : isFr ? (
@@ -224,7 +235,7 @@ function NetworkApprovals() {
             onRowClick={(r: ApiReg) => setView(r.regId)}
             loading={regList.loading && !regList.data}
             minWidth={1250}
-            empty={<EmptyState icon="checkCircle" title={tab === 'Pending' ? 'Nothing waiting for approval' : 'No records'} />}
+            empty={<EmptyState icon="checkCircle" title={tab === 'Pending' ? (frWaiting ? 'No registrations waiting' : 'Nothing waiting for approval') : 'No records'} />}
             columns={[
               { key: 'id', header: 'Registration', cell: (r: ApiReg) => <span className="font-medium text-ink tabular-nums">{r.regId}</span> },
               {
