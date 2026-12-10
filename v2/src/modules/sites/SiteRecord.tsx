@@ -22,8 +22,11 @@ import { InstallationTab } from './TabInstallation'
 import { TisTab } from './TabTis'
 import { PeopleTab } from './TabPeople'
 import { ActivityTab } from './TabActivity'
+import { ReportTab } from './TabReport'
+import { HandoverStatus, SiteDetailsView, SiteSummary } from './SiteView'
+import { LifecycleStatus } from './Lifecycle'
 
-type TabKey = 'details' | 'project' | 'progress' | 'installation' | 'tis' | 'people' | 'activity'
+type TabKey = 'report' | 'details' | 'project' | 'progress' | 'installation' | 'tis' | 'people' | 'activity'
 
 export default function SiteRecord({ entry }: { entry: 'sites' | 'projects' }) {
   const params = useParams()
@@ -91,10 +94,14 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   const site = row.site
   const master = access !== 'none'
   const vis = visibleTabs(access)
-  const edit = (t: Parameters<typeof canEditTab>[1]) => !isReport && canEditTab(access, t)
+  // Master Data › Site master is view-only (status of every step, no edits); the same page opened from Projects keeps the actions.
+  const readOnly = entry === 'sites'
+  const edit = (t: Parameters<typeof canEditTab>[1]) => !readOnly && !isReport && canEditTab(access, t)
 
   const tabs = useMemo(() => {
     const list: { value: TabKey; label: string }[] = []
+    // 09.12: Master Data opens on the full report (every module and the whole status history, read-only).
+    if (readOnly && apiEnabled) list.push({ value: 'report', label: 'Full report' })
     if (vis.includes('basic')) list.push({ value: 'details', label: 'Site & ATM details' })
     if (vis.includes('progress')) list.push({ value: 'progress', label: 'Step status' })
     list.push({ value: 'installation', label: 'Installation' })
@@ -103,10 +110,11 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
     // Finance › Settlement account / Payout account, legal documents in Legal & Compliance.
     if (vis.includes('tis')) list.push({ value: 'tis', label: 'TIS' })
     if (vis.includes('engineer') || vis.includes('manager')) list.push({ value: 'people', label: 'Engineer and manager' })
-    list.push({ value: 'activity', label: 'History' })
+    // The Full report's status history covers every module, so Master Data has no separate History tab.
+    if (!(readOnly && apiEnabled)) list.push({ value: 'activity', label: 'History' })
     return list
-  }, [vis])
-  const fallback: TabKey = entry === 'projects' || !master ? 'project' : 'details'
+  }, [vis, readOnly])
+  const fallback: TabKey = entry === 'projects' || !master ? 'project' : readOnly && apiEnabled ? 'report' : 'details'
   const asked = sp.get('tab') as TabKey | null
   const tab: TabKey = asked && tabs.some((t) => t.value === asked) ? asked : fallback
   const setParam = useCallback(
@@ -123,8 +131,8 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   )
   const clearEdit = useCallback(() => setParam({ edit: null }), [setParam])
 
-  const canEditProject = can('Edit') && !isReport
-  const canClose = !isReport && (can('Close') || currentRole() === 'Super Admin' || currentRole() === 'Admin')
+  const canEditProject = !readOnly && can('Edit') && !isReport
+  const canClose = !readOnly && !isReport && (can('Close') || currentRole() === 'Super Admin' || currentRole() === 'Admin')
   const status = projectStatusOf(site)
 
   return (
@@ -134,17 +142,26 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         breadcrumbs={crumbs}
         meta={
           <>
-            <Status s={row.lifecycle} dot />
-            {master ? <Badge tone={status === 'Completed' ? 'success' : 'warning'}>{status}</Badge> : null}
+            {readOnly ? (
+              <>
+                {/* The site's overall status (Completed = project done); the handover shows beside it until Operations takes over. */}
+                <LifecycleStatus s={(site as typeof site & { lifecycleStatus?: string }).lifecycleStatus} />
+                {(site as typeof site & { lifecycleStatus?: string }).lifecycleStatus === 'Completed' ? <HandoverStatus ho={(site as typeof site & { handover?: Record<string, unknown> }).handover} /> : null}
+                <Badge tone="info">View only</Badge>
+              </>
+            ) : (
+              <Status s={row.lifecycle} dot />
+            )}
+            {!readOnly && master && status !== row.lifecycle ? <Badge tone={status === 'Completed' ? 'success' : 'warning'}>{status}</Badge> : null}
           </>
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="history" onClick={() => setParam({ tab: 'activity', view: null, edit: null })}>
+            <Button variant="ghost" size="sm" icon="history" onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}>
               History
             </Button>
             {row.install ? (
-              <LinkButton to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport)} variant="secondary" size="sm" icon="wrench">
+              <LinkButton to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport || readOnly)} variant="secondary" size="sm" icon="wrench">
                 Installation
               </LinkButton>
             ) : null}
@@ -152,15 +169,21 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         }
       />
 
+      {readOnly ? (
+        <SiteSummary row={row} />
+      ) : (
+        <>
       <Card className="mb-4">
         <Facts
           cols={6}
           items={[
             // Site master shows the site and its ATM only (client 07.12); the franchise is one link, its hierarchy lives in Franchise master data.
-            { label: 'ATM ID', value: <span className="tabular-nums">{site.atmId}</span> },
+            { label: 'ATM ID', value: <span className="tabular-nums">{site.atmId || 'Pending (Tech live)'}</span> },
             { label: 'Machine type', value: <Val v={site.machineType} /> },
             { label: 'Project type / plan', value: <Val v={[site.projectType, site.plan].filter(Boolean).join(' · ')} /> },
-            { label: 'Site type', value: <Val v={site.siteType} /> },
+            // funding model (FFM default until Finance changes it — the registration asks none) + registration shop format
+            { label: 'Funding model', value: <Val v={site.siteType ? `${site.siteType}${(site as { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}` : ''} /> },
+            { label: 'Shop format', value: <Val v={(site as { shopFormat?: string }).shopFormat} /> },
             { label: 'Location', value: [site.location, site.district, site.state].filter(Boolean).join(', ') || '—' },
             { label: 'Address', value: [site.address, site.pin ? `PIN ${site.pin}` : ''].filter(Boolean).join(' · ') || '—' },
             { label: 'Installation', value: <Status s={site.installation} /> },
@@ -170,21 +193,26 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
           ]}
         />
       </Card>
+        </>
+      )}
 
       <Tabs tabs={tabs} value={tab} onChange={(v: string) => setParam({ tab: v === fallback ? null : v, view: null, edit: null })} />
 
       <div role="tabpanel">
-        {tab === 'details' ? (
+        {tab === 'details' && readOnly ? <SiteDetailsView row={row} /> : null}
+        {tab === 'details' && !readOnly ? (
           <DetailsTab
             site={site}
             editBasic={edit('basic')}
             editCustom={edit('custom')}
             showCustom={vis.includes('custom')}
+            readOnly={readOnly}
           />
         ) : null}
-        {tab === 'project' ? <ProjectTab row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
-        {tab === 'progress' ? <ProgressTab site={site} edit={edit('progress')} /> : null}
-        {tab === 'installation' ? <InstallationTab row={row} isReport={isReport} /> : null}
+        {tab === 'report' ? <ReportTab siteId={site.siteId} /> : null}
+        {tab === 'project' ? <ProjectTab siteView={readOnly} row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
+        {tab === 'progress' ? <ProgressTab site={site} edit={edit('progress')} readOnly={readOnly} /> : null}
+        {tab === 'installation' ? <InstallationTab row={row} isReport={isReport || readOnly} /> : null}
         {tab === 'tis' ? <TisTab site={site} edit={edit('tis')} /> : null}
         {tab === 'people' ? <PeopleTab site={site} edit={edit('engineer')} /> : null}
         {tab === 'activity' ? <ActivityTab site={site} master={master} view={sp.get('view') ?? 'activity'} onView={(v) => setParam({ view: v === 'activity' ? null : v })} /> : null}

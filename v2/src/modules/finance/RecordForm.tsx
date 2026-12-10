@@ -117,8 +117,8 @@ export function buildBody(cfg: Register, v: FormValue, orig?: FinRec) {
       body = setPath(body, f.key, typeof val === 'string' ? val.trim() : val)
     }
   if (cfg.site === 'required') {
-    if (v.atmId.trim()) body.atmId = v.atmId.trim().toUpperCase()
-    if (v.siteId.trim()) body.siteId = v.siteId.trim()
+    if ((v.atmId ?? '').trim()) body.atmId = v.atmId.trim().toUpperCase()
+    if ((v.siteId ?? '').trim()) body.siteId = v.siteId.trim()
   }
   // overrides are sent only when they differ from the saved set (the server keeps them otherwise); {} clears them
   const ov = v.overrides ?? {}
@@ -523,7 +523,7 @@ export default function RecordForm({
         cfg.key === 'security-deposits' ? loadCategory('plans') : [],
       ])
       looked.current = (by === 'atm' ? site.atmId : site.siteId).toUpperCase()
-      const filled = applyPatch(cfg.autofill?.({ site, frName: fr?.name, franchise: fr, gst, last, accounts, plans: planList }, latest.current.data) ?? {}, { atmId: site.atmId, siteId: site.siteId })
+      const filled = applyPatch(cfg.autofill?.({ site, frName: fr?.name, franchise: fr, gst, last, accounts, plans: planList }, latest.current.data) ?? {}, { atmId: site.atmId ?? '', siteId: site.siteId })
       const missing = accounts?.missing?.length ? ` Account mapping missing: ${accounts.missing.join(', ')} — it cannot go to approval until mapped.` : ''
       setNote({ tone: missing ? 'warn' : 'ok', text: `Site Master: ATM ${site.atmId} · site ${site.siteId}${fr?.name ? ` · ${fr.name}` : site.frId ? ` · ${site.frId}` : ''}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}${missing}` })
     } catch (e) {
@@ -534,7 +534,7 @@ export default function RecordForm({
     }
   }
   const hpyLookup = async (code: string) => {
-    if (!code.trim() || latest.current.atmId.trim()) return
+    if (!code.trim() || (latest.current.atmId ?? '').trim()) return
     const atm = await atmForHpy(code)
     if (atm) {
       emit({ ...latest.current, atmId: atm })
@@ -688,11 +688,11 @@ export default function RecordForm({
   return (
     <div className="flex flex-col gap-4">
       {cfg.sections.map((s, i) => {
-        const fields = s.fields.filter((f) => visible(f, value.data))
+        const fields = s.fields.filter((f) => visible(f, value.data) && !f.hideInput?.(value.data))
         if (!fields.length) return null
         return (
           <Card key={s.title}>
-            <CardHeader title={s.title} description={s.description} />
+            <CardHeader title={s.titleFor?.(value.data) ?? s.title} description={s.description} />
             {i === 0 && (note || looking) ? (
               <p className={`border-b border-line px-4 py-2 text-xs ${note?.tone === 'warn' ? 'text-warning-700' : 'text-muted'}`}>{looking ? 'Looking up the Site Master…' : note?.text}</p>
             ) : null}

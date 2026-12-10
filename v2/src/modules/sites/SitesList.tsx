@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFranchises, type Franchise } from '@/data/franchises'
-import { COMPLETION_STEPS, ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
+import { ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
 import { can, masterAccess, useRole, type MasterAccess } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { COMPLETION_BUCKETS, bucketOf, buildRows, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
@@ -12,68 +12,125 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, Val, dDate, enc, selectChange, uniq } from './lib'
 import { saveColumns, useSiteMetaLoad } from './siteMeta'
-import { LifecycleStatus } from './Lifecycle'
+import { CellBadge, LifecycleStatus, type LifecycleRow } from './Lifecycle'
+import { get } from '@/lib/api'
+import { useApi } from '~/lib/useApi'
 
-type Ctx = { custom: Record<string, Record<string, string>> }
-type Col = { key: string; label: string; access: MasterAccess[]; fixed?: boolean; cell: (r: SiteRow, c: Ctx) => ReactNode; csv: (r: SiteRow, c: Ctx) => string }
+type Ctx = { custom: Record<string, Record<string, string>>; lc: Map<string, LifecycleRow> }
+type Col = { key: string; label: string; access: MasterAccess[]; fixed?: boolean; sticky?: boolean; width?: number; group?: string; cell: (r: SiteRow, c: Ctx) => ReactNode; csv: (r: SiteRow, c: Ctx) => string }
 
 const ALL: MasterAccess[] = ['full', 'project', 'finance', 'legal']
 const PROJ: MasterAccess[] = ['full', 'project']
 const pend = (v?: string | number) => (v === undefined || v === '' ? 'Pending' : String(v))
-const text = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined): Col => ({ key, label, access, cell: (r) => <Val v={get(r)} />, csv: (r) => pend(get(r)) })
-const status = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined): Col => ({ key, label, access, cell: (r) => <Status s={get(r)} />, csv: (r) => pend(get(r)) })
+const text = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined, group?: string): Col => ({ key, label, access, group, cell: (r) => <Val v={get(r)} />, csv: (r) => pend(get(r)) })
+const status = (key: string, label: string, access: MasterAccess[], get: (r: SiteRow) => string | undefined, group?: string): Col => ({ key, label, access, group, cell: (r) => <Status s={get(r)} />, csv: (r) => pend(get(r)) })
+const stepOf = (r: SiteRow, k: string) => r.site.steps?.[k]?.status ?? 'Not Started'
+const step = (k: string, label: string, group: string, access: MasterAccess[] = ALL): Col => status(`step_${k}`, label, access, (r) => stepOf(r, k), group)
+/** A lifecycle cell (Done / In Progress / Pending / Locked) from GET /sites/lifecycle. */
+const lcCell = (key: string, label: string, group: string, get: (l: LifecycleRow) => string | undefined, access: MasterAccess[] = ALL): Col => ({
+  key, label, access, group,
+  cell: (r, c) => {
+    const l = c.lc.get(r.site.siteId)
+    const v = l ? get(l) : undefined
+    return v ? <CellBadge c={v as never} /> : <span className="text-muted">—</span>
+  },
+  csv: (r, c) => { const l = c.lc.get(r.site.siteId); return (l && get(l)) || '' },
+})
+const lcText = (key: string, label: string, group: string, get: (l: LifecycleRow) => string | undefined, access: MasterAccess[] = ALL, badge = false): Col => ({
+  key, label, access, group,
+  cell: (r, c) => { const l = c.lc.get(r.site.siteId); const v = l ? get(l) : undefined; return badge && v ? <Status s={v} /> : <Val v={v} /> },
+  csv: (r, c) => { const l = c.lc.get(r.site.siteId); return (l && get(l)) || '' },
+})
 
-// The current Site Master columns (§9.1); legal / account / payout columns removed (client 07.12). Same keys, so the
-// Admin "hidden columns" and custom columns kept in the shared store apply to both apps.
+// 09.12: Master Data › Site master is view-only. Site ID and Project ID stay fixed on the left; every step of the site
+// (site model → legal → finance → project → go-live → handover) slides to the right, grouped under header bands.
+// 09.12: one column per fact (repeats removed: ATM ID column, LOI doc, account mapping, cash loading register, engineer
+// mapping, site setup, assets delivery, 1st transaction, final completion, project status, location) and no franchise
+// columns — franchise details live in Franchise master data.
+// Same keys as before for the existing columns, so the Admin "hidden columns" kept in the shared store still apply.
 const BASE_COLS: Col[] = [
   {
-    key: 'siteId', label: 'Site ID', access: ALL, fixed: true,
+    key: 'siteId', label: 'Site ID', access: ALL, fixed: true, sticky: true, width: 150,
     cell: (r) => (
       <span className="block">
         <span className="block font-medium text-brand-700">{r.site.siteId}</span>
-        <span className="block text-[11px] text-muted tabular-nums">ATM {r.site.atmId}</span>
+        <span className="block text-[11px] text-muted tabular-nums">ATM {r.site.atmId || '—'}</span>
       </span>
     ),
-    csv: (r) => r.site.siteId,
+    csv: (r) => (r.site.atmId ? `${r.site.siteId} (ATM ${r.site.atmId})` : r.site.siteId),
   },
-  // UAT 08.12 §6.1: overall status only (detail stays in the modules)
-  { key: 'lifecycle', label: 'Overall status', access: ALL, cell: (r) => <LifecycleStatus s={(r.site as { lifecycleStatus?: string }).lifecycleStatus} />, csv: (r) => (r.site as { lifecycleStatus?: string }).lifecycleStatus ?? '' },
-  text('projectId', 'Project ID', PROJ, (r) => r.site.projectId),
-  text('frId', 'FR ID', ALL, (r) => r.site.frId),
-  { key: 'frName', label: 'Franchise', access: ALL, cell: (r) => <span className="block max-w-56 truncate" title={r.frName}><Val v={r.frName} /></span>, csv: (r) => pend(r.frName) },
-  text('projectType', 'Project type', PROJ, (r) => r.site.projectType),
-  text('plan', 'Plan', PROJ, (r) => r.site.plan),
-  text('siteType', 'Site type', PROJ, (r) => r.site.siteType),
-  text('atmId', 'ATM ID', ALL, (r) => r.site.atmId),
-  text('machineType', 'Machine type', PROJ, (r) => r.site.machineType),
-  text('location', 'Location', PROJ, (r) => r.site.location),
-  text('state', 'State', PROJ, (r) => r.site.state),
-  text('district', 'District', PROJ, (r) => r.site.district),
-  text('pin', 'PIN code', PROJ, (r) => r.site.pin),
-  text('manager', 'Manager / RM', PROJ, (r) => r.site.manager?.name),
-  text('engineer', 'Engineer', PROJ, (r) => r.site.engineer?.name),
-  status('projectStatus', 'Project status', PROJ, (r) => r.projectStatus),
-  status('installation', 'Installation', PROJ, (r) => r.site.installation),
-  text('tisBy', 'TIS created by', PROJ, (r) => r.tisBy),
-  // Status of each completion step (client 07.12: Site master shows every step's status; update on the site's Step status tab).
-  ...COMPLETION_STEPS.map((st) => status(`step_${st.key}`, st.label.split(' (')[0], ALL, (r) => r.site.steps?.[st.key]?.status ?? 'Not Started')),
-  { key: 'completion', label: 'Completion', access: PROJ, cell: (r) => <Progress pct={r.pct} className="w-28" />, csv: (r) => `${r.pct}%` },
-  { key: 'updated', label: 'Last updated', access: ALL, cell: (r) => <span className="whitespace-nowrap text-muted">{dDate(r.site.updatedAt)}</span>, csv: (r) => dDate(r.site.updatedAt) },
-]
-// The Sr. No. column (fixed, as in the current app) is the row position on screen; added in the table below.
+  { ...text('projectId', 'Project ID', ALL, (r) => r.site.projectId), fixed: true, sticky: true, width: 210 },
 
-const FILTERS = ['q', 'status', 'siteId', 'atmId', 'frName', 'projectType', 'plan', 'siteType', 'machineType', 'manager', 'engineer', 'projectStatus', 'completion'] as const
+  // Overview
+  { key: 'lifecycle', label: 'Overall status', access: ALL, group: 'Overview', cell: (r) => <LifecycleStatus s={(r.site as { lifecycleStatus?: string }).lifecycleStatus} />, csv: (r) => (r.site as { lifecycleStatus?: string }).lifecycleStatus ?? '' },
+  { key: 'completion', label: 'Completion', access: ALL, group: 'Overview', cell: (r) => <Progress pct={r.pct} className="w-28" />, csv: (r) => `${r.pct}%` },
+  { key: 'tasks', label: 'Open tasks', access: ALL, group: 'Overview', cell: (r, c) => { const t = c.lc.get(r.site.siteId)?.tasks; return t ? <span className="tabular-nums">{t.open}{t.overdue ? <span className="ml-1 text-danger-700">({t.overdue} overdue)</span> : null}</span> : <span className="text-muted">—</span> }, csv: (r, c) => String(c.lc.get(r.site.siteId)?.tasks.open ?? '') },
+  text('district', 'District', ALL, (r) => r.site.district, 'Overview'),
+  text('state', 'State', ALL, (r) => r.site.state, 'Overview'),
+  text('pin', 'PIN code', PROJ, (r) => r.site.pin, 'Overview'),
+
+  // Site model & project mapping
+  step('projectMapping', 'Project mapping', 'Site model'),
+  text('projectType', 'Project type', PROJ, (r) => r.site.projectType, 'Site model'),
+  text('plan', 'Plan', PROJ, (r) => r.site.plan, 'Site model'),
+  text('siteType', 'Funding model', PROJ, (r) => `${r.site.siteType ?? ''}${(r.site as { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}`, 'Site model'),
+  text('machineType', 'Machine type', PROJ, (r) => r.site.machineType, 'Site model'),
+
+  // Legal
+  lcText('loiStage', 'LOI stage', 'Legal', (l) => l.loiStage, ALL, true),
+  lcCell('docAffidavit', 'Affidavit', 'Legal', (l) => l.docs?.Affidavit),
+  lcCell('docAgreement', 'Agreement', 'Legal', (l) => l.docs?.Agreement),
+  lcCell('docKYC', 'KYC', 'Legal', (l) => l.docs?.KYC),
+  lcCell('docPVC', 'PVC', 'Legal', (l) => l.docs?.PVC),
+  step('legal', 'Legal completion', 'Legal'),
+
+  // Finance
+  lcCell('sd', 'Security deposit', 'Finance', (l) => l.sd),
+  lcCell('settlement', 'WLA / settlement a/c', 'Finance', (l) => l.settlement),
+  lcCell('payout', 'Payout a/c', 'Finance', (l) => l.payout),
+  lcText('clfStage', 'CLF stage', 'Finance', (l) => l.clfStage, ALL, true),
+
+  // Project / installation
+  step('tis', 'TIS', 'Project'),
+  text('tisBy', 'TIS created by', PROJ, (r) => r.tisBy, 'Project'),
+  text('engineer', 'Engineer', ALL, (r) => r.site.engineer?.name, 'Project'),
+  text('manager', 'Manager / RM', ALL, (r) => r.site.manager?.name, 'Project'),
+  lcText('installRecord', 'Installation record', 'Project', (l) => l.installStatus, ALL, true),
+  status('installation', 'Installation', ALL, (r) => r.site.installation, 'Project'),
+  lcCell('techLive', 'Tech live', 'Project', (l) => l.techLive),
+  lcCell('cashLive', 'Cash live', 'Project', (l) => l.cashLive),
+
+  // Go-live
+  lcCell('apna', 'Apna App', 'Go-live', (l) => l.apna),
+
+  // Handover to Operations
+  lcCell('handover', 'Handover', 'Handover', (l) => l.handover),
+  lcText('opsExec', 'Operations executive', 'Handover', (l) => l.operationsExecutive),
+  lcText('handoverAt', 'Taken over on', 'Handover', (l) => dDate(l.handoverAt)),
+
+  { key: 'updated', label: 'Last updated', access: ALL, group: 'Record', cell: (r) => <span className="whitespace-nowrap text-muted">{dDate(r.site.updatedAt)}</span>, csv: (r) => dDate(r.site.updatedAt) },
+]
+
+const FILTERS = ['q', 'status', 'siteId', 'atmId', 'lifecycle', 'projectType', 'plan', 'siteType', 'machineType', 'manager', 'engineer', 'projectStatus', 'completion', 'fLegal', 'fFinance', 'fProject', 'fGoLive', 'fHandover'] as const
 type FKey = (typeof FILTERS)[number]
 type DialogKey = Exclude<FKey, 'q' | 'status'>
 const FILTER_LABEL: Record<DialogKey, string> = {
-  siteId: 'Site ID', atmId: 'ATM ID', frName: 'Franchise', projectType: 'Project type', plan: 'Plan', siteType: 'Site type',
+  siteId: 'Site ID', atmId: 'ATM ID', projectType: 'Project type', plan: 'Plan', siteType: 'Funding model',
   machineType: 'Machine type', manager: 'Manager / RM', engineer: 'Engineer', projectStatus: 'Project status', completion: 'Completion',
+  lifecycle: 'Overall status', fLegal: 'Legal (LOI)', fFinance: 'Finance (payout a/c)', fProject: 'Installation (cash live)', fGoLive: 'Go-live (1st transaction)', fHandover: 'Handover',
 }
 const FILTER_ACCESS: Record<DialogKey, MasterAccess[]> = {
-  siteId: ALL, atmId: ALL, frName: ALL, projectType: PROJ, plan: PROJ, siteType: PROJ, machineType: PROJ,
+  siteId: ALL, atmId: ALL, projectType: PROJ, plan: PROJ, siteType: PROJ, machineType: PROJ,
   manager: PROJ, engineer: PROJ, projectStatus: PROJ, completion: PROJ,
+  lifecycle: ALL, fLegal: ALL, fFinance: ALL, fProject: ALL, fGoLive: ALL, fHandover: ALL,
 }
-const TEXT_FILTERS: DialogKey[] = ['siteId', 'atmId', 'frName']
+/** Band filters: which lifecycle cell each one checks. */
+const BAND_FILTER: Partial<Record<DialogKey, (l: LifecycleRow) => string | undefined>> = {
+  fLegal: (l) => l.docs?.LOI ?? l.loi, fFinance: (l) => l.payout, fProject: (l) => l.cashLive, fGoLive: (l) => l.firstTxn, fHandover: (l) => l.handover,
+}
+const CELL_VALUES = ['Done', 'In Progress', 'Pending', 'Locked']
+const LIFECYCLE_VALUES = ['Mapping Pending', 'Mapping Done', 'In-Pipeline', 'Incomplete', 'Completed', 'Handed over to Operations']
+const TEXT_FILTERS: DialogKey[] = ['siteId', 'atmId']
 
 /** The status tab strip follows the part of Master Data the role works on. */
 // Client 07.12: Site master shows site data and step status only (legal / account columns removed), so every role
@@ -102,11 +159,14 @@ export default function SitesList() {
 
   const frMap = useMemo(() => new Map<string, Franchise>(franchises.map((f) => [f.id, f])), [franchises])
   const rows = useMemo(() => buildRows(sites, frMap, network, cats), [sites, frMap, network, cats])
-  const ctx: Ctx = useMemo(() => ({ custom: sm.values }), [sm.values])
+  // Every step's status per site in one call (GET /sites/lifecycle) — merged by Site ID.
+  const lcLoad = useApi(() => get<{ items: LifecycleRow[] }>('/sites/lifecycle'), [])
+  const lc = useMemo(() => new Map((lcLoad.data?.items ?? []).map((l) => [l.siteId, l])), [lcLoad.data])
+  const ctx: Ctx = useMemo(() => ({ custom: sm.values, lc }), [sm.values, lc])
   const tabSet = tabSetFor(access)
 
   const columns = useMemo(() => {
-    const custom: Col[] = sm.custom.map((c) => ({ key: c.key, label: c.label, access: PROJ, cell: (r, x) => <Val v={x.custom[r.site.siteId]?.[c.key]} />, csv: (r, x) => pend(x.custom[r.site.siteId]?.[c.key]) }))
+    const custom: Col[] = sm.custom.map((c) => ({ key: c.key, label: c.label, access: PROJ, group: 'Custom fields', cell: (r, x) => <Val v={x.custom[r.site.siteId]?.[c.key]} />, csv: (r, x) => pend(x.custom[r.site.siteId]?.[c.key]) }))
     return [...BASE_COLS, ...custom].filter((c) => c.access.includes(access) && (c.fixed || !sm.hidden.includes(c.key)))
   }, [sm.custom, sm.hidden, access])
 
@@ -119,6 +179,8 @@ export default function SitesList() {
     engineer: uniq([...ENGINEERS.map((m) => m.name), ...rows.map((r) => r.site.engineer?.name)]),
     projectStatus: ['Completed', 'Incomplete'],
     completion: [...COMPLETION_BUCKETS],
+    lifecycle: LIFECYCLE_VALUES,
+    fLegal: CELL_VALUES, fFinance: CELL_VALUES, fProject: CELL_VALUES, fGoLive: CELL_VALUES, fHandover: CELL_VALUES,
   }), [rows, cats])
 
   // Everything except the status tab (the tabs show the split).
@@ -130,7 +192,6 @@ export default function SitesList() {
       const s = r.site
       if (f.siteId && !has(s.siteId, f.siteId)) return false
       if (f.atmId && !has(s.atmId, f.atmId)) return false
-      if (f.frName && !has(r.frName, f.frName) && !has(s.frId, f.frName)) return false
       if (f.projectType && s.projectType !== f.projectType) return false
       if (f.plan && s.plan !== f.plan) return false
       if (f.siteType && s.siteType !== f.siteType) return false
@@ -139,10 +200,16 @@ export default function SitesList() {
       if (f.engineer && s.engineer?.name !== f.engineer) return false
       if (f.projectStatus && r.projectStatus !== f.projectStatus) return false
       if (f.completion && bucketOf(r.pct) !== f.completion) return false
-      if (q && !`${s.siteId} ${s.atmId} ${s.projectId} ${s.frId} ${r.frName} ${s.location} ${s.district} ${s.state}`.toLowerCase().includes(q)) return false
+      if (f.lifecycle && (s as { lifecycleStatus?: string }).lifecycleStatus !== f.lifecycle) return false
+      for (const [k, getCell] of Object.entries(BAND_FILTER) as [DialogKey, (l: LifecycleRow) => string | undefined][]) {
+        if (!f[k]) continue
+        const l = lc.get(s.siteId)
+        if (!l || getCell(l) !== f[k]) return false
+      }
+      if (q && !`${s.siteId} ${s.atmId} ${s.projectId} ${s.location} ${s.district} ${s.state}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [rows, values])
+  }, [rows, values, lc])
   const tabValue = (r: SiteRow) => r[tabSet.key]
   const filtered = useMemo(() => (values.status ? base.filter((r) => tabValue(r) === values.status) : base), [base, values.status]) // eslint-disable-line react-hooks/exhaustive-deps
   const pageRows = filtered.slice((page - 1) * limit, page * limit)
@@ -175,7 +242,7 @@ export default function SitesList() {
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Site master"
-        meta={<Badge>{rows.length.toLocaleString('en-IN')}</Badge>}
+        meta={<><Badge>{rows.length.toLocaleString('en-IN')}</Badge><Badge tone="info">View only</Badge></>}
         singleLine
         actions={
           <>
@@ -203,7 +270,7 @@ export default function SitesList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, project, franchise, location" aria-label="Search sites" />
+          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, project, location" aria-label="Search sites" />
           <Button variant="secondary" size="sm" icon="filter" className="shrink-0" onClick={() => setFiltersOpen(true)}>
             Filters{active.length ? ` (${active.length})` : ''}
           </Button>
@@ -226,7 +293,7 @@ export default function SitesList() {
             rows={pageRows}
             rowKey={(r: SiteRow) => r.site.siteId}
             onRowClick={(r: SiteRow) => navigate(`/master-data/sites/${enc(r.site.siteId)}`)}
-            minWidth={Math.max(980, columns.length * 120)}
+            minWidth={Math.max(980, columns.reduce((n, c) => n + (c.width ?? 140), 0))}
             empty={
               <EmptyState
                 icon={anyFilter || values.status ? 'search' : 'atm'}
@@ -242,8 +309,7 @@ export default function SitesList() {
               />
             }
             columns={[
-              { key: 'sr', header: 'Sr. No.', className: 'whitespace-nowrap', cell: (r: SiteRow) => <span className="text-muted tabular-nums">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
-              ...columns.map((c) => ({ key: c.key, header: c.label, className: 'whitespace-nowrap', cell: (r: SiteRow) => c.cell(r, ctx) })),
+              ...columns.map((c) => ({ key: c.key, header: c.label, sticky: c.sticky, width: c.width, group: c.group, className: 'whitespace-nowrap', cell: (r: SiteRow) => c.cell(r, ctx) })),
             ]}
           />
         )}
@@ -298,7 +364,7 @@ function FiltersDialog({ keys, options, values, onApply, onClose }: { keys: Dial
         {keys.map((k) => (
           <Field key={k} label={FILTER_LABEL[k]} htmlFor={`f-${k}`}>
             {TEXT_FILTERS.includes(k) ? (
-              <Input id={`f-${k}`} value={draft[k] ?? ''} onChange={selectChange(set(k))} placeholder={k === 'frName' ? 'Name or FR ID' : k === 'siteId' ? 'SITE-…' : 'DX…'} />
+              <Input id={`f-${k}`} value={draft[k] ?? ''} onChange={selectChange(set(k))} placeholder={k === 'siteId' ? 'SITE-…' : 'DX…'} />
             ) : (
               <Select id={`f-${k}`} value={draft[k] ?? ''} onChange={selectChange(set(k))}>
                 <option value="">All</option>
@@ -317,14 +383,12 @@ function FiltersDialog({ keys, options, values, onApply, onClose }: { keys: Dial
   )
 }
 
-/** Admin: add custom columns and hide / show any non-fixed column. API mode: org-wide on the server (/site-meta/columns), awaited. */
+/** Admin: hide / show any non-fixed column (view-only page: no new fields are added here). API mode: org-wide on the server (/site-meta/columns), awaited. */
 function ColumnManager({ onClose }: { onClose: () => void }) {
   const sm = useSiteMaster()
   const toast = useToast()
-  const [label, setLabel] = useState('')
-  const [error, setError] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
-  const all = [{ key: 'sr', label: 'Sr. No.', fixed: true }, ...BASE_COLS.filter((c) => c.access.includes('full')).map((c) => ({ key: c.key, label: c.label, fixed: !!c.fixed })), ...sm.custom.map((c) => ({ key: c.key, label: c.label, fixed: false }))]
+  const all = [...BASE_COLS.filter((c) => c.access.includes('full')).map((c) => ({ key: c.key, label: c.label, fixed: !!c.fixed, group: c.group ?? '' })), ...sm.custom.map((c) => ({ key: c.key, label: c.label, fixed: false, group: 'Custom fields' }))]
   const toggle = async (key: string) => {
     if (busy) return
     setBusy(key)
@@ -332,37 +396,23 @@ function ColumnManager({ onClose }: { onClose: () => void }) {
     setBusy(null)
     if (!res.ok) toast.error('Column not changed', res.error)
   }
-  const add = async () => {
-    if (busy) return
-    const name = label.trim()
-    if (!name) return setError('Enter a column name.')
-    if (all.some((c) => c.label.toLowerCase() === name.toLowerCase())) return setError('A column with this name already exists.')
-    const key = `cf_${Date.now().toString(36)}`
-    setBusy('add')
-    const res = await saveColumns({ custom: [...sm.custom, { key, label: name, createdOn: new Date().toISOString(), createdBy: 'Admin' }] })
-    setBusy(null)
-    if (!res.ok) return setError(res.error)
-    setLabel('')
-    setError('')
-    toast.success(`Column "${name}" added`, 'Fill it per site on the site page, Details tab.')
-  }
+  const groups = [...new Set(all.map((c) => c.group))]
   return (
-    <Modal open size="lg" title="Columns" description="Add Admin-defined fields and choose which columns the sites list shows." onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
-      <div className="flex items-start gap-2">
-        <Field label="New column name" htmlFor="newColumn" error={error} className="flex-1">
-          <Input id="newColumn" value={label} invalid={!!error} onChange={(e: { target: { value: string } }) => (setLabel(e.target.value), setError(''))} placeholder="For example: Electricity meter no." />
-        </Field>
-        <Button className="mt-[18px]" icon="plus" loading={busy === 'add'} disabled={!!busy} onClick={() => void add()}>
-          Add
-        </Button>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5">
-        {all.map((c) => (
-          <label key={c.key} className={`flex items-center gap-2 text-[13px] ${c.fixed ? 'text-muted' : 'text-ink'}`}>
-            <input type="checkbox" checked={c.fixed || !sm.hidden.includes(c.key)} disabled={c.fixed || !!busy} onChange={() => void toggle(c.key)} />
-            {c.label}
-            {c.key.startsWith('cf_') ? <Badge tone="violet">Custom</Badge> : null}
-          </label>
+    <Modal open size="lg" title="Columns" description="Choose which columns the site master shows. Site ID and Project ID always stay fixed on the left." onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="space-y-3">
+        {groups.map((g) => (
+          <div key={g || 'fixed'}>
+            <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{g || 'Fixed'}</p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              {all.filter((c) => c.group === g).map((c) => (
+                <label key={c.key} className={`flex items-center gap-2 text-[13px] ${c.fixed ? 'text-muted' : 'text-ink'}`}>
+                  <input type="checkbox" checked={c.fixed || !sm.hidden.includes(c.key)} disabled={c.fixed || !!busy} onChange={() => void toggle(c.key)} />
+                  {c.label}
+                  {c.key.startsWith('cf_') ? <Badge tone="violet">Custom</Badge> : null}
+                </label>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
     </Modal>

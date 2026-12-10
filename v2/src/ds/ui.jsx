@@ -547,29 +547,73 @@ export function DataTable({ columns, rows, rowKey, loading = false, empty, onRow
   if (!loading && !rows?.length) {
     return empty || <EmptyState title="Nothing here yet" />;
   }
+  // Optional frozen columns: `sticky: true` + `width` (px) keep a leading column in place while the rest scrolls sideways.
+  // Optional header bands: columns with the same `group` next to each other get one band above their headers.
+  const lefts = [];
+  let acc = 0;
+  for (const column of columns) {
+    lefts.push(column.sticky ? acc : undefined);
+    if (column.sticky) acc += column.width ?? 120;
+  }
+  const lastSticky = columns.reduce((last, column, index) => (column.sticky ? index : last), -1);
+  const stickyStyle = (index) => (columns[index].sticky ? { position: "sticky", left: lefts[index], width: columns[index].width, minWidth: columns[index].width, maxWidth: columns[index].width } : undefined);
+  const edge = (index) => index === lastSticky && "shadow-[inset_-1px_0_0_var(--color-line,#e5e7eb)]";
+  const hasGroups = columns.some((column) => column.group);
+  const bands = [];
+  if (hasGroups) {
+    columns.forEach((column, index) => {
+      const prev = bands[bands.length - 1];
+      if (column.group && prev && prev.group === column.group) prev.span += 1;
+      else bands.push({ group: column.group, span: 1, index });
+    });
+  }
+  const headClass = (column, index, top) => cx("sticky z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800", top, column.sticky && "z-30", edge(index), column.align === "right" && "text-right", column.headerClassName);
 
   return (
     <div className="scrollbar-thin min-h-0 w-full max-w-full min-w-0 flex-1 overflow-auto">
       <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth: tableMin }}>
         <thead>
-          <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={cx("sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800", column.align === "right" && "text-right", column.headerClassName)}
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
+          {hasGroups ? (
+            <>
+              <tr>
+                {bands.map((band) =>
+                  band.group ? (
+                    <th key={`g-${band.index}`} scope="colgroup" colSpan={band.span} className="sticky top-0 z-10 h-7 border-b border-l border-brand-100 bg-brand-100/80 px-4 py-1 text-center text-[10px] font-semibold tracking-wide whitespace-nowrap text-brand-800 uppercase backdrop-blur">
+                      {band.group}
+                    </th>
+                  ) : (
+                    <th key={columns[band.index].key} scope="col" rowSpan={2} style={stickyStyle(band.index)} className={headClass(columns[band.index], band.index, "top-0 align-bottom")}>
+                      {columns[band.index].header}
+                    </th>
+                  ),
+                )}
+              </tr>
+              <tr>
+                {columns.map((column, index) =>
+                  column.group ? (
+                    <th key={column.key} scope="col" className={headClass(column, index, "top-7")}>
+                      {column.header}
+                    </th>
+                  ) : null,
+                )}
+              </tr>
+            </>
+          ) : (
+            <tr>
+              {columns.map((column, index) => (
+                <th key={column.key} scope="col" style={stickyStyle(index)} className={headClass(column, index, "top-0")}>
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          )}
         </thead>
         <tbody className="[&>tr:not(:last-child)>td]:border-b [&>tr>td]:border-line">
           {loading
             ? Array.from({ length: skeletonRows }, (_, index) => (
               <tr key={`skeleton-${index}`}>
                 {columns.map((column, columnIndex) => (
-                  <td key={column.key} className="px-4 py-2.5">
+                  <td key={column.key} style={stickyStyle(columnIndex)} className={cx("px-4 py-2.5", column.sticky && "z-[5] bg-white", edge(columnIndex))}>
                     <Skeleton className={cx("h-4", columnIndex === 0 ? "w-40" : "w-20", column.align === "right" && "ml-auto")} />
                   </td>
                 ))}
@@ -578,14 +622,14 @@ export function DataTable({ columns, rows, rowKey, loading = false, empty, onRow
             : rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className={cx("transition-colors", onRowClick ? "cursor-pointer hover:bg-brand-50/50" : "hover:bg-brand-50/30")}
+                className={cx("group/row transition-colors", onRowClick ? "cursor-pointer hover:bg-brand-50/50" : "hover:bg-brand-50/30")}
                 onClick={onRowClick ? (event) => {
                   if (event.target.closest("a, button, input, select, [role='switch']")) return;
                   onRowClick(row);
                 } : undefined}
               >
-                {columns.map((column) => (
-                  <td key={column.key} className={cx("px-4 py-2 align-middle", column.align === "right" && "text-right", column.className)}>
+                {columns.map((column, index) => (
+                  <td key={column.key} style={stickyStyle(index)} className={cx("px-4 py-2 align-middle", column.sticky && "z-[5] overflow-hidden text-ellipsis bg-white group-hover/row:bg-brand-50", edge(index), column.align === "right" && "text-right", column.className)}>
                     {column.cell(row)}
                   </td>
                 ))}

@@ -699,7 +699,7 @@ function SiteGroupTab({ f, sitesOk }: { f: Fr; sitesOk: boolean }) {
           empty={<EmptyState icon="atm" title="No sites in this group yet" />}
           columns={[
             { key: 'id', header: 'Site ID', cell: (s: S) => <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="font-medium text-brand-700 hover:underline">{s.siteId}</Link> },
-            { key: 'atm', header: 'ATM ID', cell: (s: S) => <span className="font-mono">{s.atmId}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (s: S) => <span className="font-mono">{s.atmId || 'Pending'}</span> },
             ...(f.tier !== 'Franchise' ? [{ key: 'fr', header: 'FR', cell: (s: S) => <Link to={`/franchise/network/${encodeURIComponent(s.frId)}`} className="text-brand-700 hover:underline">{s.frId}</Link> }] : []),
             { key: 'loc', header: 'Location', cell: (s: S) => s.location },
             { key: 'inv', header: 'Investment', cell: (s: S) => inrShort(s.investment) },

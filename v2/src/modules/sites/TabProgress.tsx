@@ -14,7 +14,14 @@ type Step = (typeof COMPLETION_STEPS)[number]
 type Check = { key: string; status: StepStatus; derived: { done: boolean; started: boolean; source: string; missing?: string[] } }
 const short = (label: string) => label.split(' (')[0]
 
-export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
+/** A remark a person wrote (hold reason, note) — automatic sync remarks only repeat the source column. */
+const manualRemark = (r?: string, source = '') => {
+  if (!r || /^(Auto · |Synced from )/.test(r)) return false
+  const ref = r.match(/[A-Z]{2,}-[\w-]*\d/)?.[0]
+  return !(ref && source.includes(ref)) // a remark about the same record the source column already names
+}
+
+export function ProgressTab({ site, edit, readOnly = false }: { site: Site; edit: boolean; readOnly?: boolean }) {
   const toast = useToast()
   const [hold, setHold] = useState<{ key: string; remark: string; error: string } | null>(null)
   const c = completionOf(site)
@@ -79,13 +86,13 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
 
   return (
     <>
-    <LifecyclePanel siteId={site.siteId} row={checks.data?.lifecycle} onChanged={checks.reload} />
+    <LifecyclePanel siteId={site.siteId} row={checks.data?.lifecycle} onChanged={checks.reload} readOnly={readOnly} />
     <Panel title="Project progress" icon="listChecks" description={`${c.done} of ${c.total} steps completed`}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Progress pct={c.pct} className="w-64" />
         <Status s={c.complete ? 'Completed' : 'Incomplete'} />
         <span className="text-xs text-muted">The project stays Incomplete until every mandatory step is Completed. Steps complete themselves when the owning module approves its record.</span>
-        {apiEnabled ? (
+        {apiEnabled && !readOnly ? (
           <Button size="sm" variant="secondary" icon="refresh" className="ml-auto" loading={rechecking} onClick={recheck}>
             Re-check steps
           </Button>
@@ -156,7 +163,7 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
           },
           {
             key: 'source',
-            header: 'Source module says',
+            header: 'Source module says / remark',
             cell: (st: Step) => {
               const c = checkOf(st.key)
               if (!c) return <span className="text-muted">—</span>
@@ -165,11 +172,11 @@ export function ProgressTab({ site, edit }: { site: Site; edit: boolean }) {
                 <span className={`block max-w-72 text-xs ${tone}`} title={c.derived.missing?.length ? `Missing: ${c.derived.missing.join(', ')}` : undefined}>
                   {c.derived.done ? '✓ ' : ''}
                   {c.derived.source}
+                  {manualRemark(site.steps[st.key]?.remark, c.derived.source) ? <span className="mt-0.5 block text-muted">Remark: {site.steps[st.key]?.remark}</span> : null}
                 </span>
               )
             },
           },
-          { key: 'remark', header: 'Remark', cell: (st: Step) => <span className="block max-w-64 text-muted">{site.steps[st.key]?.remark || '—'}</span> },
         ]}
       />
       <Modal

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { legalDocsCell } from './FranchiseReport'
 import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
@@ -6,15 +7,16 @@ import { STATES } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
 import { GstBadge } from './ApplicationDocs'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { useFranchiseImport } from './ImportFranchises'
 import { usePendingApplications, type PendingApp } from './PendingApplications'
-import { FRANCHISE_LINKS, QuickLinks } from './links'
-import { csvDate, FR_KYC_TONE, sdListLink, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
+import { CellBadge, LifecycleStatus, type LifecycleRow } from '../sites/Lifecycle'
+import { Status } from '../sites/lib'
+import { MASTER_VIEW_ONLY, csvDate, FR_KYC_TONE, sdListLink, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
 
 // Franchises: one list for every tier (replaces the Franchise hub, Franchise database, the three tier lists and
 // "Franchise registration"). Same data as the current app (GET /franchises), filters kept in the URL.
@@ -50,16 +52,40 @@ const appRow = (a: PendingApp): FrRow => ({
   key: `app-${a.appId}`,
   app: true,
   atmId: a.form?.existingAtmId || undefined,
-  f: { frId: a.appId, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', contactMobile: a.form?.contactNumber, contactEmail: a.form?.email ?? a.applicantEmail, status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
+  f: { frId: a.appId, siteNumber: a.form?.siteNumber, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', contactMobile: a.form?.contactNumber, contactEmail: a.form?.email ?? a.applicantEmail, status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : a.kycStatus === 'Approved' ? 'Verified' : a.kycStatus === 'Resubmission requested' ? 'Pending' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.kycStatus === 'Approved' && a.gst?.status === 'Uploaded' ? 'Verified' : a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
 })
 const hrefOf = (r: FrRow) => (r.app ? `/onboarding/applications/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
 const atmRows = (list: ApiFranchise[]): FrRow[] =>
   list.flatMap((f) => (f.sites?.length ? f.sites.map((s) => ({ f, atmId: s.atmId, siteId: s.siteId, site: s, key: `${f.frId}:${s.siteId}` })) : [{ f, key: f.frId }]))
 /** MF column: the parent franchise group (Dexter India when mapped directly to the company). */
 const mfOf = (f: ApiFranchise) => (f.parent?.kind === 'Company' ? 'Dexter India' : f.parent?.name || f.parent?.id || '')
+/** Site ID from the registration form (franchise dossier "Site Number", or the application form) while no site record exists. */
+const plannedSiteOf = (r: FrRow) => (r.site ? '' : ((r.f as { dossier?: { siteNumber?: string } }).dossier?.siteNumber || (r.f as { siteNumber?: string }).siteNumber || ''))
 const districtOf = (r: FrRow) => r.site?.district || ''
 const stateOf = (r: FrRow) => r.site?.state || r.f.state || ''
 const mobileOf = (f: ApiFranchise) => (f.contactMobile ? `+91 ${f.contactMobile}` : '')
+/** 09.12 view-only grid: a lifecycle cell (Done / In Progress / Pending / Locked) or text for the row's site. */
+type LcGet = (l: LifecycleRow) => string | undefined
+const noVal = <span className="text-muted">—</span>
+const cellCol = (lc: Map<string, LifecycleRow>, key: string, header: string, group: string, getV: LcGet) => ({
+  key, header, group,
+  cell: (r: FrRow) => { const l = r.siteId ? lc.get(r.siteId) : undefined; const v = l ? getV(l) : undefined; return v ? <span className="whitespace-nowrap"><CellBadge c={v as never} /></span> : noVal },
+})
+const stepCol = (lc: Map<string, LifecycleRow>, key: string, header: string, group: string) => ({
+  key: `step_${key}`, header, group,
+  cell: (r: FrRow) => { const l = r.siteId ? lc.get(r.siteId) : undefined; return l ? <span className="whitespace-nowrap"><Status s={l.steps?.[key] ?? 'Not Started'} /></span> : noVal },
+})
+const textCol = (lc: Map<string, LifecycleRow>, key: string, header: string, group: string, getV: LcGet, badge = false) => ({
+  key, header, group,
+  cell: (r: FrRow) => { const l = r.siteId ? lc.get(r.siteId) : undefined; const v = l ? getV(l) : undefined; return v ? <span className="whitespace-nowrap">{badge ? <Status s={v} /> : v}</span> : noVal },
+})
+/** CSV: the same step statuses as the grid. */
+const LC_CSV: [string, LcGet][] = [
+  ['Overall status', (l) => l.status], ['LOI stage', (l) => l.loiStage], ['Affidavit', (l) => l.docs?.Affidavit], ['Agreement', (l) => l.docs?.Agreement],
+  ['KYC (legal)', (l) => l.docs?.KYC], ['PVC', (l) => l.docs?.PVC], ['Legal completion', legalDocsCell], ['Security deposit', (l) => l.sd], ['Account mapping', (l) => l.steps?.accountMapping],
+  ['CLF stage', (l) => l.clfStage], ['Installation record', (l) => l.installStatus], ['Tech live', (l) => l.techLive], ['Cash live', (l) => l.cashLive],
+  ['1st transaction', (l) => l.firstTxn], ['Apna App', (l) => l.apna], ['Handover', (l) => l.handover], ['Operations executive', (l) => l.operationsExecutive], ['Taken over on', (l) => (l.handoverAt ? fmtDate(l.handoverAt) : '')],
+]
 type Base = { tier?: string; state?: string; status?: string; kyc?: string; q?: string; notStatus?: string }
 
 /** Query for a tab on top of the dropdown filters; null when the two contradict (the tab then has nothing). */
@@ -81,6 +107,23 @@ export default function FranchiseList() {
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [wizard, setWizard] = useState(false)
   const [exporting, setExporting] = useState(false)
+  // Column chooser: hidden column keys, remembered per browser. Frozen columns (IDs + name) and the actions column always show.
+  const [hidden, setHidden] = useState<string[]>(() => readHidden())
+  const [colsOpen, setColsOpen] = useState(false)
+  const allCols = useRef<ColInfo[]>([])
+  const saveHidden = (next: string[]) => {
+    setHidden(next)
+    try {
+      localStorage.setItem(COLS_KEY, JSON.stringify(next))
+    } catch {
+      /* storage blocked: the choice lasts for this visit only */
+    }
+  }
+  const tableCols = <C extends { key: string; header: React.ReactNode; sticky?: boolean; width?: number; group?: string }>(cols: C[]) => {
+    allCols.current = cols.filter((c) => !c.sticky && c.key !== 'act').map((c) => ({ key: c.key, label: typeof c.header === 'string' ? c.header : c.key, group: c.group ?? 'Other' }))
+    const columns = cols.filter((c) => c.sticky || c.key === 'act' || !hidden.includes(c.key))
+    return { columns, minWidth: Math.max(1100, columns.reduce((w, c) => w + (c.width ?? 150), 0)) }
+  }
   const tab = (TABS.some((t) => t.value === values.tab) ? values.tab : 'all') as TabKey
   const tier = (TIERS as string[]).includes(values.tier) ? (values.tier as Tier) : undefined
 
@@ -102,6 +145,9 @@ export default function FranchiseList() {
       ).then((pairs) => Object.fromEntries(pairs) as Record<TabKey, number>),
     [JSON.stringify(base)],
   )
+  // Every site's step status in one call (GET /sites/lifecycle), matched to the row by Site ID.
+  const lcLoad = useApi(() => get<{ items: LifecycleRow[] }>('/sites/lifecycle'), [])
+  const lc = new Map((lcLoad.data?.items ?? []).map((l) => [l.siteId, l]))
   const counts: Partial<Record<TabKey, number>> | null = serverCounts.data
   const total = list.data?.total
   // Submitted applications sit at the top of the first page of the full list (they become franchises on approval).
@@ -142,10 +188,10 @@ export default function FranchiseList() {
       }
       downloadCsv(
         `franchises-${csvDate()}`,
-        ['Franchise ID', 'Site ID', 'ATM ID', 'Franchise name', 'Mobile number', 'Email ID', 'MF', 'Location', 'District', 'State', 'Project cash live date', 'Tier', 'Code', 'Parent', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated'],
+        ['Franchise ID', 'Site ID', 'ATM ID', 'Franchise name', 'Mobile number', 'Email ID', 'MF', 'City / district', 'State', 'Cash live date', 'Tier', 'Code', 'Parent', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated', ...LC_CSV.map(([h]) => h)],
         atmRows(all).map((r) => {
           const { f, atmId, siteId } = r
-          return [f.frId, siteId ?? '', atmId ?? '', f.name, f.contactMobile ?? '', f.contactEmail ?? '', mfOf(f), f.city, districtOf(r), stateOf(r), r.site?.cashLiveDate ?? '', f.tier, f.code, parentText(f.parent), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '']
+          return [f.frId, siteId ?? plannedSiteOf(r), atmId ?? '', f.name, f.contactMobile ?? '', f.contactEmail ?? '', mfOf(f), f.city || districtOf(r), stateOf(r), r.site?.cashLiveDate ?? '', f.tier, f.code, parentText(f.parent), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '', ...LC_CSV.map(([, g]) => { const l = siteId ? lc.get(siteId) : undefined; return (l && g(l)) || '' })]
         }),
       )
       toast.success(`${all.length} franchise records exported`)
@@ -156,7 +202,7 @@ export default function FranchiseList() {
     }
   }
   // "Add franchise" opened the application form for a super master / master franchise (same rule as the current tier pages).
-  const canAdd = (tier === 'Super Master' || tier === 'Master') && allowOnb('Create')
+  const canAdd = !MASTER_VIEW_ONLY && (tier === 'Super Master' || tier === 'Master') && allowOnb('Create')
   const importer = useFranchiseImport({ defaultTier: tier, onDone: reload })
 
   return (
@@ -167,6 +213,7 @@ export default function FranchiseList() {
           total != null ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <Badge>{total.toLocaleString('en-IN')}</Badge>
+              {MASTER_VIEW_ONLY ? <Badge tone="info">View only</Badge> : null}
               {pending.data?.length ? <Badge tone="warning">{pending.data.length.toLocaleString('en-IN')} awaiting approval</Badge> : null}
               {counts?.['kyc-pending'] ? <Badge tone="warning">{counts['kyc-pending'].toLocaleString('en-IN')} pending KYC</Badge> : null}
               {counts?.['kyc-review'] ? <Badge tone="info">{counts['kyc-review'].toLocaleString('en-IN')} KYC in review</Badge> : null}
@@ -176,11 +223,14 @@ export default function FranchiseList() {
         singleLine
         actions={
           <>
-            {allowFr('Create') ? (
+            {!MASTER_VIEW_ONLY && allowFr('Create') ? (
               <Button variant="secondary" size="sm" icon="file" onClick={importer.pick}>
                 Import
               </Button>
             ) : null}
+            <Button variant="secondary" size="sm" icon="listChecks" onClick={() => setColsOpen(true)}>
+              Columns{hidden.length ? ` (${hidden.length} hidden)` : ''}
+            </Button>
             <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
               Export CSV
             </Button>
@@ -188,15 +238,10 @@ export default function FranchiseList() {
               <Button size="sm" icon="plus" onClick={() => setWizard(true)}>
                 Add {TIER_SHORT[tier!]}
               </Button>
-            ) : allowOnb('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/onboarding/applications/new')}>
-                New application
-              </Button>
             ) : null}
           </>
         }
       />
-      <QuickLinks links={FRANCHISE_LINKS} />
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
@@ -254,7 +299,6 @@ export default function FranchiseList() {
             rows={rows}
             rowKey={(r: FrRow) => r.key}
             onRowClick={(r: FrRow) => navigate(hrefOf(r))}
-            minWidth={1900}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'building'}
@@ -269,10 +313,12 @@ export default function FranchiseList() {
                 }
               />
             }
-            columns={[
+            {...tableCols([
               {
                 key: 'frId',
                 header: 'Franchise ID',
+                sticky: true,
+                width: 130,
                 cell: (r: FrRow) => (
                   <Link to={hrefOf(r)} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
                     {r.f.frId}
@@ -282,42 +328,95 @@ export default function FranchiseList() {
               {
                 key: 'siteId',
                 header: 'Site ID',
-                cell: (r: FrRow) =>
-                  r.siteId ? (
-                    <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
-                      {r.siteId}
-                    </Link>
+                sticky: true,
+                width: 150,
+                cell: (r: FrRow) => {
+                  if (r.siteId)
+                    return (
+                      <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+                        {r.siteId}
+                      </Link>
+                    )
+                  // client 09.12.2026: the Site ID entered on the registration form, before the site record exists
+                  const planned = plannedSiteOf(r)
+                  return planned ? (
+                    <span className="block whitespace-nowrap tabular-nums text-ink" title="From the registration form — the site is created with Start site installation">
+                      {planned}
+                      <span className="block text-[11px] text-muted">Not created yet</span>
+                    </span>
                   ) : (
                     <span className="text-muted">—</span>
-                  ),
+                  )
+                },
               },
-              { key: 'atmId', header: 'ATM ID', cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">—</span>) },
+              { key: 'atmId', header: 'ATM ID', sticky: true, width: 130, cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">Pending</span>) },
               {
                 key: 'name',
                 header: 'Franchise name',
+                sticky: true,
+                width: 230,
                 cell: ({ f, ...r }: FrRow) => (
                   <span className="block min-w-0">
-                    <Link to={hrefOf({ f, ...r })} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={f.name}>
+                    <Link to={hrefOf({ f, ...r })} className="block truncate font-medium text-ink hover:text-brand-700" title={f.name}>
                       {f.name}
                     </Link>
                     {r.app ? <span className="block text-[11px] whitespace-nowrap text-muted">Application · not approved yet</span> : f.code ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
                   </span>
                 ),
               },
-              { key: 'mobile', header: 'Mobile number', cell: ({ f }: FrRow) => (f.contactMobile ? <span className="whitespace-nowrap tabular-nums">{mobileOf(f)}</span> : <span className="text-muted">—</span>) },
-              { key: 'email', header: 'Email ID', cell: ({ f }: FrRow) => (f.contactEmail ? <span className="block max-w-[14rem] truncate" title={f.contactEmail}>{f.contactEmail}</span> : <span className="text-muted">—</span>) },
-              { key: 'mf', header: 'MF', cell: ({ f, app }: FrRow) => (app || !mfOf(f) ? <span className="text-muted">—</span> : <span className="block max-w-[12rem] truncate text-ink-soft" title={parentText(f.parent)}>{mfOf(f)}</span>) },
-              { key: 'loc', header: 'Location', cell: ({ f }: FrRow) => <span className="block max-w-[10rem] truncate text-ink-soft" title={f.city || undefined}>{f.city || '—'}</span> },
-              { key: 'district', header: 'District', cell: (r: FrRow) => <span className="whitespace-nowrap">{districtOf(r) || <span className="text-muted">—</span>}</span> },
-              { key: 'state', header: 'State', cell: (r: FrRow) => <span className="whitespace-nowrap">{stateOf(r) || <span className="text-muted">—</span>}</span> },
-              { key: 'live', header: 'Project cash live date', cell: (r: FrRow) => (r.site?.cashLiveDate ? <span className="whitespace-nowrap tabular-nums">{fmtDate(r.site.cashLiveDate)}</span> : <span className="text-muted">—</span>) },
-              { key: 'kyc', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
-              { key: 'gst', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <GstBadge status={f.appGst.status} /> : <span className="text-muted">—</span>}</span> },
-              { key: 'status', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },
-              { key: 'updated', header: 'Updated', cell: ({ f }: FrRow) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
+              { key: 'mobile', group: 'Contact', header: 'Mobile number', cell: ({ f }: FrRow) => (f.contactMobile ? <span className="whitespace-nowrap tabular-nums">{mobileOf(f)}</span> : <span className="text-muted">—</span>) },
+              { key: 'email', group: 'Contact', header: 'Email ID', cell: ({ f }: FrRow) => (f.contactEmail ? <span className="block max-w-[14rem] truncate" title={f.contactEmail}>{f.contactEmail}</span> : <span className="text-muted">—</span>) },
+              { key: 'mf', group: 'Contact', header: 'MF', cell: ({ f, app }: FrRow) => (app || !mfOf(f) ? <span className="text-muted">—</span> : <span className="block max-w-[12rem] truncate text-ink-soft" title={parentText(f.parent)}>{mfOf(f)}</span>) },
+              { key: 'loc', group: 'Contact', header: 'City / district', cell: (r: FrRow) => { const v = r.f.city || districtOf(r); return <span className="block max-w-[10rem] truncate text-ink-soft" title={v || undefined}>{v || '—'}</span> } },
+              { key: 'state', group: 'Contact', header: 'State', cell: (r: FrRow) => <span className="whitespace-nowrap">{stateOf(r) || <span className="text-muted">—</span>}</span> },
+              { key: 'kyc', group: 'Franchise', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
+              { key: 'gst', group: 'Franchise', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <><GstBadge status={f.appGst.status} />{f.appGst.status === 'Verified' && (f.appGst as { via?: string }).via ? <span className="block text-[11px] text-muted">with KYC approval</span> : null}</> : <span className="text-muted">—</span>}</span> },
+              { key: 'status', group: 'Franchise', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },
+              { key: 'overall', header: 'Overall status', group: 'Franchise', cell: (r: FrRow) => { const l = r.siteId ? lc.get(r.siteId) : undefined; return l ? <span className="whitespace-nowrap"><LifecycleStatus s={l.status} /></span> : noVal } },
+              stepCol(lc, 'onboarding', 'Registration & KYC', 'Franchise'),
+              stepCol(lc, 'projectMapping', 'Project mapping', 'Franchise'),
+              textCol(lc, 'loiStage', 'LOI stage', 'Legal', (l) => l.loiStage, true),
+              cellCol(lc, 'docAffidavit', 'Affidavit', 'Legal', (l) => l.docs?.Affidavit),
+              cellCol(lc, 'docAgreement', 'Agreement', 'Legal', (l) => l.docs?.Agreement),
+              cellCol(lc, 'docKYC', 'KYC', 'Legal', (l) => l.docs?.KYC),
+              cellCol(lc, 'docPVC', 'PVC', 'Legal', (l) => l.docs?.PVC),
+              cellCol(lc, 'legalDone', 'Legal completion', 'Legal', legalDocsCell),
+              cellCol(lc, 'sd', 'Security deposit', 'Finance', (l) => l.sd),
+              stepCol(lc, 'accountMapping', 'Account mapping', 'Finance'),
+              textCol(lc, 'clfStage', 'CLF stage', 'Finance', (l) => l.clfStage, true),
+              stepCol(lc, 'tis', 'TIS', 'Project'),
+              stepCol(lc, 'engineerMapping', 'Engineer mapping', 'Project'),
+              stepCol(lc, 'siteSetup', 'Site setup & signage', 'Project'),
+              stepCol(lc, 'assetsDelivery', 'Assets delivery', 'Project'),
+              textCol(lc, 'installRecord', 'Installation record', 'Project', (l) => l.installStatus, true),
+              cellCol(lc, 'techLive', 'Tech live', 'Project', (l) => l.techLive),
+              {
+                key: 'cashLive',
+                group: 'Project',
+                header: 'Cash live',
+                cell: (r: FrRow) => {
+                  const c = r.siteId ? lc.get(r.siteId)?.cashLive : undefined
+                  if (!c && !r.site?.cashLiveDate) return noVal
+                  return (
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                      {c ? <CellBadge c={c} /> : null}
+                      {r.site?.cashLiveDate ? <span className="tabular-nums text-ink-soft">{fmtDate(r.site.cashLiveDate)}</span> : null}
+                    </span>
+                  )
+                },
+              },
+              cellCol(lc, 'firstTxn', '1st transaction', 'Go-live', (l) => l.firstTxn),
+              cellCol(lc, 'apna', 'Apna App', 'Go-live', (l) => l.apna),
+              stepCol(lc, 'final', 'Final completion', 'Go-live'),
+              cellCol(lc, 'handover', 'Handover', 'Handover', (l) => l.handover),
+              textCol(lc, 'opsExec', 'Operations executive', 'Handover', (l) => l.operationsExecutive),
+              textCol(lc, 'handoverAt', 'Taken over on', 'Handover', (l) => (l.handoverAt ? fmtDate(l.handoverAt) : undefined)),
+              { key: 'tasks', header: 'Open tasks', group: 'Record', cell: (r: FrRow) => { const t = r.siteId ? lc.get(r.siteId)?.tasks : undefined; return t ? <span className="whitespace-nowrap tabular-nums">{t.open}{t.overdue ? <span className="ml-1 text-danger-700">({t.overdue} overdue)</span> : null}</span> : noVal } },
+              { key: 'updated', group: 'Record', header: 'Updated', cell: ({ f }: FrRow) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
               {
                 key: 'act',
                 header: '',
+                group: 'Record',
                 align: 'right',
                 cell: ({ f, app }: FrRow) => app ? null : (
                   <span className="flex justify-end gap-1">
@@ -330,12 +429,13 @@ export default function FranchiseList() {
                   </span>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {total ? <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
+      {colsOpen ? <ColumnChooser cols={allCols.current} hidden={hidden} onChange={saveHidden} onClose={() => setColsOpen(false)} /> : null}
       {importer.ui}
       {wizard && tier ? (
         <ApplicationWizard
@@ -348,5 +448,73 @@ export default function FranchiseList() {
         />
       ) : null}
     </div>
+  )
+}
+
+const COLS_KEY = 'dexter.franchiseMaster.hiddenCols'
+type ColInfo = { key: string; label: string; group: string }
+function readHidden(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLS_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Pick which columns the master table shows, by section. Franchise ID, Site ID, ATM ID and name stay fixed on the left. */
+function ColumnChooser({ cols, hidden, onChange, onClose }: { cols: ColInfo[]; hidden: string[]; onChange: (next: string[]) => void; onClose: () => void }) {
+  const groups = [...new Set(cols.map((c) => c.group))]
+  const shown = cols.filter((c) => !hidden.includes(c.key)).length
+  const setGroup = (g: string, on: boolean) => {
+    const keys = cols.filter((c) => c.group === g).map((c) => c.key)
+    onChange(on ? hidden.filter((k) => !keys.includes(k)) : [...new Set([...hidden, ...keys])])
+  }
+  return (
+    <Modal
+      open
+      size="lg"
+      title="Columns"
+      description={`${shown} of ${cols.length} columns shown. Franchise ID, Site ID, ATM ID and Franchise name always stay fixed on the left.`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onChange([])}>Show all</Button>
+          <Button variant="ghost" onClick={() => onChange(cols.map((c) => c.key))}>Hide all</Button>
+          <Button onClick={onClose}>Done</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {groups.map((g) => {
+          const inGroup = cols.filter((c) => c.group === g)
+          const on = inGroup.filter((c) => !hidden.includes(c.key)).length
+          return (
+            <div key={g}>
+              <label className="mb-1.5 flex items-center gap-2 border-b border-line pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                <input
+                  type="checkbox"
+                  checked={on === inGroup.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = on > 0 && on < inGroup.length
+                  }}
+                  onChange={(e) => setGroup(g, e.target.checked)}
+                />
+                {g}
+                <span className="font-normal normal-case">· {on} of {inGroup.length}</span>
+              </label>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+                {inGroup.map((c) => (
+                  <label key={c.key} className="flex items-center gap-2 text-[13px] text-ink">
+                    <input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => onChange(hidden.includes(c.key) ? hidden.filter((k) => k !== c.key) : [...hidden, c.key])} />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Modal>
   )
 }

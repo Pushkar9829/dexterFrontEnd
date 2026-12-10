@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { PageSwitch, REGISTRATION_PAGES } from '~/shell/PageSwitch'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { applicationLoader, getApplication, setStatus, useApplications } from '@/data/applicationStore'
 import type { Application } from '@/data/applications'
@@ -12,7 +11,7 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { APP_STATUSES, APP_TONE, APPLICANT_TYPES, csvDate, ToneBadge, useRights, type AppStatus } from './shared'
 import ApplicationRecord from './ApplicationRecord'
 import { ReasonModal } from './ReasonModal'
-import { ONBOARDING_LINKS, QuickLinks, ViewOnlyNote } from './links'
+import { ViewOnlyNote } from './links'
 
 // Applications: list of franchise applications from the current data layer (GET /onboarding/applications, with the
 // wizard's own saves), filters in the URL. A row opens the application record; "New application" opens the wizard.
@@ -146,8 +145,6 @@ export default function Applications({ creating = false }: { creating?: boolean 
           </>
         }
       />
-      <PageSwitch items={REGISTRATION_PAGES} active="/onboarding/applications" />
-      <QuickLinks links={ONBOARDING_LINKS.filter((l) => !l.to.startsWith('/onboarding/applications'))} />
       <ViewOnlyNote module="Onboarding" />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
@@ -269,9 +266,6 @@ export default function Applications({ creating = false }: { creating?: boolean 
                 cell: (a: Application) => (
                   <span className="flex justify-end gap-1">
                     <Button size="sm" variant="ghost" icon="copy" aria-label={`Copy ${a.id}`} onClick={() => (navigator.clipboard?.writeText(a.id), toast.info(`${a.id} copied`))} />
-                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate(`/onboarding/applications/${encodeURIComponent(a.id)}`)}>
-                      {a.status === 'Draft' ? 'Resume' : 'Open'}
-                    </Button>
                   </span>
                 ),
               },

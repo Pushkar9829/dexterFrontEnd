@@ -169,7 +169,7 @@ export default function OtherList() {
                 cell: (r: OtherRec) => (
                   <span className="block">
                     <span className="block whitespace-nowrap tabular-nums">{r.siteId}</span>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || 'pending'}</span>
                   </span>
                 ),
               },

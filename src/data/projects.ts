@@ -39,7 +39,8 @@ export type PendingItem = { cat: PendingCategory; to: string }
 
 export const SITE_CATEGORIES = ['Metro', 'Urban', 'Semi-Urban', 'Rural']
 export const MODEL_NAMES: Record<string, string> = { FFM: 'FFM · Full Funding', SF: 'SF · Self Funding', CRA: 'CRA · Cash Replacement', BM: 'BM · Business Model' }
-export const modelOf = (s: Site) => MODEL_NAMES[s.siteType] ?? s.siteType
+/** Funding model label; "(default)" while it is the FFM default set at registration (nobody chose it). */
+export const modelOf = (s: Site) => `${MODEL_NAMES[s.siteType] ?? s.siteType}${(s as Site & { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}`
 export { PROJECT_EXECUTIVES }
 
 // ── Types ────────────────────────────────────────────────────────────────

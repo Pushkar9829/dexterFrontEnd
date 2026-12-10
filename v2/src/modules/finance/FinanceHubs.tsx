@@ -1,0 +1,100 @@
+// Finance flow boxes, nested like the current app (frontend-main pages/finance/*Hub.tsx):
+//   Finance & Accounts → Security Deposit | Cash Loading Funds | GST | Account Management | HR Payments
+//   Account Management → Payout | Settlement Bank | Payout Account | TDS Compliance
+//   Settlement Bank    → Account Mapping | A/C Change Request | Account Opening | Settlement Banks
+//   GST                → GST Mapping | GST Invoice (→ Invoice data | New invoice entry) | Monthly run | Exceptions | Payments | Dispatch log
+//   HR Payments        → Staff Salary | Expenses
+// Each box opens the next level; boxes the role cannot open are left out (same rules as the sidebar).
+import { routeBlock, useRole } from '@/lib/rbac'
+import { PageHeader } from '~/ds/ui'
+import { HubTiles } from '~/shell/HubTiles'
+import type { NavLink } from '~/shell/nav'
+
+function FlowHub({ title, sub, links, tag }: { title: string; sub: string; links: NavLink[]; tag: string }) {
+  const role = useRole()
+  const shown = links.filter((l) => !routeBlock(l.to.split('?')[0], role))
+  return (
+    <>
+      <PageHeader title={title} meta={<span className="text-[12px] text-muted">{sub}</span>} />
+      <HubTiles links={shown} tag={tag} />
+    </>
+  )
+}
+
+export function AccountManagementHub() {
+  return (
+    <FlowHub
+      title="Account Management"
+      sub="Partner payouts, settlement bank accounts and TDS compliance"
+      tag="Banking & Tax"
+      links={[
+        { to: '/finance/payouts', label: 'Payout', icon: 'wallet', desc: 'Monthly payout runs, plans and disbursements for franchise, MF and Super MF partners' },
+        { to: '/finance/settlement-bank', label: 'Settlement Bank', icon: 'landmark', desc: 'Settlement account mapping, A/C change requests and new account openings' },
+        { to: '/finance/payout-account', label: 'Payout Account', icon: 'banknote', desc: 'Map or change the payout bank account of a franchise or site' },
+        { to: '/finance/tds-compliance', label: 'TDS Compliance', icon: 'fileText', desc: 'TDS challans, certificates and Form 16A' },
+      ]}
+    />
+  )
+}
+
+export function SettlementBankHub() {
+  return (
+    <FlowHub
+      title="Settlement Bank"
+      sub="Linked with the Site Master"
+      tag="Banking Operations"
+      links={[
+        { to: '/finance/settlement-account', label: 'Account Mapping', icon: 'arrowLeftRight', desc: 'Map the settlement account of an ATM: WLA, Axis indent or ICICI SR' },
+        { to: '/finance/settlement-bank/ac-change-request', label: 'A/C Change Request', icon: 'listChecks', desc: 'Review, verify and approve settlement or payout account changes' },
+        { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', icon: 'building', desc: 'Track new bank account opening applications and KYC' },
+        { to: '/finance/settlement-bank/banks', label: 'Settlement Banks', icon: 'landmark', desc: "The company's settlement bank accounts, limits and cycles" },
+      ]}
+    />
+  )
+}
+
+export function GstHub() {
+  return (
+    <FlowHub
+      title="GST"
+      sub="GST details of franchises, monthly invoices and payments"
+      tag="Tax & Invoices"
+      links={[
+        { to: '/finance/gst/mapping', label: 'GST Mapping', icon: 'layers', desc: 'Franchise GST details: legal name, GSTIN, PAN and state' },
+        { to: '/finance/gst/invoice', label: 'GST Invoice', icon: 'fileText', desc: 'Monthly GST invoice records, payment reconciliation and new entries' },
+        { to: '/finance/gst/monthly-run', label: 'Monthly Run', icon: 'refresh', desc: 'Generate the month’s GST invoices for every franchise' },
+        { to: '/finance/gst/exceptions', label: 'Exceptions', icon: 'alertTriangle', desc: 'Invoices the monthly run could not make, to resolve or override' },
+        { to: '/finance/gst/payments', label: 'Payments', icon: 'wallet', desc: 'Paid, partly paid and outstanding GST invoices' },
+        { to: '/finance/gst/dispatch-log', label: 'Dispatch Log', icon: 'mail', desc: 'Invoice e-mails sent and failed' },
+      ]}
+    />
+  )
+}
+
+export function GstInvoiceHub() {
+  return (
+    <FlowHub
+      title="GST Invoice"
+      sub="Invoices and returns"
+      tag="Invoices & Returns"
+      links={[
+        { to: '/finance/gst/invoices', label: 'GST Invoice Data', icon: 'listChecks', desc: 'All GST invoices, payment status, breakdown and export' },
+        { to: '/finance/gst/new', label: 'New GST Invoice Entry', icon: 'plus', desc: 'Record a new franchise GST invoice with the tax worked out' },
+      ]}
+    />
+  )
+}
+
+export function HrPaymentsHub() {
+  return (
+    <FlowHub
+      title="HR Payments"
+      sub="Employee payments, allowances and deductions"
+      tag="Payroll"
+      links={[
+        { to: '/finance/hr-payments/salary', label: 'Staff Salary', icon: 'users', desc: 'Staff salary disbursements, allowances, deductions and monthly payroll' },
+        { to: '/finance/hr-payments/expenses', label: 'Expenses', icon: 'receipt', desc: 'Employee expense claims, vouchers and reimbursements' },
+      ]}
+    />
+  )
+}

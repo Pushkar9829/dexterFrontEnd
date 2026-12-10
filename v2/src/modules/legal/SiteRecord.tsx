@@ -50,13 +50,8 @@ export default function SiteRecord() {
   const { site, docs, readiness: r } = data
   const evs = events.items
   const fi = net?.get(site.frId)
-  const firstVersion = docs.flatMap((d) => d.versions).filter((v) => v.createdAt).sort((x, y) => (x.createdAt ?? '').localeCompare(y.createdAt ?? ''))[0]
-  const docDates = docs.flatMap((d) => [...d.versions.flatMap((v) => [v.createdAt, v.sharedAt]), ...d.uploads.flatMap((u) => [u.uploadedAt, u.reviewedAt]), d.updatedAt]).filter((x): x is string => !!x)
-  const lastActivity = evs.reduce<string | undefined>((m, e) => (!m || e.at > m ? e.at : m), undefined) ?? docDates.sort().pop()
   const pending = docs.filter((d) => d.status === 'Action Required' || d.status === 'Resubmission Required').sort((x, y) => Number(x.status !== 'Action Required') - Number(y.status !== 'Action Required'))
   const retryDocs = retryIds ? pending.filter((d) => retryIds.includes(d.docId)) : []
-  const latest = [...evs].sort((x, y) => y.at.localeCompare(x.at))[0]
-  const latestDoc = latest && docs.find((d) => d.docId === latest.ref)
   const signatory = site.signatory ?? site.franchiseName ?? 'the franchisee'
   // "ATM mapped on" comes from the Site Master (atmMappedAt: set on ATM ID changes, backfilled from the change log / creation date).
   const mappedAt = site.atmId ? site.atmMappedAt : null
@@ -87,14 +82,6 @@ export default function SiteRecord() {
     setDialog(null)
     navigate(docPath(d))
   }
-  const facts: [string, React.ReactNode, string?][] = [
-    ['Franchise tier', fi?.tier],
-    ['ATMs in network', fi?.atms != null ? fi.atms.toLocaleString('en-IN') : null],
-    ['MF (Master Franchise)', fi ? fi.mf || 'Not under an MF' : null],
-    ['ATM mapped on', mappedAt ? day(mappedAt) : null, mappedAt ? `ATM ID ${site.atmId} mapped${site.atmMappedBy ? ` by ${site.atmMappedBy}` : ''} (Site Master)` : 'Not recorded in the Site Master'],
-    ['Record owner', firstVersion?.createdBy, 'Who prepared the first original for this site'],
-    ['Last activity', lastActivity ? when(lastActivity) : null],
-  ]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -126,16 +113,6 @@ export default function SiteRecord() {
         }
       />
       <ViewOnlyNote />
-      <Card className="mb-3 shrink-0">
-        <dl className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-3 xl:grid-cols-6">
-          {facts.map(([label, value, title]) => (
-            <div key={label} className="min-w-0" title={title}>
-              <dt className="text-[11px] font-medium text-muted">{label}</dt>
-              <dd className="truncate text-[13px] text-ink">{value || <span className="text-subtle">—</span>}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
       <Tabs
         param="tab"
         tabs={[
@@ -150,7 +127,7 @@ export default function SiteRecord() {
         tab={fr && tab === 'activity' ? 'summary' : tab}
         summary={
           <div className="flex flex-col gap-4">
-            <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <div className="grid gap-4">
               <Card className="px-4 py-3.5">
                 <p className="text-xs font-medium text-muted">Legal readiness</p>
                 <p className="mt-0.5 text-[22px] leading-7 font-semibold text-ink tabular-nums">
@@ -160,27 +137,8 @@ export default function SiteRecord() {
                   <div className="h-1.5 rounded-full bg-success-600" style={{ width: `${(r.approved / Math.max(1, r.total)) * 100}%` }} />
                 </div>
                 <p className="mt-2 text-xs text-muted">
-                  {r.cleared ? 'All required documents approved. Site legally cleared.' : `${r.needAction} document${r.needAction === 1 ? '' : 's'} need action${r.nextInSequence ? ` · next in order: ${DOC_META[r.nextInSequence].short}` : ''}`}
+                  {r.cleared ? 'All required documents approved. Site legally cleared.' : `${r.needAction} document${r.needAction === 1 ? '' : 's'} need action${r.nextInSequence ? ` · pending: ${DOC_META[r.nextInSequence].short}` : ''}`}
                 </p>
-              </Card>
-              <Card>
-                <DetailList
-                  items={[
-                    { label: 'Mapped ATM ID', value: site.atmId || 'Not mapped' },
-                    {
-                      label: 'Franchise',
-                      value: fr ? (
-                        site.franchiseName ? `${site.franchiseName} · ${site.frId}` : site.frId
-                      ) : (
-                        <Link to={link(`/franchise/master-data/${enc(site.frId)}`)} className="text-brand-700 hover:underline">
-                          {site.franchiseName ? `${site.franchiseName} · ${site.frId}` : site.frId}
-                        </Link>
-                      ),
-                    },
-                    { label: 'Authorised signatory', value: sigValue },
-                    { label: 'Next in sequence', value: r.nextInSequence ? DOC_META[r.nextInSequence].title : 'None: all required documents approved' },
-                  ]}
-                />
               </Card>
             </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
@@ -207,7 +165,7 @@ export default function SiteRecord() {
                 )
               })}
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4">
               <Card>
                 <CardHeader
                   title="Pending with the franchisee"
@@ -233,28 +191,6 @@ export default function SiteRecord() {
                 ) : (
                   <p className="px-4 py-3 text-[13px] text-muted">Nothing is pending with {signatory}.</p>
                 )}
-              </Card>
-              <Card>
-                <CardHeader title="Latest legal activity" icon="history" />
-                <div className="px-4 py-3 text-[13px]">
-                  {latest ? (
-                    <>
-                      <p className="text-ink">
-                        {latest.actor} · {latest.event.toLowerCase()} · {latestDoc ? `${DOC_META[latestDoc.kind].short} ${latest.version ?? ''}` : latest.context}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {when(latest.at)} · {latest.source === 'Mobile app' ? 'Franchisee mobile app' : 'Operator workspace'}
-                      </p>
-                      {latestDoc ? (
-                        <Link to={link(`${docPath(latestDoc)}?tab=history`)} className="mt-1 inline-block text-xs font-medium text-brand-700 hover:underline">
-                          Open document history
-                        </Link>
-                      ) : null}
-                    </>
-                  ) : (
-                    <p className="text-muted">{fr ? 'The activity log is kept by the legal team.' : events.loading ? 'Loading…' : 'No activity recorded.'}</p>
-                  )}
-                </div>
               </Card>
             </div>
             <p className="text-[11px] text-muted">ATM mapping does not imply legal approval. All dates in IST.</p>
@@ -311,9 +247,8 @@ export default function SiteRecord() {
                   { label: 'State', value: site.state },
                   { label: 'PIN code', value: site.pin },
                   { label: 'Model', value: site.model },
-                  { label: 'Mapped ATM ID', value: site.atmId || 'Not mapped' },
+                  { label: 'Mapped ATM ID', value: site.atmId || 'Pending (Tech live)' },
                   { label: 'ATM mapped on', value: mappedAt ? `${day(mappedAt)}${site.atmMappedBy ? ` · ${site.atmMappedBy}` : ''}` : null },
-                  { label: 'Compliance', value: <StatusPill status={r.compliance} /> },
                 ]}
               />
             </Card>

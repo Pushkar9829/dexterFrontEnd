@@ -63,14 +63,6 @@ function Tracking() {
   }, [all, q, fr, doc, upload, ver, fin, frName])
 
   const open = (row: Row, mode: Mode) => {
-    if (mode === 'verify') {
-      const idx = LEGAL_SEQUENCE.indexOf(row.doc)
-      const blocking = LEGAL_SEQUENCE.slice(0, idx).find((d) => row.site.legal[d].final !== 'Complete')
-      if (blocking) {
-        toast.error(`Follow the legal sequence: ${DOC_LABEL[blocking]} must be complete before ${DOC_LABEL[row.doc]} can be verified`)
-        return
-      }
-    }
     setAct({ row, mode })
   }
 

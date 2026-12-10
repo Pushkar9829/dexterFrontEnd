@@ -7,6 +7,9 @@ import { DataTable, EmptyState, LinkButton } from '~/ds/ui'
 import { Facts, Panel, Progress, Status, dDate, dTime, enc, withReport } from './lib'
 import { pendingReviewCount, rejectedPhotoCount } from '@/pages/projects/metrics'
 
+/** Photos still on the record (not deleted / replaced) — "All reviewed" with none uploaded read as done. */
+const liveCount = (r: InstallRecord) => r.photos.filter((p) => !p.deleted && !p.replacedById).length
+
 export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isReport: boolean }) {
   const inst = useSiteInstallations()
   useInstallAccess()
@@ -20,7 +23,7 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
         <EmptyState
           icon="wrench"
           title="Installation not started"
-          description={`Site setup step: ${row.site.steps.siteSetup?.status ?? 'Not Started'}. The six-stage installation workflow starts here and is shared with the franchise mobile app.`}
+          description={`Site setup step: ${row.site.steps.siteSetup?.status ?? 'Not Started'}. The seven-stage installation workflow starts here and is shared with the franchise mobile app.`}
           action={mayStart ? <LinkButton to={`/projects/installation/new?site=${enc(row.site.siteId)}`} size="sm" icon="plus">Start installation</LinkButton> : null}
         />
       </Panel>
@@ -46,7 +49,7 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
             { label: 'CRM executive', value: r.crmExecutive },
             { label: 'Started', value: dTime(r.startedAt) },
             { label: 'Target date', value: dDate(r.targetDate) },
-            { label: 'Photos', value: pr || rj ? `${pr} to review · ${rj} rejected` : 'All reviewed' },
+            { label: 'Photos', value: pr || rj ? `${pr} to review · ${rj} rejected` : liveCount(r) ? `All ${liveCount(r)} reviewed` : 'No photos yet' },
             { label: 'Locked', value: r.locked ? 'Yes, approved data is locked' : 'No' },
             r.approvedAt ? { label: 'Approved', value: `${dTime(r.approvedAt)} by ${r.approvedBy ?? '—'}` } : null,
             r.adminRemarks ? { label: 'Admin remarks', value: r.adminRemarks, wide: true } : null,

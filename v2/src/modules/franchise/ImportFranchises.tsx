@@ -17,7 +17,7 @@ const ALLOWED_PARENT: Record<Tier, ParentRef['kind'][]> = {
   Master: ['SMF', 'Company'],
   Franchise: ['MF', 'Team Leader', 'Company', 'SMF'],
 }
-const ENTITIES = ['Individual', 'Partnership', 'Private Limited', 'Firm']
+const ENTITIES = ['Individual', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Firm']
 const HEADERS = ['Name', 'Tier', 'State', 'City', 'ATMs', 'Parent kind', 'Parent ID', 'Entity', 'Contact email', 'Contact mobile']
 
 /** RFC 4180-ish CSV parser (quoted fields, doubled quotes, commas and line breaks inside quotes). */

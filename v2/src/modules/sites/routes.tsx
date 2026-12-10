@@ -18,7 +18,6 @@ const LegalTracking = lazy(() => import('./hub/LegalTracking'))
 const TisRegister = lazy(() => import('./hub/TisRegister'))
 const AccountMapping = lazy(() => import('./hub/AccountMapping'))
 const AuditLog = lazy(() => import('./hub/AuditLog'))
-const SiteLifecycle = lazy(() => import('./Lifecycle'))
 const InstallationList = lazy(() => import('./installation/InstallationList'))
 const InstallationRecord = lazy(() => import('./installation/InstallationRecord'))
 
@@ -37,7 +36,8 @@ export const routes = (
     <Route path="/master-data/accounts" element={<AccountMapping />} />
     <Route path="/master-data/audit" element={<AuditLog />} />
     <Route path="/master-data/sites" element={<SitesList />} />
-    <Route path="/master-data/lifecycle" element={<SiteLifecycle />} />
+    {/* Site lifecycle page removed (client, 09.12.2026) — old links land on Site master. */}
+    <Route path="/master-data/lifecycle" element={<Navigate to="/master-data/sites" replace />} />
     {/* Sites are created only by approving a franchise application with its Site Number (no manual "Add site"). */}
     <Route path="/master-data/sites/new" element={<Navigate to="/master-data/sites" replace />} />
     <Route path="/master-data/sites/:siteId" element={<SiteRecord entry="sites" />} />

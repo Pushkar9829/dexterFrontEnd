@@ -18,14 +18,15 @@ import { KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type ApiFranchise, 
 const LegacyKycUpload = lazy(() => import('@/pages/onboarding/KycUpload'))
 
 const ENTITY_TYPES = ['Proprietorship', 'Partnership', 'Private Limited', 'Individual', 'LLP']
-type DocKey = 'pan' | 'aadhaar' | 'rent' | 'gst' | 'cheque' | 'electricity'
+type DocKey = 'pan' | 'aadhaar' | 'rent' | 'gst' | 'msme' | 'cheque' | 'electricity'
 const SLOTS: { key: DocKey; title: string; hint: string; required?: boolean; type?: KycDocType }[] = [
   { key: 'pan', title: 'PAN card scan', hint: 'Colour scan of the front side', required: true, type: 'PAN Card' },
   { key: 'aadhaar', title: 'Aadhaar card scan', hint: 'Front & back (UIDAI masked acceptable)', required: true, type: 'Aadhaar' },
   { key: 'rent', title: 'Rent agreement / deed', hint: 'Registered lease copy or property deed', required: true, type: 'Rent Agreement' },
-  { key: 'gst', title: 'GSTIN certificate', hint: 'Form REG-06 or trade licence' },
+  { key: 'electricity', title: 'EB bill (premises electricity bill)', hint: 'Recent utility bill (under 90 days)', required: true, type: 'EB Bill' },
+  { key: 'gst', title: 'GST certificate', hint: 'Form REG-06 (optional)', type: 'GST' },
+  { key: 'msme', title: 'MSME / Udyam certificate', hint: 'Udyam registration (optional)', type: 'MSME' },
   { key: 'cheque', title: 'Cancelled cheque / passbook', hint: 'Showing A/C number & IFSC clearly' },
-  { key: 'electricity', title: 'Premises electricity bill', hint: 'Recent utility bill (under 90 days)' },
 ]
 const MAX = 10 * 1024 * 1024
 const PAN_RX = /^[A-Z]{5}\d{4}[A-Z]$/
@@ -239,7 +240,7 @@ function KycUpload() {
           </Card>
 
           <Card>
-            <CardHeader title="3. Documents" description="PAN, Aadhaar and rent agreement are reviewed on the case; the other files are stored on the case and listed in its note." icon="file" />
+            <CardHeader title="3. Documents" description="PAN, Aadhaar, rent agreement, EB bill, GST and MSME are reviewed one by one on the case; the cancelled cheque is stored on the case and listed in its note." icon="file" />
             <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
               {SLOTS.map((s) => (
                 <DropSlot key={s.key} slot={s} file={docs[s.key]} onPick={(f) => setDocs((d) => ({ ...d, [s.key]: f }))} onRemove={() => setDocs((d) => ({ ...d, [s.key]: undefined }))} />

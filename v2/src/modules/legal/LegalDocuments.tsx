@@ -10,7 +10,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { ShareOriginalModal, UploadSignedModal } from './DocDialogs'
+import { ShareOriginalModal, UploadSignedModal, type UploadChoice } from './DocDialogs'
 import { myDocs, mySites, rq, useNetworkIndex } from './data'
 import { DOC_KINDS, DOC_META, LEGAL_STATUSES, StatusPill, ViewOnlyNote, day, docPath, enc, errText, isOverdue, useLegalAccess, type DocKind, type LegalDoc } from './shared'
 
@@ -61,7 +61,7 @@ export default function LegalDocuments() {
   const [exporting, setExporting] = useState(false)
   const [sites, setSites] = useState<Map<string, DirSite>>(new Map())
   const net = useNetworkIndex()
-  const uploadKind = values.upload ? ((DOC_KINDS as string[]).includes(values.upload) ? (values.upload as DocKind) : 'LOI') : null
+  const uploadKind: UploadChoice | null = values.upload ? ([...DOC_KINDS, 'CHQ', 'OTH'] as string[]).includes(values.upload) ? (values.upload as UploadChoice) : 'LOI' : null
 
   useEffect(() => {
     void (fr ? myDirectory() : directory()).then(setSites)
@@ -196,6 +196,7 @@ export default function LegalDocuments() {
       />
       <ViewOnlyNote />
 
+
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
@@ -247,10 +248,6 @@ export default function LegalDocuments() {
                     <Button variant="secondary" size="sm" onClick={clearAll}>
                       Clear filters
                     </Button>
-                  ) : a.create ? (
-                    <Button size="sm" icon="plus" onClick={() => update({ upload: kind || 'LOI' }, { replace: true })}>
-                      Upload signed copy
-                    </Button>
                   ) : null
                 }
               />
@@ -277,7 +274,7 @@ export default function LegalDocuments() {
                         {d.siteId}
                       </Link>
                       <span className="block max-w-[16rem] truncate text-[11px] text-muted" title={s ? [s.location, s.district, s.state].filter(Boolean).join(', ') : undefined}>
-                        ATM {d.atmId || '—'}
+                        ATM {d.atmId || 'pending'}
                         {s ? ` · ${[s.location, s.district, s.state].filter(Boolean).join(', ')}` : ''}
                       </span>
                     </span>

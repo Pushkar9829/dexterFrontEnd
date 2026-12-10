@@ -1,14 +1,17 @@
-// Site record › TIS (§16): create / edit TIS details; verification drives the TIS step.
+// Site record › TIS (§16): create / edit TIS details; the close date drives the TIS step (client 09.12.2026: no
+// verification / verified by / remarks / SFR / vendor; Fabrication dropped from the works).
 import { useState } from 'react'
-import { CURRENT_ACTOR, nowIso, tisWorksFor, TIS_WORK_STATUSES, useCategories, type SfrDetails, type Site, type StepStatus, type TisDetails, type TisWork, type TisWorkKey } from '@/data/network'
-import { Button, Field, Input, Select, Textarea } from '~/ds/ui'
+import { nowIso, tisWorksFor, TIS_WORK_STATUSES, useCategories, type Site, type StepStatus, type TisDetails, type TisWork, type TisWorkKey } from '@/data/network'
+import { Button, Field, Input, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { Facts, Panel, Status, Val, dDate, todayIso } from './lib'
 import { saveSite } from './actions'
+import { uploadFile } from '@/lib/api'
+import { openStored } from '../legal/shared'
 
-type TisForm = { createdBy: string; otherName: string; responsible: string; createdOn: string; photos: number; verification: TisDetails['verification']; verifiedBy: string; remarks: string; model: '' | 'Back Room' | 'Cabinet'; sfr: SfrDetails; works: Partial<Record<TisWorkKey, TisWork>> }
-type TisErrors = Partial<Record<keyof TisForm | 'sfrStatus', string>>
+type TisForm = { createdBy: string; otherName: string; responsible: string; createdOn: string; closedOn: string; photos: number; model: '' | 'Back Room' | 'Cabinet'; works: Partial<Record<TisWorkKey, TisWork>> }
+type TisErrors = Partial<Record<keyof TisForm, string>>
 
 export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
   const cats = useCategories()
@@ -23,8 +26,7 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
   const open = () =>
     setForm({
       createdBy: t?.createdBy ?? '', otherName: t?.otherName ?? '', responsible: t?.responsible ?? '', createdOn: t?.createdOn ?? todayIso(),
-      photos: t?.photos ?? 0, verification: t?.verification ?? 'Pending', verifiedBy: t?.verifiedBy ?? '', remarks: t?.remarks ?? '',
-      model: t?.model ?? '', sfr: t?.sfr ?? { status: 'Pending' }, works: t?.works ?? {},
+      closedOn: t?.closedOn ?? '', photos: t?.photos ?? 0, model: t?.model ?? '', works: t?.works ?? {},
     })
   const save = async () => {
     if (!form || busy) return
@@ -33,26 +35,24 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
     if (form.createdBy === otherName && !form.otherName.trim()) e.otherName = 'Enter the person or entity name for "Other".'
     if (!form.responsible.trim()) e.responsible = 'Enter the responsible person or entity.'
     if (!form.createdOn) e.createdOn = 'Enter the TIS creation date.'
-    if (form.verification === 'Verified' && !form.verifiedBy.trim()) e.verifiedBy = 'Enter who verified the TIS.'
-    if (form.verification === 'Rejected' && !form.remarks.trim()) e.remarks = 'Give a remark when rejecting.'
-    // UAT 08.12 §7.1/§7.2 (same rule as the server): verified only after the SFR and every applicable work are done
+    // same rule as the server: the TIS closes only with a site model and every applicable work Completed or N/A
     const applicable = tisWorksFor(form.model || undefined)
     const itemised = Object.keys(form.works).length > 0
-    if (form.verification === 'Verified' && itemised) {
-      if (form.sfr.status !== 'Done') e.sfrStatus = 'Complete the Site Feasibility Report before verifying TIS.'
+    if (form.closedOn) {
       const open = applicable.filter((w) => !['Completed', 'N/A'].includes(form.works[w.key]?.status ?? 'Pending')).map((w) => w.label)
-      if (open.length) e.model = `Works still open: ${open.join(', ')}`
+      if (!form.model) e.model = 'Choose the site model before closing the TIS.'
+      else if (open.length) e.model = `Works still open: ${open.join(', ')}`
+      if (form.createdOn && form.closedOn < form.createdOn) e.closedOn = 'The close date cannot be before the creation date.'
+      else if (form.closedOn > todayIso()) e.closedOn = 'The close date cannot be in the future.'
     }
-    if (form.sfr.status === 'Done' && !form.sfr.inspectedOn) e.sfrStatus = 'Enter the SFR inspection date.'
     setErrors(e)
     if (Object.keys(e).length) return
     const tis: TisDetails = {
       createdBy: form.createdBy, otherName: form.createdBy === otherName ? form.otherName.trim() : undefined, responsible: form.responsible.trim(),
-      createdOn: form.createdOn, photos: form.photos, verification: form.verification, verifiedBy: form.verification === 'Pending' ? undefined : form.verifiedBy.trim() || undefined,
-      remarks: form.remarks.trim() || undefined,
+      createdOn: form.createdOn, photos: itemised ? applicable.filter((w) => form.works[w.key]?.photoFileId).length : form.photos,
+      closedOn: form.closedOn || undefined, verification: form.closedOn ? 'Verified' : 'Pending',
       model: form.model || undefined,
-      sfr: form.sfr.status === 'Pending' && !form.sfr.vendor && !form.sfr.inspectedBy && !t?.sfr ? undefined : { ...form.sfr, vendor: form.sfr.vendor?.trim() || undefined, inspectedBy: form.sfr.inspectedBy?.trim() || undefined, remark: form.sfr.remark?.trim() || undefined, inspectedOn: form.sfr.inspectedOn || undefined },
-      works: itemised ? Object.fromEntries(applicable.filter((w) => form.works[w.key]).map((w) => [w.key, { ...form.works[w.key]!, vendor: form.works[w.key]!.vendor?.trim() || undefined, remark: form.works[w.key]!.remark?.trim() || undefined }])) : undefined,
+      works: itemised ? Object.fromEntries(applicable.filter((w) => form.works[w.key]).map((w) => { const x = form.works[w.key]!; return [w.key, { status: x.status, photoFileId: x.photoFileId, photoName: x.photoName }] })) : undefined,
     }
     const now = nowIso()
     setBusy(true)
@@ -60,10 +60,10 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
       site.siteId,
       (s) => {
         const cur = s.steps.tis
-        const status: StepStatus = tis.verification === 'Verified' ? 'Completed' : cur.status === 'Not Started' || cur.status === 'Completed' ? 'In Progress' : cur.status
+        const status: StepStatus = tis.closedOn ? 'Completed' : cur.status === 'Not Started' || cur.status === 'Completed' ? 'In Progress' : cur.status
         return { tis, steps: status === cur.status ? s.steps : { ...s.steps, tis: { ...cur, status, since: now, updatedAt: now } } }
       },
-      { action: t ? 'TIS details updated' : 'TIS created', before: t ? `${t.createdBy} · ${t.verification}` : undefined, after: `${tis.createdBy}${tis.otherName ? ` (${tis.otherName})` : ''} · ${tis.verification}` },
+      { action: t ? 'TIS details updated' : 'TIS created', before: t ? `${t.createdBy} · ${t.closedOn ? `closed ${t.closedOn}` : 'open'}` : undefined, after: `${tis.createdBy}${tis.otherName ? ` (${tis.otherName})` : ''} · ${tis.closedOn ? `closed ${tis.closedOn}` : 'open'}` },
     )
     setBusy(false)
     if (!res.ok) return toast.error(res.error)
@@ -73,10 +73,6 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
   const set = <K extends keyof TisForm>(k: K, v: TisForm[K]) => {
     setForm((x) => (x ? { ...x, [k]: v } : x))
     setErrors((x) => ({ ...x, [k]: undefined }))
-  }
-  const setSfr = (p: Partial<SfrDetails>) => {
-    setForm((x) => (x ? { ...x, sfr: { ...x.sfr, ...p } } : x))
-    setErrors((x) => ({ ...x, sfrStatus: undefined }))
   }
   const setWork = (k: TisWorkKey, p: Partial<TisWork>) => {
     setForm((x) => (x ? { ...x, works: { ...x.works, [k]: { status: 'Pending', ...x.works[k], ...p } } } : x))
@@ -128,59 +124,9 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
           <Field label="TIS creation date" required error={errors.createdOn} htmlFor="tis-date">
             <Input id="tis-date" type="date" invalid={!!errors.createdOn} value={form.createdOn} onChange={(e: { target: { value: string } }) => set('createdOn', val(e))} />
           </Field>
-          <Field label="TIS photos" hint="Counts the photos added">
-            <label className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-2.5 text-[13px] text-brand-700 hover:border-brand-500">
-              <Icon name="image" size={14} /> Add photos · {form.photos} uploaded
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const n = e.target.files?.length ?? 0
-                  if (n) set('photos', form.photos + n)
-                  e.target.value = ''
-                }}
-              />
-            </label>
+          <Field label="TIS close date" error={errors.closedOn} hint="Closes the TIS (step completed); needs the site model and every work Completed or N/A." htmlFor="tis-close">
+            <Input id="tis-close" type="date" invalid={!!errors.closedOn} min={form.createdOn || undefined} max={todayIso()} value={form.closedOn} onChange={(e: { target: { value: string } }) => set('closedOn', val(e))} />
           </Field>
-          <Field label="Verification" required htmlFor="tis-ver">
-            <Select id="tis-ver" value={form.verification} onChange={(e: { target: { value: string } }) => set('verification', (val(e) || 'Pending') as TisDetails['verification'])}>
-              {['Pending', 'Verified', 'Rejected'].map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </Select>
-          </Field>
-          {form.verification !== 'Pending' ? (
-            <Field label="Verified by" required error={errors.verifiedBy} htmlFor="tis-verby">
-              <Input id="tis-verby" invalid={!!errors.verifiedBy} value={form.verifiedBy} placeholder={CURRENT_ACTOR} onChange={(e: { target: { value: string } }) => set('verifiedBy', val(e))} />
-            </Field>
-          ) : null}
-          <Field label="Remarks" required={form.verification === 'Rejected'} error={errors.remarks} htmlFor="tis-rem" className="sm:col-span-2 lg:col-span-3">
-            <Textarea id="tis-rem" invalid={!!errors.remarks} value={form.remarks} onChange={(e: { target: { value: string } }) => set('remarks', val(e))} />
-          </Field>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <p className="mb-2 text-[13px] font-semibold text-ink">Site Feasibility Report (SFR)</p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="SFR status" error={errors.sfrStatus} htmlFor="sfr-status">
-                <Select id="sfr-status" invalid={!!errors.sfrStatus} value={form.sfr.status} onChange={(e: { target: { value: string } }) => setSfr({ status: val(e) as SfrDetails['status'] })}>
-                  {['Pending', 'Done'].map((o) => <option key={o}>{o}</option>)}
-                </Select>
-              </Field>
-              <Field label="Inspection date" htmlFor="sfr-date">
-                <Input id="sfr-date" type="date" value={form.sfr.inspectedOn ?? ''} onChange={(e: { target: { value: string } }) => setSfr({ inspectedOn: val(e) })} />
-              </Field>
-              <Field label="Inspected by" htmlFor="sfr-by">
-                <Input id="sfr-by" value={form.sfr.inspectedBy ?? ''} onChange={(e: { target: { value: string } }) => setSfr({ inspectedBy: val(e) })} />
-              </Field>
-              <Field label="TIS vendor (assigned from the SFR)" htmlFor="sfr-vendor">
-                <Input id="sfr-vendor" value={form.sfr.vendor ?? ''} onChange={(e: { target: { value: string } }) => setSfr({ vendor: val(e) })} />
-              </Field>
-              <Field label="SFR remark" htmlFor="sfr-rem" className="sm:col-span-2">
-                <Input id="sfr-rem" value={form.sfr.remark ?? ''} onChange={(e: { target: { value: string } }) => setSfr({ remark: val(e) })} />
-              </Field>
-            </div>
-          </div>
           <div className="sm:col-span-2 lg:col-span-3">
             <div className="mb-2 flex flex-wrap items-end gap-3">
               <p className="text-[13px] font-semibold text-ink">TIS works</p>
@@ -192,9 +138,9 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
               </Field>
             </div>
             <div className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[640px] text-[13px]">
+              <table className="w-full min-w-[480px] text-[13px]">
                 <thead className="bg-brand-50 text-left">
-                  <tr>{['Work', 'Status', 'Vendor', 'Remark'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
+                  <tr>{['Work', 'Status', 'Photo'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {tisWorksFor(form.model || undefined).map((w) => {
@@ -207,15 +153,14 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
                             {TIS_WORK_STATUSES.map((o) => <option key={o}>{o}</option>)}
                           </Select>
                         </td>
-                        <td className="px-3 py-2"><Input aria-label={`${w.label} vendor`} value={wk?.vendor ?? ''} onChange={(e: { target: { value: string } }) => setWork(w.key, { vendor: val(e) })} /></td>
-                        <td className="px-3 py-2"><Input aria-label={`${w.label} remark`} value={wk?.remark ?? ''} onChange={(e: { target: { value: string } }) => setWork(w.key, { remark: val(e) })} /></td>
+                        <td className="px-3 py-2"><WorkPhoto siteId={site.siteId} label={w.label} work={wk} onChange={(p) => setWork(w.key, p)} /></td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
             </div>
-            <p className="mt-1 text-[11px] text-muted">Once works are recorded, TIS can be verified only when the SFR is Done and every work is Completed or N/A.</p>
+            <p className="mt-1 text-[11px] text-muted">The TIS can be closed (close date) only when every work is Completed or N/A.</p>
           </div>
         </div>
       ) : (
@@ -224,15 +169,9 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
             { label: 'TIS created by', value: <Val v={t ? `${t.createdBy}${t.otherName ? ` — ${t.otherName}` : ''}` : ''} /> },
             { label: 'Responsible person or entity', value: <Val v={t?.responsible} /> },
             { label: 'TIS creation date', value: <Val v={dDate(t?.createdOn)} /> },
-            { label: 'Photos uploaded', value: <Val v={t ? String(t.photos) : ''} /> },
-            { label: 'Verification', value: <Status s={t?.verification} /> },
-            { label: 'Verified by', value: <Val v={t?.verifiedBy} /> },
+            { label: 'TIS close date', value: <Val v={dDate(t?.closedOn)} /> },
             { label: 'TIS step', value: <Status s={site.steps.tis?.status} /> },
-            { label: 'Remarks', value: t?.remarks || '—', wide: true },
             { label: 'Site model', value: t?.model || '—' },
-            { label: 'SFR', value: t?.sfr ? <Status s={t.sfr.status} /> : '—' },
-            { label: 'SFR inspected', value: t?.sfr?.inspectedOn ? `${dDate(t.sfr.inspectedOn)}${t.sfr.inspectedBy ? ` · ${t.sfr.inspectedBy}` : ''}` : '—' },
-            { label: 'TIS vendor', value: t?.sfr?.vendor || '—' },
             {
               label: 'TIS works',
               wide: true,
@@ -241,7 +180,11 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
                   {tisWorksFor(t.model).map((w) => (
                     <span key={w.key}>
                       {w.label}: <b>{t.works?.[w.key]?.status ?? 'Pending'}</b>
-                      {t.works?.[w.key]?.vendor ? ` (${t.works[w.key]!.vendor})` : ''}
+                      {t.works?.[w.key]?.photoFileId ? (
+                        <button type="button" className="ml-1 inline-flex items-center gap-0.5 text-brand-700 hover:underline" title={t.works[w.key]!.photoName} onClick={() => void openStored(t.works?.[w.key]?.photoFileId).catch(() => toast.error('Could not open the photo'))}>
+                          <Icon name="image" size={12} />photo
+                        </button>
+                      ) : null}
                     </span>
                   ))}
                 </span>
@@ -253,5 +196,42 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
         />
       )}
     </Panel>
+  )
+}
+
+/** Client 08.12.2026: one photo per TIS work row (cabinet, back room, stand…), uploaded to the site's files. */
+function WorkPhoto({ siteId, label, work, onChange }: { siteId: string; label: string; work?: TisWork; onChange: (p: Partial<TisWork>) => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const pick = async (f?: File) => {
+    if (!f) return
+    if (!f.type.startsWith('image/')) return toast.error('Choose an image file')
+    setBusy(true)
+    try {
+      const r = await uploadFile(f, { entity: 'site', ref: siteId })
+      onChange({ photoFileId: r.fileId, photoName: r.name })
+    } catch (e) {
+      toast.error('Photo upload failed', e instanceof Error ? e.message : undefined)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (work?.photoFileId)
+    return (
+      <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <button type="button" className="inline-flex max-w-32 items-center gap-1 truncate text-brand-700 hover:underline" title={work.photoName} onClick={() => void openStored(work.photoFileId).catch(() => toast.error('Could not open the photo'))}>
+          <Icon name="image" size={13} />
+          <span className="truncate">{work.photoName || 'Photo'}</span>
+        </button>
+        <button type="button" aria-label={`Remove ${label} photo`} className="text-muted hover:text-danger-700" onClick={() => onChange({ photoFileId: undefined, photoName: undefined })}>
+          <Icon name="x" size={13} />
+        </button>
+      </span>
+    )
+  return (
+    <label className={`flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-line-strong px-2 text-[12.5px] text-brand-700 hover:border-brand-500 ${busy ? 'opacity-60' : ''}`}>
+      <Icon name="image" size={13} /> {busy ? 'Uploading…' : 'Add photo'}
+      <input type="file" accept="image/*" className="hidden" aria-label={`${label} photo`} disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+    </label>
   )
 }

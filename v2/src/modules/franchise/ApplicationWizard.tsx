@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { apiEnabled, post, put } from '@/lib/api'
-import { emptyForm, LOCATIONS, type Application, type ApplicantType, type ApplicationForm, type AppStatus } from '@/data/applications'
+import { emptyForm, imagesOf, LOCATIONS, type Application, type ApplicantType, type ApplicationForm, type AppStatus } from '@/data/applications'
 import { getApplication, refreshApplication, saveApplication } from '@/data/applicationStore'
 import { addFranchise, saveDossier, type Tier } from '@/data/franchises'
 import { MASTER_SECTIONS } from '@/pages/onboarding/wizard/master/types'
@@ -53,7 +53,7 @@ type ApiApplication = { appId: string; status: AppStatus; applicantName: string 
 /** Initial form: the application's own, or a blank one set up for the requested tier (as the current wizard). */
 function initialForm(app: Application | null | undefined, initialTier?: Tier): ApplicationForm {
   let form: ApplicationForm
-  if (app?.form) form = { ...emptyForm(), ...app.form }
+  if (app?.form) form = { ...emptyForm(), ...app.form, images: imagesOf(app.form.images as ApplicationForm['images'] | undefined) }
   else {
     form = emptyForm()
     if (initialTier === 'Super Master') {
@@ -201,9 +201,12 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
     }
   }, [])
 
-  const set = (patch: Patch) => {
+  /** A patch, or a function of the latest form — async callers (uploads) must use the function form, or two uploads
+   *  finishing close together each write back their own stale copy of the list and one is lost. */
+  const set = (patch: Patch | ((f: ApplicationForm) => Patch)) => {
     dirty.current = true
-    setForm((f) => ({ ...f, ...patch }))
+    setForm((f) => ({ ...f, ...(typeof patch === 'function' ? patch(f) : patch) }))
+    if (typeof patch === 'function') return
     const keys = Object.keys(patch)
     if (keys.some((k) => errors[k])) setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))))
   }
@@ -286,7 +289,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
         }
       }
     } else {
-      for (let s = 1; s <= 4; s++) {
+      for (const s of [1, 2, 3, 4, 6]) {
         const e = checkStep(s)
         if (Object.keys(e).length) {
           go(s)

@@ -29,10 +29,12 @@ import {
   type NetworkStatus,
   type ParentRef,
   type Tier,
+  MASTER_VIEW_ONLY,
 } from './shared'
 import { GstSummary } from './ApplicationDocs'
 import { DossierCard, DossierModal } from './recordDossier'
 import { AccountsTab, ApnaTab, ClfTab, LegalTab, ProjectTab, SdTab, TeamTab } from './FranchiseTabs'
+import { FranchiseJourney, SiteCards, SitesSummary, StatusHistory, useFranchiseReport, type Report } from './FranchiseReport'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
 // from separate hubs). Overview + edit + status change, network (children), sites, KYC, transfers, exits and history.
@@ -55,9 +57,11 @@ export default function FranchiseRecord() {
   const { id = '' } = useParams()
   const frId = decodeURIComponent(id)
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const allowFr = useRights('Franchise')
-  const tab = params.get('tab') || 'overview'
+  // tabs follow the work order; old tab links (?tab=kyc, ?tab=sd …) still land on the tab that now holds them
+  const tab = TAB_ALIAS[params.get('tab') ?? ''] ?? (params.get('tab') || 'overview')
+  const rep = useFranchiseReport(frId)
   const [editing, setEditing] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [dossierOpen, setDossierOpen] = useState(false)
@@ -67,8 +71,8 @@ export default function FranchiseRecord() {
   // AND the current network profile's role rules, so v2 is never looser: "Edit profile" was off for Franchisee, Engineer
   // and MIS Team; the Status tab allowed only Admin, Super Admin and Project Head.
   const role = useMyRole()
-  const canEdit = allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
-  const canChangeStatus = allowFr('Approve') && ['Admin', 'Super Admin', 'Project Head'].includes(role)
+  const canEdit = !MASTER_VIEW_ONLY && allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
+  const canChangeStatus = !MASTER_VIEW_ONLY && allowFr('Approve') && ['Admin', 'Super Admin', 'Project Head'].includes(role)
 
   if (fr.error && !fr.data) {
     return (
@@ -118,54 +122,142 @@ export default function FranchiseRecord() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted tabular-nums">
-        {f.frId} · {f.code} · {TIER_LONG[f.tier]} · {f.city}, {f.state}
+      <p className="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
+        <span>{f.frId} · {f.code} · {TIER_LONG[f.tier]} · {f.city}, {f.state}</span>
+        {MASTER_VIEW_ONLY ? <Badge tone="neutral" icon="eye" title="Master data is view only. Changes are made in Onboarding, Legal & Compliance, Finance, Projects and Transfers / Exits.">View only</Badge> : null}
       </p>
       {locked ? (
         <Alert tone="info" className="mb-3">
           This franchise has exited. Its record and history are kept; it cannot be edited or remapped.
         </Alert>
       ) : null}
+      {rep.data ? <FranchiseJourney r={rep.data} /> : null}
 
       <Tabs
         param="tab"
         tabs={[
           { value: 'overview', label: 'Overview' },
           ...(f.tier !== 'Franchise' ? [{ value: 'network', label: 'Network' }] : []),
-          { value: 'sites', label: 'Sites' },
-          { value: 'kyc', label: 'KYC' },
-          { value: 'transfers', label: 'Transfers' },
-          { value: 'exits', label: 'Exits' },
-          { value: 'history', label: 'History' },
+          { value: 'registration', label: 'Registration & KYC' },
+          { value: 'sites', label: `Sites & ATMs${rep.data ? ` (${rep.data.sites.length})` : ''}` },
           { value: 'legal', label: 'Legal' },
-          { value: 'accounts', label: 'Accounts' },
-          { value: 'sd', label: 'SD' },
-          { value: 'clf', label: 'CLF' },
-          { value: 'apna', label: 'Apna App' },
-          { value: 'project', label: 'Project' },
+          { value: 'finance', label: 'Finance' },
+          { value: 'project', label: 'Installation' },
+          { value: 'golive', label: 'Go-live' },
           { value: 'team', label: 'Team' },
+          { value: 'changes', label: 'Transfers & exits' },
+          { value: 'history', label: `Status history${rep.data ? ` (${rep.data.timeline.length})` : ''}` },
         ]}
       />
 
-      {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? <Overview f={f} onEditDossier={canEdit && !locked ? () => setDossierOpen(true) : undefined} /> : null}
-      {tab === 'network' && f.tier !== 'Franchise' ? <NetworkTab f={f} /> : null}
-      {tab === 'sites' ? <SitesTab f={f} /> : null}
-      {tab === 'kyc' ? <KycTab f={f} /> : null}
-      {tab === 'transfers' ? <TransfersTab f={f} /> : null}
-      {tab === 'exits' ? <ExitsTab f={f} /> : null}
-      {tab === 'history' ? <HistoryTab f={f} /> : null}
-      {tab === 'legal' ? <LegalTab f={f} /> : null}
-      {tab === 'accounts' ? <AccountsTab f={f} /> : null}
-      {tab === 'sd' ? <SdTab f={f} /> : null}
-      {tab === 'clf' ? <ClfTab f={f} /> : null}
-      {tab === 'apna' ? <ApnaTab f={f} /> : null}
-      {tab === 'project' ? <ProjectTab f={f} /> : null}
-      {tab === 'team' ? <TeamTab f={f} /> : null}
+      <div className="flex flex-col gap-4">
+        {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? (
+          <FlowOverview f={f} rep={rep} onOpenSite={(siteId) => setParams({ tab: 'sites', site: siteId })} onAllHistory={() => setParams({ tab: 'history' })} />
+        ) : null}
+        {tab === 'network' && f.tier !== 'Franchise' ? <NetworkTab f={f} /> : null}
+        {tab === 'registration' ? (
+          <>
+            <KycTab f={f} />
+            <DossierCard f={f} onEdit={canEdit && !locked ? () => setDossierOpen(true) : undefined} />
+          </>
+        ) : null}
+        {tab === 'sites' ? <ReportPart rep={rep}>{(r) => <SiteCards r={r} focus={params.get('site') ?? undefined} />}</ReportPart> : null}
+        {tab === 'legal' ? <LegalTab f={f} /> : null}
+        {tab === 'finance' ? (
+          <>
+            <SiteMasterCard frId={f.frId} proposed={settlementProposed(f)} />
+            <AccountsTab f={f} />
+            <SdTab f={f} />
+            <ClfTab f={f} />
+          </>
+        ) : null}
+        {tab === 'project' ? <ProjectTab f={f} /> : null}
+        {tab === 'golive' ? <ApnaTab f={f} /> : null}
+        {tab === 'team' ? <TeamTab f={f} /> : null}
+        {tab === 'changes' ? (
+          <>
+            <TransfersTab f={f} />
+            <ExitsTab f={f} />
+          </>
+        ) : null}
+        {tab === 'history' ? (rep.error && !rep.data ? <HistoryTab f={f} /> : <ReportPart rep={rep}>{(r) => <StatusHistory timeline={r.timeline} fileName={`${f.frId}-status-history`} />}</ReportPart>) : null}
+      </div>
 
       {editing ? <EditModal f={f} onClose={() => setEditing(false)} onSaved={(next) => (fr.setData(next), setEditing(false))} /> : null}
       {dossierOpen ? <DossierModal f={f} onClose={() => setDossierOpen(false)} onSaved={(next) => (fr.setData(next), setDossierOpen(false))} /> : null}
       {statusOpen ? <StatusModal f={f} onClose={() => setStatusOpen(false)} onSaved={(next) => (fr.setData(next), setStatusOpen(false))} /> : null}
     </div>
+  )
+}
+
+const TAB_ALIAS: Record<string, string> = { kyc: 'registration', accounts: 'finance', sd: 'finance', clf: 'finance', apna: 'golive', transfers: 'changes', exits: 'changes' }
+
+type ReportLoad = ReturnType<typeof useFranchiseReport>
+function ReportPart({ rep, children }: { rep: ReportLoad; children: (r: Report) => React.ReactNode }) {
+  if (rep.error && !rep.data) return <ErrorState message={rep.error} onRetry={rep.reload} />
+  if (!rep.data) return <Loading />
+  return <>{children(rep.data)}</>
+}
+
+/** Overview in work order: who the franchise is and where it stands, its sites with every step, then the latest changes. */
+function FlowOverview({ f, rep, onOpenSite, onAllHistory }: { f: ApiFranchise; rep: ReportLoad; onOpenSite: (siteId: string) => void; onAllHistory: () => void }) {
+  const app = rep.data?.application
+  const mobile = f.contactMobile ? `+91 ${f.contactMobile.slice(0, 5)} ${f.contactMobile.slice(5)}` : undefined
+  return (
+    <>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="Franchise" icon="building" />
+          <DetailList
+            items={[
+              { label: 'Franchise ID', value: <span className="tabular-nums">{f.frId}</span> },
+              { label: 'Code · partner', value: [f.code, f.partnerCode].filter(Boolean).join(' · ') || undefined },
+              { label: 'Tier · entity', value: [TIER_LONG[f.tier], f.entity].filter(Boolean).join(' · ') },
+              { label: 'Parent', value: f.parent?.kind && f.parent.kind !== 'Company' && f.parent.id ? <Link className="text-brand-700 hover:underline" to={`/franchise/master-data/${encodeURIComponent(f.parent.id)}`}>{parentText(f.parent)}</Link> : parentText(f.parent) },
+              { label: 'Location', value: [f.city, f.state].filter(Boolean).join(', ') },
+              { label: 'ATMs', value: <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
+            ]}
+          />
+        </Card>
+        <Card>
+          <CardHeader title="Registration & status" icon="checkCircle" />
+          <DetailList
+            items={[
+              { label: 'Network status', value: <ToneBadge map={NETWORK_TONE} value={f.status} /> },
+              { label: 'KYC', value: <ToneBadge map={FR_KYC_TONE} value={f.kyc} /> },
+              ...(f.appGst ? [{ label: 'GST certificate', value: <GstSummary gst={f.appGst} /> }] : []),
+              { label: 'Application', value: app ? <Link className="text-brand-700 hover:underline tabular-nums" to={`/onboarding/applications/${encodeURIComponent(app.appId)}`}>{app.appId}</Link> : undefined },
+              { label: 'Approved', value: app?.decision ? `${fmtDateTime(app.decision.at)} by ${app.decision.by}` : undefined },
+              { label: 'Created', value: f.createdAt ? `${fmtDateTime(f.createdAt)}${f.createdByName || f.createdBy ? ` by ${f.createdByName || f.createdBy}` : ''}` : undefined },
+            ]}
+          />
+        </Card>
+        <Card>
+          <CardHeader title="Agreement & contacts" icon="fileText" />
+          <DetailList
+            items={[
+              { label: 'Owner', value: f.owner },
+              { label: 'Mobile', value: mobile },
+              { label: 'Email', value: f.contactEmail },
+              { label: 'Agreement', value: f.agreementNo ? `${f.agreementNo}${f.agreementValidTill ? ` · till ${fmtDate(f.agreementValidTill)}` : ''}` : undefined },
+              { label: 'Reporting manager', value: f.reportingManager },
+              { label: 'Last updated', value: f.updatedAt ? fmtDateTime(f.updatedAt) : undefined },
+            ]}
+          />
+        </Card>
+      </div>
+      <ReportPart rep={rep}>{(r) => <SitesSummary r={r} onOpen={onOpenSite} />}</ReportPart>
+      {rep.data ? (
+        <div>
+          <StatusHistory timeline={rep.data.timeline} fileName={`${f.frId}-status-history`} limit={8} />
+          {rep.data.timeline.length > 8 ? (
+            <div className="mt-2 text-right">
+              <Button variant="ghost" size="sm" iconRight="chevronRight" onClick={onAllHistory}>View all {rep.data.timeline.length} entries</Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   )
 }
 
@@ -187,10 +279,14 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
             { label: 'State', value: f.state },
             { label: 'City / district', value: f.city },
             { label: 'ATMs', value: <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
+            // client 09.12.2026: the Site ID from the registration form, shown until the site record is created
+            ...(!f.atms && (f as { dossier?: { siteNumber?: string } }).dossier?.siteNumber
+              ? [{ label: 'Site ID', value: <span className="tabular-nums">{(f as { dossier?: { siteNumber?: string } }).dossier!.siteNumber} <span className="text-[12px] text-muted">· not created yet (Start site installation)</span></span> }]
+              : []),
           ]}
         />
       </Card>
-      <SiteMasterCard frId={f.frId} />
+      <SiteMasterCard frId={f.frId} proposed={settlementProposed(f)} />
       </div>
       <div className="flex flex-col gap-4">
         <Card>
@@ -240,6 +336,8 @@ type SiteMasterRow = {
   sd: { required: number; received: number; refunded: number; pending: number; waiting: number; entries: number }
   clf: { count: number; total: number; waiting: number }
 }
+/** Registration item 42: proposed WLA settlement bank + branch (kept on the dossier) — shown until Finance maps the account. */
+const settlementProposed = (f: object) => { const d = (f as { dossier?: { wlaBankName?: string; proposedBranch?: string } }).dossier; return [d?.wlaBankName, d?.proposedBranch].filter(Boolean).join(' · ') || undefined }
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`
 const accText = (a?: MasterAcc) => (a?.accountNo ? `${a.bank ?? ''} ${a.accountNo.length > 4 ? `••${a.accountNo.slice(-4)}` : a.accountNo}`.trim() : null)
 
@@ -248,7 +346,7 @@ const accText = (a?: MasterAcc) => (a?.accountNo ? `${a.bank ?? ''} ${a.accountN
  * (saving, settlement, WLA, payout), Security Deposit and CLF — so the sites' data is never mixed. Updated
  * automatically as SD / CLF / account mappings are approved. Needs Finance › View; hidden otherwise.
  */
-function SiteMasterCard({ frId }: { frId: string }) {
+function SiteMasterCard({ frId, proposed }: { frId: string; proposed?: string }) {
   const navigate = useNavigate()
   const r = useApi(() => get<{ sites: SiteMasterRow[] }>(`/finance/accounts/site-master/${encodeURIComponent(frId)}`), [frId])
   if (r.error && !r.data) return null
@@ -266,14 +364,14 @@ function SiteMasterCard({ frId }: { frId: string }) {
             <div key={s.siteId} className="px-4 py-2.5 text-[13px]">
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="font-medium text-brand-700 tabular-nums hover:underline" onClick={() => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}>
-                  ATM {s.atmId} · Site {s.siteId}
+                  ATM {s.atmId || 'pending (Tech live)'} · Site {s.siteId}
                 </button>
                 {s.plan ? <Badge>{s.plan}</Badge> : null}
                 {s.missing.length ? <Badge tone="warning">Mapping missing: {s.missing.join(', ')}</Badge> : <Badge tone="success">Accounts mapped</Badge>}
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs sm:grid-cols-3">
                 <span className="text-muted">Saving: <span className="text-ink">{accText(s.saving) ?? '—'}</span></span>
-                <span className="text-muted">Settlement: <span className="text-ink">{accText(s.settlement) ?? '—'}</span></span>
+                <span className="text-muted">Settlement: <span className="text-ink">{accText(s.settlement) ?? (proposed ? `Proposed: ${proposed} (registration)` : '—')}</span></span>
                 <span className="text-muted">WLA: <span className="text-ink">{accText(s.wla) ?? '—'}</span></span>
                 <span className="text-muted">Payout: <span className="text-ink">{accText(s.payout) ?? '—'}</span></span>
                 <span className="text-muted">
@@ -368,72 +466,6 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
   )
 }
 
-/** Sites: paged from the server (GET /sites?frId=…, up to 200 a page) with the real total. */
-function SitesTab({ f }: { f: ApiFranchise }) {
-  const navigate = useNavigate()
-  const toast = useToast()
-  const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(25)
-  const [exporting, setExporting] = useState(false)
-  const data = useApi(() => get<Page<Site>>('/sites', { frId: f.frId, page, limit }), [f.frId, page, limit])
-  const total = data.data?.total ?? 0
-  const exportCsv = async () => {
-    setExporting(true)
-    try {
-      const rows = await fetchAll<Site>('/sites', { frId: f.frId })
-      downloadCsv(
-        `${f.frId}-sites-${csvDate()}`,
-        ['Site ID', 'ATM ID', 'Location', 'District', 'State', 'Type', 'Installation', 'Operational'],
-        rows.map((s) => [s.siteId, s.atmId ?? '', s.location ?? '', s.district ?? '', s.state ?? '', s.siteType ?? '', s.installation ?? '', s.operational ? 'Yes' : 'No']),
-      )
-      toast.success(`${rows.length} sites exported`)
-    } catch (e) {
-      toast.error('Could not export', message(e))
-    } finally {
-      setExporting(false)
-    }
-  }
-  return (
-    <Card className="flex flex-col overflow-hidden">
-      <CardHeader
-        title="Sites"
-        icon="atm"
-        description={data.data ? `${total.toLocaleString('en-IN')} ${total === 1 ? 'site' : 'sites'}` : undefined}
-        action={
-          total ? (
-            <Button size="sm" variant="ghost" icon="download" loading={exporting} onClick={exportCsv}>
-              Export CSV
-            </Button>
-          ) : null
-        }
-      />
-      {data.error && !data.data ? (
-        <ErrorState message={data.error} onRetry={data.reload} />
-      ) : (
-        <div className="flex max-h-[60vh] min-h-40 flex-col">
-          <DataTable
-            loading={data.loading}
-            rows={data.data?.items ?? []}
-            rowKey={(s: Site) => s.siteId}
-            onRowClick={(s: Site) => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}
-            minWidth={820}
-            empty={<EmptyState icon="inbox" title="No sites for this franchise" description={f.tier === 'Franchise' ? 'Sites mapped to this franchise in Site master show up here.' : 'Sites sit under the franchises in this network; open one from the Network tab.'} />}
-            columns={[
-              { key: 'site', header: 'Site', cell: (s: Site) => <span className="block"><span className="block font-medium text-ink tabular-nums">{s.siteId}</span><span className="block text-[11px] text-muted tabular-nums">{s.atmId ?? '—'}</span></span> },
-              { key: 'loc', header: 'Location', cell: (s: Site) => <span className="block max-w-[20rem] truncate" title={s.location}>{s.location ?? '—'}</span> },
-              { key: 'area', header: 'District / state', cell: (s: Site) => [s.district, s.state].filter(Boolean).join(', ') || '—' },
-              { key: 'type', header: 'Type', cell: (s: Site) => s.siteType ?? '—' },
-              { key: 'inst', header: 'Installation', cell: (s: Site) => s.installation ?? '—' },
-              { key: 'op', header: 'Operational', cell: (s: Site) => (s.operational ? <Badge tone="success" dot>Live</Badge> : <Badge>Not live</Badge>) },
-            ]}
-          />
-        </div>
-      )}
-      {total > 0 ? <Pagination page={page} limit={limit} total={total} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} limits={[25, 50, 100, 200]} /> : null}
-    </Card>
-  )
-}
-
 function KycTab({ f }: { f: ApiFranchise }) {
   const navigate = useNavigate()
   const allowOnb = useRights('Onboarding')
@@ -448,7 +480,7 @@ function KycTab({ f }: { f: ApiFranchise }) {
       empty={{ title: 'No KYC case for this franchise', description: `KYC status on the record: ${f.kyc}.` }}
       action={
         // POST /onboarding/kyc needs Onboarding › Create.
-        allowOnb('Create') ? (
+        !MASTER_VIEW_ONLY && allowOnb('Create') ? (
           <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/kyc/upload?franchiseId=${encodeURIComponent(f.frId)}`)}>
             Open KYC case
           </Button>
@@ -481,7 +513,7 @@ function TransfersTab({ f }: { f: ApiFranchise }) {
           <Button size="sm" variant="ghost" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
             All history
           </Button>
-          {f.status !== 'Exited' ? (
+          {!MASTER_VIEW_ONLY && f.status !== 'Exited' ? (
             <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/franchise/transfers/new?fr=${encodeURIComponent(f.frId)}`)}>
               New transfer
             </Button>
@@ -512,7 +544,7 @@ function ExitsTab({ f }: { f: ApiFranchise }) {
       onRowClick={(e) => navigate(`/franchise/exits/${encodeURIComponent(e.exitId)}`)}
       empty={{ title: 'No exit requests', description: 'An exit hands the network over to a new parent and closes the franchise.' }}
       action={
-        f.status !== 'Exited' ? (
+        !MASTER_VIEW_ONLY && f.status !== 'Exited' ? (
           <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/franchise/exits/new?fr=${encodeURIComponent(f.frId)}`)}>
             New exit request
           </Button>

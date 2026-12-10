@@ -48,7 +48,6 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
   const typeNames = cats.settlementTypes.filter((c) => c.active).map((c) => c.name)
   const [form, setForm] = useState<AccForm | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof AccForm, string>>>({})
-  const [reject, setReject] = useState<Remark | null>(null)
   const [stlReq, setStlReq] = useState<{ to: AccountMapping['settlement']; reason: string; error: string } | null>(null)
   const [stlReject, setStlReject] = useState<Remark | null>(null)
   const [stlBusy, setStlBusy] = useState(false)
@@ -106,7 +105,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
     setErrors(e)
     if (Object.keys(e).length) return
     const code = cats.settlementTypes.find((c) => c.name === form.type)?.code ?? form.type
-    const next: AccountMapping = { type: code, bank: form.bank.trim(), holder: form.holder.trim(), accountNo: form.accountNo, ifsc: form.ifsc, branch: form.branch.trim(), mappedOn: form.mappedOn, approval: 'Pending', settlement: 'Pending' }
+    const next: AccountMapping = { type: code, bank: form.bank.trim(), holder: form.holder.trim(), accountNo: form.accountNo, ifsc: form.ifsc, branch: form.branch.trim(), mappedOn: form.mappedOn, approval: 'Approved', settlement: 'Active' }
     setAccBusy('save')
     const res = await saveSite(
       site.siteId,
@@ -125,35 +124,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
     setAccBusy(null)
     if (!res.ok) return toast.error(res.error)
     setForm(null)
-    toast.success(acc ? 'New account mapped' : 'Account mapped', acc ? 'The old account moved to history. Awaiting approval.' : 'Awaiting approval.')
-  }
-  const approve = async () => {
-    if (!acc || accBusy) return
-    setAccBusy('approve')
-    const res = await saveSite(
-      site.siteId,
-      (s) => ({
-        account: s.account ? { ...s.account, approval: 'Approved', settlement: s.account.settlement === 'Pending' ? 'Active' : s.account.settlement } : s.account,
-        steps: s.payout?.status === 'Mapped' ? stepTo(s, 'accountMapping', 'Completed') : s.steps,
-      }),
-      { action: 'Account mapping approved', before: 'Pending', after: 'Approved' },
-    )
-    setAccBusy(null)
-    if (!res.ok) return toast.error(res.error)
-    toast.success('Account mapping approved')
-  }
-  const doReject = async () => {
-    if (!reject || !acc || accBusy) return
-    if (!reject.remark.trim()) return setReject({ ...reject, error: 'Give a remark to reject.' })
-    if (reject.remark.trim().length > 300) return setReject({ ...reject, error: 'Keep the remark within 300 characters.' })
-    setAccBusy('reject')
-    const res = await saveSite(site.siteId, (s) => ({ account: s.account ? { ...s.account, approval: 'Rejected', settlement: 'Stopped' } : s.account }), {
-      action: 'Account mapping rejected', before: acc.approval, after: `Rejected — ${reject.remark.trim()}`, remark: reject.remark.trim(),
-    })
-    setAccBusy(null)
-    if (!res.ok) return setReject((x) => (x ? { ...x, error: res.error } : x))
-    setReject(null)
-    toast.info('Account mapping rejected')
+    toast.success(acc ? 'New account mapped' : 'Account mapped', acc ? 'The old account moved to history.' : undefined)
   }
   // Mock mode only (API mode uses the settlement change request above).
   const setSettlement = async (v: AccountMapping['settlement']) => {
@@ -206,16 +177,6 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
         icon="landmark"
         action={
           <>
-            {acc?.approval === 'Pending' && approver ? (
-              <>
-                <Button size="sm" variant="danger-soft" icon="x" disabled={!!accBusy} onClick={() => setReject({ remark: '', error: '' })}>
-                  Reject
-                </Button>
-                <Button size="sm" variant="success" icon="check" loading={accBusy === 'approve'} disabled={!!accBusy} onClick={approve}>
-                  Approve
-                </Button>
-              </>
-            ) : null}
             {edit ? (
               <Button size="sm" variant="secondary" icon="refresh" onClick={open}>
                 {acc ? 'Change account' : 'Map account'}
@@ -233,7 +194,6 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
             { label: 'IFSC', value: <Val v={acc?.ifsc} /> },
             { label: 'Branch', value: <Val v={acc?.branch} /> },
             { label: 'Mapping date', value: <Val v={dDate(acc?.mappedOn)} /> },
-            { label: 'Approval', value: <Status s={acc?.approval} /> },
             { label: 'Settlement', value: settlementCell },
             { label: 'Account mapping step', value: <Status s={site.steps.accountMapping?.status} /> },
           ]}
@@ -357,7 +317,6 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
           </div>
         ) : null}
       </Modal>
-      <RemarkModal open={!!reject} title="Reject account mapping" value={reject} onChange={setReject} onConfirm={doReject} busy={accBusy === 'reject'} confirmLabel="Reject" />
       <Modal
         open={!!(stlReq && acc)}
         title="Request settlement status change"

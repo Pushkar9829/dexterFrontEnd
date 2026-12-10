@@ -86,7 +86,11 @@ export type KycStatus = 'Awaiting admin approval' | 'Under Verification' | 'Appr
 export const KYC_STATUSES: KycStatus[] = ['Awaiting admin approval', 'Under Verification', 'Approved', 'Resubmission requested']
 export const KYC_TONE: Record<KycStatus, string> = { 'Awaiting admin approval': 'neutral', 'Under Verification': 'info', Approved: 'success', 'Resubmission requested': 'danger' }
 export const KYC_LABEL: Record<KycStatus, string> = { 'Awaiting admin approval': 'Awaiting admin approval', 'Under Verification': 'Awaiting check', Approved: 'Approved', 'Resubmission requested': 'Resubmission requested' }
-export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'Rent Agreement'] as const
+/** Client 08.12.2026: six KYC documents, each verified or rejected (with a reason) on its own. Same list as the server. */
+export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'GST', 'MSME', 'Rent Agreement', 'EB Bill'] as const
+/** Needed before KYC can be approved; GST and MSME are optional but, once uploaded, must be verified too. */
+export const KYC_REQUIRED_DOCS: readonly string[] = ['PAN Card', 'Aadhaar', 'Rent Agreement', 'EB Bill']
+export type KycDocReview = { status: 'Pending' | 'Verified' | 'Rejected'; reason?: string; by?: string; at?: string; method?: 'Manual' | 'API' }
 export type KycDocType = (typeof KYC_DOCS)[number]
 export type KycCase = {
   caseId: string
@@ -98,7 +102,7 @@ export type KycCase = {
   loi: string
   region: string
   status: KycStatus
-  docs: { type: KycDocType; checked: boolean; versions: { v: number; fileId?: string; file: string; at: string; by: string }[] }[]
+  docs: { type: KycDocType; checked: boolean; versions: { v: number; fileId?: string; file: string; at: string; by: string }[]; review?: KycDocReview }[]
   fields: { pan: string; entityType: string; nameOnPan: string; fatherName?: string; dob: string; aadhaarLast4: string; address: string }
   note: string
   checklist: { panActive: boolean; aadhaarConsent: boolean; addressLegible: boolean; rentValid: boolean }
@@ -151,3 +155,7 @@ export const maskTail = (v?: string, keep = 4) => (!v ? '—' : v.length <= keep
 
 /** The franchise's security deposits: the v2 SD register filtered by franchise no. (`/finance/sd/:id` opens a new SD form). */
 export const sdListLink = (frId: string) => `/finance/sd?franchiseeNo=${encodeURIComponent(frId)}`
+
+/** 09.12: Franchise › Master data is view-only (status of the franchise and every site step). Changes happen in the
+ *  owning modules (Onboarding, Legal, Finance, Projects, Transfers / Exits). Set to false to bring the edit buttons back. */
+export const MASTER_VIEW_ONLY = true

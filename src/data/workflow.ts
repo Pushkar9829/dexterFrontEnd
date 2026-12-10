@@ -336,7 +336,7 @@ export const checklistStore = createStore<ChecklistConfig>('dexter.wf.checklists
   ],
   equipment: [
     CK('atm_type', 'ATM Machine Type', ['Delivered', 'Pending']),
-    CK('atm_installed', 'ATM Machine', ['Delivered / Pending / Installation Pending', ...CK_EQ]),
+    CK('atm_installed', 'ATM Machine', [...CK_EQ]),
     CK('it', 'Isolation Transformer (IT)', CK_EQ_NR),
     CK('stabilizer', 'Stabilizer', CK_EQ_NR),
     CK('ups', 'UPS', CK_EQ),

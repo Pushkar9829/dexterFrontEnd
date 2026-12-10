@@ -8,7 +8,7 @@ import { fetchAll } from '@/data/bizApi'
 import { franchiseStore } from '@/data/franchises'
 import { loadNetwork, networkStore } from '@/data/network'
 import { Icon } from '~/ds/icons'
-import { DOC_SEQUENCE, enc, useIsFranchisee, type ChequeRec, type LegalDoc, type OtherRec, type PvcRec, type SiteInfo, type SiteRecordResp } from './shared'
+import { DOC_SEQUENCE, enc, legalDocDone, type SiteLegal, useIsFranchisee, type ChequeRec, type LegalDoc, type OtherRec, type PvcRec, type SiteInfo, type SiteRecordResp } from './shared'
 
 // ───────────────────────── Franchisee (same endpoints as the current app's data layer) ─────────────────────────
 // legal.ts hydrateLegal: GET /my/legal/docs + GET /my/sites; legalCheques / legalPvc / legalOtherDocs loaders:
@@ -37,10 +37,9 @@ export function siteFromMine(s: MySite, fr: MyFranchise | null): SiteInfo {
 }
 
 /** Same readiness rule as the backend (LOI → AFF → AGR → KYC → PVC). */
-export function readinessOf(docs: Pick<LegalDoc, 'kind' | 'status'>[]): SiteRecordResp['readiness'] {
-  const req = DOC_SEQUENCE.map((k) => docs.find((d) => d.kind === k))
-  const approved = req.filter((d) => d?.status === 'Approved').length
-  const next = DOC_SEQUENCE.find((_, i) => req[i]?.status !== 'Approved')
+export function readinessOf(docs: Pick<LegalDoc, 'kind' | 'status'>[], legal?: SiteLegal | null): SiteRecordResp['readiness'] {
+  const approved = DOC_SEQUENCE.filter((k) => legalDocDone(k, docs, legal)).length
+  const next = DOC_SEQUENCE.find((k) => !legalDocDone(k, docs, legal))
   return { approved, total: DOC_SEQUENCE.length, needAction: DOC_SEQUENCE.length - approved, cleared: approved === DOC_SEQUENCE.length, nextInSequence: next ?? null, compliance: approved === DOC_SEQUENCE.length ? 'Legally cleared' : 'Compliance pending' }
 }
 

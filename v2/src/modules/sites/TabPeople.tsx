@@ -5,6 +5,7 @@ import { Button, DataTable, Field, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { Facts, Panel, Status, Val, dDate, todayIso } from './lib'
 import { saveSite } from './actions'
+import { installForSite, useSiteInstallations } from '@/data/siteInstallation'
 
 function stepTo(s: Site, key: string, status: StepStatus): Site['steps'] {
   const cur = s.steps[key]
@@ -32,6 +33,9 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
   const cur = isEng ? site.engineer : site.manager
   const curId = isEng ? site.engineer?.engineerId : site.manager?.managerId
   const [pick, setPick] = useState<{ id: string; type: string; error: string } | null>(null)
+  // Engineers entered at installation Stage 7 are the site's engineers once the installation is approved (site flow counts them).
+  const inst = installForSite(useSiteInstallations(), site.siteId)
+  const instEng = isEng && inst ? ([['ATM engineer', inst.engineers?.atmEngineerName, inst.engineers?.atmEngineerNumber], ['UPS engineer', inst.engineers?.upsEngineerName, inst.engineers?.upsEngineerNumber], ['Network engineer', inst.engineers?.networkEngineerName, inst.engineers?.networkEngineerNumber]] as const).filter(([, n]) => n?.trim()) : []
   const types = useMemo(() => [...new Set(ENGINEERS.map((e) => e.type ?? ''))].filter(Boolean), [])
   const options = pool.filter((p) => p.id !== curId && (!isEng || !pick?.type || p.type === pick.type))
   const title = isEng ? 'Engineer' : 'Manager / RM'
@@ -81,7 +85,14 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
           ) : null
         }
       >
-        {isEng ? (
+        {!cur && instEng.length ? (
+          <div>
+            <p className="px-4 pt-3 text-[12px] text-muted">From installation {inst!.id}{inst!.status === 'Approved' ? '' : ' (awaiting approval)'} · Stage 7 engineer contacts</p>
+            <Facts items={instEng.map(([label, name, mob]) => ({ label, value: <Val v={mob ? `${name} · ${mob}` : name} /> }))} />
+          </div>
+        ) : !cur ? (
+          <p className="px-4 py-3 text-[13px] text-muted">No {isEng ? 'engineer' : 'manager / RM'} mapped to this site yet.</p>
+        ) : isEng ? (
           <Facts
             items={[
               { label: 'Engineer', value: <Val v={site.engineer?.name} /> },

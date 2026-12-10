@@ -18,7 +18,6 @@ const PvcPersonRecord = lazy(() => import('./PvcPersonRecord'))
 const PvcReminders = lazy(() => import('./PvcReminders'))
 const PvcOverrides = lazy(() => import('./PvcOverrides'))
 const PvcPolicy = lazy(() => import('./PvcPolicy'))
-const MyPvc = lazy(() => import('./MyPvc'))
 const ChequeList = lazy(() => import('./ChequeList'))
 const ChequeRecord = lazy(() => import('./ChequeRecord'))
 const ChequeForm = lazy(() => import('./ChequeForm'))
@@ -71,7 +70,8 @@ export const routes = (
     <Route path="/legal/pvc/reminders" element={<PvcReminders />} />
     <Route path="/legal/pvc/overrides" element={<PvcOverrides />} />
     <Route path="/legal/pvc/policy" element={<PvcPolicy />} />
-    <Route path="/my-pvc" element={<MyPvc />} />
+    {/* "My Police Verification Report" page removed (client, 09.12.2026): PVC is kept in the Legal PVC register. */}
+    <Route path="/my-pvc" element={<Navigate to="/legal/pvc" replace />} />
     <Route path="/legal/pvc/new" element={<PvcForm />} />
     <Route path="/legal/pvc/add" element={<PvcForm />} />
     <Route path="/legal/pvc/:id" element={<PvcRecord />} />
@@ -94,6 +94,5 @@ export const nav = [
   { path: '/legal/data', label: 'Legal sites', icon: 'building', group: 'Legal', keywords: 'legal data register readiness compliance cleared site record' },
   { path: '/legal/fm-checks', label: 'Cheques (FM checks)', icon: 'banknote', group: 'Legal', keywords: 'fm cheques pod hitachi dexter acknowledgement' },
   { path: '/legal/pvc', label: 'Police Verification Report (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification report certificate expiry' },
-  { path: '/my-pvc', label: 'My Police Verification Report (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification report my certificate upload renewal' },
   { path: '/legal/other-documents', label: 'Other legal documents', icon: 'folder', group: 'Legal', keywords: 'bank mandate power of attorney noc indemnity rent deed board resolution' },
 ]

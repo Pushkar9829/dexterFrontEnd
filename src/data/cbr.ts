@@ -139,7 +139,7 @@ function genSite(site: CbrSite): DailyCbr[] {
       srNo: '1',
       atmLocation: site.location,
       atmId: site.atmId,
-      indentNo: loaded ? `IND/${site.atmId.slice(-5)}/${ymd.slice(2)}` : '',
+      indentNo: loaded ? `IND/${(site.atmId ?? "").slice(-5)}/${ymd.slice(2)}` : '',
       eodTime: `21:${String(15 + Math.floor(r() * 44)).padStart(2, '0')}`,
       mfName: mf,
       remarks:

@@ -297,7 +297,7 @@ export const apiDecideMapping = (id: string, approve: boolean, remarks?: string)
 export function apiCreateAccount(a: BeneficiaryAccount, documentFileId?: string) {
   return mirror('Account not saved', () =>
     post('/payout/beneficiaries', {
-      beneficiaryType: a.beneficiaryType, beneficiaryId: a.beneficiaryId, name: a.name, atmId: a.atmId || undefined, pan: a.pan, bank: a.bank, holder: a.holder,
+      beneficiaryType: a.beneficiaryType, beneficiaryId: a.beneficiaryId, name: a.name, atmId: a.atmId || undefined, siteId: a.atmId ? undefined : a.siteId || undefined, pan: a.pan, bank: a.bank, holder: a.holder,
       accountNo: a.accountNo, ifsc: a.ifsc, accountType: a.accountType, documentFileId, effectiveFrom: a.effectiveFrom,
     }), [accountsLoader])
 }

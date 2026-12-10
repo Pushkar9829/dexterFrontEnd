@@ -162,7 +162,7 @@ export default function ChequeList() {
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || '—'} · {r.chequeId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || 'pending'} · {r.chequeId}</span>
                   </span>
                 ),
               },

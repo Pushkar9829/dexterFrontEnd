@@ -1,5 +1,6 @@
 // Dialogs for sequence documents: upload signed copy, share original, share revision, review, courier.
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { patch, post } from '@/lib/api'
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -7,6 +8,7 @@ import {
   COURIER_DIRECTIONS, COURIER_STATUSES, DOC_KINDS, DOC_META, FilePicker, SitePicker, day, enc, errText, istDay, pendingUpload, uploadLegal,
   type CourierEntry, type DocKind, type LegalDoc, type SiteInfo,
 } from './shared'
+import { OTHER_CATEGORIES } from './OtherList'
 
 const LINK_STATUS = ['Shared', 'Not generated', 'Pending', 'Signature Pending']
 const val = (e: { target: { value: string } }) => e.target.value
@@ -17,44 +19,108 @@ const dropErr = (k: string) => (e: Record<string, string>) => {
   return rest
 }
 
+/** Document types offered by "Upload signed copy" (Sumit 8d8afe2 legal hub: LOI, Affidavit, Agreement, Cheques, PVC, Other)
+ * plus KYC and Bank mandate from the per-site sequence. The fields change with the type. */
+export type UploadChoice = DocKind | 'CHQ' | 'OTH'
+const UPLOAD_CHOICES: { key: UploadChoice; label: string }[] = [
+  ...DOC_KINDS.map((k) => ({ key: k as UploadChoice, label: DOC_META[k].title })),
+  { key: 'CHQ', label: 'Cheques / FM checks' },
+  { key: 'OTH', label: 'Other legal document' },
+]
+
 /**
- * Upload a signed document from the workspace (POST /legal/docs/upload) → Under Review.
- * Replaces the current Add LOI / Add affidavit / Add agreement forms; the server checks Site Master,
- * the LOI → Affidavit → Agreement → KYC → PVC order and the approval lock.
+ * Upload a signed document from the workspace. Sequence documents (LOI, Affidavit, Agreement, KYC, PVC, Bank mandate)
+ * go to POST /legal/docs/upload → Under Review (the server checks Site Master, the LOI → Affidavit → Agreement → KYC → PVC
+ * order and the approval lock). Per type, as in Sumit's forms:
+ *  - LOI / Affidavit / KYC / Bank mandate: site (franchise details auto-filled), file, remarks
+ *  - Agreement: + Link status
+ *  - PVC: + PVC issuance date and expiry date (also saved to the PVC register, POST /legal/pvc)
+ *  - Other legal document: category, title, reference no., issuing authority, issue / expiry date, files (POST /legal/other-docs)
+ *  - Cheques: opens the full Cheques form for the site (many courier / POD fields)
  */
-export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, siteRef: fixedSite, initialKind }: { open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void; kind?: DocKind; siteRef?: string; initialKind?: DocKind }) {
+export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, siteRef: fixedSite, initialKind }: { open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void; kind?: DocKind; siteRef?: string; initialKind?: UploadChoice }) {
   const toast = useToast()
-  const [kind, setKind] = useState<DocKind>(fixedKind ?? initialKind ?? 'LOI')
+  const navigate = useNavigate()
+  const [choice, setChoice] = useState<UploadChoice>(fixedKind ?? initialKind ?? 'LOI')
   const [site, setSite] = useState(fixedSite ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
   const [siteLoi, setSiteLoi] = useState('')
   const [linkStatus, setLinkStatus] = useState('Shared')
+  const [pvcDate, setPvcDate] = useState('')
+  const [expiryDate, setExpiryDate] = useState('')
+  const [other, setOther] = useState({ category: '', docTitle: '', docRefNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' })
   const [files, setFiles] = useState<File[]>([])
   const [remarks, setRemarks] = useState('')
   const [err, setErr] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!open) return
-    setKind(fixedKind ?? initialKind ?? 'LOI')
+    setChoice(fixedKind ?? initialKind ?? 'LOI')
     setSite(fixedSite ?? '')
     setFiles([])
     setRemarks('')
     setErr({})
     setSiteLoi('')
     setLinkStatus('Shared')
+    setPvcDate('')
+    setExpiryDate('')
+    setOther({ category: '', docTitle: '', docRefNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' })
   }, [open, fixedKind, fixedSite, initialKind])
+  const isSeq = choice !== 'CHQ' && choice !== 'OTH'
+  const kind = (isSeq ? choice : 'LOI') as DocKind
   const m = DOC_META[kind]
+  const fileLabel = choice === 'OTH' ? 'Attached files' : choice === 'PVC' ? 'Police verification certificate' : `Upload ${m.short} file`
+  const setO = (k: keyof typeof other) => (e: { target: { value: string } }) => (setOther((x) => ({ ...x, [k]: val(e) })), setErr(dropErr(k)))
   const submit = async () => {
     const e: Record<string, string> = {}
     if (!site.trim()) e.site = 'Enter a Site ID or ATM ID'
     else if (!resolved) e.site = 'This site is not in Site Master'
-    if (!files[0]) e.file = `Choose the signed ${m.short} (PDF, JPG or PNG)`
-    if (kind === 'AGR' && !linkStatus) e.link = 'Choose the link status'
+    if (choice === 'CHQ') {
+      setErr(e)
+      if (Object.keys(e).length || !resolved) return
+      onClose()
+      navigate(`/legal/cheques/new?site=${enc(resolved.siteId)}`)
+      return
+    }
+    if (choice !== 'OTH' && !files[0]) e.file = `Choose the signed ${choice === 'PVC' ? 'PVC' : m.short} (PDF, JPG or PNG)`
+    if (choice === 'AGR' && !linkStatus) e.link = 'Choose the link status'
+    if (choice === 'PVC') {
+      if (!pvcDate) e.pvcDate = 'Enter the PVC issuance date'
+      if (!expiryDate) e.expiryDate = 'Enter the expiry date'
+      else if (pvcDate && expiryDate < pvcDate) e.expiryDate = 'Expiry must be after the issuance date'
+    }
+    if (choice === 'OTH') {
+      if (!other.category) e.category = 'Choose the document category'
+      if (other.docTitle.trim().length < 2) e.docTitle = 'Enter the document title'
+      if (other.issueDate && other.expiryDate && other.expiryDate < other.issueDate) e.otherExpiry = 'Expiry must be after the issue date'
+    }
     setErr(e)
     if (Object.keys(e).length || !resolved) return
     setBusy(true)
     try {
-      const f = await uploadLegal(files[0], { entity: 'LegalDocument', ref: `${kind}:${resolved.siteId}` })
+      if (choice === 'OTH') {
+        const uploaded = []
+        for (const file of files) uploaded.push(await uploadLegal(file, { entity: 'LegalOtherDoc', ref: resolved.siteId }))
+        const saved = await post<{ otherId: string }>('/legal/other-docs', {
+          siteId: resolved.siteId,
+          franchiseeName: resolved.franchiseName || undefined,
+          mobileNumber: (resolved.contact?.phone ?? '').replace(/[^\d+]/g, '').slice(-15),
+          model: resolved.model ?? '',
+          category: other.category,
+          docTitle: other.docTitle.trim(),
+          docRefNumber: other.docRefNumber.trim(),
+          issuingAuthority: other.issuingAuthority.trim(),
+          issueDate: other.issueDate,
+          expiryDate: other.expiryDate,
+          documents: uploaded.map((d) => ({ fileId: d.fileId, name: d.name, sizeKb: Math.max(0, Math.round(d.sizeKb || 0)), type: d.type || 'application/pdf' })),
+          remark: remarks.trim(),
+        })
+        toast.success('Document recorded', 'It waits for verification by another person.')
+        onClose()
+        navigate(`/legal/other-documents/${enc(saved.otherId)}`)
+        return
+      }
+      const f = await uploadLegal(files[0]!, { entity: 'LegalDocument', ref: `${kind}:${resolved.siteId}` })
       const d = await post<LegalDoc>('/legal/docs/upload', {
         siteId: resolved.siteId,
         kind,
@@ -62,9 +128,27 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
         fileName: f.name,
         fileSizeKb: f.sizeKb,
         siteLoi: siteLoi.trim() || undefined,
-        remarks: remarks.trim() || undefined,
+        remarks: [remarks.trim(), choice === 'PVC' ? `PVC ${pvcDate} → ${expiryDate}` : ''].filter(Boolean).join(' · ') || undefined,
         linkStatus: kind === 'AGR' ? linkStatus : undefined,
       })
+      if (choice === 'PVC') {
+        // Keep the PVC register (issuance / expiry, reminders) in step with the signed copy.
+        await post('/legal/pvc', {
+          siteId: resolved.siteId,
+          siteLoi: siteLoi.trim() || undefined,
+          franchiseName: resolved.franchiseName || undefined,
+          mobileNumber: (resolved.contact?.phone ?? '').replace(/[^\d+]/g, '').slice(-15),
+          model: resolved.model ?? '',
+          email: resolved.contact?.email ?? '',
+          pvcDate,
+          expiryDate,
+          remark: remarks.trim(),
+          fileId: f.fileId,
+          fileName: f.name,
+          fileSizeKb: f.sizeKb,
+          status: 'Active',
+        }).catch((x) => toast.error('PVC register not updated', errText(x)))
+      }
       toast.success(`${m.short} uploaded`, 'Sent to Legal for verification.')
       onDone(d)
     } catch (x) {
@@ -78,38 +162,38 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
       open={open}
       onClose={busy ? undefined : onClose}
       dismissible={!busy}
-      size="lg"
+      size="2xl"
       title="Upload signed copy"
-      description="The document goes to Under review. A different person approves or rejects it."
+      description={choice === 'CHQ' ? 'Cheques have their own form (courier, POD and handover details). Pick the site and continue.' : choice === 'OTH' ? 'Recorded as Pending review. A different person verifies it.' : 'The document goes to Under review. A different person approves or rejects it.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button icon="send" loading={busy} onClick={submit}>
-            Upload for review
+          <Button icon={choice === 'CHQ' ? 'arrowRight' : 'send'} loading={busy} onClick={submit}>
+            {choice === 'CHQ' ? 'Continue to cheque form' : choice === 'OTH' ? 'Record document' : 'Upload for review'}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         {err.form ? <Alert>{err.form}</Alert> : null}
-        <Field label="Document" required htmlFor="up-kind">
-          <Select id="up-kind" value={kind} disabled={!!fixedKind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setKind(val(e) as DocKind)}>
-            {DOC_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {DOC_META[k].title}
+        <Field label="Document type" required htmlFor="up-kind">
+          <Select id="up-kind" value={choice} disabled={!!fixedKind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (setChoice(val(e) as UploadChoice), setErr({}))}>
+            {UPLOAD_CHOICES.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
               </option>
             ))}
           </Select>
         </Field>
         <SitePicker id="up-site" value={site} onChange={(x) => (setSite(x), setErr(dropErr('site')))} onResolved={setResolved} error={err.site} disabled={!!fixedSite} details />
-        {!fixedSite ? (
+        {isSeq && !fixedSite ? (
           <Field label="Site/LOI number" htmlFor="up-loi" hint={resolved ? `Leave empty for LOI-${resolved.siteId}.` : 'Optional.'}>
             <Input id="up-loi" value={siteLoi} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSiteLoi(val(e))} maxLength={60} />
           </Field>
         ) : null}
-        {kind === 'AGR' ? (
+        {choice === 'AGR' ? (
           <Field label="Link status" required htmlFor="up-link" error={err.link}>
             <Select id="up-link" value={linkStatus} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setLinkStatus(val(e))}>
               {LINK_STATUS.map((s) => (
@@ -118,10 +202,51 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
             </Select>
           </Field>
         ) : null}
-        <FilePicker id="up-file" label={`Signed ${m.short}`} required files={files} onFiles={(x) => (setFiles(x), setErr(dropErr('file')))} error={err.file} />
-        <Field label="Remarks" htmlFor="up-remarks" hint="Optional. Saved on the upload event.">
-          <Textarea id="up-remarks" rows={2} maxLength={500} value={remarks} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(val(e))} />
-        </Field>
+        {choice === 'PVC' ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="PVC issuance date" required htmlFor="up-pvc-date" error={err.pvcDate}>
+              <Input id="up-pvc-date" type="date" value={pvcDate} max={istDay()} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setPvcDate(val(e)), setErr(dropErr('pvcDate')))} />
+            </Field>
+            <Field label="Expiry date" required htmlFor="up-pvc-exp" error={err.expiryDate}>
+              <Input id="up-pvc-exp" type="date" value={expiryDate} min={pvcDate || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setExpiryDate(val(e)), setErr(dropErr('expiryDate')))} />
+            </Field>
+          </div>
+        ) : null}
+        {choice === 'OTH' ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Document category" required htmlFor="up-oth-cat" error={err.category}>
+              <Select id="up-oth-cat" value={other.category} onChange={setO('category')}>
+                <option value="">Choose…</option>
+                {OTHER_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Document title" required htmlFor="up-oth-title" error={err.docTitle}>
+              <Input id="up-oth-title" value={other.docTitle} maxLength={120} onChange={setO('docTitle')} />
+            </Field>
+            <Field label="Reference number" htmlFor="up-oth-ref">
+              <Input id="up-oth-ref" value={other.docRefNumber} maxLength={60} onChange={setO('docRefNumber')} />
+            </Field>
+            <Field label="Issuing authority / bank / society" htmlFor="up-oth-auth">
+              <Input id="up-oth-auth" value={other.issuingAuthority} maxLength={120} onChange={setO('issuingAuthority')} />
+            </Field>
+            <Field label="Issue date" htmlFor="up-oth-iss">
+              <Input id="up-oth-iss" type="date" value={other.issueDate} onChange={setO('issueDate')} />
+            </Field>
+            <Field label="Expiry date" htmlFor="up-oth-exp" error={err.otherExpiry}>
+              <Input id="up-oth-exp" type="date" value={other.expiryDate} min={other.issueDate || undefined} onChange={setO('expiryDate')} />
+            </Field>
+          </div>
+        ) : null}
+        {choice !== 'CHQ' ? (
+          <>
+            <FilePicker id="up-file" label={fileLabel} required={choice !== 'OTH'} multiple={choice === 'OTH'} files={files} onFiles={(x) => (setFiles(x), setErr(dropErr('file')))} error={err.file} />
+            <Field label="Remarks" htmlFor="up-remarks" hint="Optional.">
+              <Textarea id="up-remarks" rows={2} maxLength={500} value={remarks} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(val(e))} />
+            </Field>
+          </>
+        ) : null}
       </div>
     </Modal>
   )

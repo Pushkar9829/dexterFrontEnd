@@ -67,7 +67,6 @@ export default function DocumentRecord() {
   const events = doc.events ?? []
   const s = site.data && site.data.siteId === siteId ? site.data : null
   const signatory = s?.signatory ?? s?.franchiseName ?? 'the franchisee'
-  const lastAccess = events.find((e) => e.event === 'Viewed' || e.event === 'Downloaded')
   const canSubmit = (doc.status === 'Action Required' || doc.status === 'Resubmission Required') && !doc.locked
   const reload = () => res.reload()
   const replaced = (d: LegalDoc) => {
@@ -256,7 +255,7 @@ export default function DocumentRecord() {
                       </Link>
                     ),
                   },
-                  { label: 'ATM ID', value: doc.atmId || 'Not mapped' },
+                  { label: 'ATM ID', value: doc.atmId || 'Pending (Tech live)' },
                   { label: 'Site/LOI number', value: doc.siteLoi },
                   {
                     label: 'Franchise',
@@ -326,23 +325,6 @@ export default function DocumentRecord() {
                   {!canSubmit ? <p className="text-xs text-muted">No reminder needed: {doc.status === 'Approved' ? 'document approved' : 'submission under review'}.</p> : null}
                 </div>
               </Card>
-              {fr ? null : <Card>
-                <CardHeader title="Last accessed" icon="eye" />
-                <div className="px-4 py-3 text-[13px]">
-                  {lastAccess ? (
-                    <>
-                      <p className="text-ink">
-                        {lastAccess.event} by {lastAccess.actor}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {when(lastAccess.at)} · {lastAccess.source}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-muted">Not opened yet.</p>
-                  )}
-                </div>
-              </Card>}
             </div>
           </div>
         }

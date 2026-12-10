@@ -1,7 +1,7 @@
 // Projects › Site installation › new and record (v2 of pages/projects/SiteInstallationForm).
 // - /projects/installation/new and /projects/site-readiness/site-number (?site=): Site / LOI search with auto-fetch from
 //   the Site Master (§5.2) and "Start site installation" (Project Executive / Admin).
-// - /projects/installation/:id: the six-stage record with CRM review, Admin approval, locking and controlled reopen
+// - /projects/installation/:id: the seven-stage record with CRM review, Admin approval, locking and controlled reopen
 //   (§5.3–§6.1). Keyed on the URL id, so switching records never shows the previous one.
 // Workflow actions call the same endpoints as the current data layer through ../actions and wait for the server (API mode);
 // photo upload / review / delete use the v2 PhotoStrip (./PhotoStrip): awaited, with uploading and error states.
@@ -19,6 +19,7 @@ import {
 } from '@/data/siteInstallation'
 import type { ChecklistItem } from '@/data/workflow'
 import { PhotoStrip } from './PhotoStrip'
+import { TisTab } from '../TabTis'
 import {
   decideInstall, reassignInstall, reopenInstall, requestInstallCorrection, reviewInstallEntry, saveActivation, saveEntry as saveInstallEntry, saveFinalDetails, saveFinalRemarks, submitInstallForApproval,
 } from '../actions'
@@ -29,6 +30,8 @@ import { JsonBlock } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { Facts, Progress, toneOf, withReport } from '../lib'
+import { apiEnabled, get } from '@/lib/api'
+import { StartInstallation } from '../../franchise/StartInstallation'
 
 type Ev = { target: { value: string } }
 const enc = encodeURIComponent
@@ -60,6 +63,7 @@ function NewInstallation() {
   const site = searched ? findSite(searched) : undefined
   const row = site ? rows.find((r) => r.site.siteId === site.siteId) : undefined
   const sugg = query && query !== searched ? suggestSites(query) : []
+  const planned = usePlannedSite(site ? '' : searched)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -93,7 +97,7 @@ function NewInstallation() {
                   >
                     <span className="font-medium text-ink">{s.site.siteId}</span>
                     <span className="truncate text-muted">
-                      {s.loi} · {s.site.atmId} · {s.site.location}
+                      {s.loi} · {s.site.atmId || 'ATM pending'} · {s.site.location}
                     </span>
                   </button>
                 </li>
@@ -103,7 +107,11 @@ function NewInstallation() {
         </form>
       </Card>
 
-      {searched && !site ? (
+      {searched && !site && planned.app ? (
+        <PlannedSite key={planned.app.appId} app={planned.app} onStarted={(siteId, installId) => (installId ? navigate(`/projects/installation/${enc(installId)}`) : navigate(`/master-data/sites/${enc(siteId)}`))} />
+      ) : searched && !site && planned.loading ? (
+        <Loading />
+      ) : searched && !site ? (
         <Alert tone="warning" title={`“${searched}” is not in the Site Master / Master Data`}>
           Site Master records are created only when the franchise application is approved with its Site Number. Complete Franchise Onboarding first. The Site Installation workflow can start only after the master record exists.
           <div className="mt-3 flex flex-wrap gap-2">
@@ -114,6 +122,70 @@ function NewInstallation() {
 
       {site && row ? <FoundSite key={site.siteId} row={row} onStarted={(rid) => navigate(`/projects/installation/${enc(rid)}`)} /> : null}
     </div>
+  )
+}
+
+// ── Site ID from an approved franchise application, before the site exists (client 09.12.2026) ──
+// Site installation starts here, in Projects: the Site ID entered on the registration form is found on its (KYC pending /
+// Approved) application; entering the ATM ID creates the site in Site master and starts the installation
+// (POST /onboarding/applications/:id/start-installation — same endpoint the application page used).
+type PlannedApp = { appId: string; status: string; applicantName: string; city?: string; state?: string; form?: { siteNumber?: string; siteName?: string; siteAddress?: string; existingAtmId?: string; sourcedByCode?: string }; network?: { frId?: string; siteIds?: string[] } }
+function usePlannedSite(siteId: string) {
+  const [state, setState] = useState<{ key: string; app?: PlannedApp; loading: boolean }>({ key: '', loading: false })
+  useEffect(() => {
+    const key = siteId.trim().toUpperCase()
+    if (!key || !apiEnabled) return void setState({ key, loading: false })
+    let alive = true
+    setState({ key, loading: true })
+    Promise.all(['KYC pending', 'Approved'].map((status) => get<{ items: PlannedApp[] }>('/onboarding/applications', { status, type: 'Franchise', limit: 100 }).catch(() => ({ items: [] as PlannedApp[] }))))
+      .then((pages) => {
+        if (!alive) return
+        const app = pages.flatMap((pg) => pg.items).find((a) => (a.form?.siteNumber ?? '').trim().toUpperCase() === key && !a.network?.siteIds?.length)
+        setState({ key, app, loading: false })
+      })
+    return () => {
+      alive = false
+    }
+  }, [siteId])
+  return state
+}
+
+function PlannedSite({ app, onStarted }: { app: PlannedApp; onStarted: (siteId: string, installId?: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const f = app.form ?? {}
+  return (
+    <Section
+      title={`Site ${f.siteNumber} — not created yet`}
+      sub="Found on the franchise registration. Start its installation to create the site in Site master — the ATM ID is entered later, at Tech live."
+      action={
+        <Button icon="building" onClick={() => setOpen(true)}>
+          Start site installation
+        </Button>
+      }
+    >
+      <Facts
+        cols={2}
+        items={[
+          { label: 'Site name', value: f.siteName || '—' },
+          { label: 'Address', value: f.siteAddress || [app.city, app.state].filter(Boolean).join(', ') || '—' },
+          { label: 'Franchise', value: app.network?.frId ? <Link className="text-brand-700 hover:underline" to={`/franchise/master-data/${enc(app.network.frId)}`}>{app.network.frId} · {app.applicantName}</Link> : app.applicantName },
+          { label: 'Application', value: <Link className="text-brand-700 hover:underline" to={`/onboarding/applications/${enc(app.appId)}`}>{app.appId} · {app.status}</Link> },
+        ]}
+      />
+      {open ? (
+        <StartInstallation
+          appId={app.appId}
+          initialSiteId={f.siteNumber}
+          initialAtmId={f.existingAtmId}
+          initialExecutive={f.sourcedByCode}
+          onClose={() => setOpen(false)}
+          onStarted={(siteId, installId) => {
+            setOpen(false)
+            onStarted(siteId, installId)
+          }}
+        />
+      ) : null}
+    </Section>
   )
 }
 
@@ -163,7 +235,7 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
           items={[
             { label: 'Site ID', value: site.siteId },
             { label: 'LOI number', value: p.loiNumber },
-            { label: 'ATM ID', value: site.atmId },
+            { label: 'ATM ID', value: site.atmId || 'Pending (Tech live)' },
             { label: 'Franchise name', value: row.frName },
             { label: 'FR contact number', value: contact.mobile },
             { label: 'FR email', value: contact.email },
@@ -292,15 +364,16 @@ function InstallationRecord({ id }: { id: string }) {
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">{r.id} · {row.p.loiNumber} · {row.frName} · Admin approval: {r.approval}</p>
+      <p className="-mt-2 text-[13px] text-muted">{[r.id, row.p.loiNumber, row.frName, `Admin approval: ${r.approval}`].filter(Boolean).join(' · ')}</p>
 
       <StatusBanner r={r} />
       <StageStepper r={r} active={stage} onPick={setPicked} />
 
       {stage === 'info' ? <InfoStage r={r} row={row} crm={crm && canInstall('Assign')} onReassign={() => setDialog({ kind: 'reassign' })} /> : null}
+      {stage === 'tis' ? <TisStage row={row} canEdit={crm} /> : null}
       {stage === 'readiness' || stage === 'equipment' ? <ChecklistStage r={r} stage={stage} canEdit={canEdit} onReview={(dataStage, key, label) => setDialog({ kind: 'review', stage: dataStage, key, label })} /> : null}
       {stage === 'activation' ? <ActivationStage r={r} canEdit={canEdit} onReview={() => setDialog({ kind: 'review', stage: 'activation', key: 'activation', label: 'Operational activation' })} /> : null}
-      {stage === 'documentation' ? <DocStage r={r} canEdit={canEdit} onReview={(key, label) => setDialog({ kind: 'review', stage: 'documentation', key, label })} /> : null}
+      {stage === 'documentation' ? <DocStage r={r} /> : null}
       {stage === 'final' ? <FinalStage key={r.id} r={r} canEdit={canEdit} onVersion={(idx) => setDialog({ kind: 'version', idx })} /> : null}
 
       {dialog ? <ActionDialog key={JSON.stringify(dialog)} r={r} dialog={dialog} onClose={() => setDialog(null)} /> : null}
@@ -309,6 +382,16 @@ function InstallationRecord({ id }: { id: string }) {
 }
 
 const ST_TONE: Record<string, string> = { Complete: 'bg-success-600 text-white', Correction: 'bg-warning-600 text-white', 'In Progress': 'bg-brand-600 text-white', Pending: 'bg-sunken text-muted' }
+/** Stage 2 · TIS: the site's TIS details (same record and form as the site's TIS tab), fed during installation. */
+function TisStage({ row, canEdit }: { row: SiteMasterRow; canEdit: boolean }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] text-muted">Stage 2 · TIS details — saved on the site's TIS record (also shown in the site's TIS tab). It does not hold up the other stages.</p>
+      <TisTab site={row.site} edit={canEdit} />
+    </div>
+  )
+}
+
 function StageStepper({ r, active, onPick }: { r: InstallRecord; active: string; onPick: (k: StageKey) => void }) {
   return (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Installation stages">
@@ -381,7 +464,7 @@ function useEntryActions() {
   return {
     busy,
     verify: (r: InstallRecord, stage: EntryStage | 'activation', key: string) => run(() => reviewInstallEntry(r.id, stage, key, 'Verified')),
-    saveEntry: (r: InstallRecord, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate'>>) => run(() => saveInstallEntry(r.id, stage, key, next, 'CRM')),
+    saveEntry: (r: InstallRecord, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate' | 'installDate'>>) => run(() => saveInstallEntry(r.id, stage, key, next, 'CRM')),
   }
 }
 
@@ -395,7 +478,7 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
           cols={3}
           items={[
             { label: 'Site / LOI number', value: `${r.siteId} · ${row.p.loiNumber}` },
-            { label: 'ATM ID', value: row.site.atmId },
+            { label: 'ATM ID', value: row.site.atmId || 'Pending (Tech live)' },
             { label: 'Franchise', value: row.frName },
             { label: 'FR contact', value: contact.mobile },
             { label: 'FR email', value: contact.email },
@@ -466,14 +549,14 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
   const rows = checklistRows(cfg, stage)
   return (
     <Section
-      title={stage === 'readiness' ? 'Stage 2 · Initial readiness checklist' : 'Stage 3 · Equipment installation status'}
+      title={stage === 'readiness' ? 'Stage 3 · Initial readiness checklist' : 'Stage 4 · Equipment installation status'}
       sub="Items are configurable in Setup. Each photo is linked to this item and Site ID. N/A items are excluded from completion %."
     >
       <div className="-m-4 overflow-x-auto">
-        <table className={`w-full ${stage === 'equipment' ? 'min-w-[1240px]' : 'min-w-[980px]'} text-[13px]`}>
+        <table className={`w-full ${stage === 'equipment' ? 'min-w-[1400px]' : 'min-w-[980px]'} text-[13px]`}>
           <thead className="bg-brand-50 text-left">
             <tr>
-              {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', ...(stage === 'equipment' ? ['Vendor', 'Delivery date'] : []), 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
+              {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', ...(stage === 'equipment' ? ['Vendor', 'Delivery date', 'Installation date'] : []), 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
                 <th key={h} className={TH}>{h}</th>
               ))}
             </tr>
@@ -495,34 +578,41 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                     {canEdit ? (
                       <div className="flex min-w-[150px] flex-col gap-1">
                         {make ? (
-                          <Select value={e.value ?? ''} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { value: ev.target.value })} aria-label={label}>
+                          // client 09.12.2026: the ATM Machine row has no status of its own (row 2 "ATM Machine Status" carries it) —
+                          // picking the make marks the item Delivered, clearing it puts it back to Pending
+                          <Select value={e.value ?? ''} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { value: ev.target.value, status: ev.target.value ? (it.statuses.find((s) => s !== 'Pending') ?? 'Delivered') : 'Pending' })} aria-label={label}>
                             <option value="">Select ATM Machine</option>
                             {ATM_MAKES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                           </Select>
-                        ) : null}
-                        <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { status: ev.target.value })} aria-label={`${label} status`}>
-                          {[...new Set([...it.statuses, ...(company ? [] : ['Pending']), e.status])].map((s) => (
-                            <option key={s} value={s}>{s}</option>
-                          ))}
-                        </Select>
+                        ) : (
+                          <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { status: ev.target.value })} aria-label={`${label} status`}>
+                            {[...new Set([...it.statuses, ...(company ? [] : ['Pending']), e.status])].map((s) => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </Select>
+                        )}
                         {company && e.status === 'Company name' ? (
                           <Input key={e.value ?? ''} defaultValue={e.value ?? ''} placeholder="e.g. Nelco, Hughes, Airtel, Tata Teleservices, Jio" disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, ds, it.key, { value: ev.target.value })} />
                         ) : null}
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-1">
-                        {make && e.value ? <span className="font-medium text-ink">{ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value}</span> : null}
-                        <Badge tone={isNA(e.status) ? 'neutral' : isDone(e.status) ? 'success' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>
+                        {make ? <span className="font-medium text-ink">{e.value ? (ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value) : '—'}</span> : null}
+                        {make ? null : <Badge tone={isNA(e.status) ? 'neutral' : isDone(e.status) ? 'success' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>}
                       </div>
                     )}
                   </td>
-                  {stage === 'equipment' ? (
+                  {stage === 'equipment' && company ? (
+                    // the router company row only carries the company name: no vendor / delivery / installation date
+                    <><td className="px-3 py-2.5 text-muted">—</td><td className="px-3 py-2.5 text-muted">—</td><td className="px-3 py-2.5 text-muted">—</td></>
+                  ) : stage === 'equipment' ? (
                     <>
                       <td className="px-3 py-2.5">
+                        {/* UAT 08.12 §7.3 / client 09.12.2026: responsible vendor per equipment item */}
                         {canEdit ? (
-                          <Input key={`v-${e.vendor ?? ''}`} className="min-w-[140px]" defaultValue={e.vendor ?? ''} placeholder="Responsible vendor" aria-label={`${label} vendor`} disabled={busy} onBlur={(ev: Ev) => ev.target.value.trim() !== (e.vendor ?? '') && saveEntry(r, ds, it.key, { vendor: ev.target.value.trim() })} />
+                          <Input key={e.vendor ?? ''} className="min-w-[150px]" defaultValue={e.vendor ?? ''} placeholder="Vendor name" maxLength={100} aria-label={`${label} vendor`} disabled={busy} onBlur={(ev: Ev) => ev.target.value.trim() !== (e.vendor ?? '') && saveEntry(r, ds, it.key, { vendor: ev.target.value.trim() })} />
                         ) : (
-                          (e.vendor ?? '—')
+                          (e.vendor || '—')
                         )}
                       </td>
                       <td className="px-3 py-2.5">
@@ -530,6 +620,15 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                           <Input type="date" className="min-w-[140px]" value={e.deliveryDate ?? ''} aria-label={`${label} delivery date`} disabled={busy} onChange={(ev: Ev) => ev.target.value !== (e.deliveryDate ?? '') && saveEntry(r, ds, it.key, { deliveryDate: ev.target.value })} />
                         ) : e.deliveryDate ? (
                           fmtD(e.deliveryDate)
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {canEdit ? (
+                          <Input type="date" className="min-w-[140px]" value={e.installDate ?? ''} aria-label={`${label} installation date`} disabled={busy} onChange={(ev: Ev) => ev.target.value !== (e.installDate ?? '') && saveEntry(r, ds, it.key, { installDate: ev.target.value })} />
+                        ) : e.installDate ? (
+                          fmtD(e.installDate)
                         ) : (
                           '—'
                         )}
@@ -566,12 +665,30 @@ function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: 
     if (!res.ok) toast.error(res.error || 'Action failed')
   }
   const off = !canEdit || saving
+  const [atm, setAtm] = useState(r.atmId ?? '')
+  useEffect(() => setAtm(r.atmId ?? ''), [r.atmId])
+  const atmBad = !!atm && !/^[A-Z0-9]{4,20}$/.test(atm)
+  const saveAtm = () => {
+    if (atm === (r.atmId ?? '') || atmBad || !atm) return
+    void set({ atmId: atm })
+  }
+  // Client 09.12.2026: the ATM ID is required before Tech Live and Cash Live. A typed (valid) ATM ID that is not saved
+  // yet goes in the same request, so "type ATM ID → pick Live" works without leaving the field first.
+  const goLive = (key: 'techLive' | 'cashLive', label: string, v: 'Pending' | 'Live') => {
+    if (v !== 'Live') return void set({ [key]: v })
+    const typed = atm && !atmBad && atm !== (r.atmId ?? '') ? atm : undefined
+    if (!r.atmId && !typed) { toast.error('Enter the ATM ID first', `The ATM ID is needed to mark ${label}.`); return }
+    void set({ ...(typed ? { atmId: typed } : {}), [key]: v })
+  }
   return (
-    <Section title="Stage 4 · Operational activation" sub="Tech Live and Cash Live need a status and date; activation proof is a photo / document">
+    <Section title="Stage 5 · Operational activation" sub="Enter the ATM ID, then Tech Live and Cash Live with a date; activation proof is a photo / document">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="ATM ID" required hint={r.atmId ? undefined : 'Needed before Tech Live and Cash Live'} error={atmBad ? 'ATM ID: 4–20 letters or digits' : undefined} className="sm:col-span-2">
+            <Input value={atm} disabled={off} placeholder="e.g. DXUP0482" onChange={(e: Ev) => setAtm(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))} onBlur={saveAtm} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') saveAtm() }} />
+          </Field>
           <Field label="Tech Live" required>
-            <Select value={a.techLive} disabled={off} onChange={(e: Ev) => set({ techLive: e.target.value as 'Pending' | 'Live' })}>
+            <Select value={a.techLive} disabled={off} onChange={(e: Ev) => goLive('techLive', 'Tech Live', e.target.value as 'Pending' | 'Live')}>
               <option>Pending</option>
               <option>Live</option>
             </Select>
@@ -580,7 +697,7 @@ function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: 
             <Input type="date" value={a.techLiveDate} disabled={off} onChange={(e: Ev) => set({ techLiveDate: e.target.value })} />
           </Field>
           <Field label="Cash Live" required>
-            <Select value={a.cashLive} disabled={off} onChange={(e: Ev) => set({ cashLive: e.target.value as 'Pending' | 'Live' })}>
+            <Select value={a.cashLive} disabled={off} onChange={(e: Ev) => goLive('cashLive', 'Cash Live', e.target.value as 'Pending' | 'Live')}>
               <option>Pending</option>
               <option>Live</option>
             </Select>
@@ -611,17 +728,17 @@ function ActivationStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: 
 }
 
 /** Site flow (08.12): these items are completed by their own module and read here live — no hand-set "Complete". */
-const LINKED_DOC: Record<string, string> = { loi: 'Legal › LOI', affidavit: 'Legal › Affidavit', agreement: 'Legal › Agreement', wla: 'Site master › WLA account', payout: 'Finance › Payout account', apnaApp: 'Franchise › Apna App' }
+const LINKED_DOC: Record<string, string> = { loi: 'Legal › LOI', affidavit: 'Legal › Affidavit', agreement: 'Legal › Agreement', wla: 'Site master › WLA account', payout: 'Finance › Payout account', apnaApp: 'Franchise › Apna App', gst: 'Onboarding › GST' }
 
-function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean; onReview: (key: string, label: string) => void }) {
-  const { verify, saveEntry, busy } = useEntryActions()
+/** Client 09.12.2026: view-only — every row is handled by its own department and read here live (no status, reference, upload or review here). */
+function DocStage({ r }: { r: InstallRecord }) {
   return (
-    <Section title="Stage 5 · Documentation & account status" sub="LOI / Affidavit / Agreement (Legal), WLA / payout (Finance) and Apna App complete from their own module; GST can carry the linked reference">
+    <Section title="Stage 6 · Documentation & account status" sub="View only: LOI / Affidavit / Agreement (Legal), WLA / payout (Finance), GST (Onboarding) and Apna App update here from their own module">
       <div className="-m-4 overflow-x-auto">
-        <table className="w-full min-w-[900px] text-[13px]">
+        <table className="w-full min-w-[720px] text-[13px]">
           <thead className="bg-brand-50 text-left">
             <tr>
-              {['Field', 'Status', 'Reference / linked record', 'Documents', 'CRM review'].map((h) => (
+              {['Field', 'Status', 'Handled in', 'Documents'].map((h) => (
                 <th key={h} className={TH}>{h}</th>
               ))}
             </tr>
@@ -635,25 +752,9 @@ function DocStage({ r, canEdit, onReview }: { r: InstallRecord; canEdit: boolean
                     {d.label}
                     {d.key === 'apnaApp' && <div className="mt-0.5 text-[11px] font-normal text-muted">After the first transaction — not needed to submit</div>}
                   </td>
-                  <td className="px-3 py-2.5">
-                    {canEdit && !e.linked ? (
-                      <Select className="min-w-[140px]" value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, 'documentation', d.key, { status: ev.target.value })} aria-label={`${d.label} status`}>
-                        {DOC_STATUSES.filter((s) => !(LINKED_DOC[d.key] && s === 'Complete')).map((s) => <option key={s} value={s}>{s}</option>)}
-                      </Select>
-                    ) : (
-                      <Badge tone={toneOf(e.status)}>{e.status}</Badge>
-                    )}
-                    {e.linked ? <div className="mt-1 text-[11px] text-muted">Live from {e.linked}</div> : LINKED_DOC[d.key] ? <div className="mt-1 text-[11px] text-muted">Completes from {LINKED_DOC[d.key]}</div> : null}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {canEdit ? (
-                      <Input key={e.value ?? ''} className="min-w-[160px]" defaultValue={e.value ?? ''} placeholder={d.ref ?? 'Reference (optional)'} disabled={busy} onBlur={(ev: Ev) => ev.target.value !== (e.value ?? '') && saveEntry(r, 'documentation', d.key, { value: ev.target.value })} />
-                    ) : (
-                      (e.value ?? '—')
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /></td>
-                  <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, 'documentation', d.key)} onCorrection={() => onReview(d.key, d.label)} /></td>
+                  <td className="px-3 py-2.5"><Badge tone={toneOf(e.status)}>{e.status}</Badge></td>
+                  <td className="px-3 py-2.5 text-[12px] text-ink-soft">{e.linked ? `Live from ${e.linked}` : LINKED_DOC[d.key] ?? '—'}{e.value ? <div className="text-[11px] text-muted">{e.value}</div> : null}</td>
+                  <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={false} canUpload={false} /></td>
                 </tr>
               )
             })}
@@ -690,7 +791,7 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
     <div className="space-y-4">
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Stage 6 · Final status & submission" />
+          <CardHeader title="Stage 7 · Final status & submission" />
           <Facts
             cols={2}
             items={[

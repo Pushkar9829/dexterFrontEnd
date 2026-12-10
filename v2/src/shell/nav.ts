@@ -51,7 +51,6 @@ export const NAV: NavGroup[] = [
     tile: 'bg-brand-500',
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
-      c('/master-data/lifecycle', 'Site lifecycle', 'layers', 'lifecycle loi project legal settlement payout clf first transaction handover operations takeover dashboard'),
       c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
     ],
   },
@@ -92,17 +91,21 @@ export const NAV: NavGroup[] = [
     title: 'Money',
     icon: 'wallet',
     tile: 'bg-amber-500',
-    // Client 07.12.2026: the five priority options first, in this order — Security deposit, Settlement account,
-    // Payout account, Cash loading funds, GST — each linked with the Site Master; the rest follow.
+    // Finance flow boxes as in the current app (frontend-main FinanceHub): five boxes, each opening its own sub-boxes.
+    // Settlement account and payout account (client 07.12.2026) sit under Account Management › Settlement Bank / Payout Account.
     links: [
-      c('/finance/sd', 'Security deposits', 'shield', 'sd security deposit'),
-      { to: '/finance/settlement-account', classic: '/finance/settlement-bank', label: 'Settlement account', icon: 'landmark', keywords: 'settlement account mapping wla axis indent icici sr change request bank', also: ['/finance/settlement-bank'] },
-      { to: '/finance/payout-account', classic: '/finance/payouts/accounts', label: 'Payout account', icon: 'wallet', keywords: 'payout account mapping beneficiary bank change request', also: ['/finance/payouts/accounts'] },
-      c('/finance/clf', 'Cash loading funds', 'banknote', 'clf'),
-      c('/finance/gst', 'GST', 'percent', 'invoice mapping gstin'),
-      c('/finance/payouts', 'Payouts', 'wallet', 'commission franchise mf smf team leader plans monthly'),
-      { ...c('/finance/tds-compliance', 'TDS', 'fileText', 'tds letters certificate form 16a upload compliance'), also: ['/operations/tds'] },
-      c('/finance/hr-payments', 'HR payments', 'users', 'salary staff expenses'),
+      c('/finance/sd', 'Security Deposit', 'shield', 'sd security deposit refund'),
+      c('/finance/clf', 'Cash Loading Funds (CLF)', 'banknote', 'clf cash loading'),
+      c('/finance/gst', 'GST', 'percent', 'gst invoice mapping gstin monthly run exceptions payments dispatch'),
+      {
+        to: '/finance/account-management',
+        classic: '/finance/account-management',
+        label: 'Account Management',
+        icon: 'landmark',
+        keywords: 'payout settlement bank account mapping wla axis indent icici sr change request opening tds beneficiary commission plans',
+        also: ['/finance/settlement-bank', '/finance/settlement-account', '/finance/payout-account', '/finance/payouts', '/finance/tds-compliance', '/operations/tds'],
+      },
+      c('/finance/hr-payments', 'HR Payments', 'users', 'salary staff expenses payroll'),
       c('/operations/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),
     ],
   },
@@ -171,7 +174,10 @@ import { moduleNav } from '~/modules'
 // Menu entries a rebuilt module adds or renames (matched by path; new paths join the named group).
 for (const m of moduleNav) {
   const existing = NAV.flatMap((g) => g.links).find((l) => l.to === m.path)
-  if (existing) Object.assign(existing, { label: m.label, icon: m.icon, keywords: m.keywords ?? existing.keywords })
+  // A page that lives inside another box (listed in that link's `also`, e.g. Payouts / TDS under Account Management) gets no box of its own.
+  const nested = NAV.flatMap((g) => g.links).find((l) => l.also?.includes(m.path))
+  if (nested) nested.keywords = [nested.keywords, m.keywords].filter(Boolean).join(' ')
+  else if (existing) Object.assign(existing, { label: m.label, icon: m.icon, keywords: m.keywords ?? existing.keywords })
   else NAV.find((g) => g.title === m.group)?.links.push({ to: m.path, classic: m.path, label: m.label, icon: m.icon, keywords: m.keywords })
 }
 

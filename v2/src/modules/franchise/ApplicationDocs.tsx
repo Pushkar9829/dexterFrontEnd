@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, apiEnabled, get, post } from '@/lib/api'
-import { DOCUMENTS } from '@/data/applications'
+import { DOCUMENTS, IMAGE_SLOTS, imagesOf } from '@/data/applications'
 import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Field, Input, Loading, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -13,7 +13,7 @@ import { FileBox, type WizFile } from './wizard/fields'
 import { ReasonModal } from './ReasonModal'
 import { message, openFile, useRights } from './shared'
 
-export type AppGst = { status: 'Pending' | 'Uploaded' | 'Verified'; fileId?: string; name?: string; gstin?: string; uploadedAt?: string; uploadedBy?: string; verifiedAt?: string; verifiedBy?: string; reason?: string }
+export type AppGst = { status: 'Pending' | 'Uploaded' | 'Verified'; fileId?: string; name?: string; gstin?: string; uploadedAt?: string; uploadedBy?: string; verifiedAt?: string; verifiedBy?: string; reason?: string; via?: string }
 type DocRow = { name: string; type: string; group: string; fileId?: string; uploadedAt?: string; uploadedBy?: string; mimeType?: string; size?: number }
 
 const GST_TONE: Record<AppGst['status'], string> = { Pending: 'warning', Uploaded: 'info', Verified: 'success' }
@@ -30,6 +30,7 @@ export function GstSummary({ gst, appId }: { gst?: Partial<AppGst> & { appId?: s
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <GstBadge status={gst?.status ?? 'Pending'} />
+      {gst?.status === 'Verified' && gst.via ? <span className="text-[11px] text-muted">with {gst.via}</span> : null}
       {gst?.gstin ? <span className="font-mono text-[12px] text-ink">{gst.gstin}</span> : null}
       {gst?.fileId ? (
         <button type="button" className="text-[12px] text-brand-700 hover:underline" onClick={() => openFile(gst.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
@@ -53,7 +54,7 @@ function docsFromForm(form: Record<string, unknown>): DocRow[] {
     if (x && typeof x === 'object' && x.name) rows.push({ name: x.name, type, group, fileId: x.fileId })
   }
   ;((form.documents as { file?: unknown }[]) ?? []).forEach((d, i) => add(d?.file, DOCUMENTS[i] ?? `Document ${i + 1}`, i === 0 ? 'PPT' : [1, 2, 7].includes(i) ? 'KYC' : 'Document'))
-  ;((form.images as unknown[]) ?? []).forEach((v, i) => add(v, `PPT image ${i + 1}`, 'PPT'))
+  imagesOf(form.images as unknown[] | undefined).forEach((v, i) => add(v, `PPT image ${i + 1} · ${IMAGE_SLOTS[i]}`, 'PPT'))
   add(form.applicantPhoto, 'Applicant photograph', 'Photo')
   add(form.signature, 'Franchise signature proof', 'Photo')
   add(form.msmeCertificate, 'MSME Certificate', 'GST / MSME')

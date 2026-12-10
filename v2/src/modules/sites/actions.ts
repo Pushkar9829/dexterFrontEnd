@@ -54,7 +54,7 @@ async function pushSiteChange(before: Site, after: Site, remark?: string) {
     const a = after.account
     const b = before.account
     const onlyDecision = b && same({ ...b, approval: undefined, settlement: undefined, decidedBy: undefined }, { ...a, approval: undefined, settlement: undefined, decidedBy: undefined })
-    if (onlyDecision && a.approval !== b.approval && (a.approval === 'Approved' || a.approval === 'Rejected')) await post(`/sites/${id}/account/decision`, { decision: a.approval, remark: remark?.trim().slice(0, 300) || undefined })
+    if (onlyDecision && a.approval !== b.approval) throw new Error('Account mappings no longer need a separate approval.')
     else if (onlyDecision && a.settlement !== b.settlement) throw new Error('Settlement status changes go through a settlement change request (maker-checker).')
     else if (!onlyDecision) await put(`/sites/${id}/account`, { type: a.type, bank: a.bank, holder: a.holder, accountNo: a.accountNo, ifsc: a.ifsc, branch: a.branch })
   }
@@ -267,16 +267,16 @@ async function installCall(id: string, fn: () => Promise<unknown>): Promise<Outc
 const lockedMsg = (locked: boolean) => (locked ? 'Approved data is locked. An authorized Admin must reopen it.' : 'Record is with Admin for approval — editing is blocked.')
 
 /** Checklist entry: PATCH /installations/:id/entries/:stage/:key. */
-export async function saveEntry(id: string, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate' | 'franchiseRemark'>>, role: ActorRole): Promise<Outcome> {
+export async function saveEntry(id: string, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'vendor' | 'deliveryDate' | 'installDate' | 'franchiseRemark'>>, role: ActorRole): Promise<Outcome> {
   if (!apiEnabled) return local(updateEntry(id, stage, key, next, role))
   const r = getInstall(id)
   if (!r) return fail('Record not found')
   if (!isEditable(r)) return fail(lockedMsg(r.locked))
-  return installCall(id, () => apiPatch(`${instBase(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value, vendor: next.vendor, deliveryDate: next.deliveryDate }))
+  return installCall(id, () => apiPatch(`${instBase(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value, vendor: next.vendor, deliveryDate: next.deliveryDate, installDate: next.installDate }))
 }
 
 /** Operational activation: PATCH /installations/:id/activation. */
-export async function saveActivation(id: string, next: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>>, role: ActorRole): Promise<Outcome> {
+export async function saveActivation(id: string, next: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>> & { atmId?: string }, role: ActorRole): Promise<Outcome> {
   if (!apiEnabled) return local(updateActivation(id, next, role))
   const r = getInstall(id)
   if (!r) return fail('Record not found')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -30,7 +30,8 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
   const toast = useToast()
   const a = useLegalAccess()
   const staff = useEmployees()
-  const [site, setSite] = useState(rec?.siteId ?? '')
+  const [params] = useSearchParams()
+  const [site, setSite] = useState(rec?.siteId ?? params.get('site') ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
   const [f, setF] = useState({
     franchiseeName: rec?.franchiseeName ?? '',

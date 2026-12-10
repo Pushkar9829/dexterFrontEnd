@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, del, get, post } from '@/lib/api'
+import { getSession } from '@/lib/auth'
 import { applicationLoader, deleteApplication, getApplication, refreshApplication, setStatus as setStatusLocal, useApplications } from '@/data/applicationStore'
-import { emptyForm, type Application, type ApplicationForm } from '@/data/applications'
+import { emptyForm, imagesOf, type Application, type ApplicationForm } from '@/data/applications'
 import { ApplicationWizard } from './ApplicationWizard'
 import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
@@ -11,7 +12,6 @@ import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { KycReview } from './Kyc'
 import { ReasonModal } from './ReasonModal'
-import { StartInstallation } from './StartInstallation'
 import { AppDocuments, GstCard, type AppGst } from './ApplicationDocs'
 import { APP_TONE, KYC_LABEL, KYC_TONE, maskTail, message, ToneBadge, useRights, type AppStatus, type KycCase } from './shared'
 
@@ -63,7 +63,6 @@ export default function ApplicationRecord() {
   )
   const kyc = useApi(() => (app.data?.kycCaseId ? get<KycCase>(`/onboarding/kyc/${encodeURIComponent(app.data.kycCaseId)}`) : Promise.resolve(null)), [app.data?.kycCaseId])
   const [wizard, setWizard] = useState(false)
-  const [installing, setInstalling] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [reasonFor, setReasonFor] = useState<'reject' | 'delete' | 'return' | null>(null)
   const [confirm, setConfirm] = useState<null | { key: string; title: string; text: string; label: string; run: () => Promise<unknown> }>(null)
@@ -118,7 +117,7 @@ export default function ApplicationRecord() {
       status: a.status,
       submittedAt: String(a.submittedAt ?? a.createdAt ?? ''),
       updatedAt: String(a.updatedAt ?? ''),
-      form: { ...emptyForm(), ...f } as ApplicationForm,
+      form: { ...emptyForm(), ...f, images: imagesOf((f as Partial<ApplicationForm>).images) } as ApplicationForm,
     } as Application)
 
   /** UAT 06.12 §16–18: the checker (Admin, not the maker) verifies the data and documents; only then may KYC start. */
@@ -133,6 +132,9 @@ export default function ApplicationRecord() {
   const kycApproved = !apiEnabled || kycCase?.status === 'Approved'
   const docsGiven = Array.isArray(f.documents) ? (f.documents as { status?: string }[]).filter((d) => d?.status === 'Yes').length : 0
   const isMaster = a.type !== 'Franchise'
+  /** Maker-checker (server: assertNotOwnRecord): the user who created the application cannot approve, return or reject it. */
+  const isMaker = !!a.createdBy && a.createdBy === getSession()?.userId
+  const decide = (r: Parameters<typeof allow>[0]) => allow(r) && !isMaker
 
   return (
     <div>
@@ -179,27 +181,31 @@ export default function ApplicationRecord() {
                 Return to review
               </Button>
             ) : null}
-            {(a.status === 'Under review' || a.status === 'KYC pending') && allow('Reject') ? (
+            {isMaker && (a.status === 'Under review' || a.status === 'KYC pending') && allow('Approve') ? (
+              <Badge tone="amber">You created this application — another user approves it</Badge>
+            ) : null}
+            {(a.status === 'Under review' || a.status === 'KYC pending') && decide('Reject') ? (
               <Button variant="secondary" size="sm" icon="x" onClick={() => setReasonFor('reject')}>
                 Reject
               </Button>
             ) : null}
-            {a.status === 'Under review' && allow('Approve') ? (
+            {a.status === 'Under review' && decide('Approve') ? (
               <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setReasonFor('return')}>
                 Return for correction
               </Button>
             ) : null}
-            {a.status === 'Under review' && allow('Approve') ? (
+            {a.status === 'Under review' && decide('Approve') ? (
               <Button size="sm" icon="check" onClick={() => setConfirm(adminApprove)}>
                 Verify &amp; approve
               </Button>
             ) : null}
-            {apiEnabled && a.status === 'KYC pending' && a.type === 'Franchise' && !a.network?.siteIds?.length && allow('Edit') ? (
-              <Button variant="secondary" size="sm" icon="building" onClick={() => setInstalling(true)}>
+            {apiEnabled && (a.status === 'KYC pending' || a.status === 'Approved') && a.type === 'Franchise' && !a.network?.siteIds?.length && allow('Edit') ? (
+              // client 09.12.2026: site installation is started in Projects › Site installation
+              <Button variant="secondary" size="sm" icon="building" onClick={() => navigate(`/projects/installation/new?site=${encodeURIComponent(typeof f.siteNumber === 'string' ? f.siteNumber : '')}`)}>
                 Start site installation
               </Button>
             ) : null}
-            {a.status === 'KYC pending' && allow('Approve') ? (
+            {a.status === 'KYC pending' && decide('Approve') ? (
               <Button size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: a.network?.frId ? `Final approval. Franchise ${a.network.frId}${a.network.siteIds?.length ? ` and site ${a.network.siteIds.join(', ')}` : ''} already exist from the site installation.` : 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
                 Approve
               </Button>
@@ -212,33 +218,9 @@ export default function ApplicationRecord() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        <span className="tabular-nums">{a.appId}</span>
-        {a.applicantEmail ? ` · ${a.applicantEmail}` : ''}
-        {a.submittedAt ? ` · submitted ${fmtDateTime(a.submittedAt)}` : ''}
-        {a.updatedAt ? ` · updated ${fmtDateTime(a.updatedAt)}` : ''}
-      </p>
-
-      {a.status === 'Under review' ? (
-        <Alert tone="info" className="mb-3" title="Waiting for admin approval">
-          The data is already visible in Master Data and in KYC{a.kycCaseId ? ` (case ${a.kycCaseId})` : ''}, but KYC verification starts only after an Admin verifies and approves this application.
-          Wrong or incomplete documents? Use “Return for correction”.
-        </Alert>
-      ) : null}
       {a.status === 'Draft' && a.history?.length && a.history[a.history.length - 1]?.from === 'Under review' ? (
         <Alert tone="warning" className="mb-3" title={`Returned for correction by ${a.history[a.history.length - 1]!.by}`}>
           {a.history[a.history.length - 1]!.note} — correct the form and submit again.
-        </Alert>
-      ) : null}
-      {a.adminApproval && a.status !== 'Under review' && a.status !== 'Draft' ? (
-        <p className="mb-3 text-xs text-muted">
-          Admin approved by <span className="font-medium text-ink">{a.adminApproval.by}</span> on {fmtDateTime(a.adminApproval.at)}
-          {a.adminApproval.note ? ` · ${a.adminApproval.note}` : ''}
-        </p>
-      ) : null}
-      {a.status === 'KYC pending' && !kycApproved ? (
-        <Alert tone="info" className="mb-3" title="Waiting for KYC">
-          Approval opens once the KYC case is approved{kycCase ? ` (now: ${KYC_LABEL[kycCase.status]})` : ''}. Review it on the KYC tab.
         </Alert>
       ) : null}
       {a.status === 'Rejected' && a.decision ? (
@@ -273,8 +255,6 @@ export default function ApplicationRecord() {
           )}{' '}
           · started by {a.network.installation.by}, {fmtDateTime(a.network.installation.at)}
         </Alert>
-      ) : a.status === 'KYC pending' && a.type === 'Franchise' && !a.network?.siteIds?.length ? (
-        <p className="mb-3 text-xs text-muted">Admin approved — start the site now alongside KYC (“Start site installation”: Site ID, ATM ID, Project Executive, CRM Executive and target date). The installation record opens once the signed LOI is verified in Legal.</p>
       ) : null}
       {a.status === 'Approved' && a.network?.frId ? (
         <Alert tone="success" className="mb-3" title="Approved and added to the network">
@@ -496,19 +476,6 @@ export default function ApplicationRecord() {
             } finally {
               setBusy(null)
             }
-          }}
-        />
-      ) : null}
-      {installing ? (
-        <StartInstallation
-          appId={a.appId}
-          initialSiteId={typeof f.siteNumber === 'string' ? f.siteNumber : undefined}
-          initialAtmId={typeof f.existingAtmId === 'string' ? f.existingAtmId : undefined}
-          initialExecutive={typeof f.sourcedByCode === 'string' ? f.sourcedByCode : undefined}
-          onClose={() => setInstalling(false)}
-          onStarted={() => {
-            setInstalling(false)
-            sync()
           }}
         />
       ) : null}

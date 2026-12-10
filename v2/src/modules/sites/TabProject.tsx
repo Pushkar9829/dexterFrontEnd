@@ -11,7 +11,8 @@ import { useToast } from '~/ds/useToast'
 import { useReportMode } from '@/hooks/useReportMode'
 import { Facts, Panel, Progress, Status, dDate, dTime, enc, withReport } from './lib'
 
-export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }: { row: SiteMasterRow; canEdit: boolean; canClose: boolean; editOnOpen: boolean; onEditHandled: () => void }) {
+/** siteView: the Master Data site page — no franchise details and no step list (Step status has it). */
+export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, siteView = false }: { row: SiteMasterRow; canEdit: boolean; canClose: boolean; editOnOpen: boolean; onEditHandled: () => void; siteView?: boolean }) {
   const net = useNetwork()
   const { p, site } = row
   const node = net.nodes[site.frId]
@@ -114,7 +115,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
             <Facts
               cols={2}
               items={[
-                { label: 'Created by', value: p.createdBy || '—' },
+                { label: 'Created by', value: !p.createdBy || p.createdBy === 'Master Data' ? 'Automatically, with the site' : p.createdBy },
                 { label: 'Created on', value: dTime(p.createdAt) || '—' },
                 { label: 'Updated by', value: p.updatedBy || '—' },
                 { label: 'Last updated', value: dTime(p.updatedAt) || '—' },
@@ -138,13 +139,15 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
           <Facts
             cols={2}
             items={[
-              { label: 'Parent franchise group', value: node ? `${node.parent.kind} · ${node.parent.name}` : '—', wide: true },
+              !siteView && { label: 'Parent franchise group', value: node ? `${node.parent.kind} · ${node.parent.name}` : '—', wide: true },
               { label: 'Site owner', value: p.siteOwner || '—' },
               { label: 'Project executive', value: p.executiveId ? `${p.executive} · ${p.executiveId}` : p.executive || '—' },
             ]}
           />
         </Panel>
 
+        {siteView ? null : (
+          <>
         <Panel title="Linked modules" icon="layers" description="Status pulled from each module">
           <Facts
             cols={2}
@@ -176,6 +179,8 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
             ))}
           </ul>
         </Panel>
+          </>
+        )}
 
         <Panel title="Ownership and mapping history" icon="history" description="Old mappings are never deleted">
           <ul className="space-y-2 px-4 py-3 text-[13px]">
@@ -185,13 +190,13 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled }
                 <span className="block text-[11px] text-muted">{dTime(o.at)} · {o.by} · {o.reason}</span>
               </li>
             ))}
-            {(node?.history ?? []).map((h) => (
+            {(siteView ? [] : node?.history ?? []).map((h) => (
               <li key={h.id} className="rounded-lg bg-sunken px-3 py-2">
                 <span className="font-medium">Parent franchise group</span>: {h.from ? `${h.from.kind} ${h.from.name}` : '—'} → {h.to.kind} {h.to.name}
                 <span className="block text-[11px] text-muted">{dTime(h.at)} · {h.by} · {h.reason}</span>
               </li>
             ))}
-            {!p.ownership.length && !node?.history.length ? <li className="text-muted">No ownership changes recorded.</li> : null}
+            {!p.ownership.length && (siteView || !node?.history.length) ? <li className="text-muted">No ownership changes recorded.</li> : null}
           </ul>
         </Panel>
       </div>

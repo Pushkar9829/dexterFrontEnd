@@ -6,7 +6,7 @@ import { background, createLoader, fetchAll } from '@/data/bizApi'
 import { createStore } from '@/lib/store'
 import { franchiseStore, updateFranchises, type Franchise } from './franchises'
 
-export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'Rent Agreement'] as const
+export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'GST', 'MSME', 'Rent Agreement', 'EB Bill'] as const
 export type KycDocType = (typeof KYC_DOCS)[number]
 export type KycCaseStatus = 'Under Verification' | 'Approved' | 'Resubmission requested'
 

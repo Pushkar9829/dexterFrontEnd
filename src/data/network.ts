@@ -171,13 +171,16 @@ export const ENGINEERS = people('ENG', 24, 7, (r) => ({ type: pick(r, ['ATM', 'U
 export const MANAGERS = people('RM', 10, 9, (r, i) => ({ empCode: `DX-EMP-${2040 + i}`, department: pick(r, ['Project', 'Operations', 'CRM']), reportingManager: 'Meera Iyer' }))
 
 // ── Hierarchy & entity — spec §1, §3, §5, §24.2 ──────────────────────────
-export type EntityType = 'Individual' | 'Partnership' | 'Private Limited' | 'Firm'
-export const ENTITY_TYPES: EntityType[] = ['Individual', 'Partnership', 'Private Limited', 'Firm']
+export type EntityType = 'Individual' | 'Partnership' | 'Private Limited' | 'Firm' | 'Proprietorship' | 'LLP' | 'Public Limited'
+export const ENTITY_TYPES: EntityType[] = ['Individual', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Firm']
 export const ENTITY_DOCS: Record<EntityType, string[]> = {
   Individual: ['PAN', 'KYC (Aadhaar / permitted)'],
   Partnership: ['Partnership Deed', 'PAN', 'KYC'],
   'Private Limited': ['Certificate of Incorporation', 'PAN', 'GST', 'Authorized Signatory'],
   Firm: ['Firm Registration', 'PAN', 'GST'],
+  Proprietorship: ['PAN', 'KYC (Aadhaar / permitted)', 'GST / MSME'],
+  LLP: ['LLP Agreement', 'PAN', 'GST', 'Authorized Signatory'],
+  'Public Limited': ['Certificate of Incorporation', 'PAN', 'GST', 'Authorized Signatory'],
 }
 export type ParentKind = 'SMF' | 'MF' | 'Company' | 'Team Leader'
 export type ParentRef = { kind: ParentKind; id: string; name: string }
@@ -324,20 +327,22 @@ export type ManagerAssignment = { managerId: string; name: string; empCode: stri
 /** UAT 08.12 §7.2: the TIS works (Back Room / Cabinet model decides which of the two applies). */
 export const TIS_WORKS = [
   { key: 'backRoom', label: 'Back Room' }, { key: 'stand', label: 'Stand' }, { key: 'cabinet', label: 'Cabinet' }, { key: 'frontDoor', label: 'Front Door' },
-  { key: 'civil', label: 'Civil Work' }, { key: 'paint', label: 'Paint' }, { key: 'electrical', label: 'Electrical' }, { key: 'fabrication', label: 'Fabrication' },
+  { key: 'civil', label: 'Civil Work' }, { key: 'paint', label: 'Paint' }, { key: 'electrical', label: 'Electrical' },
 ] as const
 export type TisWorkKey = (typeof TIS_WORKS)[number]['key']
 export const TIS_WORK_STATUSES = ['Pending', 'In Progress', 'Completed', 'N/A'] as const
-export type TisWork = { status: (typeof TIS_WORK_STATUSES)[number]; vendor?: string; remark?: string }
+/** Client 08.12.2026: one photo per work row (replaces the free TIS photo counter). */
+export type TisWork = { status: (typeof TIS_WORK_STATUSES)[number]; vendor?: string; remark?: string; photoFileId?: string; photoName?: string }
 /** UAT 08.12 §7.1: Site Feasibility Report — inspection + report; the TIS vendor is assigned from it. */
 export type SfrDetails = { status: 'Pending' | 'Done'; inspectedOn?: string; inspectedBy?: string; reportFileId?: string; reportName?: string; vendor?: string; remark?: string }
-export type TisDetails = { createdBy: string; otherName?: string; responsible: string; createdOn: string; photos: number; verification: 'Pending' | 'Verified' | 'Rejected'; verifiedBy?: string; remarks?: string; model?: 'Back Room' | 'Cabinet'; sfr?: SfrDetails; works?: Partial<Record<TisWorkKey, TisWork>> }
+export type TisDetails = { createdBy: string; otherName?: string; responsible: string; createdOn: string; photos: number; verification: 'Pending' | 'Verified' | 'Rejected'; verifiedBy?: string; remarks?: string; /** client 09.12: TIS closed on this date (replaces verify / verified by / remarks / SFR) */ closedOn?: string; model?: 'Back Room' | 'Cabinet'; sfr?: SfrDetails; works?: Partial<Record<TisWorkKey, TisWork>> }
 /** Works that apply for the chosen model (same rule as the backend). */
-export const tisWorksFor = (model?: TisDetails['model']) => TIS_WORKS.filter((w) => !(model === 'Back Room' && w.key === 'cabinet') && !(model === 'Cabinet' && w.key === 'backRoom'))
+/** Works that apply for the chosen model (same rule as the backend): Cabinet → no Back Room / Stand; Back Room → no Cabinet. */
+export const tisWorksFor = (model?: TisDetails['model']) => TIS_WORKS.filter((w) => !(model === 'Back Room' && w.key === 'cabinet') && !(model === 'Cabinet' && (w.key === 'backRoom' || w.key === 'stand')))
 /** Body of PUT /sites/:id/tis — every field, so a save never drops the SFR / works recorded elsewhere. */
 export const tisBody = (t: TisDetails) => ({
-  createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos, verification: t.verification,
-  verifiedBy: t.verifiedBy || undefined, remarks: t.remarks || undefined, model: t.model, sfr: t.sfr, works: t.works,
+  createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos,
+  closedOn: t.closedOn || undefined, model: t.model, works: t.works,
 })
 
 export type Site = {
@@ -463,6 +468,8 @@ function seedSites(): SiteState {
   return { sites }
 }
 export const siteStore = createStore<SiteState>('dexter.sites.v1', seedSites)
+// Sites cached before the ATM ID became optional may have none: normalise once on load.
+if (siteStore.get().sites?.some((x) => typeof x.atmId !== 'string')) siteStore.set((st) => ({ sites: st.sites.map((x) => (typeof x.atmId === 'string' ? x : { ...x, atmId: '' })) }))
 export const useSites = () => siteStore.use()
 export const getSiteById = (s: SiteState, siteId: string) => s.sites.find((x) => x.siteId === siteId)
 /** Auto-fetch by ATM ID (§9.3 design rule): any module picking an ATM ID gets the site's basic info. */
@@ -623,6 +630,8 @@ export function toSite(x: Partial<Site> & { siteId: string; atmId: string; creat
     projectId: '', frId: '', projectType: '', plan: '', siteType: '', machineType: '', location: '', address: '', state: '', district: '', pin: '',
     investment: 0, operational: false, monthlyTxns: 0, installation: 'Not Started', updatedAt: x.createdAt ?? nowIso(),
     ...x,
+    // A site may exist before its ATM ID (entered at Tech live) — keep it a string so every lookup stays safe.
+    atmId: x.atmId ?? '',
     // explicit keys so a merge clears a request the server has decided (mergeSite spreads the fresh record)
     payoutRequest: x.payoutRequest,
     settlementRequest: x.settlementRequest,

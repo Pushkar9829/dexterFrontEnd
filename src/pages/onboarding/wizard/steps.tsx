@@ -1141,7 +1141,7 @@ export function ImagesOffice(p: StepProps) {
       <StepHeaderBanner
         num="06"
         title="Images for Making the PPT"
-        sub={`Upload each view in the sequence below (${uploaded} of 15 images uploaded).`}
+        sub={`Upload each view in the sequence below (${uploaded} of ${IMAGE_SLOTS.length} images uploaded).`}
         infoText="Site photographs must be embedded sequentially in the site approval committee PPT."
         icon={<ImageIcon size={18} />}
       />

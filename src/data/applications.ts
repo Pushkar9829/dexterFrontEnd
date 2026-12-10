@@ -19,6 +19,7 @@ export const DOCUMENTS = [
   'Rent Agreement Copy',
 ] as const
 
+/** Client 08.12.2026: 10 views, one image each (was 15). */
 export const IMAGE_SLOTS = [
   'Front View of the shop',
   'Right view from ATM site',
@@ -26,16 +27,19 @@ export const IMAGE_SLOTS = [
   'Opposite view',
   'Right view from the road',
   'Left view from the road',
-  'Internal view of the shop',
+  'Inner view of the shop',
   'Complete view with shutter',
-  'Terrace right view',
-  'Terrace Left view',
-  'Terrace opposite view',
-  'Terrace Back view',
-  'Terrace View (Space for V-SAT)',
+  'Terrace View (Space for VSAT)',
   'Location from Google map',
-  'Satellite view',
 ] as const
+/** Old 15-slot index of each new slot (terrace right / left / opposite / back and satellite view were dropped). */
+export const OLD_IMAGE_INDEX = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13] as const
+/** A stored images array in the 10-slot order (an old 15-slot array is remapped; the dropped views are left out). */
+export function imagesOf<T>(v: readonly (T | null | undefined)[] | null | undefined): (T | null)[] {
+  const a = v ?? []
+  const pick = a.length > IMAGE_SLOTS.length ? OLD_IMAGE_INDEX.map((i) => a[i] ?? null) : IMAGE_SLOTS.map((_, i) => a[i] ?? null)
+  return pick.map((x) => x ?? null)
+}
 
 export type ApplicationForm = {
   // 1 · Site details
@@ -146,6 +150,8 @@ export type ApplicationForm = {
   businessTypeNature: string
   dateOfIncorporation: string
   pan: string
+  /** Unit form · KYC: last 4 digits of the applicant's Aadhaar only (client 09.12.2026). */
+  aadhaarLast4?: string
   gstin: string
   cinLlpinRegNo: string
   registeredOfficeAddress: string

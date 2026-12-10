@@ -58,7 +58,7 @@ export const INITIAL_LOADING_RECORDS: CashLoadingRow[] = Array.from({ length: 32
     date: dateStr,
     atmId: atmObj.atmId,
     mfName: atmObj.mfName,
-    indentNo: `IND-${atmObj.atmId.slice(-5)}-${String(100 + rowNo).padStart(3, '0')}`,
+    indentNo: `IND-${(atmObj.atmId ?? "").slice(-5)}-${String(100 + rowNo).padStart(3, '0')}`,
     eodTime: `${String(9 + (i % 8)).padStart(2, '0')}:${String(15 + (i % 4) * 10).padStart(2, '0')}`,
     openingBalance: baseOpening,
     dispense,

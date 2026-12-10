@@ -516,7 +516,7 @@ export function ImagesOfficeSection({ form: f, set, attach, readOnly: ro }: Sect
   }
   return (
     <div className="space-y-5">
-      <SectionCard title="Site Images for PPT" sub="15 required attachment positions · Preserve this order in the presentation" badge={`${n} of ${IMAGE_SLOTS.length} files`}>
+      <SectionCard title="Site Images for PPT" sub={`${IMAGE_SLOTS.length} required attachment positions · Preserve this order in the presentation`} badge={`${n} of ${IMAGE_SLOTS.length} files`}>
         <Note className="mb-5">Note: Please make sure that the images will be put into PPT according to the above serial number.</Note>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {IMAGE_SLOTS.map((slot, i) => {

@@ -70,6 +70,8 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
   const [showAudit, setShowAudit] = useState(false)
   const uploading = uploads.some((u) => u.status === 'uploading')
   const label = itemLabel(stage, itemKey)
+  // client 09.12.2026: whoever may upload may also replace / delete (reason kept in the audit); accept / reject stay CRM-only
+  const canEdit = canUpload || canReview
 
   const patchUpload = (key: string, next: Partial<Upload> | null) => setUploads((xs) => (next ? xs.map((u) => (u.key === key ? { ...u, ...next } : u)) : xs.filter((u) => u.key !== key)))
 
@@ -129,7 +131,7 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
     <div>
       <div className="flex flex-wrap items-center gap-1.5">
         {photos.map((p) => (
-          <Thumb key={p.id} p={p} busy={busyPhoto === p.id} canReview={canReview} disabled={!!busyPhoto || uploading} onView={() => setView(p)} onAccept={() => void accept(p)} onReject={() => setDialog({ kind: 'reject', photo: p })} onReplace={() => pick(p.id)} onDelete={() => setDialog({ kind: 'delete', photo: p })} />
+          <Thumb key={p.id} p={p} busy={busyPhoto === p.id} canReview={canReview} canEdit={canEdit} disabled={!!busyPhoto || uploading} onView={() => setView(p)} onAccept={() => void accept(p)} onReject={() => setDialog({ kind: 'reject', photo: p })} onReplace={() => pick(p.id)} onDelete={() => setDialog({ kind: 'delete', photo: p })} />
         ))}
         {uploads.map((u) =>
           u.status === 'uploading' ? (
@@ -192,12 +194,12 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
       ) : null}
 
       {dialog ? <ReasonDialog key={dialog.photo.id + dialog.kind} r={r} dialog={dialog} onClose={() => setDialog(null)} /> : null}
-      {view ? <PhotoDetails r={r} p={view} onClose={() => setView(null)} /> : null}
+      {view ? <PhotoDetails r={r} p={view} onClose={() => setView(null)} onReplace={canEdit && !uploading ? () => (setView(null), pick(view.id)) : undefined} onDelete={canEdit ? () => (setView(null), setDialog({ kind: 'delete', photo: view })) : undefined} /> : null}
     </div>
   )
 }
 
-function Thumb({ p, busy, canReview, disabled, onView, onAccept, onReject, onReplace, onDelete }: { p: InstallPhoto; busy: boolean; canReview: boolean; disabled: boolean; onView: () => void; onAccept: () => void; onReject: () => void; onReplace: () => void; onDelete: () => void }) {
+function Thumb({ p, busy, canReview, canEdit, disabled, onView, onAccept, onReject, onReplace, onDelete }: { p: InstallPhoto; busy: boolean; canReview: boolean; canEdit: boolean; disabled: boolean; onView: () => void; onAccept: () => void; onReject: () => void; onReplace: () => void; onDelete: () => void }) {
   const src = usePhotoSrc(p)
   const act = 'text-white hover:text-sky-200 disabled:opacity-40'
   return (
@@ -211,34 +213,44 @@ function Thumb({ p, busy, canReview, disabled, onView, onAccept, onReject, onRep
           <Spinner size={14} />
         </span>
       ) : null}
-      {canReview && !busy ? (
-        <div className="absolute inset-x-0 bottom-0 hidden justify-center gap-1 rounded-b-md bg-black/55 py-0.5 group-focus-within:flex group-hover:flex">
-          {p.review !== 'Accepted' ? (
+      {(canReview || canEdit) && !busy ? (
+        <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 rounded-b-md bg-black/55 py-0.5">
+          {canReview && p.review !== 'Accepted' ? (
             <button type="button" aria-label="Accept photo" title="Accept" disabled={disabled} onClick={onAccept} className={act}>
               <Icon name="check" size={12} />
             </button>
           ) : null}
-          {p.review !== 'Rejected' ? (
+          {canReview && p.review !== 'Rejected' ? (
             <button type="button" aria-label="Reject photo" title="Reject" disabled={disabled} onClick={onReject} className={act}>
               <Icon name="x" size={12} />
             </button>
           ) : null}
-          <button type="button" aria-label="Replace photo" title="Replace" disabled={disabled} onClick={onReplace} className={act}>
-            <Icon name="refresh" size={12} />
-          </button>
-          <button type="button" aria-label="Delete photo" title="Delete" disabled={disabled} onClick={onDelete} className={act}>
-            <Icon name="trash" size={12} />
-          </button>
+          {canEdit ? (
+            <>
+              <button type="button" aria-label="Replace photo" title="Replace" disabled={disabled} onClick={onReplace} className={act}>
+                <Icon name="refresh" size={12} />
+              </button>
+              <button type="button" aria-label="Delete photo" title="Delete" disabled={disabled} onClick={onDelete} className={act}>
+                <Icon name="trash" size={12} />
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>
   )
 }
 
-function PhotoDetails({ r, p, onClose }: { r: InstallRecord; p: InstallPhoto; onClose: () => void }) {
+function PhotoDetails({ r, p, onClose, onReplace, onDelete }: { r: InstallRecord; p: InstallPhoto; onClose: () => void; onReplace?: () => void; onDelete?: () => void }) {
   const src = usePhotoSrc(p)
   return (
-    <Modal title={p.name} description={`${r.siteId} · ${itemLabel(p.stage, p.itemKey)}`} onClose={onClose} size="lg" footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+    <Modal title={p.name} description={`${r.siteId} · ${itemLabel(p.stage, p.itemKey)}`} onClose={onClose} size="lg" footer={
+        <>
+          {onDelete ? <Button variant="danger" icon="trash" onClick={onDelete}>Delete</Button> : null}
+          {onReplace ? <Button variant="secondary" icon="refresh" onClick={onReplace}>Replace</Button> : null}
+          <Button variant="secondary" onClick={onClose}>Close</Button>
+        </>
+      }>
       <img src={src} alt={p.name} className="mx-auto max-h-[340px] rounded-lg border border-line" />
       <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
         <Meta k="Uploaded by">{`${p.uploadedBy} (${p.uploadedByRole})`}</Meta>

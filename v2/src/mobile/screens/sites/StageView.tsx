@@ -83,6 +83,7 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFiles(e.target.files)} />
 
       {stage === 'info' ? <InfoCard r={r} /> : null}
+      {stage === 'tis' ? <TisCard r={r} /> : null}
 
       {/* v1 (Sumit) checklist table columns: Sl · Particulars · Status · Photo — one card per row here */}
       {stage === 'readiness' || stage === 'equipment' ? (
@@ -153,23 +154,10 @@ export function StageView({ r, stage }: { r: InstallRecord; stage: StageKey }) {
       {stage === 'documentation'
         ? DOC_FIELDS.map((d) => {
             const e = r.documentation[d.key] ?? { status: 'Pending', crmReview: 'Not Reviewed' as const }
-            const frEditable = editable && e.status !== 'Complete'
+            // client 09.12.2026: view-only — handled by Legal / Finance / Onboarding / Apna App, read here live
             return (
-              <ItemCard key={d.key} title={d.label} review={e.crmReview} crmRemark={e.crmRemark}>
-                {frEditable ? (
-                  <MField label="Status">
-                    <MSelect value={e.status} onChange={(ev) => setStatus('documentation', d.key, { status: ev.target.value })}>
-                      {['Pending', 'Submitted', 'N/A'].map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </MSelect>
-                  </MField>
-                ) : (
-                  <MFacts cols={1} items={[{ label: 'Status', value: `${e.status}${e.value ? ` · ${e.value}` : ''}` }]} />
-                )}
-                {photoBlock('documentation', d.key)}
+              <ItemCard key={d.key} title={d.label} review="View only">
+                <MFacts cols={1} items={[{ label: 'Status', value: `${e.status}${e.linked ? ` · from ${e.linked}` : ''}` }]} />
               </ItemCard>
             )
           })
@@ -194,6 +182,27 @@ function ItemCard({ sl, title, review, crmRemark, children }: { sl?: number; tit
       </div>
       {fix && crmRemark ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-[12px] font-semibold text-rose-700">CRM: {crmRemark}</p> : null}
       {children}
+    </MCard>
+  )
+}
+
+/** Stage 2 · TIS (view only here): entered by the Dexter project team on the site's TIS record. */
+function TisCard({ r }: { r: InstallRecord }) {
+  const { sites } = useSites()
+  const t = sites.find((s) => s.siteId === r.siteId)?.tis
+  if (!t) return <MCard className="p-3.5 text-[13px] text-slate-500">The Dexter project team has not entered the TIS details for this site yet.</MCard>
+  return (
+    <MCard className="p-3.5">
+      <MFacts
+        cols={1}
+        items={[
+          { label: 'TIS created by', value: t.otherName ? `${t.createdBy} — ${t.otherName}` : t.createdBy },
+          { label: 'Responsible', value: t.responsible },
+          { label: 'Created on', value: t.createdOn.slice(0, 10) },
+          { label: 'Site model', value: t.model ?? '—' },
+          { label: 'Close date', value: t.closedOn ?? 'Open' },
+        ]}
+      />
     </MCard>
   )
 }

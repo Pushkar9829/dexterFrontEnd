@@ -9,7 +9,7 @@ import { fmtDate, fmtDateTime, rupees } from '~/lib/dates'
 import { canReadPayout } from '~/shell/serverGates'
 import LegacyDossier from './LegacyDossier'
 import { EditModal, Overview } from './FranchiseRecord'
-import { csvDate, isForbidden, KYC_LABEL, KYC_TONE, maskTail, message, parentText, TIER_LONG, TIER_SHORT, NETWORK_TONE, ToneBadge, useMyRole, useRights, type ApiFranchise, type AppStatus, type KycCase, type ParentRef } from './shared'
+import { MASTER_VIEW_ONLY, csvDate, isForbidden, KYC_LABEL, KYC_TONE, maskTail, message, parentText, TIER_LONG, TIER_SHORT, NETWORK_TONE, ToneBadge, useMyRole, useRights, type ApiFranchise, type AppStatus, type KycCase, type ParentRef } from './shared'
 import { Strip, StripItem } from '~/modules/finance/strip'
 
 // Franchise dossier (/franchise/master-data/:id/dossier) built from server records only. The current app's dossier
@@ -76,7 +76,7 @@ function FranchiseDossier() {
   const allowFr = useRights('Franchise')
   const role = useMyRole()
   // Same rule as the franchise record's "Edit details" (server: Franchise › Edit).
-  const canEdit = allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
+  const canEdit = !MASTER_VIEW_ONLY && allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
   const [editing, setEditing] = useState(() => params.get('edit') === '1')
 
   const fr = useApi(() => attempt(() => get<ApiFranchise>(`/franchises/${enc}`)), [frId])

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { fetchAll } from '@/data/bizApi'
+import { get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { SortHeader, myDocs, myFranchise, mySites, parseSort, rq, siteFromMine, siteInfos, sortBy, sortParam, useNetworkIndex, type FrInfo, type Sort } from './data'
-import { DOC_META, DOC_SEQUENCE, LEGAL_STATUSES, StatusPill, ViewOnlyNote, enc, errText, sendReminder, sentence, useLegalAccess, type LegalDoc, type SiteInfo } from './shared'
+import { DOC_META, DOC_SEQUENCE, LEGAL_STATUSES, StatusPill, ViewOnlyNote, enc, errText, legalDocDone, sendReminder, sentence, useLegalAccess, type LegalDoc, type SiteInfo } from './shared'
 
 // Legal data register (current /legal/data): one row per site with legal documents, readiness and agreement status.
 
@@ -36,20 +37,33 @@ async function loadRows(franchisee: boolean): Promise<Row[]> {
   const bySite = new Map<string, LegalDoc[]>()
   docs.forEach((d) => bySite.set(d.siteId, [...(bySite.get(d.siteId) ?? []), d]))
   const ids = [...bySite.keys()]
+  // Staff: every Site Master site is listed (sites with no legal document yet show 0 of 5 / Not started), so a new site is
+  // visible here as soon as it exists.
+  const dir = franchisee ? [] : await get<{ items: DirRow[] }>('/sites/directory').then((r) => r.items).catch(() => [] as DirRow[])
+  const bareDir = dir.filter((x) => !bySite.has(x.siteId))
   let infoOf: (id: string) => SiteInfo | null
   if (franchisee) {
     const [sites, fr] = await Promise.all([mySites(), myFranchise()])
     const m = new Map(sites.map((x) => [x.siteId, siteFromMine(x, fr)]))
     infoOf = (id) => m.get(id) ?? null
   } else {
-    const m = await siteInfos(ids)
+    const m = await siteInfos([...ids, ...bareDir.map((x) => x.siteId)])
     infoOf = (id) => m.get(id) ?? null
   }
-  return ids.map((id) => {
+  const bare = bareDir.map((x): Row => {
+    const s = infoOf(x.siteId)
+    return {
+      siteId: x.siteId, atmId: s?.atmId ?? x.atmId ?? '', frId: s?.frId ?? x.frId ?? '', franchiseName: s?.franchiseName ?? x.frId ?? '', location: s?.location ?? x.location ?? '',
+      city: s?.district ?? x.district ?? '', state: s?.state ?? x.state ?? '', contact: s?.contact?.phone ?? '', model: s?.model ?? x.siteType ?? '',
+      loi: '', docs: [], approved: DOC_SEQUENCE.filter((k) => legalDocDone(k, [], s?.legal)).length, cleared: DOC_SEQUENCE.every((k) => legalDocDone(k, [], s?.legal)), agreement: 'Not started', agreementVersion: '', pending: [],
+    }
+  })
+  return [...ids.map((id) => {
     const ds = bySite.get(id)!
     const s = infoOf(id)
     const agr = ds.find((d) => d.kind === 'AGR')
-    const approved = DOC_SEQUENCE.filter((k) => ds.find((d) => d.kind === k)?.status === 'Approved').length
+    // same rule as the Site Master / franchise page: Approved Legal record OR the site's legal tracker Complete (KYC, PVC)
+    const approved = DOC_SEQUENCE.filter((k) => legalDocDone(k, ds, s?.legal)).length
     return {
       siteId: id,
       atmId: s?.atmId ?? ds[0]?.atmId ?? '',
@@ -68,8 +82,9 @@ async function loadRows(franchisee: boolean): Promise<Row[]> {
       agreementVersion: agr?.version ?? '',
       pending: ds.filter((d) => d.status === 'Action Required' || d.status === 'Resubmission Required'),
     }
-  })
+  }), ...bare].sort((x, y) => x.siteId.localeCompare(y.siteId))
 }
+type DirRow = { siteId: string; atmId?: string; frId?: string; location?: string; district?: string; state?: string; siteType?: string }
 
 const FILTERS = ['q', 'clearance', 'state', 'city', 'agreement', 'franchise', 'model', 'mf', 'sort'] as const
 const FILTER_KEYS = FILTERS.filter((k) => k !== 'sort')
@@ -292,8 +307,8 @@ export default function SiteRegister() {
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'building'}
-                title={filtered ? 'No matching sites' : 'No sites with legal documents yet'}
-                description={filtered ? 'Try another search or filter.' : 'A site appears here once its first legal document is shared or uploaded.'}
+                title={filtered ? 'No matching sites' : 'No sites yet'}
+                description={filtered ? 'Try another search or filter.' : 'Sites appear here as soon as they are created in Site master.'}
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
@@ -320,7 +335,7 @@ export default function SiteRegister() {
                       {r.siteId}
                     </Link>
                     <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
-                      {r.loi ? `${r.loi} · ` : ''}ATM {r.atmId || '—'}
+                      {r.loi ? `${r.loi} · ` : ''}ATM {r.atmId || 'pending (Tech live)'}
                     </span>
                   </span>
                 ),

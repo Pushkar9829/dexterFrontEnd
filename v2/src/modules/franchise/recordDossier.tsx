@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { patch } from '@/lib/api'
-import { APPLICANT_TYPES_OPTIONS, BUSINESS_TYPES, DOCUMENTS, IMAGE_SLOTS, LOCATIONS, PLANS, PROJECT_TYPES, RBI_CATEGORIES, SITE_TYPES, STATES, TIS_TYPES, type AtmRow } from '@/data/applications'
+import { APPLICANT_TYPES_OPTIONS, BUSINESS_TYPES, DOCUMENTS, IMAGE_SLOTS, imagesOf, LOCATIONS, PLANS, PROJECT_TYPES, RBI_CATEGORIES, SITE_TYPES, STATES, TIS_TYPES, type AtmRow } from '@/data/applications'
 import { RBI_LABEL } from '@/data/franchises'
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -12,7 +12,7 @@ import { AtmTable } from './wizard/unitSteps'
 // Franchise record › dossier fields. Unit franchises show the whole WLA Franchise Application Form as Sumit's dossier
 // does (src/pages/franchise/dossier/sections.tsx at 8d8afe2: numbered fields 1–48, State / City / Circle / Zone,
 // applicant photograph, 19 Correspondence Address, Shop Owner, meter type, the 47 / 48 ATM tables, Franchise
-// Signature, the 8-document checklist, the 15 PPT images and Office Use). Master / Super Master show the master-form
+// Signature, the 8-document checklist, the 10 PPT images and Office Use). Master / Super Master show the master-form
 // fields kept on the franchise (17 Proposed Operational Territory, 22 Applicant Type, 146 Dexter ERP User ID). Stored
 // on the franchise (PATCH /franchises/:id { dossier }); 14 / 16 / 18 and the bank fields 20 / 22 / 23 are the
 // franchise's own name, contact mobile, email and bank details. Approving an application copies its form in.
@@ -23,7 +23,7 @@ export type Dossier = Partial<Record<
   | 'nameOnCheque' | 'alternateNumber' | 'branchName'
   | 'shopStatus' | 'totalArea' | 'offeredArea' | 'carpetArea' | 'depth' | 'width' | 'height' | 'totalFrontage' | 'frontageOffered' | 'signageWidth' | 'signageHeight'
   | 'lSignage' | 'vsat' | 'acOdu' | 'shutter' | 'powerAvailable' | 'powerHours'
-  | 'craCoverage' | 'craAgency' | 'proposedBranch' | 'branchManager' | 'branchManagerNumber' | 'solIfsc' | 'branchDistance'
+  | 'craCoverage' | 'craAgency' | 'wlaBankName' | 'proposedBranch' | 'branchManager' | 'branchManagerNumber' | 'solIfsc' | 'branchDistance'
   | 'proposedOperationalTerritory' | 'applicantType' | 'dexterErpUserId'
   | 'siteState' | 'siteCity' | 'circle'
   | 'corrAddress' | 'corrLandmark' | 'corrDistrict' | 'corrState' | 'corrPin'
@@ -33,7 +33,7 @@ export type Dossier = Partial<Record<
 >> & Partial<Struct>
 type FileRef = NonNullable<WizFile>
 type DocRow = { status?: '' | 'Yes' | 'No'; file?: FileRef | null }
-/** Structured dossier fields (server: franchises/dossier.ts; bounded A–E / A–B rows, 8 documents, 15 images). */
+/** Structured dossier fields (server: franchises/dossier.ts; bounded A–E / A–B rows, 8 documents, 10 images). */
 type Struct = {
   applicantPhoto: FileRef | null
   signature: FileRef | null
@@ -181,6 +181,7 @@ const UNIT_GROUPS: Group[] = [
     fields: [
       { k: 'craCoverage', label: '40. CRA Coverage', kind: 'radio', options: YN },
       { k: 'craAgency', label: '41. CRA Agency Name' },
+      { k: 'wlaBankName', label: '42. WLA ATM (settlement) account proposed bank' },
       { k: 'proposedBranch', label: '42. WLA ATM account proposed branch name' },
       { k: 'branchManager', label: '43. Branch Manager Name' },
       { k: 'branchManagerNumber', label: '44. Branch Manager Number', inputMode: 'tel' },
@@ -260,7 +261,7 @@ function initialStruct(f: DossierFranchise): Struct {
     nearestAtms: fullRows(d.nearestAtms, ROWS.nearestAtms),
     hitachiAtms: fullRows(d.hitachiAtms, ROWS.hitachiAtms),
     documents: pad(d.documents, DOCUMENTS.length, () => ({ status: '' as const, file: null })).map((x) => ({ status: x.status ?? '', file: x.file ?? null })),
-    images: pad(d.images, IMAGE_SLOTS.length, () => null),
+    images: imagesOf(d.images),
   }
 }
 
@@ -342,7 +343,7 @@ function PartView({ d, k }: { d: Dossier; k: SKey }) {
       )
     }
     case 'images': {
-      const imgs = pad(d.images, IMAGE_SLOTS.length, () => null)
+      const imgs = imagesOf(d.images)
       return (
         <div>
           <p className="mb-2 text-xs text-muted">{imgs.filter(Boolean).length} of {IMAGE_SLOTS.length} images · keep this order in the PPT</p>
@@ -363,7 +364,8 @@ function PartView({ d, k }: { d: Dossier; k: SKey }) {
 }
 
 // ── Display ──
-const unit = (v: string | undefined, u: string) => (v ? `${v} ${u}` : undefined)
+// Adds the unit only to a plain number ("12" → "12 ft."); a value that already carries one ("12 ft") is shown as typed.
+const unit = (v: string | undefined, u: string) => (v ? (/^\d+(\.\d+)?$/.test(v.trim()) ? `${v} ${u}` : v) : undefined)
 function display(f: DossierFranchise, k: FKey): React.ReactNode {
   const d = f.dossier ?? {}
   switch (k) {
@@ -443,7 +445,7 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
       <CardHeader
         title="Dossier details"
         icon="fileText"
-        description={master ? 'Master franchise form fields' : 'WLA Franchise Application Form: site, franchise, bank, shop, CRA and nearby ATMs, documents, PPT images (1–48)'}
+        description={master ? 'Master franchise form fields' : 'WLA Franchise Application Form: site, franchise, bank, shop, CRA and nearby ATMs, documents, PPT images (10)'}
         action={
           onEdit ? (
             <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>

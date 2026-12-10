@@ -1,4 +1,4 @@
-import type { ApplicationForm } from '@/data/applications'
+import { IMAGE_SLOTS, type ApplicationForm } from '@/data/applications'
 
 export type Errors = Partial<Record<string, string>>
 
@@ -25,6 +25,12 @@ export function validateStep(step: number, f: ApplicationForm): Errors {
     if (f.longitude && (Number.isNaN(lng) || lng < -180 || lng > 180)) e.longitude = 'Longitude must be between -180 and 180'
   }
   if (step === 2) {
+    // client 09.12.2026: applicant identity for KYC (PAN API) — name and PAN required, Aadhaar last 4 only
+    if (!(f.applicantAuthorizedPersonName ?? '').trim()) e.applicantAuthorizedPersonName = 'Enter the applicant name as on the PAN'
+    if (!(f.pan ?? '').trim()) e.pan = 'PAN is required for KYC'
+    else if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(f.pan.trim().toUpperCase())) e.pan = 'Enter a valid PAN, like ABCDE1234F'
+    if (f.aadhaarLast4 && !/^\d{4}$/.test(f.aadhaarLast4)) e.aadhaarLast4 = 'Enter only the last 4 digits of the Aadhaar'
+    if (f.dob && f.dob > new Date().toISOString().slice(0, 10)) e.dob = 'Date of birth cannot be in the future'
     if (f.contactNumber && !PHONE.test(digits(f.contactNumber))) e.contactNumber = 'Enter a valid 10-digit number'
     if (f.alternateNumber && !PHONE.test(digits(f.alternateNumber))) e.alternateNumber = 'Enter a valid 10-digit number'
     if (f.email && !EMAIL.test(f.email)) e.email = 'Enter a valid email'
@@ -49,6 +55,12 @@ export function validateStep(step: number, f: ApplicationForm): Errors {
     else if (f.nearbyAtmAvailable === 'Yes' && rows.some((r) => !r.distance.trim())) e.nearbyAtmAvailable = 'Enter the distance for every nearby ATM'
     else if (f.nearbyAtmAvailable === 'No' && f.noNearbyAtmConfirmed !== true) e.noNearbyAtmConfirmed = 'Confirm that there is no ATM nearby'
   }
+  if (step === 6) {
+    // client 09.12.2026: Projects › Site installation finds the approved application by its Site Number — required
+    const sn = (f.siteNumber ?? '').trim()
+    if (!sn) e.siteNumber = 'Enter the Site Number — site installation is started with it'
+    else if (!/^[A-Za-z0-9-]{4,40}$/.test(sn)) e.siteNumber = 'Site Number: 4–40 letters, digits or hyphens'
+  }
   return e
 }
 
@@ -62,7 +74,7 @@ export function stepStatus(step: number, f: ApplicationForm): { label: string; t
       return f.applicantPhoto ? { label: 'Complete', tone: 'green' } : { label: 'Photo pending', tone: 'amber' }
     }
     case 2: {
-      const ks: (keyof ApplicationForm)[] = ['franchiseName', 'nameOnCheque', 'contactNumber', 'email', 'corrAddress', 'bankName', 'branchName', 'accountNumber', 'ifsc']
+      const ks: (keyof ApplicationForm)[] = ['applicantAuthorizedPersonName', 'pan', 'franchiseName', 'nameOnCheque', 'contactNumber', 'email', 'corrAddress', 'bankName', 'branchName', 'accountNumber', 'ifsc']
       const n = filled(ks)
       if (n === 0) return { label: 'Not entered', tone: 'red' }
       return n === ks.length ? { label: 'Complete', tone: 'green' } : { label: 'Details pending', tone: 'amber' }
@@ -87,7 +99,7 @@ export function stepStatus(step: number, f: ApplicationForm): { label: string; t
     }
     case 6: {
       const n = f.images.filter(Boolean).length
-      return { label: `${n} of 15 uploaded`, tone: n === 15 ? 'green' : n ? 'amber' : 'red' }
+      return { label: `${n} of ${IMAGE_SLOTS.length} uploaded`, tone: n === IMAGE_SLOTS.length ? 'green' : n ? 'amber' : 'red' }
     }
   }
   return { label: '', tone: 'green' }

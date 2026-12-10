@@ -63,6 +63,15 @@ export function FranchiseBank({ c }: { c: Ctx }) {
   return (
     <div className="space-y-5">
       <StepIntro num="02" title="Franchise & Bank Details" sub="Provide registered franchise credentials and sponsoring bank settlement account details." info="Settlement account details will be used for daily automated CBR and commission disbursements." />
+      <Group title="Applicant identity (for KYC)">
+        <div className={grid2}>
+          <TextF c={c} k="applicantAuthorizedPersonName" label="Applicant Name (as on PAN)" req ph="Full name exactly as printed on the PAN card" />
+          <TextF c={c} k="fatherSpouseName" label="Father's / Spouse Name" ph="As on the PAN card" />
+          <TextF c={c} k="pan" label="PAN Number" req upper maxLength={10} ph="e.g. ABCDE1234F" />
+          <TextF c={c} k="dob" label="Date of Birth" type="date" />
+          <TextF c={c} k="aadhaarLast4" label="Aadhaar (last 4 digits)" inputMode="numeric" maxLength={4} ph="e.g. 1234" hint="Only the last 4 digits are kept" />
+        </div>
+      </Group>
       <Group title="Franchise information & address">
         <div className={grid2}>
           <TextF c={c} k="franchiseName" num={14} label="Franchise Name" ph="e.g. Sai Financial Enterprise" />
@@ -242,7 +251,7 @@ export function CraAtms({ c }: { c: Ctx }) {
 
 // ── Step 5 · Documents checklist ──
 export function Documents({ c }: { c: Ctx }) {
-  const upd = (i: number, patch: Partial<ApplicationForm['documents'][number]>) => c.set({ documents: c.form.documents.map((d, j) => (j === i ? { ...d, ...patch } : d)) })
+  const upd = (i: number, patch: Partial<ApplicationForm['documents'][number]>) => c.set((f) => ({ documents: f.documents.map((d, j) => (j === i ? { ...d, ...patch } : d)) }))
   return (
     <div className="space-y-4">
       <StepIntro num="05" title="Checklist for WLA Site" sub="Please review the document checklist and upload self-attested photocopies." info="All 8 statutory documents must be verified and marked prior to compliance clearance." />
@@ -319,7 +328,7 @@ export function ImagesOffice({ c }: { c: Ctx }) {
   const uploaded = c.form.images.filter(Boolean).length
   return (
     <div className="space-y-5">
-      <StepIntro num="06" title="Images for Making the PPT" sub={`Upload each view in the sequence below (${uploaded} of 15 images uploaded).`} info="Site photographs must be embedded sequentially in the site approval committee PPT." />
+      <StepIntro num="06" title="Images for Making the PPT" sub={`Upload each view in the sequence below (${uploaded} of ${IMAGE_SLOTS.length} images uploaded).`} info="Site photographs must be embedded sequentially in the site approval committee PPT." />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {IMAGE_SLOTS.map((slot, i) => {
           const has = !!c.form.images[i]
@@ -334,7 +343,7 @@ export function ImagesOffice({ c }: { c: Ctx }) {
               </div>
               <FileBox
                 value={c.form.images[i] as WizFile}
-                onChange={(f) => c.set({ images: c.form.images.map((x, j) => (j === i ? f : x)) })}
+                onChange={(f) => c.set((form) => ({ images: form.images.map((x, j) => (j === i ? f : x)) }))}
                 accept="image/png,image/jpeg"
                 maxMb={10}
                 hint="JPG/PNG up to 10 MB"
@@ -347,7 +356,7 @@ export function ImagesOffice({ c }: { c: Ctx }) {
       </div>
       <Group title="Office use only · Site sourcing SSE / SSM details">
         <div className={grid3}>
-          <TextF c={c} k="siteNumber" label="Site Number" ph="e.g. SIT-00482" />
+          <TextF c={c} k="siteNumber" label="Site Number" req ph="e.g. SIT-JAI-0001" />
           <SourcePicker c={c} label="Site Sourced By" typeKey="sourcedByType" nameKey="sourcedBy" codeKey="sourcedByCode" />
           <TextF c={c} k="sourcingCode" label="Site Sourcing Code" ph="e.g. SRC-PUN-019" />
         </div>
@@ -414,7 +423,7 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
       <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Application status" value={status === 'Draft' ? 'Draft · Ready to submit' : status} />
         <Stat label="Document uploads" value={`${docs} of 8 uploaded`} />
-        <Stat label="PPT images" value={`${imgs} of 15 uploaded`} />
+        <Stat label="PPT images" value={`${imgs} of ${IMAGE_SLOTS.length} uploaded`} />
         <Stat label="Photo & signature" value={`${photos} of 2 attached`} />
       </div>
 
@@ -436,6 +445,9 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
       <Section n={2} title="Franchise & Bank" icon="landmark" f={f} onEdit={edit(2)}>
         <Item label="Franchise Name"><V v={f.franchiseName} /></Item>
         <Item label="Franchise Name on Cheque"><V v={f.nameOnCheque} /></Item>
+        <Item label="Applicant (as on PAN) / PAN"><V v={join(f.applicantAuthorizedPersonName, f.pan)} /></Item>
+        <Item label="Father's / Spouse Name / DOB"><V v={join(f.fatherSpouseName, f.dob)} /></Item>
+        <Item label="Aadhaar (last 4)"><V v={f.aadhaarLast4 ? `•••• •••• ${f.aadhaarLast4}` : ''} /></Item>
         <Item label="Contact Number / Alternate"><V v={join(f.contactNumber, f.alternateNumber)} /></Item>
         <Item label="Email ID"><V v={f.email} /></Item>
         <Item label="Correspondence Address / Landmark"><V v={join(f.corrAddress, f.corrLandmark)} /></Item>
@@ -489,9 +501,9 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
         <Item label="Other Business proof / Rent Agreement Copy"><V v={docPair(6, 7)} /></Item>
       </Section>
 
-      <Section n={6} title="Images & Office Use" icon="image" f={f} onEdit={edit(6)} note="Please ensure that photographs follow the 1 to 15 sequence when finalizing PPT site proposal.">
-        <Item label="Site Survey Photographs for PPT"><V v={imgs ? `${imgs} of 15 photo slots uploaded` : ''} empty="All 15 photo slots awaiting upload" /></Item>
-        <Item label="PPT Sequence Coverage">Shop, road and terrace views, V-SAT space, Google map and satellite view</Item>
+      <Section n={6} title="Images & Office Use" icon="image" f={f} onEdit={edit(6)} note={`Please ensure that photographs follow the 1 to ${IMAGE_SLOTS.length} sequence when finalizing PPT site proposal.`}>
+        <Item label="Site Survey Photographs for PPT"><V v={imgs ? `${imgs} of ${IMAGE_SLOTS.length} photo slots uploaded` : ''} empty={`All ${IMAGE_SLOTS.length} photo slots awaiting upload`} /></Item>
+        <Item label="PPT Sequence Coverage">Shop and road views, inner view, shutter, terrace (V-SAT space) and Google map</Item>
         <Item label="Site Sourcing Verification Details"><V v={f.siteNumber || f.sourcedBy || f.sourcingCode ? 'Entered' : ''} empty="Office use only · Not entered" /></Item>
         <Item label="Site Number / Sourced By / Sourcing Code"><V v={join(f.siteNumber, f.sourcedBy ? `${f.sourcedBy}${f.sourcedByCode ? ` (${f.sourcedByType ?? ''} ${f.sourcedByCode})` : ''}` : '', f.sourcingCode)} empty="—" /></Item>
       </Section>

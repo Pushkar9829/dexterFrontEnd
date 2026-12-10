@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { PageSwitch, REGISTRATION_PAGES } from '~/shell/PageSwitch'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
@@ -220,7 +219,6 @@ export function ApnaAppList() {
           </>
         }
       />
-      {isReport ? null : <PageSwitch items={REGISTRATION_PAGES} active="/franchise/apna-app" />}
       <p className="-mt-2 mb-3 text-xs text-muted">
         {isReport ? 'Apna app user registration report for site, franchise and master franchise.' : 'Apna app user registration details for site, franchise and master franchise.'}
       </p>

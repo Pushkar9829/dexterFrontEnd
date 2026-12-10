@@ -12,6 +12,11 @@ const GstMonthlyRun = lazy(() => import('./GstEngine').then((m) => ({ default: m
 const GstExceptions = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstExceptions })))
 const GstPayments = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstPayments })))
 const GstDispatchLog = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstDispatchLog })))
+const AccountManagementHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.AccountManagementHub })))
+const SettlementBankHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.SettlementBankHub })))
+const GstHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.GstHub })))
+const GstInvoiceHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.GstInvoiceHub })))
+const HrPaymentsHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.HrPaymentsHub })))
 
 /** Old URL → new URL, keeping :id and the query string (plus `add`, e.g. mode=edit). */
 function Redirect({ to, add }: { to: string; add?: Record<string, string> }) {
@@ -58,12 +63,12 @@ export const routes = (
     {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
 
     {/* hubs of tiles → the first list of the group */}
-    <Route path="/finance/account-management" element={<Redirect to="/finance" />} />
-    <Route path="/finance/settlement-bank" element={<Redirect to={map.list} />} />
+    <Route path="/finance/account-management" element={<AccountManagementHub />} />
+    <Route path="/finance/settlement-bank" element={<SettlementBankHub />} />
     <Route path="/finance/account-management/settlement-bank" element={<Redirect to={map.list} />} />
-    <Route path="/finance/hr-payments" element={<Redirect to={reg('salaries').list} />} />
-    <Route path="/finance/gst" element={<Redirect to={gst.list} />} />
-    <Route path="/finance/gst/invoice" element={<Redirect to={gst.list} />} />
+    <Route path="/finance/hr-payments" element={<HrPaymentsHub />} />
+    <Route path="/finance/gst" element={<GstHub />} />
+    <Route path="/finance/gst/invoice" element={<GstInvoiceHub />} />
 
     {/* GST: the invoice list / entry / legacy screens were three versions of one register */}
     <Route path="/finance/gst/invoice/data" element={<Redirect to={gst.list} />} />

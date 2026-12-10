@@ -17,6 +17,10 @@ export type LifecycleRow = {
   loi: Cell; project: Cell; legal: Cell; settlement: Cell; payout: Cell; clf: Cell; firstTxn: Cell; handover: Cell
   operationsExecutive?: string; handoverAt?: string
   tasks: { open: number; overdue: number; byDept: Record<string, number> }
+  docs?: Record<'LOI' | 'Affidavit' | 'Agreement' | 'KYC' | 'PVC', Cell>
+  sd?: Cell; apna?: Cell; techLive?: Cell; cashLive?: Cell
+  installStatus?: string; installId?: string
+  steps?: Record<string, string>
 }
 const CELLS: { key: keyof LifecycleRow; label: string }[] = [
   { key: 'loi', label: 'LOI' }, { key: 'project', label: 'Project' }, { key: 'legal', label: 'Legal' }, { key: 'settlement', label: 'Settlement' },
@@ -91,7 +95,7 @@ const CHECKS: { key: string; label: string }[] = [
 ]
 
 /** Site record: where the site stands in the A→Z lifecycle, with the Operations actions (cash register, handover). */
-export function LifecyclePanel({ siteId, row, onChanged }: { siteId: string; row: LifecycleRow | null | undefined; onChanged: () => void }) {
+export function LifecyclePanel({ siteId, row, onChanged, readOnly = false }: { siteId: string; row: LifecycleRow | null | undefined; onChanged: () => void; readOnly?: boolean }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [assign, setAssign] = useState<{ name: string; employeeId: string } | null>(null)
@@ -116,7 +120,7 @@ export function LifecyclePanel({ siteId, row, onChanged }: { siteId: string; row
   const handoverPending = row.firstTxn === 'Done' && row.handover !== 'Done'
   return (
     <Panel title="Site lifecycle" icon="layers" description={`${row.status} · LOI: ${row.loiStage} · CLF: ${row.clfStage}`}
-      action={<>
+      action={readOnly ? null : <>
         {row.clfStage === 'Dynamic Limit Mapped' ? <Button size="sm" variant="secondary" loading={busy} onClick={() => run(() => post(`${base}/cash-register`, {}), 'Mapped in the cash loading register')}>Map cash register</Button> : null}
         {handoverPending ? <Button size="sm" variant="secondary" onClick={() => setAssign({ name: row.operationsExecutive ?? '', employeeId: '' })}>Assign Ops executive</Button> : null}
         {handoverPending ? <Button size="sm" onClick={() => setTake({ checks: {}, remark: '' })}>Confirm takeover</Button> : null}
@@ -127,7 +131,7 @@ export function LifecyclePanel({ siteId, row, onChanged }: { siteId: string; row
         {CELLS.map((c) => <div key={c.key}><div className="text-[11px] text-muted">{c.label}</div><CellBadge c={row[c.key] as Cell} /></div>)}
       </div>
       {row.handover === 'Done' ? <div className="px-4 pb-3 text-[13px] text-muted">Handed over to Operations{row.operationsExecutive ? ` · ${row.operationsExecutive}` : ''}{row.handoverAt ? ` · ${new Date(row.handoverAt).toLocaleDateString('en-IN')}` : ''}</div> : null}
-      {assign ? (
+      {assign && !readOnly ? (
         <Modal title="Assign Operations executive" onClose={() => setAssign(null)} footer={<Button loading={busy} disabled={assign.name.trim().length < 2} onClick={async () => (await run(() => post(`${base}/handover/assign`, { name: assign.name.trim(), employeeId: assign.employeeId.trim() || undefined }), 'Operations executive assigned')) && setAssign(null)}>Assign</Button>}>
           <div className="space-y-3">
             <Field label="Name" required><Input value={assign.name} onChange={(e: { target: { value: string } }) => setAssign({ ...assign, name: e.target.value })} /></Field>
@@ -135,7 +139,7 @@ export function LifecyclePanel({ siteId, row, onChanged }: { siteId: string; row
           </div>
         </Modal>
       ) : null}
-      {take ? (
+      {take && !readOnly ? (
         <Modal title="Operations takeover" description="Confirm every check. The project is then Closed and Operations owns the site." onClose={() => setTake(null)} footer={<Button loading={busy} disabled={CHECKS.some((c) => !take.checks[c.key])} onClick={async () => (await run(() => post(`${base}/handover/takeover`, { checklist: take.checks, remark: take.remark || undefined }), 'Takeover confirmed — site handed over to Operations')) && setTake(null)}>Confirm takeover</Button>}>
           <div className="space-y-2">
             {CHECKS.map((c) => (

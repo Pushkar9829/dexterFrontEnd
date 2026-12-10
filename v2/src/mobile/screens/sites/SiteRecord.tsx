@@ -1,4 +1,4 @@
-// One site: status, progress, the 6 stages (tap to open), CRM executive, submit to CRM. (v1 MobileSitesScreen › sel)
+// One site: status, progress, the 7 stages (tap to open), CRM executive, submit to CRM. (v1 MobileSitesScreen › sel)
 import { Calendar, ChevronRight, Mail, MapPin, Phone, UserRound } from 'lucide-react'
 import { useSites } from '@/data/network'
 import { useProjects } from '@/data/projects'

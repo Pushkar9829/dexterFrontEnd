@@ -11,6 +11,8 @@ export type FieldType = 'text' | 'upper' | 'textarea' | 'number' | 'money' | 'da
 export type OptionSource = 'banks' | 'states' | 'clfBanks' | 'hpy' | 'plans' | 'payeeCategories' | 'payeeAccounts'
 export type Field = {
   key: string // data path ("settlementNew.bankName")
+  /** Keep the value (it is still sent and validated) but draw no input, e.g. a type already chosen before the form opened. */
+  hideInput?: (d: Record<string, any>) => boolean // eslint-disable-line @typescript-eslint/no-explicit-any
   label: string
   type?: FieldType
   options?: readonly (string | number)[]
@@ -41,7 +43,7 @@ export type Field = {
   maxLength?: number
   numeric?: boolean
 }
-export type Section = { title: string; description?: string; fields: Field[] }
+export type Section = { title: string; titleFor?: (d: Record<string, any>) => string; description?: string; fields: Field[] } // eslint-disable-line @typescript-eslint/no-explicit-any
 /**
  * List filter. `server` filters go to the API as exact `data.<key>` matches (engine filterFields); the others are
  * applied in the browser over every record the server returns for the rest of the query (contains, case-insensitive).
@@ -846,9 +848,12 @@ export const REGISTERS: Register[] = [
     sections: [
       {
         title: 'ATM & account type',
-        description: 'On approval the Site Master account is updated (it then goes to its own Master Data approval).',
+        // The type is picked on Finance › Settlement account (WLA / Axis indent / ICICI SR) before the form opens, so it is
+        // shown in the card title instead of a second Mapping type selector (client, 09.12.2026).
+        titleFor: (x) => (x.mappingType ? `ATM & account type · ${x.mappingType}` : 'ATM & account type'),
+        description: 'On approval the Site Master account is updated and is in force at once.',
         fields: [
-          { key: 'mappingType', label: 'Mapping type', type: 'select', options: MAPPING_TYPES, required: true },
+          { key: 'mappingType', label: 'Mapping type', type: 'select', options: MAPPING_TYPES, required: true, hideInput: (x) => !!x.mappingType },
           { key: 'hpyCode', label: 'HPY Code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', required: true, hint: 'Searchable: picks the ATM when the code is known', showIf: notWla },
           { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'Searches Site IDs only', maxLength: 40 },
@@ -862,17 +867,18 @@ export const REGISTERS: Register[] = [
       {
         title: 'Bank account details',
         fields: [
+          // Sequence as in Sumit's WLA form (8d8afe2): bank → PAN → Aadhaar mobile / email → SOL ID → branch manager
           { key: 'nameAsPerBank', label: 'Name as per the Bank Details', required: true, half: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'aadhaarLinkedMobile', label: 'Mobile Number Linked with Aadhaar', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
           { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: (x) => x.mappingType === 'WLA' },
           { key: 'accountNumber', label: 'Bank Account No.', required: true, half: true, hint: '9–18 digits', maxLength: 18, numeric: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'branchSolId', label: 'Bank Branch SOL ID', labelFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI SOL ID' : 'Bank Branch SOL ID'), requiredIf: notWla, half: true, maxLength: 20, showIf: (x) => x.mappingType !== 'Axis Indent' },
           { key: 'ifscCode', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchAddress' }, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankManagerName', label: 'Bank Manager Name', half: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
           { key: 'nameOnPan', label: 'Name on PAN Card', half: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankManagerMobile', label: 'Bank Manager Mobile Number', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
           { key: 'panNo', label: 'PAN No.', type: 'upper', half: true, maxLength: 10, requiredIf: (x) => x.mappingType !== 'Axis Indent', noBlank: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
+          { key: 'aadhaarLinkedMobile', label: 'Mobile Number Linked with Aadhaar', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
+          { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: (x) => x.mappingType === 'WLA' },
+          { key: 'branchSolId', label: 'Bank Branch SOL ID', labelFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI SOL ID' : 'Bank Branch SOL ID'), requiredIf: notWla, half: true, maxLength: 20, showIf: (x) => x.mappingType !== 'Axis Indent' },
+          { key: 'bankManagerName', label: 'Bank Manager Name', half: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
+          { key: 'bankManagerMobile', label: 'Bank Manager Mobile Number', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
           { key: 'bankManagerEmail', label: 'Bank Manager Email ID', half: true, noBlank: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
         ],
       },

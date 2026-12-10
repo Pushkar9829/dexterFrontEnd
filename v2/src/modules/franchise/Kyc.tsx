@@ -10,10 +10,11 @@ import { fmtDate, fmtDateTime, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { kycStore } from '@/data/kyc'
 import { GstSummary } from './ApplicationDocs'
-import { csvDate, KYC_DOCS, KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type KycCase, type KycDocType, type KycStatus } from './shared'
+import { csvDate, KYC_DOCS, KYC_REQUIRED_DOCS, KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type KycCase, type KycDocType, type KycStatus } from './shared'
 import { DocViewer } from './DocViewer'
-import { fromLocal, localCase, mockDecide, mockDocsChecked, mockMode, mockUpdate, mockVerify } from './kycLocal'
-import { ONBOARDING_LINKS, QuickLinks } from './links'
+import { DocPreview } from './DocPreview'
+import { Icon } from '~/ds/icons'
+import { fromLocal, localCase, mockDecide, mockMode, mockUpdate, mockVerify } from './kycLocal'
 
 // One KYC queue (replaces KYC hub, Verification queue and the KYC tiles under Onboarding) and one KYC review,
 // used both on its own page and inside an application record. API: /onboarding/kyc.
@@ -126,7 +127,6 @@ export function KycQueue() {
           </>
         }
       />
-      <QuickLinks links={ONBOARDING_LINKS.filter((l) => l.to !== '/kyc')} />
       {mockMode ? (
         <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
           <span className="block truncate" title="No backend is connected: these are the demo KYC cases kept in this browser.">
@@ -218,11 +218,11 @@ export function KycQueue() {
                 header: 'Documents Verified',
                 cell: (c: KycCase) => {
                   const up = (c.docs ?? []).filter((d) => d.versions?.length).length
-                  const ok = (c.docs ?? []).filter((d) => d.checked).length
+                  const ok = (c.docs ?? []).filter((d) => d.review?.status === 'Verified').length
                   return (
                     <span className="block text-[12px] whitespace-nowrap">
                       <span className="block">{up} of {KYC_DOCS.length} uploaded</span>
-                      <span className="block text-[11px] text-muted">{ok} checked</span>
+                      <span className="block text-[11px] text-muted">{ok} verified</span>
                     </span>
                   )
                 },
@@ -290,12 +290,6 @@ export function KycCasePage() {
   )
 }
 
-const CHECKS: [keyof KycCase['checklist'], string][] = [
-  ['panActive', 'PAN is active and verified in the ITD registry'],
-  ['aadhaarConsent', 'Aadhaar consent verified and UID matched'],
-  ['addressLegible', 'Premises address proof is legible'],
-  ['rentValid', 'Rent / lease agreement is legally valid'],
-]
 
 /** The KYC review: documents, identity check, extracted details, reviewer note, checklist and decision. */
 export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k: KycCase) => void; onDecided?: (k: KycCase) => void }) {
@@ -324,7 +318,17 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
     setSeenNote(k.note ?? '')
     setNote(k.note ?? '')
   }
-  const allChecked = CHECKS.every(([key]) => k.checklist?.[key])
+  // client 08.12.2026: every required document uploaded and every uploaded document verified one by one
+  const docOf = (type: KycDocType) => k.docs.find((x) => x.type === type) ?? { type, checked: false, versions: [] as KycCase['docs'][number]['versions'] }
+  const reviewOf = (type: KycDocType) => docOf(type).review?.status ?? 'Pending'
+  const missingDocs = KYC_REQUIRED_DOCS.filter((t) => !docOf(t as KycDocType).versions.length)
+  // client 09.12.2026: optional documents (GST, MSME) don't need a check — only the required ones block the approval
+  const unverified = KYC_DOCS.filter((t) => KYC_REQUIRED_DOCS.includes(t) && docOf(t).versions.length && reviewOf(t) !== 'Verified')
+  const allChecked = !missingDocs.length && !unverified.length
+  const reviewOpen = k.status === 'Under Verification' || k.status === 'Resubmission requested'
+  const [docReject, setDocReject] = useState<{ type: KycDocType; reason: string; error: string } | null>(null)
+  const reviewDoc = (type: KycDocType, status: 'Verified' | 'Rejected', why?: string) =>
+    run(`rev-${type}`, () => post<KycCase>(`/onboarding/kyc/${enc}/document-review`, { type, status, ...(why ? { reason: why } : {}) }), status === 'Verified' ? `${type} verified` : `${type} rejected · applicant asked to re-upload`)
 
   const run = async (key: string, fn: () => Promise<KycCase>, ok?: string) => {
     setBusy(key)
@@ -341,14 +345,6 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
     }
   }
   // Without a backend every action goes through the current app's KYC store (kycLocal.ts).
-  const setCheck = (key: keyof KycCase['checklist']) => {
-    const checklist = { ...k.checklist, [key]: !k.checklist?.[key] }
-    return run(`chk-${key}`, () => (mockMode ? Promise.resolve(mockUpdate(k.caseId, { checklist })) : patch<KycCase>(`/onboarding/kyc/${enc}`, { checklist })))
-  }
-  const setDocChecked = (type: KycDocType) => {
-    const checked = k.docs.filter((d) => (d.type === type ? !d.checked : d.checked)).map((d) => d.type)
-    return run(`doc-${type}`, () => (mockMode ? Promise.resolve(mockDocsChecked(k, checked)) : patch<KycCase>(`/onboarding/kyc/${enc}`, { checkedDocs: checked })))
-  }
   const saveNote = () => {
     if (note === (k.note ?? '')) return
     const text = note.slice(0, 1000)
@@ -368,10 +364,9 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         toast.error('PAN check failed', r.check.error ?? 'The provider could not confirm the PAN.')
         return
       }
-      const checkedDocs = [...new Set([...r.docs.filter((d) => d.checked).map((d) => d.type), 'PAN Card', 'Aadhaar'])]
-      const next = await patch<KycCase>(`/onboarding/kyc/${enc}`, { checklist: { ...r.checklist, panActive: true, aadhaarConsent: true }, checkedDocs })
-      onChange(next)
-      toast.success('PAN and Aadhaar verified', `Name match ${next.api?.nameMatch ?? r.api?.nameMatch ?? '—'}%`)
+      onChange(r)
+      const pan = r.docs.find((d) => d.type === 'PAN Card')
+      toast.success(pan?.review?.status === 'Verified' ? 'PAN verified via API' : 'PAN check done', `${r.api?.panStatus ?? ''} · name match ${r.api?.nameMatch ?? '—'}%${pan?.versions.length ? '' : ' · upload the PAN card to mark it verified'}`)
     } catch (e) {
       toast.error('Verification failed', message(e))
     } finally {
@@ -427,206 +422,334 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
     else toast.success('Details saved', 'The change is recorded in the case history and the audit trail.')
   }
 
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-      <div className="flex min-w-0 flex-col gap-4">
-        {awaitingAdmin ? (
-          <Alert tone="warning" title="Waiting for admin approval of the application">
-            The applicant's data and documents are shown here from registration, but KYC checks, verification and the decision open only after an Admin verifies and approves
-            {k.applicationId ? (
-              <>
-                {' '}application{' '}
-                <Link className="font-medium underline" to={`/onboarding/applications/${encodeURIComponent(k.applicationId)}`}>
-                  {k.applicationId}
-                </Link>
-              </>
-            ) : ' the application'}
-            .
-          </Alert>
-        ) : null}
-        {k.status === 'Approved' ? <Alert tone="success" title="KYC approved">The case is locked. Approved by {k.decision?.by ?? '—'} on {k.decision?.at ? fmtDateTime(k.decision.at) : '—'}.</Alert> : null}
-        {k.status === 'Resubmission requested' ? (
-          <Alert tone="warning" title="Resubmission requested">
-            {k.decision?.reason ? `“${k.decision.reason}”` : null} {k.decision?.by ? `— ${k.decision.by}, ${k.decision.at ? fmtDateTime(k.decision.at) : ''}` : null}
-          </Alert>
-        ) : null}
+  // ── Redesign (client 09.12.2026: "make it easy"): 1 check documents → 2 identity → 3 decision ──
+  const uploadedDocs = KYC_DOCS.filter((t) => docOf(t).versions.length)
+  const verifiedCount = KYC_DOCS.filter((t) => reviewOf(t) === 'Verified').length
+  const firstToReview = unverified[0] ?? KYC_DOCS[0]
+  const [picked, setPicked] = useState<KycDocType | null>(null)
+  const sel: KycDocType = picked ?? firstToReview
+  const selIdx = KYC_DOCS.indexOf(sel)
+  const nextToReview = (after: KycDocType) => {
+    const order = [...KYC_DOCS.slice(KYC_DOCS.indexOf(after) + 1), ...KYC_DOCS.slice(0, KYC_DOCS.indexOf(after))]
+    return order.find((t) => unverified.includes(t))
+  }
+  const verifyAndNext = async (type: KycDocType) => {
+    const next = await reviewDoc(type, 'Verified')
+    if (next) {
+      const after = [...KYC_DOCS.slice(KYC_DOCS.indexOf(type) + 1), ...KYC_DOCS.slice(0, KYC_DOCS.indexOf(type))].find((t) => {
+        const d = next.docs.find((x) => x.type === t)
+        return KYC_REQUIRED_DOCS.includes(t) && d?.versions.length && d.review?.status !== 'Verified'
+      })
+      if (after) setPicked(after)
+    }
+  }
+  const docState = (t: KycDocType) => {
+    const has = !!docOf(t).versions.length
+    const st = reviewOf(t)
+    const required = KYC_REQUIRED_DOCS.includes(t)
+    if (!has) return required ? { tone: 'warning' as const, icon: 'alertTriangle', label: 'Missing', ring: 'text-warning-600 bg-warning-50' } : { tone: 'neutral' as const, icon: 'file', label: 'Not uploaded', ring: 'text-muted bg-surface' }
+    if (st === 'Verified') return { tone: 'success' as const, icon: 'checkCircle', label: docOf(t).review?.method === 'API' ? 'Verified via API' : 'Verified', ring: 'text-success-700 bg-success-50' }
+    if (st === 'Rejected') return { tone: 'danger' as const, icon: 'alertCircle', label: 'Rejected', ring: 'text-danger-700 bg-danger-50' }
+    if (!required) return { tone: 'neutral' as const, icon: 'file', label: 'Uploaded · no check needed', ring: 'text-muted bg-surface' }
+    return { tone: 'info' as const, icon: 'eye', label: 'To review', ring: 'text-brand-700 bg-brand-50' }
+  }
 
-        {k.applicationId || k.appGst ? (
-          <Card>
-            <CardHeader title="GST certificate" icon="receipt" description="From the onboarding application — GST can be uploaded later and is verified by an Admin there." />
-            <div className="px-4 pb-3">
-              <GstSummary gst={k.appGst} appId={k.applicationId} />
-            </div>
-          </Card>
-        ) : null}
-        <Card className="overflow-hidden">
-          <CardHeader title="Documents" icon="fileText" description={`${k.docs.filter((d) => d.checked).length} of ${KYC_DOCS.length} checked`} />
-          <div className="divide-y divide-line">
-            {KYC_DOCS.map((type) => {
-              const d = k.docs.find((x) => x.type === type) ?? { type, checked: false, versions: [] }
-              const versions = [...(d.versions ?? [])].sort((a, b) => b.v - a.v)
-              const latest = versions[0]
+  const d = docOf(sel)
+  const versions = [...(d.versions ?? [])].sort((a, b) => b.v - a.v)
+  const latest = versions[0]
+  const rv = d.review
+  const st = rv?.status ?? 'Pending'
+  const can = !mockMode && reviewOpen && canReview && !!latest
+  const s = docState(sel)
+  const compare: { label: string; value?: React.ReactNode }[] =
+    sel === 'PAN Card'
+      ? [
+          { label: 'PAN', value: fields?.pan ? <span className="font-mono">{fields.pan}</span> : undefined },
+          { label: 'Name on PAN', value: fields?.nameOnPan },
+          { label: "Father's name", value: fields?.fatherName },
+          { label: 'Date of birth', value: fields?.dob ? fmtDate(fields.dob) : undefined },
+        ]
+      : sel === 'Aadhaar'
+        ? [
+            { label: 'Name', value: fields?.nameOnPan },
+            { label: 'Aadhaar', value: fields?.aadhaarLast4 ? <span className="tabular-nums">•••• •••• {fields.aadhaarLast4}</span> : undefined },
+            { label: 'Date of birth', value: fields?.dob ? fmtDate(fields.dob) : undefined },
+            { label: 'Address', value: fields?.address },
+          ]
+        : sel === 'MSME'
+          ? [
+              { label: 'Name', value: fields?.nameOnPan },
+              { label: 'Entity type', value: fields?.entityType },
+            ]
+          : sel === 'GST'
+            ? [
+                { label: 'Name', value: fields?.nameOnPan },
+                { label: 'Certificate on application', value: k.applicationId || k.appGst ? <GstSummary gst={k.appGst} appId={k.applicationId} /> : undefined },
+              ]
+            : [
+                { label: 'Name', value: fields?.nameOnPan },
+                { label: 'Address', value: fields?.address },
+              ]
+  const hint: Record<string, string> = {
+    'PAN Card': 'PAN number, name and date of birth match the details. Or use “Verify via API”.',
+    Aadhaar: 'Name, last 4 digits and address match. Photo and print are clear.',
+    GST: 'GSTIN and legal name match the applicant.',
+    MSME: 'Udyam number and enterprise name match the applicant.',
+    'Rent Agreement': 'Signed, stamped, covers the site address and is still valid.',
+    'EB Bill': 'Shows the site address and is not older than 3 months.',
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+      {awaitingAdmin ? (
+        <Alert tone="warning" title="Waiting for admin approval of the application">
+          Documents can be seen, but checks and the decision open once an Admin approves
+          {k.applicationId ? (
+            <>
+              {' '}
+              <Link className="font-medium underline" to={`/onboarding/applications/${encodeURIComponent(k.applicationId)}`}>
+                {k.applicationId}
+              </Link>
+            </>
+          ) : ' the application'}
+          .
+        </Alert>
+      ) : null}
+      {k.status === 'Approved' ? <Alert tone="success" title="KYC approved">Locked. Approved by {k.decision?.by ?? '—'} on {k.decision?.at ? fmtDateTime(k.decision.at) : '—'}.</Alert> : null}
+      {k.status === 'Resubmission requested' ? (
+        <Alert tone="warning" title="Resubmission requested">
+          {k.decision?.reason ? `“${k.decision.reason}”` : null} {k.decision?.by ? `— ${k.decision.by}, ${k.decision.at ? fmtDateTime(k.decision.at) : ''}` : null}
+        </Alert>
+      ) : null}
+
+      {/* Step 1: document checklist + selected document */}
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <Card className="h-fit overflow-hidden">
+          <div className="border-b border-line px-4 py-2.5">
+            <p className="text-[13px] font-semibold text-ink">Documents</p>
+            <p className="text-[12px] text-muted">Click one to review it</p>
+          </div>
+          <ul className="p-1.5">
+            {KYC_DOCS.map((t) => {
+              const x = docState(t)
+              const on = t === sel
               return (
-                <div key={type} className="px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
-                      <input type="checkbox" checked={!!d.checked} disabled={locked || !canReview || !latest || busy === `doc-${type}`} onChange={() => setDocChecked(type)} aria-label={`${type} checked`} />
-                      <span className="font-medium text-ink">{type}</span>
-                      {latest ? <Badge tone={d.checked ? 'success' : 'neutral'}>{d.checked ? 'Checked' : `v${latest.v}`}</Badge> : <Badge tone="warning">Missing</Badge>}
-                    </label>
-                    {latest ? (
-                      <Button size="sm" variant="ghost" icon="eye" onClick={() => open(type, latest)}>
-                        View
-                      </Button>
-                    ) : null}
-                    {canUpload && !mockMode && k.status !== 'Approved' ? (
-                      <Button size="sm" variant="secondary" icon="file" loading={busy === `up-${type}`} onClick={() => (setUploadFor(type), fileRef.current?.click())}>
-                        {latest ? 'Upload new version' : 'Upload'}
-                      </Button>
-                    ) : null}
-                  </div>
-                  {versions.length ? (
-                    <ul className="mt-2 ml-6 space-y-1 text-[12px] text-muted">
-                      {versions.map((v) => (
-                        <li key={v.v} className="flex flex-wrap items-center gap-x-2">
-                          <span className="font-medium text-ink-soft">v{v.v}</span>
-                          {v.fileId ? (
-                            <button type="button" className="max-w-[20rem] truncate text-brand-700 hover:underline" onClick={() => open(type, v)} title={v.file}>
-                              {v.file}
-                            </button>
-                          ) : (
-                            <span className="max-w-[20rem] truncate" title={v.file}>
-                              {v.file}
-                            </span>
-                          )}
-                          <span>· {v.by} · {fmtDateTime(v.at)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
+                <li key={t}>
+                  <button
+                    type="button"
+                    onClick={() => setPicked(t)}
+                    aria-current={on ? 'true' : undefined}
+                    className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors ${on ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-surface'}`}
+                  >
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${x.ring}`}>
+                      <Icon name={x.icon} size={15} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-ink">{t}</span>
+                      <span className="block text-[11.5px] text-muted">
+                        {x.label}
+                        {!KYC_REQUIRED_DOCS.includes(t) ? ' · optional' : ''}
+                      </span>
+                    </span>
+                    {on ? <Icon name="chevronRight" size={14} /> : null}
+                  </button>
+                </li>
               )
             })}
+          </ul>
+        </Card>
+
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="text-[15px] font-semibold text-ink">{sel}</span>
+              <Badge tone={s.tone} dot>
+                {s.label}
+              </Badge>
+              {latest ? <span className="text-[12px] text-muted">v{latest.v}</span> : null}
+            </span>
+            {latest ? (
+              <Button size="sm" variant="ghost" icon="eye" onClick={() => open(sel, latest)}>
+                Open large
+              </Button>
+            ) : null}
+            {canUpload && !mockMode && k.status !== 'Approved' ? (
+              <Button size="sm" variant="ghost" icon="file" loading={busy === `up-${sel}`} onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
+                {latest ? 'Replace' : 'Upload'}
+              </Button>
+            ) : null}
           </div>
-        </Card>
 
-        <Card>
-          <CardHeader
-            title="Details on the case"
-            icon="user"
-            description="As on the case (corrections are recorded in the case history)"
-            action={
-              !locked && canReview ? (
-                <Button size="sm" variant="ghost" icon="edit" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
-              ) : null
-            }
-          />
-          <DetailList
-            items={[
-              { label: 'PAN', value: <span className="tabular-nums">{fields?.pan}</span> },
-              { label: 'Entity type', value: fields?.entityType },
-              { label: 'Name on PAN', value: fields?.nameOnPan },
-              { label: "Father's name", value: fields?.fatherName },
-              { label: 'Date of birth', value: fields?.dob ? fmtDate(fields.dob) : undefined },
-              { label: 'Aadhaar', value: fields?.aadhaarLast4 ? <span className="tabular-nums">•••• •••• {fields.aadhaarLast4}</span> : undefined },
-              { label: 'Address', value: fields?.address },
-            ]}
-          />
-        </Card>
-
-        {k.history?.length ? (
-          <Card>
-            <CardHeader title="Case history" icon="history" />
-            <ul className="divide-y divide-line">
-              {[...k.history].reverse().map((h, i) => (
-                <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-[13px]">
-                  <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="text-ink">{h.action}</span>
-                    {h.detail ? <span className="text-muted"> · {h.detail}</span> : null}
-                  </span>
-                  <span className="text-muted">{h.by}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader
-            title="Identity check"
-            icon="shield"
-            action={
-              k.api ? (
-                <Badge tone="success" dot>
-                  Matched
-                </Badge>
-              ) : (
-                <Button size="sm" icon="sparkles" loading={busy === 'verify'} disabled={locked || !canReview} onClick={verify}>
-                  Run PAN check
-                </Button>
-              )
-            }
-          />
-          <div className="px-4 py-3 text-[13px]">
-            {k.api ? (
-              <p className="text-ink-soft">
-                PAN {k.api.panStatus ? k.api.panStatus.toLowerCase() : 'active and valid'} · name match <strong className="text-ink">{k.api.nameMatch}%</strong> · checked {fmtDateTime(k.api.at)}
-                {k.api.provider ? ` · ${k.api.provider}` : ''}
-                {k.api.providerRef ? ` (${k.api.providerRef})` : ''}
-              </p>
-            ) : (
-              <p className="text-muted">Checks the PAN with the provider (ITD) and compares the name on PAN.</p>
-            )}
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface/60 px-4 py-3">
+            <Button size="sm" variant="ghost" icon="chevronLeft" disabled={selIdx <= 0} onClick={() => setPicked(KYC_DOCS[selIdx - 1])}>
+              Previous
+            </Button>
+            <Button size="sm" variant="ghost" iconRight="chevronRight" disabled={selIdx >= KYC_DOCS.length - 1} onClick={() => setPicked(KYC_DOCS[selIdx + 1])}>
+              Next
+            </Button>
+            <span className="flex-1" />
+            {!latest ? (
+              <span className="text-[12px] text-muted">Upload the document to review it</span>
+            ) : !reviewOpen ? (
+              <span className="text-[12px] text-muted">{awaitingAdmin ? 'Opens after admin approval' : 'Case is closed for review'}</span>
+            ) : !canReview ? (
+              <span className="text-[12px] text-muted">Needs Onboarding › Edit or Approve</span>
+            ) : null}
+            {can && st !== 'Rejected' ? (
+              <Button variant="secondary" icon="x" onClick={() => setDocReject({ type: sel, reason: '', error: '' })}>
+                Reject
+              </Button>
+            ) : null}
+            {can && sel === 'PAN Card' && st !== 'Verified' ? (
+              <Button variant="secondary" icon="sparkles" loading={busy === 'verify'} onClick={verify}>
+                Verify via API
+              </Button>
+            ) : null}
+            {can && st !== 'Verified' ? (
+              <Button icon="check" loading={busy === `rev-${sel}`} onClick={() => void verifyAndNext(sel)}>
+                {nextToReview(sel) ? 'Verify & next' : 'Verify'}
+              </Button>
+            ) : null}
           </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Checklist" icon="listChecks" description={`${CHECKS.filter(([key]) => k.checklist?.[key]).length} of ${CHECKS.length}`} />
-          <div className="flex flex-col gap-2 px-4 py-3">
-            {CHECKS.map(([key, label]) => (
-              <label key={key} className="flex items-start gap-2 text-[13px] text-ink">
-                <input type="checkbox" className="mt-0.5" checked={!!k.checklist?.[key]} disabled={locked || !canReview || busy === `chk-${key}`} onChange={() => setCheck(key)} />
-                {label}
-              </label>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Reviewer note" icon="message" />
-          <div className="px-4 py-3">
-            <Textarea rows={3} value={note} maxLength={1000} disabled={locked || !canReview} placeholder="Notes on document quality or remarks" onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value)} onBlur={saveNote} aria-label="Reviewer note" />
-            <p className="mt-1 text-[11px] text-muted">Saved when you leave the box.</p>
-          </div>
-        </Card>
-
-        {!locked ? (
-          <Card>
-            <div className="flex flex-col gap-2 p-4">
-              {!canDecide ? <p className="text-xs text-muted">Approving or asking for resubmission needs Onboarding › Approve.</p> : !allChecked ? <p className="text-xs text-muted">Tick all four checklist items to approve.</p> : null}
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" className="flex-1" disabled={!canDecide} onClick={() => (setReason(''), setReasonError(''), setRejecting(true))}>
-                  Request resubmission
-                </Button>
-                <Button className="flex-1" icon="check" disabled={!canDecide || !allChecked} onClick={() => setApproving(true)}>
-                  Approve KYC
-                </Button>
-              </div>
+          {st === 'Rejected' && rv ? (
+            <div className="mx-4 mt-3 rounded-md border border-danger-600/30 bg-danger-50 px-3 py-2 text-[13px] text-danger-700">
+              <strong>Rejected:</strong> “{rv.reason}” · {rv.by}
+              {rv.at ? `, ${fmtDateTime(rv.at)}` : ''} — waiting for a new upload.
             </div>
-          </Card>
-        ) : null}
-        {k.franchiseId || k.applicationId ? (
-          <Button variant="ghost" size="sm" iconRight="arrowRight" onClick={() => navigate(k.applicationId ? `/onboarding/applications/${encodeURIComponent(k.applicationId)}` : `/franchise/master-data/${encodeURIComponent(k.franchiseId!)}?tab=kyc`)}>
-            {k.applicationId ? 'Open the application' : 'Open the franchise'}
-          </Button>
-        ) : null}
+          ) : st === 'Verified' && rv ? (
+            <div className="mx-4 mt-3 rounded-md bg-success-50 px-3 py-2 text-[13px] text-success-700">
+              <strong>{rv.method === 'API' ? 'Verified via API' : 'Verified'}</strong> by {rv.by}
+              {rv.at ? `, ${fmtDateTime(rv.at)}` : ''}
+            </div>
+          ) : null}
+
+          <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_260px]">
+            <DocPreview
+              key={latest?.fileId ?? sel}
+              fileId={mockMode ? undefined : latest?.fileId}
+              name={latest?.file}
+              className="h-[440px]"
+              empty={
+                <span className="flex flex-col items-center gap-2 px-6 text-center text-[13px] text-muted">
+                  <Icon name="file" size={28} />
+                  {latest ? 'This version was recorded by name only.' : `${sel} has not been uploaded yet.`}
+                  {!latest && canUpload && !mockMode && k.status !== 'Approved' ? (
+                    <Button size="sm" variant="secondary" icon="file" onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
+                      Upload {sel}
+                    </Button>
+                  ) : null}
+                </span>
+              }
+            />
+            <div className="flex flex-col gap-3">
+              <div>
+                <p className="mb-1.5 flex items-center text-[11px] font-semibold tracking-wide text-muted uppercase">
+                  <span className="flex-1">Check it against</span>
+                  {!locked && canReview ? (
+                    <button type="button" className="text-[12px] font-medium tracking-normal text-brand-700 normal-case hover:underline" onClick={() => setEditing(true)}>
+                      Edit details
+                    </button>
+                  ) : null}
+                </p>
+                <dl className="space-y-2 rounded-md bg-surface px-3 py-2.5">
+                  {compare.map((c) => (
+                    <div key={c.label}>
+                      <dt className="text-[11.5px] text-muted">{c.label}</dt>
+                      <dd className="text-[13px] font-medium break-words text-ink">{c.value || '—'}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2 flex gap-1.5 text-[12px] text-muted">
+                  <Icon name="info" size={13} />
+                  <span>{hint[sel]}</span>
+                </p>
+              </div>
+              {sel === 'PAN Card' ? (
+                <div className="rounded-md border border-line px-3 py-2.5 text-[12.5px]">
+                  <p className="mb-1 font-semibold text-ink">Identity check (PAN API)</p>
+                  {k.api ? (
+                    <p className="text-ink-soft">
+                      PAN {k.api.panStatus ? k.api.panStatus.toLowerCase() : 'active'} · name match <strong className="text-ink">{k.api.nameMatch}%</strong>
+                      <span className="block text-[11.5px] text-muted">{fmtDateTime(k.api.at)}</span>
+                    </p>
+                  ) : (
+                    <p className="text-muted">Not run yet.</p>
+                  )}
+                </div>
+              ) : null}
+              {versions.length > 1 ? (
+                <details className="text-[12px]">
+                  <summary className="cursor-pointer text-muted hover:text-ink">Earlier versions ({versions.length - 1})</summary>
+                  <ul className="mt-1.5 space-y-1">
+                    {versions.slice(1).map((v) => (
+                      <li key={v.v} className="flex flex-wrap gap-x-1.5 text-muted">
+                        <button type="button" className="text-brand-700 hover:underline" onClick={() => open(sel, v)}>
+                          v{v.v} · {v.file}
+                        </button>
+                        <span>· {v.by}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : latest ? (
+                <p className="text-[12px] text-muted">
+                  Uploaded by {latest.by} · {fmtDateTime(latest.at)}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+        </Card>
       </div>
+
+      {/* Decision */}
+      {!locked ? (
+        <Card className={allChecked && canDecide ? 'ring-2 ring-success-600/30' : ''}>
+          <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold text-ink">{allChecked ? 'All documents verified — ready to approve' : 'Finish the document check to approve'}</p>
+              <p className={`text-[12.5px] ${allChecked ? 'text-muted' : 'text-warning-700'}`}>
+                {!canDecide
+                  ? 'Approving needs Onboarding › Approve.'
+                  : allChecked
+                    ? 'Approving locks the case and marks the franchise KYC as Verified.'
+                    : [missingDocs.length ? `Missing: ${missingDocs.join(', ')}` : '', unverified.length ? `To verify: ${unverified.join(', ')}` : ''].filter(Boolean).join(' · ')}
+              </p>
+            </div>
+            <Input className="lg:w-72" value={note} maxLength={1000} disabled={!canReview} placeholder="Note (optional)" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)} onBlur={saveNote} aria-label="Reviewer note" />
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={!canDecide} onClick={() => (setReason(''), setReasonError(''), setRejecting(true))}>
+                Ask to fix
+              </Button>
+              <Button icon="check" disabled={!canDecide || !allChecked} onClick={() => setApproving(true)}>
+                Approve KYC
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
+      {k.history?.length ? (
+        <details className="rounded-lg border border-line bg-paper">
+          <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-[13px] font-medium text-ink-soft">
+            <Icon name="history" size={15} />
+            Case history <span className="text-muted">({k.history.length})</span>
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">
+            {[...k.history].reverse().map((h, i) => (
+              <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-[13px]">
+                <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-ink">{h.action}</span>
+                  {h.detail ? <span className="text-muted"> · {h.detail}</span> : null}
+                </span>
+                <span className="text-muted">{h.by}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       {viewing ? <DocViewer doc={viewing} onClose={() => setViewing(null)} /> : null}
       {editing ? <DetailsModal fields={fields} onClose={() => setEditing(false)} onSave={saveDetails} /> : null}
@@ -648,6 +771,41 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         }
       >
         <p className="text-[13px] text-ink-soft">The case is locked after approval and the franchise KYC becomes Verified.</p>
+      </Modal>
+      <Modal
+        open={!!docReject}
+        title={`Reject ${docReject?.type ?? ''}`}
+        description="The applicant is asked to upload a new version of this document"
+        onClose={busy ? undefined : () => setDocReject(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDocReject(null)} disabled={!!busy}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={!!docReject && busy === `rev-${docReject.type}`}
+              onClick={async () => {
+                if (!docReject) return
+                if (docReject.reason.trim().length < 3) return setDocReject({ ...docReject, error: 'Give the reason (at least 3 characters)' })
+                if (await reviewDoc(docReject.type, 'Rejected', docReject.reason.trim())) setDocReject(null)
+              }}
+            >
+              Reject document
+            </Button>
+          </>
+        }
+      >
+        <Field label="Reason" required error={docReject?.error}>
+          <Textarea
+            rows={3}
+            maxLength={500}
+            value={docReject?.reason ?? ''}
+            invalid={!!docReject?.error}
+            placeholder="For example: the EB bill is older than 3 months."
+            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDocReject((x) => (x ? { ...x, reason: e.target.value, error: '' } : x))}
+          />
+        </Field>
       </Modal>
       <Modal
         open={rejecting}

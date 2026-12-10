@@ -16,14 +16,16 @@ import { apiEnabled, api, get, post, put, patch as apiPatch, uploadFile } from '
 import { createLoader, errMsg, fetchAll, toastError } from '@/data/bizApi'
 
 // ── Types ────────────────────────────────────────────────────────────────
-export type StageKey = 'info' | 'readiness' | 'equipment' | 'activation' | 'documentation' | 'final'
+export type StageKey = 'info' | 'tis' | 'readiness' | 'equipment' | 'activation' | 'documentation' | 'final'
 export const STAGES: { key: StageKey; n: number; label: string; short: string }[] = [
   { key: 'info', n: 1, label: 'Franchise & Site Info', short: 'Site Info' },
-  { key: 'readiness', n: 2, label: 'Initial Readiness', short: 'Readiness' },
-  { key: 'equipment', n: 3, label: 'Equipment Installation', short: 'Equipment' },
-  { key: 'activation', n: 4, label: 'Operational Activation', short: 'Activation' },
-  { key: 'documentation', n: 5, label: 'Documentation & Account', short: 'Docs & Account' },
-  { key: 'final', n: 6, label: 'Final Status', short: 'Final' },
+  // 09.12: TIS details are fed from the installation too (same site TIS record as the site's TIS tab); not a gate.
+  { key: 'tis', n: 2, label: 'TIS Details', short: 'TIS' },
+  { key: 'readiness', n: 3, label: 'Initial Readiness', short: 'Readiness' },
+  { key: 'equipment', n: 4, label: 'Equipment Installation', short: 'Equipment' },
+  { key: 'activation', n: 5, label: 'Operational Activation', short: 'Activation' },
+  { key: 'documentation', n: 6, label: 'Documentation & Account', short: 'Docs & Account' },
+  { key: 'final', n: 7, label: 'Final Status', short: 'Final' },
 ]
 export type PhotoStage = 'readiness' | 'equipment' | 'activation' | 'documentation'
 export type EntryStage = 'readiness' | 'equipment' | 'documentation'
@@ -37,6 +39,8 @@ export type ChecklistEntry = {
   /** UAT 08.12 §7.3/§7.4: responsible vendor + delivery date (equipment / installation sequence). */
   vendor?: string
   deliveryDate?: string
+  /** client 09.12.2026: installation date per equipment item */
+  installDate?: string
   franchiseRemark?: string
   crmReview: ItemReview
   crmRemark?: string
@@ -97,6 +101,8 @@ export type ApprovedVersion = {
 export type InstallRecord = {
   id: string
   siteId: string
+  /** ATM ID — entered at Tech live (empty until then). */
+  atmId?: string
   frId: string
   executive: string // Project Executive who started the workflow (name snapshot)
   crmExecutive: string // CRM Executive (first-level verification) (name snapshot)
@@ -201,8 +207,16 @@ function hasCorrection(r: InstallRecord, stage: PhotoStage) {
   const entries: { crmReview: ItemReview }[] = stage === 'activation' ? [r.activation] : Object.values(r[stage])
   return entries.some((e) => e.crmReview === 'Correction Requested') || activePhotos(r, stage).some((p) => p.review === 'Rejected')
 }
+/** TIS stage state, from the site's TIS record: verified → Complete, entered → In Progress (rejected → Correction). */
+export function tisStageState(site?: Pick<Site, 'tis' | 'steps'>): StageState {
+  const t = site?.tis
+  if (t?.verification === 'Verified' || site?.steps?.tis?.status === 'Completed') return 'Complete'
+  if (t?.verification === 'Rejected') return 'Correction'
+  return t ? 'In Progress' : 'Not Started'
+}
 export function stageState(r: InstallRecord, stage: StageKey): StageState {
   if (stage === 'info') return 'Complete'
+  if (stage === 'tis') return tisStageState(siteStore.get().sites.find((s) => s.siteId === r.siteId))
   if (stage === 'final') return r.approval === 'Approved' ? 'Complete' : r.approval === 'Pending' ? 'In Progress' : r.approval === 'Rejected' ? 'Correction' : 'Not Started'
   if (hasCorrection(r, stage)) return 'Correction'
   if (stage === 'activation') {
@@ -212,8 +226,8 @@ export function stageState(r: InstallRecord, stage: StageKey): StageState {
   const c = stageCounts(r, stage)
   return c.done === c.total ? 'Complete' : c.done > 0 ? 'In Progress' : 'Not Started'
 }
-/** Current stage = first stage that is not complete. */
-export const currentStage = (r: InstallRecord) => STAGES.find((s) => stageState(r, s.key) !== 'Complete') ?? STAGES[5]
+/** Current stage = first stage that is not complete (TIS is shown in order but never holds the installation). */
+export const currentStage = (r: InstallRecord) => STAGES.find((s) => s.key !== 'tis' && stageState(r, s.key) !== 'Complete') ?? STAGES[STAGES.length - 1]!
 
 /** Overall status — system-calculated (§5.5 E). */
 export function overallStatus(r: InstallRecord): 'Complete' | 'Incomplete' {
@@ -239,7 +253,8 @@ export function validateForSubmission(r: InstallRecord): string[] {
       .filter((i) => i.mandatory && i.photos === 'Multiple')
       .forEach((i) => {
         const e = r[stage][i.key]
-        if (e && isDone(e.status) && !activePhotos(r, stage, i.key).some((p) => p.review === 'Accepted')) out.push(`${i.label}: at least one accepted photo is required`)
+        // an item read live from its source register (TIS) carries its proof there — same rule as the server
+        if (e && isDone(e.status) && !(e as { linked?: string }).linked && !activePhotos(r, stage, i.key).some((p) => p.review === 'Accepted')) out.push(`${i.label}: at least one accepted photo is required`)
       }),
   )
   return out
@@ -570,7 +585,8 @@ export function updateEntry(id: string, stage: EntryStage, key: string, next: Pa
   return OK
 }
 
-export function updateActivation(id: string, next: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>>, role: ActorRole): Result {
+export function updateActivation(id: string, input: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>> & { atmId?: string }, role: ActorRole): Result {
+  const { atmId, ...next } = input
   const r = getInstall(id)
   if (!r) return fail('Record not found')
   if (!isEditable(r)) return fail('Record is locked or with Admin.')
@@ -578,8 +594,8 @@ export function updateActivation(id: string, next: Partial<Omit<Activation, 'crm
   const detail = Object.entries(next)
     .map(([k, v]) => `${k}: ${prev[k] || '—'} → ${String(v) || '—'}`)
     .join(', ')
-  patch(id, (x) => ({ ...x, activation: { ...x.activation, ...next, crmReview: role === 'Franchise' && x.activation.crmReview === 'Correction Requested' ? 'Not Reviewed' : x.activation.crmReview }, history: [hist(role, 'Operational activation updated', detail), ...x.history] }))
-  remote(id, () => apiPatch(`${base(role)}/${id}/activation`, next))
+  patch(id, (x) => ({ ...x, ...(atmId !== undefined ? { atmId: atmId.trim().toUpperCase() } : {}), activation: { ...x.activation, ...next, crmReview: role === 'Franchise' && x.activation.crmReview === 'Correction Requested' ? 'Not Reviewed' : x.activation.crmReview }, history: [hist(role, 'Operational activation updated', detail), ...x.history] }))
+  remote(id, () => apiPatch(`${base(role)}/${id}/activation`, input))
   return OK
 }
 
@@ -857,6 +873,7 @@ function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
   return {
     id: x.installId,
     siteId: x.siteId,
+    atmId: x.atmId ?? '', // entered at Tech live (Stage 4) — Tech Live is blocked on the screen until this is set
     frId: x.frId,
     executive: x.executive,
     crmExecutive: x.crmExecutive,

@@ -240,7 +240,7 @@ function atmFromSite(site: Site, extra: { model?: string; serial?: string; insta
     projectId: site.projectId || s.projectId,
     project: s.project,
     model: extra.model ?? (site.machineType === 'NCR' ? 'NCR SelfServ 22e' : site.machineType === 'Perto' ? 'Perto 5000' : 'Hyosung MX 2800T'),
-    serial: extra.serial ?? `SN-${site.atmId.slice(-6)}`,
+    serial: extra.serial ?? `SN-${(site.atmId ?? "").slice(-6)}`,
     installed,
     ssm: s.ssm,
     rm: s.rm,

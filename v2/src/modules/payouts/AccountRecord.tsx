@@ -35,6 +35,8 @@ type Form = {
   otherName: string
   otherVertical: Vertical | ''
   atmId: string
+  /** Site ID, used while the site has no ATM ID yet (the ATM ID is entered at Tech live). */
+  siteRef: string
   pan: string
   bank: string
   holder: string
@@ -46,11 +48,11 @@ type Form = {
   doc: FileValue
   effectiveFrom: string
 }
-const blank = (): Form => ({ beneficiaryType: '', beneficiaryId: '', pickText: '', otherName: '', otherVertical: '', atmId: '', pan: '', bank: '', holder: '', accountNo: '', confirmAccountNo: '', ifsc: '', accountType: '', docType: '', doc: null, effectiveFrom: new Date().toISOString().slice(0, 10) })
+const blank = (): Form => ({ beneficiaryType: '', beneficiaryId: '', pickText: '', otherName: '', otherVertical: '', atmId: '', siteRef: '', pan: '', bank: '', holder: '', accountNo: '', confirmAccountNo: '', ifsc: '', accountType: '', docType: '', doc: null, effectiveFrom: new Date().toISOString().slice(0, 10) })
 function fromRecord(a: BeneficiaryAccount, change: boolean): Form {
   const [docType, docName] = a.document?.includes(': ') ? a.document.split(': ') : ['', a.document ?? '']
   return {
-    beneficiaryType: a.beneficiaryType, beneficiaryId: a.beneficiaryId, pickText: `${a.beneficiaryId} · ${a.name}`, otherName: a.beneficiaryType === 'Other' ? a.name : '', otherVertical: a.vertical, atmId: a.atmId ?? '', pan: a.pan,
+    beneficiaryType: a.beneficiaryType, beneficiaryId: a.beneficiaryId, pickText: `${a.beneficiaryId} · ${a.name}`, otherName: a.beneficiaryType === 'Other' ? a.name : '', otherVertical: a.vertical, atmId: a.atmId ?? '', siteRef: a.atmId ? '' : a.siteId ?? '', pan: a.pan,
     bank: a.bank, holder: a.holder, accountNo: change ? '' : a.accountNo, confirmAccountNo: change ? '' : a.accountNo, ifsc: change ? '' : a.ifsc, accountType: a.accountType,
     docType: change ? '' : docType || (/statement/i.test(docName) ? 'Bank Statement' : 'Cancelled Cheque'), doc: change || !docName ? null : { name: docName, size: 0 },
     effectiveFrom: change ? new Date().toISOString().slice(0, 10) : a.effectiveFrom,
@@ -209,7 +211,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
   const navigate = useNavigate()
   const role = useRole()
   useFranchises()
-  useSites()
+  const allSites = useSites()
   // bank choices from company settings (the old fixed list until they load), as on the accounts list
   const company = useCompanySettings().settings
   const banks = [...new Set([...(company.banks.length ? company.banks : BANKS), ...(rec?.bank ? [rec.bank] : []), ...(source?.bank ? [source.bank] : [])])]
@@ -224,7 +226,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
   const kyc = kycOf(f.beneficiaryType, f.beneficiaryId)
   const h = hierarchyOf(f.beneficiaryType, f.beneficiaryId)
   const name = f.beneficiaryType === 'Other' ? f.otherName.trim() : (beneficiaryName(f.beneficiaryType, f.beneficiaryId) ?? '')
-  const site = f.atmId.trim() ? siteByAtm(f.atmId) : undefined
+  const site = f.atmId.trim() ? siteByAtm(f.atmId) : f.siteRef.trim() ? allSites.sites.find((s) => s.siteId === f.siteRef.trim().toUpperCase()) : undefined
   const vertical: Vertical | '' = f.beneficiaryType === 'Other' ? f.otherVertical : f.beneficiaryId ? (site ? verticalForAtm(site.atmId) : 'Franchise Model') : ''
   const siteOptions = useMemo(() => sitesFor(f.beneficiaryType, f.beneficiaryId).slice(0, 300), [f.beneficiaryType, f.beneficiaryId])
   const panAuto = !!kyc.pan
@@ -234,7 +236,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
     setF((p) => {
       if (!hit) return { ...p, pickText: text, beneficiaryId: '' }
       const k = kycOf(p.beneficiaryType, hit.id)
-      return { ...p, pickText: `${hit.id} · ${hit.name}`, beneficiaryId: hit.id, pan: k.pan ?? p.pan, holder: p.holder || hit.name, atmId: '' }
+      return { ...p, pickText: `${hit.id} · ${hit.name}`, beneficiaryId: hit.id, pan: k.pan ?? p.pan, holder: p.holder || hit.name, atmId: '', siteRef: '' }
     })
   }
 
@@ -266,6 +268,10 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
         const other = accountStore.get().find((a) => a.id !== rec?.id && a.status === 'Pending' && accountKey(a) === key)
         if (other) e.form = `A change for this beneficiary is already pending approval (${other.id}).`
       }
+    }
+    if (!f.atmId.trim() && f.siteRef.trim()) {
+      if (!site) e.siteRef = 'Site ID not found in the Site master.'
+      else if (f.beneficiaryType === 'Franchisee' && site.frId !== f.beneficiaryId) e.siteRef = `This site belongs to another franchise (${site.frId}).`
     }
     if (f.atmId.trim()) {
       if (!site) e.atmId = 'ATM ID not found in the Site master.'
@@ -359,7 +365,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
       <Card className="overflow-hidden">
         <CardHeader title="01 · Beneficiary" description="Name, vertical and hierarchy are fetched from the approved masters." />
         <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <FSel label="Beneficiary type" required value={f.beneficiaryType} disabled={locked} options={BENEFICIARY_TYPES} all="Select" error={err('beneficiaryType')} onChange={(v) => setF((p) => ({ ...p, beneficiaryType: v as BeneficiaryType, beneficiaryId: '', pickText: '', atmId: '', pan: '' }))} />
+          <FSel label="Beneficiary type" required value={f.beneficiaryType} disabled={locked} options={BENEFICIARY_TYPES} all="Select" error={err('beneficiaryType')} onChange={(v) => setF((p) => ({ ...p, beneficiaryType: v as BeneficiaryType, beneficiaryId: '', pickText: '', atmId: '', siteRef: '', pan: '' }))} />
           {f.beneficiaryType === 'Other' ? (
             <>
               <FIn label="Beneficiary name" required value={f.otherName} disabled={locked} onChange={(v) => set('otherName', v)} error={err('otherName')} />
@@ -382,9 +388,18 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
             <Input list="atm-options" placeholder="Search ATM ID" value={f.atmId} disabled={locked} invalid={Boolean(err('atmId'))} aria-label="ATM ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atmId', e.target.value.toUpperCase())} />
           </Field>
           <datalist id="atm-options">
-            {siteOptions.map((s) => <option key={s.atmId} value={s.atmId}>{s.siteId}</option>)}
+            {siteOptions.filter((s) => s.atmId).map((s) => <option key={s.atmId} value={s.atmId}>{s.siteId}</option>)}
           </datalist>
-          <FIn label="Site ID (auto)" value={site?.siteId ?? ''} onChange={() => undefined} disabled />
+          {f.atmId.trim() ? (
+            <FIn label="Site ID (auto)" value={site?.siteId ?? ''} onChange={() => undefined} disabled />
+          ) : (
+            <Field label="Site ID (when the ATM ID is not issued yet)" error={err('siteRef')} hint={site ? `${site.location || site.district} · ${site.siteType} · ATM pending (Tech live)` : 'The ATM ID is entered at Tech live'}>
+              <Input list="site-options" placeholder="Search Site ID" value={f.siteRef} disabled={locked} invalid={Boolean(err('siteRef'))} aria-label="Site ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('siteRef', e.target.value.toUpperCase())} />
+              <datalist id="site-options">
+                {siteOptions.map((s) => <option key={s.siteId} value={s.siteId}>{s.atmId || 'ATM pending'}</option>)}
+              </datalist>
+            </Field>
+          )}
         </div>
       </Card>
 

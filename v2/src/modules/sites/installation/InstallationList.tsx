@@ -269,7 +269,7 @@ export default function InstallationList() {
           <SearchInput className="!min-w-44 !flex-[1.6]" value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Site, LOI or installation ID" aria-label="Site, LOI or installation ID" />
           {select('Franchise Name', 'fr', opts.fr, 'All franchises')}
           {select('Workflow status', 'status', INSTALL_STATUSES, 'All statuses')}
-          {select('Current stage', 'stage', STAGES.map((s) => s.key), 'All stages', st ? '' : stage)}
+          {select('Current stage', 'stage', STAGES.filter((s) => s.key !== 'tis').map((s) => s.key), 'All stages', st ? '' : stage)}
           <Button variant="secondary" size="sm" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
             More{extra ? ` (${extra})` : ''}
           </Button>
@@ -338,7 +338,7 @@ export default function InstallationList() {
                     <Icon name="image" size={12} className="text-muted" />
                     {pr > 0 ? <Badge tone="warning">{pr} to review</Badge> : null}
                     {rj > 0 ? <Badge tone="danger">{rj} rejected</Badge> : null}
-                    {!pr && !rj ? <span className="text-[12px] text-muted">OK</span> : null}
+                    {!pr && !rj ? <span className="text-[12px] text-muted">{r.photos.some((p) => !p.deleted && !p.replacedById) ? 'All reviewed' : 'None yet'}</span> : null}
                   </span>
                 )
               },

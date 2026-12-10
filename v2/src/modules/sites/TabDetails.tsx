@@ -20,7 +20,7 @@ const BASIC_LABEL: Record<keyof BasicForm, string> = {
   location: 'Location', address: 'Address', state: 'State', district: 'District', pin: 'PIN Code',
 }
 const FIELD_LABEL: Record<keyof BasicForm, string> = {
-  projectId: 'Project ID', projectType: 'Project type', plan: 'Plan', siteType: 'Site type', machineType: 'Machine type', modelNo: 'Model No.',
+  projectId: 'Project ID', projectType: 'Project type', plan: 'Plan', siteType: 'Funding model', machineType: 'Machine type', modelNo: 'Model No.',
   location: 'Location', address: 'Address', state: 'State', district: 'District', pin: 'PIN code',
 }
 const basicOf = (s: Site): BasicForm => ({
@@ -28,11 +28,11 @@ const basicOf = (s: Site): BasicForm => ({
   location: s.location, address: s.address, state: s.state, district: s.district, pin: s.pin,
 })
 
-export function DetailsTab({ site, editBasic, editCustom, showCustom }: { site: Site; editBasic: boolean; editCustom: boolean; showCustom: boolean }) {
+export function DetailsTab({ site, editBasic, editCustom, showCustom, readOnly = false }: { site: Site; editBasic: boolean; editCustom: boolean; showCustom: boolean; readOnly?: boolean }) {
   return (
     <div className="space-y-4">
       <BasicPanel site={site} edit={editBasic} />
-      {apiEnabled ? <FundingChangePanel siteId={site.siteId} siteType={site.siteType} /> : null}
+      {apiEnabled && !readOnly ? <FundingChangePanel siteId={site.siteId} siteType={site.siteType} /> : null}
       {showCustom ? <CustomPanel site={site} edit={editCustom} /> : null}
     </div>
   )
@@ -174,11 +174,13 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
         <Facts
           items={[
             { label: 'Site ID', value: site.siteId },
-            { label: 'ATM ID', value: site.atmId },
+            { label: 'ATM ID', value: site.atmId || 'Pending (Tech live)' },
             { label: 'Project ID', value: <Val v={site.projectId} /> },
             { label: 'Project type', value: <Val v={site.projectType} /> },
             { label: 'Plan', value: <Val v={site.plan} /> },
-            { label: 'Site type', value: <Val v={site.siteType} /> },
+            // funding model (FFM default until Finance changes it — the registration asks none) + registration shop format
+            { label: 'Funding model', value: <Val v={site.siteType ? `${site.siteType}${(site as { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}` : ''} /> },
+            { label: 'Shop format', value: <Val v={(site as { shopFormat?: string }).shopFormat} /> },
             { label: 'ATM machine type', value: <Val v={site.machineType} /> },
             { label: 'Model No.', value: <Val v={site.modelNo} /> },
             { label: 'Installation', value: <Status s={site.installation} /> },

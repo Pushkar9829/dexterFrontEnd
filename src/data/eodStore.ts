@@ -244,7 +244,7 @@ function seed(): EodState {
       auditReason: type === 'Cash Audit' ? reason : undefined,
       auditReasonOther: type === 'Cash Audit' && reason.startsWith('Other') ? 'Bank raised a dispute on 3 deposit transactions' : undefined,
       channel: 'Mobile App',
-      counterSlip: { file: `counter-slip-${s.atmId}-${date}.jpg`, size: 284_000, slipNo: `CS-${s.atmId.slice(-5)}-${date.replace(/-/g, '').slice(2)}`, slipDate: date, amount },
+      counterSlip: { file: `counter-slip-${s.atmId}-${date}.jpg`, size: 284_000, slipNo: `CS-${(s.atmId ?? "").slice(-5)}-${date.replace(/-/g, '').slice(2)}`, slipDate: date, amount },
       declaredCash: amount,
       rule: { ...rule, checkedAt: at(date, '21:05') },
       events: [],

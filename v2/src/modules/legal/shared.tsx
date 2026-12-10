@@ -19,6 +19,15 @@ export const LEGAL_STATUSES: LegalStatus[] = ['Action Required', 'Under Review',
 export const DOC_KINDS: DocKind[] = ['LOI', 'AFF', 'AGR', 'KYC', 'PVC', 'BNK']
 /** LOI → Affidavit → Agreement → KYC → PVC is the per-site sequence; Bank mandate is optional. */
 export const DOC_SEQUENCE: DocKind[] = ['LOI', 'AFF', 'AGR', 'KYC', 'PVC']
+/** Site Master legal tracker key of each document (sites.legal[key]). */
+export const SITE_LEGAL_KEY_OF: Partial<Record<DocKind, string>> = { LOI: 'LOI', AFF: 'Affidavit', AGR: 'Agreement', KYC: 'KYC', PVC: 'PVC' }
+export type SiteLegal = Record<string, { final?: string } | undefined>
+/**
+ * A document counts as done when its Legal record is Approved OR the Site Master tracker says Complete — KYC (Onboarding
+ * KYC case) and PVC (PVC register) complete outside Legal documents, so counting only Legal records under-reported them.
+ */
+export const legalDocDone = (k: DocKind, docs: Pick<LegalDoc, 'kind' | 'status'>[], legal?: SiteLegal | null) =>
+  docs.find((d) => d.kind === k)?.status === 'Approved' || (!!SITE_LEGAL_KEY_OF[k] && legal?.[SITE_LEGAL_KEY_OF[k]!]?.final === 'Complete')
 export const DOC_META: Record<DocKind, { title: string; short: string; pages: number; required: boolean }> = {
   LOI: { title: 'Letter of intent (LOI)', short: 'LOI', pages: 2, required: true },
   AFF: { title: 'Affidavit', short: 'Affidavit', pages: 3, required: true },
@@ -82,6 +91,8 @@ export type SiteInfo = {
   district?: string
   pin?: string
   model?: string
+  /** Site Master legal tracker (sites.legal) — KYC / PVC complete there without a Legal document. */
+  legal?: SiteLegal
 }
 export type SignatoryDetails = { name: string; designation: string; mobile: string; email: string; updatedAt?: string; updatedBy?: string }
 export type FileRef = { fileId?: string; name: string; sizeKb: number; type: string }
@@ -408,7 +419,7 @@ export function SitePicker({ id, label = 'Site/LOI number', value, onChange, onR
       required={required}
       htmlFor={id}
       error={error || (state.err && value.trim() ? `Not in Site Master: ${state.err}` : undefined)}
-      hint={state.loading ? 'Checking Site Master…' : s ? `${s.siteId} · ATM ${s.atmId || '—'} · ${s.franchiseName ?? s.frId}${s.location ? ` · ${s.location}` : ''}` : 'Pick a Site Master site; the franchise details fill in.'}
+      hint={state.loading ? 'Checking Site Master…' : s ? `${s.siteId} · ATM ${s.atmId || 'pending (Tech live)'} · ${s.franchiseName ?? s.frId}${s.location ? ` · ${s.location}` : ''}` : 'Pick a Site Master site; the franchise details fill in.'}
     >
       <Input id={id} list={listId} value={value} disabled={disabled} invalid={!!error} placeholder="Site ID, LOI number or ATM ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} autoComplete="off" />
       <datalist id={listId}>
@@ -434,7 +445,7 @@ export function SiteDetailsPanel({ site, siteLoi }: { site: SiteInfo; siteLoi?: 
   // UAT 07.12.2026 p16–p19: Site ID, ATM ID, Franchisee Name, Mobile Number, Model, Email ID (design order)
   const items: [string, React.ReactNode][] = [
     ['Site ID', site.siteId],
-    ['ATM ID', site.atmId],
+    ['ATM ID', site.atmId || 'Pending (Tech live)'],
     ['Franchisee Name', site.franchiseName ? `${site.franchiseName} · ${site.frId}` : site.frId],
     ['Mobile Number', site.contact?.phone],
     ['Model', site.model],
@@ -442,11 +453,11 @@ export function SiteDetailsPanel({ site, siteLoi }: { site: SiteInfo; siteLoi?: 
     ...(siteLoi ? ([['Site/LOI number', siteLoi]] as [string, React.ReactNode][]) : []),
   ]
   return (
-    <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5 sm:grid-cols-3 lg:grid-cols-6" aria-label="Site details">
+    <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5 grid-cols-2 sm:grid-cols-3" aria-label="Site details">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-[11px] font-medium text-muted">{label}</dt>
-          <dd className="truncate text-[13px] text-ink" title={typeof value === 'string' ? value : undefined}>
+          <dd className="break-words text-[13px] text-ink">
             {value || <span className="text-subtle">—</span>}
           </dd>
         </div>

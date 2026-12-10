@@ -137,6 +137,8 @@ export const classicRoutes = (
 )
 
 const MobileAppV2 = lazy(() => import('~/mobile/MobileApp'))
+// Sumit's franchise mobile app (frontend-main 8d8afe2, UI unchanged) with the site / franchise API wired in.
+const FranchiseApp = lazy(() => import('~/modules/franchiseApp/MobileAppShell').then((m) => ({ default: m.MobileAppShell })))
 
 // /mobile is the v2 franchise app; the v1 app stays reachable at /mobile-v1 for comparison.
 export const mobileRoutes = (
@@ -144,6 +146,8 @@ export const mobileRoutes = (
     <Route path="/mobile" element={<MobileAppV2 />} />
     <Route path="/mobile/*" element={<MobileAppV2 />} />
     <Route path="/mobile-v1" element={<MobileAppShell />} />
+    <Route path="/franchise-app" element={<FranchiseApp />} />
+    <Route path="/franchise-app/*" element={<FranchiseApp />} />
   </>
 )
 

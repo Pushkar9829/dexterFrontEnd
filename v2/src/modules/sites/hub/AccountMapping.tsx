@@ -37,7 +37,6 @@ function Body() {
   const [tab, setTab] = useState<Tab>('register')
   const [prefill, setPrefill] = useState<string | null>(null)
   const history = useMemo(() => sites.flatMap((s) => s.accountHistory.map((h, i) => ({ ...h, siteId: s.siteId, atmId: s.atmId, frId: s.frId, key: `${s.siteId}-${i}` }))), [sites])
-  const pending = useMemo(() => sites.filter((s) => s.account?.approval === 'Pending').length, [sites])
 
   return (
     <>
@@ -45,7 +44,7 @@ function Body() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: 'register', label: 'Account register', count: pending },
+          { key: 'register', label: 'Account register' },
           { key: 'map', label: 'Map / change account' },
           { key: 'history', label: 'Account history', count: history.length },
         ]}
@@ -73,36 +72,22 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
   const typeName = useCallback((code?: string) => cats.settlementTypes.find((t) => t.code === code)?.name ?? code ?? '—', [cats])
   const [q, setQ] = useState('')
   const [type, setType] = useState('all')
-  const [approval, setApproval] = useState('Pending')
+  const [mapped, setMapped] = useState('all')
   const [settle, setSettle] = useState('all')
-  const [reject, setReject] = useState<Site | null>(null)
-  const [busy, setBusy] = useState<string | null>(null) // site being approved
   const acc = (v?: string) => (rights.seeAccounts ? v ?? '—' : maskAccount(v))
 
-  const counts = useMemo(() => ({ approved: sites.filter((s) => s.account?.approval === 'Approved').length, pending: sites.filter((s) => s.account?.approval === 'Pending').length, rejected: sites.filter((s) => s.account?.approval === 'Rejected').length, none: sites.filter((s) => !s.account).length }), [sites])
+  const counts = useMemo(() => ({ mapped: sites.filter((s) => s.account).length, none: sites.filter((s) => !s.account).length, payout: sites.filter((s) => s.payout?.status === 'Mapped').length }), [sites])
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
     return sites.filter(
       (x) =>
         (type === 'all' || x.account?.type === type) &&
-        (approval === 'all' || (approval === 'none' ? !x.account : x.account?.approval === approval)) &&
+        (mapped === 'all' || (mapped === 'none' ? !x.account : !!x.account)) &&
         (settle === 'all' || x.account?.settlement === settle) &&
         (!s || `${x.siteId} ${x.atmId} ${frName(x.frId)} ${x.account?.bank ?? ''} ${x.account?.holder ?? ''} ${x.account?.ifsc ?? ''}`.toLowerCase().includes(s)),
     )
-  }, [sites, q, type, approval, settle, frName])
+  }, [sites, q, type, mapped, settle, frName])
 
-  const approve = async (x: Site) => {
-    if (!x.account || busy) return
-    setBusy(x.siteId)
-    const res = await saveSite(
-      x.siteId,
-      (s) => ({ account: s.account ? { ...s.account, approval: 'Approved', settlement: 'Active' } : s.account, steps: { ...s.steps, accountMapping: { ...s.steps.accountMapping, status: 'Completed', assignedTo: actor(), updatedAt: nowIso() } } }),
-      { action: 'Account mapping approved', before: 'Pending', after: `Approved · ${x.account.bank} ${maskAccount(x.account.accountNo)}` },
-    )
-    setBusy(null)
-    if (!res.ok) return toast.error(res.error)
-    toast.success(`Account mapping for ${x.siteId} approved`)
-  }
 
   const cols: Col<Site>[] = [
     { key: 's', header: 'Site ID', render: (x) => <Link to={`/master-data/sites/${encodeURIComponent(x.siteId)}`} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
@@ -114,7 +99,6 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
     { key: 'i', header: 'IFSC', render: (x) => x.account?.ifsc ?? '—' },
     { key: 'br', header: 'Branch', render: (x) => x.account?.branch ?? '—' },
     { key: 'd', header: 'Mapping date', render: (x) => fmtDate(x.account?.mappedOn) },
-    { key: 'ap', header: 'Approval', render: (x) => <Badge tone={x.account ? toneOf(x.account.approval) : 'neutral'}>{x.account?.approval ?? 'Not mapped'}</Badge> },
     { key: 'se', header: 'Settlement', render: (x) => (x.account ? <Badge tone={toneOf(x.account.settlement)}>{x.account.settlement}</Badge> : '—') },
     { key: 'p', header: 'Payout', render: (x) => <Badge tone={x.payout?.status === 'Mapped' ? 'success' : 'warning'}>{x.payout?.status ?? 'Pending'}</Badge> },
     {
@@ -123,12 +107,6 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
       render: (x) =>
         rights.finance ? (
           <div className="flex flex-wrap gap-1.5">
-            {x.account?.approval === 'Pending' ? (
-              <>
-                <Button size="sm" icon="checkCircle" loading={busy === x.siteId} disabled={!!busy} onClick={() => approve(x)}>Approve</Button>
-                <Button size="sm" variant="danger-soft" icon="x" disabled={!!busy} onClick={() => setReject(x)}>Reject</Button>
-              </>
-            ) : null}
             <Button size="sm" variant="secondary" icon="edit" onClick={() => onChange(x.atmId)}>{x.account ? 'Change' : 'Map'}</Button>
           </div>
         ) : (
@@ -141,13 +119,12 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
     <div className="space-y-4">
       <StatStrip
         items={[
-          { label: 'Approved', value: counts.approved, tone: 'green' },
-          { label: 'Approval pending', value: counts.pending, tone: 'amber' },
-          { label: 'Rejected', value: counts.rejected, tone: 'red' },
-          { label: 'Not mapped', value: counts.none },
+          { label: 'Settlement mapped', value: counts.mapped, tone: 'green' },
+          { label: 'Not mapped', value: counts.none, tone: 'amber' },
+          { label: 'Payout mapped', value: counts.payout },
         ]}
       />
-      {!rights.finance ? <ReadOnlyNote text="Read-only: account numbers are masked and only Finance / Admin can approve, reject or change account mapping." /> : null}
+      {!rights.finance ? <ReadOnlyNote text="Read-only: account numbers are masked and only Finance / Admin can change account mapping." /> : null}
       <DataTable
         rows={rows}
         cols={cols}
@@ -157,53 +134,15 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
             search={q}
             onSearch={setQ}
             placeholder="Site, ATM, franchise, bank, IFSC…"
-            onDownload={() => downloadCsv('account-mapping-register', ['Site ID', 'ATM ID', 'Franchise', 'Account type', 'Bank', 'Holder', 'Account no', 'IFSC', 'Branch', 'Mapping date', 'Approval', 'Settlement', 'Payout'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), typeName(x.account?.type), x.account?.bank ?? '', x.account?.holder ?? '', rights.seeAccounts ? x.account?.accountNo ?? '' : maskAccount(x.account?.accountNo), x.account?.ifsc ?? '', x.account?.branch ?? '', x.account?.mappedOn ?? '', x.account?.approval ?? 'Not mapped', x.account?.settlement ?? '', x.payout?.status ?? '']))}
+            onDownload={() => downloadCsv('account-mapping-register', ['Site ID', 'ATM ID', 'Franchise', 'Account type', 'Bank', 'Holder', 'Account no', 'IFSC', 'Branch', 'Mapping date', 'Settlement', 'Payout'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), typeName(x.account?.type), x.account?.bank ?? '', x.account?.holder ?? '', rights.seeAccounts ? x.account?.accountNo ?? '' : maskAccount(x.account?.accountNo), x.account?.ifsc ?? '', x.account?.branch ?? '', x.account?.mappedOn ?? '', x.account?.settlement ?? '', x.payout?.status ?? '']))}
           >
             <FilterSelect label="Account type" value={type} onChange={setType} options={cats.settlementTypes.map((t) => ({ value: t.code, label: t.name }))} />
-            <FilterSelect label="Approval" value={approval} onChange={setApproval} options={[{ value: 'Pending', label: 'Pending' }, { value: 'Approved', label: 'Approved' }, { value: 'Rejected', label: 'Rejected' }, { value: 'none', label: 'Not mapped' }]} />
+            <FilterSelect label="Mapping" value={mapped} onChange={setMapped} options={[{ value: 'mapped', label: 'Mapped' }, { value: 'none', label: 'Not mapped' }]} />
             <FilterSelect label="Settlement" value={settle} onChange={setSettle} options={['Active', 'Pending', 'Stopped']} />
           </TableBar>
         }
       />
-      {reject ? <RejectModal key={reject.siteId} site={reject} onClose={() => setReject(null)} /> : null}
     </div>
-  )
-}
-
-function RejectModal({ site, onClose }: { site: Site; onClose: () => void }) {
-  const toast = useToast()
-  const [remark, setRemark] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const save = async () => {
-    if (busy) return
-    if (!remark.trim()) return setErr('Give the reason for rejection')
-    if (remark.trim().length > 300) return setErr('Keep the reason within 300 characters')
-    setBusy(true)
-    const res = await saveSite(
-      site.siteId,
-      (s) => ({ account: s.account ? { ...s.account, approval: 'Rejected', settlement: 'Pending' } : s.account, steps: { ...s.steps, accountMapping: { ...s.steps.accountMapping, status: 'Pending', remark: remark.trim(), updatedAt: nowIso() } } }),
-      { action: 'Account mapping rejected', before: 'Pending', after: `Rejected — ${remark.trim()}`, remark: remark.trim() },
-    )
-    setBusy(false)
-    if (!res.ok) return setErr(res.error)
-    onClose()
-    toast.success(`Account mapping for ${site.siteId} rejected`)
-  }
-  return (
-    <Modal
-      title="Reject account mapping"
-      description={`${site.siteId} · ${site.account?.bank ?? ''} ${maskAccount(site.account?.accountNo)}`}
-      onClose={() => !busy && onClose()}
-      footer={
-        <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>Back</Button>
-          <Button variant="danger" loading={busy} disabled={busy} onClick={save}>Reject</Button>
-        </>
-      }
-    >
-      <TextAreaField label="Reason" required value={remark} onChange={(e: Ev) => { setRemark(e.target.value); setErr('') }} error={err} />
-    </Modal>
   )
 }
 
@@ -248,7 +187,7 @@ function MapForm({ initialAtm, sites, frName }: { initialAtm: string | null; sit
     if (site?.account && site.account.accountNo === no && site.account.ifsc === ifsc) e.accountNo = 'This account is already the current mapping'
     setErrors(e)
     if (Object.values(e).some(Boolean) || !site) return
-    const next: Account = { type: f.type, bank: f.bank.trim(), holder: f.holder.trim(), accountNo: no, ifsc, branch: f.branch.trim(), mappedOn: f.date, approval: 'Pending', settlement: 'Pending' }
+    const next: Account = { type: f.type, bank: f.bank.trim(), holder: f.holder.trim(), accountNo: no, ifsc, branch: f.branch.trim(), mappedOn: f.date, approval: 'Approved', settlement: 'Active' }
     const old = site.account
     const by = actor()
     setBusy(true)
@@ -259,18 +198,18 @@ function MapForm({ initialAtm, sites, frName }: { initialAtm: string | null; sit
         accountHistory: s.account ? [{ ...s.account, replacedOn: f.date, replacedBy: by }, ...s.accountHistory] : s.accountHistory,
         steps: { ...s.steps, accountMapping: { ...s.steps.accountMapping, status: 'Email Submitted', updatedAt: nowIso() } },
       }),
-      { action: old ? 'Account changed' : 'Account mapped', before: old ? `${old.bank} ${maskAccount(old.accountNo)}` : '—', after: `${next.bank} ${maskAccount(next.accountNo)} (approval pending)` },
+      { action: old ? 'Account changed' : 'Account mapped', before: old ? `${old.bank} ${maskAccount(old.accountNo)}` : '—', after: `${next.bank} ${maskAccount(next.accountNo)} ` },
     )
     setBusy(false)
     if (!res.ok) return toast.error(res.error)
     void clearDraft(DRAFT)
     setF({ ...BLANK, date: todayIso() })
-    toast.success(old ? `New account mapped to ${site.siteId}; old account kept in history. Awaiting Finance approval.` : `Account mapped to ${site.siteId}. Awaiting Finance approval.`)
+    toast.success(old ? `New account mapped to ${site.siteId}; old account kept in history.` : `Account mapped to ${site.siteId}.`)
   }
 
   const dis = !rights.finance
   return (
-    <Panel title="Map / change settlement account by ATM ID" sub="The new account becomes the current mapping with approval Pending; the old one moves to Account history.">
+    <Panel title="Map / change settlement account by ATM ID" sub="The new account becomes the current mapping at once; the old one moves to Account history.">
       {dis ? <div className="mb-4"><ReadOnlyNote text="Only Finance / Admin can map or change accounts." /></div> : null}
       <div className="grid gap-4 md:grid-cols-3">
         <TextField label="ATM ID" required value={f.atm} onChange={(e: Ev) => set('atm', e.target.value)} placeholder="e.g. DXMH70007" error={errors.atm} disabled={dis} />
@@ -302,7 +241,7 @@ function MapForm({ initialAtm, sites, frName }: { initialAtm: string | null; sit
             extra={
               <div className="sm:col-span-3">
                 <span className="text-muted">Current account</span>
-                <div className="font-semibold text-ink">{site.account ? `${site.account.bank} · ${rights.seeAccounts ? site.account.accountNo : maskAccount(site.account.accountNo)} · ${site.account.approval} — will move to history` : 'None mapped'}</div>
+                <div className="font-semibold text-ink">{site.account ? `${site.account.bank} · ${rights.seeAccounts ? site.account.accountNo : maskAccount(site.account.accountNo)} · will move to history` : 'None mapped'}</div>
               </div>
             }
           />
@@ -317,7 +256,7 @@ function MapForm({ initialAtm, sites, frName }: { initialAtm: string | null; sit
             else toast.error('Draft not saved', res.error)
           }}
           onSubmit={submit}
-          submitLabel="Submit for approval"
+          submitLabel="Save mapping"
           disabled={dis || busy}
         />
       </div>
@@ -344,7 +283,6 @@ function History({ rows: all, frName }: { rows: HRow[]; frName: (id: string) => 
     { key: 'n', header: 'Account no.', render: (r) => <span className="font-mono">{acc(r.accountNo)}</span> },
     { key: 'i', header: 'IFSC', render: (r) => r.ifsc },
     { key: 'm', header: 'Mapped on', render: (r) => fmtDate(r.mappedOn) },
-    { key: 'a', header: 'Approval (then)', render: (r) => r.approval },
     { key: 'r', header: 'Replaced on', render: (r) => fmtDate(r.replacedOn) },
     { key: 'rb', header: 'Replaced by', render: (r) => r.replacedBy },
   ]
@@ -359,7 +297,7 @@ function History({ rows: all, frName }: { rows: HRow[]; frName: (id: string) => 
           search={q}
           onSearch={setQ}
           placeholder="Site, ATM, bank, holder…"
-          onDownload={() => downloadCsv('account-change-history', ['Site ID', 'ATM ID', 'Franchise', 'Type', 'Bank', 'Holder', 'Account no', 'IFSC', 'Mapped on', 'Approval', 'Replaced on', 'Replaced by'], rows.map((r) => [r.siteId, r.atmId, frName(r.frId), r.type, r.bank, r.holder, acc(r.accountNo), r.ifsc, r.mappedOn, r.approval, r.replacedOn, r.replacedBy]))}
+          onDownload={() => downloadCsv('account-change-history', ['Site ID', 'ATM ID', 'Franchise', 'Type', 'Bank', 'Holder', 'Account no', 'IFSC', 'Mapped on', 'Replaced on', 'Replaced by'], rows.map((r) => [r.siteId, r.atmId, frName(r.frId), r.type, r.bank, r.holder, acc(r.accountNo), r.ifsc, r.mappedOn, r.replacedOn, r.replacedBy]))}
         >
           <FilterSelect label="Type" value={type} onChange={setType} options={cats.settlementTypes.map((t) => ({ value: t.code, label: t.name }))} />
         </TableBar>

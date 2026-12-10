@@ -6,7 +6,7 @@ import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading } from '~/ds/ui'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
-import { csvDate, isForbidden, message, type ApiFranchise } from './shared'
+import { MASTER_VIEW_ONLY, csvDate, isForbidden, message, type ApiFranchise } from './shared'
 
 // Franchise record tabs added for the client's layout (Legal, Accounts, SD, CLF, Apna App, Project, Team).
 // Every tab is site-wise (one block per ATM site of the franchise) and reads existing endpoints only:
@@ -114,7 +114,7 @@ function Grid({ head, rows, minWidth = 720 }: { head: React.ReactNode[]; rows: R
 
 const SiteTitle = ({ s }: { s: { siteId: string; atmId?: string; location?: string } }) => (
   <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="text-brand-700 tabular-nums hover:underline">
-    ATM {s.atmId || '—'} · Site {s.siteId}
+    ATM {s.atmId || 'pending (Tech live)'} · Site {s.siteId}
   </Link>
 )
 
@@ -258,9 +258,11 @@ export function SdTab({ f }: { f: ApiFranchise }) {
                       Export CSV
                     </Button>
                   ) : null}
-                  <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate('/finance/sd/new')}>
-                    New SD entry
-                  </Button>
+                  {MASTER_VIEW_ONLY ? null : (
+                    <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate('/finance/sd/new')}>
+                      New SD entry
+                    </Button>
+                  )}
                 </span>
               }
             />
@@ -348,9 +350,11 @@ export function ClfTab({ f }: { f: ApiFranchise }) {
               <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-clf-${csvDate()}`, ['Site ID', 'ATM ID', ...head], csvRows)}>
                 Export CSV
               </Button>
-              <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate('/finance/clf/new')}>
-                New CLF entry
-              </Button>
+              {MASTER_VIEW_ONLY ? null : (
+                <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate('/finance/clf/new')}>
+                  New CLF entry
+                </Button>
+              )}
             </div>
           </div>
         )
@@ -473,6 +477,8 @@ export function TeamTab({ f }: { f: ApiFranchise }) {
             { label: 'Reporting manager', value: f.reportingManager },
             { label: 'Assigned team', value: f.assignedTeam },
             { label: 'Created by', value: f.createdByName || f.createdBy },
+            // client 09.12.2026: who sourced the franchise (from the registration form)
+            { label: 'Sourced by', value: [(f as { dossier?: Record<string, string> }).dossier?.siteSourcedBy, (f as { dossier?: Record<string, string> }).dossier?.sourcingCode].filter(Boolean).join(' · ') || undefined },
           ]}
         />
       </Card>

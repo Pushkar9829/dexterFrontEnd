@@ -17,7 +17,8 @@ export type Patch = Partial<ApplicationForm>
 export type WizFile = { name: string; size: number; fileId?: string } | null
 export type Ctx = {
   form: ApplicationForm
-  set: (patch: Patch) => void
+  /** A patch, or a function of the latest form (use it when the patch is built from current values, e.g. async uploads). */
+  set: (patch: Patch | ((f: ApplicationForm) => Patch)) => void
   errors: Errors
   readOnly: boolean
   /** Server application id once saved (tags uploaded files). */
