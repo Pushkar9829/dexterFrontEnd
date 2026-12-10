@@ -33,7 +33,7 @@ import {
 } from './shared'
 import { GstSummary } from './ApplicationDocs'
 import { DossierCard, DossierModal } from './recordDossier'
-import { AccountsTab, ApnaTab, ClfTab, LegalTab, ProjectTab, SdTab, TeamTab } from './FranchiseTabs'
+import { AccountsTab, ApnaTab, ClfTab, LegalTab, ProjectActivities, ProjectTab, SdTab, TeamTab } from './FranchiseTabs'
 import { FranchiseJourney, SiteCards, SitesSummary, StatusHistory, useFranchiseReport, type Report } from './FranchiseReport'
 
 // Franchise record: one place for a franchise (replaces opening the dossier, the network profile, SD, transfers and exits
@@ -136,14 +136,14 @@ export default function FranchiseRecord() {
       <Tabs
         param="tab"
         tabs={[
-          { value: 'overview', label: 'Overview' },
           ...(f.tier !== 'Franchise' ? [{ value: 'network', label: 'Network' }] : []),
-          { value: 'registration', label: 'Registration & KYC' },
-          { value: 'sites', label: `Sites & ATMs${rep.data ? ` (${rep.data.sites.length})` : ''}` },
+          // client 10.12.2026: "Onboarding Details", "Sites", and Installation + Go-live merged as "Project Activities"
+          { value: 'overview', label: 'Overview' },
+          { value: 'registration', label: 'Onboarding Details' },
+          { value: 'sites', label: `Sites${rep.data ? ` (${rep.data.sites.length})` : ''}` },
           { value: 'legal', label: 'Legal' },
           { value: 'finance', label: 'Finance' },
-          { value: 'project', label: 'Installation' },
-          { value: 'golive', label: 'Go-live' },
+          { value: 'project', label: 'Project Activities' },
           { value: 'team', label: 'Team' },
           { value: 'changes', label: 'Transfers & exits' },
           { value: 'history', label: `Status history${rep.data ? ` (${rep.data.timeline.length})` : ''}` },
@@ -152,28 +152,42 @@ export default function FranchiseRecord() {
 
       <div className="flex flex-col gap-4">
         {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? (
-          <FlowOverview f={f} rep={rep} onOpenSite={(siteId) => setParams({ tab: 'sites', site: siteId })} onAllHistory={() => setParams({ tab: 'history' })} />
+          <FlowOverview f={f} rep={rep} onAllHistory={() => setParams({ tab: 'history' })} />
         ) : null}
         {tab === 'network' && f.tier !== 'Franchise' ? <NetworkTab f={f} /> : null}
         {tab === 'registration' ? (
           <>
-            <KycTab f={f} />
+            <OnboardingStrip f={f} r={rep.data} />
             <DossierCard f={f} onEdit={canEdit && !locked ? () => setDossierOpen(true) : undefined} />
           </>
         ) : null}
-        {tab === 'sites' ? <ReportPart rep={rep}>{(r) => <SiteCards r={r} focus={params.get('site') ?? undefined} />}</ReportPart> : null}
+        {tab === 'sites' ? (
+          <ReportPart rep={rep}>
+            {(r) => (
+              <>
+                <SitesSummary r={r} onOpen={(siteId) => setParams({ tab: 'sites', site: siteId })} />
+                <SiteCards r={r} focus={params.get('site') ?? undefined} />
+              </>
+            )}
+          </ReportPart>
+        ) : null}
         {tab === 'legal' ? <LegalTab f={f} /> : null}
         {tab === 'finance' ? (
           <>
-            <SiteMasterCard frId={f.frId} proposed={settlementProposed(f)} />
-            <AccountsTab f={f} />
             <SdTab f={f} />
+            <AccountsTab f={f} part="settlement" />
+            <AccountsTab f={f} part="payout" />
             <ClfTab f={f} />
           </>
         ) : null}
-        {tab === 'project' ? <ProjectTab f={f} /> : null}
-        {tab === 'golive' ? <ApnaTab f={f} /> : null}
-        {tab === 'team' ? <TeamTab f={f} /> : null}
+        {tab === 'project' ? (
+          <>
+            <ReportPart rep={rep}>{(r) => <ProjectActivities f={f} r={r} />}</ReportPart>
+            <ApnaTab f={f} />
+            <ProjectTab f={f} />
+          </>
+        ) : null}
+        {tab === 'team' ? <TeamTab f={f} r={rep.data} /> : null}
         {tab === 'changes' ? (
           <>
             <TransfersTab f={f} />
@@ -190,7 +204,7 @@ export default function FranchiseRecord() {
   )
 }
 
-const TAB_ALIAS: Record<string, string> = { kyc: 'registration', accounts: 'finance', sd: 'finance', clf: 'finance', apna: 'golive', transfers: 'changes', exits: 'changes' }
+const TAB_ALIAS: Record<string, string> = { kyc: 'registration', accounts: 'finance', sd: 'finance', clf: 'finance', apna: 'project', golive: 'project', transfers: 'changes', exits: 'changes' }
 
 type ReportLoad = ReturnType<typeof useFranchiseReport>
 function ReportPart({ rep, children }: { rep: ReportLoad; children: (r: Report) => React.ReactNode }) {
@@ -200,7 +214,7 @@ function ReportPart({ rep, children }: { rep: ReportLoad; children: (r: Report) 
 }
 
 /** Overview in work order: who the franchise is and where it stands, its sites with every step, then the latest changes. */
-function FlowOverview({ f, rep, onOpenSite, onAllHistory }: { f: ApiFranchise; rep: ReportLoad; onOpenSite: (siteId: string) => void; onAllHistory: () => void }) {
+function FlowOverview({ f, rep, onAllHistory }: { f: ApiFranchise; rep: ReportLoad; onAllHistory: () => void }) {
   const app = rep.data?.application
   const mobile = f.contactMobile ? `+91 ${f.contactMobile.slice(0, 5)} ${f.contactMobile.slice(5)}` : undefined
   return (
@@ -246,7 +260,6 @@ function FlowOverview({ f, rep, onOpenSite, onAllHistory }: { f: ApiFranchise; r
           />
         </Card>
       </div>
-      <ReportPart rep={rep}>{(r) => <SitesSummary r={r} onOpen={onOpenSite} />}</ReportPart>
       {rep.data ? (
         <div>
           <StatusHistory timeline={rep.data.timeline} fileName={`${f.frId}-status-history`} limit={8} />
@@ -364,7 +377,7 @@ function SiteMasterCard({ frId, proposed }: { frId: string; proposed?: string })
             <div key={s.siteId} className="px-4 py-2.5 text-[13px]">
               <div className="mb-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="font-medium text-brand-700 tabular-nums hover:underline" onClick={() => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}>
-                  ATM {s.atmId || 'pending (Tech live)'} · Site {s.siteId}
+                  Site {s.siteId} · ATM {s.atmId || 'not assigned yet'}
                 </button>
                 {s.plan ? <Badge>{s.plan}</Badge> : null}
                 {s.missing.length ? <Badge tone="warning">Mapping missing: {s.missing.join(', ')}</Badge> : <Badge tone="success">Accounts mapped</Badge>}
@@ -466,7 +479,40 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
   )
 }
 
-function KycTab({ f }: { f: ApiFranchise }) {
+/**
+ * Onboarding Details header (client 10.12.2026): KYC case · FR System Code · FR Name · Site ID · ATM ID · Site Sourced By ·
+ * Site Sourcing Code — replaces the KYC case table (PAN, submitted and status are no longer shown here).
+ */
+function OnboardingStrip({ f, r }: { f: ApiFranchise; r?: Report | null }) {
+  const d = (f as { dossier?: Record<string, string> }).dossier ?? {}
+  const sites = r?.sites ?? []
+  const siteIds = sites.length ? sites.map((s) => s.siteId).join(', ') : d.siteNumber
+  const atmIds = sites.map((s) => s.atmId).filter(Boolean).join(', ')
+  const items: { label: string; value: React.ReactNode }[] = [
+    { label: 'KYC case', value: r?.kyc ? <Link className="text-brand-700 tabular-nums hover:underline" to={`/kyc/verification/${encodeURIComponent(r.kyc.caseId)}`}>{r.kyc.caseId}</Link> : undefined },
+    { label: 'FR System Code', value: f.code ? <span className="tabular-nums">{f.code}</span> : undefined },
+    { label: 'FR Name', value: f.name },
+    { label: 'Site ID', value: siteIds ? <span className="tabular-nums">{siteIds}</span> : undefined },
+    { label: 'ATM ID', value: atmIds ? <span className="font-mono text-[12.5px]">{atmIds}</span> : <span className="text-muted">Not assigned yet</span> },
+    { label: 'Site Sourced By', value: d.siteSourcedBy },
+    { label: 'Site Sourcing Code', value: d.sourcingCode ? <span className="tabular-nums">{d.sourcingCode}</span> : undefined },
+  ]
+  return (
+    <Card>
+      <CardHeader title="Onboarding details" icon="checkCircle" />
+      <dl className="grid gap-x-5 gap-y-2.5 px-4 pb-3 sm:grid-cols-3 lg:grid-cols-7">
+        {items.map((x) => (
+          <div key={x.label} className="min-w-0">
+            <dt className="text-xs text-muted">{x.label}</dt>
+            <dd className="text-[13px] break-words text-ink">{x.value ?? <span className="text-subtle">—</span>}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  )
+}
+
+export function KycTab({ f }: { f: ApiFranchise }) {
   const navigate = useNavigate()
   const allowOnb = useRights('Onboarding')
   return (

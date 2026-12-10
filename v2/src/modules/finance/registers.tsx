@@ -506,6 +506,15 @@ export const REGISTERS: Register[] = [
         ],
       },
       {
+        // client 10.12.2026: a CLF can be returned — the return date and UTR sit on the same record
+        title: 'CLF return',
+        description: 'Fill only when this CLF amount is returned.',
+        fields: [
+          { key: 'returnDate', label: 'Return date', type: 'date', half: true },
+          { key: 'returnUtr', label: 'Return UTR', type: 'upper', half: true, maxLength: 22 },
+        ],
+      },
+      {
         title: 'Mapped accounts',
         description: 'WLA and payout accounts of this site from the core account mapping; a CLF cannot go to approval without them.',
         fields: [

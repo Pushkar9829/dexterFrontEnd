@@ -524,8 +524,13 @@ export default function RecordForm({
       ])
       looked.current = (by === 'atm' ? site.atmId : site.siteId).toUpperCase()
       const filled = applyPatch(cfg.autofill?.({ site, frName: fr?.name, franchise: fr, gst, last, accounts, plans: planList }, latest.current.data) ?? {}, { atmId: site.atmId ?? '', siteId: site.siteId })
-      const missing = accounts?.missing?.length ? ` Account mapping missing: ${accounts.missing.join(', ')} — it cannot go to approval until mapped.` : ''
-      setNote({ tone: missing ? 'warn' : 'ok', text: `Site Master: ATM ${site.atmId} · site ${site.siteId}${fr?.name ? ` · ${fr.name}` : site.frId ? ` · ${site.frId}` : ''}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}${missing}` })
+      // Only SD and CLF are blocked until the WLA + payout accounts are mapped (server: requireAccountMapping). On the
+      // mapping forms themselves only the *other* account is mentioned, as information.
+      const blocks = cfg.key === 'clf' || cfg.key === 'security-deposits'
+      const own = cfg.key === 'settlement-mappings' ? 'WLA account' : ''
+      const miss = (accounts?.missing ?? []).filter((m: string) => m !== own)
+      const missing = !miss.length ? '' : blocks ? ` Account mapping missing: ${miss.join(', ')} — it cannot go to approval until mapped.` : ` Still to map for this site: ${miss.join(', ')}.`
+      setNote({ tone: missing && blocks ? 'warn' : 'ok', text: `Site Master: ATM ${site.atmId || 'not assigned yet'} · site ${site.siteId}${fr?.name ? ` · ${fr.name}` : site.frId ? ` · ${site.frId}` : ''}${filled.length ? `. Filled: ${filled.join(', ')}.` : '.'}${missing}` })
     } catch (e) {
       looked.current = ''
       setNote({ tone: 'warn', text: `Could not read the Site Master: ${errText(e)}` })

@@ -62,6 +62,7 @@ const mfOf = (f: ApiFranchise) => (f.parent?.kind === 'Company' ? 'Dexter India'
 /** Site ID from the registration form (franchise dossier "Site Number", or the application form) while no site record exists. */
 const plannedSiteOf = (r: FrRow) => (r.site ? '' : ((r.f as { dossier?: { siteNumber?: string } }).dossier?.siteNumber || (r.f as { siteNumber?: string }).siteNumber || ''))
 const districtOf = (r: FrRow) => r.site?.district || ''
+const locationOf = (r: FrRow) => r.site?.location || r.f.city || ''
 const stateOf = (r: FrRow) => r.site?.state || r.f.state || ''
 const mobileOf = (f: ApiFranchise) => (f.contactMobile ? `+91 ${f.contactMobile}` : '')
 /** 09.12 view-only grid: a lifecycle cell (Done / In Progress / Pending / Locked) or text for the row's site. */
@@ -108,9 +109,11 @@ export default function FranchiseList() {
   const [wizard, setWizard] = useState(false)
   const [exporting, setExporting] = useState(false)
   // Column chooser: hidden column keys, remembered per browser. Frozen columns (IDs + name) and the actions column always show.
-  const [hidden, setHidden] = useState<string[]>(() => readHidden())
+  // null = nothing chosen yet in this browser: every column outside SHOWN_BY_DEFAULT is hidden
+  const [saved, setHidden] = useState<string[] | null>(() => readHidden())
   const [colsOpen, setColsOpen] = useState(false)
   const allCols = useRef<ColInfo[]>([])
+  const hiddenNow = useRef<string[]>([])
   const saveHidden = (next: string[]) => {
     setHidden(next)
     try {
@@ -121,7 +124,10 @@ export default function FranchiseList() {
   }
   const tableCols = <C extends { key: string; header: React.ReactNode; sticky?: boolean; width?: number; group?: string }>(cols: C[]) => {
     allCols.current = cols.filter((c) => !c.sticky && c.key !== 'act').map((c) => ({ key: c.key, label: typeof c.header === 'string' ? c.header : c.key, group: c.group ?? 'Other' }))
-    const columns = cols.filter((c) => c.sticky || c.key === 'act' || !hidden.includes(c.key))
+    hiddenNow.current = saved ?? allCols.current.map((c) => c.key).filter((k) => !SHOWN_BY_DEFAULT.includes(k))
+    const hidden = hiddenNow.current
+    // client 10.12.2026: no Contact / Franchise / Record band above the headers — `group` is kept only for the Columns chooser
+    const columns = cols.filter((c) => c.sticky || c.key === 'act' || !hidden.includes(c.key)).map(({ group: _g, ...c }) => c)
     return { columns, minWidth: Math.max(1100, columns.reduce((w, c) => w + (c.width ?? 150), 0)) }
   }
   const tab = (TABS.some((t) => t.value === values.tab) ? values.tab : 'all') as TabKey
@@ -188,10 +194,10 @@ export default function FranchiseList() {
       }
       downloadCsv(
         `franchises-${csvDate()}`,
-        ['Franchise ID', 'Site ID', 'ATM ID', 'Franchise name', 'Mobile number', 'Email ID', 'MF', 'City / district', 'State', 'Cash live date', 'Tier', 'Code', 'Parent', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated', ...LC_CSV.map(([h]) => h)],
+        ['Franchise ID', 'Site ID', 'ATM ID', 'Franchise name', 'Mobile number', 'Email ID', 'MF', 'Location', 'District', 'State', 'Project cash live date', 'Tier', 'Code', 'Parent', 'KYC status', 'GST status', 'Status', 'Owner', 'Last updated', ...LC_CSV.map(([h]) => h)],
         atmRows(all).map((r) => {
           const { f, atmId, siteId } = r
-          return [f.frId, siteId ?? plannedSiteOf(r), atmId ?? '', f.name, f.contactMobile ?? '', f.contactEmail ?? '', mfOf(f), f.city || districtOf(r), stateOf(r), r.site?.cashLiveDate ?? '', f.tier, f.code, parentText(f.parent), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '', ...LC_CSV.map(([, g]) => { const l = siteId ? lc.get(siteId) : undefined; return (l && g(l)) || '' })]
+          return [f.frId, siteId ?? plannedSiteOf(r), atmId ?? '', f.name, f.contactMobile ?? '', f.contactEmail ?? '', mfOf(f), locationOf(r), districtOf(r), stateOf(r), r.site?.cashLiveDate ?? '', f.tier, f.code, parentText(f.parent), f.kyc, f.appGst?.status ?? '', f.status, f.owner ?? '', f.updatedAt ? fmtDateTime(f.updatedAt) : '', ...LC_CSV.map(([, g]) => { const l = siteId ? lc.get(siteId) : undefined; return (l && g(l)) || '' })]
         }),
       )
       toast.success(`${all.length} franchise records exported`)
@@ -229,7 +235,7 @@ export default function FranchiseList() {
               </Button>
             ) : null}
             <Button variant="secondary" size="sm" icon="listChecks" onClick={() => setColsOpen(true)}>
-              Columns{hidden.length ? ` (${hidden.length} hidden)` : ''}
+              Columns{saved?.length ? ` (${saved.length} hidden)` : ''}
             </Button>
             <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
               Export CSV
@@ -367,8 +373,11 @@ export default function FranchiseList() {
               { key: 'mobile', group: 'Contact', header: 'Mobile number', cell: ({ f }: FrRow) => (f.contactMobile ? <span className="whitespace-nowrap tabular-nums">{mobileOf(f)}</span> : <span className="text-muted">—</span>) },
               { key: 'email', group: 'Contact', header: 'Email ID', cell: ({ f }: FrRow) => (f.contactEmail ? <span className="block max-w-[14rem] truncate" title={f.contactEmail}>{f.contactEmail}</span> : <span className="text-muted">—</span>) },
               { key: 'mf', group: 'Contact', header: 'MF', cell: ({ f, app }: FrRow) => (app || !mfOf(f) ? <span className="text-muted">—</span> : <span className="block max-w-[12rem] truncate text-ink-soft" title={parentText(f.parent)}>{mfOf(f)}</span>) },
-              { key: 'loc', group: 'Contact', header: 'City / district', cell: (r: FrRow) => { const v = r.f.city || districtOf(r); return <span className="block max-w-[10rem] truncate text-ink-soft" title={v || undefined}>{v || '—'}</span> } },
+              { key: 'loc', group: 'Contact', header: 'Location', cell: (r: FrRow) => { const v = locationOf(r); return <span className="block max-w-[10rem] truncate text-ink-soft" title={v || undefined}>{v || '—'}</span> } },
+              { key: 'district', group: 'Contact', header: 'District', cell: (r: FrRow) => { const v = districtOf(r); return <span className="block max-w-[10rem] truncate text-ink-soft" title={v || undefined}>{v || '—'}</span> } },
               { key: 'state', group: 'Contact', header: 'State', cell: (r: FrRow) => <span className="whitespace-nowrap">{stateOf(r) || <span className="text-muted">—</span>}</span> },
+              // client 10.12.2026: the project cash-live date sits in the front grid
+              { key: 'cashLiveDate', group: 'Contact', header: 'Project Cash Live Date', cell: (r: FrRow) => (r.site?.cashLiveDate ? <span className="whitespace-nowrap tabular-nums text-warning-700">{fmtDate(r.site.cashLiveDate)}</span> : noVal) },
               { key: 'kyc', group: 'Franchise', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
               { key: 'gst', group: 'Franchise', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <><GstBadge status={f.appGst.status} />{f.appGst.status === 'Verified' && (f.appGst as { via?: string }).via ? <span className="block text-[11px] text-muted">with KYC approval</span> : null}</> : <span className="text-muted">—</span>}</span> },
               { key: 'status', group: 'Franchise', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },
@@ -435,7 +444,7 @@ export default function FranchiseList() {
         {total ? <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
-      {colsOpen ? <ColumnChooser cols={allCols.current} hidden={hidden} onChange={saveHidden} onClose={() => setColsOpen(false)} /> : null}
+      {colsOpen ? <ColumnChooser cols={allCols.current} hidden={hiddenNow.current} onChange={saveHidden} onClose={() => setColsOpen(false)} /> : null}
       {importer.ui}
       {wizard && tier ? (
         <ApplicationWizard
@@ -451,14 +460,19 @@ export default function FranchiseList() {
   )
 }
 
-const COLS_KEY = 'dexter.franchiseMaster.hiddenCols'
+// v2 (client 10.12.2026): the front grid shows only Franchise ID, Site ID, ATM ID, name, mobile, email, MF, location, district,
+// state, project cash live date, status and updated — every other column starts hidden (Columns adds it back).
+const COLS_KEY = 'dexter.franchiseMaster.hiddenCols.v2'
+const SHOWN_BY_DEFAULT = ['mobile', 'email', 'mf', 'loc', 'district', 'state', 'cashLiveDate', 'status', 'updated']
 type ColInfo = { key: string; label: string; group: string }
-function readHidden(): string[] {
+function readHidden(): string[] | null {
   try {
-    const v = JSON.parse(localStorage.getItem(COLS_KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+    const raw = localStorage.getItem(COLS_KEY)
+    if (raw == null) return null
+    const v = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : null
   } catch {
-    return []
+    return null
   }
 }
 

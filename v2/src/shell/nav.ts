@@ -52,6 +52,8 @@ export const NAV: NavGroup[] = [
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
       c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
+      // client 10.12.2026: Apna App registration moves back to the Project department (out of Franchise Network)
+      c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app project'),
     ],
   },
   {
@@ -61,8 +63,6 @@ export const NAV: NavGroup[] = [
     links: [
       c('/franchise', 'Master data', 'building', 'network tiers hierarchy transfers exits'),
       { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
-      // UAT 07.12.2026: Apna App Registration belongs with onboarding (moved out of Projects)
-      c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app onboarding'),
       c('/kyc', 'KYC', 'checkCircle', 'verification documents'),
       c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
     ],

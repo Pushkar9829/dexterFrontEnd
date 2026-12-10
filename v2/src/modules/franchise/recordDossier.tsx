@@ -408,17 +408,18 @@ function display(f: DossierFranchise, k: FKey): React.ReactNode {
 
 const labelOf = (x: Def, v: (k: FKey) => string | undefined) => x.labelOf?.(v) ?? x.label
 
-function GroupView({ f, g }: { f: DossierFranchise; g: Group }) {
+function GroupView({ f, g, narrow }: { f: DossierFranchise; g: Group; narrow?: boolean }) {
   const raw = (k: FKey) => (f.dossier as Record<string, unknown> | undefined)?.[k] as string | undefined
   return (
     <>
+      {g.fields.length ? (
       <div className="border-t border-line px-4 py-3 first:border-t-0">
         <h3 className="mb-2 text-xs font-semibold text-ink">{g.title}</h3>
-        <dl className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className={`grid gap-x-5 gap-y-2.5 sm:grid-cols-2 ${narrow ? '' : 'lg:grid-cols-3'}`}>
           {g.fields.map((x) => {
             const v = display(f, x.k)
             return (
-              <div key={x.k} className={x.wide ? 'sm:col-span-2 lg:col-span-3' : undefined}>
+              <div key={x.k} className={x.wide ? (narrow ? 'sm:col-span-2' : 'sm:col-span-2 lg:col-span-3') : undefined}>
                 <dt className="text-xs text-muted">{labelOf(x, raw)}</dt>
                 <dd className="min-w-0 text-[13px] break-words text-ink">{v ?? <span className="text-subtle">—</span>}</dd>
               </div>
@@ -426,6 +427,7 @@ function GroupView({ f, g }: { f: DossierFranchise; g: Group }) {
           })}
         </dl>
       </div>
+      ) : null}
       {g.parts?.map((k) => (
         <div key={k} className="border-t border-line px-4 py-3">
           <h3 className="mb-2 text-xs font-semibold text-ink">{PART_TITLE[k]}</h3>
@@ -435,6 +437,88 @@ function GroupView({ f, g }: { f: DossierFranchise; g: Group }) {
     </>
   )
 }
+
+/** One section: a header band, then its fields in a 4-column grid (label over value), then its tables / files. */
+function Section({ f, g }: { f: DossierFranchise; g: Group }) {
+  const raw = (k: FKey) => (f.dossier as Record<string, unknown> | undefined)?.[k] as string | undefined
+  return (
+    <section className="overflow-hidden rounded-lg border border-line">
+      {g.fields.length ? (
+        <>
+          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-[12.5px] font-semibold text-brand-800">{g.title}</h3>
+          <dl className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+            {g.fields.map((x) => {
+              const v = display(f, x.k)
+              return (
+                <div key={x.k} className={x.wide ? 'sm:col-span-2 md:col-span-3 xl:col-span-4' : 'min-w-0'}>
+                  <dt className="text-[11.5px] text-muted">{labelOf(x, raw)}</dt>
+                  <dd className="mt-0.5 min-w-0 text-[13px] font-medium break-words text-ink">{v ?? <span className="font-normal text-subtle">—</span>}</dd>
+                </div>
+              )
+            })}
+          </dl>
+        </>
+      ) : null}
+      {g.parts?.map((k, i) => (
+        <div key={k} className={g.fields.length || i > 0 ? 'border-t border-line' : ''}>
+          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-[12.5px] font-semibold text-brand-800">{PART_TITLE[k]}</h3>
+          <div className="px-4 py-3">
+            <PartView d={f.dossier ?? {}} k={k} />
+          </div>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/**
+ * Dossier (client 10.12.2026, "data separation not readable"): three views instead of one long page — Site Details,
+ * Franchise Details, Documents & Images. Every section is full width with its own header band, so tables and file
+ * names are no longer squeezed. "Office Use Only" (Site ID, Sourced By, Sourcing Code) sits in the strip above.
+ */
+function DossierSections({ f, groups }: { f: DossierFranchise; groups: Group[] }) {
+  const [view, setView] = useState<'site' | 'franchise' | 'docs'>('site')
+  const pick = (titles: string[]) => titles.map((t) => groups.find((g) => g.title === t)).filter((g): g is Group => !!g)
+  const cra = groups.find((g) => g.title === CRA)
+  const views: Record<'site' | 'franchise' | 'docs', Group[]> = {
+    site: [...pick(SITE_SIDE.filter((t) => t !== CRA)), ...(cra ? [{ ...cra, parts: cra.parts?.filter((k) => k === 'nearestAtms' || k === 'hitachiAtms') }] : [])],
+    franchise: [...pick(FR_SIDE), { title: 'Franchise Signature', description: '', fields: [], parts: ['signature'] }],
+    docs: [
+      { title: 'Checklist for WLA Site', description: '', fields: [], parts: ['documents'] },
+      { title: 'Site Images for PPT', description: '', fields: [], parts: ['images'] },
+    ],
+  }
+  const TABS = [
+    { v: 'site', label: 'Site Details' },
+    { v: 'franchise', label: 'Franchise Details' },
+    { v: 'docs', label: 'Documents & Images' },
+  ] as const
+  return (
+    <div className="flex flex-col gap-3 p-3">
+      <div role="tablist" className="flex flex-wrap gap-1 rounded-lg bg-surface-2 p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            role="tab"
+            aria-selected={view === t.v}
+            onClick={() => setView(t.v)}
+            className={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition ${view === t.v ? 'bg-white text-brand-700 shadow-card' : 'text-muted hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {views[view].map((g) => (
+        <Section key={g.title} f={f} g={g} />
+      ))}
+    </div>
+  )
+}
+
+const CRA = 'CRA / Nearest Branch Details'
+const SITE_SIDE = ['Site Details', 'Site configuration', 'Shop / Site Dimensional Details', 'Installation readiness', 'Power availability', CRA]
+const FR_SIDE = ['Franchise Details', '19. Correspondence Address', 'Franchise Bank’s Details']
 
 /** Dossier fields card on the franchise record overview. */
 export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () => void }) {
@@ -454,9 +538,11 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
           ) : null
         }
       />
-      {groups.map((g) => (
-        <GroupView key={g.title} f={f} g={g} />
-      ))}
+      {master ? (
+        groups.map((g) => <GroupView key={g.title} f={f} g={g} />)
+      ) : (
+        <DossierSections f={f} groups={groups} />
+      )}
       {master ? (
         <div className="border-t border-line px-4 py-3">
           <dt className="text-xs text-muted">146 Dexter ERP User ID</dt>

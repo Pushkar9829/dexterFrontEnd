@@ -26,7 +26,7 @@ import { ReportTab } from './TabReport'
 import { HandoverStatus, SiteDetailsView, SiteSummary } from './SiteView'
 import { LifecycleStatus } from './Lifecycle'
 
-type TabKey = 'report' | 'details' | 'project' | 'progress' | 'installation' | 'tis' | 'people' | 'activity'
+type TabKey = 'report' | 'details' | 'project' | 'progress' | 'installation' | 'tis' | 'people' | 'activity' | 'assets' | 'live' | 'history'
 
 export default function SiteRecord({ entry }: { entry: 'sites' | 'projects' }) {
   const params = useParams()
@@ -100,6 +100,19 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
 
   const tabs = useMemo(() => {
     const list: { value: TabKey; label: string }[] = []
+    // Client 10.12.2026, Master Data › Site master: Full Report | Site Details (site & ATM details + project) | TIS | Assets |
+    // Installation | Live Status | Engineer Details | Audit History. Step status folds into the Full report.
+    if (readOnly && apiEnabled) {
+      list.push({ value: 'report', label: 'Full report' })
+      if (vis.includes('basic')) list.push({ value: 'details', label: 'Site details' })
+      if (vis.includes('tis')) list.push({ value: 'tis', label: 'TIS' })
+      list.push({ value: 'assets', label: 'Assets' })
+      list.push({ value: 'installation', label: 'Installation' })
+      list.push({ value: 'live', label: 'Live status' })
+      if (vis.includes('engineer') || vis.includes('manager')) list.push({ value: 'people', label: 'Engineer details' })
+      list.push({ value: 'history', label: 'Audit history' })
+      return list
+    }
     // 09.12: Master Data opens on the full report (every module and the whole status history, read-only).
     if (readOnly && apiEnabled) list.push({ value: 'report', label: 'Full report' })
     if (vis.includes('basic')) list.push({ value: 'details', label: 'Site & ATM details' })
@@ -115,7 +128,9 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
     return list
   }, [vis, readOnly])
   const fallback: TabKey = entry === 'projects' || !master ? 'project' : readOnly && apiEnabled ? 'report' : 'details'
-  const asked = sp.get('tab') as TabKey | null
+  // old Master Data links: Project and Step status now live in Site details and the Full report
+  const rawAsked = sp.get('tab') as TabKey | null
+  const asked: TabKey | null = readOnly && apiEnabled && rawAsked === 'project' ? 'details' : readOnly && apiEnabled && (rawAsked === 'progress' || rawAsked === 'activity') ? (rawAsked === 'activity' ? 'history' : 'report') : rawAsked
   const tab: TabKey = asked && tabs.some((t) => t.value === asked) ? asked : fallback
   const setParam = useCallback(
     (next: Record<string, string | null>) =>
@@ -199,7 +214,12 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
       <Tabs tabs={tabs} value={tab} onChange={(v: string) => setParam({ tab: v === fallback ? null : v, view: null, edit: null })} />
 
       <div role="tabpanel">
-        {tab === 'details' && readOnly ? <SiteDetailsView row={row} /> : null}
+        {tab === 'details' && readOnly ? (
+          <div className="space-y-4">
+            <SiteDetailsView row={row} />
+            {apiEnabled ? <ProjectTab siteView row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
+          </div>
+        ) : null}
         {tab === 'details' && !readOnly ? (
           <DetailsTab
             site={site}
@@ -210,6 +230,9 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
           />
         ) : null}
         {tab === 'report' ? <ReportTab siteId={site.siteId} /> : null}
+        {tab === 'assets' ? <ReportTab siteId={site.siteId} part="assets" /> : null}
+        {tab === 'live' ? <ReportTab siteId={site.siteId} part="live" /> : null}
+        {tab === 'history' ? <ReportTab siteId={site.siteId} part="history" /> : null}
         {tab === 'project' ? <ProjectTab siteView={readOnly} row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
         {tab === 'progress' ? <ProgressTab site={site} edit={edit('progress')} readOnly={readOnly} /> : null}
         {tab === 'installation' ? <InstallationTab row={row} isReport={isReport || readOnly} /> : null}

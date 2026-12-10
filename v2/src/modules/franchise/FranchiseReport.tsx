@@ -25,7 +25,7 @@ export type SiteReport = {
   payout: { bank?: string; accountNo?: string; ifsc?: string; status?: string } | null
   handover: { status: string; operationsExecutive?: string; assignedAt?: string; assignedBy?: string; takenOverAt?: string; takenOverBy?: string; checklist?: Record<string, boolean>; remark?: string } | null
   lifecycle: LifecycleRow | null
-  installs: { installId: string; status: string; approval?: string; locked?: boolean; targetDate?: string; executive?: string; crmExecutive?: string; startedAt?: string; approvedAt?: string; activation?: { techLive?: string; techLiveDate?: string; cashLive?: string; cashLiveDate?: string; projectionDate?: string } }[]
+  installs: { installId: string; status: string; approval?: string; locked?: boolean; targetDate?: string; executive?: string; crmExecutive?: string; engineers?: Record<string, string>; startedAt?: string; approvedAt?: string; activation?: { techLive?: string; techLiveDate?: string; cashLive?: string; cashLiveDate?: string; projectionDate?: string } }[]
   legalDocs: { docId: string; kind: string; status: string; dueDate?: string; createdAt?: string; updatedAt?: string; esign?: { status?: string; signedAt?: string } }[]
   finance: FinRow[]
   apna: { appId: string; sharedStatus?: string; createdAt?: string }[]
@@ -110,7 +110,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
       <CardHeader
         icon="atm"
         title={`Site ${index + 1} of ${total} · ${s.siteId}`}
-        description={[s.atmId ? `ATM ${s.atmId}` : 'ATM ID pending (Tech live)', [s.location, s.district, s.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+        description={[s.atmId ? `ATM ${s.atmId}` : 'ATM not assigned yet', [s.location, s.district, s.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
         action={
           <span className="flex items-center gap-2">
             {l ? <LifecycleStatus s={l.status} /> : null}
@@ -317,7 +317,7 @@ export function FranchiseJourney({ r, kyc }: { r: Report; kyc?: ReactNode }) {
 export function SitesSummary({ r, onOpen }: { r: Report; onOpen: (siteId: string) => void }) {
   return (
     <Card className="overflow-hidden">
-      <CardHeader title="Sites & ATMs" icon="atm" description={`${r.sites.length} site${r.sites.length === 1 ? '' : 's'} · status of every step up to the handover to Operations`} />
+      <CardHeader title="Sites" icon="atm" description={`${r.sites.length} site${r.sites.length === 1 ? '' : 's'} · status of every step up to the handover to Operations`} />
       {!r.sites.length ? (
         <EmptyState icon="atm" title="No site yet" description="The site is created with Start site installation in Projects › Site installation." />
       ) : (
@@ -337,7 +337,7 @@ export function SitesSummary({ r, onOpen }: { r: Report; onOpen: (siteId: string
                   <tr key={s.siteId} className="cursor-pointer border-b border-line last:border-0 hover:bg-brand-50/40" onClick={() => onOpen(s.siteId)}>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span className="block font-medium text-brand-700">{s.siteId}</span>
-                      <span className="block text-[11px] text-muted tabular-nums">ATM {s.atmId || 'pending'}</span>
+                      <span className="block text-[11px] text-muted tabular-nums">ATM {s.atmId || 'not assigned yet'}</span>
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-ink-soft">{[s.location, s.state].filter(Boolean).join(', ') || '—'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{l ? <LifecycleStatus s={l.status} /> : '—'}</td>
