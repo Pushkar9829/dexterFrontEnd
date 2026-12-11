@@ -16,7 +16,7 @@ import { useFranchiseImport } from './ImportFranchises'
 import { usePendingApplications, type PendingApp } from './PendingApplications'
 import { CellBadge, LifecycleStatus, type LifecycleRow } from '../sites/Lifecycle'
 import { Status } from '../sites/lib'
-import { MASTER_VIEW_ONLY, csvDate, FR_KYC_TONE, sdListLink, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
+import { MASTER_VIEW_ONLY, csvDate, FR_KYC_TONE, message, NETWORK_STATUSES, NETWORK_TONE, parentText, TIER_SHORT, TIERS, ToneBadge, useRights, type ApiFranchise, type Tier } from './shared'
 
 // Franchises: one list for every tier (replaces the Franchise hub, Franchise database, the three tier lists and
 // "Franchise registration"). Same data as the current app (GET /franchises), filters kept in the URL.
@@ -333,15 +333,19 @@ export default function FranchiseList() {
               },
               {
                 key: 'siteId',
-                header: 'Site ID',
+                // client 11.12.2026: Site ID and ATM ID in one column (ATM "NA" until it is assigned at Tech live)
+                header: 'Site ID / ATM ID',
                 sticky: true,
                 width: 150,
                 cell: (r: FrRow) => {
                   if (r.siteId)
                     return (
-                      <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
-                        {r.siteId}
-                      </Link>
+                      <span className="block whitespace-nowrap tabular-nums">
+                        <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="text-brand-700 hover:underline">
+                          {r.siteId}
+                        </Link>
+                        <span className={`block font-mono text-[11.5px] ${r.atmId ? 'text-ink' : 'text-muted'}`}>{r.atmId || 'NA'}</span>
+                      </span>
                     )
                   // client 09.12.2026: the Site ID entered on the registration form, before the site record exists
                   const planned = plannedSiteOf(r)
@@ -355,7 +359,6 @@ export default function FranchiseList() {
                   )
                 },
               },
-              { key: 'atmId', header: 'ATM ID', sticky: true, width: 130, cell: (r: FrRow) => (r.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap text-ink">{r.atmId}</span> : <span className="text-muted">Pending</span>) },
               {
                 key: 'name',
                 header: 'Franchise name',
@@ -422,22 +425,6 @@ export default function FranchiseList() {
               textCol(lc, 'handoverAt', 'Taken over on', 'Handover', (l) => (l.handoverAt ? fmtDate(l.handoverAt) : undefined)),
               { key: 'tasks', header: 'Open tasks', group: 'Record', cell: (r: FrRow) => { const t = r.siteId ? lc.get(r.siteId)?.tasks : undefined; return t ? <span className="whitespace-nowrap tabular-nums">{t.open}{t.overdue ? <span className="ml-1 text-danger-700">({t.overdue} overdue)</span> : null}</span> : noVal } },
               { key: 'updated', group: 'Record', header: 'Updated', cell: ({ f }: FrRow) => <span className="whitespace-nowrap text-muted">{f.updatedAt ? fmtDateTime(f.updatedAt) : '—'}</span> },
-              {
-                key: 'act',
-                header: '',
-                group: 'Record',
-                align: 'right',
-                cell: ({ f, app }: FrRow) => app ? null : (
-                  <span className="flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" title="Security deposits of this franchise" onClick={() => navigate(sdListLink(f.frId))}>
-                      SD
-                    </Button>
-                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}>
-                      Open
-                    </Button>
-                  </span>
-                ),
-              },
             ])}
           />
         )}

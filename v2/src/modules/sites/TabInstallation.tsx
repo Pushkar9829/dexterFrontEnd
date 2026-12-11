@@ -10,6 +10,49 @@ import { pendingReviewCount, rejectedPhotoCount } from '@/pages/projects/metrics
 /** Photos still on the record (not deleted / replaced) — "All reviewed" with none uploaded read as done. */
 const liveCount = (r: InstallRecord) => r.photos.filter((p) => !p.deleted && !p.replacedById).length
 
+/** Client 11.12.2026 asset list, in their order: [label, installation checklist stage, item key, brands named]. */
+const ASSETS: [string, 'equipment' | 'readiness', string, string][] = [
+  ['ATM machine', 'equipment', 'atm_installed', 'NCR / Perto / CRM'],
+  ['V-SAT / Router', 'equipment', 'vsat', 'Tata / Hughes'],
+  ['UPS', 'equipment', 'ups', 'Prostar / Servo'],
+  ['Battery', 'equipment', 'battery', 'Exide'],
+  ['Isolation transformer', 'equipment', 'it', ''],
+  ['Stabilizer', 'equipment', 'stabilizer', ''],
+  ['Battery cage', 'equipment', 'battery_cage', ''],
+  ['Camera', 'equipment', 'camera', ''],
+  ['DVR', 'equipment', 'dvr', ''],
+  ['Signage board', 'readiness', 'signage_board', ''],
+  ['Lollypop', 'readiness', 'lollypop', ''],
+  ["Hitachi's branding", 'readiness', 'hitachi_branding', ''],
+]
+
+/** Assets: one row per asset — brand (vendor / company entered on the installation), status, delivery and installation dates. */
+export function AssetsTable({ install }: { install?: InstallRecord }) {
+  type Row = { name: string; brand: string; status: string; delivered?: string; installed?: string }
+  const rows: Row[] = ASSETS.map(([name, stage, key, brands]) => {
+    const e = install?.[stage]?.[key]
+    const brand = key === 'vsat' ? install?.equipment?.vsat_company?.value : key === 'atm_installed' ? install?.equipment?.atm_type?.value ?? e?.vendor : e?.vendor
+    return { name: brands ? `${name} (${brands})` : name, brand: brand && brand !== 'N/A' ? brand : '', status: e?.status ?? 'Pending', delivered: e?.deliveryDate, installed: e?.installDate }
+  })
+  return (
+    <Panel title="Assets" icon="truck" description={install ? `From installation ${install.id}` : 'Installation not started yet — every asset is pending'}>
+      <DataTable
+        rows={rows}
+        rowKey={(r: Row) => r.name}
+        minWidth={720}
+        columns={[
+          { key: 'n', header: '#', className: 'w-8 text-muted tabular-nums', cell: (r: Row) => rows.indexOf(r) + 1 },
+          { key: 'name', header: 'Asset (brand)', cell: (r: Row) => <span className="font-medium">{r.name}</span> },
+          { key: 'brand', header: 'Brand installed', cell: (r: Row) => r.brand || <span className="text-muted">—</span> },
+          { key: 'status', header: 'Status', cell: (r: Row) => <Status s={r.status} /> },
+          { key: 'del', header: 'Delivery date', className: 'whitespace-nowrap', cell: (r: Row) => (r.delivered ? dDate(r.delivered) : <span className="text-muted">—</span>) },
+          { key: 'inst', header: 'Installation date', className: 'whitespace-nowrap', cell: (r: Row) => (r.installed ? dDate(r.installed) : <span className="text-muted">—</span>) },
+        ]}
+      />
+    </Panel>
+  )
+}
+
 export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isReport: boolean }) {
   const inst = useSiteInstallations()
   useInstallAccess()

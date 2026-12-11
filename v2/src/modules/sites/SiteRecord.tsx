@@ -18,7 +18,7 @@ import { Facts, Progress, Status, Val, enc, useSitesReady, withReport } from './
 import { DetailsTab } from './TabDetails'
 import { ProjectTab } from './TabProject'
 import { ProgressTab } from './TabProgress'
-import { InstallationTab } from './TabInstallation'
+import { AssetsTable, InstallationTab } from './TabInstallation'
 import { TisTab } from './TabTis'
 import { PeopleTab } from './TabPeople'
 import { ActivityTab } from './TabActivity'
@@ -106,8 +106,8 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
       list.push({ value: 'report', label: 'Full report' })
       if (vis.includes('basic')) list.push({ value: 'details', label: 'Site details' })
       if (vis.includes('tis')) list.push({ value: 'tis', label: 'TIS' })
-      list.push({ value: 'assets', label: 'Assets' })
-      list.push({ value: 'installation', label: 'Installation' })
+      // client 11.12.2026: Assets and Installation merged; the installation workflow panel shows in the Full report
+      list.push({ value: 'assets', label: 'Assets & installation' })
       list.push({ value: 'live', label: 'Live status' })
       if (vis.includes('engineer') || vis.includes('manager')) list.push({ value: 'people', label: 'Engineer details' })
       list.push({ value: 'history', label: 'Audit history' })
@@ -130,7 +130,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   const fallback: TabKey = entry === 'projects' || !master ? 'project' : readOnly && apiEnabled ? 'report' : 'details'
   // old Master Data links: Project and Step status now live in Site details and the Full report
   const rawAsked = sp.get('tab') as TabKey | null
-  const asked: TabKey | null = readOnly && apiEnabled && rawAsked === 'project' ? 'details' : readOnly && apiEnabled && (rawAsked === 'progress' || rawAsked === 'activity') ? (rawAsked === 'activity' ? 'history' : 'report') : rawAsked
+  const asked: TabKey | null = readOnly && apiEnabled && rawAsked === 'installation' ? 'assets' : readOnly && apiEnabled && rawAsked === 'project' ? 'details' : readOnly && apiEnabled && (rawAsked === 'progress' || rawAsked === 'activity') ? (rawAsked === 'activity' ? 'history' : 'report') : rawAsked
   const tab: TabKey = asked && tabs.some((t) => t.value === asked) ? asked : fallback
   const setParam = useCallback(
     (next: Record<string, string | null>) =>
@@ -229,14 +229,24 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
             readOnly={readOnly}
           />
         ) : null}
-        {tab === 'report' ? <ReportTab siteId={site.siteId} /> : null}
-        {tab === 'assets' ? <ReportTab siteId={site.siteId} part="assets" /> : null}
+        {tab === 'report' ? (
+          <div className="space-y-4">
+            <ReportTab siteId={site.siteId} />
+            {readOnly && apiEnabled ? <InstallationTab row={row} isReport /> : null}
+          </div>
+        ) : null}
+        {tab === 'assets' ? (
+          <div className="space-y-4">
+            <ReportTab siteId={site.siteId} part="assets" />
+            <AssetsTable install={row.install ?? undefined} />
+          </div>
+        ) : null}
         {tab === 'live' ? <ReportTab siteId={site.siteId} part="live" /> : null}
         {tab === 'history' ? <ReportTab siteId={site.siteId} part="history" /> : null}
         {tab === 'project' ? <ProjectTab siteView={readOnly} row={row} canEdit={canEditProject} canClose={canClose} editOnOpen={sp.get('edit') === '1'} onEditHandled={clearEdit} /> : null}
         {tab === 'progress' ? <ProgressTab site={site} edit={edit('progress')} readOnly={readOnly} /> : null}
         {tab === 'installation' ? <InstallationTab row={row} isReport={isReport || readOnly} /> : null}
-        {tab === 'tis' ? <TisTab site={site} edit={edit('tis')} /> : null}
+        {tab === 'tis' ? <TisTab site={site} edit={edit('tis')} install={row.install ?? undefined} /> : null}
         {tab === 'people' ? <PeopleTab site={site} edit={edit('engineer')} /> : null}
         {tab === 'activity' ? <ActivityTab site={site} master={master} view={sp.get('view') ?? 'activity'} onView={(v) => setParam({ view: v === 'activity' ? null : v })} /> : null}
       </div>

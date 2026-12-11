@@ -122,10 +122,6 @@ export default function FranchiseRecord() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
-        <span>{f.frId} · {f.code} · {TIER_LONG[f.tier]} · {f.city}, {f.state}</span>
-        {MASTER_VIEW_ONLY ? <Badge tone="neutral" icon="eye" title="Master data is view only. Changes are made in Onboarding, Legal & Compliance, Finance, Projects and Transfers / Exits.">View only</Badge> : null}
-      </p>
       {locked ? (
         <Alert tone="info" className="mb-3">
           This franchise has exited. Its record and history are kept; it cannot be edited or remapped.
@@ -152,7 +148,7 @@ export default function FranchiseRecord() {
 
       <div className="flex flex-col gap-4">
         {tab === 'overview' || (tab === 'network' && f.tier === 'Franchise') ? (
-          <FlowOverview f={f} rep={rep} onAllHistory={() => setParams({ tab: 'history' })} />
+          <FlowOverview f={f} rep={rep} />
         ) : null}
         {tab === 'network' && f.tier !== 'Franchise' ? <NetworkTab f={f} /> : null}
         {tab === 'registration' ? (
@@ -164,10 +160,8 @@ export default function FranchiseRecord() {
         {tab === 'sites' ? (
           <ReportPart rep={rep}>
             {(r) => (
-              <>
-                <SitesSummary r={r} onOpen={(siteId) => setParams({ tab: 'sites', site: siteId })} />
-                <SiteCards r={r} focus={params.get('site') ?? undefined} />
-              </>
+              // client 11.12.2026: the summary only; each site's full detail opens in Site master
+              r.sites.length ? <SitesSummary r={r} onOpen={(siteId) => navigate(`/master-data/sites/${encodeURIComponent(siteId)}`)} /> : <SiteCards r={r} />
             )}
           </ReportPart>
         ) : null}
@@ -214,7 +208,7 @@ function ReportPart({ rep, children }: { rep: ReportLoad; children: (r: Report) 
 }
 
 /** Overview in work order: who the franchise is and where it stands, its sites with every step, then the latest changes. */
-function FlowOverview({ f, rep, onAllHistory }: { f: ApiFranchise; rep: ReportLoad; onAllHistory: () => void }) {
+function FlowOverview({ f, rep }: { f: ApiFranchise; rep: ReportLoad }) {
   const app = rep.data?.application
   const mobile = f.contactMobile ? `+91 ${f.contactMobile.slice(0, 5)} ${f.contactMobile.slice(5)}` : undefined
   return (
@@ -260,16 +254,6 @@ function FlowOverview({ f, rep, onAllHistory }: { f: ApiFranchise; rep: ReportLo
           />
         </Card>
       </div>
-      {rep.data ? (
-        <div>
-          <StatusHistory timeline={rep.data.timeline} fileName={`${f.frId}-status-history`} limit={8} />
-          {rep.data.timeline.length > 8 ? (
-            <div className="mt-2 text-right">
-              <Button variant="ghost" size="sm" iconRight="chevronRight" onClick={onAllHistory}>View all {rep.data.timeline.length} entries</Button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </>
   )
 }

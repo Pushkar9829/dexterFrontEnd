@@ -9,11 +9,12 @@ import { Facts, Panel, Status, Val, dDate, todayIso } from './lib'
 import { saveSite } from './actions'
 import { uploadFile } from '@/lib/api'
 import { openStored } from '../legal/shared'
+import type { InstallRecord } from '@/data/siteInstallation'
 
 type TisForm = { createdBy: string; otherName: string; responsible: string; createdOn: string; closedOn: string; photos: number; model: '' | 'Back Room' | 'Cabinet'; works: Partial<Record<TisWorkKey, TisWork>> }
 type TisErrors = Partial<Record<keyof TisForm, string>>
 
-export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
+export function TisTab({ site, edit, install }: { site: Site; edit: boolean; install?: InstallRecord }) {
   const cats = useCategories()
   const toast = useToast()
   const otherName = cats.tisCreatedBy.find((c) => c.code === 'OTHER')?.name ?? 'Other'
@@ -172,6 +173,9 @@ export function TisTab({ site, edit }: { site: Site; edit: boolean }) {
             { label: 'TIS close date', value: <Val v={dDate(t?.closedOn)} /> },
             { label: 'TIS step', value: <Status s={site.steps.tis?.status} /> },
             { label: 'Site model', value: t?.model || '—' },
+            // client 11.12.2026: DB box and electrical work (installation › initial readiness) show here too
+            { label: 'DB box', value: <Status s={install?.readiness?.db_box?.status ?? 'Pending'} /> },
+            { label: 'Electrical work', value: <Status s={install?.readiness?.electrical_work?.status ?? 'Pending'} /> },
             {
               label: 'TIS works',
               wide: true,

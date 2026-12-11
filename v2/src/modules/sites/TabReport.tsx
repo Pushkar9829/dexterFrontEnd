@@ -173,7 +173,7 @@ export function ReportTab({ siteId, part = 'report' }: { siteId: string; part?: 
   if (part === 'assets') {
     const st = s.steps?.assetsDelivery
     return (
-      <Panel title="Assets" icon="truck" description="Asset delivery to the site and the equipment installed there">
+      <Panel title="Asset delivery" icon="truck" description="Delivery to the site and the equipment installed there">
         <Facts
           cols={4}
           items={[
