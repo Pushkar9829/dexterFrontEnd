@@ -624,6 +624,23 @@ export default function RecordForm({
       case 'combo':
         return <ComboSelect id={id} invalid={invalid} value={v ?? ''} options={optionsOf(f.source)} onChange={(x) => set(f, x)} onCommit={f.lookup ? (x) => lookup(f, x) : undefined} />
       case 'select': {
+        if (f.tabs)
+          return (
+            <div role="tablist" aria-label={f.label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${f.options!.length}, minmax(0, 1fr))` }}>
+              {f.options!.map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  role="tab"
+                  aria-selected={String(v) === String(o)}
+                  onClick={() => set(f, o)}
+                  className={`rounded-lg px-4 py-2 text-xs font-bold transition ${String(v) === String(o) ? 'bg-brand-600 text-white shadow-sm' : 'bg-brand-50 text-ink-soft hover:bg-brand-100'}`}
+                >
+                  {f.optionLabel ? f.optionLabel(o) : o}
+                </button>
+              ))}
+            </div>
+          )
         const numeric = typeof f.options![0] === 'number'
         const has = f.options!.some((o) => String(o) === String(v ?? ''))
         return (

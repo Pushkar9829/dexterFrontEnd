@@ -29,9 +29,7 @@ const SECTIONS: Section[] = [
     sub: 'Manage all account related operations including WLA, vendor, bank accounts, payout and change requests.',
     cols: 'xl:grid-cols-6',
     boxes: [
-      { to: `${MAP}?mappingType=WLA`, label: 'WLA Account', desc: 'White label account mapping & management', icon: 'landmark', tone: 'blue' },
-      { to: `${MAP}?mappingType=${encodeURIComponent('Axis Indent')}`, label: 'Axis Indent', desc: 'Axis indent account, SOL ID & vendor KYC', icon: 'atm', tone: 'purple' },
-      { to: `${MAP}?mappingType=ICICI`, label: 'ICICI SR', desc: 'ICICI SR account, SOL ID & vendor KYC', icon: 'building', tone: 'emerald' },
+      { to: MAP, label: 'Account Mapping', desc: 'WLA, Axis Indent & ICICI SR settlement account mapping', icon: 'landmark', tone: 'blue' },
       { to: '/finance/payout-account', label: 'Payout Account', desc: 'Manage payout bank account details', icon: 'wallet', tone: 'amber' },
       { to: '/finance/settlement-bank/ac-change-request', label: 'New Change Request', desc: 'Raise & track account change requests', icon: 'arrowLeftRight', tone: 'blue' },
       { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', desc: 'New bank account opening & documentation', icon: 'fileText', tone: 'purple' },

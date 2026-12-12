@@ -35,6 +35,8 @@ export type Field = {
   lookup?: 'site' | 'hpy' | 'franchise'
   /** optional field with a format the server checks (PAN, IFSC, mobile, date…): it cannot be emptied once saved */
   noBlank?: boolean
+  /** draw a select as a row of tab buttons (Sumit's WLA | Axis Indent | ICICI switcher) */
+  tabs?: boolean
   /** document types offered when uploading (stored as the file's purpose) */
   docTypes?: readonly string[]
   /** IFSC field: on entry fetch the bank / branch into these data keys (UAT 07.12.2026 §6) */
@@ -228,6 +230,7 @@ const txnCol = (header = 'Payment'): Column => ({
 /** Axis Indent / ICICI vendor KYC: first, second, third person × PAN and Aadhaar. */
 const KYC_ROWS = () => ['First Person', 'Second Person', 'Third Person'].flatMap((person) => ['PAN Card', 'Aadhaar No.'].map((docType) => ({ person, vendorName: '', docType, docRefNo: '' })))
 const notWla = (x: Record<string, any>) => !!x.mappingType && x.mappingType !== 'WLA'
+const isWla = (x: Record<string, any>) => x.mappingType === 'WLA'
 const payTone = tone({ Paid: 'success', Approved: 'info', Pending: 'warning', 'On Hold': 'danger', Rejected: 'danger', Reconciled: 'success', 'Pending at Team': 'warning', 'Pending at Franchise': 'warning' })
 const fy = fyOptions()
 
@@ -834,7 +837,7 @@ export const REGISTERS: Register[] = [
     ],
     csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['HPY code', txt('hpyCode')], ['Name as per bank', txt('nameAsPerBank')], ['Site Master update', (r) => String(r.ext?.siteSync ?? '')]],
     serverFields: ['franchiseeName'],
-    summary: (r) => `${r.data.mappingType} · ${r.data.mappingType === 'Axis Indent' ? `HPY ${r.data.hpyCode ?? ''} · SOL ${r.data.branchSolId ?? ''}` : `${r.data.bankName ?? ''} ${r.data.accountNumber ?? ''}`}`,
+    summary: (r) => `${r.data.mappingType} · ${r.data.mappingType !== 'WLA' ? `HPY ${r.data.hpyCode ?? ''} · SOL ${r.data.branchSolId ?? ''}` : `${r.data.bankName ?? ''} ${r.data.accountNumber ?? ''}`}`,
     defaults: () => ({ mappingType: 'WLA', vendorKyc: [], documentFileIds: [] }),
     presets: (q) => {
       const t = q.get('type')
@@ -852,17 +855,17 @@ export const REGISTERS: Register[] = [
       state: site?.state,
       pincode: site?.pin,
     }),
-    // Field order per the client's forms (UAT 07.12.2026): WLA = ATM ID → bank account details → documents;
-    // Axis Indent = HPY code → ATM / location / FR → Axis branch → vendor KYC → documents → remarks.
+    // Field order as Sumit's form (8d8afe2): one Account Mapping form with a WLA | Axis Indent | ICICI switcher.
+    // WLA = ATM ID → bank account details → documents; Axis Indent and ICICI share one layout =
+    // HPY code → ATM / location / FR / contact / email → bank branch (SOL-ID, address, IFSC) → vendor KYC → documents → remarks.
     sections: [
       {
         title: 'ATM & account type',
-        // The type is picked on Finance › Settlement account (WLA / Axis indent / ICICI SR) before the form opens, so it is
-        // shown in the card title instead of a second Mapping type selector (client, 09.12.2026).
-        titleFor: (x) => (x.mappingType ? `ATM & account type · ${x.mappingType}` : 'ATM & account type'),
+        titleFor: (x) => (notWla(x) ? 'HPY & Franchise Details' : 'ATM & Account Type'),
+        // Client 12.12.2026: WLA, Axis Indent and ICICI SR merged into one Account Mapping; the type is a switcher on the form.
         description: 'On approval the Site Master account is updated and is in force at once.',
         fields: [
-          { key: 'mappingType', label: 'Mapping type', type: 'select', options: MAPPING_TYPES, required: true, hideInput: (x) => !!x.mappingType },
+          { key: 'mappingType', label: 'Account type', type: 'select', options: MAPPING_TYPES, required: true, tabs: true },
           { key: 'hpyCode', label: 'HPY Code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', required: true, hint: 'Searchable: picks the ATM when the code is known', showIf: notWla },
           { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'Searches Site IDs only', maxLength: 40 },
@@ -877,39 +880,31 @@ export const REGISTERS: Register[] = [
         title: 'Bank account details',
         fields: [
           // Sequence as in Sumit's WLA form (8d8afe2): bank → PAN → Aadhaar mobile / email → SOL ID → branch manager
-          { key: 'nameAsPerBank', label: 'Name as per the Bank Details', required: true, half: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'accountNumber', label: 'Bank Account No.', required: true, half: true, hint: '9–18 digits', maxLength: 18, numeric: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchAddress' }, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'nameOnPan', label: 'Name on PAN Card', half: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'panNo', label: 'PAN No.', type: 'upper', half: true, maxLength: 10, requiredIf: (x) => x.mappingType !== 'Axis Indent', noBlank: true, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'aadhaarLinkedMobile', label: 'Mobile Number Linked with Aadhaar', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: (x) => x.mappingType === 'WLA' },
-          { key: 'branchSolId', label: 'Bank Branch SOL ID', labelFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI SOL ID' : 'Bank Branch SOL ID'), requiredIf: notWla, half: true, maxLength: 20, showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankManagerName', label: 'Bank Manager Name', half: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankManagerMobile', label: 'Bank Manager Mobile Number', half: true, noBlank: true, maxLength: 10, numeric: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
-          { key: 'bankManagerEmail', label: 'Bank Manager Email ID', half: true, noBlank: true, requiredIf: (x) => x.mappingType === 'WLA', showIf: (x) => x.mappingType !== 'Axis Indent' },
+          { key: 'nameAsPerBank', label: 'Name as per the Bank Details', required: true, half: true, showIf: isWla },
+          { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true, showIf: isWla },
+          { key: 'accountNumber', label: 'Bank Account No.', required: true, half: true, hint: '9–18 digits', maxLength: 18, numeric: true, showIf: isWla },
+          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchAddress' }, showIf: isWla },
+          { key: 'nameOnPan', label: 'Name on PAN Card', half: true, required: true, showIf: isWla },
+          { key: 'panNo', label: 'PAN No.', type: 'upper', half: true, maxLength: 10, required: true, noBlank: true, showIf: isWla },
+          { key: 'aadhaarLinkedMobile', label: 'Mobile Number Linked with Aadhaar', half: true, noBlank: true, maxLength: 10, numeric: true, required: true, showIf: isWla },
+          { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: isWla },
+          { key: 'branchSolId', label: 'Bank Branch SOL ID', half: true, maxLength: 20, showIf: isWla },
+          { key: 'bankManagerName', label: 'Bank Manager Name', half: true, required: true, showIf: isWla },
+          { key: 'bankManagerMobile', label: 'Bank Manager Mobile Number', half: true, noBlank: true, maxLength: 10, numeric: true, required: true, showIf: isWla },
+          { key: 'bankManagerEmail', label: 'Bank Manager Email ID', half: true, noBlank: true, required: true, showIf: isWla },
         ],
       },
       {
-        title: 'Axis Bank branch details',
+        title: 'Bank branch details',
+        titleFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI Bank Branch Details' : 'Axis Bank Branch Details'),
         fields: [
-          { key: 'branchSolId', label: 'Axis SOL-ID', required: true, half: true, maxLength: 20, showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'addressShortName', label: 'Address Short Name', half: true, showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'branchAddress', label: 'Branch Address', type: 'textarea', showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'city', label: 'Address City', half: true, showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'state', label: 'Address State', type: 'combo', source: 'states', half: true, showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'pincode', label: 'Zip / Pin', half: true, noBlank: true, maxLength: 6, numeric: true, showIf: (x) => x.mappingType === 'Axis Indent' },
-          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, showIf: (x) => x.mappingType === 'Axis Indent' },
-        ],
-      },
-      {
-        title: 'Bank branch address',
-        fields: [
-          { key: 'branchAddress', label: 'Branch address', type: 'textarea', showIf: (x) => x.mappingType === 'ICICI' },
-          { key: 'city', label: 'City', half: true, showIf: (x) => x.mappingType === 'ICICI' },
-          { key: 'state', label: 'Address State', type: 'combo', source: 'states', half: true, showIf: (x) => x.mappingType === 'ICICI' },
-          { key: 'pincode', label: 'Pincode', half: true, noBlank: true, maxLength: 6, numeric: true, showIf: (x) => x.mappingType === 'ICICI' },
+          { key: 'branchSolId', label: 'SOL-ID', labelFor: (x) => (x.mappingType === 'ICICI' ? 'ICICI SOL-ID' : 'Axis SOL-ID'), required: true, half: true, maxLength: 20, showIf: notWla },
+          { key: 'addressShortName', label: 'Address Short Name', half: true, showIf: notWla },
+          { key: 'branchAddress', label: 'Branch Address', type: 'textarea', showIf: notWla },
+          { key: 'city', label: 'Address City', half: true, showIf: notWla },
+          { key: 'state', label: 'Address State', type: 'combo', source: 'states', half: true, showIf: notWla },
+          { key: 'pincode', label: 'Zip / Pin', half: true, noBlank: true, maxLength: 6, numeric: true, showIf: notWla },
+          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, showIf: notWla },
         ],
       },
       {
@@ -919,8 +914,10 @@ export const REGISTERS: Register[] = [
       {
         title: 'Documents upload',
         fields: [
-          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy', 'Aadhaar Card', 'Manager Verification Letter'], hint: 'Pick the document type, then upload (JPG, PNG or PDF)' },
-          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+          // Document types as on Sumit's form: WLA and Axis Indent / ICICI each have their own list; remarks on Axis / ICICI only.
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], hint: 'Pick the document type, then upload (JPG, PNG or PDF)', showIf: isWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy'], hint: 'Pick the document type, then upload (JPG, PNG or PDF)', showIf: notWla },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', showIf: notWla },
         ],
       },
     ],

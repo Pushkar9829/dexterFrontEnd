@@ -28,10 +28,9 @@ export function SettlementAccountHub() {
         note="Enter the ATM ID; site, franchisee and address come from the Site Master. On approval the site's settlement account is updated."
         tag="New account mapping"
         links={[
-          { to: `${MAP}/new?type=WLA`, label: 'WLA account', icon: 'landmark', desc: 'Map the WLA settlement account of a site' },
-          { to: `${MAP}/new?type=${encodeURIComponent('Axis Indent')}`, label: 'Axis indent', icon: 'banknote', desc: 'Axis indent account with Axis SOL ID and vendor KYC' },
-          { to: `${MAP}/new?type=ICICI`, label: 'ICICI SR', icon: 'building', desc: 'ICICI account with ICICI SOL ID, PAN and vendor KYC' },
-          { to: MAP, label: 'All account mappings', icon: 'layers', desc: 'Every settlement mapping and its approval status' },
+          // client 12.12.2026: WLA, Axis Indent and ICICI SR merged into one Account Mapping (type picked on the form)
+          { to: `${MAP}/new?type=WLA`, label: 'New account mapping', icon: 'landmark', desc: 'WLA, Axis Indent or ICICI SR: pick the type on the form' },
+          { to: MAP, label: 'Account mapping', icon: 'layers', desc: 'Every settlement mapping and its approval status' },
         ]}
       />
       <Section
