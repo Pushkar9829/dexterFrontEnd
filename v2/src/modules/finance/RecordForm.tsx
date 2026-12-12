@@ -12,7 +12,7 @@ import { useCanIn } from '@/lib/guard'
 import { CALC, OVERRIDABLE } from './calc'
 import { downloadStored, errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
 import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, loadCategory, lookupIfsc, siteAccounts, useCategory, useEmployees, useHpyCodes } from './lookup'
-import type { Field as FieldDef, OptionSource, Register } from './registers'
+import type { Field as FieldDef, OptionSource, Register, Section } from './registers'
 
 /** `overrides`: calculated fields replaced by hand (field → paise); `overrideReason` is sent with a new / changed one. */
 export type FormValue = { data: Record<string, any>; atmId: string; siteId: string; overrides?: Record<string, number>; overrideReason?: string }
@@ -406,10 +406,18 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
             </tr>
           </thead>
           <tbody>
-            {list.map((r, i) => (
-              <tr key={i} className="border-t border-line">
-                <td className="whitespace-nowrap px-3 py-1.5 font-medium">{i % 2 === 0 || r.person !== list[i - 1]?.person ? r.person : ''}</td>
-                <td className="px-3 py-1.5"><Input aria-label={`${r.person} vendor name`} placeholder="Enter Vendor Name" value={r.vendorName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => put(i, 'vendorName', e.target.value)} /></td>
+            {list.map((r, i) => {
+              // client 12.12.2026: one vendor name per person (Axis & ICICI), shared by the PAN and Aadhaar rows
+              const first = r.person !== list[i - 1]?.person
+              const span = list.filter((x) => x.person === r.person).length
+              return (
+              <tr key={i} className={first ? 'border-t border-line' : 'border-t border-line/50'}>
+                {first ? <td rowSpan={span} className="whitespace-nowrap px-3 py-1.5 align-middle font-medium">{r.person}</td> : null}
+                {first ? (
+                  <td rowSpan={span} className="px-3 py-1.5 align-middle">
+                    <Input aria-label={`${r.person} vendor name`} placeholder="Enter Vendor Name" value={r.vendorName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(list.map((x) => (x.person === r.person ? { ...x, vendorName: e.target.value } : x)))} />
+                  </td>
+                ) : null}
                 <td className="px-3 py-1.5">
                   <Select aria-label={`${r.person} document type`} value={r.docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => put(i, 'docType', e.target.value)}>
                     {['PAN Card', 'Aadhaar No.', 'Voter ID', 'Passport'].map((o) => (
@@ -419,7 +427,8 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
                 </td>
                 <td className="px-3 py-1.5"><Input aria-label={`${r.person} document reference no.`} placeholder="Enter Document Reference No." value={r.docRefNo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => put(i, 'docRefNo', e.target.value.toUpperCase())} /></td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -772,9 +781,82 @@ export default function RecordForm({
     }
   }
 
+  /** Sumit's A/C change request table: Particulars | Existing | New, reason across both columns, optional header checkbox. */
+  // a plain function (not a component) so the inputs keep focus while typing
+  const compareCard = (s: Section) => {
+    const c = s.compare!
+    const on = !c.toggle || !!getPath(value.data, c.toggle.key)
+    const byKey = new Map(s.fields.map((f) => [f.key, f]))
+    const rows = s.fields.filter((f) => f.key.startsWith(`${c.next}.`) && !f.key.endsWith('.reasonForChange'))
+    const reason = byKey.get(`${c.next}.reasonForChange`)
+    const cell = (f: FieldDef | undefined, live: boolean) =>
+      !f ? null : live ? (
+        <>
+          {control(f)}
+          {errors[f.key] ? <span className="mt-0.5 block text-[11px] text-danger-700">{errors[f.key]}</span> : null}
+        </>
+      ) : (
+        <Input disabled value="NA" aria-label={f.label} />
+      )
+    return (
+      <Card key={s.title}>
+        <CardHeader
+          title={s.title}
+          description={s.description}
+          action={
+            c.toggle ? (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold">
+                <input type="checkbox" checked={on} onChange={(e) => set({ key: c.toggle!.key, label: c.toggle!.label, type: 'bool' }, e.target.checked)} />
+                {c.toggle.label}
+                {errors[c.toggle.key] ? <span className="font-normal text-danger-700">· {errors[c.toggle.key]}</span> : null}
+              </label>
+            ) : undefined
+          }
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-xs">
+            <thead className="bg-surface-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <tr>
+                <th className="w-1/4 px-4 py-2.5">Particulars</th>
+                <th className="w-[37.5%] border-l border-line px-4 py-2.5">Existing</th>
+                <th className="w-[37.5%] border-l border-line px-4 py-2.5">
+                  {c.nextHeader(value.data)}
+                  {on ? <span className="text-danger-600"> *</span> : null}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((f) => {
+                const name = f.key.slice(c.next.length + 1)
+                return (
+                  <tr key={f.key}>
+                    <td className="px-4 py-2 font-medium text-ink">
+                      <label htmlFor={on ? fieldId(f.key) : undefined}>{f.label}</label>
+                    </td>
+                    <td className="border-l border-line px-4 py-2">{cell(byKey.get(`${c.existing}.${name}`), true)}</td>
+                    <td className="border-l border-line px-4 py-2">{cell(f, on)}</td>
+                  </tr>
+                )
+              })}
+              {reason ? (
+                <tr>
+                  <td className="px-4 py-2 font-medium text-ink">{reason.label}</td>
+                  <td className="border-l border-line px-4 py-2" colSpan={2}>
+                    {cell(reason, on)}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {cfg.sections.map((s, i) => {
+        if (s.compare) return compareCard(s)
         const fields = s.fields.filter((f) => visible(f, value.data) && !f.hideInput?.(value.data))
         if (!fields.length) return null
         return (

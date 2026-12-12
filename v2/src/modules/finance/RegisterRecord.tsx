@@ -62,7 +62,7 @@ const formFrom = (cfg: Register, r?: FinRec, preset?: Record<string, any>): Form
 
 /** Breadcrumbs: back to Finance › list, or in report mode back to Reports › the report. */
 function crumbs(cfg: Register, report: boolean) {
-  const listLabel = cfg.group ? GROUP_TITLE[cfg.group] : cfg.title
+  const listLabel = cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' ? GROUP_TITLE[cfg.group] : cfg.title
   return report
     ? [
         { label: 'Reports', to: '/reports' },

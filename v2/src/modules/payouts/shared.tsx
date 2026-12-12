@@ -82,9 +82,10 @@ export const AREA = [
 ] as const
 
 /** `current` is the area tab to highlight; pages outside the strip (rules, audit) pass '' so no tab is selected. */
-export function AreaTabs({ current }: { current: (typeof AREA)[number]['value'] | '' }) {
-  const navigate = useNavigate()
-  return <Tabs className="shrink-0" tabs={AREA.map((a) => ({ ...a }))} value={current} onChange={(to: string) => to !== current && navigate(to)} />
+/** Client 12.12.2026: the payout area tab strip (Overview · Analytics · Payout runs · Plans · Accounts · …) is removed;
+ *  the pages open from Finance & Accounts. Kept as a no-op so every page's layout stays the same. */
+export function AreaTabs(_props: { current: (typeof AREA)[number]['value'] | '' }) {
+  return null
 }
 
 /** API mode: hydrates every payout store (same loaders as the current app's payout screens). */

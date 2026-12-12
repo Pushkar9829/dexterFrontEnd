@@ -30,7 +30,9 @@ export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boo
   const navigate = useNavigate()
   const own = cfg.group ? GROUPS[cfg.group].find((i) => i.key === cfg.key) : undefined
   const allowed = useSwitchItems(cfg.group ? GROUPS[cfg.group] : [], own?.to ?? '')
-  if (!cfg.group) return null
+  // client 12.12.2026: the settlement-account pages (Account mapping, A/C change requests, Account opening, Settlement banks)
+  // each show only their own table — no tabs between them
+  if (!cfg.group || cfg.group === 'bank') return null
   const items = GROUPS[cfg.group].filter((i) => allowed.some((a) => a.to === i.to))
   if (items.length < 2) return null
   return <Tabs className="shrink-0" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
@@ -286,7 +288,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     },
   ]
 
-  const title = report && cfg.reportTitle ? cfg.reportTitle : cfg.group ? GROUP_TITLE[cfg.group] : cfg.title
+  const title = report && cfg.reportTitle ? cfg.reportTitle : cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' ? GROUP_TITLE[cfg.group] : cfg.title
   const kpiActive = (k: Kpi) => Object.keys(k.query).length > 0 && Object.entries(k.query).every(([q, v]) => values[q] === v)
   const toggleKpi = (k: Kpi) => {
     const keysOfKpis = [...new Set((cfg.kpis ?? []).flatMap((x) => Object.keys(x.query)))]
@@ -371,7 +373,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
             ) : null}
             {!report && allow('Create') ? (
               <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                New {sentence(cfg.singular)}
+                {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
               </LinkButton>
             ) : null}
           </>
@@ -438,7 +440,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
                     </Button>
                   ) : !report && allow('Create') ? (
                     <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                      New {sentence(cfg.singular)}
+                      {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
                     </LinkButton>
                   ) : null
                 }

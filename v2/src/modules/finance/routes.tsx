@@ -7,7 +7,6 @@ const List = lazy(() => import('./RegisterList'))
 const Record = lazy(() => import('./RegisterRecord'))
 const CompanySettings = lazy(() => import('./CompanySettings'))
 const SettlementAccountHub = lazy(() => import('./AccountHub').then((m) => ({ default: m.SettlementAccountHub })))
-const PayoutAccountHub = lazy(() => import('./AccountHub').then((m) => ({ default: m.PayoutAccountHub })))
 const GstMonthlyRun = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstMonthlyRun })))
 const GstExceptions = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstExceptions })))
 const GstPayments = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstPayments })))
@@ -54,13 +53,12 @@ export const routes = (
     <Route path="/finance/company-settings" element={<CompanySettings />} />
     {/* Settlement account / Payout account: New account mapping || Change request (client 07.12.2026) */}
     <Route path="/finance/settlement-account" element={<SettlementAccountHub />} />
-    <Route path="/finance/payout-account" element={<PayoutAccountHub />} />
     {/* GST engine tabs (beside Invoices and GST mapping) */}
     <Route path="/finance/gst/monthly-run" element={<GstMonthlyRun />} />
     <Route path="/finance/gst/exceptions" element={<GstExceptions />} />
     <Route path="/finance/gst/payments" element={<GstPayments />} />
     <Route path="/finance/gst/dispatch-log" element={<GstDispatchLog />} />
-    {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
+    {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'payout-accounts', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
 
     {/* hubs of tiles → the first list of the group */}
     <Route path="/finance/account-management" element={<AccountManagementHub />} />

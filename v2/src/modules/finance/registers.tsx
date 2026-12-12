@@ -47,7 +47,15 @@ export type Field = {
   maxLength?: number
   numeric?: boolean
 }
-export type Section = { title: string; titleFor?: (d: Record<string, any>) => string; description?: string; fields: Field[] } // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Section = {
+  title: string
+  titleFor?: (d: Record<string, any>) => string
+  description?: string
+  fields: Field[]
+  /** Sumit's A/C change request: draw the fields as a Particulars | Existing | New table (`${existing}.x` beside `${next}.x`),
+   *  the `${next}.reasonForChange` row across both columns; `toggle` = a checkbox in the header that turns the New column on */
+  compare?: { existing: string; next: string; nextHeader: (d: Record<string, any>) => string; toggle?: { key: string; label: string } }
+} // eslint-disable-line @typescript-eslint/no-explicit-any
 /**
  * List filter. `server` filters go to the API as exact `data.<key>` matches (engine filterFields); the others are
  * applied in the browser over every record the server returns for the rest of the query (contains, case-insensitive).
@@ -86,6 +94,8 @@ export type Register = {
   key: string // backend module key
   title: string // list title
   singular: string
+  /** label of the list's New button (default "New <singular>") */
+  newLabel?: string
   icon: string
   list: string // list path
   recordBase: string // record path prefix (`${recordBase}/new`, `${recordBase}/:id`)
@@ -127,6 +137,9 @@ export type Register = {
 
 // ── shared cells ──────────────────────────────────────────────────────────
 const d = (r: FinRec, k: string) => getPath(r.data, k)
+// Sumit's payout record (PayoutRecord.tsx): status options and bank list
+const PAYOUT_STATUSES = ['Active', 'Pending verification', 'Inactive'] as const
+const PAYOUT_BANKS = ['State Bank of India', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Punjab National Bank', 'Canara Bank', 'Bank of Baroda', 'Union Bank of India', 'Kotak Mahindra Bank', 'IndusInd Bank', 'IDBI Bank', 'Federal Bank'] as const
 const txt = (k: string) => (r: FinRec) => String(d(r, k) ?? '')
 const recordCell: Column = {
   key: 'id',
@@ -238,15 +251,16 @@ const fy = fyOptions()
 
 // ── particulars block of an A/C change request ────────────────────────────
 const particulars = (prefix: string, show?: (d: Record<string, any>) => boolean): Field[] => [
-  { key: `${prefix}.nameAsPerBank`, label: 'Name as per bank', required: true, showIf: show },
-  { key: `${prefix}.bankName`, label: 'Bank name', type: 'combo', source: 'banks', required: true, half: true, showIf: show },
-  { key: `${prefix}.accountNumber`, label: 'Account number', required: true, half: true, hint: '9–18 digits', showIf: show },
-  { key: `${prefix}.ifscCode`, label: 'IFSC', type: 'upper', required: true, half: true, hint: 'Like HDFC0001234', showIf: show, maxLength: 11, ifscFill: { bank: `${prefix}.bankName` } },
-  { key: `${prefix}.nameOnPan`, label: 'Name on PAN', half: true, showIf: show },
-  { key: `${prefix}.panNo`, label: 'PAN', type: 'upper', half: true, showIf: show },
-  { key: `${prefix}.aadhaarLinkedMobile`, label: 'Aadhaar-linked mobile', half: true, showIf: show },
-  { key: `${prefix}.emailId`, label: 'Email', half: true, showIf: show },
-  { key: `${prefix}.reasonForChange`, label: 'Reason for change', type: 'textarea', showIf: show },
+  // labels and order as Sumit's A/C change request table
+  { key: `${prefix}.nameAsPerBank`, label: 'Name as per the Bank Details', required: true, showIf: show },
+  { key: `${prefix}.bankName`, label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true, showIf: show },
+  { key: `${prefix}.accountNumber`, label: 'Bank Account No.', required: true, half: true, showIf: show, maxLength: 18, numeric: true, placeholder: 'e.g. 502000622323610' },
+  { key: `${prefix}.ifscCode`, label: 'IFSC Code', type: 'upper', required: true, half: true, showIf: show, maxLength: 11, ifscFill: { bank: `${prefix}.bankName` }, placeholder: 'e.g. HDFC0003925' },
+  { key: `${prefix}.nameOnPan`, label: 'Name on PAN Card', half: true, showIf: show },
+  { key: `${prefix}.panNo`, label: 'PAN No', type: 'upper', half: true, showIf: show, maxLength: 10, placeholder: 'e.g. CSPPP1214E' },
+  { key: `${prefix}.aadhaarLinkedMobile`, label: 'Mobile number linked with Aadhar', half: true, showIf: show, maxLength: 10, numeric: true },
+  { key: `${prefix}.emailId`, label: 'Email ID', half: true, showIf: show },
+  { key: `${prefix}.reasonForChange`, label: 'Reason for Account Change', type: 'textarea', showIf: show, placeholder: 'Specify detailed reason (e.g. Axis Bank does not provide full cash daily.)' },
 ]
 
 /** Existing particulars (same fields as the new ones, none required, no reason). */
@@ -838,7 +852,7 @@ export const REGISTERS: Register[] = [
       statusCol,
     ],
     csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['HPY code', txt('hpyCode')], ['Name as per bank', txt('nameAsPerBank')], ['Site Master update', (r) => String(r.ext?.siteSync ?? '')]],
-    summary: (r) => `${r.data.mappingType} · ${r.data.mappingType !== 'WLA' ? `HPY ${r.data.hpyCode ?? ''} · SOL ${r.data.branchSolId ?? ''}` : `${r.data.bankName ?? ''} ${r.data.accountNumber ?? ''}`}`,
+    summary: (r) => `${r.data.mappingType} · ${r.data.mappingType !== 'WLA' ? `SOL ${r.data.branchSolId ?? ''} · IFSC ${r.data.ifscCode ?? ''}` : `${r.data.bankName ?? ''} ${r.data.accountNumber ?? ''}`}`,
     defaults: () => ({ mappingType: 'WLA', vendorKyc: [], documentFileIds: [] }),
     presets: (q) => {
       const t = q.get('type')
@@ -862,14 +876,13 @@ export const REGISTERS: Register[] = [
     sections: [
       {
         title: 'ATM & account type',
-        titleFor: (x) => (notWla(x) ? 'HPY & Franchise Details' : 'ATM & Account Type'),
+        titleFor: (x) => (notWla(x) ? 'ATM & Franchise Details' : 'ATM & Account Type'),
         // Client 12.12.2026: WLA, Axis Indent and ICICI SR merged into one Account Mapping; the type is a switcher on the form.
         description: 'On approval the Site Master account is updated and is in force at once.',
         fields: [
           { key: 'mappingType', label: 'Account type', type: 'select', options: MAPPING_TYPES, required: true, tabs: true },
-          { key: 'hpyCode', label: 'HPY Code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', required: true, hint: 'Searchable: picks the ATM when the code is known', showIf: notWla },
-          // Sumit: ATM ID required on WLA; on Axis / ICICI the HPY code picks it
-          { key: '@atmId', label: 'ATM ID', type: 'upper', requiredIf: isWla, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
+          // client 12.12.2026: no HPY code on Axis Indent / ICICI, so the ATM ID is required for every type
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'Searches Site IDs only', maxLength: 40 },
           { key: 'location', label: 'Location', half: true, showIf: notWla },
           { key: 'franchiseeName', label: 'FR Name', half: true, showIf: notWla },
@@ -970,11 +983,11 @@ export const REGISTERS: Register[] = [
       ['New payout account', txt('payoutNew.accountNumber')],
       ['Site Master update', (r) => [r.ext?.settlementSync, r.ext?.payoutSync].filter(Boolean).join('; ')],
     ],
-    serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.mobileNo ?? ''}`,
-    defaults: () => ({ hasSettlementChange: true, hasPayoutChange: false, documentFileIds: [] }),
-    // Payout account › Change request opens with only the payout change on
+    // the settlement account change is on by default; each account has its own checkbox
+    defaults: () => ({ hasSettlementChange: true, hasPayoutChange: false, requestDate: new Date().toISOString().slice(0, 10), documentFileIds: [] }),
     presets: (q) => (q.get('for') === 'payout' ? { hasSettlementChange: false, hasPayoutChange: true } : {}),
+    validate: (x): Record<string, string> => (!x.hasSettlementChange && !x.hasPayoutChange ? { hasSettlementChange: 'Tick the settlement and / or the payout account change' } : {}),
     // UAT 07.12.2026 p13/p14: existing particulars come from the core account mapping (Site Master)
     autofill: ({ site, frName, accounts }) => ({
       franchiseeName: frName ?? accounts?.frName,
@@ -993,7 +1006,6 @@ export const REGISTERS: Register[] = [
       'payoutExisting.aadhaarLinkedMobile': accounts?.frMobile,
       'payoutExisting.emailId': accounts?.frEmail,
     }),
-    validate: (x): Record<string, string> => (!x.hasSettlementChange && !x.hasPayoutChange ? { hasSettlementChange: 'Turn on the settlement and / or the payout account change' } : {}),
     onChange: (prev, next) => {
       // turning the payout change on copies the new settlement account (as the current app did); the user can edit it
       if (next.hasPayoutChange && !prev.hasPayoutChange && !next.payoutNew?.accountNumber && next.settlementNew) {
@@ -1005,29 +1017,35 @@ export const REGISTERS: Register[] = [
     },
     sections: [
       {
-        title: 'Request',
-        description: 'At least one of the two changes must be on.',
+        title: 'ATM & Franchise Information',
         fields: [
-          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
-          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
-          { key: 'franchiseeName', label: 'Franchisee Name', computed: true, half: true },
-          { key: 'mobileNo', label: 'Mobile Number', required: true, half: true },
-          { key: 'emailId', label: 'Email', half: true, noBlank: true },
-          { key: 'requestDate', label: 'Request date', type: 'date', required: true, half: true },
-          { key: 'hasSettlementChange', label: 'Type of account with HPY: Settlement', type: 'bool', half: true },
-          { key: 'hasPayoutChange', label: 'Type of account with HPY: Payout', type: 'bool', half: true },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', placeholder: 'Enter ATM ID', hint: 'Details are filled from the Site Master' },
+          { key: 'hpyCode', label: 'HPY Code', type: 'upper', half: true, placeholder: 'e.g. HPY-9921408' },
+          { key: 'franchiseeName', label: 'Franchisee Name', required: true, half: true, placeholder: 'Enter Franchisee Name' },
+          { key: 'mobileNo', label: 'Mobile Number', required: true, half: true, maxLength: 10, numeric: true, placeholder: 'Enter Mobile Number' },
+          { key: 'requestDate', label: 'Request Date', type: 'date', half: true },
         ],
       },
-      { title: 'Settlement account — existing details', description: 'Filled from the core account mapping (Site Master); check before submitting.', fields: existingParticulars('settlementExisting', (x) => !!x.hasSettlementChange) },
-      { title: 'Settlement account — new details', fields: particulars('settlementNew', (x) => !!x.hasSettlementChange) },
-      { title: 'Payout account — existing details', description: 'Filled from the payout account mapping.', fields: existingParticulars('payoutExisting', (x) => !!x.hasPayoutChange) },
-      { title: 'Payout account — new details', fields: particulars('payoutNew', (x) => !!x.hasPayoutChange) },
+      {
+        title: 'Settlement Account',
+        description: 'Nodal & Cash Replenishment Account',
+        // client 12.12.2026: the same checkbox as the payout account turns the settlement change on / off
+        compare: { existing: 'settlementExisting', next: 'settlementNew', nextHeader: (x) => (x.hasSettlementChange ? 'New WLA Account' : 'New (NA - No Change)'), toggle: { key: 'hasSettlementChange', label: 'Change Settlement Account details as well?' } },
+        fields: [...existingParticulars('settlementExisting'), ...particulars('settlementNew', (x) => !!x.hasSettlementChange)],
+      },
+      {
+        title: 'Payout Account',
+        compare: { existing: 'payoutExisting', next: 'payoutNew', nextHeader: (x) => (x.hasPayoutChange ? 'New' : 'New (NA - No Change)'), toggle: { key: 'hasPayoutChange', label: 'Change Payout Account details as well?' } },
+        fields: [...existingParticulars('payoutExisting'), ...particulars('payoutNew', (x) => !!x.hasPayoutChange)],
+      },
       {
         title: 'Documents',
-        fields: [
-          { key: 'documentFileIds', label: 'Supporting documents', type: 'files', required: true, docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy', 'Request Letter', 'Branch NOC'], hint: 'Pick the document type, then upload' },
-          { key: 'note', label: 'Note', type: 'textarea' },
-        ],
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card Copy', 'Passbook Copy', 'Branch NOC Letter'] }],
+      },
+      {
+        title: 'Note',
+        description: 'Add operational notes, validation observations, or special instructions for finance approval.',
+        fields: [{ key: 'note', label: 'Note', type: 'textarea', placeholder: 'Enter operational or review notes...' }],
       },
     ],
   },
@@ -1140,6 +1158,76 @@ export const REGISTERS: Register[] = [
           { key: 'settlementCycle', label: 'Settlement cycle', type: 'select', options: CYCLES, required: true, half: true },
           { key: 'bankStatus', label: 'Bank status', type: 'select', options: BANK_STATUSES, half: true },
           { key: 'registeredDate', label: 'Registered on', type: 'date', required: true, half: true },
+        ],
+      },
+    ],
+  },
+  // client 12.12.2026: Finance › Payout account = Sumit's Payout list + "New Payout Record" form (PayoutRecord.tsx), same
+  // fields and sections; backend /finance/payout-accounts (approval writes the Site Master payout account)
+  {
+    key: 'payout-accounts',
+    title: 'Payout account',
+    singular: 'Payout record',
+    newLabel: 'New beneficiary',
+    icon: 'wallet',
+    list: '/finance/payout-account',
+    recordBase: '/finance/payout-account',
+    site: 'required',
+    search: 'LOI code, PAN name, account name or number',
+    filters: [{ key: 'payoutStatus', label: 'Payout status', options: PAYOUT_STATUSES, server: true }],
+    columns: [
+      recordCell,
+      { key: 'atm', header: 'ATM ID', cell: (r) => <span className="whitespace-nowrap">{r.atmId ?? '—'}</span>, csv: (r) => r.atmId ?? '' },
+      plain('loiCode', 'LOI Code'),
+      plain('panName', 'PAN Name'),
+      plain('panNo', 'PAN No.'),
+      plain('accName', 'Acc. Name (Settlement)'),
+      plain('accNo', 'Acc. No. (Settlement)'),
+      plain('bankName', 'Bank Name'),
+      plain('ifsc', 'IFSC'),
+      plain('emailSubject', 'Email Subject'),
+      badge('payoutStatus', 'Payout status', tone({ Active: 'success', 'Pending verification': 'warning', Inactive: 'neutral' })),
+      statusCol,
+    ],
+    summary: (r) => `${r.data.panName ?? ''} · ${r.data.bankName ?? ''}`,
+    defaults: () => ({ payoutStatus: 'Pending verification' }),
+    autofill: ({ site, frName, accounts }, x) => {
+      const acc = accounts?.payout ?? accounts?.settlement
+      const name = frName ?? accounts?.frName
+      return {
+        loiCode: site?.siteId,
+        panName: name,
+        accName: acc?.holder ?? name,
+        accNo: acc?.accountNo ?? site?.payout?.accountNo,
+        bankName: acc?.bank ?? site?.payout?.bank,
+        ifsc: acc?.ifsc ?? site?.payout?.ifsc,
+        emailSubject: x.emailSubject || (site?.atmId ? `Payout advice – ${site.atmId} – ${name ?? ''}` : undefined),
+      }
+    },
+    sections: [
+      {
+        title: '1. Identifiers & PAN Details',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', placeholder: 'Select ATM ID' },
+          { key: 'loiCode', label: 'LOI Code', type: 'upper', required: true, half: true, placeholder: 'e.g. LOI-MH-PUN-00124' },
+          { key: 'panName', label: 'PAN Name', required: true, half: true, placeholder: 'Full name as printed on PAN' },
+          { key: 'panNo', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10, placeholder: '10-char PAN (e.g. AAKFS4821K)' },
+        ],
+      },
+      {
+        title: '2. Settlement Account & Bank',
+        fields: [
+          { key: 'accName', label: 'Acc. Name (Settlement)', required: true, half: true, placeholder: 'Beneficiary / Account holder name' },
+          { key: 'accNo', label: 'Acc. Number (Settlement)', required: true, half: true, maxLength: 18, numeric: true, placeholder: '9–18 digit account number' },
+          { key: 'bankName', label: 'Bank Name', type: 'select', options: PAYOUT_BANKS, required: true, half: true },
+          { key: 'ifsc', label: 'IFSC (Settlement)', type: 'upper', required: true, half: true, maxLength: 11, placeholder: '11-char IFSC (e.g. HDFC0001834)' },
+        ],
+      },
+      {
+        title: '3. Email Subject & Status',
+        fields: [
+          { key: 'payoutStatus', label: 'Payout Status', type: 'select', options: PAYOUT_STATUSES, half: true },
+          { key: 'emailSubject', label: 'Email Subject', half: true, placeholder: 'e.g. Payout advice – DX-MH-01482 – Shree Sai' },
         ],
       },
     ],
