@@ -115,6 +115,18 @@ export async function fetchAllPages(key: string, query: Record<string, string | 
 }
 
 /** Open a stored file (presigned link when the storage gives one, else an authenticated download). */
+/** Save a stored file to the computer (View Documents › Download). */
+export async function downloadStored(fileId: string, name?: string) {
+  const res = await api<Response>(`/files/${encodeURIComponent(fileId)}/download`, { raw: true })
+  if (!res.ok) throw new Error('Could not download the file')
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name || fileId
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 export async function openFile(fileId: string) {
   const r = await get<{ url: string; direct: boolean }>(`/files/${encodeURIComponent(fileId)}/url`)
   if (r.direct) {

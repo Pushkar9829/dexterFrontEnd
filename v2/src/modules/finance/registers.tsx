@@ -35,6 +35,8 @@ export type Field = {
   lookup?: 'site' | 'hpy' | 'franchise'
   /** optional field with a format the server checks (PAN, IFSC, mobile, date…): it cannot be emptied once saved */
   noBlank?: boolean
+  /** vendor KYC: the fixed three-person table of Sumit's form (no add / remove rows) */
+  fixedRows?: boolean
   /** draw a select as a row of tab buttons (Sumit's WLA | Axis Indent | ICICI switcher) */
   tabs?: boolean
   /** document types offered when uploading (stored as the file's purpose) */
@@ -836,7 +838,6 @@ export const REGISTERS: Register[] = [
       statusCol,
     ],
     csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['HPY code', txt('hpyCode')], ['Name as per bank', txt('nameAsPerBank')], ['Site Master update', (r) => String(r.ext?.siteSync ?? '')]],
-    serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.mappingType} · ${r.data.mappingType !== 'WLA' ? `HPY ${r.data.hpyCode ?? ''} · SOL ${r.data.branchSolId ?? ''}` : `${r.data.bankName ?? ''} ${r.data.accountNumber ?? ''}`}`,
     defaults: () => ({ mappingType: 'WLA', vendorKyc: [], documentFileIds: [] }),
     presets: (q) => {
@@ -867,12 +868,13 @@ export const REGISTERS: Register[] = [
         fields: [
           { key: 'mappingType', label: 'Account type', type: 'select', options: MAPPING_TYPES, required: true, tabs: true },
           { key: 'hpyCode', label: 'HPY Code', type: 'combo', source: 'hpy', half: true, lookup: 'hpy', required: true, hint: 'Searchable: picks the ATM when the code is known', showIf: notWla },
-          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
+          // Sumit: ATM ID required on WLA; on Axis / ICICI the HPY code picks it
+          { key: '@atmId', label: 'ATM ID', type: 'upper', requiredIf: isWla, half: true, lookup: 'site', hint: 'Searches ATM IDs only', maxLength: 20 },
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'Searches Site IDs only', maxLength: 40 },
           { key: 'location', label: 'Location', half: true, showIf: notWla },
-          { key: 'franchiseeName', label: 'FR Name', computed: true, half: true },
-          { key: 'contact', label: 'Contact', required: true, half: true, maxLength: 10, numeric: true, showIf: notWla },
-          { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: notWla },
+          { key: 'franchiseeName', label: 'FR Name', half: true, showIf: notWla },
+          { key: 'contact', label: 'Contact', half: true, noBlank: true, maxLength: 10, numeric: true, showIf: notWla },
+          { key: 'emailId', label: 'Email ID', half: true, noBlank: true, showIf: notWla },
           { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
         ],
       },
@@ -888,7 +890,7 @@ export const REGISTERS: Register[] = [
           { key: 'panNo', label: 'PAN No.', type: 'upper', half: true, maxLength: 10, required: true, noBlank: true, showIf: isWla },
           { key: 'aadhaarLinkedMobile', label: 'Mobile Number Linked with Aadhaar', half: true, noBlank: true, maxLength: 10, numeric: true, required: true, showIf: isWla },
           { key: 'emailId', label: 'Email ID', required: true, half: true, showIf: isWla },
-          { key: 'branchSolId', label: 'Bank Branch SOL ID', half: true, maxLength: 20, showIf: isWla },
+          { key: 'branchSolId', label: 'Bank Branch SOL ID', required: true, half: true, maxLength: 20, showIf: isWla },
           { key: 'bankManagerName', label: 'Bank Manager Name', half: true, required: true, showIf: isWla },
           { key: 'bankManagerMobile', label: 'Bank Manager Mobile Number', half: true, noBlank: true, maxLength: 10, numeric: true, required: true, showIf: isWla },
           { key: 'bankManagerEmail', label: 'Bank Manager Email ID', half: true, noBlank: true, required: true, showIf: isWla },
@@ -908,16 +910,21 @@ export const REGISTERS: Register[] = [
         ],
       },
       {
-        title: 'Vendor / KYC details',
-        fields: [{ key: 'vendorKyc', label: 'First, second and third person: vendor name, document type and reference no.', type: 'kyc', showIf: notWla }],
+        title: 'Vendor / KYC Details',
+        fields: [{ key: 'vendorKyc', label: 'Vendor / KYC details', type: 'kyc', fixedRows: true, showIf: notWla }],
       },
       {
-        title: 'Documents upload',
+        title: 'Documents Upload',
         fields: [
           // Document types as on Sumit's form: WLA and Axis Indent / ICICI each have their own list; remarks on Axis / ICICI only.
-          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], hint: 'Pick the document type, then upload (JPG, PNG or PDF)', showIf: isWla },
-          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy'], hint: 'Pick the document type, then upload (JPG, PNG or PDF)', showIf: notWla },
-          { key: 'remarks', label: 'Remarks', type: 'textarea', showIf: notWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], showIf: isWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy'], showIf: notWla },
+        ],
+      },
+      {
+        title: 'Remarks',
+        fields: [
+          { key: 'remarks', label: 'Remarks', type: 'textarea', placeholder: 'Enter remarks here...', showIf: notWla },
         ],
       },
     ],

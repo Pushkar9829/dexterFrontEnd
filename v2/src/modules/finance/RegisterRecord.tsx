@@ -285,7 +285,7 @@ function ReviewSummary({ cfg, value }: { cfg: Register; value: FormValue }) {
         if (!items.length) return null
         return (
           <div key={s.title}>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{s.title}</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{s.titleFor?.(value.data) ?? s.title}</p>
             <DetailList items={items} />
           </div>
         )
@@ -630,9 +630,11 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
                     ),
                   }
                 })
+              // a section with nothing to show for this record (e.g. WLA bank fields on an ICICI mapping) is left out
+              if (!items.length) return null
               return (
                 <Card key={s.title}>
-                  <CardHeader title={s.title} />
+                  <CardHeader title={s.titleFor?.(r.data) ?? s.title} />
                   <DetailList items={items} />
                 </Card>
               )

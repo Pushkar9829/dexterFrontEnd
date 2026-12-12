@@ -10,7 +10,7 @@ import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useCanIn } from '@/lib/guard'
 import { CALC, OVERRIDABLE } from './calc'
-import { errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
+import { downloadStored, errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
 import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, loadCategory, lookupIfsc, siteAccounts, useCategory, useEmployees, useHpyCodes } from './lookup'
 import type { Field as FieldDef, OptionSource, Register } from './registers'
 
@@ -284,10 +284,11 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
         rowKey={(m: FileMeta) => m.fileId}
         minWidth={480}
         columns={[
-          { key: 'type', header: 'Document type', cell: (m: FileMeta) => m.purpose || '—' },
+          { key: 'sn', header: 'S No.', className: 'w-14 tabular-nums', cell: (m: FileMeta) => rows.indexOf(m) + 1 },
+          { key: 'type', header: 'Document Type', cell: (m: FileMeta) => m.purpose || '—' },
           {
             key: 'file',
-            header: 'File',
+            header: 'File Name',
             cell: (m: FileMeta) => (
               <button type="button" className="text-brand-700 hover:underline" onClick={() => openFile(m.fileId).catch((e) => toast.error('Could not open the file', errText(e)))}>
                 {m.originalName || m.fileId}
@@ -295,7 +296,18 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
             ),
           },
           { key: 'at', header: 'Uploaded On', cell: (m: FileMeta) => <span className="whitespace-nowrap">{m.createdAt ? fmtDateTime(m.createdAt) : '—'}</span> },
-          ...(onRemove ? [{ key: 'rm', header: '', align: 'right' as const, cell: (m: FileMeta) => <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Remove ${m.fileId}`} onClick={() => onRemove(m.fileId)} /> }] : []),
+          {
+            key: 'act',
+            header: 'Action',
+            align: 'right' as const,
+            cell: (m: FileMeta) => (
+              <span className="inline-flex gap-1">
+                <Button size="icon-sm" variant="ghost" icon="eye" aria-label="View Document" title="View Document" onClick={() => openFile(m.fileId).catch((e) => toast.error('Could not open the file', errText(e)))} />
+                <Button size="icon-sm" variant="ghost" icon="download" aria-label="Download Document" title="Download Document" onClick={() => downloadStored(m.fileId, m.originalName).catch((e) => toast.error('Could not download the file', errText(e)))} />
+                {onRemove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label="Delete Document" title="Delete Document" onClick={() => onRemove(m.fileId)} /> : null}
+              </span>
+            ),
+          },
         ]}
       />
     </div>
@@ -326,11 +338,33 @@ function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value:
     }
   }
   const remove = (id: string) => onChange(multiple ? ids.filter((x) => x !== id) : '')
+  if (docTypes)
+    return (
+      <div className="flex flex-col gap-3">
+        <input ref={input} type="file" className="hidden" multiple={multiple} accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => pick(e.target.files)} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-[13px] font-medium text-ink">
+            <span>Document Type <span className="text-danger-600">*</span></span>
+            <Select aria-label="Document Type" value={docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDocType(e.target.value)}>
+              {docTypes.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </Select>
+          </label>
+          <div className="flex flex-col gap-1 text-[13px] font-medium text-ink">
+            <span>Upload Document <span className="text-danger-600">*</span></span>
+            <Button variant="secondary" icon="file" loading={busy} onClick={() => input.current?.click()} disabled={!multiple && !!ids.length}>
+              Choose file (JPG, PNG or PDF)
+            </Button>
+          </div>
+        </div>
+        <p className="text-[13px] font-semibold text-ink">View Documents</p>
+        {ids.length ? <DocumentTable ids={ids} onRemove={remove} /> : <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-muted">No documents uploaded yet</p>}
+      </div>
+    )
   return (
     <div className="flex flex-col gap-2">
-      {docTypes ? (
-        <DocumentTable ids={ids} onRemove={remove} />
-      ) : ids.length ? (
+      {ids.length ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {ids.map((id) => (
             <FileChip key={id} id={id} onRemove={() => remove(id)} />
@@ -340,13 +374,6 @@ function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value:
       <input ref={input} type="file" className="hidden" multiple={multiple} accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => pick(e.target.files)} />
       {multiple || !ids.length ? (
         <span className="flex flex-wrap items-center gap-1.5">
-          {docTypes ? (
-            <Select className="w-56" aria-label="Document type" value={docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDocType(e.target.value)}>
-              {docTypes.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </Select>
-          ) : null}
           <Button size="sm" variant="secondary" icon="file" loading={busy} onClick={() => input.current?.click()}>
             {ids.length ? 'Add file' : 'Upload'}
           </Button>
@@ -357,9 +384,47 @@ function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value:
 }
 
 type Kyc = { person: string; vendorName: string; docType: string; docRefNo: string }
-function KycRows({ value, onChange }: { value: Kyc[] | undefined; onChange: (v: Kyc[]) => void }) {
+const KYC_PERSONS = ['First Person', 'Second Person', 'Third Person']
+function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChange: (v: Kyc[]) => void; fixed?: boolean }) {
   const rows = value ?? []
   const set = (i: number, k: keyof Kyc, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  if (fixed) {
+    // Sumit's Vendor / KYC table: three persons × two documents, Person fixed
+    const base: Kyc[] = KYC_PERSONS.flatMap((person) => ['PAN Card', 'Aadhaar No.'].map((docType) => ({ person, vendorName: '', docType, docRefNo: '' })))
+    const list = rows.length ? rows : base
+    const put = (i: number, k: keyof Kyc, v: string) => onChange(list.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+    const star = <span className="text-danger-600">*</span>
+    return (
+      <div className="overflow-x-auto rounded-md border border-line">
+        <table className="w-full min-w-[640px] text-[13px]">
+          <thead className="bg-brand-50 text-left">
+            <tr>
+              <th className="px-3 py-2 font-semibold">Person</th>
+              <th className="px-3 py-2 font-semibold">Vendor Name {star}</th>
+              <th className="px-3 py-2 font-semibold">Document Type {star}</th>
+              <th className="px-3 py-2 font-semibold">Document Reference No. {star}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r, i) => (
+              <tr key={i} className="border-t border-line">
+                <td className="whitespace-nowrap px-3 py-1.5 font-medium">{i % 2 === 0 || r.person !== list[i - 1]?.person ? r.person : ''}</td>
+                <td className="px-3 py-1.5"><Input aria-label={`${r.person} vendor name`} placeholder="Enter Vendor Name" value={r.vendorName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => put(i, 'vendorName', e.target.value)} /></td>
+                <td className="px-3 py-1.5">
+                  <Select aria-label={`${r.person} document type`} value={r.docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => put(i, 'docType', e.target.value)}>
+                    {['PAN Card', 'Aadhaar No.', 'Voter ID', 'Passport'].map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </Select>
+                </td>
+                <td className="px-3 py-1.5"><Input aria-label={`${r.person} document reference no.`} placeholder="Enter Document Reference No." value={r.docRefNo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => put(i, 'docRefNo', e.target.value.toUpperCase())} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
   return (
     <div className="space-y-2">
       {rows.map((r, i) => (
@@ -689,7 +754,7 @@ export default function RecordForm({
       case 'files':
         return <Upload value={v} multiple refId={refId} docTypes={f.docTypes} onBusy={busyChange} onChange={(x) => set(f, x)} />
       case 'kyc':
-        return <KycRows value={v} onChange={(x) => set(f, x)} />
+        return <KycRows value={v} fixed={f.fixedRows} onChange={(x) => set(f, x)} />
       default:
         return (
           <Input
