@@ -8,6 +8,7 @@ import { useNavGroups } from '~/shell/navContext'
 import { HubTiles } from '~/shell/HubTiles'
 import { routeBlock, useRole } from '@/lib/rbac'
 import { REPORT_HUB } from '~/modules/admin/reportHub'
+import { FinanceLanding } from '~/modules/finance/FinanceLanding'
 
 const REPORT_ICON: Record<string, string> = { Operations: 'settings', Accounts: 'wallet', 'Daily reports': 'file', 'Compliance & legal': 'scale', Projects: 'folder' }
 
@@ -28,6 +29,8 @@ export default function GroupHub() {
       </Card>
     )
   }
+  // Finance & Accounts: the client's grouped finance page (mockup 12.12.2026)
+  if (group.key === 'Money') return <FinanceLanding />
   // First box: the group's own overview (key numbers across all its pages).
   const overview: NavLink = { to: `${hubPath(group)}/overview`, label: 'Overview', icon: 'chart', keywords: 'analytics key numbers' }
   // Shown only when some of its figures belong to a page this role can open (else the role cannot read them either).
