@@ -3,7 +3,7 @@
 // (issuer's bank account): no sample or fallback values — a value that is not on record prints as a blank line.
 import { amountInWords } from '@/components/finance/GstInvoiceTemplate'
 import { STATUS, day, inr, monthLabel, type FinRec } from './lib'
-import { findSite } from './lookup'
+import { approvedGstMapping, findSite } from './lookup'
 import { gstCalc } from './calc'
 import { loadCompanySettings, type CompanySettings } from './company'
 
@@ -24,8 +24,13 @@ const DEFAULT_SAC = '99940'
 
 type InvoiceRec = Pick<FinRec, 'recordId' | 'status' | 'atmId' | 'siteId' | 'ext' | 'data'> & { overrides?: Record<string, { value: number }> }
 
-export function invoiceHtml(r: InvoiceRec, bank?: { bank?: string; accountNo?: string; ifsc?: string; branch?: string; holder?: string } | null, preview = false, company?: CompanySettings | null) {
-  const sac = company?.sacCode || DEFAULT_SAC
+export function invoiceHtml(r: InvoiceRec, siteBank?: { bank?: string; accountNo?: string; ifsc?: string; branch?: string; holder?: string } | null, preview = false, company?: CompanySettings | null, mapping?: Record<string, any> | null) {
+  // client UAT 13.12.2026 (GST Module PDF): the franchise's approved GST mapping supplies the bill-to party (Part B),
+  // the issuer's bank account the GST is credited to, and the HSN/SAC + description; company settings otherwise
+  const to = mapping?.recipient ?? {}
+  const bank = mapping?.accountNumber ? { bank: mapping.bankName, accountNo: mapping.accountNumber, ifsc: mapping.ifscCode, branch: mapping.branchName, holder: mapping.legalBusinessName } : siteBank
+  const sac = mapping?.hsnSac || company?.sacCode || DEFAULT_SAC
+  const service = mapping?.serviceDescription || 'ATM operating services'
   // unapproved: recalculated here, then the overridden figures put back (approved data already holds them)
   const ov = Object.fromEntries(Object.entries(r.overrides ?? {}).map(([k, e]) => [k, e.value]))
   const d: Record<string, any> = { ...r.data, ...(r.status === 'Approved' ? {} : { ...gstCalc(r.data), ...ov }) }
@@ -71,18 +76,18 @@ ${preview ? '<div class="banner">Preview — not saved. Figures are calculated h
 <span class="k">Contact</span>${blank(d.contactNo)}<br>
 <span class="k">Invoice for the month</span>${blank(d.month ? monthLabel(d.month) : '')} · FY ${blank(d.fYear)}</div>
 <div><b>Invoice recipient / bill to</b><br>
-<span class="k">Name</span>${blank(company?.legalName)}<br>
-<span class="k">Address</span>${blank(company?.address)}<br>
-<span class="k">GSTIN/UIN</span>${blank(company?.gstin)}<br>
-<span class="k">PAN</span>${blank(company?.pan)}<br>
-<span class="k">State</span>${blank(company?.state)} <span class="k" style="min-width:0">Code</span> ${blank(company?.stateCode)}<br>
+<span class="k">Name</span>${blank(to.legalBusinessName || company?.legalName)}<br>
+<span class="k">Address</span>${blank(to.address || company?.address)}<br>
+<span class="k">GSTIN/UIN</span>${blank(to.gstin || company?.gstin)}<br>
+<span class="k">PAN</span>${blank(to.panNumber || company?.pan)}<br>
+<span class="k">State</span>${blank(company?.state)} <span class="k" style="min-width:0">Code</span> ${blank(to.stateCode || company?.stateCode)}<br>
 ${company?.email || company?.phone ? `<span class="k">Contact</span>${esc([company.phone, company.email].filter(Boolean).join(' · '))}<br>` : ''}
-<span class="k">Place of supply</span>${blank(d.state)}${d.stateCode ? ` (${esc(d.stateCode)})` : ''}<br>
+<span class="k">Place of supply</span>${to.placeOfSupply ? esc(to.placeOfSupply) : `${blank(d.state)}${d.stateCode ? ` (${esc(d.stateCode)})` : ''}`}<br>
 <span class="k">ATM ID / site</span>${blank(r.atmId)} · ${blank(r.siteId)}<br>
 <span class="k">Location</span>${blank(d.locationName)}</div>
 </div>
 <table><thead><tr><th class="c" style="width:44px">S.N.</th><th>Description of service(s)</th><th style="width:150px">HSN/SAC</th><th class="r" style="width:140px">Amount</th></tr></thead><tbody>
-<tr><td class="c">1.</td><td>ATM operating services<br>ATM ID ${blank(r.atmId)}</td><td>${esc(sac)}</td><td class="r">${esc(inr(d.basicAmount ?? 0))}</td></tr>
+<tr><td class="c">1.</td><td>${esc(service)}<br>ATM ID ${blank(r.atmId)}</td><td>${esc(sac)}</td><td class="r">${esc(inr(d.basicAmount ?? 0))}</td></tr>
 ${taxRows}
 <tr><td class="c">${n}.</td><td></td><td class="r">Round off</td><td class="r">${esc(inr(d.roundOff ?? 0))}</td></tr>
 <tr><th class="c">${n + 1}.</th><th></th><th class="r">Total</th><th class="r">${esc(inr(d.invoiceAmount ?? 0))}</th></tr>
@@ -120,10 +125,11 @@ export function printGstInvoice(r: InvoiceRec, opts: { preview?: boolean } = {})
   const ref = r.atmId || r.siteId
   const site = ref ? findSite(ref).catch(() => null) : Promise.resolve(null)
   const company = loadCompanySettings().catch(() => null)
-  void Promise.all([site, company]).then(([s, co]) => {
+  const mapping = site.then((s) => (s?.frId ? approvedGstMapping(s.frId) : null))
+  void Promise.all([site, company, mapping]).then(([s, co, m]) => {
     if (w.closed) return
     w.document.open()
-    w.document.write(invoiceHtml(r, s?.account ?? null, opts.preview, co))
+    w.document.write(invoiceHtml(r, s?.account ?? null, opts.preview, co, m))
     w.document.close()
   })
   return true

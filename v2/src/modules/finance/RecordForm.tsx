@@ -644,7 +644,7 @@ export default function RecordForm({
     setNote({ tone: 'ok', text: `IFSC ${info.ifsc}: ${info.bank ?? ''}${info.branch ? `, ${info.branch}` : ''}${info.city ? ` (${info.city})` : ''}.` })
   }
   const lookup = (f: FieldDef, v: string) => {
-    if (f.lookup === 'site') void siteLookup(v, f.key === '@siteId' ? 'site' : 'atm')
+    if (f.lookup === 'site') void siteLookup(v, f.key === '@siteId' || f.key === 'siteId' ? 'site' : 'atm')
     else if (f.lookup === 'hpy') void hpyLookup(v)
     else if (f.lookup === 'franchise') void franchiseLookup(v)
   }

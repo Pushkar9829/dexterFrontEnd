@@ -62,7 +62,7 @@ const formFrom = (cfg: Register, r?: FinRec, preset?: Record<string, any>): Form
 
 /** Breadcrumbs: back to Finance › list, or in report mode back to Reports › the report. */
 function crumbs(cfg: Register, report: boolean) {
-  const listLabel = cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' ? GROUP_TITLE[cfg.group] : cfg.title
+  const listLabel = cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' && cfg.group !== 'gst' ? GROUP_TITLE[cfg.group] : cfg.title
   return report
     ? [
         { label: 'Reports', to: '/reports' },
@@ -196,7 +196,8 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
                 Preview invoice
               </Button>
             ) : null}
-            {cfg.key === 'ac-change-requests' ? <EmailButton data={value.data} atmId={value.atmId} /> : null}
+            {cfg.key === 'gst-mappings' ? <GstDossier data={value.data} /> : null}
+            {cfg.key === 'ac-change-requests' || cfg.key === 'payout-accounts' || cfg.key === 'gst-mappings' ? <EmailButton kind={cfg.key} data={value.data} atmId={value.atmId} /> : null}
             {allowed ? (
               <Button variant="secondary" size="sm" loading={busy === 'draft'} disabled={!!busy || uploading} onClick={() => save(false)} title={uploading ? 'Wait for the upload to finish' : undefined}>
                 Save draft
@@ -302,17 +303,87 @@ const fieldLabel = (cfg: Register, key: string, data: Record<string, any>) => {
   return f ? labelOf(f, data) : key
 }
 
+/** Sumit's "Franchise GST Registration Dossier" (Form GST REG-06 style summary of the mapping). */
+function GstDossier({ data }: { data: Record<string, any> }) {
+  const [open, setOpen] = useState(false)
+  const row = (n: number, label: string, v: unknown, mono = false) => (
+    <div>
+      <p className="text-[11px] text-muted">
+        {n}. {label}
+      </p>
+      <p className={`text-sm font-medium text-ink ${mono ? 'font-mono' : ''}`}>{v ? String(v) : '—'}</p>
+    </div>
+  )
+  return (
+    <>
+      <Button variant="ghost" size="sm" icon="fileText" onClick={() => setOpen(true)}>
+        Dossier
+      </Button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Franchise GST Registration Dossier: ${data.gstin || 'Unregistered'}`} size="lg" footer={<Button onClick={() => setOpen(false)}>Close Dossier</Button>}>
+        <div className="rounded-lg border-2 border-ink p-5">
+          <div className="border-b border-line pb-3 text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
+            <p className="mt-1 text-lg font-bold text-ink">Form GST REG-06</p>
+            <p className="text-xs text-brand-700">Registration Certificate under Goods and Services Tax Act</p>
+          </div>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 sm:grid-cols-2">
+            {row(1, 'Legal Name', data.legalBusinessName)}
+            {row(2, 'Trade Name', data.tradeName)}
+            {row(3, 'GSTIN', data.gstin, true)}
+            {row(4, 'Permanent Account Number (PAN)', data.panNumber, true)}
+            {row(5, 'State Jurisdiction', data.state ? `${data.state}${data.stateCode ? ` (Code: ${data.stateCode})` : ''}` : '')}
+            {row(6, 'Constitution of Business', data.registrationType)}
+            {row(7, 'Principal Place of Business Address', data.registeredAddress)}
+            {row(8, 'HSN / SAC · Services', [data.hsnSac, data.serviceDescription].filter(Boolean).join(' · '))}
+          </div>
+          <div className="flex items-center justify-between border-t border-line pt-3 text-xs">
+            <span className="text-muted">
+              Effective Date: <b className="text-ink">{data.effectiveDate ? day(data.effectiveDate) : '—'}</b>
+            </span>
+            <Badge tone={data.verificationStatus === 'Verified' ? 'success' : 'warning'}>Status: {data.verificationStatus ?? 'Pending Verification'}</Badge>
+          </div>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
 /**
  * A/C change request e-mail. The current app only pretended to send it (a toast); here it opens the user's own mail
  * program with the summary filled in, so nothing is sent without them.
  */
-function EmailButton({ data, atmId }: { data: Record<string, any>; atmId: string }) {
+function EmailButton({ kind, data, atmId }: { kind: string; data: Record<string, any>; atmId: string }) {
+  const payout = kind === 'payout-accounts'
+  const gst = kind === 'gst-mappings'
   const [open, setOpen] = useState(false)
   const [to, setTo] = useState('')
   const [cc, setCc] = useState('')
   const docs = (data.documentFileIds ?? []).length
-  const subject = `Account change request - ${atmId || '(ATM ID)'}${data.franchiseeName ? ` (${data.franchiseeName})` : ''}`
-  const lines = [
+  const subject = gst
+    ? `GST mapping - ${data.franchiseeName || data.franchiseId || '(franchise)'}${data.gstin ? ` (${data.gstin})` : ''}`
+    : payout
+    ? `Payout account - ${atmId || '(ATM ID)'}${data.frName ? ` (${data.frName})` : ''}`
+    : `Account change request - ${atmId || '(ATM ID)'}${data.franchiseeName ? ` (${data.franchiseeName})` : ''}`
+  const lines = gst
+    ? [
+        `Franchise: ${data.franchiseeName || '—'} (${data.franchiseId || '—'})${data.siteId ? ` · Site ${data.siteId}` : ''}`,
+        `Legal name: ${data.legalBusinessName || '—'}`,
+        `GSTIN: ${data.gstin || '—'} · PAN ${data.panNumber || '—'} · State code ${data.stateCode || '—'}`,
+        `Registration: ${data.registrationType || '—'} · ${data.filingFrequency || '—'} · GST ${data.gstRatePct ?? '—'}%`,
+        data.recipient?.legalBusinessName ? `Invoice to: ${data.recipient.legalBusinessName}${data.recipient.gstin ? ` (${data.recipient.gstin})` : ''}` : '',
+        data.accountNumber ? `GST credited to: ${data.bankName || '—'} ${data.accountNumber} · IFSC ${data.ifscCode || '—'}` : '',
+        `Verification: ${data.verificationStatus || '—'}`,
+      ].filter(Boolean)
+    : payout
+    ? [
+        `ATM ID: ${atmId || '—'}`,
+        data.frName ? `FR name: ${data.frName}` : '',
+        `Beneficiary: ${data.accName || '—'} · ${data.bankName || '—'}`,
+        `Account: ${data.accNo || '—'} · IFSC ${data.ifsc || '—'}${data.accountType ? ` · ${data.accountType}` : ''}`,
+        `PAN: ${data.panName || '—'} · ${data.panNo || '—'}`,
+        `Documents on the record: ${docs}`,
+      ].filter(Boolean)
+    : [
     `ATM ID: ${atmId || '—'}`,
     data.franchiseeName ? `Franchisee: ${data.franchiseeName}` : '',
     data.hasSettlementChange ? `Settlement bank: ${data.settlementExisting?.bankName || '—'} → ${data.settlementNew?.bankName || '—'}` : '',
@@ -329,7 +400,7 @@ function EmailButton({ data, atmId }: { data: Record<string, any>; atmId: string
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Email the change request"
+        title={gst ? "Email the GST mapping" : payout ? "Email the payout account" : "Email the change request"}
         description="Opens your mail program with this summary; attach the documents there. Nothing is sent from here."
         footer={
           <>

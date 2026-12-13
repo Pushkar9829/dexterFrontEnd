@@ -32,7 +32,8 @@ export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boo
   const allowed = useSwitchItems(cfg.group ? GROUPS[cfg.group] : [], own?.to ?? '')
   // client 12.12.2026: the settlement-account pages (Account mapping, A/C change requests, Account opening, Settlement banks)
   // each show only their own table — no tabs between them
-  if (!cfg.group || cfg.group === 'bank') return null
+  // client 13.12.2026: the GST pages (Invoices, Monthly run, Exceptions, Payments, Dispatch log, GST mapping) too
+  if (!cfg.group || cfg.group === 'bank' || cfg.group === 'gst') return null
   const items = GROUPS[cfg.group].filter((i) => allowed.some((a) => a.to === i.to))
   if (items.length < 2) return null
   return <Tabs className="shrink-0" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
@@ -288,7 +289,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     },
   ]
 
-  const title = report && cfg.reportTitle ? cfg.reportTitle : cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' ? GROUP_TITLE[cfg.group] : cfg.title
+  const title = report && cfg.reportTitle ? cfg.reportTitle : cfg.key === 'settlement-mappings' ? 'Account mapping' : cfg.group && cfg.group !== 'bank' && cfg.group !== 'gst' ? GROUP_TITLE[cfg.group] : cfg.title
   const kpiActive = (k: Kpi) => Object.keys(k.query).length > 0 && Object.entries(k.query).every(([q, v]) => values[q] === v)
   const toggleKpi = (k: Kpi) => {
     const keysOfKpis = [...new Set((cfg.kpis ?? []).flatMap((x) => Object.keys(x.query)))]

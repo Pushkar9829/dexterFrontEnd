@@ -137,9 +137,7 @@ export type Register = {
 
 // ── shared cells ──────────────────────────────────────────────────────────
 const d = (r: FinRec, k: string) => getPath(r.data, k)
-// Sumit's payout record (PayoutRecord.tsx): status options and bank list
 const PAYOUT_STATUSES = ['Active', 'Pending verification', 'Inactive'] as const
-const PAYOUT_BANKS = ['State Bank of India', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Punjab National Bank', 'Canara Bank', 'Bank of Baroda', 'Union Bank of India', 'Kotak Mahindra Bank', 'IndusInd Bank', 'IDBI Bank', 'Federal Bank'] as const
 const txt = (k: string) => (r: FinRec) => String(d(r, k) ?? '')
 const recordCell: Column = {
   key: 'id',
@@ -205,6 +203,7 @@ const CLF_STATUS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th
 const CLF_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Axis Indent', 'ICICI SR'] as const
 const INVOICE_STATUSES = ['Pending at Franchise', 'Pending at Team', 'Approved', 'Reconciled'] as const
 const GST_RATES = [0, 5, 12, 18, 28] as const
+const SGST_RATES = [0, 2.5, 6, 9, 14] as const
 const REGISTRATION_TYPES = ['Regular Taxpayer', 'Composition Scheme', 'SEZ Unit / Developer', 'Consumer / Unregistered'] as const
 const FILING = ['Monthly (GSTR-1 & 3B)', 'Quarterly (QRMP Scheme)'] as const
 const VERIFICATION = ['Verified', 'Pending Verification', 'Discrepancy', 'Suspended'] as const
@@ -212,7 +211,7 @@ const MAPPING_TYPES = ['WLA', 'Axis Indent', 'ICICI'] as const
 const BANK_ACCOUNT_TYPES = ['Nodal', 'Escrow', 'Current', 'Virtual'] as const
 const CYCLES = ['T+0 (Instant)', 'T+1 (End of Day)', 'T+2 (Batch)'] as const
 const BANK_STATUSES = ['Active', 'Primary Nodal', 'Standby', 'Under Audit'] as const
-const OPENING_TYPES = ['Nodal', 'Escrow', 'Current', 'Virtual Pool'] as const
+const OPENING_TYPES = ['Individual Current Account', 'Firm Name'] as const
 const KYC = ['Verified', 'Pending KYC', 'Rejected'] as const
 const STAGES = ['Documents Pending', 'Bank Processing', 'Account Created', 'Rejected'] as const
 const ACC_STATUS = ['Active', 'In Process', 'On Hold'] as const
@@ -566,8 +565,10 @@ export const REGISTERS: Register[] = [
   },
   {
     key: 'gst-invoices',
-    title: 'GST invoices',
+    // client UAT 13.12.2026 (GST 05): Sumit's "GST Invoice Data" page
+    title: 'GST Invoice Data',
     singular: 'GST invoice',
+    newLabel: 'New GST Invoice Entry',
     icon: 'percent',
     list: '/finance/gst/invoices',
     recordBase: '/finance/gst',
@@ -581,11 +582,9 @@ export const REGISTERS: Register[] = [
       { key: 'paymentStatus', label: 'Payment', options: ['Unpaid', 'Partially paid', 'Paid'], server: true },
     ],
     kpis: [
-      { label: 'Pending at franchise', hint: 'Invoice not yet received', icon: 'users', tone: 'warning', query: { invoiceStatus: 'Pending at Franchise' } },
-      { label: 'Pending at Finance', hint: 'Signed copy waiting for Finance verification', icon: 'fileText', tone: 'info', query: { status: 'Submitted' } },
-      { label: 'Pending at Admin', hint: 'Verified, waiting for the Admin approval', icon: 'shield', tone: 'info', query: { status: 'Verified' } },
-      { label: 'Unpaid', hint: 'Approved, nothing paid yet', icon: 'wallet', tone: 'danger', query: { paymentStatus: 'Unpaid' } },
-      { label: 'Partially paid', hint: 'Part of the net payable paid', icon: 'wallet', tone: 'warning', query: { paymentStatus: 'Partially paid' } },
+      { label: 'Pending at Franchise', hint: 'Invoice not yet received', icon: 'users', tone: 'warning', query: { invoiceStatus: 'Pending at Franchise' } },
+      { label: 'Pending at Team', hint: 'Waiting for the Finance team', icon: 'fileText', tone: 'info', query: { invoiceStatus: 'Pending at Team' } },
+      { label: 'Payment Pending', hint: 'Approved, not paid yet', icon: 'wallet', tone: 'danger', query: { paymentStatus: 'Unpaid' } },
       { label: 'Reconciled', hint: 'Matched and closed', icon: 'checkCircle', tone: 'success', query: { invoiceStatus: 'Reconciled' } },
     ],
     // no "Mark paid": payments (several, partial, with UTR + proof) are recorded on the GST › Payments tab
@@ -593,21 +592,12 @@ export const REGISTERS: Register[] = [
     unique: { fields: ['gstNumber', 'fYear', 'invoiceNumber'], message: 'This invoice number is already recorded for this GSTIN and financial year' },
     columns: [
       recordCell,
-      {
-        key: 'period',
-        header: 'Period',
-        cell: (r) => <span className="block whitespace-nowrap"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted">FY {r.data.fYear}</span></span>,
-        csv: (r) => `${r.data.month ?? ''}`,
-        csvCols: [
-          ['Month', (r) => String(r.data.month ?? '')],
-          ['Financial year', (r) => String(r.data.fYear ?? '')],
-        ],
-      },
-      siteCell,
-      two('fr', 'Franchisee Name', 'franchiseeName', 'gstNumber', ['Franchisee Name', 'GSTIN']),
-      two('inv', 'Billing serial', 'invoiceNumber', 'invoiceDate', ['Billing serial / invoice no.', 'Invoice date'], day),
-      money('invoiceAmount', 'Invoice amount'),
-      money('netAmount', 'Net payable'),
+      plain('fYear', 'F. Year'),
+      { key: 'month', header: 'Month', cell: (r) => <span className="whitespace-nowrap">{monthLabel(r.data.month)}</span>, csv: (r) => String(r.data.month ?? ''), sortKey: 'data.month' },
+      { key: 'site', header: 'Site ID', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.siteId ?? '—'}</span>, csv: (r) => r.siteId ?? '', sortKey: 'siteId' },
+      { key: 'fr', header: 'Franchisee Name', cell: (r) => <span className="block whitespace-nowrap"><span className="block text-ink">{r.data.franchiseeName ?? '—'}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId ?? ''}</span></span>, csv: txt('franchiseeName'), csvCols: [['Franchisee Name', txt('franchiseeName')], ['ATM ID', (r) => r.atmId ?? '']] },
+      money('invoiceAmount', 'Invoice Amount (₹)'),
+      money('netAmount', 'Net Amount (₹)'),
       badge('invoiceStatus', 'GST Invoice Status', payTone),
       {
         key: 'pay',
@@ -736,8 +726,9 @@ export const REGISTERS: Register[] = [
   },
   {
     key: 'gst-mappings',
-    title: 'GST mapping',
+    title: 'Franchise GST Mapping',
     singular: 'GST mapping',
+    newLabel: 'Map New Franchise GST',
     icon: 'landmark',
     list: '/finance/gst/mapping',
     recordBase: '/finance/gst/mapping',
@@ -759,9 +750,10 @@ export const REGISTERS: Register[] = [
       recordCell,
       two('fr', 'Franchise Details', 'franchiseeName', 'franchiseId', ['Franchisee', 'Franchise ID'], undefined, true),
       two('legal', 'Legal Entity / Trade Name', 'legalBusinessName', 'tradeName', ['Legal name', 'Trade name'], undefined, true),
-      two('gstin', 'GSTIN / PAN', 'gstin', 'panNumber', ['GSTIN', 'PAN'], undefined, true),
-      two('state', 'State', 'state', 'stateCode', ['State', 'State code'], undefined, true),
-      two('reg', 'Registration', 'registrationType', 'filingFrequency', ['Registration type', 'Filing frequency'], undefined, true),
+      two('gstin', 'GSTIN & PAN', 'gstin', 'panNumber', ['GSTIN', 'PAN'], undefined, true),
+      two('state', 'State & Code', 'state', 'stateCode', ['State', 'State code'], undefined, true),
+      two('reg', 'Reg Type & Filing', 'registrationType', 'filingFrequency', ['Registration type', 'Filing frequency'], undefined, true),
+      plain('reverseChargeApplicable', 'RCM'),
       badge('verificationStatus', 'Status', tone({ Verified: 'success', 'Pending Verification': 'warning', Discrepancy: 'danger', Suspended: 'danger' })),
       statusCol,
     ],
@@ -776,45 +768,86 @@ export const REGISTERS: Register[] = [
     ],
     serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.franchiseeName ?? r.data.franchiseId} · ${r.data.gstin ?? 'Unregistered'}`,
-    defaults: () => ({ registrationType: 'Regular Taxpayer', filingFrequency: FILING[0], reverseChargeApplicable: 'No', verificationStatus: 'Pending Verification' }),
-    autofill: ({ franchise }) => ({ franchiseeName: franchise?.name, state: franchise?.state, city: franchise?.city }),
+    defaults: () => ({ registrationType: 'Regular Taxpayer', filingFrequency: FILING[0], reverseChargeApplicable: 'No', verificationStatus: 'Pending Verification', gstRatePct: 18, sgstRatePct: 9, hsnSac: '99940', serviceDescription: 'ATM Operating Services' }),
+    autofill: ({ franchise, site, frName, accounts }) => ({
+      franchiseId: site?.frId,
+      franchiseeName: frName ?? franchise?.name,
+      contactPhone: accounts?.frMobile,
+      contactEmail: accounts?.frEmail,
+      state: franchise?.state ?? site?.state,
+      city: franchise?.city,
+    }),
+    // client UAT 13.12.2026: Franchise Details | Franchise GST Registration Details | Part B (Invoice Recipient / TO) |
+    // Bank Details (FR account the GST amount is credited to)
     sections: [
       {
-        title: 'Franchise',
+        title: 'Franchise Details',
         fields: [
+          { key: 'siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'The franchise and its contact are filled from the Site Master' },
           { key: 'franchiseId', label: 'Franchise ID', type: 'upper', required: true, half: true, lookup: 'franchise' },
-          { key: 'franchiseeName', label: 'Franchisee Display Name', computed: true, half: true },
-          { key: 'legalBusinessName', label: 'Legal Business Name (as on GST Certificate)', required: true, half: true },
-          { key: 'tradeName', label: 'Trade name', half: true },
+          { key: 'franchiseeName', label: 'FR Name', computed: true, half: true },
+          { key: 'contactPhone', label: 'FR Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
+          { key: 'contactEmail', label: 'FR Email ID', half: true, noBlank: true },
           { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
           { key: 'changeReason', label: 'Reason for a new version', half: true, hint: 'When this mapping replaces an earlier one (GST registration change)' },
         ],
       },
       {
-        title: 'GST registration',
+        title: 'Franchise GST Registration Details',
         description: 'GSTIN must start with the state code and contain the PAN.',
         fields: [
-          { key: 'registrationType', label: 'Registration type', type: 'select', options: REGISTRATION_TYPES, required: true, half: true },
-          { key: 'gstin', label: '15-Digit GSTIN Number', type: 'upper', half: true, hint: 'Required unless unregistered', showIf: (x) => x.registrationType !== 'Consumer / Unregistered', requiredIf: (x) => x.registrationType !== 'Consumer / Unregistered', noBlank: true },
-          { key: 'panNumber', label: 'PAN', type: 'upper', required: true, half: true },
+          { key: 'legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', required: true, half: true },
+          { key: 'tradeName', label: 'Trade name', half: true },
+          { key: 'registeredAddress', label: 'Address', type: 'textarea' },
+          { key: 'gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15, hint: 'Required unless unregistered', showIf: (x) => x.registrationType !== 'Consumer / Unregistered', requiredIf: (x) => x.registrationType !== 'Consumer / Unregistered', noBlank: true },
+          { key: 'panNumber', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10 },
           { key: 'state', label: 'State / Jurisdiction', type: 'combo', source: 'states', required: true, half: true },
-          { key: 'stateCode', label: 'State code', required: true, half: true, hint: '2 digits; the GSTIN starts with it' },
-          { key: 'filingFrequency', label: 'GSTR Filing Frequency', type: 'select', options: FILING, required: true, half: true },
+          { key: 'stateCode', label: 'State Code', required: true, half: true, maxLength: 2, numeric: true, hint: '2 digits; the GSTIN starts with it' },
+          { key: 'placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true },
+          { key: 'registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, required: true, half: true },
+          { key: 'filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, required: true, half: true },
           { key: 'reverseChargeApplicable', label: 'Reverse Charge (RCM)', type: 'select', options: ['No', 'Yes'], half: true },
-          { key: 'gstRatePct', label: 'GST rate for monthly invoices (%)', type: 'select', options: GST_RATES, half: true, hint: 'Used by the monthly GST run (Finance / Tax approved)' },
+          { key: 'gstRatePct', label: 'GST Rate (%)', type: 'select', options: GST_RATES, half: true, hint: 'Used by the monthly GST run (Finance / Tax approved)' },
+          { key: 'sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true },
+          { key: 'igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true },
+          { key: 'hsnSac', label: 'HSN / SAC Number', half: true },
+          { key: 'serviceDescription', label: 'Description of Services', type: 'textarea' },
         ],
       },
       {
-        title: 'Address, contact and verification',
+        title: 'Invoice Recipient / Bill To (Part B)',
+        description: 'The party the monthly GST invoice is raised to (Tax Invoice format, GST Module 28.10.2026).',
         fields: [
-          { key: 'registeredAddress', label: 'Registered address', type: 'textarea' },
-          { key: 'city', label: 'City', half: true },
-          { key: 'pincode', label: 'Pincode', half: true, noBlank: true },
-          { key: 'contactPerson', label: 'Contact person', half: true },
-          { key: 'contactPhone', label: 'Contact mobile', half: true, noBlank: true },
-          { key: 'contactEmail', label: 'Contact email', half: true, noBlank: true },
+          { key: 'recipient.legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', half: true },
+          { key: 'recipient.gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15 },
+          { key: 'recipient.address', label: 'Address', type: 'textarea' },
+          { key: 'recipient.panNumber', label: 'PAN Number', type: 'upper', half: true, maxLength: 10 },
+          { key: 'recipient.stateCode', label: 'State Code', half: true, maxLength: 2, numeric: true },
+          { key: 'recipient.placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true },
+          { key: 'recipient.registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, half: true },
+          { key: 'recipient.filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, half: true },
+          { key: 'recipient.gstRatePct', label: 'GST Rate (%)', type: 'select', options: GST_RATES, half: true },
+          { key: 'recipient.sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true },
+          { key: 'recipient.igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true },
+          { key: 'recipient.hsnSac', label: 'HSN / SAC Number', half: true },
+          { key: 'recipient.email', label: 'E-Mail', half: true },
+          { key: 'recipient.serviceDescription', label: 'Description of Services', type: 'textarea' },
+        ],
+      },
+      {
+        title: 'Bank Details',
+        description: 'FR bank account the GST amount is credited to.',
+        fields: [
+          { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', half: true },
+          { key: 'accountNumber', label: 'Account Number', half: true, maxLength: 18, numeric: true, noBlank: true },
+          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchName' }, noBlank: true },
+          { key: 'branchName', label: 'Branch Name', half: true },
+        ],
+      },
+      {
+        title: 'Verification',
+        fields: [
           { key: 'verificationStatus', label: 'Verification Status', type: 'select', options: VERIFICATION, half: true, hint: 'Must be Verified before approval (registered taxpayers)' },
-          { key: 'lastAuditedDate', label: 'Last audited', type: 'date', half: true },
           { key: 'certificateFileId', label: 'GST certificate', type: 'file', half: true },
           { key: 'remarks', label: 'Remarks', type: 'textarea' },
         ],
@@ -1073,7 +1106,8 @@ export const REGISTERS: Register[] = [
       recordCell,
       siteCell,
       two('fr', 'Franchisee', 'franchiseeName', 'mobileNo', ['Franchisee', 'Mobile'], undefined, true),
-      two('bank', 'Bank', 'bankName', 'accountType', ['Bank', 'Account type'], undefined, true),
+      two('name', 'Account opening name', 'accountOpeningName', 'accountType', ['Account opening name', 'Account type'], undefined, true),
+      two('bank', 'Bank', 'bankName', 'branchName', ['Bank', 'Branch'], undefined, true),
       badge('kycStatus', 'KYC', tone({ Verified: 'success', 'Pending KYC': 'warning', Rejected: 'danger' })),
       badge('stage', 'Stage', tone({ 'Account Created': 'success', 'Bank Processing': 'info', 'Documents Pending': 'warning', Rejected: 'danger' })),
       plain('accountNumber', 'Account no.'),
@@ -1081,37 +1115,52 @@ export const REGISTERS: Register[] = [
       date('applicationDate', 'Applied'),
       statusCol,
     ],
-    csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['IFSC', txt('ifscCode')], ['CIF', txt('cifNumber')], ['Authorized Signatory', txt('authorizedSignatory')]],
-    serverFields: ['franchiseeName'],
-    summary: (r) => `${r.data.franchiseeName ?? ''} · ${r.data.bankName} ${r.data.accountType}`,
-    defaults: () => ({ accountType: 'Nodal', kycStatus: 'Pending KYC', stage: 'Documents Pending', accountStatus: 'In Process', documentFileIds: [] }),
-    autofill: ({ frName }) => ({ franchiseeName: frName }),
+    csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['Email ID', txt('emailId')], ['IFSC', txt('ifscCode')], ['SOL ID', txt('solId')], ['Branch address', txt('branchAddress')], ['Branch manager', txt('branchManagerName')], ['Branch manager mobile', txt('branchManagerMobile')], ['Branch email', txt('branchEmailId')], ['CIF', txt('cifNumber')]],
+    summary: (r) => `${r.data.accountOpeningName || r.data.franchiseeName || ''} · ${r.data.bankName} ${r.data.accountType}`,
+    defaults: () => ({ accountType: 'Individual Current Account', kycStatus: 'Pending KYC', stage: 'Documents Pending', accountStatus: 'In Process', documentFileIds: [] }),
+    autofill: ({ frName, accounts }) => ({ franchiseeName: frName ?? accounts?.frName, mobileNo: accounts?.frMobile, emailId: accounts?.frEmail }),
+    // client UAT 13.12.2026: Franchise Details | Bank Details | Documents Upload (application date set by the system)
     sections: [
       {
-        title: 'Application',
+        title: 'Franchise Details',
         description: 'Approve only when the account is created and KYC is verified; approval makes the account Active.',
         fields: [
-          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
-          { key: 'franchiseeName', label: 'Franchisee', computed: true, half: true },
-          { key: 'mobileNo', label: 'Mobile Number', required: true, half: true },
-          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', required: true, half: true },
-          { key: 'accountType', label: 'Account type', type: 'select', options: OPENING_TYPES, required: true, half: true },
-          { key: 'applicationDate', label: 'Application date', type: 'date', required: true, half: true },
-          { key: 'authorizedSignatory', label: 'Authorized Signatory', required: true, half: true },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: 'franchiseeName', label: 'FR Name', half: true },
+          { key: 'mobileNo', label: 'Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
+          { key: 'emailId', label: 'Email ID', half: true, noBlank: true },
+          { key: 'applicationDate', label: 'Application Date', computed: true, half: true },
+          { key: 'accountType', label: 'Account Type', type: 'select', options: OPENING_TYPES, required: true, half: true },
+          { key: 'accountOpeningName', label: 'Account Opening Name', required: true, half: true, placeholder: 'e.g. Mukesh Singh / M/s Vivswan Technology / M/s Dexter India' },
         ],
       },
       {
-        title: 'Progress',
+        title: 'Bank Details',
+        fields: [
+          { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'branchName', label: 'Branch Name', half: true },
+          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchName' }, requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
+          { key: 'solId', label: 'SOL ID', half: true },
+          { key: 'branchAddress', label: 'Branch Address', type: 'textarea' },
+          { key: 'branchManagerName', label: 'Branch Manager Name', half: true },
+          { key: 'branchManagerMobile', label: 'Branch Manager Mobile', half: true, maxLength: 10, numeric: true, noBlank: true },
+          { key: 'branchEmailId', label: 'Branch Email ID', half: true, noBlank: true },
+        ],
+      },
+      {
+        title: 'Account status',
         fields: [
           { key: 'kycStatus', label: 'KYC status', type: 'select', options: KYC, required: true, half: true },
           { key: 'stage', label: 'Stage', type: 'select', options: STAGES, required: true, half: true },
           { key: 'accountNumber', label: 'Generated Account No.', half: true, hint: 'Required once created', requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
-          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
           { key: 'cifNumber', label: 'CIF number', half: true },
           { key: 'accountStatus', label: 'Account status', type: 'select', options: ACC_STATUS, half: true },
-          { key: 'documentFileIds', label: 'Documents', type: 'files' },
         ],
+      },
+      {
+        title: 'Documents Upload',
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Application Form', 'KYC Documents', 'PAN Card', 'Aadhaar Card', 'Firm Registration', 'Cancelled Cheque', 'Other'] }],
       },
     ],
   },
@@ -1167,68 +1216,73 @@ export const REGISTERS: Register[] = [
   {
     key: 'payout-accounts',
     title: 'Payout account',
-    singular: 'Payout record',
-    newLabel: 'New beneficiary',
+    singular: 'Payout account',
+    newLabel: 'Payout AC',
     icon: 'wallet',
     list: '/finance/payout-account',
     recordBase: '/finance/payout-account',
     site: 'required',
-    search: 'LOI code, PAN name, account name or number',
+    search: 'FR name, mobile, account holder or number',
     filters: [{ key: 'payoutStatus', label: 'Payout status', options: PAYOUT_STATUSES, server: true }],
     columns: [
       recordCell,
-      { key: 'atm', header: 'ATM ID', cell: (r) => <span className="whitespace-nowrap">{r.atmId ?? '—'}</span>, csv: (r) => r.atmId ?? '' },
-      plain('loiCode', 'LOI Code'),
-      plain('panName', 'PAN Name'),
-      plain('panNo', 'PAN No.'),
-      plain('accName', 'Acc. Name (Settlement)'),
-      plain('accNo', 'Acc. No. (Settlement)'),
-      plain('bankName', 'Bank Name'),
-      plain('ifsc', 'IFSC'),
-      plain('emailSubject', 'Email Subject'),
+      siteCell,
+      two('fr', 'Franchise', 'frName', 'mobileNo', ['FR name', 'Mobile']),
+      two('ben', 'Beneficiary', 'accName', 'panNo', ['Account holder', 'PAN']),
+      two('acc', 'Account', 'accNo', 'ifsc', ['Account no.', 'IFSC']),
+      plain('bankName', 'Bank'),
+      plain('accountType', 'Type'),
+      date('effectiveFrom', 'Effective'),
       badge('payoutStatus', 'Payout status', tone({ Active: 'success', 'Pending verification': 'warning', Inactive: 'neutral' })),
       statusCol,
     ],
-    summary: (r) => `${r.data.panName ?? ''} · ${r.data.bankName ?? ''}`,
-    defaults: () => ({ payoutStatus: 'Pending verification' }),
-    autofill: ({ site, frName, accounts }, x) => {
+    summary: (r) => `${r.data.accName ?? ''} · ${r.data.bankName ?? ''}`,
+    // confirmAccNo is form-only: on a new record it must be typed; an opened record has none, so it is asked only if retyped
+    defaults: () => ({ payoutStatus: 'Pending verification', documentFileIds: [], confirmAccNo: '' }),
+    autofill: ({ site, frName, accounts }) => {
       const acc = accounts?.payout ?? accounts?.settlement
       const name = frName ?? accounts?.frName
       return {
-        loiCode: site?.siteId,
-        panName: name,
+        frName: name,
+        mobileNo: accounts?.frMobile,
+        emailId: accounts?.frEmail,
         accName: acc?.holder ?? name,
         accNo: acc?.accountNo ?? site?.payout?.accountNo,
         bankName: acc?.bank ?? site?.payout?.bank,
         ifsc: acc?.ifsc ?? site?.payout?.ifsc,
-        emailSubject: x.emailSubject || (site?.atmId ? `Payout advice – ${site.atmId} – ${name ?? ''}` : undefined),
+        panName: name,
       }
     },
+    validate: (x): Record<string, string> => (x.confirmAccNo !== undefined && x.accNo && x.confirmAccNo !== x.accNo ? { confirmAccNo: 'The account numbers do not match' } : {}),
+    // client UAT 13.12.2026 (Payout Page 02): Franchise Details | Beneficiary Details | Documents Upload
     sections: [
       {
-        title: '1. Identifiers & PAN Details',
+        title: 'Franchise Details',
         fields: [
-          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', placeholder: 'Select ATM ID' },
-          { key: 'loiCode', label: 'LOI Code', type: 'upper', required: true, half: true, placeholder: 'e.g. LOI-MH-PUN-00124' },
-          { key: 'panName', label: 'PAN Name', required: true, half: true, placeholder: 'Full name as printed on PAN' },
-          { key: 'panNo', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10, placeholder: '10-char PAN (e.g. AAKFS4821K)' },
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: 'frName', label: 'FR Name', half: true },
+          { key: 'mobileNo', label: 'Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
+          { key: 'emailId', label: 'Email ID', half: true, noBlank: true },
+          { key: 'effectiveFrom', label: 'Effective Date', computed: true, half: true },
         ],
       },
       {
-        title: '2. Settlement Account & Bank',
+        title: 'Beneficiary Details',
         fields: [
-          { key: 'accName', label: 'Acc. Name (Settlement)', required: true, half: true, placeholder: 'Beneficiary / Account holder name' },
-          { key: 'accNo', label: 'Acc. Number (Settlement)', required: true, half: true, maxLength: 18, numeric: true, placeholder: '9–18 digit account number' },
-          { key: 'bankName', label: 'Bank Name', type: 'select', options: PAYOUT_BANKS, required: true, half: true },
-          { key: 'ifsc', label: 'IFSC (Settlement)', type: 'upper', required: true, half: true, maxLength: 11, placeholder: '11-char IFSC (e.g. HDFC0001834)' },
+          { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true },
+          { key: 'accName', label: 'Account Holder Name', required: true, half: true },
+          { key: 'accNo', label: 'Account Number', required: true, half: true, maxLength: 18, numeric: true, hint: '9–18 digits' },
+          { key: 'confirmAccNo', label: 'Confirm Account Number', requiredIf: (x) => x.confirmAccNo !== undefined, half: true, maxLength: 18, numeric: true },
+          { key: 'ifsc', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, ifscFill: { bank: 'bankName' } },
+          { key: 'accountType', label: 'Account Type', type: 'select', options: ['Savings', 'Current'], half: true },
+          { key: 'panName', label: 'PAN Name', required: true, half: true },
+          { key: 'panNo', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10 },
         ],
       },
       {
-        title: '3. Email Subject & Status',
-        fields: [
-          { key: 'payoutStatus', label: 'Payout Status', type: 'select', options: PAYOUT_STATUSES, half: true },
-          { key: 'emailSubject', label: 'Email Subject', half: true, placeholder: 'e.g. Payout advice – DX-MH-01482 – Shree Sai' },
-        ],
+        title: 'Documents Upload',
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancel Cheque', 'Bank Statement', 'Passbook', 'PAN Card', 'Email Confirmation PDF'] }],
       },
     ],
   },

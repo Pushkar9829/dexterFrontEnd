@@ -29,10 +29,11 @@ const SECTIONS: Section[] = [
     sub: 'Manage all account related operations including WLA, vendor, bank accounts, payout and change requests.',
     cols: 'xl:grid-cols-6',
     boxes: [
+      // client 13.12.2026: Account Opening first in the row
+      { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', desc: 'New bank account opening & documentation', icon: 'fileText', tone: 'purple' },
       { to: MAP, label: 'Account Mapping', desc: 'WLA, Axis Indent & ICICI SR settlement account mapping', icon: 'landmark', tone: 'blue' },
       { to: '/finance/payout-account', label: 'Payout Account', desc: 'Manage payout bank account details', icon: 'wallet', tone: 'amber' },
       { to: '/finance/settlement-bank/ac-change-request', label: 'New Change Request', desc: 'Raise & track account change requests', icon: 'arrowLeftRight', tone: 'blue' },
-      { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', desc: 'New bank account opening & documentation', icon: 'fileText', tone: 'purple' },
     ],
   },
   {
@@ -54,7 +55,7 @@ const SECTIONS: Section[] = [
     cols: 'xl:grid-cols-4',
     boxes: [
       { to: '/finance/gst/mapping', label: 'GST Mapping', desc: 'Map GST details with vendor, site and franchise', icon: 'dashboard', tone: 'blue' },
-      { to: '/finance/gst/monthly-run', label: 'GST Monthly Invoice & Dispatch Details', desc: 'Generate & manage monthly GST invoices and dispatch details', icon: 'fileText', tone: 'purple' },
+      { to: '/finance/gst/invoices', label: 'GST Monthly Invoice & Dispatch Details', desc: 'Generate & manage monthly GST invoices and dispatch details', icon: 'fileText', tone: 'purple' },
       { to: '/finance/gst/payments', label: 'GST Invoice Payment', desc: 'Invoice payment processing & status', icon: 'banknote', tone: 'emerald' },
     ],
   },
