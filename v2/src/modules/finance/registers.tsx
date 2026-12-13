@@ -204,6 +204,8 @@ const CLF_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'Axis Indent', 'ICICI 
 const INVOICE_STATUSES = ['Pending at Franchise', 'Pending at Team', 'Approved', 'Reconciled'] as const
 const GST_RATES = [0, 5, 12, 18, 28] as const
 const SGST_RATES = [0, 2.5, 6, 9, 14] as const
+/** GST mapping: the GST registration parts show only when GST is applicable (client 13.12.2026) */
+const GST_ON = (x: Record<string, any>) => x.gstStatus !== 'Not Applicable'
 const REGISTRATION_TYPES = ['Regular Taxpayer', 'Composition Scheme', 'SEZ Unit / Developer', 'Consumer / Unregistered'] as const
 const FILING = ['Monthly (GSTR-1 & 3B)', 'Quarterly (QRMP Scheme)'] as const
 const VERIFICATION = ['Verified', 'Pending Verification', 'Discrepancy', 'Suspended'] as const
@@ -211,9 +213,7 @@ const MAPPING_TYPES = ['WLA', 'Axis Indent', 'ICICI'] as const
 const BANK_ACCOUNT_TYPES = ['Nodal', 'Escrow', 'Current', 'Virtual'] as const
 const CYCLES = ['T+0 (Instant)', 'T+1 (End of Day)', 'T+2 (Batch)'] as const
 const BANK_STATUSES = ['Active', 'Primary Nodal', 'Standby', 'Under Audit'] as const
-const OPENING_TYPES = ['Individual Current Account', 'Firm Name'] as const
-const KYC = ['Verified', 'Pending KYC', 'Rejected'] as const
-const STAGES = ['Documents Pending', 'Bank Processing', 'Account Created', 'Rejected'] as const
+const OPENING_TYPES = ['Individual', 'Firm Name'] as const
 const ACC_STATUS = ['Active', 'In Process', 'On Hold'] as const
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const
 const SAL_PAY = ['Pending', 'Paid', 'On Hold'] as const
@@ -669,24 +669,17 @@ export const REGISTERS: Register[] = [
           { key: 'fYear', label: 'Financial year', type: 'select', options: fy, required: true, half: true },
           { key: 'month', label: 'Month', type: 'month', required: true, half: true },
           { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
-          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
           { key: 'franchiseeName', label: 'Franchisee Name', computed: true, half: true },
-          { key: 'sapCode', label: 'SAP code', half: true },
-          { key: 'contactNo', label: 'Contact number', half: true, noBlank: true },
-          { key: 'locationName', label: 'Site Location & Billing Address', half: true },
+          { key: 'sapCode', label: 'HSN/SAC Code', half: true },
           { key: 'gstNumber', label: 'Franchise GSTIN', type: 'upper', half: true, hint: 'Leave blank to use the GST mapping', noBlank: true },
-          { key: 'state', label: 'State / Jurisdiction', type: 'combo', source: 'states', half: true },
-          { key: 'stateCode', label: 'State code', half: true, noBlank: true },
-          { key: 'panNumber', label: 'PAN', type: 'upper', half: true, noBlank: true },
-          { key: 'address', label: 'Billing address', type: 'textarea' },
         ],
       },
       {
         title: 'Invoice and tax',
         description: 'Taxes, invoice total and net payable are calculated live here and again by the server on save.',
         fields: [
-          { key: 'billingSerial', label: 'System billing serial', computed: true, half: true, hint: 'Given by the server per financial year' },
-          { key: 'invoiceNumber', label: 'Franchise billing serial / invoice no.', half: true, hint: 'As printed on the bill. Blank = the system billing serial. Letters, digits, / and -, up to 16.' },
+          // client 13.12.2026: the billing serial is typed (one field)
+          { key: 'invoiceNumber', label: 'Billing serial', required: true, half: true, maxLength: 16, hint: 'Letters, digits, / and - (max 16)' },
           { key: 'invoiceDate', label: 'Invoice date', type: 'date', required: true, half: true },
           { key: 'basicAmount', label: 'Basic (taxable) amount', type: 'money', required: true, half: true },
           { key: 'gstRatePct', label: 'GST rate (%)', type: 'select', options: GST_RATES, half: true },
@@ -696,17 +689,12 @@ export const REGISTERS: Register[] = [
           { key: 'sgst', label: 'SGST', type: 'money', computed: true, half: true },
           { key: 'igst', label: 'IGST', type: 'money', computed: true, half: true },
           { key: 'invoiceAmount', label: 'Gross Invoice Total (₹)', type: 'money', computed: true, half: true },
-          { key: 'invoiceFileId', label: 'Invoice copy', type: 'file', half: true },
         ],
       },
       {
         title: 'Deductions',
         fields: [
           { key: 'tds', label: 'TDS', type: 'money', half: true },
-          { key: 'cashShortageDeduction', label: 'Cash Shortage / CBR Deductions (₹)', type: 'money', half: true },
-          { key: 'disputeDeduction', label: 'Dispute', type: 'money', half: true },
-          { key: 'chargebackDeduction', label: 'Chargeback', type: 'money', half: true },
-          { key: 'gstRelatedDeduction', label: 'GST-related', type: 'money', half: true },
           { key: 'totalDeductions', label: 'Total deductions', type: 'money', computed: true, half: true },
           { key: 'netAmount', label: 'Net Payable / Reconciled (₹)', type: 'money', computed: true, half: true },
         ],
@@ -718,7 +706,10 @@ export const REGISTERS: Register[] = [
           { key: 'invoiceStatus', label: 'GST Invoice Status', type: 'select', options: INVOICE_STATUSES.filter((x) => x !== 'Reconciled'), half: true, hint: 'Reconciled is set when the invoice is fully paid' },
           { key: 'paymentStatus', label: 'Payment status', computed: true, half: true },
           { key: 'paymentDate', label: 'Payment Date', type: 'date', computed: true, half: true, hint: 'Last payment, recorded on the GST › Payments tab' },
-          { key: 'paidAmount', label: 'Paid so far', type: 'money', computed: true, half: true },
+          { key: 'utrNumber', label: 'UTR Number', type: 'upper', half: true, maxLength: 22, noBlank: true },
+          { key: 'dispatchDate', label: 'Dispatch Date', type: 'date', half: true },
+          { key: 'podNumber', label: 'POD Number', half: true },
+          { key: 'dispatchedBy', label: 'Dispatched By', half: true },
           { key: 'remark', label: 'Remarks / Compliance Notes', type: 'textarea' },
         ],
       },
@@ -749,11 +740,11 @@ export const REGISTERS: Register[] = [
     columns: [
       recordCell,
       two('fr', 'Franchise Details', 'franchiseeName', 'franchiseId', ['Franchisee', 'Franchise ID'], undefined, true),
-      two('legal', 'Legal Entity / Trade Name', 'legalBusinessName', 'tradeName', ['Legal name', 'Trade name'], undefined, true),
+      plain('legalBusinessName', 'Legal Entity'),
+      badge('gstStatus', 'GST Status', tone({ Applicable: 'info', 'Not Applicable': 'neutral' })),
       two('gstin', 'GSTIN & PAN', 'gstin', 'panNumber', ['GSTIN', 'PAN'], undefined, true),
       two('state', 'State & Code', 'state', 'stateCode', ['State', 'State code'], undefined, true),
       two('reg', 'Reg Type & Filing', 'registrationType', 'filingFrequency', ['Registration type', 'Filing frequency'], undefined, true),
-      plain('reverseChargeApplicable', 'RCM'),
       badge('verificationStatus', 'Status', tone({ Verified: 'success', 'Pending Verification': 'warning', Discrepancy: 'danger', Suspended: 'danger' })),
       statusCol,
     ],
@@ -768,9 +759,11 @@ export const REGISTERS: Register[] = [
     ],
     serverFields: ['franchiseeName'],
     summary: (r) => `${r.data.franchiseeName ?? r.data.franchiseId} · ${r.data.gstin ?? 'Unregistered'}`,
-    defaults: () => ({ registrationType: 'Regular Taxpayer', filingFrequency: FILING[0], reverseChargeApplicable: 'No', verificationStatus: 'Pending Verification', gstRatePct: 18, sgstRatePct: 9, hsnSac: '99940', serviceDescription: 'ATM Operating Services' }),
+    defaults: () => ({ gstStatus: 'Applicable', registrationType: 'Regular Taxpayer', cgstRatePct: 9, filingFrequency: FILING[0], reverseChargeApplicable: 'No', verificationStatus: 'Pending Verification', gstRatePct: 18, sgstRatePct: 9, hsnSac: '99940', serviceDescription: 'ATM Operating Services' }),
     autofill: ({ franchise, site, frName, accounts }) => ({
       franchiseId: site?.frId,
+      atmId: site?.atmId,
+      siteId: site?.siteId,
       franchiseeName: frName ?? franchise?.name,
       contactPhone: accounts?.frMobile,
       contactEmail: accounts?.frEmail,
@@ -779,59 +772,65 @@ export const REGISTERS: Register[] = [
     }),
     // client UAT 13.12.2026: Franchise Details | Franchise GST Registration Details | Part B (Invoice Recipient / TO) |
     // Bank Details (FR account the GST amount is credited to)
+    onChange: (_prev, next) => {
+      const c = Number(next.cgstRatePct ?? 0), sg = Number(next.sgstRatePct ?? 0), ig = Number(next.igstRatePct ?? 0)
+      const total = c + sg || ig
+      return [0, 5, 12, 18, 28].includes(total) && total !== next.gstRatePct ? { ...next, gstRatePct: total } : next
+    },
     sections: [
       {
         title: 'Franchise Details',
         fields: [
           { key: 'siteId', label: 'Site ID', half: true, lookup: 'site', hint: 'The franchise and its contact are filled from the Site Master' },
-          { key: 'franchiseId', label: 'Franchise ID', type: 'upper', required: true, half: true, lookup: 'franchise' },
+          { key: 'gstStatus', label: 'GST Status', type: 'select', options: ['Applicable', 'Not Applicable'], required: true, half: true },
+          { key: 'atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site' },
+          // filled from the ATM ID (Site Master); the server checks it
+          { key: 'franchiseId', label: 'Franchise ID', type: 'upper', half: true, hideInput: () => true },
           { key: 'franchiseeName', label: 'FR Name', computed: true, half: true },
           { key: 'contactPhone', label: 'FR Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
           { key: 'contactEmail', label: 'FR Email ID', half: true, noBlank: true },
           { key: 'effectiveDate', label: 'Effective from', type: 'date', required: true, half: true },
-          { key: 'changeReason', label: 'Reason for a new version', half: true, hint: 'When this mapping replaces an earlier one (GST registration change)' },
         ],
       },
       {
         title: 'Franchise GST Registration Details',
         description: 'GSTIN must start with the state code and contain the PAN.',
         fields: [
-          { key: 'legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', required: true, half: true },
-          { key: 'tradeName', label: 'Trade name', half: true },
-          { key: 'registeredAddress', label: 'Address', type: 'textarea' },
-          { key: 'gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15, hint: 'Required unless unregistered', showIf: (x) => x.registrationType !== 'Consumer / Unregistered', requiredIf: (x) => x.registrationType !== 'Consumer / Unregistered', noBlank: true },
-          { key: 'panNumber', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10 },
-          { key: 'state', label: 'State / Jurisdiction', type: 'combo', source: 'states', required: true, half: true },
-          { key: 'stateCode', label: 'State Code', required: true, half: true, maxLength: 2, numeric: true, hint: '2 digits; the GSTIN starts with it' },
-          { key: 'placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true },
-          { key: 'registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, required: true, half: true },
-          { key: 'filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, required: true, half: true },
-          { key: 'reverseChargeApplicable', label: 'Reverse Charge (RCM)', type: 'select', options: ['No', 'Yes'], half: true },
-          { key: 'gstRatePct', label: 'GST Rate (%)', type: 'select', options: GST_RATES, half: true, hint: 'Used by the monthly GST run (Finance / Tax approved)' },
-          { key: 'sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true },
-          { key: 'igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true },
-          { key: 'hsnSac', label: 'HSN / SAC Number', half: true },
-          { key: 'serviceDescription', label: 'Description of Services', type: 'textarea' },
+          { key: 'legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', requiredIf: GST_ON, half: true, showIf: GST_ON },
+          { key: 'registeredAddress', label: 'Address', type: 'textarea', showIf: GST_ON },
+          { key: 'gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15, hint: 'Required unless unregistered', showIf: (x) => x.gstStatus !== 'Not Applicable' && x.registrationType !== 'Consumer / Unregistered', requiredIf: (x) => x.registrationType !== 'Consumer / Unregistered', noBlank: true },
+          { key: 'panNumber', label: 'PAN Number', type: 'upper', requiredIf: GST_ON, half: true, maxLength: 10, showIf: GST_ON },
+          { key: 'state', label: 'State / Jurisdiction', type: 'combo', source: 'states', requiredIf: GST_ON, half: true, showIf: GST_ON },
+          { key: 'stateCode', label: 'State Code', requiredIf: GST_ON, half: true, maxLength: 2, numeric: true, hint: '2 digits; the GSTIN starts with it', showIf: GST_ON },
+          { key: 'placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true, showIf: GST_ON },
+          { key: 'registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, requiredIf: GST_ON, half: true, showIf: GST_ON },
+          { key: 'filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, requiredIf: GST_ON, half: true, showIf: GST_ON },
+          { key: 'cgstRatePct', label: 'CGST Rate (%)', type: 'select', options: SGST_RATES, half: true, hint: 'CGST + SGST (or IGST) is the rate the monthly GST run applies', showIf: GST_ON },
+          { key: 'gstRatePct', label: 'GST rate', half: true, hideInput: () => true, showIf: GST_ON },
+          { key: 'sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
+          { key: 'igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true, showIf: GST_ON },
+          { key: 'hsnSac', label: 'HSN / SAC Number', half: true, showIf: GST_ON },
+          { key: 'serviceDescription', label: 'Description of Services', type: 'textarea', showIf: GST_ON },
         ],
       },
       {
         title: 'Invoice Recipient / Bill To (Part B)',
         description: 'The party the monthly GST invoice is raised to (Tax Invoice format, GST Module 28.10.2026).',
         fields: [
-          { key: 'recipient.legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', half: true },
-          { key: 'recipient.gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15 },
-          { key: 'recipient.address', label: 'Address', type: 'textarea' },
-          { key: 'recipient.panNumber', label: 'PAN Number', type: 'upper', half: true, maxLength: 10 },
-          { key: 'recipient.stateCode', label: 'State Code', half: true, maxLength: 2, numeric: true },
-          { key: 'recipient.placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true },
-          { key: 'recipient.registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, half: true },
-          { key: 'recipient.filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, half: true },
-          { key: 'recipient.gstRatePct', label: 'GST Rate (%)', type: 'select', options: GST_RATES, half: true },
-          { key: 'recipient.sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true },
-          { key: 'recipient.igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true },
-          { key: 'recipient.hsnSac', label: 'HSN / SAC Number', half: true },
-          { key: 'recipient.email', label: 'E-Mail', half: true },
-          { key: 'recipient.serviceDescription', label: 'Description of Services', type: 'textarea' },
+          { key: 'recipient.legalBusinessName', label: 'Legal Business Name (As on GST Certificate)', half: true, showIf: GST_ON },
+          { key: 'recipient.gstin', label: 'GSTIN Number', type: 'upper', half: true, maxLength: 15, showIf: GST_ON },
+          { key: 'recipient.address', label: 'Address', type: 'textarea', showIf: GST_ON },
+          { key: 'recipient.panNumber', label: 'PAN Number', type: 'upper', half: true, maxLength: 10, showIf: GST_ON },
+          { key: 'recipient.stateCode', label: 'State Code', half: true, maxLength: 2, numeric: true, showIf: GST_ON },
+          { key: 'recipient.placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true, showIf: GST_ON },
+          { key: 'recipient.registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, half: true, showIf: GST_ON },
+          { key: 'recipient.filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, half: true, showIf: GST_ON },
+          { key: 'recipient.cgstRatePct', label: 'CGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
+          { key: 'recipient.sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
+          { key: 'recipient.igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true, showIf: GST_ON },
+          { key: 'recipient.hsnSac', label: 'HSN / SAC Number', half: true, showIf: GST_ON },
+          { key: 'recipient.email', label: 'Email ID', half: true, showIf: GST_ON },
+          { key: 'recipient.serviceDescription', label: 'Description of Services', type: 'textarea', showIf: GST_ON },
         ],
       },
       {
@@ -847,9 +846,7 @@ export const REGISTERS: Register[] = [
       {
         title: 'Verification',
         fields: [
-          { key: 'verificationStatus', label: 'Verification Status', type: 'select', options: VERIFICATION, half: true, hint: 'Must be Verified before approval (registered taxpayers)' },
-          { key: 'certificateFileId', label: 'GST certificate', type: 'file', half: true },
-          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+          { key: 'verificationStatus', label: 'Verification Status', type: 'select', options: VERIFICATION, half: true, hint: 'Must be Verified before approval (registered taxpayers)', showIf: GST_ON },
         ],
       },
     ],
@@ -1094,9 +1091,7 @@ export const REGISTERS: Register[] = [
     search: 'Record, franchisee, bank, account or CIF',
     filters: [
       { key: 'applicationId', label: 'Application ID', type: 'text', paths: ['@recordId'] },
-      { key: 'stage', label: 'Stage', options: STAGES, server: true },
-      { key: 'kycStatus', label: 'KYC', options: KYC, server: true },
-      { key: 'accountType', label: 'Account type', options: OPENING_TYPES, server: true },
+      { key: 'accountType', label: 'Current account type', options: OPENING_TYPES, server: true },
       { key: 'accountStatus', label: 'Account status', options: ACC_STATUS, server: true },
       { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
       { key: 'bankName', label: 'Bank', options: 'banks' },
@@ -1108,8 +1103,6 @@ export const REGISTERS: Register[] = [
       two('fr', 'Franchisee', 'franchiseeName', 'mobileNo', ['Franchisee', 'Mobile'], undefined, true),
       two('name', 'Account opening name', 'accountOpeningName', 'accountType', ['Account opening name', 'Account type'], undefined, true),
       two('bank', 'Bank', 'bankName', 'branchName', ['Bank', 'Branch'], undefined, true),
-      badge('kycStatus', 'KYC', tone({ Verified: 'success', 'Pending KYC': 'warning', Rejected: 'danger' })),
-      badge('stage', 'Stage', tone({ 'Account Created': 'success', 'Bank Processing': 'info', 'Documents Pending': 'warning', Rejected: 'danger' })),
       plain('accountNumber', 'Account no.'),
       badge('accountStatus', 'Account', tone({ Active: 'success', 'In Process': 'info', 'On Hold': 'warning' })),
       date('applicationDate', 'Applied'),
@@ -1117,13 +1110,13 @@ export const REGISTERS: Register[] = [
     ],
     csvExtra: [['Site ID', (r) => r.siteId ?? ''], ['Email ID', txt('emailId')], ['IFSC', txt('ifscCode')], ['SOL ID', txt('solId')], ['Branch address', txt('branchAddress')], ['Branch manager', txt('branchManagerName')], ['Branch manager mobile', txt('branchManagerMobile')], ['Branch email', txt('branchEmailId')], ['CIF', txt('cifNumber')]],
     summary: (r) => `${r.data.accountOpeningName || r.data.franchiseeName || ''} · ${r.data.bankName} ${r.data.accountType}`,
-    defaults: () => ({ accountType: 'Individual Current Account', kycStatus: 'Pending KYC', stage: 'Documents Pending', accountStatus: 'In Process', documentFileIds: [] }),
+    defaults: () => ({ accountType: 'Individual', accountStatus: 'In Process', documentFileIds: [] }),
     autofill: ({ frName, accounts }) => ({ franchiseeName: frName ?? accounts?.frName, mobileNo: accounts?.frMobile, emailId: accounts?.frEmail }),
     // client UAT 13.12.2026: Franchise Details | Bank Details | Documents Upload (application date set by the system)
     sections: [
       {
         title: 'Franchise Details',
-        description: 'Approve only when the account is created and KYC is verified; approval makes the account Active.',
+        description: 'Approve once the generated account number and IFSC are entered; approval makes the account Active.',
         fields: [
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
           { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
@@ -1131,7 +1124,7 @@ export const REGISTERS: Register[] = [
           { key: 'mobileNo', label: 'Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
           { key: 'emailId', label: 'Email ID', half: true, noBlank: true },
           { key: 'applicationDate', label: 'Application Date', computed: true, half: true },
-          { key: 'accountType', label: 'Account Type', type: 'select', options: OPENING_TYPES, required: true, half: true },
+          { key: 'accountType', label: 'Current Account Type', type: 'select', options: OPENING_TYPES, required: true, half: true },
           { key: 'accountOpeningName', label: 'Account Opening Name', required: true, half: true, placeholder: 'e.g. Mukesh Singh / M/s Vivswan Technology / M/s Dexter India' },
         ],
       },
@@ -1140,7 +1133,7 @@ export const REGISTERS: Register[] = [
         fields: [
           { key: 'bankName', label: 'Bank Name', type: 'combo', source: 'banks', required: true, half: true },
           { key: 'branchName', label: 'Branch Name', half: true },
-          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchName' }, requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
+          { key: 'ifscCode', label: 'IFSC Code', type: 'upper', half: true, maxLength: 11, ifscFill: { bank: 'bankName', branch: 'branchName' }, hint: 'Needed before approval', noBlank: true },
           { key: 'solId', label: 'SOL ID', half: true },
           { key: 'branchAddress', label: 'Branch Address', type: 'textarea' },
           { key: 'branchManagerName', label: 'Branch Manager Name', half: true },
@@ -1151,10 +1144,7 @@ export const REGISTERS: Register[] = [
       {
         title: 'Account status',
         fields: [
-          { key: 'kycStatus', label: 'KYC status', type: 'select', options: KYC, required: true, half: true },
-          { key: 'stage', label: 'Stage', type: 'select', options: STAGES, required: true, half: true },
-          { key: 'accountNumber', label: 'Generated Account No.', half: true, hint: 'Required once created', requiredIf: (x) => x.stage === 'Account Created', noBlank: true },
-          { key: 'cifNumber', label: 'CIF number', half: true },
+          { key: 'accountNumber', label: 'Generated Account No.', half: true, hint: 'Needed before approval', maxLength: 18, numeric: true, noBlank: true },
           { key: 'accountStatus', label: 'Account status', type: 'select', options: ACC_STATUS, half: true },
         ],
       },
