@@ -77,20 +77,21 @@ export function RupeeInput({ value, onChange, invalid, className = '', ...rest }
 }
 
 /** BM / FFM / ALF switch (as in the current screens): BM and FFM are views of the cash forecast, ALF its own page. */
-export function ForecastSwitch({ value, onChange }: { value: 'BM' | 'FFM' | 'ALF'; onChange?: (v: 'BM' | 'FFM') => void }) {
+export function ForecastSwitch({ value, onChange }: { value: 'BM' | 'SF' | 'FFM' | 'ALF'; onChange?: (v: 'BM' | 'SF' | 'FFM') => void }) {
   const navigate = useNavigate()
   return (
     <Tabs
       inline
       value={value}
-      onChange={(v: 'BM' | 'FFM' | 'ALF') => {
+      onChange={(v: 'BM' | 'SF' | 'FFM' | 'ALF') => {
         if (v === value) return
         if (v === 'ALF') navigate('/operations/alf-forecast')
         else if (onChange) onChange(v)
-        else navigate(v === 'FFM' ? '/operations/bm-cash-forecast?kind=ffm' : '/operations/bm-cash-forecast')
+        else navigate(v === 'FFM' ? '/operations/bm-cash-forecast?kind=ffm' : v === 'SF' ? '/operations/sf-cash-forecast' : '/operations/bm-cash-forecast')
       }}
       tabs={[
         { value: 'BM', label: 'BM' },
+        { value: 'SF', label: 'SF' },
         { value: 'FFM', label: 'FFM' },
         { value: 'ALF', label: 'ALF' },
       ]}

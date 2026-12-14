@@ -15,7 +15,8 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { ForecastSwitch, OpsFrame, RupeeInput, StatusTag, TotalsBar, dmy, rs, selectColumn, tableNum, useCanReadPayout } from './common'
 
-type Kind = 'BM' | 'FFM'
+/** client 14.12.2026 (4:33 pm): BM Cash Forecast and SF (self funding) Cash Forecast, one page with tabs. */
+type Kind = 'BM' | 'FFM' | 'SF'
 type Filters = { date: string; bank: string; state: string; city: string; atm: string; status: string }
 type Entry = { id: string | null; atmId: string; cra: string; morning: string; dispensed: string; today: string; required: string; reason: string }
 const EMPTY_ENTRY: Entry = { id: null, atmId: '', cra: 'CMS', morning: '', dispensed: '', today: '0', required: '', reason: '' }
@@ -23,7 +24,7 @@ const CRA = ['CMS', 'SIS', 'Writer', 'Brinks', 'Other']
 const STATUSES: ForecastRow['status'][] = ['Draft', 'Submitted', 'Approved', 'Rejected']
 const KEYS = ['kind', 'date', 'bank', 'state', 'city', 'atm', 'status', 'q'] as const
 
-export default function BmCashForecast() {
+export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: 'BM' | 'SF' }) {
   const b = useBusiness()
   const sites = useSites()
   const local = useBmLocal()
@@ -31,7 +32,7 @@ export default function BmCashForecast() {
   const { values, page, update } = useUrlFilters(KEYS)
   const [limit, setLimit] = usePageSize(10)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
-  const kind: Kind = values.kind === 'ffm' ? 'FFM' : 'BM'
+  const kind: Kind = values.kind === 'ffm' ? 'FFM' : values.kind === 'sf' ? 'SF' : values.kind === 'bm' ? 'BM' : defaultKind
   const latest = useMemo(() => b.forecasts.map((f) => f.date).sort().reverse()[0] ?? today(), [b.forecasts])
   const applied: Filters = { date: values.date || latest, bank: values.bank || 'all', state: values.state || 'all', city: values.city || 'all', atm: values.atm, status: values.status || 'all' }
   const appliedKey = JSON.stringify(applied)
@@ -109,7 +110,7 @@ export default function BmCashForecast() {
     setSel(new Set())
   }
   const switchKind = (k: Kind) => {
-    update({ kind: k === 'FFM' ? 'ffm' : '' })
+    update({ kind: k.toLowerCase() === defaultKind.toLowerCase() ? '' : k.toLowerCase() })
     setEntry(EMPTY_ENTRY)
     setEntryErr({})
     setSel(new Set())
@@ -225,8 +226,8 @@ export default function BmCashForecast() {
 
   return (
     <OpsFrame
-      title="Cash forecast"
-      crumb="Cash forecast"
+      title={`${kind} Cash Forecast`}
+      crumb={`${kind} Cash Forecast`}
       fill
       meta={
         <span className="flex items-center gap-1.5 whitespace-nowrap">

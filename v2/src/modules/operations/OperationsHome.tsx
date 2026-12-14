@@ -11,11 +11,17 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Cash and ATM',
     items: [
-      { to: '/operations/cbr', label: 'CBR', icon: 'banknote', sub: 'Track CBR details and related information.' },
-      { to: '/operations/cash-loading', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
+      // client 14.12.2026: every sub-box directly here, in sequence (no box opens more boxes)
+      { to: '/cbr/consolidated', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
+      { to: '/cbr/replenishment', label: 'Cash replenishment management', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
+      { to: '/operations/eod/overview', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
+      { to: '/operations/eod/monthly', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
+      { to: '/operations/eod/crm', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },
+      { to: '/operations/cash-loading/overview', label: 'Cash loading overview', icon: 'truck', sub: 'Self funding (SF) CBR and counter verification.' },
+      { to: '/operations/cash-loading/register', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
+      { to: '/operations/bm-cash-forecast', label: 'BM cash forecast', icon: 'trendingUp', sub: 'Daily BM site cash forecast and required revised indent.' },
+      { to: '/operations/sf-cash-forecast', label: 'SF cash forecast', icon: 'trendingUp', sub: 'Daily self funding site cash forecast.' },
       { to: '/operations/alf', label: 'Additional loading fund (ALF)', icon: 'banknote', sub: 'ALF request → verification → email → disbursement → cash loading mapping → recovery and outstanding.' },
-      { to: '/operations/eod', label: 'EOD', icon: 'listChecks', sub: 'Manage end of day operations and reports.' },
-      { to: '/operations/bm-cash-forecast', label: 'BM site cash forecast', icon: 'trendingUp', sub: 'Daily BM / FFM cash forecast, required revised indent and ALF (additional loading funds).' },
       { to: '/operations/site-expenses', label: 'Site expenses (BM)', icon: 'receipt', sub: 'Rent, electricity, housekeeping, staff and other expenses of Business Model sites with bills.' },
     ],
   },

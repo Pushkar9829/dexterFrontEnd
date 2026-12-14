@@ -134,6 +134,7 @@ export const routes = (
 
     {/* Business Model operations (each page loads the payout data itself, as withPayoutData did) */}
     <Route path="/operations/bm-cash-forecast" element={<BmCashForecast />} />
+    <Route path="/operations/sf-cash-forecast" element={<BmCashForecast defaultKind="SF" />} />
     <Route path="/operations/alf-forecast" element={<AlfForecast />} />
     <Route path="/operations/site-expenses" element={<SiteExpenses />} />
 

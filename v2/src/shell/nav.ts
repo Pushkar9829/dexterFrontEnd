@@ -71,10 +71,17 @@ export const NAV: NavGroup[] = [
     icon: 'banknote',
     tile: 'bg-emerald-500',
     links: [
-      { ...c('/operations/cbr', 'CBR register', 'banknote', 'cash balancing replenishment'), also: ['/cbr'] },
-      c('/operations/eod', 'EOD', 'clock', 'end of day'),
-      c('/operations/cash-loading', 'Cash loading', 'truck', 'register cra'),
-      { ...c('/operations/bm-cash-forecast', 'Cash forecast', 'trendingUp', 'indent additional loading fund bm ffm alf forecast projection'), also: ['/operations/alf-forecast'] },
+      // client 14.12.2026 (4:34 / 4:43 pm): no box opens more boxes — every sub-box sits on Operations, kept together in sequence.
+      { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
+      c('/cbr/replenishment', 'Cash replenishment management', 'refresh', 'cbr register replenishment indent cash loading schedule'),
+      { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
+      c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
+      c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),
+      { ...c('/operations/cash-loading/overview', 'Cash loading overview', 'truck', 'cash loading self funding sf overview'), also: ['/operations/cash-loading'] },
+      c('/operations/cash-loading/register', 'Cash loading register', 'wallet', 'cash loading register cra'),
+      // client 14.12.2026 (4:33 pm): BM Cash Forecast + SF Cash Forecast (one page, BM / SF / FFM / ALF tabs)
+      { ...c('/operations/bm-cash-forecast', 'BM cash forecast', 'trendingUp', 'indent additional loading fund bm ffm alf forecast projection'), also: ['/operations/alf-forecast'] },
+      c('/operations/sf-cash-forecast', 'SF cash forecast', 'trendingUp', 'self funding sf indent forecast projection'),
       c('/operations/alf', 'ALF register', 'wallet', 'additional loading fund disburse recovery mapping'),
       c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
       c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'),
