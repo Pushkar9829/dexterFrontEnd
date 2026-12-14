@@ -18,6 +18,8 @@ const TdsList = lazy(() => import('./tds/TdsList'))
 const TdsUpload = lazy(() => import('./tds/TdsUpload'))
 const WlaList = lazy(() => import('./wla/WlaList'))
 const WlaUpload = lazy(() => import('./wla/WlaUpload'))
+const WlaReport = lazy(() => import('./wla/WlaReport'))
+const TdsReport = lazy(() => import('./tds/TdsReport'))
 const TxnList = lazy(() => import('./txn/TxnList'))
 const TxnEntry = lazy(() => import('./txn/TxnEntry'))
 const AlfRegister = lazy(() => import('./alf/AlfRegister'))
@@ -103,6 +105,9 @@ export const routes = (
     <Route path="/operations/tds" element={<TdsList />} />
     <Route path="/operations/tds/upload" element={<TdsUpload />} />
     <Route path="/operations/tds/new" element={<TdsUpload />} />
+    {/* client 14.12.2026: MIS & Reports copies of the WLA / TDS tables, view + download only */}
+    <Route path="/operations/tds/report" element={<TdsReport />} />
+    <Route path="/operations/wla-statement/report" element={<WlaReport />} />
     <Route path="/operations/wla-statement" element={<WlaList />} />
     <Route path="/operations/wla-statement/upload" element={<WlaUpload />} />
     <Route path="/operations/wla-statement/new" element={<WlaUpload />} />

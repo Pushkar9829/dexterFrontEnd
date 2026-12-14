@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
-import { TDS_MAX_MB, checksFor, uploadTdsAsync, useTdsLetters, type TdsDocType, type TdsPeriod } from '@/data/tdsLetters'
+import { TDS_MAX_MB, checksFor, openTdsAsync, uploadTdsAsync, useTdsLetters, type TdsDocType, type TdsPeriod } from '@/data/tdsLetters'
 import { periodLabel } from '@/data/wlaStatements'
 import { Alert, Card, CardHeader, Field, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
 import { fyOf, quarterOf } from './period'
+import { newestFirst, useViewFile } from '../viewFile'
 import { AtmSearch, BigDrop, DocsCard, FetchedBoxes, FormFooter, RemarksCard, monthOptions, useAtmDetails, withPicked } from '../sumitForm'
 import { useSites } from '@/data/network'
 
@@ -36,7 +37,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const startSite = replacing ? sites.find((s) => (replacing.atmId && s.atmId === replacing.atmId) || (replacing.siteId && s.siteId === replacing.siteId)) : undefined
   const [q, setQ] = useState(replacing?.atmId ?? '')
   const [siteId, setSiteId] = useState(startSite?.siteId ?? '')
-  const [month, setMonth] = useState('')
+  const [month, setMonth] = useState(replacing?.month ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [fileErr, setFileErr] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -48,9 +49,21 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const period: TdsPeriod | '' = replacing?.period ?? (month ? quarterOf(month) : '')
   const docType: TdsDocType = replacing?.docType ?? DOC_TYPE
   const atmBoxes = useAtmDetails(site)
-  const boxes = [...atmBoxes, { label: 'Financial Year', value: fy, icon: 'calendar' }, { label: 'Quarter', value: period, icon: 'calendar' }]
-  const uploaded = docs.filter((d) => frId && d.frId === frId && d.fy === fy && (!period || d.period === period))
-  const checks = checksFor({ frId, fy, period, docType, fileName: file?.name ?? '', size: file?.size ?? 0 }, docs, replacing?.id)
+  // client 14.12.2026: no Quarter field; the quarter is derived from the Month (saved with the letter)
+  const boxes = [...atmBoxes, { label: 'Financial Year', value: fy, icon: 'calendar' }]
+  const atmId = site?.atmId ?? replacing?.atmId ?? ''
+  const monthKey = replacing ? replacing.month ?? '' : month
+  // letters of this ATM and month (older quarterly letters without a month: the month's FY and quarter)
+  const uploaded = docs
+    .filter((d) => frId && d.frId === frId && (!atmId || !d.atmId || d.atmId === atmId) && (monthKey ? d.month === monthKey || (!d.month && d.fy === fy && d.period === period) : d.fy === fy && (!period || d.period === period)))
+    .sort(newestFirst)
+  const checks = checksFor({ frId, fy, period, docType, fileName: file?.name ?? '', size: file?.size ?? 0, month: monthKey || undefined, atmId: atmId || undefined }, docs, replacing?.id)
+  const viewFile = useViewFile()
+  // view-only (opens the stored file, logged as a View); no download here
+  const viewDoc = (id: string) => {
+    const d = docs.find((x) => x.id === id)
+    if (d) viewFile({ fileId: d.fileId, name: d.file.name }, () => openTdsAsync(d.id, 'View'))
+  }
   const failing = checks.filter((c) => !c.ok)
   const rows = withPicked(
     uploaded.map((d) => ({ id: d.id, name: d.file.name, at: d.uploadedAt, by: d.uploadedBy, size: d.file.size, status: d.status })),
@@ -72,7 +85,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
     setBusy(true)
     setErr('')
     const res = await uploadTdsAsync(
-      { frId, fy, period, docType, tdsAmount: '', fileName: file?.name ?? '', size: file?.size ?? 0, remarks, replacingId: replacing?.id, hitachiCode: replacing?.hitachiCode, atmId: site?.atmId ?? replacing?.atmId, clDate: replacing?.clDate, actionTaken: replacing?.actionTaken },
+      { frId, fy, period, docType, tdsAmount: '', fileName: file?.name ?? '', size: file?.size ?? 0, remarks, replacingId: replacing?.id, hitachiCode: replacing?.hitachiCode, atmId: site?.atmId ?? replacing?.atmId, clDate: replacing?.clDate, actionTaken: replacing?.actionTaken, month: monthKey || undefined },
       role,
       file,
     )
@@ -89,7 +102,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
       <p className="-mt-1 text-[13px] text-muted">Upload and manage TDS letter for the selected ATM and month.</p>
       {replacing ? (
         <Alert tone="warning">
-          Replacing {replacing.id} ({replacing.franchiseName} · {replacing.fy} · {replacing.period}). The old letter is kept as superseded.
+          Replacing {replacing.id} ({replacing.franchiseName} · {replacing.month ? periodLabel(replacing.month) : `FY ${replacing.fy}`}). The old letter is kept as superseded.
         </Alert>
       ) : null}
 
@@ -113,8 +126,8 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
             />
             <Field label="Month" required={!replacing}>
               <Select value={month} onChange={onSelect(setMonth)} disabled={!!replacing}>
-                <option value="">{replacing ? `${replacing.fy} · ${replacing.period}` : 'Select Month & Year (e.g. Oct 2026)'}</option>
-                {monthOptions().map((m) => (
+                <option value="">{replacing && !replacing.month ? `FY ${replacing.fy}` : 'Select Month & Year (e.g. Oct 2026)'}</option>
+                {monthOptions(month || undefined).map((m) => (
                   <option key={m} value={m}>
                     {periodLabel(m)}
                   </option>
@@ -122,7 +135,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
               </Select>
             </Field>
           </div>
-          <FetchedBoxes items={boxes} cols={4} />
+          <FetchedBoxes items={boxes} cols={3} />
         </div>
       </Card>
 
@@ -134,7 +147,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         </div>
       </Card>
 
-      <DocsCard docs={rows} onRemovePicked={() => setFile(null)} onView={() => navigate('/operations/tds')} />
+      <DocsCard docs={rows} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} />
 
       <RemarksCard value={remarks} onChange={setRemarks} />
 

@@ -1540,7 +1540,6 @@ export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }
     { label: 'Invoices', to: '/finance/gst/invoices', key: 'gst-invoices' },
     { label: 'Monthly run', to: '/finance/gst/monthly-run', key: 'gst-monthly' },
     { label: 'Exceptions', to: '/finance/gst/exceptions', key: 'gst-exceptions' },
-    { label: 'Payments', to: '/finance/gst/payments', key: 'gst-payments' },
     { label: 'Dispatch log', to: '/finance/gst/dispatch-log', key: 'gst-dispatch' },
     { label: 'GST mapping', to: '/finance/gst/mapping', key: 'gst-mappings' },
   ],

@@ -21,13 +21,14 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
     items: [
       ['Security deposit', '/finance/sd?source=report', 'Franchisee security deposit payments and receipts'],
       ['Cash loading funds (CLF)', '/finance/clf?source=report', 'CLF instalments and loading fund ledger'],
-      ['GST invoice report', '/finance/gst/invoice/data?source=report', 'GST invoice generation, tax deductions and reconciliation'],
+      // client 14.12.2026: view-only report pages (view + download, no editing)
+      ['GST invoice data', '/finance/gst/invoice-report', 'GST invoices with tax breakup, vendor bank details, UTR and processed date'],
       ['Payout report', '/finance/payout?source=report', 'Franchise settlement payout records'],
       ['Settlement account mapping', '/finance/settlement-bank/account-mapping?source=report', 'WLA, Axis indent and ICICI nodal sweep mappings'],
       ['A/C change request', '/finance/settlement-bank/ac-change-request?source=report', 'Settlement and payout account change requests'],
       ['Account opening pipeline', '/finance/settlement-bank/account-opening?source=report', 'Bank account opening status and KYC compliance'],
-      ['WLA statement', '/operations/wla-statement?source=report', 'WLA monthly statements and bank reconciliation'],
-      ['TDS letters & compliance', '/operations/tds?source=report', 'Tax deduction certificates and letters'],
+      ['WLA statement', '/operations/wla-statement/report', 'WLA monthly statements and bank reconciliation'],
+      ['TDS letters & compliance', '/operations/tds/report', 'Current TDS letters per ATM and month, and rectifications'],
     ],
   },
   {

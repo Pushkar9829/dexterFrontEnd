@@ -12,7 +12,7 @@ import { cashLoadingRegisterStore, clMaster } from '@/data/cashLoadingRegisterSt
 import type { Site } from '@/data/network'
 import { actorName, emitWorkflow, nowIso } from '@/data/workflow'
 import { eodFundingOf, frNameOf, type EodFunding } from '@/data/eodStore'
-import { get, post } from '@/lib/api'
+import { del, get, post } from '@/lib/api'
 import { currentRole } from '@/lib/rbac'
 import { apiCall, apiEnabled, fromPaise, toPaise, toastError } from '@/data/opsApi'
 
@@ -358,6 +358,56 @@ export async function saveBalancesAsync(row: MonthlyRow, b: Partial<Record<Balan
   const body: Record<string, unknown> = { state: b.state?.trim() || undefined }
   for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
   return mAct(row, 'balances', body)
+}
+/**
+ * Sumit's "Add Monthly EOD Record" (client 14.12.2026): save the balance positions for a site + month picked in the
+ * form (ATM ID → Site Master). One record per site and month: saving again updates it. Verified months are locked.
+ */
+export async function saveSiteBalancesAsync(site: Site, month: string, b: Partial<Record<BalanceKey, number>> & { state?: string }): Promise<string | null> {
+  const id = `MEOD-${month}-${site.siteId}`
+  if (!apiEnabled) {
+    if (monthlyStore.get()[id]?.verifiedBy) return 'Verified months are locked'
+    setMeta(id, (m) => ({ ...m, balances: { ...b, at: nowIso(), by: actorName() } }))
+    return null
+  }
+  if (apiRows.get(id)?.meta.verifiedBy) return 'Verified months are locked'
+  const body: Record<string, unknown> = { state: b.state?.trim() || undefined }
+  for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
+  try {
+    const r = await apiCall(() => post<ApiMonthly>(`/eod/monthly/${encodeURIComponent(site.siteId)}/${month}/balances`, body))
+    apiRows.set(r.monthlyId, fromApiMonthly(r))
+    bump()
+    return null
+  } catch (e) {
+    return (e as Error).message
+  }
+}
+/** Sumit's "Delete Record": removes the month's balance positions (the day-wise EOD data stays). */
+export async function deleteBalancesAsync(row: MonthlyRow): Promise<string | null> {
+  if (row.meta.verifiedBy) return 'Verified months are locked'
+  if (!apiEnabled) {
+    setMeta(row.id, (m) => ({ ...m, balances: undefined }))
+    return null
+  }
+  try {
+    const r = await apiCall(() => del<ApiMonthly>(`/eod/monthly/${encodeURIComponent(row.siteId)}/${row.month}/balances`))
+    apiRows.set(r.monthlyId, fromApiMonthly(r))
+    bump()
+    return null
+  } catch (e) {
+    return (e as Error).message
+  }
+}
+/** Sumit's FFM / SF "EOD Consolidated Report" CSV: the balance columns with the month's dates in the headers. */
+export function exportBalancesCsv(rows: MonthlyRow[], name: string, month: string) {
+  const d = monthDates(month)
+  const n = (r: MonthlyRow, k: BalanceKey) => (r.meta.balances?.[k] != null ? String(r.meta.balances[k]) : '')
+  downloadCsv(name, [
+    'S.N.', 'ATM ID', 'Site ID', 'FR Name', 'State', 'Funding',
+    `Machine Balance as per DMS @11:00 PM (${d.openingDate})`, `Physical Balance as per FR @11:00 PM (${d.openingDate})`, `Actual Overage as on ${d.openingDate}`,
+    `HPY Gen Fund ${d.monthYear}`, `FR Loading Fund ${d.monthYear}`, `Apna App Dispenser Fund ${d.monthYear}`,
+    `Actual Machine Balance ${d.closingDate}`, `Machine Balance as per DMS @11:00 PM (${d.closingDate})`, `Physical Balance as per FR @11:00 PM (${d.closingDate})`, `Actual Overage as on ${d.closingDate}`,
+  ], rows.map((r, i) => [String(i + 1), r.atmId, r.siteId, r.franchiseName, r.meta.balances?.state ?? '', r.funding === 'Full Funding' ? 'FFM' : 'SF', ...BALANCE_KEYS.map((k) => n(r, k))]))
 }
 export async function verifyMonthlyAsync(row: MonthlyRow) {
   if (!apiEnabled) return verifyMonthly(row)

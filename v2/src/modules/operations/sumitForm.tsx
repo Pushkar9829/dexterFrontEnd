@@ -159,11 +159,29 @@ export type DocRow = { id: string; name: string; at: string; by: string; size: n
 /** Rows for the documents already saved plus the file picked but not submitted yet (id `new`). */
 export const withPicked = (saved: DocRow[], file: File | null): DocRow[] => [...saved, ...(file ? [{ id: 'new', name: file.name, at: new Date().toISOString(), by: 'You (not submitted yet)', size: file.size, status: 'New' }] : [])]
 
-/** "Uploaded Documents" card: S.No., File Name, Uploaded On, Uploaded By, Size, Action. */
-export function DocsCard({ docs, onRemovePicked, onView }: { docs: DocRow[]; onRemovePicked: () => void; onView: (id: string) => void }) {
+/**
+ * "Uploaded Documents" card: S.No., File Name, Uploaded On, Uploaded By, Size, Action. `onViewAll` (client 14.12.2026,
+ * WLA / TDS) adds a view-only "View Uploaded Documents" button by the heading.
+ */
+export function DocsCard({ docs, onRemovePicked, onView, onViewAll }: { docs: DocRow[]; onRemovePicked: () => void; onView: (id: string) => void; onViewAll?: () => void }) {
+  const saved = docs.filter((d) => d.id !== 'new').length
   return (
     <Card>
-      <CardHeader icon="fileText" tone="brand" title="Uploaded Documents" action={<span className="text-[12px] font-semibold text-brand-700">Uploaded Documents ({docs.length})</span>} />
+      <CardHeader
+        icon="fileText"
+        tone="brand"
+        title="Uploaded Documents"
+        action={
+          <span className="flex items-center gap-2">
+            {onViewAll ? (
+              <Button size="sm" variant="secondary" icon="eye" disabled={!saved} title={saved ? 'Open the uploaded document (view only)' : 'Nothing uploaded for this ATM and month yet'} onClick={onViewAll}>
+                View Uploaded Documents
+              </Button>
+            ) : null}
+            <span className="text-[12px] font-semibold text-brand-700">Uploaded Documents ({docs.length})</span>
+          </span>
+        }
+      />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-[12.5px]">
           <thead className="bg-sunken/50 text-[11px] font-semibold tracking-wide text-muted uppercase">

@@ -11,6 +11,7 @@ const GstMonthlyRun = lazy(() => import('./GstEngine').then((m) => ({ default: m
 const GstExceptions = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstExceptions })))
 const GstPayments = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstPayments })))
 const GstDispatchLog = lazy(() => import('./GstEngine').then((m) => ({ default: m.GstDispatchLog })))
+const GstInvoiceReport = lazy(() => import('./GstInvoiceReport'))
 const AccountManagementHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.AccountManagementHub })))
 const SettlementBankHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.SettlementBankHub })))
 const GstHub = lazy(() => import('./FinanceHubs').then((m) => ({ default: m.GstHub })))
@@ -87,6 +88,8 @@ export const routes = (
     {/* Reports & MIS: view-only lists (no new / edit / approve) */}
     <Route path="/reports/financial/sd" element={<List key="sd-report" cfg={sd} report />} />
     <Route path="/reports/financial/clf" element={<List key="clf-report" cfg={clf} report />} />
+    {/* client 14.12.2026: GST invoice database (Sumit's GST Invoice Data), view + download only */}
+    <Route path="/finance/gst/invoice-report" element={<GstInvoiceReport />} />
   </>
 )
 

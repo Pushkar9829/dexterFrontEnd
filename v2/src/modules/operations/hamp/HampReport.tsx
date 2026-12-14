@@ -1,40 +1,51 @@
-// HAMP report (`/operations/hamp-report`, `/operations/hamp`): FFM ATM / FFM CRM sites with SPOC, CBR and counter
-// last-update dates and HAMP status. Same store and server calls (/ops-intel/hamp) as the current page: inline
-// status and date edits, add row (Site Master validated), CSV export. `?tab=crm` kept; search / status in the URL.
+// HAMP report (`/operations/hamp-report`, `/operations/hamp`) in Sumit's format (client UAT 14.12.2026): title
+// "HAMP Report", FFM ATM / FFM CRM toggle buttons, search + Status filter + Total Sites / Updated / Pending chips +
+// Add Row / Export CSV, then an "ATM" / "CRM" card with the report date and a dark-header table (S.N., SPOC, ATM ID,
+// Franchisee Name, CBR Last Update, Counter Last Update, HAMP Status as a coloured inline dropdown).
+// Same store and server calls (/ops-intel/hamp) as before: inline status and date edits, add row (Site Master
+// validated, ATM ID search auto-fills franchisee / SPOC), CSV export. `?tab=crm` kept; search / status in the URL.
 import { useMemo, useState } from 'react'
 import { patch } from '@/lib/api'
 import { apiCall, apiEnabled } from '@/data/opsApi'
+import { useSites, type Site } from '@/data/network'
 import { HAMP_STATUS_OPTIONS, addHampRowAsync, hampLoader, hampStore, updateHampRow, type HampRow, type HampViewType } from '@/data/hampReport'
 import { downloadCsv } from '@/lib/export'
 import { franchiseNameOf, resolveSite } from '~/lib/siteRef'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
+import { Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Spinner } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
+import { AtmSearch, FetchedBoxes, useAtmDetails } from '../sumitForm'
 
-const STATUS_TONE: Record<string, string> = {
-  'Hamp Updated': 'success',
-  'HAMP Not Open': 'danger',
-  'FR Wrong Feeding': 'warning',
-  'Counter Not Received': 'warning',
-  'Discussion Pending at FR End': 'info',
-  'Manually can add by setup': 'violet',
+/** Sumit's per-status dropdown colours (frontend-main pages/operations/HampReport.tsx). */
+const STATUS_CLASS: Record<string, string> = {
+  'Hamp Updated': 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
+  'HAMP Not Open': 'border-rose-200 bg-rose-50/70 text-rose-800',
+  'FR Wrong Feeding': 'border-orange-200 bg-orange-50/70 text-orange-800',
+  'Counter Not Received': 'border-amber-200 bg-amber-50/70 text-amber-800',
+  'Discussion Pending at FR End': 'border-blue-200 bg-blue-50/70 text-blue-800',
+  'Manually can add by setup': 'border-purple-200 bg-purple-50/70 text-purple-800',
 }
-const DOT: Record<string, string> = { success: 'bg-success-600', danger: 'bg-danger-600', warning: 'bg-warning-600', info: 'bg-info-600', violet: 'bg-violet-600' }
 const STATUS_FILTERS: [string, string][] = [
   ['Hamp Updated', 'Hamp Updated'],
   ['HAMP Not Open', 'HAMP Not Open'],
   ['FR Wrong Feeding', 'FR Wrong Feeding'],
   ['Counter Not Received', 'Counter Not Received'],
-  ['Discussion Pending at FR End', 'Discussion pending'],
-  ['Manually can add by setup', 'Manual setup'],
+  ['Discussion Pending at FR End', 'Discussion Pending'],
+  ['Manually can add by setup', 'Manual Setup'],
   ['EMPTY', 'Unselected'],
 ]
 /** dd.mm.yyyy ↔ yyyy-mm-dd (the register stores dates as written in the sheet: dd.mm.yyyy). */
 const toIso = (v: string) => (/^\d{2}\.\d{2}\.\d{4}$/.test(v) ? `${v.slice(6, 10)}-${v.slice(3, 5)}-${v.slice(0, 2)}` : '')
 const fromIso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8, 10)}.${v.slice(5, 7)}.${v.slice(0, 4)}` : v)
-const DEFAULT_DATE = '2026-11-03' // as in the current page
+const dayBefore = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return iso
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+const DEFAULT_DATE = '2026-11-03' // as in Sumit's page
 
 type ApiHamp = { hampId: string; spoc: string; cbrDate?: string; counterDate?: string; status?: string; remarks?: string }
 
@@ -57,16 +68,21 @@ async function saveRow(id: string, updates: Partial<HampRow>): Promise<boolean> 
   }
 }
 
+const TH = 'border-r border-white/15 px-3 py-3 text-center text-[12px] font-bold tracking-wider uppercase last:border-r-0'
+const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
+
 export default function HampReport() {
   const rows = hampStore.use()
   const load = hampLoader.use()
   const toast = useToast()
   const { values, page, update } = useUrlFilters(['tab', 'q', 'status', 'date'] as const)
-  const [limit, setLimit] = usePageSize(25)
+  const [limit, setLimit] = usePageSize(50)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; field: 'cbrDate' | 'counterDate' } | null>(null)
   const tab: HampViewType = values.tab === 'crm' ? 'CRM' : 'ATM'
   const date = values.date || DEFAULT_DATE
+  const isAtm = tab === 'ATM'
 
   const tabRows = useMemo(() => rows.filter((r) => r.type === tab), [rows, tab])
   const filtered = useMemo(
@@ -81,8 +97,7 @@ export default function HampReport() {
   )
   const updated = tabRows.filter((r) => r.status === 'Hamp Updated').length
   const pending = tabRows.filter((r) => r.status === 'Discussion Pending at FR End' || r.status === 'Counter Not Received').length
-  const isAtm = tab === 'ATM'
-  const hasFilter = Boolean(values.q || values.status)
+  const shown = filtered.slice((page - 1) * limit, page * limit)
 
   const exportCsv = () => {
     downloadCsv(
@@ -90,195 +105,289 @@ export default function HampReport() {
       ['S.N.', 'SPOC', 'ATM ID', 'Franchisee Name', isAtm ? 'CBR Last Update' : 'CBR Email Done', 'Counter Last Update', isAtm ? 'HAMP Status' : 'Status / Remark'],
       filtered.map((r) => [String(r.sn), r.spoc, r.atmId, r.franchiseeName, r.cbrDate || 'Calender', r.counterDate || 'Calender', r.status || 'Select']),
     )
-    toast.success(`Exported the HAMP ${tab} report`)
+    toast.success(`Exported HAMP ${tab} Report to CSV`)
   }
   const setStatus = async (r: HampRow, v: string) => {
     if (await saveRow(r.id, { status: v })) toast.info('Status updated')
   }
   const setDate = async (r: HampRow, field: 'cbrDate' | 'counterDate', iso: string) => {
     if (!iso) return
+    setEditing(null)
     if (await saveRow(r.id, { [field]: fromIso(iso) })) toast.info('Date updated')
   }
-  const dateCell = (r: HampRow, field: 'cbrDate' | 'counterDate') => (
-    <Input type="date" className="h-8! w-36!" value={toIso(r[field])} onChange={(e: React.ChangeEvent<HTMLInputElement>) => void setDate(r, field, e.target.value)} aria-label={`${field === 'cbrDate' ? 'CBR' : 'Counter'} date for ${r.atmId}`} title={r[field] || 'Not set'} />
+  const dateCell = (r: HampRow, field: 'cbrDate' | 'counterDate') =>
+    editing?.id === r.id && editing.field === field ? (
+      <span className="inline-flex items-center gap-1">
+        <Input
+          type="date"
+          autoFocus
+          className="h-8! w-36!"
+          defaultValue={toIso(r[field]) || dayBefore(date)}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => void setDate(r, field, e.target.value)}
+          aria-label={`${field === 'cbrDate' ? 'CBR' : 'Counter'} date for ${r.atmId}`}
+        />
+        <button type="button" onClick={() => setEditing(null)} className="rounded p-1 text-subtle hover:text-ink" aria-label="Cancel">
+          <Icon name="x" size={13} />
+        </button>
+      </span>
+    ) : (
+      <button type="button" onClick={() => setEditing({ id: r.id, field })} className="rounded-md px-2.5 py-1 text-[12.5px] font-medium text-ink-soft hover:bg-sunken" title="Click to edit date">
+        {r[field] || 'Calender'}
+      </button>
+    )
+  const tabButton = (t: HampViewType) => (
+    <button
+      type="button"
+      aria-pressed={tab === t}
+      onClick={() => {
+        setEditing(null)
+        update({ tab: t === 'CRM' ? 'crm' : '' }, { replace: true })
+      }}
+      className={`rounded-xl px-6 py-2 text-[13.5px] font-semibold transition-colors ${tab === t ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-600 ring-offset-1' : 'border border-brand-600 bg-paper text-brand-600 hover:bg-brand-50'}`}
+    >
+      FFM {t}
+    </button>
   )
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
       <PageHeader
-        title="HAMP report"
+        title="HAMP Report"
         singleLine
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'HAMP report' }]}
-        meta={
-          <>
-            <Badge>Total sites {tabRows.length}</Badge>
-            <Badge tone="success">Updated {updated}</Badge>
-            <Badge tone="warning">Pending {pending}</Badge>
-          </>
-        }
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'HAMP Report' }]}
         actions={
-          <>
-            <Input type="date" className="w-36!" value={date} onChange={onSelect((d) => update({ date: d === DEFAULT_DATE ? '' : d }, { replace: true }))} aria-label="Report date" title="Report date (used for new rows and the export file name)" />
-            <Button variant="secondary" size="sm" icon="download" disabled={!filtered.length} onClick={exportCsv}>
-              Export CSV
-            </Button>
-            <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
-              Add row
-            </Button>
-          </>
+          <div className="flex items-center gap-3">
+            {tabButton('ATM')}
+            {tabButton('CRM')}
+          </div>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Monitor CBR and counter update status across FFM sites.</p>
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
-            className="mb-0! border-b-0!"
-            value={tab}
-            onChange={(v: string) => update({ tab: v === 'CRM' ? 'crm' : 'atm' }, { replace: true })}
-            tabs={[
-              { value: 'ATM', label: 'FFM ATM', count: rows.filter((r) => r.type === 'ATM').length },
-              { value: 'CRM', label: 'FFM CRM', count: rows.filter((r) => r.type === 'CRM').length },
-            ]}
-          />
+      <p className="-mt-3 text-[13px] text-muted">Monitor CBR and counter update status across FFM sites.</p>
+
+      {/* Search, status filter, counters, Add Row / Export CSV */}
+      <Card className="flex shrink-0 flex-wrap items-center justify-between gap-3 p-3">
+        <SearchInput className="max-w-md min-w-60 flex-1" value={search.draft} onChange={search.onChange} placeholder={`Search ${tab} ID, SPOC, franchisee...`} aria-label="Search" />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 rounded-xl border border-line bg-paper px-2.5 py-1 text-[12px]">
+            <Icon name="filter" size={13} className="text-brand-600" />
+            <span className="font-medium text-muted">Status:</span>
+            <select value={values.status} onChange={onSelect((status) => update({ status }))} className="bg-transparent text-[12px] font-semibold text-ink focus:outline-none" aria-label="Status">
+              <option value="">All ({tabRows.length})</option>
+              {STATUS_FILTERS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                  {v === 'Hamp Updated' ? ` (${updated})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11.5px] font-semibold text-brand-700">Total Sites: {tabRows.length}</span>
+          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-700">Updated: {updated}</span>
+          <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-semibold text-amber-700">Pending: {pending}</span>
+          <Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)}>
+            Add Row
+          </Button>
+          <Button variant="secondary" size="sm" icon="download" disabled={!filtered.length} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder={`Search ${tab} ID, SPOC, franchisee…`} aria-label="Search" />
-          <Select className="w-52!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
-            <option value="">All ({tabRows.length})</option>
-            {STATUS_FILTERS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-                {v === 'Hamp Updated' ? ` (${updated})` : ''}
-              </option>
-            ))}
-          </Select>
-          {hasFilter ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="x"
-              onClick={() => {
-                search.reset()
-                update({ q: '', status: '' })
-              }}
-            >
-              Clear
-            </Button>
-          ) : null}
-          <span className="ml-auto text-[12px] text-muted">
-            Showing {filtered.length} of {tabRows.length} {tab} site records
-          </span>
+      </Card>
+
+      {/* ATM / CRM card with the report date and the dark-header table */}
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
+              <Icon name="monitor" size={17} />
+            </span>
+            <h2 className="text-[17px] font-bold tracking-tight text-ink">{tab}</h2>
+          </div>
+          <label className="relative flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-sunken/50 px-3 py-1.5 text-[12.5px] font-bold text-ink hover:bg-brand-50" title="Report date (used for new rows and the export file name)">
+            <Icon name="calendar" size={15} className="shrink-0 text-brand-600" />
+            <span>{date.split('-').reverse().join('-')}</span>
+            <input
+              type="date"
+              value={date}
+              onChange={onSelect((d) => d && update({ date: d === DEFAULT_DATE ? '' : d }, { replace: true }))}
+              onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
+              className="absolute inset-0 cursor-pointer opacity-0"
+              aria-label="Report date"
+            />
+          </label>
         </div>
+
         {apiEnabled && load.error && rows.length ? (
-          <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void hampLoader.reload()}>Retry</Button>}>
+          <Alert tone="error" className="mb-3 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void hampLoader.reload()}>Retry</Button>}>
             Could not load from the server: {load.error}
           </Alert>
         ) : null}
         {apiEnabled && load.error && !rows.length ? (
           <ErrorState message={load.error} onRetry={() => void hampLoader.reload()} />
         ) : (
-          <DataTable
-            loading={apiEnabled && load.loading && !rows.length}
-            rows={filtered.slice((page - 1) * limit, page * limit)}
-            rowKey={(r: HampRow) => r.id}
-            minWidth={1000}
-            empty={<EmptyState icon="search" title="No matching records" description="Try resetting the search or status filter." />}
-            columns={[
-              { key: 'sn', header: 'S.N.', cell: (r: HampRow) => <span className="tabular-nums">{r.sn}</span> },
-              { key: 'spoc', header: 'SPOC', cell: (r: HampRow) => r.spoc },
-              { key: 'atm', header: 'ATM ID', cell: (r: HampRow) => <span className="font-mono font-medium">{r.atmId}</span> },
-              { key: 'fr', header: 'Franchisee Name', cell: (r: HampRow) => r.franchiseeName },
-              { key: 'cbr', header: isAtm ? 'CBR Last Update' : 'CBR Email Done', cell: (r: HampRow) => dateCell(r, 'cbrDate') },
-              { key: 'ctr', header: 'Counter Last Update', cell: (r: HampRow) => dateCell(r, 'counterDate') },
-              {
-                key: 'st',
-                header: isAtm ? 'HAMP Status' : 'Status / Remark',
-                cell: (r: HampRow) => (
-                  <span className="flex items-center gap-2">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[STATUS_TONE[r.status] ?? ''] ?? 'bg-line-strong'}`} aria-hidden />
-                    <Select className="h-8! w-56!" value={r.status || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void setStatus(r, e.target.value)} aria-label={`Status for ${r.atmId}`}>
-                      <option value="">Select</option>
-                      {HAMP_STATUS_OPTIONS.map((o) => (
-                        <option key={o}>{o}</option>
-                      ))}
-                    </Select>
-                  </span>
-                ),
-              },
-            ]}
-          />
+          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+            <table className="w-full min-w-[960px] border-collapse text-[13px]">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-navy-900 text-white">
+                  <th className={`${TH} w-14`}>S.N.</th>
+                  <th className={`${TH} w-28`}>SPOC</th>
+                  <th className={`${TH} w-36`}>ATM ID</th>
+                  <th className={TH}>Franchisee Name</th>
+                  <th className={`${TH} w-44`}>{isAtm ? 'CBR Last Update' : 'CBR Email Done'}</th>
+                  <th className={`${TH} w-44`}>Counter Last Update</th>
+                  <th className={`${TH} w-64`}>{isAtm ? 'HAMP Status' : 'Status / Remark'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {apiEnabled && load.loading && !rows.length ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-muted">
+                      <Spinner size={20} />
+                    </td>
+                  </tr>
+                ) : !shown.length ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center">
+                      <Icon name="alertCircle" size={28} className="mx-auto mb-2 text-subtle" />
+                      <p className="font-medium text-ink-soft">No matching records found</p>
+                      <p className="mt-0.5 text-[12px] text-muted">Try resetting the search or status filter</p>
+                    </td>
+                  </tr>
+                ) : (
+                  shown.map((r) => (
+                    <tr key={r.id} className={`transition-colors hover:bg-brand-50/50 ${r.sn % 2 === 0 ? 'bg-canvas' : 'bg-paper'}`}>
+                      <td className={`${TD} font-semibold text-ink-soft tabular-nums`}>{r.sn}</td>
+                      <td className={`${TD} font-medium text-ink-soft`}>{r.spoc}</td>
+                      <td className={`${TD} font-mono font-semibold text-ink`}>{r.atmId}</td>
+                      <td className={`${TD} font-medium text-ink`}>{r.franchiseeName}</td>
+                      <td className={TD}>{dateCell(r, 'cbrDate')}</td>
+                      <td className={TD}>{dateCell(r, 'counterDate')}</td>
+                      <td className={TD}>
+                        <select
+                          value={r.status || ''}
+                          onChange={(e) => void setStatus(r, e.target.value)}
+                          aria-label={`Status for ${r.atmId}`}
+                          className={`w-full max-w-[230px] cursor-pointer rounded-lg border px-2 py-1 text-[12px] font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[r.status] ?? 'border-line bg-paper text-ink-soft'}`}
+                        >
+                          <option value="">Select</option>
+                          {HAMP_STATUS_OPTIONS.map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))}
+                          {r.status && !(HAMP_STATUS_OPTIONS as readonly string[]).includes(r.status) ? <option value={r.status}>{r.status}</option> : null}
+                        </select>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
-        {filtered.length ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+        <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
+          <span>
+            Showing <b className="font-semibold text-ink">{filtered.length}</b> of <b className="font-semibold text-ink">{tabRows.length}</b> {tab} site records
+          </span>
+          <span>Tip: Click any date cell to update CBR or Counter timestamp.</span>
+        </div>
+        {filtered.length > limit ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
-      {adding ? <AddRowModal tab={tab} date={date} onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddRowModal tab={tab} date={date} rows={rows} onClose={() => setAdding(false)} /> : null}
     </div>
   )
 }
 
-function AddRowModal({ tab, date, onClose }: { tab: HampViewType; date: string; onClose: () => void }) {
+/** Add record: searching / typing the ATM ID pulls Franchisee Name, SPOC and the site details from the Site Master. */
+function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: string; rows: HampRow[]; onClose: () => void }) {
   const toast = useToast()
-  const [f, setF] = useState({ spoc: 'Harsh', atmId: '', franchiseeName: '', cbrDate: '02.11.2026', counterDate: '02.11.2026', status: '' })
+  const { sites } = useSites()
+  const prev = dayBefore(date)
+  const [f, setF] = useState({ spoc: '', atmId: '', franchiseeName: '', cbrDate: prev, counterDate: prev, status: '' })
+  const [site, setSite] = useState<Site | undefined>()
   const [busy, setBusy] = useState(false)
+  const details = useAtmDetails(site)
+  // CRM sites first on the CRM tab, ATM sites first on the ATM tab (any site can still be picked).
+  const ordered = useMemo(() => [...sites].sort((a, b) => Number((b.machineType === 'CRM') === (tab === 'CRM')) - Number((a.machineType === 'CRM') === (tab === 'CRM'))), [sites, tab])
+  const existing = site ? rows.find((r) => r.type === tab && r.atmId.toLowerCase() === site.atmId.toLowerCase()) : undefined
   const set = (k: keyof typeof f) => onSelect((v) => setF((p) => ({ ...p, [k]: v })))
+
+  /** Fill everything the Site Master (and the last HAMP row of this ATM) knows. */
+  const pick = (s: Site | undefined, typed: string) => {
+    setSite(s)
+    if (!s) return setF((p) => ({ ...p, atmId: typed, ...(site ? { franchiseeName: '' } : {}) }))
+    const last = rows.filter((r) => r.atmId.toLowerCase() === s.atmId.toLowerCase()).sort((a, b) => b.sn - a.sn)[0]
+    setF((p) => ({ ...p, atmId: s.atmId, franchiseeName: franchiseNameOf(s), spoc: last?.spoc || s.manager?.name || p.spoc }))
+  }
+
   const submit = async () => {
-    if (!f.atmId.trim()) return toast.error('Enter the ATM ID')
-    const site = resolveSite(f.atmId)
-    if (!site) return toast.error(`ATM / site "${f.atmId.trim()}" was not found in the Site Master`)
+    if (!f.atmId.trim()) return toast.error(`Enter the ${tab} ID`)
+    const s = site ?? resolveSite(f.atmId)
+    if (!s) return toast.error(`ATM / site "${f.atmId.trim()}" was not found in the Site Master`)
+    if (f.spoc.trim().length < 2) return toast.error('Enter the SPOC')
     setBusy(true)
     try {
-      await addHampRowAsync({ siteId: site.siteId, type: tab, spoc: f.spoc, atmId: site.atmId, franchiseeName: f.franchiseeName.trim() || franchiseNameOf(site), cbrDate: f.cbrDate, counterDate: f.counterDate, status: f.status, date })
+      await addHampRowAsync({ siteId: s.siteId, type: tab, spoc: f.spoc.trim(), atmId: s.atmId, franchiseeName: f.franchiseeName.trim() || franchiseNameOf(s), cbrDate: fromIso(f.cbrDate), counterDate: fromIso(f.counterDate), status: f.status, date })
     } catch {
       setBusy(false)
       return // the data layer already showed the error
     }
     setBusy(false)
-    toast.success(`Added a new ${tab} record`)
+    toast.success(`Added new ${tab} record`)
     onClose()
   }
   return (
     <Modal
       open
-      title={`Add ${tab} record`}
+      size="xl"
+      title={`Add New ${tab} Record`}
+      description="Search the ATM ID: franchisee, SPOC and site details are fetched from the Site Master."
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void submit()}>Save record</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={() => void submit()}>
+            Save Record
+          </Button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="SPOC" required>
+        <AtmSearch label={`${tab} ID`} sites={ordered} value={f.atmId} pickedSiteId={site?.siteId} onChange={(v) => pick(resolveSite(v), v)} onPick={(s) => pick(s, s.atmId)} />
+        <Field label="SPOC" required hint={site ? 'Filled from the last HAMP entry / site manager; editable' : undefined}>
           <Input value={f.spoc} onChange={set('spoc')} placeholder="e.g. Harsh" />
         </Field>
-        <Field label="ATM ID" required>
-          <Input
-            className="font-mono uppercase"
-            value={f.atmId}
-            placeholder="Site Master ATM ID or site ID"
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-              const v = e.target.value
-              const site = resolveSite(v)
-              setF((p) => ({ ...p, atmId: v, ...(site ? { franchiseeName: franchiseNameOf(site) } : {}) }))
-            }}
-          />
-        </Field>
+        {site ? (
+          <div className="sm:col-span-2">
+            <FetchedBoxes items={details} cols={3} />
+          </div>
+        ) : f.atmId.trim() ? (
+          <p className="text-[12px] text-muted sm:col-span-2">No Site Master record for this ID yet. Pick one from the list.</p>
+        ) : null}
+        {existing ? (
+          <Alert tone="warning" className="sm:col-span-2">
+            {site?.atmId} is already in the {tab} report (S.N. {existing.sn}, {existing.status || 'no status'}).
+          </Alert>
+        ) : null}
         <Field label="Franchisee Name" required className="sm:col-span-2">
           <Input value={f.franchiseeName} onChange={set('franchiseeName')} placeholder="Filled from the Site Master" />
         </Field>
-        <Field label={tab === 'ATM' ? 'CBR Last Update' : 'CBR Email Done'} hint="DD.MM.YYYY">
-          <Input value={f.cbrDate} onChange={set('cbrDate')} placeholder="DD.MM.YYYY" />
+        <Field label={tab === 'ATM' ? 'CBR Last Update' : 'CBR Email Done'}>
+          <Input type="date" value={f.cbrDate} onChange={set('cbrDate')} />
         </Field>
-        <Field label="Counter Last Update" hint="DD.MM.YYYY">
-          <Input value={f.counterDate} onChange={set('counterDate')} placeholder="DD.MM.YYYY" />
+        <Field label="Counter Last Update">
+          <Input type="date" value={f.counterDate} onChange={set('counterDate')} />
         </Field>
         <Field label={tab === 'ATM' ? 'HAMP Status' : 'Status / Remark'} className="sm:col-span-2">
-          <Select value={f.status} onChange={set('status')}>
-            <option value="">Select status</option>
+          <select value={f.status} onChange={set('status')} className={`h-9 w-full rounded-lg border px-2.5 text-[13px] font-medium focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[f.status] ?? 'border-line bg-paper text-ink'}`}>
+            <option value="">Select (Select Status)</option>
             {HAMP_STATUS_OPTIONS.map((o) => (
-              <option key={o}>{o}</option>
+              <option key={o} value={o}>
+                {o}
+              </option>
             ))}
-          </Select>
+          </select>
         </Field>
       </div>
     </Modal>

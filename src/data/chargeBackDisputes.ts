@@ -24,8 +24,8 @@ export const CB_OUTCOMES = ['Won — representment accepted', 'Lost — chargeba
 export const NATURES_OF_INCIDENT = ['Pre-Arbitration Raise', 'Good Faith Claim', 'Chargeback Representation']
 export const SF_NATURE_OF_INCIDENT = 'Chargeback Raised'
 /** "Communication & Remarks" + incident extras saved with a chargeback (POST /:id/communication or with the evidence). */
-export type CbCommunication = { natureOfIncident?: string; adjustedAmount?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string }
-const COMMS_KEYS = ['natureOfIncident', 'adjustedAmount', 'hitachiEmailDate', 'emailResponseDate', 'frRemark', 'wlaoRemark'] as const
+export type CbCommunication = { natureOfIncident?: string; adjustedAmount?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string; sendStatus?: string }
+const COMMS_KEYS = ['natureOfIncident', 'adjustedAmount', 'hitachiEmailDate', 'emailResponseDate', 'frRemark', 'wlaoRemark', 'sendStatus'] as const
 
 export type CbFile = { name: string; size: number; kind: EvidenceKind | string; at: string; by: string }
 export type CbFieldKey = 'atmId' | 'rrn' | 'amount' | 'txnDate' | 'reason' | 'cardNumber' | 'caseRef' | 'txnTime'
@@ -64,6 +64,9 @@ export interface ChargeBackDisputeRecord {
   emailResponseDate?: string
   frRemark?: string
   wlaoRemark?: string
+  /** client 14.12.2026: Send Status and documents the CRM attached when adding the dispute. */
+  sendStatus?: string
+  documents?: { fileId: string; name: string; at?: string; by?: string }[]
   /** Sumit "Send Email Now": dispute email logged as sent. */
   disputeEmail?: { at: string; by: string; to: string; template: string; subject: string }
   dataVerified?: { by: string; at: string }
@@ -505,6 +508,7 @@ type ApiCb = {
   atmId: string; siteId: string; frId: string; franchiseName: string; funding: FundingModel; cardNumber: string; rrn: string
   txnAmountPaise: number; disputeAmountPaise: number; txnDate: string; txnTime: string; txnType: string; reason: string; status: string
   natureOfIncident?: string; adjustedAmountPaise?: number; hitachiEmailDate?: string; emailResponseDate?: string; frRemark?: string; wlaoRemark?: string
+  sendStatus?: string; documents?: { fileId: string; name: string; at?: string; by?: string }[]
   disputeEmail?: { at: string; by: string; byName: string; to: string; template: string; subject: string }
   dataVerified?: { by: string; byName: string; at: string }
   escalation?: { at: string; level: number; note: string }
@@ -538,7 +542,7 @@ export function cbFromApi(d: ApiCb): ChargeBackDisputeRecord {
     atmId: d.atmId, siteId: d.siteId, franchiseName: d.franchiseName, fundingModel: d.funding, cardNumber: d.cardNumber ?? '', rrn: d.rrn ?? '',
     txnAmount: fromPaise(d.txnAmountPaise), disputeAmount: fromPaise(d.disputeAmountPaise), txnDate: d.txnDate ?? '', txnTime: d.txnTime ?? '', txnType: d.txnType ?? '', reason: d.reason ?? '',
     natureOfIncident: d.natureOfIncident, adjustedAmount: d.adjustedAmountPaise === undefined ? undefined : fromPaise(d.adjustedAmountPaise),
-    hitachiEmailDate: d.hitachiEmailDate, emailResponseDate: d.emailResponseDate, frRemark: d.frRemark, wlaoRemark: d.wlaoRemark,
+    hitachiEmailDate: d.hitachiEmailDate, emailResponseDate: d.emailResponseDate, frRemark: d.frRemark, wlaoRemark: d.wlaoRemark, sendStatus: d.sendStatus, documents: d.documents,
     disputeEmail: d.disputeEmail ? { at: d.disputeEmail.at, by: d.disputeEmail.byName || d.disputeEmail.by, to: d.disputeEmail.to, template: d.disputeEmail.template, subject: d.disputeEmail.subject } : undefined,
     dataVerified: d.dataVerified ? { by: d.dataVerified.byName ?? d.dataVerified.by, at: d.dataVerified.at } : undefined,
     franchiseNotifiedAt: d.receivedAt,
@@ -679,6 +683,14 @@ function commsBody(c: CbCommunication) {
     else b[k] = String(v).trim()
   }
   return b
+}
+
+/** Attaches documents (already uploaded, file ids) to a chargeback — CRM "Upload Documents" on the add form. */
+export async function attachCbDocumentsAsync(id: string, documents: { fileId: string; name: string }[]): Promise<Result> {
+  if (!documents.length) return { ok: true, id }
+  if (apiEnabled) return actCb(() => httpPost<ApiCb>(CP(id, 'communication'), { documents }))
+  patch(id, (x) => ({ ...x, documents: [...(x.documents ?? []), ...documents.map((d) => ({ ...d, at: nowIso(), by: actorName() }))] }))
+  return { ok: true, id }
 }
 
 /** Saves the Communication & Remarks fields (WLAO / FR remark, Hitachi email + response dates, nature of incident, adjusted amount). */

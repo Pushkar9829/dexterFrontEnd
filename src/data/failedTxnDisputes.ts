@@ -51,6 +51,8 @@ export interface FailedTxnDisputeRecord {
   rrn: string
   amount: number
   txnSlipName?: string
+  /** stored slip file (API mode) — "View Uploaded Slip" */
+  txnSlipFileId?: string
   remarks: string
   recipient: { name: string; email: string }
   status: FtdStatus
@@ -386,7 +388,7 @@ export function ftdFromApi(d: ApiFtd): FailedTxnDisputeRecord {
     atmId: d.atmId, siteId: d.siteId, fundingModel: d.funding, machineType: d.machineType ?? '', txnType: d.txnType ?? '', txnId: d.txnId ?? '', utr: d.utr ?? '',
     txnDate: d.txnDate ?? '', txnTime: d.txnTime ?? '', customerName: d.customerName ?? '', customerMobile: d.customerMobile ?? '', accountNo: d.accountNo ?? '',
     bankName: d.bankName ?? '', ifscCode: d.ifscCode ?? '', cardDetails: d.cardDetails ?? '', branch: d.branch ?? '', rrn: d.rrn ?? '', amount: fromPaise(d.amountPaise),
-    txnSlipName: d.slip?.name, remarks: d.remarks ?? '', recipient: { name: d.recipient?.name ?? '', email: d.recipient?.email ?? '' }, status: d.status,
+    txnSlipName: d.slip?.name, txnSlipFileId: d.slip?.fileId, remarks: d.remarks ?? '', recipient: { name: d.recipient?.name ?? '', email: d.recipient?.email ?? '' }, status: d.status,
     trail: {
       createdBy: createdByName, createdAt: d.createdAt, submittedBy: submittedByName, verifiedBy: t.verifiedByName ?? t.verifiedBy, approvedBy: t.approvedByName ?? t.approvedBy, approvedAt: t.approvedAt,
       returnedBy: t.returnedBy, returnReason: t.returnReason, taskRefs: [],

@@ -10,6 +10,8 @@ import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { Icon } from '~/ds/icons'
+import { openStored } from '~/modules/legal/shared'
 import { useSites } from '@/data/network'
 import { AtmSearch, FetchedBoxes, useAtmDetails } from '~/modules/operations/sumitForm'
 import { FTD_BASE, FileChip, FilePick, ReasonBox, SignedInAs, SiteLink, errText, useFreshRecord, useRep, type PickedFile } from './shared'
@@ -98,6 +100,19 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [reason, setReason] = useState('')
   const [slip, setSlip] = useState<PickedFile | null>(null)
+  const viewSlip = async () => {
+    if (slip?.file) {
+      const url = URL.createObjectURL(slip.file)
+      window.open(url, '_blank', 'noopener')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      return
+    }
+    try {
+      await openStored(existing?.txnSlipFileId)
+    } catch {
+      /* file not reachable — nothing to show */
+    }
+  }
   const [busy, setBusy] = useState(false)
   // ATM picker = Site Master ATMs only (one common Site / ATM ID across modules)
   const info = useMemo(() => atmInfo(f.atmId), [f.atmId])
@@ -209,16 +224,11 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               ))}
             </Select>
           </Field>
-          <Field label="TXN ID" htmlFor="ftd-txnid">
-            <Input id="ftd-txnid" value={f.txnId} onChange={(e: InputEv) => set('txnId', e.target.value)} />
-          </Field>
-          <Field label="UTR" htmlFor="ftd-utr">
-            <Input id="ftd-utr" value={f.utr} onChange={(e: InputEv) => set('utr', e.target.value)} />
-          </Field>
         </div>
         {/* client 14.12.2026: the ATM's details as boxes, as on the other operations forms */}
         <div className="space-y-2 border-t border-line px-4 py-3">
-          <FetchedBoxes items={[...ftdBoxes, { label: 'Funding Type', value: f.atmId && ftdSite ? info.funding : '', icon: 'wallet' }]} cols={3} />
+          {/* client 14.12.2026: Machine Type is chosen above, so the fetched "Model" box (also "ATM") is not shown twice */}
+          <FetchedBoxes items={[...ftdBoxes.filter((b) => b.label !== 'Model'), { label: 'Funding Type', value: f.atmId && ftdSite ? info.funding : '', icon: 'wallet' }]} cols={3} />
           {f.atmId && !ftdSite ? <p className="text-[11px] text-warning-700">ATM not found in the Site Master</p> : null}
           {ftdSite ? (
             <p className="text-[11px]">
@@ -234,13 +244,20 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
       </Card>
 
       <Card className="mb-4">
-        <CardHeader title="Date & Time" icon="calendar" />
+        {/* client 14.12.2026: "Date & Time" renamed; TXN ID and UTR moved here from the ATM section */}
+        <CardHeader title="Transaction Details" icon="calendar" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="TXN Date & Time" required error={fe('txnDate')} htmlFor="ftd-date" className="sm:col-span-2">
             <div className="grid grid-cols-2 gap-2">
               <Input id="ftd-date" type="date" aria-label="TXN Date" value={f.txnDate} invalid={!!fe('txnDate')} onChange={(e: InputEv) => set('txnDate', e.target.value)} />
               <Input id="ftd-time" type="time" aria-label="TXN Time" value={f.txnTime} onChange={(e: InputEv) => set('txnTime', e.target.value)} />
             </div>
+          </Field>
+          <Field label="TXN ID" htmlFor="ftd-txnid">
+            <Input id="ftd-txnid" value={f.txnId} onChange={(e: InputEv) => set('txnId', e.target.value)} />
+          </Field>
+          <Field label="UTR" htmlFor="ftd-utr">
+            <Input id="ftd-utr" value={f.utr} onChange={(e: InputEv) => set('utr', e.target.value)} />
           </Field>
         </div>
       </Card>
@@ -283,6 +300,12 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
                 }}
               />
               {f.txnSlipName ? <FileChip name={f.txnSlipName} /> : null}
+              {/* client 14.12.2026: "View Uploaded Slip" (view only) */}
+              {slip?.file || existing?.txnSlipFileId ? (
+                <button type="button" onClick={() => void viewSlip()} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-700 hover:bg-brand-100">
+                  <Icon name="eye" size={13} /> View Uploaded Slip
+                </button>
+              ) : null}
             </div>
           </Field>
         </div>

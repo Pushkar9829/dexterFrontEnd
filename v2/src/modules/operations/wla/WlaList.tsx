@@ -4,15 +4,16 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
-import { apiEnabled } from '@/data/opsApi'
 import { actorName, useWorkflow } from '@/data/workflow'
-import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, exportWlaCsv, logWlaAccessAsync, periodLabel, processWlaAsync, reviewWlaAsync, useWlaStatements, wlaLoader, withdrawWlaAsync, type WlaReviewCheck, type WlaStatement } from '@/data/wlaStatements'
+import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, logWlaAccessAsync, periodLabel, processWlaAsync, reviewWlaAsync, useWlaStatements, wlaLoader, withdrawWlaAsync, type WlaReviewCheck, type WlaStatement } from '@/data/wlaStatements'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, day, fmtSize, onSelect, siteInfo, useFranchiseContacts, when } from '../shared'
 import { CheckList, Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
+import { WlaStatus, exportWlaTable, useWlaColumns } from './wlaTable'
+import { useViewFile } from '../viewFile'
 
 const FILTERS = ['tab', 'q', 'period', 'status', 'open', 'hc'] as const
 const TABS = [
@@ -21,11 +22,7 @@ const TABS = [
   { value: 'all', label: 'All uploads and history', match: () => true },
 ]
 const tone = (s: string) => (s === 'Accepted' || s === 'Processed' ? 'success' : s === 'Rejected' ? 'danger' : s === 'Returned' ? 'warning' : s === 'Replaced' || s === 'Withdrawn' ? 'neutral' : 'info')
-export const WlaStatus = ({ status }: { status: string }) => (
-  <Badge tone={tone(status)} dot>
-    {status}
-  </Badge>
-)
+export { WlaStatus }
 
 export default function WlaList() {
   const list = useWlaStatements()
@@ -52,6 +49,36 @@ export default function WlaList() {
   const hitachiCodes = useMemo(() => [...new Set(list.map((x) => x.hitachiCode).filter((x): x is string => !!x))].sort(), [list])
   // the status filter exists on "All uploads" only, as in the current app
   const rows = useMemo(() => base.filter(tab.match).filter((x) => tab.value !== 'all' || !values.status || x.status === values.status), [base, tab, values.status])
+  // client 14.12.2026: S.N. | Month | ATM ID | Franchise Name & Location | Mobile Number | State | Statement | Action Taken | Remark;
+  // the operations actions sit under Action Taken (the MIS & Reports copy of this table has none)
+  const columns = useWlaColumns({
+    rows,
+    contacts,
+    actions: (x) => (
+      <>
+        {x.status === 'Pending Verification' && rights.verify ? (
+          <Button size="sm" disabled={x.uploadedBy === actorName()} title={x.uploadedBy === actorName() ? 'The uploader cannot verify their own statement' : undefined} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setReviewId(x.id))}>
+            Review
+          </Button>
+        ) : null}
+        {x.status === 'Accepted' && rights.process ? (
+          <Button size="sm" disabled={x.uploadedBy === actorName() || x.verifiedBy === actorName()} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setProcessId(x.id))}>
+            Process
+          </Button>
+        ) : null}
+        {canWithdrawWla(x) ? (
+          <Button size="sm" variant="secondary" onClick={(e: React.MouseEvent) => (e.stopPropagation(), setWithdrawId(x.id))}>
+            Withdraw
+          </Button>
+        ) : null}
+        {(x.status === 'Withdrawn' || x.status === 'Returned') && !x.replacedBy && (rights.verify || rights.create) ? (
+          <Button size="sm" variant="secondary" icon="refresh" onClick={(e: React.MouseEvent) => (e.stopPropagation(), navigate(`/operations/wla-statement/upload?replace=${encodeURIComponent(x.id)}`))}>
+            Replace
+          </Button>
+        ) : null}
+      </>
+    ),
+  })
 
   if (!rights.view) return <NoAccess what="WLA statements" />
   const open = list.find((x) => x.id === values.open)
@@ -62,10 +89,6 @@ export default function WlaList() {
     update({ q: '', period: '', status: '', hc: '' })
   }
   const openIt = (id: string) => update({ open: id, page: page })
-  const view = (x: WlaStatement) => {
-    void logWlaAccessAsync(x.id, actorName(), 'View').catch(() => undefined)
-    openIt(x.id)
-  }
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -95,7 +118,7 @@ export default function WlaList() {
               Who can do what
             </Button>
             {rights.export ? (
-              <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaCsv(rows)}>
+              <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaTable(rows, contacts)}>
                 Export CSV
               </Button>
             ) : null}
@@ -157,55 +180,9 @@ export default function WlaList() {
             rows={rows.slice((page - 1) * limit, page * limit)}
             rowKey={(x: WlaStatement) => x.id}
             onRowClick={(x: WlaStatement) => openIt(x.id)}
-            minWidth={1700}
+            minWidth={1300}
             empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No matching statements' : tab.value === 'queue' ? 'Nothing waiting for verification' : 'No statements'} description={filtered ? 'Try another search or period.' : 'Statements uploaded from the franchise app or on behalf of a franchise show up here.'} />}
-            // client 13.12.2026: Sumit's WLA Statement columns, same order (frontend-main WlaStatementList.tsx)
-            columns={[
-              { key: 'sn', header: 'S.N.', align: 'center', cell: (x: WlaStatement) => <span className="tabular-nums text-muted">{rows.indexOf(x) + 1}</span> },
-              { key: 'period', header: 'Month', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
-              { key: 'hc', header: 'Hitachi Code', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.hitachiCode || '—'}</span> },
-              { key: 'atm', header: 'ATM ID', cell: (x: WlaStatement) => <span className="whitespace-nowrap font-medium text-ink">{x.atmId}</span> },
-              { key: 'loc', header: 'Location Name', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={siteInfo(x.atmId || x.siteId).location}>{siteInfo(x.atmId || x.siteId).location || '—'}</span> },
-              { key: 'fr', header: 'Franchise Name', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={x.franchiseName}>{x.franchiseName}</span> },
-              { key: 'mob', header: 'Contact No.', cell: (x: WlaStatement) => <span className="whitespace-nowrap tabular-nums">{siteInfo(x.atmId || x.siteId, contacts).contact || '—'}</span> },
-              { key: 'state', header: 'State', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{siteInfo(x.atmId || x.siteId).state || '—'}</span> },
-              { key: 'cl', header: 'CL Date', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.clDate ? day(x.clDate) : '—'}</span> },
-              { key: 'ac', header: 'A/C Status', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{siteInfo(x.atmId || x.siteId).acStatus || '—'}</span> },
-              { key: 'st', header: 'Upload Status', cell: (x: WlaStatement) => <WlaStatus status={x.status} /> },
-              { key: 'rmk', header: 'Remark', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate text-xs" title={x.remarks}>{x.remarks || '—'}</span> },
-              { key: 'at', header: 'Action Taken', cell: (x: WlaStatement) => <span className="whitespace-nowrap font-medium">{x.actionTaken || '—'}</span> },
-              {
-                key: 'act',
-                header: 'Action',
-                cell: (x: WlaStatement) => (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
-                    {x.status === 'Pending Verification' && rights.verify ? (
-                      <Button size="sm" disabled={x.uploadedBy === actorName()} title={x.uploadedBy === actorName() ? 'The uploader cannot verify their own statement' : undefined} onClick={() => setReviewId(x.id)}>
-                        Review
-                      </Button>
-                    ) : null}
-                    {x.status === 'Accepted' && rights.process ? (
-                      <Button size="sm" disabled={x.uploadedBy === actorName() || x.verifiedBy === actorName()} onClick={() => setProcessId(x.id)}>
-                        Process
-                      </Button>
-                    ) : null}
-                    <Button size="sm" variant="secondary" icon="eye" onClick={() => view(x)}>
-                      View
-                    </Button>
-                    {canWithdrawWla(x) ? (
-                      <Button size="sm" variant="secondary" onClick={() => setWithdrawId(x.id)}>
-                        Withdraw
-                      </Button>
-                    ) : null}
-                    {(x.status === 'Withdrawn' || x.status === 'Returned') && !x.replacedBy && (rights.verify || rights.create) ? (
-                      <Button size="sm" variant="secondary" icon="refresh" onClick={() => navigate(`/operations/wla-statement/upload?replace=${encodeURIComponent(x.id)}`)}>
-                        Replace
-                      </Button>
-                    ) : null}
-                  </span>
-                ),
-              },
-            ]}
+            columns={columns}
           />
         )}
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -230,8 +207,9 @@ export default function WlaList() {
   )
 }
 
-function StatementModal({ x, all, onClose, onReview, onWithdraw, onError }: { x: WlaStatement; all: WlaStatement[]; onClose: () => void; onReview?: () => void; onWithdraw?: () => void; onError: (m: string) => void }) {
+function StatementModal({ x, all, onClose, onReview, onWithdraw }: { x: WlaStatement; all: WlaStatement[]; onClose: () => void; onReview?: () => void; onWithdraw?: () => void; onError: (m: string) => void }) {
   const wf = useWorkflow()
+  const viewFile = useViewFile()
   const chain = all.filter((y) => y.rootId === x.rootId).sort((a, b) => a.version - b.version)
   const task = x.taskId ? wf.tasks.find((t) => t.id === x.taskId) : undefined
   const views = x.access.filter((a) => a.action === 'View').length
@@ -246,11 +224,10 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw, onError }: { x:
       footer={
         <>
           {onWithdraw ? <Button variant="secondary" onClick={onWithdraw}>Withdraw</Button> : null}
-          {apiEnabled && x.fileId ? (
-            <Button variant="secondary" icon="download" onClick={() => void logWlaAccessAsync(x.id, actorName(), 'Download').catch((e) => onError((e as Error).message))}>
-              Download statement
-            </Button>
-          ) : null}
+          {/* client 14.12.2026: statements are view-only (no download) */}
+          <Button variant="secondary" icon="eye" onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}>
+            View statement
+          </Button>
           {onReview ? <Button onClick={onReview}>Review statement</Button> : <Button variant="secondary" onClick={onClose}>Close</Button>}
         </>
       }

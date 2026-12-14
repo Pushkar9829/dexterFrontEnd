@@ -34,6 +34,8 @@ export type TdsDoc = {
   franchiseName: string
   fy: string
   period: TdsPeriod
+  /** client 14.12.2026: letter month (YYYY-MM); FY and quarter are derived from it. Older letters have none. */
+  month?: string
   docType: TdsDocType
   tdsAmount?: number
   file: { name: string; size: number }
@@ -92,19 +94,21 @@ export const useTdsLetters = () => {
   return tdsStore.use()
 }
 
-export type TdsInput = { frId: string; fy: string; period: TdsPeriod | ''; docType: TdsDocType | ''; tdsAmount: string; fileName: string; size: number; remarks: string; replacingId?: string; hitachiCode?: string; atmId?: string; clDate?: string; actionTaken?: TdsAction | '' }
+export type TdsInput = { frId: string; fy: string; period: TdsPeriod | ''; docType: TdsDocType | ''; tdsAmount: string; fileName: string; size: number; remarks: string; replacingId?: string; hitachiCode?: string; atmId?: string; clDate?: string; actionTaken?: TdsAction | ''; month?: string }
 
 /** §7 "Document Validation". */
-export function checksFor(i: { frId: string; fy: string; period: string; docType: string; fileName: string; size: number }, existing: TdsDoc[], replacingId?: string): TdsCheck[] {
+export function checksFor(i: { frId: string; fy: string; period: string; docType: string; fileName: string; size: number; month?: string; atmId?: string }, existing: TdsDoc[], replacingId?: string): TdsCheck[] {
   const fr = franchiseStore.get().find((f) => f.id === i.frId)
-  const dup = existing.find((d) => d.frId === i.frId && d.fy === i.fy && d.period === i.period && d.docType === i.docType && d.status === 'Active' && d.id !== replacingId)
+  // client 14.12.2026: monthly letters are unique per franchise + ATM + month (as the backend); older ones per FY + quarter
+  const sameSlot = (d: TdsDoc) => (i.month ? d.month === i.month && (!i.atmId || d.atmId === i.atmId) : !d.month && d.fy === i.fy && d.period === i.period)
+  const dup = existing.find((d) => d.frId === i.frId && sameSlot(d) && d.docType === i.docType && d.status === 'Active' && d.id !== replacingId)
   return [
     { label: 'PDF file', ok: /\.pdf$/i.test(i.fileName), note: i.fileName || 'no file' },
     { label: `Size ≤ ${TDS_MAX_MB} MB and not empty`, ok: i.size > 0 && i.size <= TDS_MAX_MB * 1024 * 1024 },
     { label: 'Franchise exists in Franchise Master', ok: !!fr, note: fr ? `${fr.name}${fr.status !== 'Active' ? ' (Inactive)' : ''}` : undefined },
     { label: 'Financial year valid (not future)', ok: (FINANCIAL_YEARS as readonly string[]).includes(i.fy) && i.fy <= CURRENT_FY },
     { label: 'Period & document type selected', ok: !!i.period && !!i.docType },
-    { label: 'No active document for the same franchise / FY / period / type', ok: !dup, note: dup ? `${dup.id} — use "Replace" to supersede` : undefined },
+    { label: i.month ? 'No active document for the same franchise / ATM / month / type' : 'No active document for the same franchise / FY / period / type', ok: !dup, note: dup ? `${dup.id} — use "Replace" to supersede` : undefined },
   ]
 }
 
@@ -119,7 +123,7 @@ export function uploadTds(i: TdsInput, role: string): { error?: string; checks?:
   const doc: TdsDoc = {
     id, frId: i.frId, franchiseName: frName(i.frId), fy: i.fy, period: i.period as TdsPeriod, docType: i.docType as TdsDocType, tdsAmount: Number(i.tdsAmount) || undefined,
     file: { name: i.fileName, size: i.size }, checks, uploadedBy: actorName(), uploaderRole: role, uploadedAt: nowIso(), status: 'Active', version: prev ? prev.version + 1 : 1, replaces: prev?.id, remarks: i.remarks.trim() || undefined, access: [],
-    hitachiCode: i.hitachiCode?.trim() || undefined, atmId: i.atmId || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined,
+    hitachiCode: i.hitachiCode?.trim() || undefined, atmId: i.atmId || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined, month: i.month || undefined,
   }
   tdsStore.set((l) => [doc, ...l.map((d) => (d.id === prev?.id ? { ...d, status: 'Superseded' as const, supersededBy: id } : d))])
   logAudit('TDS Letter', id, prev ? `Uploaded (replaces ${prev.id})` : 'Uploaded', `${doc.franchiseName} · FY ${doc.fy} · ${doc.period}`)
@@ -159,14 +163,14 @@ export function exportTdsCsv(rows: TdsDoc[], name = 'tds-document-master') {
 
 // ── API mode (backend /tds-letters) ──────────────────────────────────────
 type ApiTds = {
-  tdsId: string; frId: string; franchiseName: string; fy: string; period: TdsPeriod; docType: TdsDocType; tdsAmountPaise?: number; file: { fileId: string; name: string; size: number; mimeType?: string }
+  tdsId: string; frId: string; franchiseName: string; fy: string; period: TdsPeriod; month?: string; docType: TdsDocType; tdsAmountPaise?: number; file: { fileId: string; name: string; size: number; mimeType?: string }
   checks?: TdsCheck[]; uploadedBy: string; uploadedByName?: string; uploaderRole?: string; uploadedAt: string; status: TdsStatus; version: number; replaces?: string; supersededBy?: string
   remarks?: string; hitachiCode?: string; atmId?: string; siteId?: string; clDate?: string; actionTaken?: TdsAction; withdrawnReason?: string; reviewedByName?: string; reviewedAt?: string; reviewNote?: string; access?: { at: string; by: string; action: 'View' | 'Download'; channel: TdsAccess['channel']; frId?: string }[]
 }
 
 export function fromApiTds(d: ApiTds): TdsDoc {
   return {
-    id: d.tdsId, frId: d.frId, franchiseName: d.franchiseName, fy: d.fy, period: d.period, docType: d.docType, tdsAmount: d.tdsAmountPaise != null ? fromPaise(d.tdsAmountPaise) : undefined,
+    id: d.tdsId, frId: d.frId, franchiseName: d.franchiseName, fy: d.fy, period: d.period, month: d.month, docType: d.docType, tdsAmount: d.tdsAmountPaise != null ? fromPaise(d.tdsAmountPaise) : undefined,
     file: { name: d.file?.name ?? '', size: d.file?.size ?? 0 }, fileId: d.file?.fileId, checks: d.checks ?? [], uploadedBy: d.uploadedByName ?? d.uploadedBy, uploaderRole: d.uploaderRole ?? '', uploadedAt: d.uploadedAt,
     status: d.status, version: d.version, replaces: d.replaces, supersededBy: d.supersededBy, remarks: d.remarks, withdrawnReason: d.withdrawnReason,
     reviewedBy: d.reviewedByName, reviewedAt: d.reviewedAt, reviewNote: d.reviewNote, hitachiCode: d.hitachiCode, atmId: d.atmId, siteId: d.siteId, clDate: d.clDate, actionTaken: d.actionTaken,
@@ -196,7 +200,7 @@ export async function uploadTdsAsync(i: TdsInput, role: string, raw?: File | nul
   try {
     const fileId = await uploadDoc(raw, { purpose: 'tds', entity: 'TdsDoc' })
     const d = await apiCall(() =>
-      post<ApiTds>('/tds-letters', { frId: i.frId, fy: i.fy, period: i.period, docType: i.docType, tdsAmountPaise: i.tdsAmount !== '' ? toPaise(Number(i.tdsAmount)) : undefined, fileId, remarks: i.remarks.trim() || undefined, replacingId: i.replacingId,
+      post<ApiTds>('/tds-letters', { frId: i.frId, fy: i.fy, period: i.period, month: i.month || undefined, docType: i.docType, tdsAmountPaise: i.tdsAmount !== '' ? toPaise(Number(i.tdsAmount)) : undefined, fileId, remarks: i.remarks.trim() || undefined, replacingId: i.replacingId,
         hitachiCode: i.hitachiCode?.trim() || undefined, atmId: i.atmId || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined }),
     )
     const doc = upsertTds(d)

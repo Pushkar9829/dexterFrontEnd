@@ -6,26 +6,23 @@ import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
-import { TDS_ACTIONS, exportTdsCsv, loadTdsAccessLog, loadTdsAccessLogs, openTdsAsync, reviewTdsAsync, tdsLoader, useTdsLetters, withdrawTdsAsync, type TdsDoc } from '@/data/tdsLetters'
+import { TDS_ACTIONS, loadTdsAccessLogs, reviewTdsAsync, tdsLoader, useTdsLetters, withdrawTdsAsync, type TdsDoc } from '@/data/tdsLetters'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
-import { contains, day, NoAccess, onSelect, siteInfo, todayIso, useFranchiseContacts, when } from '../shared'
+import { contains, NoAccess, onSelect, siteInfo, todayIso, useFranchiseContacts, when } from '../shared'
 import { useEodRights } from '../eod/common'
-import { useSites } from '@/data/network'
-import { frNameOf } from '@/data/eodStore'
 import { periodLabel } from '@/data/wlaStatements'
 import { monthOptions } from '../sumitForm'
-import { fyOf, quarterOf } from './period'
+import { TDS_ROW_STATUSES, exportTdsTable, useTdsColumns, useTdsRows, type TdsRow } from './tdsTable'
 
-const FILTERS = ['tab', 'q', 'probe', 'month', 'site', 'atm', 'fr', 'state', 'up', 'hc', 'ac', 'act'] as const
+const FILTERS = ['tab', 'q', 'probe', 'month', 'atm', 'fr', 'state', 'up', 'hc', 'ac', 'act'] as const
 type LogRow = TdsDoc['access'][number] & { key: string; doc: TdsDoc }
-// client 14.12.2026: Sumit's "TDS Letters – Monthly Upload Status" (frontend-main TdsLettersList.tsx). For the chosen month
-// (its financial year and quarter) every ATM shows once: Uploaded when its letter is in, otherwise Pending.
-const DRAFT_KEYS = ['month', 'site', 'atm', 'fr', 'state', 'up', 'hc', 'ac', 'act'] as const
+// client 14.12.2026: for the chosen month only the current letter of each ATM shows (older superseded versions are
+// left out) and the ones under rectification (withdrawn, waiting for a corrected upload). No Site ID column / filter.
+const DRAFT_KEYS = ['month', 'atm', 'fr', 'state', 'up', 'hc', 'ac', 'act'] as const
 type Draft = Record<(typeof DRAFT_KEYS)[number], string>
-type Row = { key: string; d?: TdsDoc; atmId: string; siteId: string; frName: string; status: string; action: string }
 
 export default function TdsList() {
   const contacts = useFranchiseContacts()
@@ -40,44 +37,55 @@ export default function TdsList() {
   const [withdraw, setWithdraw] = useState<TdsDoc | null>(null)
   const [review, setReview] = useState<TdsDoc | null>(null)
   const [extra, setExtra] = useState(false)
-  const { sites } = useSites()
   const tab = values.tab === 'log' || values.tab === 'visibility' ? values.tab : 'master'
   const month = values.month || todayIso().slice(0, 7)
   const [draft, setDraft] = useState<Draft>(() => ({ ...(Object.fromEntries(DRAFT_KEYS.map((k) => [k, values[k] ?? ''])) as Draft), month }))
   const dset = (k: keyof Draft) => onSelect((v) => setDraft((p) => ({ ...p, [k]: v })))
 
-  const allRows = useMemo<Row[]>(() => {
-    const fy = fyOf(month)
-    const q = quarterOf(month)
-    const inMonth = docs.filter((d) => d.fy === fy && d.period === q)
-    const docRows: Row[] = inMonth.map((d) => ({
-      key: d.id, d, atmId: d.atmId ?? '', siteId: siteInfoId(d.atmId, sites), frName: d.franchiseName,
-      status: d.status === 'Active' ? 'Uploaded' : d.status, action: d.actionTaken ?? (d.reviewedAt ? 'Verified' : 'Review'),
-    }))
-    const covered = new Set(inMonth.filter((d) => d.status === 'Active').flatMap((d) => [d.atmId ? `a:${d.atmId}` : `f:${d.frId}`]))
-    const pending: Row[] = sites
-      .filter((s) => s.atmId && s.frId && !covered.has(`a:${s.atmId}`) && !covered.has(`f:${s.frId}`))
-      .map((s) => ({ key: `p-${s.siteId}`, atmId: s.atmId, siteId: s.siteId, frName: frNameOf(s.frId), status: 'Pending', action: 'Send Reminder' }))
-    return [...docRows, ...pending]
-  }, [docs, sites, month])
+  const allRows = useTdsRows(docs, month)
   const rows = useMemo(
     () =>
       allRows.filter((r) => {
-        const info = siteInfo(r.atmId)
+        const info = siteInfo(r.d.atmId)
         return (
-          (!values.site || r.siteId === values.site) &&
-          (!values.atm || r.atmId === values.atm) &&
-          (!values.fr || r.frName === values.fr) &&
+          (!values.atm || r.d.atmId === values.atm) &&
+          (!values.fr || r.d.franchiseName === values.fr) &&
           (!values.state || info.state === values.state) &&
           (!values.up || r.status === values.up) &&
-          (!values.hc || r.d?.hitachiCode === values.hc) &&
+          (!values.hc || r.d.hitachiCode === values.hc) &&
           (!values.ac || info.acStatus === values.ac) &&
           (!values.act || r.action === values.act) &&
-          contains(values.q, r.d?.id, r.atmId, r.siteId, r.frName, r.d?.file.name)
+          contains(values.q, r.d.id, r.d.atmId, r.d.franchiseName, r.d.file.name)
         )
       }),
-    [allRows, values.site, values.atm, values.fr, values.state, values.up, values.hc, values.ac, values.act, values.q],
+    [allRows, values.atm, values.fr, values.state, values.up, values.hc, values.ac, values.act, values.q],
   )
+  const columns = useTdsColumns({
+    rows,
+    contacts,
+    actions: (r: TdsRow) => {
+      const d = r.d
+      return (
+        <>
+          {d.status === 'Active' && !d.reviewedAt && apiEnabled && rights.verify ? (
+            <Button size="sm" variant="ghost" disabled={d.uploadedBy === actorName()} title={d.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => setReview(d)}>
+              Review
+            </Button>
+          ) : null}
+          {(rights.create || rights.verify) ? (
+            <Button size="sm" variant="secondary" icon={d.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(d.status === 'Active' ? `/operations/tds/upload?replace=${d.id}` : '/operations/tds/upload')}>
+              {d.status === 'Active' ? 'Replace' : 'Re-upload'}
+            </Button>
+          ) : null}
+          {d.status === 'Active' && (rights.verify || rights.approve) ? (
+            <Button size="sm" variant="danger" onClick={() => setWithdraw(d)}>
+              Withdraw
+            </Button>
+          ) : null}
+        </>
+      )
+    },
+  })
   const opts = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
   const log = useMemo<LogRow[]>(
     () => docs.flatMap((d) => d.access.map((a, i) => ({ ...a, key: `${d.id}-${i}`, doc: d }))).sort((a, b) => b.at.localeCompare(a.at)),
@@ -95,15 +103,13 @@ export default function TdsList() {
   const filtered = DRAFT_KEYS.some((k) => k !== 'month' && values[k]) || !!values.q
   const clearAll = () => {
     setDraft({ ...(Object.fromEntries(DRAFT_KEYS.map((k) => [k, ''])) as Draft), month: todayIso().slice(0, 7) })
-    update({ q: '', month: '', site: '', atm: '', fr: '', state: '', up: '', hc: '', ac: '', act: '' })
+    update({ q: '', month: '', atm: '', fr: '', state: '', up: '', hc: '', ac: '', act: '' })
   }
   const exportRows = () => {
-    const ds = rows.filter((r) => r.d).map((r) => r.d!)
-    if (!ds.length) return toast.error('No uploaded letters to download for these filters.')
-    exportTdsCsv(ds)
+    if (!rows.length) return toast.error('No letters to download for these filters.')
+    exportTdsTable(rows, contacts, `tds-letters-${month}`)
   }
   const probeDocs = docs.filter((d) => d.frId === values.probe && d.status === 'Active')
-  const logAndToast = (p: Promise<unknown>) => void p.catch((e) => toast.error((e as Error).message))
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -123,7 +129,7 @@ export default function TdsList() {
 
       <Card className="mb-3 shrink-0">
         <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and manage TDS letter records." />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+        <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="Month & Year" required>
             <Select value={draft.month} onChange={dset('month')}>
               {monthOptions(draft.month).map((m) => (
@@ -131,34 +137,28 @@ export default function TdsList() {
               ))}
             </Select>
           </Field>
-          <Field label="Site ID">
-            <Select value={draft.site} onChange={dset('site')}>
-              <option value="">Select site ID</option>
-              {opts(allRows.map((r) => r.siteId)).map((x) => <option key={x}>{x}</option>)}
-            </Select>
-          </Field>
           <Field label="ATM ID">
             <Select value={draft.atm} onChange={dset('atm')}>
               <option value="">Select ATM ID</option>
-              {opts(allRows.map((r) => r.atmId)).map((x) => <option key={x}>{x}</option>)}
+              {opts(allRows.map((r) => r.d.atmId ?? '')).map((x) => <option key={x}>{x}</option>)}
             </Select>
           </Field>
           <Field label="Franchise Name">
             <Select value={draft.fr} onChange={dset('fr')}>
               <option value="">Select franchise</option>
-              {opts(allRows.map((r) => r.frName)).map((x) => <option key={x}>{x}</option>)}
+              {opts(allRows.map((r) => r.d.franchiseName)).map((x) => <option key={x}>{x}</option>)}
             </Select>
           </Field>
           <Field label="State">
             <Select value={draft.state} onChange={dset('state')}>
               <option value="">Select state</option>
-              {opts(allRows.map((r) => siteInfo(r.atmId).state)).map((x) => <option key={x}>{x}</option>)}
+              {opts(allRows.map((r) => siteInfo(r.d.atmId).state)).map((x) => <option key={x}>{x}</option>)}
             </Select>
           </Field>
-          <Field label="Upload Status">
+          <Field label="Status">
             <Select value={draft.up} onChange={dset('up')}>
               <option value="">Select status</option>
-              {['Uploaded', 'Pending', 'Superseded', 'Withdrawn'].map((x) => <option key={x}>{x}</option>)}
+              {TDS_ROW_STATUSES.map((x) => <option key={x}>{x}</option>)}
             </Select>
           </Field>
         </div>
@@ -173,7 +173,7 @@ export default function TdsList() {
             <Field label="A/C Status">
               <Select value={draft.ac} onChange={dset('ac')}>
                 <option value="">All</option>
-                {opts(allRows.map((r) => siteInfo(r.atmId).acStatus)).map((x) => <option key={x}>{x}</option>)}
+                {opts(allRows.map((r) => siteInfo(r.d.atmId).acStatus)).map((x) => <option key={x}>{x}</option>)}
               </Select>
             </Field>
             <Field label="Action to be Taken">
@@ -226,68 +226,10 @@ export default function TdsList() {
               <DataTable
                 loading={load.loading && !docs.length}
                 rows={rows.slice((page - 1) * limit, page * limit)}
-                rowKey={(r: Row) => r.key}
-                minWidth={1600}
-                empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title="No records found matching filters" description="Try resetting or modifying filter criteria." />}
-                // client 13.12.2026: Sumit's TDS Letters columns, same order (frontend-main TdsLettersList.tsx)
-                columns={[
-                  { key: 'sn', header: 'S.N.', align: 'center', cell: (r: Row) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
-                  { key: 'fy', header: 'Month', cell: (r: Row) => <span className="block whitespace-nowrap"><span className="block">{periodLabel(month)}</span>{r.d ? <span className="block text-[11px] text-muted">FY {r.d.fy} · {r.d.period}</span> : null}</span> },
-                  { key: 'hc', header: 'Hitachi Code', cell: (r: Row) => <span className="whitespace-nowrap">{r.d?.hitachiCode || '—'}</span> },
-                  { key: 'atm', header: 'ATM ID', cell: (r: Row) => <span className="whitespace-nowrap font-medium text-ink">{r.atmId || '—'}</span> },
-                  { key: 'loc', header: 'Location', cell: (r: Row) => <span className="block max-w-[12rem] truncate">{siteInfo(r.atmId).location || '—'}</span> },
-                  { key: 'fr', header: 'Franchise Name', cell: (r: Row) => <span className="block max-w-56 truncate" title={r.frName}>{r.frName}</span> },
-                  { key: 'mob', header: 'Contact No.', cell: (r: Row) => <span className="whitespace-nowrap tabular-nums">{siteInfo(r.atmId, contacts).contact || '—'}</span> },
-                  { key: 'state', header: 'State', cell: (r: Row) => <span className="whitespace-nowrap">{siteInfo(r.atmId).state || '—'}</span> },
-                  { key: 'cl', header: 'CL Date', cell: (r: Row) => <span className="whitespace-nowrap">{r.d?.clDate ? day(r.d.clDate) : '—'}</span> },
-                  { key: 'ac', header: 'A/C Status', cell: (r: Row) => <span className="whitespace-nowrap">{siteInfo(r.atmId).acStatus || '—'}</span> },
-                  { key: 'st', header: 'Upload Status', cell: (r: Row) => <Badge tone={r.status === 'Uploaded' ? 'success' : r.status === 'Pending' ? 'danger' : 'neutral'}>{r.status}</Badge> },
-                  { key: 'rmk', header: 'Remark', cell: (r: Row) => <span className="block max-w-[12rem] truncate text-xs" title={r.d?.remarks}>{r.d?.remarks || '—'}</span> },
-                  {
-                    key: 'at',
-                    header: 'Action Taken',
-                    cell: (r: Row) =>
-                      r.action === 'Review' && r.d && apiEnabled && rights.verify && r.d.status === 'Active' ? (
-                        <Button size="sm" variant="ghost" disabled={r.d.uploadedBy === actorName()} title={r.d.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => setReview(r.d!)}>
-                          Review
-                        </Button>
-                      ) : (
-                        <span className={`whitespace-nowrap font-medium ${r.action === 'Verified' ? 'text-success-700' : 'text-warning-700'}`}>{r.action}</span>
-                      ),
-                  },
-                  {
-                    key: 'act',
-                    header: 'Action',
-                    cell: (r: Row) => {
-                      const d = r.d
-                      if (!d) return rights.create ? <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate('/operations/tds/upload')}>Upload</Button> : null
-                      return (
-                        <span className="flex justify-end gap-1 whitespace-nowrap">
-                          {apiEnabled ? (
-                            <>
-                              <Button size="sm" variant="ghost" onClick={() => logAndToast(loadTdsAccessLog(d.id))}>
-                                Log
-                              </Button>
-                              {d.fileId ? <Button size="sm" variant="ghost" icon="eye" aria-label="View TDS Letter" title="View TDS Letter" onClick={() => logAndToast(openTdsAsync(d.id, 'Download').then(() => loadTdsAccessLog(d.id)))} /> : null}
-                            </>
-                          ) : null}
-                          {d.status === 'Active' && (rights.create || rights.verify) ? (
-                            <>
-                              <Button size="sm" variant="secondary" icon="refresh" onClick={() => navigate(`/operations/tds/upload?replace=${d.id}`)}>
-                                Replace
-                              </Button>
-                              {rights.verify || rights.approve ? (
-                                <Button size="sm" variant="danger" onClick={() => setWithdraw(d)}>
-                                  Withdraw
-                                </Button>
-                              ) : null}
-                            </>
-                          ) : null}
-                        </span>
-                      )
-                    },
-                  },
-                ]}
+                rowKey={(r: TdsRow) => r.key}
+                minWidth={1300}
+                empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No records found matching filters' : 'No TDS letters for this month'} description={filtered ? 'Try resetting or modifying filter criteria.' : 'Current letters and the ones under rectification show here.'} />}
+                columns={columns}
               />
               {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
             </>
@@ -415,9 +357,4 @@ function ReviewModal({ d, onClose }: { d: TdsDoc; onClose: () => void }) {
       {err ? <Alert tone="error" className="mt-2">{err}</Alert> : null}
     </Modal>
   )
-}
-
-/** Site ID of an ATM from the site master (letters store only the ATM). */
-function siteInfoId(atmId: string | undefined, sites: { atmId: string; siteId: string }[]) {
-  return (atmId && sites.find((s) => s.atmId === atmId)?.siteId) || ''
 }

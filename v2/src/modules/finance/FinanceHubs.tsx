@@ -57,14 +57,13 @@ export function GstHub() {
   return (
     <FlowHub
       title="GST"
-      sub="GST details of franchises, monthly invoices and payments"
+      sub="GST details of franchises and monthly invoices"
       tag="Tax & Invoices"
       links={[
         { to: '/finance/gst/mapping', label: 'GST Mapping', icon: 'layers', desc: 'Franchise GST details: legal name, GSTIN, PAN and state' },
         { to: '/finance/gst/invoice', label: 'GST Invoice', icon: 'fileText', desc: 'Monthly GST invoice records, payment reconciliation and new entries' },
         { to: '/finance/gst/monthly-run', label: 'Monthly Run', icon: 'refresh', desc: 'Generate the month’s GST invoices for every franchise' },
         { to: '/finance/gst/exceptions', label: 'Exceptions', icon: 'alertTriangle', desc: 'Invoices the monthly run could not make, to resolve or override' },
-        { to: '/finance/gst/payments', label: 'Payments', icon: 'wallet', desc: 'Paid, partly paid and outstanding GST invoices' },
         { to: '/finance/gst/dispatch-log', label: 'Dispatch Log', icon: 'mail', desc: 'Invoice e-mails sent and failed' },
       ]}
     />

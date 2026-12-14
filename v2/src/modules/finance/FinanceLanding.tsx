@@ -51,12 +51,11 @@ const SECTIONS: Section[] = [
   },
   {
     title: 'GST',
-    sub: 'Manage GST compliance, invoicing and payment processes.',
+    sub: 'Manage GST compliance, invoicing and dispatch.', // client 14.12.2026: GST Invoice Payment box removed
     cols: 'xl:grid-cols-4',
     boxes: [
       { to: '/finance/gst/mapping', label: 'GST Mapping', desc: 'Map GST details with vendor, site and franchise', icon: 'dashboard', tone: 'blue' },
       { to: '/finance/gst/invoices', label: 'GST Monthly Invoice & Dispatch Details', desc: 'Generate & manage monthly GST invoices and dispatch details', icon: 'fileText', tone: 'purple' },
-      { to: '/finance/gst/payments', label: 'GST Invoice Payment', desc: 'Invoice payment processing & status', icon: 'banknote', tone: 'emerald' },
     ],
   },
   {
@@ -70,12 +69,11 @@ const SECTIONS: Section[] = [
   },
   {
     title: 'HR Payment',
-    sub: 'Manage staff salary, reimbursements and site related expenses.',
+    sub: 'Manage staff salary and reimbursements.', // client 14.12.2026: Site Expenses lives under Plan Mapping & Site Expenses only
     cols: 'xl:grid-cols-4',
     boxes: [
       { to: '/finance/hr-payments/salary', label: 'Staff Salary', desc: 'Manage staff salary, payroll & disbursement', icon: 'users', tone: 'blue' },
       { to: '/finance/hr-payments/expenses', label: 'Expenses', desc: 'Record & track departmental expenses', icon: 'receipt', tone: 'purple' },
-      { to: '/operations/site-expenses', label: 'Site Expenses', desc: 'Manage site level expenses & approvals', icon: 'building', tone: 'emerald' },
     ],
   },
 ]

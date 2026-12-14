@@ -3,11 +3,13 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
-import { WLA_FILE_TYPES, WLA_MAX_MB, periodLabel, runChecks, uploadWlaAsync, useWlaStatements } from '@/data/wlaStatements'
+import { WLA_FILE_TYPES, WLA_MAX_MB, logWlaAccessAsync, periodLabel, runChecks, uploadWlaAsync, useWlaStatements } from '@/data/wlaStatements'
+import { actorName } from '@/data/workflow'
 import { Alert, Card, CardHeader, Field, Input, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
+import { newestFirst, useViewFile } from '../viewFile'
 import { AtmSearch, DocsCard, FetchedBoxes, FormFooter, BigDrop, RemarksCard, monthOptions, useAtmDetails, withPicked } from '../sumitForm'
 
 export default function WlaUpload() {
@@ -38,8 +40,14 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
   const site = sites.find((s) => s.siteId === siteId)
   // UAT 07.12.2026 p22: searched by ATM ID only; Site ID, franchisee, mobile, model and email are fetched
   const boxes = useAtmDetails(site)
-  const uploaded = list.filter((x) => site && x.siteId === site.siteId && (!period || x.period === period))
-  const checks = runChecks({ site, period, fileName: file?.name ?? '', size: file?.size ?? 0, readable }, list, replacing?.id)
+  const uploaded = list.filter((x) => site && x.siteId === site.siteId && (!period || x.period === period)).sort(newestFirst)
+  const viewFile = useViewFile()
+  // client 14.12.2026: view-only (opens the stored file, logged as a View); no download here
+  const viewDoc = (id: string) => {
+    const x = list.find((y) => y.id === id)
+    if (x) viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))
+  }
+  const checks =runChecks({ site, period, fileName: file?.name ?? '', size: file?.size ?? 0, readable }, list, replacing?.id)
   const failing = checks.filter((c) => !c.ok)
   const docs = withPicked(
     uploaded.map((x) => ({ id: x.id, name: x.file.name, at: x.uploadedAt, by: x.uploadedBy, size: x.file.size, status: x.status })),
@@ -133,7 +141,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         </div>
       </Card>
 
-      <DocsCard docs={docs} onRemovePicked={() => setFile(null)} onView={(id) => navigate(`/operations/wla-statement?open=${id}`)} />
+      <DocsCard docs={docs} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} />
 
       <RemarksCard value={remarks} onChange={setRemarks} />
 
