@@ -1,6 +1,6 @@
 import { onLiveChange } from '@/lib/live'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { fetchAll } from '@/data/bizApi'
@@ -24,6 +24,10 @@ import { DOC_KINDS, DOC_META, FileButton, LEGAL_STATUSES, StatusPill, ViewOnlyNo
 // returns their own documents in one call).
 
 const HIDDEN_TABS: DocKind[] = ['KYC', 'BNK']
+const PvcList = lazy(() => import('./PvcList'))
+const NoticeList = lazy(() => import('./NoticeList'))
+/** client 14.12.2026 (4:06 pm): PVC (register) and Notice tabs in the Legal documents table. */
+const NOTICE_TAB = 'NOT'
 type Overview = { byStatus: Record<string, number>; byKind: { kind: DocKind; status: string; count: number }[]; overdue: number; sites: number; sitesCleared: number; cheques: number; chequesPendingAck: number; pvcExpiringIn30Days: number; otherDocsPendingReview: number }
 type DirSite = { siteId: string; frId?: string; location?: string; district?: string; state?: string }
 
@@ -59,6 +63,7 @@ export default function LegalDocuments() {
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   // client 14.12.2026: no KYC or Bank mandate tab (old ?kind=KYC / BNK links show All); PVC has its own box.
   const kind = (DOC_KINDS as string[]).includes(values.kind) && !HIDDEN_TABS.includes(values.kind as DocKind) ? (values.kind as DocKind) : ''
+  const register = kind === 'PVC' || values.kind === NOTICE_TAB ? (values.kind as 'PVC' | 'NOT') : null
   const status = values.status === NEEDS || (LEGAL_STATUSES as string[]).includes(values.status) ? values.status : ''
   const overdue = values.due === 'overdue'
   const q = values.q.trim()
@@ -66,7 +71,7 @@ export default function LegalDocuments() {
   const [exporting, setExporting] = useState(false)
   const [sites, setSites] = useState<Map<string, DirSite>>(new Map())
   const net = useNetworkIndex()
-  const uploadKind: UploadChoice | null = values.upload ? ([...DOC_KINDS, 'CHQ', 'OTH'] as string[]).includes(values.upload) ? (values.upload as UploadChoice) : 'LOI' : null
+  const uploadKind: UploadChoice | null = values.upload ? ([...DOC_KINDS, 'CHQ', 'OTH', NOTICE_TAB] as string[]).includes(values.upload) ? (values.upload as UploadChoice) : 'LOI' : null
 
   useEffect(() => {
     void (fr ? myDirectory() : directory()).then(setSites)
@@ -231,7 +236,7 @@ export default function LegalDocuments() {
       <PageHeader
         title={a.report ? 'Legal documents report' : fr ? 'My legal documents' : 'Legal documents'}
         meta={
-          loaded ? (
+          loaded && !register ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>
               {counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
@@ -250,7 +255,7 @@ export default function LegalDocuments() {
             <LinkButton to={rq('/legal/data', a.report)} variant="ghost" size="sm" icon="building">
               Sites
             </LinkButton>
-            {a.exportCsv ? (
+            {a.exportCsv && !register ? (
               <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!total}>
                 Export CSV
               </Button>
@@ -271,8 +276,8 @@ export default function LegalDocuments() {
                     PVC
                   </LinkButton>
                 ) : (
-                  <Button size="sm" icon="plus" onClick={() => update({ upload: kind || 'LOI' }, { replace: true })}>
-                    {kind ? DOC_META[kind].short : 'Upload signed copy'}
+                  <Button size="sm" icon="plus" onClick={() => update({ upload: register === NOTICE_TAB ? NOTICE_TAB : kind || 'LOI' }, { replace: true })}>
+                    {register === NOTICE_TAB ? 'Notice' : kind ? DOC_META[kind].short : 'Upload signed copy'}
                   </Button>
                 )}
               </>
@@ -284,15 +289,20 @@ export default function LegalDocuments() {
       {/* client 13.12.2026: one tab per document type; the table follows the tab */}
       <Tabs
         className="shrink-0"
-        value={kind}
-        onChange={(v: string) => update({ kind: v })}
-        tabs={[{ value: '', label: 'All', count: counts.ready ? counts.all : undefined }, ...DOC_KINDS.filter((k) => !HIDDEN_TABS.includes(k) && (fr || k !== 'PVC')).map((k) => ({ value: k, label: DOC_META[k].short, count: counts.ready ? counts.byKind[k] ?? 0 : undefined }))]}
+        value={register ?? kind}
+        onChange={(v: string) => (search.reset(), update({ kind: v, status: '', q: '', due: '' }))}
+        tabs={[
+          { value: '', label: 'All', count: counts.ready ? counts.all : undefined },
+          ...DOC_KINDS.filter((k) => !HIDDEN_TABS.includes(k) && k !== 'PVC').map((k) => ({ value: k, label: DOC_META[k].short, count: counts.ready ? counts.byKind[k] ?? 0 : undefined })),
+          { value: 'PVC', label: 'PVC' },
+          { value: NOTICE_TAB, label: 'Notice' },
+        ]}
       />
 
 
-      {/* client 14.12.2026: PVC is its own box (/legal/pvc); old ?kind=PVC links go there. */}
-      {kind === 'PVC' && !fr ? (
-        <Navigate to="/legal/pvc" replace />
+      {/* client 14.12.2026: the PVC tab shows the PVC register, the Notice tab the notices table. */}
+      {register ? (
+        <Suspense fallback={<Card className="min-h-72 flex-1" />}>{register === 'PVC' ? <PvcList embedded /> : <NoticeList />}</Suspense>
       ) : (
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">

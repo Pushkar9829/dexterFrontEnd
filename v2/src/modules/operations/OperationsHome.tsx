@@ -33,7 +33,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Service',
     items: [
       { to: '/operations/complaints', label: 'Complaints', icon: 'message', sub: 'View, manage and resolve customer complaints.' },
-      { to: '/operations/reconciliation', label: 'Reconciliation', icon: 'scale', sub: 'Manage failed transactions dispute, charge back dispute and settlements.' },
+      { to: '/operations/reconciliation/failed-txns', label: 'Failed txns dispute', icon: 'alertTriangle', sub: 'Customer disputes for failed ATM cash withdrawals and reversals.' },
+      { to: '/operations/reconciliation/charge-back', label: 'Charge back dispute', icon: 'refresh', sub: 'Charge-back notifications raised by issuing banks.' },
       { to: '/operations/daak', label: 'Postal and courier', icon: 'mail', sub: 'Manage daak (mail) records and related activities.' },
       { to: '/operations/franchise-uploads', label: 'Franchise uploads', icon: 'image', sub: 'Site photos, documents and KYC sent from the franchise app: verify, approve or reject.' },
     ],

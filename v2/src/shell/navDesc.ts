@@ -25,6 +25,8 @@ export const NAV_DESC: Record<string, string> = {
   // Service
   '/operations/complaints': 'Tickets, SLAs and escalations',
   '/operations/reconciliation': 'Failed transactions and charge-back disputes',
+  '/operations/reconciliation/failed-txns': 'Failed ATM withdrawal disputes and reversals',
+  '/operations/reconciliation/charge-back': 'Charge-backs raised by issuing banks',
   '/operations/franchise-uploads': 'Photos and files sent from the app',
   '/operations/daak': 'Postal mail and courier dispatch',
   // Cash & ATM operations

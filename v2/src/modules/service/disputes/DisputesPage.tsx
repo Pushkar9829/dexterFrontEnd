@@ -76,7 +76,7 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={tab === 'failed' ? 'Failed TXNs Dispute' : tab === 'chargeback' ? 'Charge Back Dispute' : 'Disputes & charge-backs'}
-        breadcrumbs={[{ label: 'Reconciliation', to: '/operations/reconciliation' }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }]}
         meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : '…'}</Badge>}
         singleLine
         actions={

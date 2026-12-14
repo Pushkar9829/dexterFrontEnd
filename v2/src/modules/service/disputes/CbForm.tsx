@@ -77,7 +77,7 @@ export default function CbForm() {
   const fe = (k: string) => errors[k]
   return (
     <div className="mx-auto w-full max-w-[1100px] space-y-3 pb-12">
-      <PageHeader title="Add Charge Back Dispute" breadcrumbs={[{ label: 'Reconciliation', to: '/operations/reconciliation' }, { label: 'Charge Back Dispute', to: rep(CB_BASE) }, { label: 'Add' }]} />
+      <PageHeader title="Add Charge Back Dispute" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Charge Back Dispute', to: rep(CB_BASE) }, { label: 'Add' }]} />
       <SignedInAs />
       {!allowed ? <Alert tone="warning">Your role cannot add charge-back disputes (CRM Executive / Admin).</Alert> : null}
 
