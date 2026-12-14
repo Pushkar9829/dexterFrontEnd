@@ -240,7 +240,6 @@ export default function SiteRecord() {
               <DetailList
                 items={[
                   { label: 'Site ID', value: site.siteId },
-                  { label: 'Site/LOI number', value: docs.find((d) => d.siteLoi)?.siteLoi ?? site.siteId },
                   { label: 'Location', value: site.location },
                   { label: 'Address', value: site.address },
                   { label: 'City / district', value: site.district },

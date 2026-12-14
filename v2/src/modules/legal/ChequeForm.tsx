@@ -5,7 +5,7 @@ import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, Pag
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useEmployees } from '~/modules/finance/lookup'
-import { CHEQUE_ACK, CHEQUE_BASE, CHEQUE_TYPES } from './ChequeList'
+import { CHEQUE_ACK, CHEQUE_BASE, CHEQUE_DISPATCH_TO, CHEQUE_NEW_TYPES } from './ChequeList'
 import { FilePicker, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type ChequeRec, type FileRef, type SiteInfo } from './shared'
 
 const ALLOTTED = ['Hitachi', 'Dexter', 'Bank', 'Both']
@@ -40,6 +40,9 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
     type: rec?.type ?? '',
     dispatchedBy: rec?.dispatchedBy ?? '',
     receivedBy: rec?.receivedBy ?? '',
+    courierName: rec?.courierName ?? '',
+    dispatchCourier: rec?.dispatchCourier ?? '',
+    dispatchedTo: rec?.dispatchedTo ?? '',
     podToBank: rec?.podToBank ?? '',
     bankPodDate: rec?.bankPodDate ?? '',
     frPod: rec?.frPod ?? '',
@@ -108,6 +111,9 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
         acknowledgement: f.acknowledgement,
         dispatchedBy: f.dispatchedBy.trim(),
         receivedBy: f.receivedBy.trim(),
+        courierName: f.courierName.trim(),
+        dispatchCourier: f.dispatchCourier.trim(),
+        dispatchedTo: f.dispatchedTo,
         documentType: f.documentType,
         documents: [...stored, ...uploaded].map((d) => ({ fileId: d.fileId, name: d.name, sizeKb: Math.max(0, Math.round(d.sizeKb || 0)), type: d.type || 'application/pdf' })),
         handoverStaff: f.handoverStaff.trim(),
@@ -147,58 +153,85 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
       <ViewOnlyNote />
       {err.form ? <Alert className="mb-3">{err.form}</Alert> : null}
       <div className="grid max-w-5xl gap-4">
-        {/* UAT 07.12.2026 p21: 1 Site details › 2 Auto-fetched details › 3 Cheque collection details › 4 Cheque details › 5 Upload documents › 6 Remark */}
+        {/* client 13.12.2026: 1 Sender details (site, ATM, franchise, mobile, model + Type) › 2 Cheque collection & dispatch
+            details › 3 Dispatched to Hitachi / BOI / BOB › 4 Cheque details › 5 Upload documents › 6 Remark */}
         <Card>
-          <CardHeader title="1 · Site details" icon="atm" />
-          <div className="p-4">
-            <SitePicker id="chq-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="2 · Auto-fetched details" icon="file" description="From the Site Master and the franchise; editable when blank." />
-          <div className="grid gap-3 p-4 sm:grid-cols-2">
-            <Field label="ATM ID" htmlFor="chq-atm">
-              <Input id="chq-atm" value={resolved?.atmId ?? rec?.atmId ?? ''} readOnly disabled />
-            </Field>
-            <Field label="FR Name" htmlFor="chq-fr">
-              <Input id="chq-fr" maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
-            </Field>
-            <Field label="Model" htmlFor="chq-model">
-              <Input id="chq-model" maxLength={20} value={f.model} onChange={set('model')} />
-            </Field>
-            <Field label="Mobile Number" htmlFor="chq-mob" error={err.mobileNumber}>
-              <Input id="chq-mob" inputMode="tel" maxLength={14} value={f.mobileNumber} invalid={!!err.mobileNumber} onChange={set('mobileNumber')} />
-            </Field>
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="3 · Cheque collection details" icon="truck" />
-          <div className="grid gap-3 p-4 sm:grid-cols-2">
+          <CardHeader title="1 · Sender details" icon="atm" />
+          <div className="grid gap-3 p-4 sm:grid-cols-4">
+            <div className="sm:col-span-3">
+              <SitePicker id="chq-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+            </div>
             <Field label="Type" required htmlFor="chq-type" error={err.type}>
               <Select id="chq-type" value={f.type} invalid={!!err.type} onChange={set('type')}>
                 <option value="">Select type</option>
-                {CHEQUE_TYPES.map((t) => (
+                {(f.type && !CHEQUE_NEW_TYPES.includes(f.type) ? [f.type, ...CHEQUE_NEW_TYPES] : CHEQUE_NEW_TYPES).map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </Select>
             </Field>
-            <Field label="Received By" htmlFor="chq-rby">
-              <Input id="chq-rby" maxLength={100} value={f.receivedBy} onChange={set('receivedBy')} />
+            <Field label="ATM ID" htmlFor="chq-atm">
+              <Input id="chq-atm" value={resolved?.atmId ?? rec?.atmId ?? ''} readOnly disabled />
             </Field>
-            <Field label="Dispatched By" htmlFor="chq-dby">
-              <Input id="chq-dby" maxLength={100} value={f.dispatchedBy} onChange={set('dispatchedBy')} />
+            <Field label="Franchise Name" htmlFor="chq-fr">
+              <Input id="chq-fr" maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
             </Field>
-            <Field label="FR POD" htmlFor="chq-fp">
-              <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
+            <Field label="Mobile Number" htmlFor="chq-mob" error={err.mobileNumber}>
+              <Input id="chq-mob" inputMode="tel" maxLength={14} value={f.mobileNumber} invalid={!!err.mobileNumber} onChange={set('mobileNumber')} />
             </Field>
-            <Field label="POD to WLAO" htmlFor="chq-pb">
-              <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
+            <Field label="Model" htmlFor="chq-model">
+              <Input id="chq-model" maxLength={20} value={f.model} onChange={set('model')} />
             </Field>
-            <Field label="FR POD Date" htmlFor="chq-fpd">
-              <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
-            </Field>
-            <Field label="WLAO POD Date" htmlFor="chq-pbd">
-              <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="2 · Cheque collection & dispatch details" icon="truck" />
+          <div className="grid gap-4 p-4 lg:grid-cols-2">
+            <div className="rounded-lg border border-line p-3">
+              <p className="mb-2 text-[13px] font-semibold text-ink">Collection details</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="POD Date" htmlFor="chq-fpd">
+                  <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
+                </Field>
+                <Field label="POD Number" htmlFor="chq-fp">
+                  <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
+                </Field>
+                <Field label="Postal Service Name" htmlFor="chq-cps">
+                  <Input id="chq-cps" maxLength={100} placeholder="e.g. India Post" value={f.courierName} onChange={set('courierName')} />
+                </Field>
+                <Field label="Received By" htmlFor="chq-rby">
+                  <Input id="chq-rby" maxLength={100} value={f.receivedBy} onChange={set('receivedBy')} />
+                </Field>
+              </div>
+            </div>
+            <div className="rounded-lg border border-line p-3">
+              <p className="mb-2 text-[13px] font-semibold text-ink">Dispatched details</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="POD Date" htmlFor="chq-pbd">
+                  <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
+                </Field>
+                <Field label="POD Number" htmlFor="chq-pb">
+                  <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
+                </Field>
+                <Field label="Postal Service Name" htmlFor="chq-dps">
+                  <Input id="chq-dps" maxLength={100} placeholder="e.g. DTDC Courier" value={f.dispatchCourier} onChange={set('dispatchCourier')} />
+                </Field>
+                <Field label="Dispatched By" htmlFor="chq-dby">
+                  <Input id="chq-dby" maxLength={100} value={f.dispatchedBy} onChange={set('dispatchedBy')} />
+                </Field>
+              </div>
+            </div>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="3 · Dispatched to: Hitachi / BOI / BOB" icon="send" />
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <Field label="Dispatched To" htmlFor="chq-dto">
+              <Select id="chq-dto" value={f.dispatchedTo} onChange={set('dispatchedTo')}>
+                <option value="">Select</option>
+                {CHEQUE_DISPATCH_TO.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </Select>
             </Field>
             <Field label="Acknowledgement" htmlFor="chq-ack">
               <Select id="chq-ack" value={f.acknowledgement} onChange={set('acknowledgement')}>

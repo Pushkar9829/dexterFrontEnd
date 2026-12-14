@@ -221,7 +221,7 @@ function InfoCard({ r }: { r: InstallRecord }) {
       <MFacts
         cols={1}
         items={[
-          { label: 'Site / LOI Number', value: r.siteId },
+          { label: 'Site ID', value: r.siteId },
           { label: 'Name of Franchisee', value: fr?.name ?? r.frId },
           { label: 'FR Contact Number', value: fc.mobile || '—' },
           { label: 'FR Email', value: fc.email || '—' },

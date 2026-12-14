@@ -12,7 +12,10 @@ import { DateFilter } from './PvcList'
 import { registerPath } from './data'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type ChequeRec } from './shared'
 
-export const CHEQUE_TYPES = ['Employee', 'SMF', 'MF', 'FR', 'Party Vendor']
+/** List filter: every stored type. New records use CHEQUE_NEW_TYPES (client 13.12.2026). */
+export const CHEQUE_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor', 'Party Vendor']
+export const CHEQUE_NEW_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor']
+export const CHEQUE_DISPATCH_TO = ['Hitachi', 'BOI', 'BOB']
 export const CHEQUE_ACK = ['Acknowledged', 'Pending', 'Received', 'Rejected']
 export const CHEQUE_BASE = '/legal/fm-checks'
 const FILTERS = ['q', 'ack', 'type', 'franchise', 'bank', 'frFrom', 'frTo', 'bankFrom', 'bankTo'] as const

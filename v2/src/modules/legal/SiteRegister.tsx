@@ -178,8 +178,8 @@ export default function SiteRegister() {
   const exportRows = (pick: R[], name: string) => {
     downloadCsv(
       name,
-      ['Site/LOI number', 'Site ID', 'ATM ID', 'Location', 'City', 'State', 'Name of franchisee', 'Franchise ID', 'Contact number', 'Model', 'MF (Master Franchise)', 'Agreement status', 'Approved documents', 'Compliance'],
-      pick.map((r) => [r.loi, r.siteId, r.atmId, r.location, r.city, r.state, r.franchiseName, r.frId, r.contact, r.model, r.mf, r.agreementVersion ? `${r.agreement} · ${r.agreementVersion}` : r.agreement, `${r.approved} of ${DOC_SEQUENCE.length}`, r.cleared ? 'Legally cleared' : 'Compliance pending']),
+      ['Site ID', 'ATM ID', 'Location', 'City', 'State', 'Name of franchisee', 'Franchise ID', 'Contact number', 'Model', 'MF (Master Franchise)', 'Agreement status', 'Approved documents', 'Compliance'],
+      pick.map((r) => [r.siteId, r.atmId, r.location, r.city, r.state, r.franchiseName, r.frId, r.contact, r.model, r.mf, r.agreementVersion ? `${r.agreement} · ${r.agreementVersion}` : r.agreement, `${r.approved} of ${DOC_SEQUENCE.length}`, r.cleared ? 'Legally cleared' : 'Compliance pending']),
     )
     toast.success(`Exported ${pick.length} sites`)
   }
@@ -328,14 +328,14 @@ export default function SiteRegister() {
               },
               {
                 key: 'site',
-                header: sh('Site/LOI number', 'site'),
+                header: sh('Site ID', 'site'),
                 cell: (r: R) => (
                   <span className="block">
                     <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
                     <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
-                      {r.loi ? `${r.loi} · ` : ''}ATM {r.atmId || 'pending (Tech live)'}
+                      ATM {r.atmId || 'pending (Tech live)'}
                     </span>
                   </span>
                 ),

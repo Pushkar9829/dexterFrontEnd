@@ -1,6 +1,6 @@
 import { onLiveChange } from '@/lib/live'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { fetchAll } from '@/data/bizApi'
@@ -12,7 +12,6 @@ import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { ShareOriginalModal, UploadSignedModal, type UploadChoice } from './DocDialogs'
-import PvcList from './PvcList'
 import { myDocs, mySites, rq, useNetworkIndex } from './data'
 import { DOC_KINDS, DOC_META, FileButton, LEGAL_STATUSES, StatusPill, ViewOnlyNote, day, docPath, enc, errText, isOverdue, useLegalAccess, type DocKind, type LegalDoc } from './shared'
 
@@ -24,6 +23,7 @@ import { DOC_KINDS, DOC_META, FileButton, LEGAL_STATUSES, StatusPill, ViewOnlyNo
 // resubmission) and narrows the status with `overdue`. Only franchise users get a client-side view (GET /my/legal/docs
 // returns their own documents in one call).
 
+const HIDDEN_TABS: DocKind[] = ['KYC', 'BNK']
 type Overview = { byStatus: Record<string, number>; byKind: { kind: DocKind; status: string; count: number }[]; overdue: number; sites: number; sitesCleared: number; cheques: number; chequesPendingAck: number; pvcExpiringIn30Days: number; otherDocsPendingReview: number }
 type DirSite = { siteId: string; frId?: string; location?: string; district?: string; state?: string }
 
@@ -57,7 +57,8 @@ export default function LegalDocuments() {
   const { values, page, update } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
-  const kind = (DOC_KINDS as string[]).includes(values.kind) ? (values.kind as DocKind) : ''
+  // client 14.12.2026: no KYC or Bank mandate tab (old ?kind=KYC / BNK links show All); PVC has its own box.
+  const kind = (DOC_KINDS as string[]).includes(values.kind) && !HIDDEN_TABS.includes(values.kind as DocKind) ? (values.kind as DocKind) : ''
   const status = values.status === NEEDS || (LEGAL_STATUSES as string[]).includes(values.status) ? values.status : ''
   const overdue = values.due === 'overdue'
   const q = values.q.trim()
@@ -77,9 +78,6 @@ export default function LegalDocuments() {
   const mine = useApi(() => (fr ? myDocs() : Promise.resolve(null)), [fr])
   const list = useApi(() => (clientMode ? Promise.resolve(null) : get<Page<LegalDoc>>('/legal/docs', { ...query, page, limit, sort: '-updatedAt' })), [clientMode, kind, status, overdue, q, page, limit])
   const overview = useApi(() => (fr ? Promise.resolve(null) : get<Overview>('/legal/overview')), [fr])
-  // PVC tab lists PVC records (GET /legal/pvc), so its count is the record total, not uploaded PVC documents (client 13.12.2026)
-  const pvcRecords = useApi(() => (fr ? Promise.resolve(null) : get<Page<unknown>>('/legal/pvc', { page: 1, limit: 1 }).then((x) => x.total)), [fr])
-  const pvcTab = kind === 'PVC' && !fr
 
   const pool = fr ? mine.data : null
   // /my/legal/docs carries no frId: a franchise user's documents all belong to their own franchise (the one index entry).
@@ -142,10 +140,10 @@ export default function LegalDocuments() {
       const dir = clientMode ? sites : await directory()
       downloadCsv(
         `legal-documents${kind ? `-${kind.toLowerCase()}` : ''}`,
-        ['Document ID', 'Document', 'Site ID', 'Site/LOI number', 'ATM ID', 'Franchise ID', 'Franchise name', 'Signatory', 'Location', 'City', 'State', 'Version', 'Status', 'Due date', 'Signed uploads', 'Approved at'],
+        ['Document ID', 'Document', 'Site ID', 'ATM ID', 'Franchise ID', 'Franchise name', 'Signatory', 'Location', 'City', 'State', 'Version', 'Status', 'Due date', 'Signed uploads', 'Approved at'],
         rows.map((d) => {
           const s = dir.get(d.siteId)
-          return [d.docId, DOC_META[d.kind].title, d.siteId, d.siteLoi ?? '', d.atmId ?? '', d.frId ?? '', frName(d), (fr ? getSession()?.name : d.signatory) ?? '', s?.location ?? '', s?.district ?? '', s?.state ?? '', d.version, d.status, d.dueDate ?? '', String(d.uploads?.length ?? 0), d.approvedAt ? day(d.approvedAt) : '']
+          return [d.docId, DOC_META[d.kind].title, d.siteId, d.atmId ?? '', d.frId ?? '', frName(d), (fr ? getSession()?.name : d.signatory) ?? '', s?.location ?? '', s?.district ?? '', s?.state ?? '', d.version, d.status, d.dueDate ?? '', String(d.uploads?.length ?? 0), d.approvedAt ? day(d.approvedAt) : '']
         }),
       )
       toast.success(`Exported ${rows.length} documents`)
@@ -235,14 +233,14 @@ export default function LegalDocuments() {
         meta={
           loaded ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              {pvcTab ? <Badge>{pvcRecords.data ?? 0} {pvcRecords.data === 1 ? 'PVC record' : 'PVC records'}</Badge> : <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>}
-              {!pvcTab && counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
-              {!pvcTab && counts.ready && needsCount ? (
+              <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>
+              {counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
+              {counts.ready && needsCount ? (
                 <span title={`incl. ${counts.byStatus['Resubmission Required'] ?? 0} resubmission`}>
                   <Badge tone="warning">{needsCount} need action</Badge>
                 </span>
               ) : null}
-              {!pvcTab && counts.ready && counts.overdue ? <Badge tone="danger">{counts.overdue} overdue</Badge> : null}
+              {counts.ready && counts.overdue ? <Badge tone="danger">{counts.overdue} overdue</Badge> : null}
             </span>
           ) : null
         }
@@ -288,12 +286,13 @@ export default function LegalDocuments() {
         className="shrink-0"
         value={kind}
         onChange={(v: string) => update({ kind: v })}
-        tabs={[{ value: '', label: 'All', count: counts.ready ? counts.all : undefined }, ...DOC_KINDS.map((k) => ({ value: k, label: DOC_META[k].short, count: k === 'PVC' && !fr ? pvcRecords.data ?? undefined : counts.ready ? counts.byKind[k] ?? 0 : undefined }))]}
+        tabs={[{ value: '', label: 'All', count: counts.ready ? counts.all : undefined }, ...DOC_KINDS.filter((k) => !HIDDEN_TABS.includes(k) && (fr || k !== 'PVC')).map((k) => ({ value: k, label: DOC_META[k].short, count: counts.ready ? counts.byKind[k] ?? 0 : undefined }))]}
       />
 
 
+      {/* client 14.12.2026: PVC is its own box (/legal/pvc); old ?kind=PVC links go there. */}
       {kind === 'PVC' && !fr ? (
-        <PvcList embedded />
+        <Navigate to="/legal/pvc" replace />
       ) : (
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">

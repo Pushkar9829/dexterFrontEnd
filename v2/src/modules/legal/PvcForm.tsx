@@ -28,7 +28,8 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
   const a = useLegalAccess()
   const [site, setSite] = useState(rec?.siteId ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
-  const [siteLoi, setSiteLoi] = useState(rec?.siteLoi ?? '')
+  // client 13.12.2026: no Site/LOI number anywhere in the CRM; a stored one is kept as is.
+  const siteLoi = rec?.siteLoi ?? ''
   const [franchiseName, setFranchiseName] = useState(rec?.franchiseName ?? '')
   const [mobile, setMobile] = useState(rec?.mobileNumber ?? '')
   const [model, setModel] = useState(rec?.model ?? '')
@@ -50,7 +51,6 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
     setMobile((x) => x || resolved.contact?.phone || '')
     setEmail((x) => x || resolved.contact?.email || '')
     setModel((x) => x || resolved.model || '')
-    setSiteLoi((x) => x || `LOI-${resolved.siteId}`)
   }, [resolved, rec])
 
   const locked = !!rec && isPvcLocked(rec.status)
@@ -124,11 +124,8 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
           <CardHeader title="Site details" icon="atm" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <SitePicker id="pvc-site" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+              <SitePicker id="pvc-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
             </div>
-            <Field label="Site/LOI number" htmlFor="pvc-loi">
-              <Input id="pvc-loi" maxLength={60} value={siteLoi} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSiteLoi(v(e))} />
-            </Field>
             <Field label="ATM ID" htmlFor="pvc-atm">
               <Input id="pvc-atm" value={resolved?.atmId ?? rec?.atmId ?? ''} readOnly disabled />
             </Field>

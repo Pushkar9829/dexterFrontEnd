@@ -70,10 +70,11 @@ export default function ChequeRecord() {
             <DetailList
               items={[
                 { label: 'FR bank name', value: r.frBankName },
-                { label: 'FR POD', value: r.frPod ? `${r.frPod} · ${day(r.frPodDate)}` : null },
+                { label: 'Collection POD', value: r.frPod ? `${r.frPod} · ${day(r.frPodDate)}${r.courierName ? ` · ${r.courierName}` : ''}` : null },
                 { label: 'Hitachi cheque', value: r.hitachiChequeNumber },
                 { label: 'Dexter cheque', value: r.dexterChequeNumber },
-                { label: 'POD to bank', value: r.podToBank ? `${r.podToBank} · ${day(r.bankPodDate)}` : null },
+                { label: 'Dispatch POD', value: r.podToBank ? `${r.podToBank} · ${day(r.bankPodDate)}${r.dispatchCourier ? ` · ${r.dispatchCourier}` : ''}` : null },
+                { label: 'Dispatched to', value: r.dispatchedTo },
                 { label: 'Dispatched by', value: r.dispatchedBy },
                 { label: 'Received by', value: r.receivedBy },
                 { label: 'Handover staff', value: r.handoverStaff },

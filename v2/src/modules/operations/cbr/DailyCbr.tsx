@@ -278,7 +278,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
           <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 py-3">
             {[
               { label: 'Selected date record', value: day(d.date) },
-              { label: 'Site / LOI number', value: `${site.siteId} / ${site.loi}` },
+              { label: 'Site ID', value: site.siteId },
               { label: 'Name of franchisee', value: `${fr.name} · ${site.franchiseId}` },
               { label: 'Site location', value: `${site.location}, ${site.city}` },
               { label: 'Model', value: site.model },

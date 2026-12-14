@@ -115,6 +115,11 @@ export type ChequeRec = {
   acknowledgement: string
   dispatchedBy: string
   receivedBy: string
+  /** collection postal service (frPod = its POD no.) */
+  courierName?: string
+  /** dispatch postal service (podToBank = its POD no.) */
+  dispatchCourier?: string
+  dispatchedTo?: string
   documentType: string
   documents: FileRef[]
   handoverStaff: string
@@ -133,6 +138,7 @@ export type OtherRec = {
   franchiseeName: string
   mobileNumber: string
   model: string
+  email?: string
   category: string
   docTitle: string
   docRefNumber: string
@@ -368,7 +374,7 @@ type DirSite = { siteId: string; atmId: string; location?: string; district?: st
  * Site ID or ATM ID, checked against Site Master (GET /legal/sites/:ref). Suggestions come from the site
  * directory. `onResolved` gets the site (franchise, contact, model) or null when it is not in Site Master.
  */
-export function SitePicker({ id, label = 'Site/LOI number', value, onChange, onResolved, error, disabled, required = true, details = false }: { id?: string; label?: string; value: string; onChange: (v: string) => void; onResolved: (s: SiteInfo | null) => void; error?: string; disabled?: boolean; required?: boolean; details?: boolean }) {
+export function SitePicker({ id, label = 'Site ID', value, onChange, onResolved, error, disabled, required = true, details = false }: { id?: string; label?: string; value: string; onChange: (v: string) => void; onResolved: (s: SiteInfo | null) => void; error?: string; disabled?: boolean; required?: boolean; details?: boolean }) {
   const listId = useId()
   const [opts, setOpts] = useState<DirSite[]>([])
   const [state, setState] = useState<{ loading?: boolean; site?: SiteInfo; loi?: string; err?: string }>({})
@@ -421,7 +427,7 @@ export function SitePicker({ id, label = 'Site/LOI number', value, onChange, onR
       error={error || (state.err && value.trim() ? `Not in Site Master: ${state.err}` : undefined)}
       hint={state.loading ? 'Checking Site Master…' : s ? `${s.siteId} · ATM ${s.atmId || 'pending (Tech live)'} · ${s.franchiseName ?? s.frId}${s.location ? ` · ${s.location}` : ''}` : 'Pick a Site Master site; the franchise details fill in.'}
     >
-      <Input id={id} list={listId} value={value} disabled={disabled} invalid={!!error} placeholder="Site ID, LOI number or ATM ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} autoComplete="off" />
+      <Input id={id} list={listId} value={value} disabled={disabled} invalid={!!error} placeholder="Site ID or ATM ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} autoComplete="off" />
       <datalist id={listId}>
         {opts.map((o) => (
           <option key={o.siteId} value={o.siteId}>
@@ -441,7 +447,7 @@ export function SitePicker({ id, label = 'Site/LOI number', value, onChange, onR
 }
 
 /** Read-only details of the picked Site Master site (same fields as the current Add LOI / Affidavit / Agreement forms). */
-export function SiteDetailsPanel({ site, siteLoi }: { site: SiteInfo; siteLoi?: string }) {
+export function SiteDetailsPanel({ site }: { site: SiteInfo; siteLoi?: string }) {
   // UAT 07.12.2026 p16–p19: Site ID, ATM ID, Franchisee Name, Mobile Number, Model, Email ID (design order)
   const items: [string, React.ReactNode][] = [
     ['Site ID', site.siteId],
@@ -450,7 +456,6 @@ export function SiteDetailsPanel({ site, siteLoi }: { site: SiteInfo; siteLoi?: 
     ['Mobile Number', site.contact?.phone],
     ['Model', site.model],
     ['Email ID', site.contact?.email],
-    ...(siteLoi ? ([['Site/LOI number', siteLoi]] as [string, React.ReactNode][]) : []),
   ]
   return (
     <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5 grid-cols-2 sm:grid-cols-3" aria-label="Site details">

@@ -89,7 +89,7 @@ export function KycQueue() {
       if (!out.length) return void toast.info('No cases to export')
       downloadCsv(
         `kyc-verification-queue-${csvDate()}`,
-        ['Case ID', 'Franchise ID', 'Application ID', 'Applicant', 'Site / LOI', 'Region', 'Status', 'PAN', 'Submitted at'],
+        ['Case ID', 'Franchise ID', 'Application ID', 'Applicant', 'Site ID', 'Region', 'Status', 'PAN', 'Submitted at'],
         out.map((c) => [c.caseId, c.franchiseId ?? '', c.applicationId ?? '', c.applicant, c.loi, c.region, c.status, c.fields?.pan ?? '', fmtDateTime(c.submittedAt)]),
       )
       toast.success(`${out.length} cases exported`)

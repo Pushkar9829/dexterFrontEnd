@@ -73,12 +73,12 @@ function NewInstallation() {
   return (
     <div className="space-y-4">
       <PageHeader title="New site installation" breadcrumbs={[{ label: 'Site master', to: '/master-data/sites' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Search the Site / LOI number given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
+      <p className="-mt-2 text-[13px] text-muted">Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
 
       <Card className="p-4">
         <form onSubmit={submit} className="relative flex flex-wrap items-end gap-2">
-          <Field label="Site / LOI number" required className="min-w-[260px] flex-1">
-            <SearchInput value={query} onChange={setQuery} placeholder="e.g. SITE-MH-0012, LOI/MH/2026/0012 or ATM ID" autoFocus aria-label="Site or LOI number" />
+          <Field label="Site ID" required className="min-w-[260px] flex-1">
+            <SearchInput value={query} onChange={setQuery} placeholder="e.g. SITE-MH-0012 or ATM ID" autoFocus aria-label="Site ID or ATM ID" />
           </Field>
           <Button type="submit" icon="search" disabled={!query.trim()}>
             Search Site Master
@@ -477,7 +477,7 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
         <Facts
           cols={3}
           items={[
-            { label: 'Site / LOI number', value: `${r.siteId} · ${row.p.loiNumber}` },
+            { label: 'Site ID', value: r.siteId },
             { label: 'ATM ID', value: row.site.atmId || 'Pending (Tech live)' },
             { label: 'Franchise', value: row.frName },
             { label: 'FR contact', value: contact.mobile },

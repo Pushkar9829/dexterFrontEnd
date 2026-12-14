@@ -4,7 +4,7 @@ import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useApi } from '~/lib/useApi'
 import { useToast } from '~/ds/useToast'
-import { OTHER_BASE, OTHER_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
+import { OTHER_BASE, OTHER_NEW_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
 import { StatusSelectFields } from './OtherRecord'
 import { FilePicker, SitePicker, StatusPill, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type FileRef, type OtherRec, type SiteInfo } from './shared'
 
@@ -25,12 +25,13 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
-  const [site, setSite] = useState(rec?.siteId ?? '')
+  const [site, setSite] = useState(rec?.atmId || rec?.siteId || '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
   const [f, setF] = useState({
     franchiseeName: rec?.franchiseeName ?? '',
     mobileNumber: rec?.mobileNumber ?? '',
     model: rec?.model ?? '',
+    email: rec?.email ?? '',
     category: rec?.category ?? '',
     docTitle: rec?.docTitle ?? '',
     docRefNumber: rec?.docRefNumber ?? '',
@@ -46,7 +47,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: v(e) }))
   useEffect(() => {
     if (!resolved || rec) return
-    setF((x) => ({ ...x, franchiseeName: x.franchiseeName || resolved.franchiseName || '', mobileNumber: x.mobileNumber || resolved.contact?.phone || '', model: x.model || resolved.model || '' }))
+    setF((x) => ({ ...x, franchiseeName: x.franchiseeName || resolved.franchiseName || '', mobileNumber: x.mobileNumber || resolved.contact?.phone || '', model: x.model || resolved.model || '', email: x.email || resolved.contact?.email || '' }))
   }, [resolved, rec])
 
   const locked = rec?.status === 'Verified'
@@ -62,7 +63,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
     e.preventDefault()
     const x: Record<string, string> = {}
     if (canFields) {
-      if (!rec && !resolved) x.site = site.trim() ? 'This site is not in Site Master' : 'Enter a Site ID or ATM ID'
+      if (!rec && !resolved) x.site = site.trim() ? 'This ATM is not in Site Master' : 'Enter the ATM ID'
       if (!f.category) x.category = 'Choose the document category'
       if (f.docTitle.trim().length < 2) x.docTitle = 'Enter the document title'
       if (f.issueDate && f.expiryDate && f.expiryDate < f.issueDate) x.expiryDate = 'Expiry must be after the issue date'
@@ -85,6 +86,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
         franchiseeName: f.franchiseeName.trim() || undefined,
         mobileNumber: f.mobileNumber.replace(/[^\d+]/g, '').slice(-15),
         model: f.model.trim(),
+        email: f.email.trim(),
         category: f.category,
         docTitle: f.docTitle.trim(),
         docRefNumber: f.docRefNumber.trim(),
@@ -131,11 +133,15 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
       <div className="grid max-w-4xl gap-4">
         <Card>
           <CardHeader title="Site" icon="atm" />
+          {/* client 14.12.2026: sequence ATM ID → Site ID → FR name → mobile number → model → email; box 1 searches by ATM ID. */}
           <div className="grid gap-3 p-4 sm:grid-cols-3">
-            <div className="sm:col-span-3">
-              <SitePicker id="od-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
+            <div className="sm:col-span-2">
+              <SitePicker id="od-site" label="ATM ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
             </div>
-            <Field label="Franchisee name" htmlFor="od-fr" hint="Filled from the franchise when left empty.">
+            <Field label="Site ID" htmlFor="od-siteid" hint="From Site Master.">
+              <Input id="od-siteid" disabled value={resolved?.siteId || rec?.siteId || ''} placeholder="Fills in from the ATM ID" />
+            </Field>
+            <Field label="FR Name" htmlFor="od-fr" hint="Filled from the franchise when left empty.">
               <Input id="od-fr" disabled={!canFields} maxLength={150} value={f.franchiseeName} onChange={set('franchiseeName')} />
             </Field>
             <Field label="Mobile number" htmlFor="od-mob">
@@ -143,6 +149,9 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             </Field>
             <Field label="Model" htmlFor="od-model">
               <Input id="od-model" disabled={!canFields} maxLength={20} value={f.model} onChange={set('model')} />
+            </Field>
+            <Field label="Email" htmlFor="od-email">
+              <Input id="od-email" type="email" disabled={!canFields} maxLength={120} value={f.email} onChange={set('email')} />
             </Field>
           </div>
         </Card>
@@ -152,7 +161,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             <Field label="Document Category" required htmlFor="od-cat" error={err.category}>
               <Select id="od-cat" disabled={!canFields} value={f.category} invalid={!!err.category} onChange={set('category')}>
                 <option value="">Choose category</option>
-                {OTHER_CATEGORIES.map((c) => (
+                {(f.category && !OTHER_NEW_CATEGORIES.includes(f.category) ? [f.category, ...OTHER_NEW_CATEGORIES] : OTHER_NEW_CATEGORIES).map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </Select>
@@ -163,7 +172,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             <Field label="Reference number" htmlFor="od-ref">
               <Input id="od-ref" disabled={!canFields} maxLength={60} value={f.docRefNumber} onChange={set('docRefNumber')} />
             </Field>
-            <Field label="Issuing Authority / Bank / Society" htmlFor="od-auth">
+            <Field label="Issuing Authority" htmlFor="od-auth">
               <Input id="od-auth" disabled={!canFields} maxLength={150} value={f.issuingAuthority} onChange={set('issuingAuthority')} />
             </Field>
             <Field label="Issue date" htmlFor="od-iss">

@@ -228,11 +228,10 @@ export default function ProjectsList() {
           columns={[
             {
               key: 'site',
-              header: 'Site / LOI',
+              header: 'Site ID',
               cell: (r: SiteMasterRow) => (
                 <span className="block whitespace-nowrap">
                   <span className="block font-medium text-brand-700">{r.site.siteId}</span>
-                  <span className="block text-[11px] text-muted">{r.p.loiNumber || 'LOI pending'}</span>
                 </span>
               ),
             },

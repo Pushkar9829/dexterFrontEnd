@@ -8,9 +8,8 @@ import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButt
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { PageSwitch } from '~/shell/PageSwitch'
 import { registerPath } from './data'
-import { PERSON_TYPE_LABEL, PVC_PAGES } from './pvc'
+import { PERSON_TYPE_LABEL } from './pvc'
 import { DeleteDialog, FileButton, StatusPill, ViewOnlyNote, day, enc, istDay, sentence, useLegalAccess, type PvcRec } from './shared'
 
 export const PVC_STATUSES = ['Active', 'Pending', 'Not Generated', 'Signature Pending']
@@ -108,7 +107,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
         }
       />
       )}
-      {embedded ? null : <PageSwitch items={PVC_PAGES} active="/legal/pvc" />}
+      {/* client 14.12.2026: no Compliance / Person register / Reminders / Overrides / Policy tabs, only the main table. */}
       {embedded ? null : <ViewOnlyNote />}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">

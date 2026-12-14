@@ -318,7 +318,7 @@ export default function InstallationList() {
                 </span>
               ),
             },
-            { key: 'site', header: 'Site / LOI number', cell: ({ r, row }: Item) => <span className="whitespace-nowrap">{r.siteId}<span className="block text-[11px] text-muted">{row?.p.loiNumber}</span></span> },
+            { key: 'site', header: 'Site ID', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.siteId}</span> },
             { key: 'fr', header: 'Franchise', cell: ({ r, row }: Item) => <span className="block max-w-[200px] truncate">{row?.frName ?? r.frId}</span> },
             { key: 'frContact', header: 'FR Contact Number', cell: (x: Item) => <span className="whitespace-nowrap">{contactOf(x).mobile || '—'}</span> },
             { key: 'frEmail', header: 'FR Email', cell: (x: Item) => <span className="block max-w-[200px] truncate" title={contactOf(x).email}>{contactOf(x).email || '—'}</span> },

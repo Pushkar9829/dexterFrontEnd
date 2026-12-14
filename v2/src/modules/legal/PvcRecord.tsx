@@ -69,7 +69,6 @@ export default function PvcRecord() {
             items={[
               { label: 'Site ID', value: <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
               { label: 'ATM ID', value: r.atmId },
-              { label: 'Site/LOI number', value: r.siteLoi },
               { label: 'Franchise name', value: r.franchiseName },
               { label: 'Mobile number', value: r.mobileNumber },
               { label: 'Email', value: r.email },

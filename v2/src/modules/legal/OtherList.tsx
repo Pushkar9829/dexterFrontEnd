@@ -11,7 +11,10 @@ import { DateFilter } from './PvcList'
 import { registerPath } from './data'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type OtherRec } from './shared'
 
-export const OTHER_CATEGORIES = ['Bank Mandate', 'Power of Attorney', 'NOC Clearance', 'Indemnity Bond', 'Rent Agreement', 'Board Resolution', 'Property Deed', 'Legal Notice', 'Other']
+/** Every category a stored record can carry (list filter). */
+export const OTHER_CATEGORIES = ['Bank Mandate', 'Power of Attorney', 'NOC Clearance', 'Indemnity Bond', 'Rent Agreement', 'Board Resolution', 'Property Deed', 'Legal Notice', 'Other', 'MF Agreement', 'SMF Agreement']
+/** client 14.12.2026: new documents no longer use Bank Mandate, Power of Attorney, Board Resolution or Legal Notice. */
+export const OTHER_NEW_CATEGORIES = ['NOC Clearance', 'Indemnity Bond', 'Rent Agreement', 'Property Deed', 'Other']
 export const OTHER_STATUSES = ['Pending Review', 'Action Required', 'Verified', 'Expired', 'Archived']
 /** Status words as people read them ('Action Required' is a returned document). */
 export const otherStatusLabel = (s: string) => (s === 'Action Required' ? 'Returned' : s === 'Pending Review' ? 'Pending review' : s)

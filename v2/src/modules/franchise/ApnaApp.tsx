@@ -123,7 +123,7 @@ export function ApnaAppList() {
       if (!localFiltered.length) return void toast.info('No records to export')
       downloadCsv(
         `Apna_App_Registration_Data_${csvDate()}`,
-        ['S.N.', 'Site/LOI Number', 'ATM ID', 'Location', 'Name of Franchise', 'Franchise Contact Number', 'Franchise Email ID', 'Master Franchise', 'Master Franchise Contact', 'Master Franchise Email', 'User ID'],
+        ['S.N.', 'Site ID', 'ATM ID', 'Location', 'Name of Franchise', 'Franchise Contact Number', 'Franchise Email ID', 'Master Franchise', 'Master Franchise Contact', 'Master Franchise Email', 'User ID'],
         localFiltered.map((r) => [r.sn, r.siteLoiNumber, r.atmId, r.location, r.franchiseName, r.franchiseContact, r.franchiseEmail, r.masterFranchise, r.masterContact, r.masterEmail, r.userId]),
       )
       return void toast.success(`Exported ${localFiltered.length} records to CSV`)
@@ -226,7 +226,7 @@ export function ApnaAppList() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          {sel('site', 'Site/LOI Number', opts.site)}
+          {sel('site', 'Site ID', opts.site)}
           {sel('atm', 'ATM ID', opts.atm, 'w-40')}
           {sel('location', 'Location', opts.location)}
           {sel('franchise', 'Franchise Name', opts.franchise)}
@@ -275,7 +275,7 @@ export function ApnaAppList() {
               ...(isReport ? reportColumns : []),
               {
                 key: 'site',
-                header: 'Site/LOI Number',
+                header: 'Site ID',
                 cell: (r: Rec) => (
                   <span className="block">
                     <span className="block font-medium whitespace-nowrap">{r.siteLoiNumber || '—'}</span>
@@ -329,7 +329,7 @@ export function ApnaAppList() {
 type Key = keyof ApnaAppRegistration
 const REQUIRED: [Key, string][] = [
   ['sn', 'Serial number (S.N.)'],
-  ['siteLoiNumber', 'Site / LOI number'],
+  ['siteLoiNumber', 'Site ID'],
   ['atmId', 'ATM ID'],
   ['location', 'Location'],
   ['franchiseName', 'Franchise name'],
@@ -490,10 +490,10 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
       <LocalOnlyNote />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Site details" description="Site / LOI and ATM details." icon="mapPin" />
+          <CardHeader title="Site details" description="Site and ATM details." icon="mapPin" />
           <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
             {field('sn', 'S.N.', { placeholder: 'Serial number' })}
-            {field('siteLoiNumber', 'Site / LOI Number', { placeholder: 'Enter site / LOI number' })}
+            {field('siteLoiNumber', 'Site ID', { placeholder: 'Enter site ID' })}
             {field('atmId', 'ATM ID', { placeholder: 'Enter ATM ID', mono: true })}
             {field('location', 'Location', { placeholder: 'Enter location' })}
           </div>

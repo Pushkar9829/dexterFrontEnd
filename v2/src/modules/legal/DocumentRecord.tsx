@@ -256,7 +256,6 @@ export default function DocumentRecord() {
                     ),
                   },
                   { label: 'ATM ID', value: doc.atmId || 'Pending (Tech live)' },
-                  { label: 'Site/LOI number', value: doc.siteLoi },
                   {
                     label: 'Franchise',
                     value: fr ? (s ? `${s.franchiseName ?? ''} · ${s.frId}` : null) : doc.frId ? (
