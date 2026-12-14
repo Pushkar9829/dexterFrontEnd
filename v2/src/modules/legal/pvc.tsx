@@ -21,7 +21,9 @@ export const PVC_PAGES: SwitchItem[] = [
   { to: '/legal/pvc/policy', label: 'Policy' },
 ]
 
-export const PERSON_TYPES = ['Master Franchisee', 'Franchisee', 'Franchise Staff', 'Employee', 'Team Member', 'Field Executive', 'Service Personnel', 'Consultant', 'Other'] as const
+// client 13.12.2026: police verification type
+export const PERSON_TYPES = ['FR', 'MF', 'SMF', 'Employee', 'Vendor'] as const
+export const PERSON_TYPE_LABEL: Record<string, string> = { FR: 'FR (Franchisee)', MF: 'MF (Master Franchisee)', SMF: 'SMF (Super Master Franchisee)', Employee: 'Employee', Vendor: 'Vendor' }
 export const MODIFICATION_REASONS = ['WRONG_DOCUMENT', 'WRONG_PERSON', 'UNCLEAR_DOCUMENT', 'INCORRECT_DETAILS', 'INVALID_CERTIFICATE', 'EXPIRED_CERTIFICATE', 'VERIFICATION_ISSUE', 'OTHER'] as const
 export const reasonLabel = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ')
 

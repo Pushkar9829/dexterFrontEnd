@@ -5,30 +5,16 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SiteRef } from '~/lib/siteRef'
-import { downloadCsv } from '@/lib/export'
 import { useReportMode } from '@/hooks/useReportMode'
 import { dmy } from '@/data/cbrSites'
 import { KIND_META, type CashKind } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
-import { formPathOf, isoAddDays, kindParam, masterOf, parseKind, toRow, type CashRow } from '@/pages/cbr/cashRows'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Tabs } from '~/ds/kit'
-import { useToast } from '~/ds/useToast'
+import { isoAddDays, masterOf, parseKind, toRow, type CashRow } from '@/pages/cbr/cashRows'
+import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
-import { StatusPill, day, inr, onSelect } from '../shared'
+import { day, inr, onSelect } from '../shared'
 import { GridTools, Popover, SortHead, reportLink, useGrid, type Col } from './gridTools'
-import { useCashExtras } from '../cash/extras'
-
-const amt = (key: 'amount' | 'dailyIndent' | 'cashWithdrawal' | 'openingBalance' | 'balance', label: string, filterable = true): Col<CashRow> => ({
-  key,
-  label,
-  align: 'right',
-  filterable,
-  sortable: true,
-  text: (r) => String(r[key]),
-  sortValue: (r) => r[key],
-  cell: (r) => <span className={`tabular-nums ${key === 'amount' ? 'font-semibold' : r[key] === 0 ? 'text-muted' : ''}`}>{inr(r[key])}</span>,
-})
+import { rowTotalOrNull, useCashExtras } from '../cash/extras'
 
 const PRESETS: [string, number][] = [
   ['Last 7 days', 7],
@@ -41,7 +27,6 @@ export const dailyPath = (id: string, isReport: boolean) => reportLink(`/cbr/con
 export default function Consolidated() {
   const { isReport } = useReportMode()
   const navigate = useNavigate()
-  const toast = useToast()
   const { values, page, update } = useUrlFilters(['kind', 'site', 'q', 'from', 'to'] as const)
   const [limit, setLimit] = usePageSize(50)
   const kind: CashKind = parseKind(values.kind || null)
@@ -62,15 +47,12 @@ export default function Consolidated() {
   }, [records])
   const siteSel = siteOptions.find((s) => s.siteId === values.site || s.atmId === values.site)
   const siteRecs = useMemo(() => records.filter((r) => !siteSel || r.siteId === siteSel.siteId), [records, siteSel])
-  const snap = siteSel ? siteRecs[0] : undefined
   const all = useMemo(() => siteRecs.map(toRow), [siteRecs])
   const dates = all.map((r) => r.date).sort()
   const minDate = dates[0] ?? ''
   const maxDate = dates[dates.length - 1] ?? ''
-  const pending = all.filter((r) => ['Pending Verification', 'Pending Approval', 'Submitted', 'Verified'].includes(r.status)).length
-  const approved = all.filter((r) => r.status === 'Approved').length
-  const attention = all.filter((r) => ['Returned for Correction', 'Rejected', 'Draft'].includes(r.status)).length
 
+  const gridOf = (r: CashRow, key: string) => rowTotalOrNull(extras[r.id]?.cashDetails, key)
   const cols: Col<CashRow>[] = useMemo(
     () => [
       {
@@ -82,21 +64,34 @@ export default function Consolidated() {
         ),
       },
       { key: 'atmId', label: 'ATM ID', filterable: true, sortable: true, text: (r) => r.atmId, cell: (r) => <SiteRef id={r.atmId} /> },
-      { key: 'id', label: 'Record ID', filterable: true, sortable: true, text: (r) => r.id, cell: (r) => <span className="font-mono text-[12px]">{r.id}</span> },
-      { key: 'franchiseName', label: 'Franchise', filterable: true, sortable: true, text: (r) => r.franchiseName },
-      { key: 'formName', label: 'Form', filterable: true, sortable: true, text: (r) => r.formName },
+      { key: 'franchiseName', label: 'MF Name', filterable: true, sortable: true, text: (r) => r.franchiseName },
+      { key: 'indentNo', label: 'Indent No', filterable: true, sortable: true, text: (r) => extras[r.id]?.withdrawalIndent ?? '' },
       { key: 'eodTime', label: 'EOD Time', align: 'right', filterable: true, sortable: true, text: (r) => extras[r.id]?.eodTime ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{extras[r.id]?.eodTime || <span className="text-muted">—</span>}</span> },
-      { key: 'status', label: 'Status', filterable: true, sortable: true, text: (r) => r.status, cell: (r) => <StatusPill status={r.status} locked={r.locked} /> },
-      { key: 'channel', label: 'Channel', filterable: true, sortable: true, text: (r) => r.channel },
-      { key: 'docs', label: 'Docs', align: 'right', sortable: true, text: (r) => String(r.docs), sortValue: (r) => r.docs },
-      amt('amount', 'Injection / loading'),
-      amt('dailyIndent', 'Daily indent'),
-      amt('cashWithdrawal', 'Cash withdrawal'),
-      amt('openingBalance', 'Opening balance', false),
-      amt('balance', 'Balance (prov.)', false),
-      { key: 'lastDate', label: 'Last date', sortable: true, text: (r) => dmy(r.lastDate), sortValue: (r) => r.lastDate, cell: (r) => <span className="whitespace-nowrap">{day(r.lastDate)}</span> },
-      { key: 'approvedBy', label: 'Approved by', filterable: true, sortable: true, text: (r) => r.approvedBy, cell: (r) => r.approvedBy || <span className="text-muted">—</span> },
+      // client 14.12.2026: Sumit's datewise CBR columns, the same as the CBR register (values from the cash grid)
+      ...(
+        [
+          ['opening', 'Opening Balance', (r: CashRow) => gridOf(r, 'opening') ?? (r.kind === 'Cash Loading' ? r.openingBalance : null)],
+          ['dispense', 'Dispense', (r: CashRow) => gridOf(r, 'dispensed')],
+          ['purge', 'Purge Bin', (r: CashRow) => gridOf(r, 'purge')],
+          ['overage', 'Overage', (r: CashRow) => gridOf(r, 'overage')],
+          ['shortage', 'Shortage', (r: CashRow) => gridOf(r, 'shortage')],
+          ['physical', 'Physical Cash', (r: CashRow) => gridOf(r, 'physical')],
+          ['loading', 'Loading', (r: CashRow) => gridOf(r, r.kind === 'Cash Loading' ? 'loading' : 'replenishment') ?? r.amount],
+          ['closing', 'Closing Balance', (r: CashRow) => gridOf(r, 'closing')],
+        ] as [string, string, (r: CashRow) => number | null][]
+      ).map(
+        ([key, label, f]): Col<CashRow> => ({
+          key,
+          label,
+          align: 'right',
+          sortable: true,
+          text: (r) => (f(r) == null ? '' : String(f(r))),
+          sortValue: (r) => f(r) ?? -1,
+          cell: (r) => <span className="whitespace-nowrap tabular-nums">{inr(f(r))}</span>,
+        }),
+      ),
       { key: 'remarks', label: 'Remarks', sortable: true, text: (r) => r.remarks, cell: (r) => (r.remarks ? <span className="block max-w-72 text-ink-soft">{r.remarks}</span> : <span className="text-muted">—</span>) },
+      { key: 'switch', label: 'Switch Balance', align: 'right', sortable: true, text: (r) => String(gridOf(r, 'switch') ?? ''), sortValue: (r) => gridOf(r, 'switch') ?? -1, cell: (r) => <span className="whitespace-nowrap tabular-nums">{inr(gridOf(r, 'switch'))}</span> },
     ],
     [isReport, extras],
   )
@@ -116,34 +111,6 @@ export default function Consolidated() {
   const rangeLabel = from || to ? `${from ? day(from) : '…'} – ${to ? day(to) : '…'}` : 'Not set'
   const hasFilter = Boolean(q || from || to || g.activeFilters)
 
-  const exportCsv = () => {
-    downloadCsv(
-      `consolidated-${kindParam(kind)}-${siteSel?.siteId ?? 'all-sites'}`,
-      ['No', 'Date', 'ATM ID', 'Site ID', 'Record ID', 'Franchise', 'Form', 'EOD Time', 'Status', 'Channel', 'Docs', 'Injection / Loading', 'Daily Indent', 'Cash Withdrawal', 'Opening Balance', 'Balance (prov.)', 'Last Date', 'Approved by', 'Remarks'],
-      rows.map((r, i) => [
-        String(i + 1), dmy(r.date), r.atmId, r.siteId, r.id, r.franchiseName, r.formName, extras[r.id]?.eodTime ?? '', r.status, r.channel, String(r.docs),
-        ...[r.amount, r.dailyIndent, r.cashWithdrawal, r.openingBalance, r.balance].map(String),
-        dmy(r.lastDate), r.approvedBy, r.remarks,
-      ]),
-    )
-    toast.success(`Exported ${rows.length} records`)
-  }
-
-  const context = snap
-    ? [
-        { label: 'Site ID / ATM ID', value: <SiteRef id={snap.siteId} /> },
-        { label: 'Name of franchisee', value: `${snap.franchiseName} · ${snap.frId}` },
-        { label: 'Site location', value: snap.atmLocation },
-        { label: 'Bank / WLA account', value: `${snap.bank} · ${snap.wlaAccount}` },
-        { label: 'Funding', value: `${snap.fundingModel} (${snap.siteType})` },
-      ]
-    : [
-        { label: 'Master', value: m.master },
-        { label: 'Sites with records', value: siteOptions.length },
-        { label: 'Records', value: records.length },
-        { label: 'Funding', value: `${m.funding} (${m.siteType}) only` },
-      ]
-
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
@@ -156,65 +123,19 @@ export default function Consolidated() {
             {isReport ? <Badge tone="info">View-only report</Badge> : null}
           </>
         }
-        actions={
-          <>
-            <Tabs
-              inline
-              value={kindParam(kind)}
-              onChange={(v: string) => update({ kind: v === 'cbr' ? '' : v, site: '' })}
-              tabs={[
-                { value: 'cbr', label: 'CBR · Full Funding' },
-                { value: 'cl', label: 'Cash loading · Self Funding' },
-              ]}
-            />
-            <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={exportCsv}>
-              Export CSV
-            </Button>
-            {!isReport ? (
-              <LinkButton to={formPathOf(kind)} size="sm" icon="plus">
-                New {kind === 'CBR' ? 'CBR' : 'cash loading'}
-              </LinkButton>
-            ) : null}
-          </>
-        }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Every record submitted, verified and approved in the {m.master}, in one datewise register.</p>
-
-      <Card className="mb-3 shrink-0">
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 py-3">
-          {context.map((i) => (
-            <div key={i.label} className="min-w-0 sm:min-w-36">
-              <div className="text-[11px] text-muted">{i.label}</div>
-              <div className="mt-0.5 text-[13px] font-medium break-words text-ink">{i.value}</div>
-            </div>
-          ))}
-          <div className="ml-auto self-center">
-            <Select className="w-64!" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Change site" title="Change site">
-              <option value="">All sites · {siteOptions.length}</option>
-              {siteOptions.map((s) => (
-                <option key={s.siteId} value={s.siteId}>
-                  ATM {s.atmId} · {s.siteId}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-      </Card>
-
-      <Alert tone={attention ? 'warning' : 'info'} className="mb-3 shrink-0">
-        {all.length} record(s){minDate ? ` from ${day(minDate)} to ${day(maxDate)}` : ''} · <b>{approved}</b> approved and locked · <b>{pending}</b> awaiting verification / approval
-        {attention ? (
-          <>
-            {' '}
-            · <b>{attention} need attention</b> (draft / returned / rejected)
-          </>
-        ) : null}
-        . Click a row to open the record.
-      </Alert>
-
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
           <SearchInput className="w-full sm:w-72" value={q} onChange={(v: string) => update({ q: v }, { replace: true })} placeholder="Search date, ATM / site ID, record, status" aria-label="Search" />
+          {/* client 13.12.2026: only the site filter is kept from the old summary box */}
+          <Select className="w-64!" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Change site" title="Change site">
+            <option value="">All sites · {siteOptions.length}</option>
+            {siteOptions.map((s) => (
+              <option key={s.siteId} value={s.siteId}>
+                ATM {s.atmId} · {s.siteId}
+              </option>
+            ))}
+          </Select>
           <div className="relative">
             <Button variant="secondary" size="sm" icon="calendar" onClick={() => setRangeOpen((o) => !o)}>
               Date range · {rangeLabel}

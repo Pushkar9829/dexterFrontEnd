@@ -219,7 +219,7 @@ export default function EodRecordPage() {
                   { label: 'Amount', value: inr(r.cash.amount) },
                   { label: 'Acknowledged by', value: `${r.cash.by} · ${when(r.cash.at)}` },
                   { label: 'Acknowledgement', value: `${r.cash.ack.lang} · ${r.cash.ack.version}` },
-                  { label: 'History entry', value: r.historyRef ? <Link className="text-brand-700 hover:underline" to={`/operations/eod/overview?${new URLSearchParams({ ...(r.historyRef.ledger === 'CBR History' ? {} : { ledger: r.historyRef.ledger }), q: r.id })}`}>{r.historyRef.ledger} · {r.historyRef.entryId}</Link> : null },
+                  { label: 'History entry', value: r.historyRef ? <Link className="text-brand-700 hover:underline" to={`/operations/eod/history?${new URLSearchParams({ ...(r.historyRef.ledger === 'CBR History' ? {} : { ledger: r.historyRef.ledger }), q: r.id })}`}>{r.historyRef.ledger} · {r.historyRef.entryId}</Link> : null },
                   { label: 'Remarks', value: r.cash.remarks || null },
                 ]}
               />

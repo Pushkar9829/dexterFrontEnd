@@ -10,7 +10,7 @@ import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, exportWlaCsv, logWlaAccess
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { MiniTable, NoAccess, contains, day, fmtSize, onSelect, when } from '../shared'
+import { MiniTable, NoAccess, contains, day, fmtSize, onSelect, siteInfo, useFranchiseContacts, when } from '../shared'
 import { CheckList, Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
 
@@ -32,6 +32,7 @@ export default function WlaList() {
   const load = wlaLoader.use()
   const role = useRole()
   const rights = useEodRights('WLA Statement')
+  const contacts = useFranchiseContacts()
   const navigate = useNavigate()
   const toast = useToast()
   const { values, page, update } = useUrlFilters(FILTERS)
@@ -41,7 +42,8 @@ export default function WlaList() {
   const [processId, setProcessId] = useState<string | null>(null)
   const [withdrawId, setWithdrawId] = useState<string | null>(null)
   const [roles, setRoles] = useState(false)
-  const tab = TABS.find((t) => t.value === values.tab) ?? TABS[0]
+  // client 13.12.2026: one list like Sumit's WLA Statement page (no verification-queue / master view switch)
+  const tab = TABS[2]
   const periods = useMemo(() => [...new Set(list.map((x) => x.period))].sort().reverse(), [list])
   const base = useMemo(
     () => list.filter((x) => (!values.period || x.period === values.period) && (!values.hc || x.hitachiCode === values.hc) && contains(values.q, x.id, x.franchiseName, x.atmId, x.siteId, x.wlaAccount, x.file.name, x.hitachiCode)),
@@ -111,13 +113,6 @@ export default function WlaList() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab.value} onChange={onSelect((v) => update({ tab: v === 'queue' ? '' : v, status: '' }))} aria-label="View">
-            {TABS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label} ({list.filter(t.match).length})
-              </option>
-            ))}
-          </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Statement ID, franchise, ATM, account, file" aria-label="Search statements" />
           <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Period">
             <option value="">All periods</option>
@@ -133,7 +128,7 @@ export default function WlaList() {
               <option key={h}>{h}</option>
             ))}
           </Select>
-          {tab.value === 'all' ? (
+          {true ? (
             <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Upload Status" title="Upload Status">
               <option value="">All statuses</option>
               {WLA_STATUSES.map((s) => (
@@ -164,33 +159,24 @@ export default function WlaList() {
             onRowClick={(x: WlaStatement) => openIt(x.id)}
             minWidth={1700}
             empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No matching statements' : tab.value === 'queue' ? 'Nothing waiting for verification' : 'No statements'} description={filtered ? 'Try another search or period.' : 'Statements uploaded from the franchise app or on behalf of a franchise show up here.'} />}
+            // client 13.12.2026: Sumit's WLA Statement columns, same order (frontend-main WlaStatementList.tsx)
             columns={[
-              {
-                key: 'id',
-                header: 'ID / version',
-                cell: (x: WlaStatement) => (
-                  <span className="block whitespace-nowrap">
-                    <span className="block font-medium text-brand-700">{x.id}</span>
-                    <span className="block text-[11px] text-muted">v{x.version}{x.replaces ? ` · replaces ${x.replaces}` : ''}</span>
-                  </span>
-                ),
-              },
+              { key: 'sn', header: 'S.N.', align: 'center', cell: (x: WlaStatement) => <span className="tabular-nums text-muted">{rows.indexOf(x) + 1}</span> },
+              { key: 'period', header: 'Month', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
               { key: 'hc', header: 'Hitachi Code', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.hitachiCode || '—'}</span> },
+              { key: 'atm', header: 'ATM ID', cell: (x: WlaStatement) => <span className="whitespace-nowrap font-medium text-ink">{x.atmId}</span> },
+              { key: 'loc', header: 'Location Name', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={siteInfo(x.atmId || x.siteId).location}>{siteInfo(x.atmId || x.siteId).location || '—'}</span> },
               { key: 'fr', header: 'Franchise Name', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate" title={x.franchiseName}>{x.franchiseName}</span> },
-              { key: 'atm', header: 'ATM / site', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.atmId}</span><span className="block text-[11px] text-muted">{x.siteId}</span></span> },
-              { key: 'acc', header: 'WLA account', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{x.wlaAccount}</span><span className="block text-[11px] text-muted">{x.bank}</span></span> },
-              { key: 'period', header: 'Period', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
+              { key: 'mob', header: 'Contact No.', cell: (x: WlaStatement) => <span className="whitespace-nowrap tabular-nums">{siteInfo(x.atmId || x.siteId, contacts).contact || '—'}</span> },
+              { key: 'state', header: 'State', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{siteInfo(x.atmId || x.siteId).state || '—'}</span> },
               { key: 'cl', header: 'CL Date', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{x.clDate ? day(x.clDate) : '—'}</span> },
-              { key: 'file', header: 'File', cell: (x: WlaStatement) => <span className="block"><span className="block max-w-[11rem] truncate" title={x.file.name}>{x.file.name}</span><span className="block text-[11px] whitespace-nowrap text-muted">{fmtSize(x.file.size)}{x.passwordProtected ? ' · password' : ''}</span></span> },
-              { key: 'up', header: 'Uploaded', cell: (x: WlaStatement) => <span className="block whitespace-nowrap"><span className="block">{when(x.uploadedAt)}</span><span className="block text-[11px] text-muted">{x.channel}</span></span> },
-              { key: 'val', header: 'Validation', cell: (x: WlaStatement) => (x.checks.every((c) => c.ok) ? <Badge tone="success">All checks passed</Badge> : <Badge tone="danger">{x.checks.filter((c) => !c.ok).length} failed</Badge>) },
+              { key: 'ac', header: 'A/C Status', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{siteInfo(x.atmId || x.siteId).acStatus || '—'}</span> },
               { key: 'st', header: 'Upload Status', cell: (x: WlaStatement) => <WlaStatus status={x.status} /> },
               { key: 'rmk', header: 'Remark', cell: (x: WlaStatement) => <span className="block max-w-[12rem] truncate text-xs" title={x.remarks}>{x.remarks || '—'}</span> },
-              { key: 'at', header: 'Action Taken', cell: (x: WlaStatement) => <span className={`whitespace-nowrap font-medium ${x.actionTaken === 'Verified' ? 'text-success-700' : x.actionTaken ? 'text-warning-700' : 'text-muted'}`}>{x.actionTaken || '—'}</span> },
-              { key: 'ver', header: 'Verifier', cell: (x: WlaStatement) => <span className="text-[12px] whitespace-nowrap">{x.verifiedBy ? `${x.verifiedBy} · ${when(x.verifiedAt)}` : '—'}</span> },
+              { key: 'at', header: 'Action Taken', cell: (x: WlaStatement) => <span className="whitespace-nowrap font-medium">{x.actionTaken || '—'}</span> },
               {
                 key: 'act',
-                header: '',
+                header: 'Action',
                 cell: (x: WlaStatement) => (
                   <span className="flex justify-end gap-1 whitespace-nowrap">
                     {x.status === 'Pending Verification' && rights.verify ? (

@@ -75,19 +75,26 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="Disputes & charge-backs"
+        title={tab === 'failed' ? 'Failed TXNs Dispute' : tab === 'chargeback' ? 'Charge Back Dispute' : 'Disputes & charge-backs'}
+        breadcrumbs={[{ label: 'Reconciliation', to: '/operations/reconciliation' }]}
         meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : '…'}</Badge>}
         singleLine
         actions={
           canCrm && tab !== 'overview' ? (
             tab === 'failed' ? (
               <Button size="sm" icon="plus" onClick={() => navigate(rep(`${FTD_BASE}/new`))}>
-                Raise dispute
+                Add
               </Button>
             ) : (
-              <Button size="sm" icon="download" onClick={() => navigate(rep(`${CB_BASE}/new`))}>
-                Import NPCI / bank notice
-              </Button>
+              // client 14.12.2026: Add on both dispute pages; the NPCI / bank notice import stays next to it
+              <span className="flex gap-2">
+                <Button size="sm" variant="secondary" icon="download" onClick={() => navigate(rep(`${CB_BASE}/import`))}>
+                  Import NPCI / bank notice
+                </Button>
+                <Button size="sm" icon="plus" onClick={() => navigate(rep(`${CB_BASE}/new`))}>
+                  Add
+                </Button>
+              </span>
             )
           ) : null
         }
@@ -109,15 +116,6 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
           </Alert>
         ) : null,
       )}
-      <Tabs
-        tabs={[
-          { value: 'overview', label: 'Overview' },
-          { value: 'failed', label: 'Failed transactions', count: ftdLoad.loaded ? ftdOpen.length : undefined },
-          { value: 'chargeback', label: 'Charge-backs', count: cbLoad.loaded ? cbOpen.length : undefined },
-        ]}
-        value={tab}
-        onChange={(v: string) => navigate(rep(v === 'failed' ? FTD_BASE : v === 'chargeback' ? CB_BASE : BASE))}
-      />
       {tab === 'overview' ? <Overview /> : tab === 'failed' ? <FailedList /> : <ChargebackList />}
     </div>
   )
@@ -355,55 +353,38 @@ function FailedList() {
               action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
             />
           }
+          // client 13.12.2026: Sumit's Failed TXNs Dispute columns, same order (frontend-main FailedTxnsDisputeList.tsx)
           columns={[
-            {
-              key: 'id',
-              header: 'Ticket Number',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="block">
-                  <span className="block font-medium text-ink tabular-nums">{r.id}</span>
-                  <span className="block text-[11px] text-muted">
-                    {fmtDateTime(r.createdAt)} · {r.raisedVia === 'Franchise Mobile' ? 'Franchise app' : 'CRM'} · {r.raisedBy}
-                  </span>
-                </span>
-              ),
-            },
-            {
-              key: 'atm',
-              header: 'ATM / franchise',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="block">
-                  <SiteLink atmId={r.atmId} siteId={r.siteId} />
-                  <span className="block max-w-[12rem] truncate text-[11px] text-muted">{r.franchiseName}</span>
-                </span>
-              ),
-            },
-            { key: 'fund', header: 'Funding', cell: (r: FailedTxnDisputeRecord) => <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge> },
-            {
-              key: 'txn',
-              header: 'Transaction',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="block">
-                  <span className="block">{r.txnType}</span>
-                  <span className="block text-[11px] text-muted tabular-nums">
-                    {r.txnDate} {r.txnTime} · RRN {r.rrn || '—'}
-                  </span>
-                </span>
-              ),
-            },
-            {
-              key: 'cust',
-              header: 'Customer / bank',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="block">
-                  <span className="block">{r.customerName || '—'}</span>
-                  <span className="block text-[11px] text-muted">{r.bankName}</span>
-                </span>
-              ),
-            },
-            { key: 'amt', header: 'Amount', align: 'right', cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span> },
+            { key: 'sn', header: 'S.N.', align: 'center', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (r: FailedTxnDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
+            { key: 'id', header: 'Ticket Number', cell: (r: FailedTxnDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span> },
+            { key: 'type', header: 'TXN Type', cell: (r: FailedTxnDisputeRecord) => r.txnType || '—' },
+            { key: 'txnId', header: 'TXN ID', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span> },
+            { key: 'utr', header: 'UTR', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
+            { key: 'date', header: 'TXN Date', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnDate || '—'}</span> },
+            { key: 'time', header: 'TXN Time', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span> },
+            { key: 'rrn', header: 'RRN', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
+            { key: 'amt', header: 'Amount (₹)', align: 'right', cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span> },
             { key: 'st', header: 'Status', cell: (r: FailedTxnDisputeRecord) => <Badge tone={FTD_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge> },
             { key: 'slip', header: 'TXN Slip', cell: (r: FailedTxnDisputeRecord) => (r.txnSlipName ? <span className="block max-w-[10rem] truncate" title={r.txnSlipName}>{r.txnSlipName}</span> : <span className="text-muted">—</span>) },
+            { key: 'rem', header: 'Remarks', cell: (r: FailedTxnDisputeRecord) => <span className="block max-w-[14rem] truncate" title={r.remarks}>{r.remarks || '—'}</span> },
+            {
+              key: 'act',
+              header: 'Action',
+              align: 'center',
+              cell: (r: FailedTxnDisputeRecord) => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="eye"
+                  aria-label={`View ${r.id}`}
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation()
+                    navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))
+                  }}
+                />
+              ),
+            },
           ]}
         />
       )}
@@ -574,76 +555,45 @@ function ChargebackList() {
               action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
             />
           }
+          // client 13.12.2026: Sumit's Charge Back Dispute columns, same order (frontend-main ChargeBackDisputeList.tsx)
           columns={[
-            {
-              key: 'id',
-              header: 'Ticket Number',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <span className="block">
-                  <span className="block font-medium text-ink tabular-nums">{r.id}</span>
-                  <span className="block text-[11px] text-muted">{r.caseRef || '—'}</span>
-                </span>
-              ),
-            },
-            {
-              key: 'src',
-              header: 'Source',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <span className="block">
-                  <span className="block">{r.source}</span>
-                  <span className="block text-[11px] text-muted">{fmtDateTime(r.receivedAt)}</span>
-                </span>
-              ),
-            },
-            {
-              key: 'atm',
-              header: 'ATM / franchise',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <span className="block">
-                  <SiteLink atmId={r.atmId} siteId={r.siteId} />
-                  <span className="block max-w-[12rem] truncate text-[11px] text-muted">{r.franchiseName}</span>
-                </span>
-              ),
-            },
+            { key: 'sn', header: 'S.N.', align: 'center', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
             { key: 'fund', header: 'Funding Type', cell: (r: ChargeBackDisputeRecord) => <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge> },
-            {
-              key: 'rrn',
-              header: 'RRN / reason',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <span className="block">
-                  <span className="block tabular-nums">{r.rrn || '—'}</span>
-                  <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={r.reason}>
-                    {r.reason}
-                  </span>
-                </span>
-              ),
-            },
-            { key: 'amt', header: 'Dispute Amt (₹)', align: 'right', cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (r: ChargeBackDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
+            { key: 'id', header: 'Ticket Number', cell: (r: ChargeBackDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span> },
+            { key: 'type', header: 'TXN Type', cell: (r: ChargeBackDisputeRecord) => r.txnType || '—' },
+            { key: 'txnId', header: 'TXN ID', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span> },
+            { key: 'utr', header: 'UTR', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
+            { key: 'date', header: 'TXN Date', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnDate || '—'}</span> },
+            { key: 'time', header: 'TXN Time', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span> },
+            { key: 'rrn', header: 'RRN', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
+            { key: 'amt', header: 'Amount (₹)', align: 'right', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{inr(r.txnAmount)}</span> },
+            { key: 'damt', header: 'Dispute Amt (₹)', align: 'right', cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span> },
             {
               key: 'st',
-              header: 'Stage / status',
+              header: 'Status',
               cell: (r: ChargeBackDisputeRecord) => (
-                <span className="flex flex-col items-start gap-0.5">
-                  <Badge tone={CB_TONE[cbStage(r)] ?? 'neutral'}>{cbStage(r)}</Badge>
-                  <Badge tone={cbStatusTone(cbStatus(r, now))} dot>
-                    {cbStatus(r, now)}
-                  </Badge>
-                </span>
+                <Badge tone={cbStatusTone(cbStatus(r, now))} dot>
+                  {cbStatus(r, now)}
+                </Badge>
               ),
             },
             {
-              key: 'due',
-              header: '24 h response',
-              cell: (r: ChargeBackDisputeRecord) => {
-                if (r.closure) return <span className="text-muted">Closed</span>
-                if (r.report?.submittedAt) return <span className="text-success-700">Sent {fmtDateTime(r.report.submittedAt)}</span>
-                const d = dueIn(r.dueAt, now)
-                return (
-                  <span title={fmtDateTime(r.dueAt)} className={d.overdue ? 'font-medium whitespace-nowrap text-danger-700' : 'whitespace-nowrap text-ink-soft'}>
-                    {d.text}
-                  </span>
-                )
-              },
+              key: 'act',
+              header: 'Action',
+              align: 'center',
+              cell: (r: ChargeBackDisputeRecord) => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="eye"
+                  aria-label={`View ${r.id}`}
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation()
+                    navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))
+                  }}
+                />
+              ),
             },
           ]}
         />

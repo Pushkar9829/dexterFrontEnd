@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { get } from '@/lib/api'
 import { Link, useNavigate } from 'react-router-dom'
 import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
@@ -9,8 +10,8 @@ import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
 import { registerPath } from './data'
-import { PVC_PAGES } from './pvc'
-import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, istDay, sentence, useLegalAccess, type PvcRec } from './shared'
+import { PERSON_TYPE_LABEL, PVC_PAGES } from './pvc'
+import { DeleteDialog, FileButton, StatusPill, ViewOnlyNote, day, enc, istDay, sentence, useLegalAccess, type PvcRec } from './shared'
 
 export const PVC_STATUSES = ['Active', 'Pending', 'Not Generated', 'Signature Pending']
 /** Active and Expired records are locked (server: PVC_LOCKED_STATUSES). Changes go through "Request modification". */
@@ -18,8 +19,11 @@ export const PVC_LOCKED = ['Active', 'Expired']
 export const isPvcLocked = (status?: string) => !!status && PVC_LOCKED.includes(status)
 const FILTERS = ['q', 'status', 'site', 'franchise', 'model', 'pvcFrom', 'pvcTo', 'expFrom', 'expTo', 'expiring'] as const
 
-/** Police verification certificates register (GET /legal/pvc). */
-export default function PvcList() {
+type DirSite = { siteId: string; location?: string; district?: string; state?: string }
+
+/** Police verification certificates register (GET /legal/pvc). `embedded`: shown as the PVC tab of Legal documents
+ * (client 13.12.2026), without its own page header. */
+export default function PvcList({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -29,6 +33,9 @@ export default function PvcList() {
   const [deleting, setDeleting] = useState<PvcRec | null>(null)
   const list = useApi(() => fetchAll<PvcRec>(registerPath(a.franchisee, 'pvc'), { sort: '-createdAt' }), [a.franchisee])
   const all = list.data ?? []
+  // site location for "FR Name & Location" (client 13.12.2026)
+  const dir = useApi(() => (a.franchisee ? Promise.resolve([] as DirSite[]) : get<{ items: DirSite[] }>('/sites/directory').then((x) => x.items).catch(() => [] as DirSite[])), [a.franchisee])
+  const loc = useMemo(() => new Map((dir.data ?? []).map((x) => [x.siteId, [x.location, x.district].filter(Boolean).join(', ')])), [dir.data])
   const today = istDay()
   const in30 = istDay(30)
   const siteIds = useMemo(() => [...new Set(all.map((r) => r.siteId).filter(Boolean))].sort(), [all])
@@ -71,6 +78,7 @@ export default function PvcList() {
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
+      {embedded ? null : (
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title={a.report ? 'PVC status report' : 'Police verification (PVC)'}
@@ -99,8 +107,9 @@ export default function PvcList() {
           </>
         }
       />
-      <PageSwitch items={PVC_PAGES} active="/legal/pvc" />
-      <ViewOnlyNote />
+      )}
+      {embedded ? null : <PageSwitch items={PVC_PAGES} active="/legal/pvc" />}
+      {embedded ? null : <ViewOnlyNote />}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
@@ -166,34 +175,45 @@ export default function PvcList() {
               />
             }
             columns={[
+              // client 13.12.2026 (PVC data table): S.N. | ATM ID & Site ID | FR Name & Location | Type & Model | PVC Issuance date |
+              // Expiry Date | Status | PVC (View) | Remark (View) | Action
               { key: 'sn', header: 'S.N.', cell: (r: PvcRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
               {
                 key: 'site',
-                header: 'Site',
+                header: 'ATM ID & Site ID',
                 cell: (r: PvcRec) => (
                   <span className="block">
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
-                      {r.siteId}
+                      {r.atmId || 'ATM pending'}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || 'pending'} · {r.pvcId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.siteId}</span>
                   </span>
                 ),
               },
               {
                 key: 'fr',
-                header: 'Franchise Name',
+                header: 'FR Name & Location',
                 cell: (r: PvcRec) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName || '—'}</span>
-                    {r.mobileNumber ? <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.mobileNumber}</span> : null}
+                    <span className="block truncate text-[11px] text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
                   </span>
                 ),
               },
-              { key: 'md', header: 'Model', cell: (r: PvcRec) => (r.model ? <span className="whitespace-nowrap">{r.model}</span> : <span className="text-subtle">—</span>) },
-              { key: 'iss', header: 'Issued', cell: (r: PvcRec) => <span className="whitespace-nowrap">{day(r.pvcDate)}</span> },
+              {
+                key: 'tm',
+                header: 'Type & Model',
+                cell: (r: PvcRec) => (
+                  <span className="block whitespace-nowrap">
+                    <span className="block text-ink">{r.type ? PERSON_TYPE_LABEL[r.type] ?? r.type : '—'}</span>
+                    <span className="block text-[11px] text-muted">{r.model || '—'}</span>
+                  </span>
+                ),
+              },
+              { key: 'iss', header: 'PVC Issuance Date', cell: (r: PvcRec) => <span className="whitespace-nowrap">{day(r.pvcDate)}</span> },
               {
                 key: 'exp',
-                header: 'Expires',
+                header: 'Expiry Date',
                 cell: (r: PvcRec) => {
                   const expired = !!r.expiryDate && r.expiryDate < today
                   const soon = !!r.expiryDate && !expired && r.expiryDate <= in30
@@ -203,7 +223,7 @@ export default function PvcList() {
               { key: 'st', header: 'Status', cell: (r: PvcRec) => <span className="whitespace-nowrap"><StatusPill status={r.status} /></span> },
               {
                 key: 'cert',
-                header: 'Certificate',
+                header: 'PVC',
                 cell: (r: PvcRec) =>
                   r.status === 'Not Generated' ? (
                     a.edit ? (
@@ -213,16 +233,29 @@ export default function PvcList() {
                     ) : (
                       <span className="text-subtle">—</span>
                     )
-                  ) : (
-                    <span className="block max-w-[10rem] truncate text-xs text-muted" title={r.fileName}>
-                      {r.fileName || '—'}
+                  ) : r.fileName ? (
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <FileButton file={{ fileId: r.fileId, name: r.fileName }} label="View" />
                     </span>
+                  ) : (
+                    <span className="text-subtle">—</span>
                   ),
               },
-              { key: 'rm', header: 'Remark', cell: (r: PvcRec) => <span className="block max-w-[12rem] truncate text-muted" title={r.remark}>{r.remark || '—'}</span> },
+              {
+                key: 'rm',
+                header: 'Remark',
+                cell: (r: PvcRec) =>
+                  r.remark ? (
+                    <Button size="sm" variant="ghost" icon="eye" title={r.remark} onClick={(e: React.MouseEvent) => { e.stopPropagation(); toast.info('Remark', r.remark) }}>
+                      View
+                    </Button>
+                  ) : (
+                    <span className="text-subtle">—</span>
+                  ),
+              },
               {
                 key: 'act',
-                header: '',
+                header: 'Action',
                 align: 'right',
                 cell: (r: PvcRec) => (
                   <span className="flex justify-end gap-1 whitespace-nowrap">
@@ -230,7 +263,7 @@ export default function PvcList() {
                       <Badge title="Approved records are locked. Open the record to request a modification.">Locked</Badge>
                     ) : null}
                     {a.edit && !isPvcLocked(r.status) ? <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.pvcId}`} /> : null}
-                    {a.remove && !isPvcLocked(r.status) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={() => setDeleting(r)} /> : null}
+                    {a.remove && !isPvcLocked(r.status) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} /> : null}
                   </span>
                 ),
               },

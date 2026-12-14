@@ -24,14 +24,14 @@ export const NAV_DESC: Record<string, string> = {
   '/kyc': 'Verify franchise documents',
   // Service
   '/operations/complaints': 'Tickets, SLAs and escalations',
-  '/operations/reconciliation': 'Failed transactions and charge-backs',
+  '/operations/reconciliation': 'Failed transactions and charge-back disputes',
   '/operations/franchise-uploads': 'Photos and files sent from the app',
   '/operations/daak': 'Postal mail and courier dispatch',
   // Cash & ATM operations
   '/operations/cbr': 'Cash balancing and replenishment',
   '/cbr/replenishment': 'CBR replenishment register',
   '/operations/eod': 'End-of-day cash counters',
-  '/operations/eod/overview': 'Past EOD submissions',
+  '/operations/eod/overview': 'Consolidated report / overview',
   '/operations/eod/monthly': 'Month-end EOD reconciliation',
   '/operations/cash-loading': 'Cash loading register',
   '/operations/bm-cash-forecast': 'Cash indents and loading funds',

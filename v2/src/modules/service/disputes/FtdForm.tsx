@@ -3,13 +3,15 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
-import { allSites, resolveSite } from '~/lib/siteRef'
+import { resolveSite } from '~/lib/siteRef'
 import { BANK_RECIPIENTS, FTD_EDITABLE, FTD_TXN_TYPES, editFtdAsync, raiseFtdAsync, refreshFtd, useFailedTxnDisputes, validateFtd, type FailedTxnDisputeRecord, type FtdInput } from '@/data/failedTxnDisputes'
-import { atmInfo, atmOptions, sourceLabel } from '@/pages/operations/recon2/atmDirectory'
+import { atmInfo, sourceLabel } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useSites } from '@/data/network'
+import { AtmSearch, FetchedBoxes, useAtmDetails } from '~/modules/operations/sumitForm'
 import { FTD_BASE, FileChip, FilePick, ReasonBox, SignedInAs, SiteLink, errText, useFreshRecord, useRep, type PickedFile } from './shared'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
@@ -98,8 +100,10 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
   const [slip, setSlip] = useState<PickedFile | null>(null)
   const [busy, setBusy] = useState(false)
   // ATM picker = Site Master ATMs only (one common Site / ATM ID across modules)
-  const atms = useMemo(() => [...new Set([...atmOptions().filter((a) => resolveSite(a)), ...allSites().map((x) => x.atmId)])], [])
   const info = useMemo(() => atmInfo(f.atmId), [f.atmId])
+  const { sites: siteList } = useSites()
+  const ftdSite = resolveSite(f.atmId)
+  const ftdBoxes = useAtmDetails(ftdSite)
   const set = <K extends keyof FtdInput>(k: K, v: FtdInput[K]) => setF((x) => ({ ...x, [k]: v }))
 
   const save = async (draft: boolean) => {
@@ -177,66 +181,50 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
         </Alert>
       ) : null}
 
+      {/* client 13.12.2026: Sumit's Failed TXNs Dispute form, same sections and order (frontend-main FailedTxnsDisputeCreate.tsx) */}
       <Card className="mb-4">
-        <CardHeader title="ATM and transaction" icon="atm" />
+        <CardHeader title="ATM & Transaction Details" icon="atm" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="ATM ID" required error={fe('atmId')} htmlFor="ftd-atm">
-            <Input id="ftd-atm" list="ftd-atms" value={f.atmId} invalid={!!fe('atmId')} onChange={(e: InputEv) => set('atmId', e.target.value.toUpperCase())} />
-            <datalist id="ftd-atms">
-              {atms.map((a) => (
-                <option key={a} value={a} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Site ID">
-            <Input value={info.siteId} disabled />
-          </Field>
-          <Field label="Franchise">
-            <Input value={info.franchiseName} disabled />
-          </Field>
-          <Field label="Funding model">
-            <div className="flex min-h-8 flex-col justify-center gap-1">
-              <span>{f.atmId ? <Badge tone={info.funding === 'Self Funding' ? 'violet' : 'indigo'}>{info.funding}</Badge> : <span className="text-muted">—</span>}</span>
-              {f.atmId && !resolveSite(f.atmId) ? <span className="text-[11px] text-warning-700">ATM not found in the Site Master</span> : null}
-              {f.atmId && resolveSite(f.atmId) ? (
-                <span className="text-[11px]">
-                  <SiteLink atmId={f.atmId} />
-                </span>
-              ) : null}
-            </div>
-          </Field>
-          <Field label="Machine type" htmlFor="ftd-machine">
+          <div className="sm:col-span-2">
+            <AtmSearch
+              sites={siteList}
+              value={f.atmId}
+              pickedSiteId={ftdSite?.siteId}
+              onChange={(v) => set('atmId', v.toUpperCase())}
+              onPick={(x) => set('atmId', x.atmId)}
+            />
+            {fe('atmId') ? <p className="mt-1 text-[12px] text-danger-700">{fe('atmId')}</p> : null}
+          </div>
+          <Field label="Machine Type" required htmlFor="ftd-machine">
             <Select id="ftd-machine" value={f.machineType} onChange={(e: SelectEv) => set('machineType', e.target.value)}>
               {['ATM', 'CRM'].map((o) => (
                 <option key={o}>{o}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Txn type" htmlFor="ftd-type">
+          <Field label="TXN Type" required htmlFor="ftd-type">
             <Select id="ftd-type" value={f.txnType} onChange={(e: SelectEv) => set('txnType', e.target.value)}>
               {FTD_TXN_TYPES.map((o) => (
                 <option key={o}>{o}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Txn ID" htmlFor="ftd-txnid">
+          <Field label="TXN ID" htmlFor="ftd-txnid">
             <Input id="ftd-txnid" value={f.txnId} onChange={(e: InputEv) => set('txnId', e.target.value)} />
           </Field>
           <Field label="UTR" htmlFor="ftd-utr">
             <Input id="ftd-utr" value={f.utr} onChange={(e: InputEv) => set('utr', e.target.value)} />
           </Field>
-          <Field label="TXN Date & Time" required error={fe('txnDate')} htmlFor="ftd-date" className="sm:col-span-2">
-            <div className="grid grid-cols-2 gap-2">
-              <Input id="ftd-date" type="date" aria-label="TXN Date" value={f.txnDate} invalid={!!fe('txnDate')} onChange={(e: InputEv) => set('txnDate', e.target.value)} />
-              <Input id="ftd-time" type="time" aria-label="TXN Time" value={f.txnTime} onChange={(e: InputEv) => set('txnTime', e.target.value)} />
-            </div>
-          </Field>
-          <Field label="RRN (12 digits)" required error={fe('rrn')} htmlFor="ftd-rrn">
-            <Input id="ftd-rrn" inputMode="numeric" maxLength={12} value={f.rrn} invalid={!!fe('rrn')} onChange={(e: InputEv) => set('rrn', e.target.value.replace(/\D/g, ''))} />
-          </Field>
-          <Field label="Amount (₹)" required error={fe('amount')} htmlFor="ftd-amt">
-            <Input id="ftd-amt" type="number" min={0} value={f.amount ? String(f.amount) : ''} invalid={!!fe('amount')} onChange={(e: InputEv) => set('amount', Number(e.target.value))} />
-          </Field>
+        </div>
+        {/* client 14.12.2026: the ATM's details as boxes, as on the other operations forms */}
+        <div className="space-y-2 border-t border-line px-4 py-3">
+          <FetchedBoxes items={[...ftdBoxes, { label: 'Funding Type', value: f.atmId && ftdSite ? info.funding : '', icon: 'wallet' }]} cols={3} />
+          {f.atmId && !ftdSite ? <p className="text-[11px] text-warning-700">ATM not found in the Site Master</p> : null}
+          {ftdSite ? (
+            <p className="text-[11px]">
+              <SiteLink atmId={f.atmId} />
+            </p>
+          ) : null}
         </div>
         {f.atmId ? (
           <p className="border-t border-line px-4 py-2 text-xs text-muted">
@@ -246,22 +234,31 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
       </Card>
 
       <Card className="mb-4">
-        <CardHeader title="Customer" icon="user" />
+        <CardHeader title="Date & Time" icon="calendar" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Customer name" required error={fe('customerName')} htmlFor="ftd-cust">
+          <Field label="TXN Date & Time" required error={fe('txnDate')} htmlFor="ftd-date" className="sm:col-span-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Input id="ftd-date" type="date" aria-label="TXN Date" value={f.txnDate} invalid={!!fe('txnDate')} onChange={(e: InputEv) => set('txnDate', e.target.value)} />
+              <Input id="ftd-time" type="time" aria-label="TXN Time" value={f.txnTime} onChange={(e: InputEv) => set('txnTime', e.target.value)} />
+            </div>
+          </Field>
+        </div>
+      </Card>
+
+      <Card className="mb-4">
+        <CardHeader title="Customer Details" icon="user" />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Name" required error={fe('customerName')} htmlFor="ftd-cust">
             <Input id="ftd-cust" value={f.customerName} invalid={!!fe('customerName')} onChange={(e: InputEv) => set('customerName', e.target.value)} />
-          </Field>
-          <Field label="Mobile" htmlFor="ftd-mob">
-            <Input id="ftd-mob" value={f.customerMobile} onChange={(e: InputEv) => set('customerMobile', e.target.value)} />
-          </Field>
-          <Field label="Bank" required error={fe('bankName')} htmlFor="ftd-bank">
-            <Input id="ftd-bank" value={f.bankName} invalid={!!fe('bankName')} onChange={(e: InputEv) => set('bankName', e.target.value)} />
-          </Field>
-          <Field label="IFSC" htmlFor="ftd-ifsc">
-            <Input id="ftd-ifsc" value={f.ifscCode} onChange={(e: InputEv) => set('ifscCode', e.target.value.toUpperCase())} />
           </Field>
           <Field label="Account No" htmlFor="ftd-acc">
             <Input id="ftd-acc" value={f.accountNo} onChange={(e: InputEv) => set('accountNo', e.target.value)} />
+          </Field>
+          <Field label="Bank Name" required error={fe('bankName')} htmlFor="ftd-bank">
+            <Input id="ftd-bank" value={f.bankName} invalid={!!fe('bankName')} onChange={(e: InputEv) => set('bankName', e.target.value)} />
+          </Field>
+          <Field label="IFSC Code" htmlFor="ftd-ifsc">
+            <Input id="ftd-ifsc" value={f.ifscCode} onChange={(e: InputEv) => set('ifscCode', e.target.value.toUpperCase())} />
           </Field>
           <Field label="Card Details" htmlFor="ftd-card">
             <Input id="ftd-card" placeholder="Enter Card Details (Last 4 Digits)" value={f.cardDetails} onChange={(e: InputEv) => set('cardDetails', e.target.value)} />
@@ -269,18 +266,11 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
           <Field label="Branch" htmlFor="ftd-branch">
             <Input id="ftd-branch" value={f.branch} onChange={(e: InputEv) => set('branch', e.target.value)} />
           </Field>
-          <Field label="Dispute email recipient" htmlFor="ftd-recipient">
-            <Select id="ftd-recipient" value={f.recipient.name} onChange={(e: SelectEv) => set('recipient', BANK_RECIPIENTS.find((b) => b.name === e.target.value) ?? BANK_RECIPIENTS[0])}>
-              {/* a recipient saved earlier that is no longer in the list stays selectable */}
-              {[...BANK_RECIPIENTS, ...(BANK_RECIPIENTS.some((b) => b.name === f.recipient.name) ? [] : [f.recipient])].map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
+          <Field label="RRN" required error={fe('rrn')} htmlFor="ftd-rrn">
+            <Input id="ftd-rrn" inputMode="numeric" maxLength={12} value={f.rrn} invalid={!!fe('rrn')} onChange={(e: InputEv) => set('rrn', e.target.value.replace(/\D/g, ''))} />
           </Field>
-          <Field label="What failed (remarks)" required error={fe('remarks')} htmlFor="ftd-remarks" className="sm:col-span-2 lg:col-span-3">
-            <Textarea id="ftd-remarks" rows={3} value={f.remarks} invalid={!!fe('remarks')} onChange={(e: TextEv) => set('remarks', e.target.value)} />
+          <Field label="Amount (₹)" required error={fe('amount')} htmlFor="ftd-amt">
+            <Input id="ftd-amt" type="number" min={0} value={f.amount ? String(f.amount) : ''} invalid={!!fe('amount')} onChange={(e: InputEv) => set('amount', Number(e.target.value))} />
           </Field>
           <Field label="TXN Slip">
             <div className="flex flex-wrap items-center gap-2">
@@ -294,6 +284,15 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               />
               {f.txnSlipName ? <FileChip name={f.txnSlipName} /> : null}
             </div>
+          </Field>
+        </div>
+      </Card>
+
+      <Card className="mb-4">
+        <CardHeader title="Remarks" icon="message" />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Remarks" required error={fe('remarks')} htmlFor="ftd-remarks" className="sm:col-span-2 lg:col-span-4">
+            <Textarea id="ftd-remarks" rows={3} value={f.remarks} invalid={!!fe('remarks')} onChange={(e: TextEv) => set('remarks', e.target.value)} />
           </Field>
         </div>
       </Card>

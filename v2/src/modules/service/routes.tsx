@@ -11,10 +11,12 @@ const OperationsDashboard = lazy(() => import('./complaints/OperationsDashboard'
 const AssetsDashboard = lazy(() => import('./complaints/AssetsDashboard'))
 const AiDashboard = lazy(() => import('./complaints/AiDashboard'))
 const DisputesPage = lazy(() => import('./disputes/DisputesPage'))
+const ReconciliationHub = lazy(() => import('./disputes/ReconciliationHub'))
 const FtdCreatePage = lazy(() => import('./disputes/FtdForm').then((m) => ({ default: m.FtdCreatePage })))
 const FtdEditPage = lazy(() => import('./disputes/FtdForm').then((m) => ({ default: m.FtdEditPage })))
 const FtdRecord = lazy(() => import('./disputes/FtdRecord'))
 const CbImport = lazy(() => import('./disputes/CbImport'))
+const CbForm = lazy(() => import('./disputes/CbForm'))
 const CbRecord = lazy(() => import('./disputes/CbRecord'))
 const FranchiseUploadsPage = lazy(() => import('./uploads/FranchiseUploadsPage'))
 
@@ -26,13 +28,14 @@ export const routes = (
     <Route path="/operations/complaints/assets" element={<AssetsDashboard />} />
     <Route path="/operations/complaints/ai" element={<AiDashboard />} />
     <Route path="/operations/complaints/:complaintId" element={<ComplaintRecord />} />
-    <Route path="/operations/reconciliation" element={<DisputesPage />} />
+    <Route path="/operations/reconciliation" element={<ReconciliationHub />} />
     <Route path="/operations/reconciliation/failed-txns" element={<DisputesPage kind="failed" />} />
     <Route path="/operations/reconciliation/failed-txns/new" element={<FtdCreatePage />} />
     <Route path="/operations/reconciliation/failed-txns/:id" element={<FtdRecord />} />
     <Route path="/operations/reconciliation/failed-txns/:id/edit" element={<FtdEditPage />} />
     <Route path="/operations/reconciliation/charge-back" element={<DisputesPage kind="chargeback" />} />
-    <Route path="/operations/reconciliation/charge-back/new" element={<CbImport />} />
+    <Route path="/operations/reconciliation/charge-back/new" element={<CbForm />} />
+    <Route path="/operations/reconciliation/charge-back/import" element={<CbImport />} />
     <Route path="/operations/reconciliation/charge-back/:id" element={<CbRecord />} />
     <Route path="/operations/reconciliation/charge-back/:id/edit" element={<CbRecord />} />
     <Route path="/operations/franchise-uploads" element={<FranchiseUploadsPage />} />

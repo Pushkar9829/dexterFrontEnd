@@ -2,9 +2,11 @@
 // lookup and the CSV import (validate rows, preview, import valid rows) — same calls as the current page.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IMPORT_HEADERS, commitImportAsync, createTxnAsync, emptyTxnInput, parseImportAsync, resolveSite, sampleCsv, type ImportRow, type TxnInput } from '@/data/txnData'
+import { IMPORT_HEADERS, commitImportAsync, createTxnAsync, emptyTxnInput, parseImportAsync, sampleCsv, useTxnStore, type ImportRow, type TxnInput, type TxnRecord } from '@/data/txnData'
+import { useSites, type Site } from '@/data/network'
+import { AtmSearch, FetchedBoxes, FormFooter } from '../sumitForm'
 import { frNameOf } from '@/data/eodStore'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, Field, Input, PageHeader, Textarea } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, Field, Input, PageHeader, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -21,87 +23,215 @@ export default function TxnEntry() {
   const done = () => navigate('/operations/txn-data')
   return (
     <div className="space-y-3">
-      <PageHeader title="Transaction data entry and import" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data', to: '/operations/txn-data' }, { label: 'Entry' }]} />
-      <p className="text-[13px] text-muted">
-        Only CRM executives and authorised users create or import transaction data. Every row is checked against the Site Master and for duplicates (one record per ATM per day).
-      </p>
+      <PageHeader title="Daily TXN Data" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data', to: '/operations/txn-data' }, { label: 'Daily TXN Data' }]} />
       <Tabs value={tab} onChange={(v: string) => update({ tab: v === 'manual' ? '' : v }, { replace: true })} tabs={[{ value: 'manual', label: 'Manual entry' }, { value: 'import', label: 'Import file' }]} />
       {tab === 'manual' ? <ManualEntry onDone={done} /> : <ImportFile onDone={done} />}
     </div>
   )
 }
 
-const yesterday = () => new Date(Date.now() + 5.5 * 3600_000 - 86400_000).toISOString().slice(0, 10)
+const yesterday = (): string => new Date(Date.now() + 5.5 * 3600_000 - 86400_000).toISOString().slice(0, 10)
 
+type Cell = Partial<Record<keyof TxnInput, string>>
+/** Sumit's 11 particulars in his order; `calc` rows are worked out from the others. */
+const PARTICULARS: { key: keyof TxnInput | 'nonCash' | 'total'; label: string; calc?: boolean }[] = [
+  { key: 'withdrawalCount', label: 'Total Card & UPI Cash Count' },
+  { key: 'amount', label: 'Total Card & UPI AMT Dispensed' },
+  { key: 'depositCount', label: 'Total Card & UPI Deposit Count' },
+  { key: 'depositAmount', label: 'Total Card & UPI AMT Deposit' },
+  { key: 'nonCash', label: 'Total Card & UPI Non Cash Count', calc: true },
+  { key: 'txnCount', label: 'Total TXNs' },
+  { key: 'total', label: 'Total Amount', calc: true },
+  { key: 'issuedIndent', label: 'Issued Indent' },
+  { key: 'revisedIndent', label: 'Revised Indent' },
+  { key: 'withdrawalAmount', label: 'Withdrawal Amount' },
+  { key: 'loadedAmount', label: 'Loaded Amount' },
+]
+const addDays = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + d * 86400_000).toISOString().slice(0, 10)
+const dotted = (iso: string) => iso.split('-').reverse().join('.')
+const fromRec = (r: TxnRecord): Cell => ({
+  withdrawalCount: String(r.withdrawalCount ?? ''), amount: String(r.amount ?? ''), depositCount: String(r.depositCount ?? ''), txnCount: String(r.txnCount ?? ''),
+  depositAmount: r.depositAmount == null ? '' : String(r.depositAmount), issuedIndent: r.issuedIndent == null ? '' : String(r.issuedIndent), revisedIndent: r.revisedIndent == null ? '' : String(r.revisedIndent),
+  withdrawalAmount: r.withdrawalAmount == null ? '' : String(r.withdrawalAmount), loadedAmount: r.loadedAmount == null ? '' : String(r.loadedAmount),
+})
+const draftKey = (siteId: string) => `dexter.txn.draft.${siteId}`
+
+// client 14.12.2026: same as Sumit's Daily TXN Data page (frontend-main TxnDataDaily.tsx): Site Information,
+// Transaction Summary boxes, the 11 particulars for 4 days, then Back / Save Draft / Save Daily TXN.
 function ManualEntry({ onDone }: { onDone: () => void }) {
   const toast = useToast()
-  const [f, setF] = useState<TxnInput>(() => ({ ...emptyTxnInput(), txnDate: yesterday() }))
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { sites } = useSites()
+  const { records } = useTxnStore()
+  const [q, setQ] = useState('')
+  const [siteId, setSiteId] = useState('')
+  const [upTo, setUpTo] = useState(yesterday())
+  const [matrix, setMatrix] = useState<Record<string, Cell>>({})
+  const [errors, setErrors] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const set = (k: keyof TxnInput) => onSelect((v) => setF((p) => ({ ...p, [k]: v })))
-  const site = resolveSite(f.atmOrSite)
-  const save = async (again: boolean) => {
-    setBusy(true)
-    const res = await createTxnAsync(f)
-    setBusy(false)
-    if (res.error) return setErrors(res.error)
-    toast.success(`${res.rec!.id} saved. Another CRM user verifies it.`)
-    if (again) {
-      setF((p) => ({ ...emptyTxnInput(), txnDate: p.txnDate, sourceRef: p.sourceRef }))
-      setErrors({})
-    } else onDone()
+  const site = sites.find((x) => x.siteId === siteId)
+  const dates = [3, 2, 1, 0].map((d) => addDays(upTo, -d))
+  const saved = new Map(records.filter((r) => site && r.siteId === site.siteId && dates.includes(r.txnDate)).map((r) => [r.txnDate, r]))
+  const mine = records.filter((r) => site && r.siteId === site.siteId)
+  const month = upTo.slice(0, 7)
+  const lastMonth = addDays(`${month}-01`, -1).slice(0, 7)
+  const sum = (m: string) => {
+    const rs = mine.filter((r) => r.txnDate.startsWith(m))
+    return { count: rs.reduce((t, r) => t + (r.txnCount || 0), 0), amt: rs.reduce((t, r) => t + (r.amount || 0) + (r.depositAmount || 0), 0), n: rs.length }
   }
-  const num = (k: keyof TxnInput, label: string, required = false) => (
-    <Field label={label} required={required} error={errors[k]}>
-      <Input type="number" min={0} value={f[k]} onChange={set(k)} invalid={!!errors[k]} />
-    </Field>
-  )
+  const lm = sum(lastMonth)
+  const cm = sum(month)
+  const pickSite = (s: Site) => {
+    setSiteId(s.siteId)
+    setQ(s.atmId)
+    setErrors([])
+    try {
+      setMatrix(JSON.parse(localStorage.getItem(draftKey(s.siteId)) ?? '{}'))
+    } catch {
+      setMatrix({})
+    }
+  }
+  const cell = (d: string): Cell => (saved.has(d) ? fromRec(saved.get(d)!) : (matrix[d] ?? {}))
+  const val = (d: string, k: (typeof PARTICULARS)[number]['key']) => {
+    const c = cell(d)
+    const n = (x?: string) => Number(x || 0)
+    if (k === 'nonCash') return c.txnCount ? String(Math.max(0, n(c.txnCount) - n(c.withdrawalCount) - n(c.depositCount))) : ''
+    if (k === 'total') return c.amount || c.depositAmount ? String(n(c.amount) + n(c.depositAmount)) : ''
+    return c[k] ?? ''
+  }
+  const edit = (d: string, k: keyof TxnInput, v: string) => setMatrix((p) => ({ ...p, [d]: { ...(p[d] ?? {}), [k]: v } }))
+  const filled = dates.filter((d) => !saved.has(d) && Object.values(matrix[d] ?? {}).some((v) => v !== '' && v != null))
+
+  const saveDraft = () => {
+    if (!site) return setErrors(['Please select an ATM ID'])
+    localStorage.setItem(draftKey(site.siteId), JSON.stringify(matrix))
+    toast.success('Daily TXN draft saved')
+  }
+  const save = async () => {
+    if (!site) return setErrors(['Please select an ATM ID'])
+    if (!filled.length) return setErrors(['Enter the particulars for at least one day'])
+    setBusy(true)
+    const errs: string[] = []
+    let ok = 0
+    for (const d of filled) {
+      const res = await createTxnAsync({ ...emptyTxnInput(), ...matrix[d], atmOrSite: site.atmId, txnDate: d, sourceRef: 'Daily TXN entry (web)' })
+      if (res.error) errs.push(`${dotted(d)}: ${Object.values(res.error).join(' · ')}`)
+      else {
+        ok++
+        setMatrix((p) => {
+          const n = { ...p }
+          delete n[d]
+          return n
+        })
+      }
+    }
+    setBusy(false)
+    setErrors(errs)
+    if (ok) {
+      if (!errs.length) localStorage.removeItem(draftKey(site.siteId))
+      toast.success(`Daily TXN data saved for ${ok} day(s). Another CRM user verifies it.`)
+      if (!errs.length) onDone()
+    }
+  }
+
   return (
-    <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
+    <div className="space-y-3 pb-6">
       <Card>
-        <CardHeader title="Transaction record" />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="ATM ID" required hint="A site ID also works" error={errors.atmOrSite}>
-            <Input value={f.atmOrSite} onChange={set('atmOrSite')} placeholder="e.g. DXMH70007" invalid={!!errors.atmOrSite} />
-          </Field>
-          <Field label="Transaction date" required error={errors.txnDate}>
-            <Input type="date" max={todayIso()} value={f.txnDate} onChange={set('txnDate')} invalid={!!errors.txnDate} />
-          </Field>
-          {num('txnCount', 'Transaction count', true)}
-          {num('withdrawalCount', 'Withdrawal count')}
-          {num('depositCount', 'Deposit count')}
-          {num('amount', 'Amount (₹)', true)}
-          <Field label="Source file / reference" required error={errors.sourceRef} className="sm:col-span-2 lg:col-span-3">
-            <Input value={f.sourceRef} onChange={set('sourceRef')} placeholder="Switch report name, MIS screen, bank file…" invalid={!!errors.sourceRef} />
-          </Field>
-          {errors.form ? <Alert tone="error" className="sm:col-span-2 lg:col-span-3">{errors.form}</Alert> : null}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" disabled={busy} onClick={() => void save(true)}>
-            Save and add another
-          </Button>
-          <Button icon="check" loading={busy} onClick={() => void save(false)}>
-            Save
-          </Button>
-        </div>
-      </Card>
-      <Card>
-        <CardHeader title="Site Master lookup" />
-        {site ? (
-          <DetailList
+        <CardHeader icon="atm" tone="brand" title="Site Information" />
+        <div className="space-y-3 p-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <AtmSearch
+              sites={sites}
+              value={q}
+              pickedSiteId={siteId}
+              label="Enter ATM ID"
+              onChange={(v) => {
+                setQ(v)
+                if (site && v !== site.atmId) setSiteId('')
+              }}
+              onPick={pickSite}
+            />
+          </div>
+          <FetchedBoxes
             items={[
-              { label: 'Site ID', value: site.siteId },
-              { label: 'ATM ID', value: site.atmId },
-              { label: 'Franchise', value: frNameOf(site.frId) },
-              { label: 'Machine', value: site.machineType },
-              { label: 'Site type', value: site.siteType },
-              { label: 'Operational', value: site.operational ? 'Yes' : 'No' },
+              { label: 'Site ID', value: site?.siteId, icon: 'mapPin' },
+              { label: 'Name', value: site ? frNameOf(site.frId) : '', icon: 'building' },
+              { label: 'Model', value: site?.modelNo || site?.machineType, icon: 'atm' },
+              { label: 'Type', value: site?.siteType, icon: 'tag' },
+              { label: 'Cash Live Date', value: (site as { cashLiveDate?: string } | undefined)?.cashLiveDate, icon: 'calendar' },
             ]}
           />
-        ) : (
-          <p className="p-4 text-[13px] text-muted">Enter an ATM or site ID from the Site Master.</p>
-        )}
+        </div>
       </Card>
+      <Card>
+        <CardHeader icon="chart" tone="brand" title="Transaction Summary" />
+        <div className="p-4">
+          <FetchedBoxes
+            cols={4}
+            items={[
+              { label: `Last Month · TXN Count`, value: site && lm.n ? lm.count.toLocaleString('en-IN') : '', icon: 'listChecks' },
+              { label: `Last Month · TXN AMT`, value: site && lm.n ? inr(lm.amt) : '', icon: 'wallet' },
+              { label: `Current Month · Total TXN`, value: site && cm.n ? cm.count.toLocaleString('en-IN') : '', icon: 'listChecks' },
+              { label: `Current Month · TXN AMT`, value: site && cm.n ? inr(cm.amt) : '', icon: 'wallet' },
+            ]}
+          />
+        </div>
+      </Card>
+      <Card>
+        <CardHeader
+          icon="database"
+          tone="brand"
+          title="Transaction History"
+          action={
+            <label className="flex items-center gap-2 text-[12px] text-muted">
+              Up to
+              <Input type="date" max={todayIso()} value={upTo} onChange={onSelect((v) => v && setUpTo(v))} className="h-8 w-40" />
+            </label>
+          }
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-[12px]">
+            <thead>
+              <tr className="bg-brand-700 text-white">
+                <th className="min-w-[240px] px-4 py-2 text-left font-semibold">Particulars</th>
+                {dates.map((d) => (
+                  <th key={d} className="min-w-[130px] px-3 py-2 text-center font-semibold whitespace-nowrap">
+                    {dotted(d)}
+                    {saved.has(d) ? <span className="block text-[10px] font-normal opacity-80">saved · {saved.get(d)!.verification}</span> : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PARTICULARS.map((p) => (
+                <tr key={p.key} className="border-t border-line">
+                  <td className="bg-brand-50 px-4 py-2 font-semibold whitespace-nowrap text-brand-700">{p.label}</td>
+                  {dates.map((d) => (
+                    <td key={d} className="px-2 py-1.5 text-center">
+                      {p.calc || saved.has(d) ? (
+                        <span className="tabular-nums text-ink-soft">{val(d, p.key) || '—'}</span>
+                      ) : (
+                        <Input type="number" min={0} value={val(d, p.key)} placeholder="—" disabled={!site} onChange={onSelect((v) => edit(d, p.key as keyof TxnInput, v))} className="h-8 text-center" aria-label={`${p.label} ${dotted(d)}`} />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      {errors.length ? <Alert tone="error">{errors.join(' | ')}</Alert> : null}
+      <FormFooter
+        onBack={onDone}
+        onSubmit={() => void save()}
+        busy={busy}
+        submitLabel="Save Daily TXN"
+        extra={
+          <Button variant="secondary" icon="download" disabled={busy} onClick={saveDraft}>
+            Save Draft
+          </Button>
+        }
+      />
     </div>
   )
 }

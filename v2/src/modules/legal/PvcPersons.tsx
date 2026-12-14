@@ -7,7 +7,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
-import { COMPLIANCE_LABEL, ComplianceBadge, PERSON_TYPES, PVC_API, PVC_PAGES, PvcPill, REASON_TEXT, daysLabel, type PersonRow } from './pvc'
+import { COMPLIANCE_LABEL, ComplianceBadge, PERSON_TYPE_LABEL, PERSON_TYPES, PVC_API, PVC_PAGES, PvcPill, REASON_TEXT, daysLabel, type PersonRow } from './pvc'
 import { day, enc, errText } from './shared'
 
 const FILTERS = ['q', 'personType', 'compliance', 'reason', 'status', 'frId'] as const
@@ -100,7 +100,9 @@ export default function PvcPersons() {
           <Select value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
             <option value="">Any person type</option>
             {PERSON_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {PERSON_TYPE_LABEL[t]}
+              </option>
             ))}
           </Select>
           <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
@@ -190,7 +192,7 @@ type Emp = { employeeId: string; name: string; designation?: string; status?: st
 
 /** Add a person to PVC compliance: from the employee master, or a franchise / other person by name. */
 function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (personId: string) => void }) {
-  const [personType, setPersonType] = useState<string>('Field Executive')
+  const [personType, setPersonType] = useState<string>('Employee')
   const [employeeId, setEmployeeId] = useState('')
   const [name, setName] = useState('')
   const [mobile, setMobile] = useState('')
@@ -199,8 +201,9 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const emps = useApi(() => (open ? get<{ items: Emp[] } | Emp[]>('/employees', { limit: 500 }).then((r) => (Array.isArray(r) ? r : r.items)).catch(() => [] as Emp[]) : Promise.resolve([] as Emp[])), [open])
-  const staffType = ['Employee', 'Team Member', 'Field Executive', 'Service Personnel'].includes(personType)
-  const frType = ['Master Franchisee', 'Franchisee', 'Franchise Staff'].includes(personType)
+  const staffType = personType === 'Employee'
+  // FR / MF / SMF belong to a franchise; an employee may be franchise staff (franchise ID optional)
+  const frType = ['FR', 'MF', 'SMF'].includes(personType)
   useEffect(() => {
     if (!open) return
     setEmployeeId('')
@@ -219,7 +222,7 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
     setBusy(true)
     setErr(null)
     try {
-      const r = await post<{ personId: string }>(`${PVC_API}/persons`, { personType, employeeId: staffType && employeeId ? employeeId : undefined, name: name.trim() || undefined, mobile: mobile || undefined, frId: frType ? frId.trim() : undefined, pvcMandatory: mandatory ?? undefined })
+      const r = await post<{ personId: string }>(`${PVC_API}/persons`, { personType, employeeId: staffType && employeeId ? employeeId : undefined, name: name.trim() || undefined, mobile: mobile || undefined, frId: frType || (staffType && frId.trim()) ? frId.trim() : undefined, pvcMandatory: mandatory ?? undefined })
       onDone(r.personId)
     } catch (e) {
       setErr(errText(e))
@@ -250,7 +253,9 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
         <Field label="Person type" required htmlFor="np-type">
           <Select id="np-type" value={personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPersonType(e.target.value)}>
             {PERSON_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {PERSON_TYPE_LABEL[t]}
+              </option>
             ))}
           </Select>
         </Field>
@@ -272,8 +277,8 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
             <Input id="np-name" value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)} maxLength={200} />
           </Field>
         ) : null}
-        {frType ? (
-          <Field label="Franchise ID" required htmlFor="np-fr">
+        {frType || staffType ? (
+          <Field label="Franchise ID" required={frType} htmlFor="np-fr" hint={frType ? undefined : 'Only for franchise staff'}>
             <Input id="np-fr" value={frId} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFrId(e.target.value.toUpperCase())} placeholder="FR-UP-00305" maxLength={40} />
           </Field>
         ) : null}

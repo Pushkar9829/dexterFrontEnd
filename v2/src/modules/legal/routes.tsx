@@ -89,10 +89,10 @@ export const routes = (
   </>
 )
 
+// client 13.12.2026: boxes Overview, Legal documents, Cheques, Other legal documents. Legal sites is reached from a
+// site record; PVC is a tab on Legal documents (its persons / compliance pages open from there).
 export const nav = [
-  { path: '/legal', label: 'Legal documents', icon: 'scale', group: 'Legal', keywords: 'loi affidavit agreement kyc bank mandate signed upload review approve reject courier revision' },
-  { path: '/legal/data', label: 'Legal sites', icon: 'building', group: 'Legal', keywords: 'legal data register readiness compliance cleared site record' },
+  { path: '/legal', label: 'Legal documents', icon: 'scale', group: 'Legal', keywords: 'loi affidavit agreement kyc pvc police verification bank mandate signed upload review approve reject courier revision' },
   { path: '/legal/fm-checks', label: 'Cheques (FM checks)', icon: 'banknote', group: 'Legal', keywords: 'fm cheques pod hitachi dexter acknowledgement' },
-  { path: '/legal/pvc', label: 'Police Verification Report (PVC)', icon: 'shield', group: 'Legal', keywords: 'pvc police verification report certificate expiry' },
   { path: '/legal/other-documents', label: 'Other legal documents', icon: 'folder', group: 'Legal', keywords: 'bank mandate power of attorney noc indemnity rent deed board resolution' },
 ]

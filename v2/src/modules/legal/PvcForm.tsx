@@ -5,6 +5,7 @@ import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, Pag
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { PVC_STATUSES, isPvcLocked } from './PvcList'
+import { PERSON_TYPES, PERSON_TYPE_LABEL } from './pvc'
 import { FilePicker, StatusPill, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type FileRef, type PvcRec, type SiteInfo } from './shared'
 
 const v = (e: { target: { value: string } }) => e.target.value
@@ -31,6 +32,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
   const [franchiseName, setFranchiseName] = useState(rec?.franchiseName ?? '')
   const [mobile, setMobile] = useState(rec?.mobileNumber ?? '')
   const [model, setModel] = useState(rec?.model ?? '')
+  const [type, setType] = useState(rec?.type ?? '')
   const [email, setEmail] = useState(rec?.email ?? '')
   const [pvcDate, setPvcDate] = useState(rec?.pvcDate ?? '')
   const [expiryDate, setExpiryDate] = useState(rec?.expiryDate ?? '')
@@ -73,6 +75,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
         franchiseName: franchiseName.trim() || undefined,
         mobileNumber: mobile.replace(/[^\d+]/g, '').slice(-15),
         model: model.trim(),
+        type: type || undefined,
         email: email.trim(),
         pvcDate,
         expiryDate,
@@ -134,6 +137,17 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
             </Field>
             <Field label="Mobile Number" htmlFor="pvc-mob">
               <Input id="pvc-mob" inputMode="tel" maxLength={15} value={mobile} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMobile(v(e))} />
+            </Field>
+            {/* client 13.12.2026: police verification type */}
+            <Field label="Type" htmlFor="pvc-type">
+              <Select id="pvc-type" value={type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setType(v(e))}>
+                <option value="">Select type</option>
+                {PERSON_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {PERSON_TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field label="Model" htmlFor="pvc-model">
               <Input id="pvc-model" maxLength={20} value={model} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setModel(v(e))} />

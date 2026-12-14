@@ -186,13 +186,13 @@ export default function HampReport() {
             columns={[
               { key: 'sn', header: 'S.N.', cell: (r: HampRow) => <span className="tabular-nums">{r.sn}</span> },
               { key: 'spoc', header: 'SPOC', cell: (r: HampRow) => r.spoc },
-              { key: 'atm', header: `${tab} ID`, cell: (r: HampRow) => <span className="font-mono font-medium">{r.atmId}</span> },
-              { key: 'fr', header: 'Franchisee name', cell: (r: HampRow) => r.franchiseeName },
-              { key: 'cbr', header: isAtm ? 'CBR last update' : 'CBR email done', cell: (r: HampRow) => dateCell(r, 'cbrDate') },
-              { key: 'ctr', header: 'Counter last update', cell: (r: HampRow) => dateCell(r, 'counterDate') },
+              { key: 'atm', header: 'ATM ID', cell: (r: HampRow) => <span className="font-mono font-medium">{r.atmId}</span> },
+              { key: 'fr', header: 'Franchisee Name', cell: (r: HampRow) => r.franchiseeName },
+              { key: 'cbr', header: isAtm ? 'CBR Last Update' : 'CBR Email Done', cell: (r: HampRow) => dateCell(r, 'cbrDate') },
+              { key: 'ctr', header: 'Counter Last Update', cell: (r: HampRow) => dateCell(r, 'counterDate') },
               {
                 key: 'st',
-                header: isAtm ? 'HAMP status' : 'Status / remark',
+                header: isAtm ? 'HAMP Status' : 'Status / Remark',
                 cell: (r: HampRow) => (
                   <span className="flex items-center gap-2">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[STATUS_TONE[r.status] ?? ''] ?? 'bg-line-strong'}`} aria-hidden />
@@ -251,7 +251,7 @@ function AddRowModal({ tab, date, onClose }: { tab: HampViewType; date: string; 
         <Field label="SPOC" required>
           <Input value={f.spoc} onChange={set('spoc')} placeholder="e.g. Harsh" />
         </Field>
-        <Field label={`${tab} ID`} required>
+        <Field label="ATM ID" required>
           <Input
             className="font-mono uppercase"
             value={f.atmId}
@@ -263,16 +263,16 @@ function AddRowModal({ tab, date, onClose }: { tab: HampViewType; date: string; 
             }}
           />
         </Field>
-        <Field label="Franchisee name" required className="sm:col-span-2">
+        <Field label="Franchisee Name" required className="sm:col-span-2">
           <Input value={f.franchiseeName} onChange={set('franchiseeName')} placeholder="Filled from the Site Master" />
         </Field>
-        <Field label={tab === 'ATM' ? 'CBR last update' : 'CBR email done'} hint="DD.MM.YYYY">
+        <Field label={tab === 'ATM' ? 'CBR Last Update' : 'CBR Email Done'} hint="DD.MM.YYYY">
           <Input value={f.cbrDate} onChange={set('cbrDate')} placeholder="DD.MM.YYYY" />
         </Field>
-        <Field label="Counter last update" hint="DD.MM.YYYY">
+        <Field label="Counter Last Update" hint="DD.MM.YYYY">
           <Input value={f.counterDate} onChange={set('counterDate')} placeholder="DD.MM.YYYY" />
         </Field>
-        <Field label={tab === 'ATM' ? 'HAMP status' : 'Status / remark'} className="sm:col-span-2">
+        <Field label={tab === 'ATM' ? 'HAMP Status' : 'Status / Remark'} className="sm:col-span-2">
           <Select value={f.status} onChange={set('status')}>
             <option value="">Select status</option>
             {HAMP_STATUS_OPTIONS.map((o) => (

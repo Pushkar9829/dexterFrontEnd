@@ -7,7 +7,11 @@ import { Route } from 'react-router-dom'
 const CashRegister = lazy(() => import('./cash/CashRegister'))
 const CashForm = lazy(() => import('./cash/CashForm'))
 const EodList = lazy(() => import('./eod/EodList'))
+const CbrHub = lazy(() => import('./cbr/CbrHub'))
+const EodHub = lazy(() => import('./eod/EodHub'))
+const CashLoadingHub = lazy(() => import('./cash/CashLoadingHub'))
 const EodHistory = lazy(() => import('./eod/EodHistory'))
+const EodOverview = lazy(() => import('./eod/EodOverview'))
 const EodForm = lazy(() => import('./eod/EodForm'))
 const EodRecord = lazy(() => import('./eod/EodRecord'))
 const TdsList = lazy(() => import('./tds/TdsList'))
@@ -49,8 +53,8 @@ export const routes = (
     <Route path="/operations" element={<OperationsHome />} />
 
     {/* CBR (Full Funding): hub pages are replaced by the register itself */}
-    <Route path="/cbr" element={cbr} />
-    <Route path="/operations/cbr" element={cbr} />
+    <Route path="/cbr" element={<CbrHub />} />
+    <Route path="/operations/cbr" element={<CbrHub />} />
     <Route path="/cbr/replenishment" element={cbr} />
     <Route path="/operations/cbr/replenishment" element={cbr} />
     <Route path="/cbr/replenishment/new" element={cbrForm} />
@@ -63,7 +67,7 @@ export const routes = (
     <Route path="/cbr/mobile" element={<CbrMobile />} />
 
     {/* Cash loading (Self Funding) */}
-    <Route path="/operations/cash-loading" element={cl} />
+    <Route path="/operations/cash-loading" element={<CashLoadingHub register={cl} />} />
     <Route path="/operations/cash-loading/register" element={cl} />
     <Route path="/operations/cash-loading/list" element={cl} />
     <Route path="/operations/cash-loading/data" element={cl} />
@@ -77,7 +81,7 @@ export const routes = (
     <Route path="/operations/cash-loading/:id" element={clForm} />
 
     {/* EOD: the hub, the EOD master and the exception queue are one list with tabs */}
-    <Route path="/operations/eod" element={<EodList />} />
+    <Route path="/operations/eod" element={<EodHub />} />
     <Route path="/cbr/eod" element={<EodList />} />
     {/* the EOD master paths open on All (every EOD record), as in the current app */}
     <Route path="/operations/eod/crm" element={<EodList defaultTab="all" />} />
@@ -89,7 +93,9 @@ export const routes = (
     <Route path="/operations/eod/crm/:id" element={<EodForm />} />
     <Route path="/operations/crm-eod/:id" element={<EodForm />} />
     <Route path="/operations/eod/record/:id" element={<EodRecord />} />
-    <Route path="/operations/eod/overview" element={<EodHistory />} />
+    {/* client 14.12.2026: Sumit's Consolidated Report / Overview; the v2 ledgers moved to /operations/eod/history */}
+    <Route path="/operations/eod/overview" element={<EodOverview />} />
+    <Route path="/operations/eod/history" element={<EodHistory />} />
     <Route path="/operations/eod/monthly" element={<MonthlyEod />} />
     <Route path="/operations/eod/otc/:token" element={<OtcLink />} />
 

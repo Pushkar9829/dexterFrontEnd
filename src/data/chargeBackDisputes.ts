@@ -46,6 +46,9 @@ export interface ChargeBackDisputeRecord {
   franchiseName: string
   fundingModel: FundingModel
   cardNumber: string
+  /** Sumit list columns (stored by the API). */
+  txnId?: string
+  utr?: string
   rrn: string
   txnAmount: number
   disputeAmount: number

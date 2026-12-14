@@ -191,13 +191,13 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             <Field label="FR POD" htmlFor="chq-fp">
               <Input id="chq-fp" maxLength={60} value={f.frPod} onChange={set('frPod')} />
             </Field>
-            <Field label="POD to Bank" htmlFor="chq-pb">
+            <Field label="POD to WLAO" htmlFor="chq-pb">
               <Input id="chq-pb" maxLength={60} value={f.podToBank} onChange={set('podToBank')} />
             </Field>
             <Field label="FR POD Date" htmlFor="chq-fpd">
               <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
             </Field>
-            <Field label="Bank POD date" htmlFor="chq-pbd">
+            <Field label="WLAO POD Date" htmlFor="chq-pbd">
               <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
             </Field>
             <Field label="Acknowledgement" htmlFor="chq-ack">

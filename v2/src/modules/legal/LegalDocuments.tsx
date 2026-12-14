@@ -6,13 +6,15 @@ import { getSession } from '@/lib/auth'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { ShareOriginalModal, UploadSignedModal, type UploadChoice } from './DocDialogs'
+import PvcList from './PvcList'
 import { myDocs, mySites, rq, useNetworkIndex } from './data'
-import { DOC_KINDS, DOC_META, LEGAL_STATUSES, StatusPill, ViewOnlyNote, day, docPath, enc, errText, isOverdue, useLegalAccess, type DocKind, type LegalDoc } from './shared'
+import { DOC_KINDS, DOC_META, FileButton, LEGAL_STATUSES, StatusPill, ViewOnlyNote, day, docPath, enc, errText, isOverdue, useLegalAccess, type DocKind, type LegalDoc } from './shared'
 
 // One list for every sequence document (LOI, affidavit, agreement, KYC, PVC, bank mandate). Replaces the
 // Legal hub tiles and the separate LOI / Affidavit / Agreement lists (same data: GET /legal/docs).
@@ -28,6 +30,8 @@ type DirSite = { siteId: string; frId?: string; location?: string; district?: st
 const FILTERS = ['kind', 'status', 'q', 'due', 'upload'] as const
 /** Status filter value for "action required or resubmission required" (the "Action required" tile). */
 const NEEDS = 'needs-action'
+/** Tabs that show the client's (Sumit's) data table, 13.12.2026. */
+const SUMIT_KINDS: string[] = ['LOI', 'AFF', 'AGR']
 const needsAction = (s: string) => s === 'Action Required' || s === 'Resubmission Required'
 
 /** Site directory (location / district / state / franchise) cached for the session. */
@@ -73,6 +77,9 @@ export default function LegalDocuments() {
   const mine = useApi(() => (fr ? myDocs() : Promise.resolve(null)), [fr])
   const list = useApi(() => (clientMode ? Promise.resolve(null) : get<Page<LegalDoc>>('/legal/docs', { ...query, page, limit, sort: '-updatedAt' })), [clientMode, kind, status, overdue, q, page, limit])
   const overview = useApi(() => (fr ? Promise.resolve(null) : get<Overview>('/legal/overview')), [fr])
+  // PVC tab lists PVC records (GET /legal/pvc), so its count is the record total, not uploaded PVC documents (client 13.12.2026)
+  const pvcRecords = useApi(() => (fr ? Promise.resolve(null) : get<Page<unknown>>('/legal/pvc', { page: 1, limit: 1 }).then((x) => x.total)), [fr])
+  const pvcTab = kind === 'PVC' && !fr
 
   const pool = fr ? mine.data : null
   // /my/legal/docs carries no frId: a franchise user's documents all belong to their own franchise (the one index entry).
@@ -151,6 +158,75 @@ export default function LegalDocuments() {
 
   const closeUpload = () => update({ upload: '' }, { replace: true })
   const open = (d: LegalDoc) => rq(docPath(d), a.report)
+  const place = (d: LegalDoc) => sites.get(d.siteId)
+  // client 13.12.2026 (LOI / Affidavit / Agreement data tables): S.N. | ATM ID & Site ID | Franchise & Location |
+  // City / State | Status | Due / Updated | <document> (View) | Action
+  const sumitColumns = [
+    { key: 'sn', header: 'S.N.', cell: (d: LegalDoc) => <span className="text-muted tabular-nums">{(page - 1) * limit + pageRows.indexOf(d) + 1}</span> },
+    {
+      key: 'site',
+      header: kind === 'AGR' ? 'ATM ID & Site Code' : 'ATM ID & Site ID',
+      cell: (d: LegalDoc) => (
+        <span className="block">
+          <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+            {d.atmId || 'ATM pending'}
+          </Link>
+          <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{d.siteId}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'fr',
+      header: 'Franchise & Location',
+      cell: (d: LegalDoc) => (
+        <span className="block max-w-[15rem]">
+          <span className="block truncate text-ink" title={frName(d)}>{frName(d) || '—'}</span>
+          <span className="block truncate text-[11px] text-muted">{place(d)?.location || '—'}</span>
+        </span>
+      ),
+    },
+    { key: 'city', header: kind === 'AGR' ? 'City & State' : 'City / State', cell: (d: LegalDoc) => <span className="whitespace-nowrap">{[place(d)?.district, place(d)?.state].filter(Boolean).join(', ') || '—'}</span> },
+    { key: 'status', header: 'Status', cell: (d: LegalDoc) => <span className="whitespace-nowrap"><StatusPill status={d.status} /></span> },
+    {
+      key: 'due',
+      header: 'Due / Updated',
+      cell: (d: LegalDoc) => {
+        const late = d.status !== 'Approved' && isOverdue(d)
+        return (
+          <span className="block whitespace-nowrap">
+            <span className={late ? 'block font-medium text-danger-700' : 'block text-ink-soft'}>{d.status === 'Approved' ? `Approved ${day(d.approvedAt)}` : d.dueDate ? day(d.dueDate) : '—'}</span>
+            <span className="block text-[11px] text-muted">{d.updatedAt ? timeAgo(d.updatedAt) : ''}</span>
+          </span>
+        )
+      },
+    },
+    {
+      key: 'view',
+      header: kind ? DOC_META[kind].short : 'Document',
+      cell: (d: LegalDoc) => {
+        const up = d.uploads?.[d.uploads.length - 1]
+        const ver = d.versions?.[d.versions.length - 1]
+        const file = up ? { fileId: up.fileId, name: up.file } : ver ? { fileId: ver.fileId, name: ver.file } : null
+        return file ? (
+          <span onClick={(e) => e.stopPropagation()}>
+            <FileButton file={file} label="View" />
+          </span>
+        ) : (
+          <span className="text-subtle">—</span>
+        )
+      },
+    },
+    {
+      key: 'act',
+      header: 'Action',
+      align: 'right' as const,
+      cell: (d: LegalDoc) => (
+        <LinkButton to={open(d)} size="sm" variant="secondary" iconRight="arrowRight">
+          {d.status === 'Under Review' && a.approve ? 'Review' : 'Open'}
+        </LinkButton>
+      ),
+    },
+  ]
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -159,14 +235,14 @@ export default function LegalDocuments() {
         meta={
           loaded ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>
-              {counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
-              {counts.ready && needsCount ? (
+              {pvcTab ? <Badge>{pvcRecords.data ?? 0} {pvcRecords.data === 1 ? 'PVC record' : 'PVC records'}</Badge> : <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>}
+              {!pvcTab && counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
+              {!pvcTab && counts.ready && needsCount ? (
                 <span title={`incl. ${counts.byStatus['Resubmission Required'] ?? 0} resubmission`}>
                   <Badge tone="warning">{needsCount} need action</Badge>
                 </span>
               ) : null}
-              {counts.ready && counts.overdue ? <Badge tone="danger">{counts.overdue} overdue</Badge> : null}
+              {!pvcTab && counts.ready && counts.overdue ? <Badge tone="danger">{counts.overdue} overdue</Badge> : null}
             </span>
           ) : null
         }
@@ -181,22 +257,44 @@ export default function LegalDocuments() {
                 Export CSV
               </Button>
             ) : null}
+            {kind === 'PVC' && !fr ? (
+              <LinkButton to="/legal/pvc/persons" variant="ghost" size="sm" icon="shield">
+                Persons & compliance
+              </LinkButton>
+            ) : null}
             {a.create ? (
               <>
                 <Button variant="secondary" size="sm" icon="send" onClick={() => setSharing(true)}>
                   Share original
                 </Button>
-                <Button size="sm" icon="plus" onClick={() => update({ upload: kind || 'LOI' }, { replace: true })}>
-                  Upload signed copy
-                </Button>
+                {/* client 13.12.2026: the button follows the tab (+ LOI, + Affidavit …) */}
+                {kind === 'PVC' ? (
+                  <LinkButton to="/legal/pvc/new" size="sm" icon="plus">
+                    PVC
+                  </LinkButton>
+                ) : (
+                  <Button size="sm" icon="plus" onClick={() => update({ upload: kind || 'LOI' }, { replace: true })}>
+                    {kind ? DOC_META[kind].short : 'Upload signed copy'}
+                  </Button>
+                )}
               </>
             ) : null}
           </>
         }
       />
       <ViewOnlyNote />
+      {/* client 13.12.2026: one tab per document type; the table follows the tab */}
+      <Tabs
+        className="shrink-0"
+        value={kind}
+        onChange={(v: string) => update({ kind: v })}
+        tabs={[{ value: '', label: 'All', count: counts.ready ? counts.all : undefined }, ...DOC_KINDS.map((k) => ({ value: k, label: DOC_META[k].short, count: k === 'PVC' && !fr ? pvcRecords.data ?? undefined : counts.ready ? counts.byKind[k] ?? 0 : undefined }))]}
+      />
 
 
+      {kind === 'PVC' && !fr ? (
+        <PvcList embedded />
+      ) : (
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
@@ -206,15 +304,6 @@ export default function LegalDocuments() {
               <option key={s} value={s}>
                 {s.charAt(0) + s.slice(1).toLowerCase()}
                 {n(counts.byStatus[s] ?? 0)}
-              </option>
-            ))}
-          </Select>
-          <Select value={kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Document">
-            <option value="">All documents{n(counts.all)}</option>
-            {DOC_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {DOC_META[k].short}
-                {n(counts.byKind[k] ?? 0)}
               </option>
             ))}
           </Select>
@@ -252,7 +341,7 @@ export default function LegalDocuments() {
                 }
               />
             }
-            columns={[
+            columns={SUMIT_KINDS.includes(kind) ? sumitColumns : [
               {
                 key: 'doc',
                 header: 'Document',
@@ -332,6 +421,7 @@ export default function LegalDocuments() {
         )}
         {total > 0 ? <Pagination page={page} limit={clientMode ? limit : list.data?.limit || limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
+      )}
 
       <UploadSignedModal open={!!uploadKind && a.create} initialKind={uploadKind ?? undefined} onClose={closeUpload} onDone={(d) => navigate(docPath(d))} />
       <ShareOriginalModal

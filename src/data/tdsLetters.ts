@@ -48,6 +48,9 @@ export type TdsDoc = {
   remarks?: string
   /** Sumit 8d8afe2 TDS letters register: Hitachi Code, CL Date (YYYY-MM-DD), Action Taken. */
   hitachiCode?: string
+  /** client 13.12.2026: ATM the letter was uploaded for */
+  atmId?: string
+  siteId?: string
   clDate?: string
   actionTaken?: TdsAction
   withdrawnReason?: string
@@ -89,7 +92,7 @@ export const useTdsLetters = () => {
   return tdsStore.use()
 }
 
-export type TdsInput = { frId: string; fy: string; period: TdsPeriod | ''; docType: TdsDocType | ''; tdsAmount: string; fileName: string; size: number; remarks: string; replacingId?: string; hitachiCode?: string; clDate?: string; actionTaken?: TdsAction | '' }
+export type TdsInput = { frId: string; fy: string; period: TdsPeriod | ''; docType: TdsDocType | ''; tdsAmount: string; fileName: string; size: number; remarks: string; replacingId?: string; hitachiCode?: string; atmId?: string; clDate?: string; actionTaken?: TdsAction | '' }
 
 /** §7 "Document Validation". */
 export function checksFor(i: { frId: string; fy: string; period: string; docType: string; fileName: string; size: number }, existing: TdsDoc[], replacingId?: string): TdsCheck[] {
@@ -116,7 +119,7 @@ export function uploadTds(i: TdsInput, role: string): { error?: string; checks?:
   const doc: TdsDoc = {
     id, frId: i.frId, franchiseName: frName(i.frId), fy: i.fy, period: i.period as TdsPeriod, docType: i.docType as TdsDocType, tdsAmount: Number(i.tdsAmount) || undefined,
     file: { name: i.fileName, size: i.size }, checks, uploadedBy: actorName(), uploaderRole: role, uploadedAt: nowIso(), status: 'Active', version: prev ? prev.version + 1 : 1, replaces: prev?.id, remarks: i.remarks.trim() || undefined, access: [],
-    hitachiCode: i.hitachiCode?.trim() || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined,
+    hitachiCode: i.hitachiCode?.trim() || undefined, atmId: i.atmId || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined,
   }
   tdsStore.set((l) => [doc, ...l.map((d) => (d.id === prev?.id ? { ...d, status: 'Superseded' as const, supersededBy: id } : d))])
   logAudit('TDS Letter', id, prev ? `Uploaded (replaces ${prev.id})` : 'Uploaded', `${doc.franchiseName} · FY ${doc.fy} · ${doc.period}`)
@@ -158,7 +161,7 @@ export function exportTdsCsv(rows: TdsDoc[], name = 'tds-document-master') {
 type ApiTds = {
   tdsId: string; frId: string; franchiseName: string; fy: string; period: TdsPeriod; docType: TdsDocType; tdsAmountPaise?: number; file: { fileId: string; name: string; size: number; mimeType?: string }
   checks?: TdsCheck[]; uploadedBy: string; uploadedByName?: string; uploaderRole?: string; uploadedAt: string; status: TdsStatus; version: number; replaces?: string; supersededBy?: string
-  remarks?: string; hitachiCode?: string; clDate?: string; actionTaken?: TdsAction; withdrawnReason?: string; reviewedByName?: string; reviewedAt?: string; reviewNote?: string; access?: { at: string; by: string; action: 'View' | 'Download'; channel: TdsAccess['channel']; frId?: string }[]
+  remarks?: string; hitachiCode?: string; atmId?: string; siteId?: string; clDate?: string; actionTaken?: TdsAction; withdrawnReason?: string; reviewedByName?: string; reviewedAt?: string; reviewNote?: string; access?: { at: string; by: string; action: 'View' | 'Download'; channel: TdsAccess['channel']; frId?: string }[]
 }
 
 export function fromApiTds(d: ApiTds): TdsDoc {
@@ -166,7 +169,7 @@ export function fromApiTds(d: ApiTds): TdsDoc {
     id: d.tdsId, frId: d.frId, franchiseName: d.franchiseName, fy: d.fy, period: d.period, docType: d.docType, tdsAmount: d.tdsAmountPaise != null ? fromPaise(d.tdsAmountPaise) : undefined,
     file: { name: d.file?.name ?? '', size: d.file?.size ?? 0 }, fileId: d.file?.fileId, checks: d.checks ?? [], uploadedBy: d.uploadedByName ?? d.uploadedBy, uploaderRole: d.uploaderRole ?? '', uploadedAt: d.uploadedAt,
     status: d.status, version: d.version, replaces: d.replaces, supersededBy: d.supersededBy, remarks: d.remarks, withdrawnReason: d.withdrawnReason,
-    reviewedBy: d.reviewedByName, reviewedAt: d.reviewedAt, reviewNote: d.reviewNote, hitachiCode: d.hitachiCode, clDate: d.clDate, actionTaken: d.actionTaken,
+    reviewedBy: d.reviewedByName, reviewedAt: d.reviewedAt, reviewNote: d.reviewNote, hitachiCode: d.hitachiCode, atmId: d.atmId, siteId: d.siteId, clDate: d.clDate, actionTaken: d.actionTaken,
     access: (d.access ?? []).map((a) => ({ at: a.at, by: a.by, action: a.action, channel: a.channel, frId: a.frId ?? '' })),
   }
 }
@@ -194,7 +197,7 @@ export async function uploadTdsAsync(i: TdsInput, role: string, raw?: File | nul
     const fileId = await uploadDoc(raw, { purpose: 'tds', entity: 'TdsDoc' })
     const d = await apiCall(() =>
       post<ApiTds>('/tds-letters', { frId: i.frId, fy: i.fy, period: i.period, docType: i.docType, tdsAmountPaise: i.tdsAmount !== '' ? toPaise(Number(i.tdsAmount)) : undefined, fileId, remarks: i.remarks.trim() || undefined, replacingId: i.replacingId,
-        hitachiCode: i.hitachiCode?.trim() || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined }),
+        hitachiCode: i.hitachiCode?.trim() || undefined, atmId: i.atmId || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined }),
     )
     const doc = upsertTds(d)
     if (i.replacingId) void tdsLoader.reload()

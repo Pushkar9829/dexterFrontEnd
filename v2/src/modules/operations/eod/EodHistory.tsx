@@ -102,7 +102,7 @@ export default function EodHistory() {
           </>
         }
       />
-      <PageSwitch items={EOD_PAGES} active="/operations/eod/overview" />
+      <PageSwitch items={EOD_PAGES} active="/operations/eod/history" />
 
       <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
         {kpis.map((k) =>

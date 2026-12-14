@@ -705,7 +705,8 @@ export const REGISTERS: Register[] = [
         fields: [
           { key: 'invoiceStatus', label: 'GST Invoice Status', type: 'select', options: INVOICE_STATUSES.filter((x) => x !== 'Reconciled'), half: true, hint: 'Reconciled is set when the invoice is fully paid' },
           { key: 'paymentStatus', label: 'Payment status', computed: true, half: true },
-          { key: 'paymentDate', label: 'Payment Date', type: 'date', computed: true, half: true, hint: 'Last payment, recorded on the GST › Payments tab' },
+          // client 13.12.2026: typed by hand, like the UTR
+          { key: 'paymentDate', label: 'Payment Date', type: 'date', half: true },
           { key: 'utrNumber', label: 'UTR Number', type: 'upper', half: true, maxLength: 22, noBlank: true },
           { key: 'dispatchDate', label: 'Dispatch Date', type: 'date', half: true },
           { key: 'podNumber', label: 'POD Number', half: true },

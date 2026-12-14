@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { get } from '@/lib/api'
 import { Link, useNavigate } from 'react-router-dom'
 import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
@@ -17,6 +18,8 @@ export const CHEQUE_BASE = '/legal/fm-checks'
 const FILTERS = ['q', 'ack', 'type', 'franchise', 'bank', 'frFrom', 'frTo', 'bankFrom', 'bankTo'] as const
 
 /** Cheques report (FM checks): cheque collections per site (GET /legal/cheques). */
+type DirSite = { siteId: string; location?: string; district?: string; state?: string }
+
 export default function ChequeList() {
   const navigate = useNavigate()
   const toast = useToast()
@@ -27,6 +30,9 @@ export default function ChequeList() {
   const [deleting, setDeleting] = useState<ChequeRec | null>(null)
   const list = useApi(() => fetchAll<ChequeRec>(registerPath(a.franchisee, 'cheques'), { sort: '-createdAt' }), [a.franchisee])
   const all = list.data ?? []
+  // site location for "FR Name & Location" (client 13.12.2026)
+  const dir = useApi(() => (a.franchisee ? Promise.resolve([] as DirSite[]) : get<{ items: DirSite[] }>('/sites/directory').then((x) => x.items).catch(() => [] as DirSite[])), [a.franchisee])
+  const loc = useMemo(() => new Map((dir.data ?? []).map((x) => [x.siteId, [x.location, x.district, x.state].filter(Boolean).join(', ')])), [dir.data])
   const franchises = useMemo(() => [...new Set(all.map((r) => r.franchiseeName).filter(Boolean))].sort(), [all])
   const banks = useMemo(() => [...new Set(all.map((r) => r.frBankName).filter(Boolean))].sort(), [all])
   const rows = useMemo(() => {
@@ -153,72 +159,56 @@ export default function ChequeList() {
               />
             }
             columns={[
+              // client 13.12.2026 (cheques data table): S.N. | Site ID & ATM ID | FR Name & Location | Mobile Number | Type & Model |
+              // FR POD | POD Date | POD to WLAO | WLAO POD Date | Acknowledgement | Remark | Action
               { key: 'sn', header: 'S.N.', cell: (r: ChequeRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
               {
                 key: 'site',
-                header: 'Site',
+                header: 'Site ID & ATM ID',
                 cell: (r: ChequeRec) => (
                   <span className="block">
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || 'pending'} · {r.chequeId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.atmId || 'ATM pending'}</span>
                   </span>
                 ),
               },
               {
                 key: 'fr',
-                header: 'FR name',
+                header: 'FR Name & Location',
                 cell: (r: ChequeRec) => (
                   <span className="block max-w-[13rem]">
                     <span className="block truncate text-ink" title={r.franchiseeName}>{r.franchiseeName || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted">{[r.mobileNumber, r.model].filter(Boolean).join(' · ')}</span>
+                    <span className="block truncate text-[11px] text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
                   </span>
                 ),
               },
-              { key: 'type', header: 'Type', cell: (r: ChequeRec) => <span className="whitespace-nowrap"><Badge tone="indigo">{r.type}</Badge></span> },
-              { key: 'bank', header: 'FR bank', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate whitespace-nowrap" title={r.frBankName}>{r.frBankName || '—'}</span> },
+              { key: 'mob', header: 'Mobile Number', cell: (r: ChequeRec) => <span className="whitespace-nowrap tabular-nums">{r.mobileNumber || '—'}</span> },
               {
-                key: 'frpod',
-                header: 'FR POD',
+                key: 'type',
+                header: 'Type & Model',
                 cell: (r: ChequeRec) => (
-                  <span className="block text-xs whitespace-nowrap">
-                    <span className="block tabular-nums">{r.frPod || '—'}</span>
-                    <span className="text-muted">{day(r.frPodDate)}</span>
+                  <span className="block whitespace-nowrap">
+                    {r.type ? <Badge tone="indigo">{r.type}</Badge> : <span className="text-subtle">—</span>}
+                    <span className="mt-0.5 block text-[11px] text-muted">{r.model || '—'}</span>
                   </span>
                 ),
               },
-              {
-                key: 'chq',
-                header: 'Hitachi / Dexter cheque',
-                cell: (r: ChequeRec) => (
-                  <span className="block text-xs whitespace-nowrap tabular-nums">
-                    <span className="block">H {r.hitachiChequeNumber || '—'}</span>
-                    <span className="block">D {r.dexterChequeNumber || '—'}</span>
-                  </span>
-                ),
-              },
-              {
-                key: 'bpod',
-                header: 'POD to bank',
-                cell: (r: ChequeRec) => (
-                  <span className="block text-xs whitespace-nowrap">
-                    <span className="block tabular-nums">{r.podToBank || '—'}</span>
-                    <span className="text-muted">{day(r.bankPodDate)}</span>
-                  </span>
-                ),
-              },
-              { key: 'n', header: 'Cheques', align: 'right', cell: (r: ChequeRec) => <span className="tabular-nums">{r.chequeEntries.length}</span> },
+              { key: 'frpod', header: 'FR POD', cell: (r: ChequeRec) => <span className="whitespace-nowrap text-xs tabular-nums">{r.frPod || '—'}</span> },
+              { key: 'frpodd', header: 'POD Date', cell: (r: ChequeRec) => <span className="whitespace-nowrap">{day(r.frPodDate)}</span> },
+              { key: 'bpod', header: 'POD to WLAO', cell: (r: ChequeRec) => <span className="whitespace-nowrap text-xs tabular-nums">{r.podToBank || '—'}</span> },
+              { key: 'bpodd', header: 'WLAO POD Date', cell: (r: ChequeRec) => <span className="whitespace-nowrap">{day(r.bankPodDate)}</span> },
               { key: 'ack', header: 'Acknowledgement', cell: (r: ChequeRec) => <span className="whitespace-nowrap"><StatusPill status={r.acknowledgement} /></span> },
               { key: 'rm', header: 'Remark', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate text-muted" title={r.remark}>{r.remark || '—'}</span> },
               {
                 key: 'act',
-                header: '',
+                header: 'Action',
                 align: 'right',
                 cell: (r: ChequeRec) => (
                   <span className="flex justify-end gap-1 whitespace-nowrap">
                     {a.edit ? <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.chequeId}`} /> : null}
-                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={() => setDeleting(r)} /> : null}
+                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} /> : null}
                   </span>
                 ),
               },

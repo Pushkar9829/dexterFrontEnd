@@ -1,6 +1,10 @@
 // Small helpers shared by the Cash & ATM operations screens (CBR, cash loading, EOD).
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ACK_TEXT, ACK_VERSION } from '@/data/workflow'
+import { resolveSite } from '@/lib/siteRef'
+import { dossierFor, franchiseStore } from '@/data/franchises'
+import { fetchAll } from '@/data/bizApi'
+import { apiEnabled } from '@/data/opsApi'
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal, PageHeader, Spinner, Textarea } from '~/ds/ui'
 import { useLocation } from 'react-router-dom'
 import { matchLink } from '~/shell/nav'
@@ -223,4 +227,32 @@ export function NoAccess({ what }: { what: string }) {
     </Card>
     </>
   )
+}
+
+/* ── client 13.12.2026: Sumit's per-ATM list columns (Location, Contact No., State, A/C Status) from the Site Master ── */
+const ACCOUNT_LABEL: Record<string, string> = { WLA: 'Current Account', AXIS: 'Axis Indent', ICICI: 'ICICI SR' }
+/** Franchise contact mobiles (frId → mobile), loaded once per session: API franchise records, else the demo dossiers. */
+let contacts: Promise<Map<string, string>> | null = null
+const loadContacts = () =>
+  (contacts ??= (apiEnabled
+    ? fetchAll<{ frId: string; contactMobile?: string }>('/franchises').then((xs) => new Map(xs.filter((x) => x.contactMobile).map((x) => [x.frId, x.contactMobile!])))
+    : Promise.resolve(new Map(franchiseStore.get().map((f) => [f.id, dossierFor(f).contactNumber ?? ''])))
+  ).catch(() => new Map<string, string>()))
+/** Loads the contact map; the component re-renders once it is there. */
+export function useFranchiseContacts() {
+  const [map, setMap] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    let live = true
+    void loadContacts().then((m) => live && setMap(m))
+    return () => {
+      live = false
+    }
+  }, [])
+  return map
+}
+/** Location, state, franchise contact and settlement account type of an ATM / site. */
+export function siteInfo(id?: string, contactMap?: Map<string, string>) {
+  const s = resolveSite(id)
+  const t = s?.account?.type
+  return { location: s?.location || '', state: s?.state || '', contact: (s && contactMap?.get(s.frId)) || '', acStatus: t ? (ACCOUNT_LABEL[t] ?? t) : '' }
 }

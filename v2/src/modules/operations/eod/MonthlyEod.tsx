@@ -26,11 +26,14 @@ export default function MonthlyEod() {
   const rights = useEodRights('Monthly EOD')
   const { sites } = useSites()
   const meta = useMonthlyMeta()
-  const { values, page, update } = useUrlFilters(['fund', 'month', 'status', 'q', 'open', 'var', 'min', 'max'] as const)
+  const { values, page, update } = useUrlFilters(['fund', 'month', 'status', 'q', 'open', 'var', 'min', 'max', 'state'] as const)
   const [moreOpen, setMoreOpen] = useState(false)
   const [limit, setLimit] = usePageSize(10)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [roles, setRoles] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [editRow, setEditRow] = useState<MonthlyRow | null>(null)
+  const [delRow, setDelRow] = useState<MonthlyRow | null>(null)
   const funding: EodFunding = values.fund === 'sf' ? 'Self Funding' : 'Full Funding'
   const month = (MONTHS as readonly string[]).includes(values.month) ? values.month : DEFAULT_MONTH
 
@@ -42,6 +45,7 @@ export default function MonthlyEod() {
       (!values.status || r.status === values.status) &&
       contains(values.q, r.atmId, r.siteId, r.franchiseName) &&
       (!values.var || hasVariance(r.meta.balances)) &&
+      (!values.state || (r.meta.balances?.state ?? '').toLowerCase() === values.state.toLowerCase()) &&
       (!values.min || (bal(r) != null && bal(r)! >= Number(values.min))) &&
       (!values.max || (bal(r) != null && bal(r)! <= Number(values.max))),
   )
@@ -52,7 +56,9 @@ export default function MonthlyEod() {
     const differs = b && b[k] != null && (b[k] ?? 0) !== (b[dms] ?? 0)
     return <span className={`whitespace-nowrap tabular-nums ${differs ? 'font-semibold text-warning-700' : ''}`}>{b?.[k] != null ? inr(b[k]) : '—'}</span>
   }
-  const moreActive = [values.var, values.min, values.max].filter(Boolean).length
+  const moreActive = [values.var, values.min, values.max, values.state].filter(Boolean).length
+  const states = [...new Set(inModel.map((r) => r.meta.balances?.state?.trim()).filter((x): x is string => !!x))].sort()
+  const canEdit = rights.reconcile || rights.verify
   const open = values.open ? all.find((r) => r.id === values.open) : undefined
   if (!rights.view) return <NoAccess what="Monthly EOD" />
   const cnt = (s: MonthlyStatus) => inModel.filter((r) => r.status === s).length
@@ -83,7 +89,12 @@ export default function MonthlyEod() {
             </Button>
             {rights.export ? (
               <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportMonthlyCsv(rows, `monthly-eod-${funding === 'Full Funding' ? 'cbr' : 'cash-loading'}-${month}`)}>
-                Export CSV
+                Download CSV
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+                Add Record
               </Button>
             ) : null}
           </>
@@ -103,8 +114,8 @@ export default function MonthlyEod() {
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select value={funding === 'Self Funding' ? 'sf' : 'ff'} onChange={onSelect((v) => update({ fund: v === 'ff' ? '' : v, status: '' }))} aria-label="Funding model">
-            <option value="ff">Full Funding → {sourceOf('Full Funding')} ({all.filter((r) => r.funding === 'Full Funding').length})</option>
-            <option value="sf">Self Funding → {sourceOf('Self Funding')} ({all.filter((r) => r.funding === 'Self Funding').length})</option>
+            <option value="ff">Full Funding (FFM) · {sourceOf('Full Funding')} ({all.filter((r) => r.funding === 'Full Funding').length})</option>
+            <option value="sf">Self Funding (SF) · {sourceOf('Self Funding')} ({all.filter((r) => r.funding === 'Self Funding').length})</option>
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM, site or franchise" aria-label="Search sites" />
           <Select value={month} onChange={onSelect((m) => update({ month: m === DEFAULT_MONTH ? '' : m }))} aria-label="Month">
@@ -133,7 +144,7 @@ export default function MonthlyEod() {
               icon="x"
               onClick={() => {
                 search.reset()
-                update({ q: '', status: '', var: '', min: '', max: '' })
+                update({ q: '', status: '', var: '', min: '', max: '', state: '' })
               }}
             >
               Clear
@@ -144,28 +155,13 @@ export default function MonthlyEod() {
           rows={rows.slice((page - 1) * limit, page * limit)}
           rowKey={(r: MonthlyRow) => r.id}
           onRowClick={(r: MonthlyRow) => update({ open: r.id, page })}
-          minWidth={3000}
+          minWidth={2600}
           empty={<EmptyState icon={filtered ? 'search' : 'calendar'} title={filtered ? 'No matching sites' : 'No CRM sites for this funding model and month'} />}
           columns={[
-            { key: 'atm', header: 'ATM / site', cell: (r: MonthlyRow) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
-            { key: 'fr', header: 'Franchise Name', cell: (r: MonthlyRow) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-            { key: 'src', header: 'Source', cell: (r: MonthlyRow) => <span className="block"><span className="block whitespace-nowrap">{r.source}</span><span className="block max-w-[200px] truncate text-[11px] text-muted" title={r.sourceOrigin}>{r.sourceOrigin}</span></span> },
-            { key: 'sc', header: 'Source closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.source.closing)}</span> },
-            { key: 'ec', header: 'EOD closing', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.eod.closing)}</span> },
-            {
-              key: 'dc',
-              header: 'Δ closing',
-              align: 'right',
-              cell: (r: MonthlyRow) => {
-                const d = r.totals.eod.closing - r.totals.source.closing
-                return <span className={`whitespace-nowrap tabular-nums ${d !== 0 ? 'font-medium text-danger-700' : ''}`}>{signedInr(d)}</span>
-              },
-            },
-            { key: 'sl', header: 'Source loaded', align: 'right', cell: (r: MonthlyRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.totals.source.loaded)}</span> },
-            { key: 'el', header: 'EOD loaded', align: 'right', cell: (r: MonthlyRow) => <span className={`whitespace-nowrap tabular-nums ${r.totals.eod.loaded !== r.totals.source.loaded ? 'font-medium text-danger-700' : ''}`}>{inr(r.totals.eod.loaded)}</span> },
-            { key: 'md', header: 'Mismatch days', align: 'right', cell: (r: MonthlyRow) => <span className={r.mismatchDays > 0 ? 'font-semibold text-danger-700' : ''}>{r.mismatchDays}</span> },
-            { key: 'st', header: 'Status', cell: (r: MonthlyRow) => <Badge tone={tone(r.status)} dot>{r.status}</Badge> },
-            // month balance positions, as in the source Monthly EOD report (Sumit 8d8afe2)
+            // client 14.12.2026: Sumit's Monthly EOD columns (S.N., ATM ID, FR Name, the balance positions, Action)
+            { key: 'sn', header: 'S.N.', align: 'center', cell: (r: MonthlyRow) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (r: MonthlyRow) => <span className="font-medium whitespace-nowrap">{r.atmId}</span> },
+            { key: 'fr', header: 'FR Name', cell: (r: MonthlyRow) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
             { key: 'oDms', header: `Machine Balance as per DMS @11:00 PM (${dates.openingDate})`, align: 'right', cell: money('openDms') },
             { key: 'oPhys', header: `Physical Balance as per FR @11:00 PM (${dates.openingDate})`, align: 'right', cell: varCell('openPhys', 'openDms') },
             { key: 'oOv', header: `Actual Overage as on ${dates.openingDate}`, align: 'right', cell: money('openOverage') },
@@ -176,17 +172,50 @@ export default function MonthlyEod() {
             { key: 'cDms', header: `Machine Balance as per DMS @11:00 PM (${dates.closingDate})`, align: 'right', cell: money('closeDms') },
             { key: 'cPhys', header: `Physical Balance as per FR @11:00 PM (${dates.closingDate})`, align: 'right', cell: varCell('closePhys', 'closeDms') },
             { key: 'cOv', header: `Actual Overage as on ${dates.closingDate}`, align: 'right', cell: money('closeOverage') },
+            { key: 'st', header: 'Status', cell: (r: MonthlyRow) => <Badge tone={tone(r.status)} dot>{r.status}</Badge> },
+            {
+              key: 'act',
+              header: 'Action',
+              align: 'center',
+              cell: (r: MonthlyRow) => (
+                <span className="flex justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View" onClick={() => update({ open: r.id, page })} />
+                  {canEdit && !r.meta.verifiedBy ? <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit Record" onClick={() => setEditRow(r)} /> : null}
+                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete Record" onClick={() => setDelRow(r)} /> : null}
+                </span>
+              ),
+            },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
       <RolesModal open={roles} modules={['Monthly EOD']} onClose={() => setRoles(false)} />
+      {adding ? (
+        <AddRecordModal
+          rows={inModel.filter((r) => !r.meta.verifiedBy)}
+          onPick={(r) => {
+            setAdding(false)
+            setEditRow(r)
+          }}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {editRow ? <BalancesModal row={editRow} onClose={() => setEditRow(null)} /> : null}
+      {delRow ? <DeleteRecordModal row={delRow} onClose={() => setDelRow(null)} /> : null}
       <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied as you change them." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
         <div className="space-y-3">
           <Field label="Discrepancy / Variance">
             <Select value={values.var} onChange={onSelect((v) => update({ var: v }))} aria-label="Discrepancy / Variance">
               <option value="">All records</option>
               <option value="1">Show Variance Only</option>
+            </Select>
+          </Field>
+          <Field label="State">
+            <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
+              <option value="">All states</option>
+              {states.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
             </Select>
           </Field>
           <Field label="Min Machine Balance (₹)">
@@ -349,7 +378,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
               },
               {
                 key: 'act',
-                header: '',
+                header: 'Action',
                 cell: (d: MonthlyRow['days'][number]) =>
                   canFix && !row.meta.verifiedBy && (d.mismatch || d.corrected) ? (
                     <span className="flex gap-1">
@@ -556,6 +585,70 @@ function BalancesModal({ row, onClose }: { row: MonthlyRow; onClose: () => void 
         </div>
         {err ? <Alert tone="error">{err}</Alert> : null}
       </div>
+    </Modal>
+  )
+}
+
+const hasBalances = (r: MonthlyRow) => BALANCE_KEYS.some((k) => r.meta.balances?.[k] != null)
+
+/** Sumit's "Add Record": pick the ATM, then fill its monthly balance positions. */
+function AddRecordModal({ rows, onPick, onClose }: { rows: MonthlyRow[]; onPick: (r: MonthlyRow) => void; onClose: () => void }) {
+  const [q, setQ] = useState('')
+  const shown = rows.filter((r) => contains(q, r.atmId, r.siteId, r.franchiseName)).slice(0, 60)
+  return (
+    <Modal open size="md" title="Add Monthly EOD Record" description="Choose the ATM for this month; ATMs already verified are locked." onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Cancel</Button>}>
+      <div className="space-y-2">
+        <Input value={q} autoFocus placeholder="Search ATM ID, site or franchise" onChange={onSelect(setQ)} />
+        <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+          {shown.length ? (
+            shown.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => onPick(r)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] hover:bg-brand-50">
+                  <span className="min-w-0 truncate">
+                    <span className="font-semibold">{r.atmId}</span> <span className="text-muted">· {r.franchiseName}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-subtle">{hasBalances(r) ? 'has record · edit' : r.siteId}</span>
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="px-3 py-3 text-center text-[13px] text-muted">No matching ATM</li>
+          )}
+        </ul>
+      </div>
+    </Modal>
+  )
+}
+
+/** Sumit's "Delete Record": clears the month's balance positions (the EOD days themselves stay). */
+function DeleteRecordModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const del = async () => {
+    setBusy(true)
+    const e = await saveBalancesAsync(row, {})
+    setBusy(false)
+    if (e) return setErr(e)
+    toast.success(`Deleted EOD record for ${row.atmId}`)
+    onClose()
+  }
+  return (
+    <Modal
+      open
+      size="sm"
+      title="Delete Monthly EOD Record?"
+      description={`${row.atmId} · ${monthLabel(row.month)}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger" loading={busy} onClick={() => void del()}>Delete</Button>
+        </>
+      }
+    >
+      <p className="text-[13px] text-ink-soft">The balance positions entered for this ATM and month are cleared. The daily EOD data and the reconciliation are not touched.</p>
+      {err ? <Alert tone="error" className="mt-2">{err}</Alert> : null}
     </Modal>
   )
 }

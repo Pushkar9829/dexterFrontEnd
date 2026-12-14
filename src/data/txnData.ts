@@ -45,6 +45,13 @@ export type TxnRecord = {
   amount: number
   withdrawalCount: number
   depositCount: number
+  /** client 13.12.2026: Sumit's TXN particulars (rupees; optional) */
+  nonFinancialCount?: number
+  depositAmount?: number
+  issuedIndent?: number
+  revisedIndent?: number
+  withdrawalAmount?: number
+  loadedAmount?: number
   sourceRef: string // source file name or reference
   importBatch?: string
   entryMode: 'Manual' | 'Import'
@@ -101,7 +108,16 @@ export const useTxnStore = () => {
   return txnStore.use()
 }
 
-export type TxnInput = { atmOrSite: string; txnDate: string; txnCount: string; amount: string; withdrawalCount: string; depositCount: string; sourceRef: string }
+/** Sumit's extra particulars: record key (rupees) ↔ API key (paise). */
+export const TXN_EXTRAS = [
+  { key: 'depositAmount', api: 'depositAmountPaise', label: 'Total Card & UPI Deposit Amount' },
+  { key: 'issuedIndent', api: 'issuedIndentPaise', label: 'Issued Indent' },
+  { key: 'revisedIndent', api: 'revisedIndentPaise', label: 'Revised Indent' },
+  { key: 'withdrawalAmount', api: 'withdrawalAmountPaise', label: 'Withdrawal Amount' },
+  { key: 'loadedAmount', api: 'loadedAmountPaise', label: 'Loaded Amount' },
+] as const
+export type TxnExtraKey = (typeof TXN_EXTRAS)[number]['key']
+export type TxnInput = { atmOrSite: string; txnDate: string; txnCount: string; amount: string; withdrawalCount: string; depositCount: string; sourceRef: string } & Partial<Record<TxnExtraKey, string>>
 export const emptyTxnInput = (): TxnInput => ({ atmOrSite: '', txnDate: '', txnCount: '', amount: '', withdrawalCount: '', depositCount: '', sourceRef: '' })
 
 export const resolveSite = (q: string): Site | undefined => {
@@ -269,12 +285,13 @@ type ApiVersion = { version: number; at: string; by: string; reason: string; bef
 export type ApiTxn = {
   txnId: string; siteId: string; atmId: string; frId: string; franchiseName: string; funding?: string; txnDate: string; month?: string
   txnCount: number; withdrawalCount: number; depositCount: number; nonFinancialCount?: number; amountPaise: number; sourceRef?: string; importBatch?: string
+  depositAmountPaise?: number; issuedIndentPaise?: number; revisedIndentPaise?: number; withdrawalAmountPaise?: number; loadedAmountPaise?: number
   entryMode: 'Manual' | 'Import'; verification: TxnVerification; verifiedBy?: string; verifiedByName?: string; verifiedAt?: string; returnReason?: string
   createdBy?: string; createdByName?: string; lastEditedBy?: string; version?: number; versions?: ApiVersion[]; history?: { at: string; by: string; text: string }[]; createdAt?: string; updatedAt?: string
 }
 type ApiBatch = { batchId: string; fileName: string; at: string; by: string; byName?: string; total: number; accepted: number; rejected: number; rowErrors?: { line: number; messages: string[] }[] }
 
-const FIELD_LABEL: Record<string, string> = { txnDate: 'Transaction date', txnCount: 'Transaction count', amountPaise: 'Amount', withdrawalCount: 'Withdrawal count', depositCount: 'Deposit count', nonFinancialCount: 'Non-financial count', sourceRef: 'Source reference' }
+const FIELD_LABEL: Record<string, string> = { txnDate: 'Transaction date', txnCount: 'Transaction count', amountPaise: 'Amount', withdrawalCount: 'Withdrawal count', depositCount: 'Deposit count', nonFinancialCount: 'Non-financial count', sourceRef: 'Source reference', depositAmountPaise: 'Deposit amount', issuedIndentPaise: 'Issued indent', revisedIndentPaise: 'Revised indent', withdrawalAmountPaise: 'Withdrawal amount', loadedAmountPaise: 'Loaded amount' }
 
 export function fromApiTxn(r: ApiTxn): TxnRecord {
   const createdBy = r.createdByName ?? r.createdBy ?? ''
@@ -284,13 +301,15 @@ export function fromApiTxn(r: ApiTxn): TxnRecord {
   const modifications = vs.flatMap((v, i) =>
     Object.entries(v.before ?? {}).map(([k, old]) => {
       const nextVal = i + 1 < vs.length && k in (vs[i + 1].before ?? {}) ? vs[i + 1].before[k] : (r as unknown as Record<string, unknown>)[k]
-      const f = (x: unknown) => (k === 'amountPaise' ? String(fromPaise(Number(x))) : String(x ?? ''))
+      const f = (x: unknown) => (k.endsWith('Paise') ? String(fromPaise(Number(x))) : String(x ?? ''))
       return { at: v.at, by: v.by, field: FIELD_LABEL[k] ?? k, oldValue: f(old), newValue: f(nextVal), reason: v.reason }
     }),
   )
   return {
     id: r.txnId, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, txnDate: r.txnDate, txnCount: r.txnCount, amount: fromPaise(r.amountPaise),
-    withdrawalCount: r.withdrawalCount ?? 0, depositCount: r.depositCount ?? 0, sourceRef: r.sourceRef ?? '', importBatch: r.importBatch, entryMode: r.entryMode, verification: r.verification,
+    withdrawalCount: r.withdrawalCount ?? 0, depositCount: r.depositCount ?? 0, nonFinancialCount: r.nonFinancialCount,
+    ...Object.fromEntries(TXN_EXTRAS.filter((x) => r[x.api] !== undefined).map((x) => [x.key, fromPaise(r[x.api]!)])),
+    sourceRef: r.sourceRef ?? '', importBatch: r.importBatch, entryMode: r.entryMode, verification: r.verification,
     verifiedBy: r.verifiedByName ?? r.verifiedBy, verifiedAt: r.verifiedAt, returnReason: r.returnReason,
     trail: { createdBy, createdAt, submittedBy: createdBy, submittedAt: createdAt, modifications, documents: [], taskRefs: [] },
     history: r.history ?? [],
@@ -317,6 +336,7 @@ export async function fetchTxnDetail(id: string): Promise<TxnRecord | undefined>
 }
 
 const num = (v: string) => (v === '' ? undefined : Number(v))
+const extrasBody = (i: TxnInput) => Object.fromEntries(TXN_EXTRAS.filter((x) => (i[x.key] ?? '') !== '').map((x) => [x.api, toPaise(Number(i[x.key]))]))
 
 /** Create (API mode: POST /txn-data; mock: local store). Local field validation runs first either way. */
 export async function createTxnAsync(i: TxnInput): Promise<{ error?: Record<string, string>; rec?: TxnRecord }> {
@@ -325,7 +345,7 @@ export async function createTxnAsync(i: TxnInput): Promise<{ error?: Record<stri
   if (Object.keys(e).length) return { error: e }
   try {
     const r = await apiCall(() =>
-      post<ApiTxn>('/txn-data', { atmOrSite: i.atmOrSite.trim(), txnDate: i.txnDate, txnCount: Number(i.txnCount), withdrawalCount: num(i.withdrawalCount), depositCount: num(i.depositCount), amountPaise: toPaise(Number(i.amount)), sourceRef: i.sourceRef.trim() || undefined }),
+      post<ApiTxn>('/txn-data', { atmOrSite: i.atmOrSite.trim(), txnDate: i.txnDate, txnCount: Number(i.txnCount), withdrawalCount: num(i.withdrawalCount), depositCount: num(i.depositCount), amountPaise: toPaise(Number(i.amount)), sourceRef: i.sourceRef.trim() || undefined, ...extrasBody(i) }),
     )
     return { rec: upsertTxn(r) }
   } catch (err) {
@@ -347,6 +367,7 @@ export async function editTxnAsync(id: string, i: TxnInput, reason: string): Pro
   if (Number(i.depositCount || 0) !== r.depositCount) body.depositCount = Number(i.depositCount || 0)
   if (toPaise(Number(i.amount)) !== toPaise(r.amount)) body.amountPaise = toPaise(Number(i.amount))
   if (i.sourceRef.trim() !== r.sourceRef) body.sourceRef = i.sourceRef.trim()
+  for (const x of TXN_EXTRAS) if ((i[x.key] ?? '') !== '' && toPaise(Number(i[x.key])) !== toPaise(r[x.key] ?? -1)) body[x.api] = toPaise(Number(i[x.key]))
   if (Object.keys(body).length === 1) return { error: { form: 'Nothing changed' } }
   try {
     upsertTxn(await apiCall(() => patch<ApiTxn>(`/txn-data/${encodeURIComponent(id)}`, body)))

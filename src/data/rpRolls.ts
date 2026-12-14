@@ -577,6 +577,35 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
   return out
 }
 
+/** client 13.12.2026: bulk upload. Sheet columns as in the RP rolls export / sample CSV (header row first). */
+export type RpBulkResult = { total: number; created: string[]; errors: { line: number; message: string }[] }
+export async function bulkUploadRpRollsAsync(fileName: string, grid: string[][]): Promise<RpBulkResult> {
+  const [head = [], ...body] = grid.filter((r) => r.some((c) => c.trim()))
+  const norm = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '')
+  const col = (...names: string[]) => head.findIndex((h) => names.map(norm).includes(norm(h)))
+  const at = {
+    atm: col('ATM ID', 'Site ID'), hub: col('Hub Locations', 'Hub Location'), addr: col('FR Address with PIN Code'), num: col('FR Number'),
+    challan: col('Despatch Challan No', 'Despatch Challan', 'Despatch Challan No.'), courier: col('Dispatched Via Courier Name', 'Courier Name'), docket: col('Docket No', 'Docket No.'),
+    disp: col('Dispatch Date'), del: col('Delivery Status (Date)', 'Delivery Date'), status: col('Status / Remarks', 'Remarks', 'Delivery Status'),
+  }
+  if (at.atm < 0) throw new Error('The sheet needs an "ATM ID" column (download the sample CSV for the layout)')
+  const v = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
+  const rows = body.map((r) => {
+    const remark = v(r, at.status)
+    const status = RP_API_STATUSES.find((x) => x.toLowerCase() === remark.toLowerCase())
+    return {
+      atmOrSite: v(r, at.atm), hubLocation: v(r, at.hub), frAddressWithPin: v(r, at.addr), frNumber: v(r, at.num), despatchChallanNo: v(r, at.challan),
+      courierName: v(r, at.courier), docketNo: v(r, at.docket), dispatchDate: rpDateToIso(v(r, at.disp)), deliveryStatus: status ?? 'Dispatched',
+      deliveryStatusDate: rpDateToIso(v(r, at.del)), remarks: status ? '' : remark,
+    }
+  })
+  if (!rows.length) throw new Error('The sheet has no data rows')
+  if (!apiEnabled) throw new Error('Bulk upload needs the server connection')
+  const res = await apiCall(() => post<RpBulkResult>('/ops-intel/rp-rolls/bulk', { fileName, rows }), 'Could not upload the RP rolls sheet')
+  await rpLoader.reload()
+  return res
+}
+
 /** Soft delete (Super Admin / Admin): DELETE /ops-intel/rp-rolls/:id {reason} — hidden from the list, kept + audited. */
 export async function deleteRpRollAsync(id: string, reason: string): Promise<void> {
   await apiCall(() => del(`/ops-intel/rp-rolls/${encodeURIComponent(id)}`, { reason: reason.trim() }), 'Could not delete RP roll dispatch')

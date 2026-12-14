@@ -124,7 +124,7 @@ export type ChequeRec = {
   updatedAt?: string
   events?: LegalEvent[]
 }
-export type PvcRec = { pvcId: string; siteId: string; siteLoi?: string; atmId: string; frId?: string; franchiseName: string; mobileNumber: string; model: string; email: string; pvcDate: string; expiryDate: string; status: string; fileId?: string; fileName?: string; fileSizeKb?: number; remark: string; createdAt?: string; updatedAt?: string; events?: LegalEvent[] }
+export type PvcRec = { pvcId: string; siteId: string; siteLoi?: string; atmId: string; frId?: string; franchiseName: string; mobileNumber: string; model: string; type?: string; email: string; pvcDate: string; expiryDate: string; status: string; fileId?: string; fileName?: string; fileSizeKb?: number; remark: string; createdAt?: string; updatedAt?: string; events?: LegalEvent[] }
 export type OtherRec = {
   otherId: string
   siteId: string

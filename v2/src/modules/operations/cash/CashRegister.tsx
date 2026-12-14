@@ -61,6 +61,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const opening = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'opening') ?? (isCl ? r.openingBalance : null)
   const purge = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'purge')
   const physical = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'physical')
+  const grid = (r: CashRecord, key: string) => rowTotalOrNull(xOf(r)?.cashDetails, key)
   const csvNum = (n: number | null) => (n == null ? '' : String(n))
 
   const franchises = useMemo(() => [...new Set(list.map((r) => r.franchiseName))].sort(), [list])
@@ -134,23 +135,19 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                   ALF register
                 </LinkButton>
               </>
-            ) : (
+            ) : null}
+            {/* client 13.12.2026: Cash Replenishment Management (CBR) shows only the New CBR button */}
+            {isCl ? (
               <>
-                <LinkButton to={rl('/cbr/consolidated')} variant="ghost" size="sm" icon="fileText">
-                  Datewise CBR
-                </LinkButton>
-                <LinkButton to={rl('/cbr/eod-summary')} variant="ghost" size="sm" icon="listChecks">
-                  CBR EOD summary
-                </LinkButton>
+                <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
+                <Button variant="ghost" size="sm" icon="chart" onClick={() => setSummary(true)}>
+                  Summary
+                </Button>
+                <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+                  Export CSV
+                </Button>
               </>
-            )}
-            <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
-            <Button variant="ghost" size="sm" icon="chart" onClick={() => setSummary(true)}>
-              Summary
-            </Button>
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-              Export CSV
-            </Button>
+            ) : null}
             {canCreateRole(role) ? (
               <Button size="sm" icon="plus" onClick={() => navigate(rl(reg.formPath))}>
                 {reg.newLabel}
@@ -215,36 +212,50 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
+            // client 13.12.2026: Sumit's Cash Loading Register / CBR Cash Replenishment columns, same order (frontend-main CashLoadingRegister.tsx,
+            // cbr/CashReplenishment.tsx); the
+            // amounts are the row totals of the record's Type 1-4 cash grid. Status stays last (verification workflow).
             columns={[
-              { key: 'id', header: 'Record', cell: (r: CashRecord) => <span className="font-medium whitespace-nowrap text-brand-700 tabular-nums">{r.id}</span> },
+              { key: 'no', header: 'No', align: 'center', cell: (r: CashRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
               { key: 'date', header: 'Date', cell: (r: CashRecord) => <span className="whitespace-nowrap">{day(r.date)}</span> },
+              { key: 'atm', header: 'ATM ID', cell: (r: CashRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+              { key: 'fr', header: 'MF Name', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+              { key: 'ind', header: 'Indent No', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.withdrawalIndent || <span className="text-muted">—</span>}</span> },
               { key: 'eod', header: 'EOD Time', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
+              ...([
+                ['ob', 'Opening Balance', opening],
+                ['disp', 'Dispense', (r: CashRecord) => grid(r, 'dispensed')],
+                ['pb', 'Purge Bin', purge],
+                ['ov', 'Overage', (r: CashRecord) => grid(r, 'overage')],
+                ['sh', 'Shortage', (r: CashRecord) => grid(r, 'shortage')],
+                ['pc', 'Physical Cash', physical],
+                ['ld', 'Loading', (r: CashRecord) => grid(r, isCl ? 'loading' : 'replenishment') ?? r.amount],
+                ['cb', 'Closing Balance', (r: CashRecord) => grid(r, 'closing')],
+              ] as [string, string, (r: CashRecord) => number | null][]).map(([key, header, f]) => ({ key, header, align: 'right' as const, cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(f(r))}</span> })),
+              { key: 'rmk', header: 'Remarks', cell: (r: CashRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remarks}>{r.remarks || '—'}</span> },
+              { key: 'sw', header: 'Switch Balance', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(grid(r, 'switch'))}</span> },
+              { key: 'st', header: 'Status', cell: (r: CashRecord) => <StatusPill status={r.status} locked={r.locked} /> },
               {
-                key: 'atm',
-                header: 'ATM / site',
+                key: 'act',
+                header: 'Action',
+                align: 'center',
                 cell: (r: CashRecord) => (
-                  <span className="block whitespace-nowrap">
-                    <span className="block font-medium text-ink">{r.atmId}</span>
-                    <span className="block text-[11px] text-muted">{r.siteId}</span>
-                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="eye"
+                    aria-label={`View ${r.id}`}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation()
+                      open(r.id)
+                    }}
+                  />
                 ),
               },
-              { key: 'fr', header: 'Franchise Firm Name', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-              { key: 'form', header: 'Form', cell: (r: CashRecord) => <span className="block max-w-40 truncate" title={r.formName}>{r.formName}</span> },
-              { key: 'ob', header: 'Opening Balance', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(opening(r))}</span> },
-              { key: 'pb', header: 'Purge Bin', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(purge(r))}</span> },
-              { key: 'pc', header: 'Physical Cash', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(physical(r))}</span> },
-              { key: 'amt', header: m.amountLabel, align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
-              { key: 'ind', header: 'Daily indent', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.dailyIndent)}</span> },
-              { key: 'wd', header: 'Withdrawal', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.cashWithdrawal)}</span> },
-              ...(isCl ? [{ key: 'bal', header: 'Balance*', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(clBalance(r))}</span> }] : []),
-              { key: 'st', header: 'Status', cell: (r: CashRecord) => <StatusPill status={r.status} locked={r.locked} /> },
-              { key: 'ch', header: 'Channel', cell: (r: CashRecord) => <span className="text-xs whitespace-nowrap text-muted">{r.channel}</span> },
             ]}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
-        {isCl && rows.length > 0 ? <p className="shrink-0 truncate border-t border-line px-4 py-1.5 text-[11px] text-muted" title="Balance = opening + loading − withdrawal (provisional; formula to be frozen with Finance and Operations).">* Balance = opening + loading − withdrawal (provisional; formula to be frozen with Finance and Operations).</p> : null}
       </Card>
 
       {summary ? <SummaryModal open initial={kind} onClose={() => setSummary(false)} /> : null}

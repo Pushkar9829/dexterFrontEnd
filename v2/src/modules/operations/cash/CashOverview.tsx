@@ -57,13 +57,13 @@ export default function CashOverview() {
         title="Cash loading overview"
         breadcrumbs={[
           { label: 'Operations', to: '/operations' },
-          { label: 'Cash loading register', to: '/operations/cash-loading' },
+          { label: 'Cash loading', to: '/operations/cash-loading' },
           { label: 'Overview' },
         ]}
         meta={<Badge>Self Funding</Badge>}
         actions={
           <Link to="/operations/cash-loading" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-700 hover:underline">
-            <Icon name="arrowLeft" size={13} /> Back to cash loading register
+            <Icon name="arrowLeft" size={13} /> Back to cash loading
           </Link>
         }
       />
@@ -241,7 +241,7 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
                 cell: (r: CashLoadingRow) => (
                   // API mode: the indent column is the record id, so open that record; otherwise the register list
                   <Link
-                    to={apiEnabled ? `/operations/cash-loading?record=${encodeURIComponent(r.indentNo)}` : '/operations/cash-loading/register'}
+                    to={apiEnabled ? `/operations/cash-loading/register?record=${encodeURIComponent(r.indentNo)}` : '/operations/cash-loading/register'}
                     className="inline-grid h-7 w-7 place-items-center rounded-md text-brand-700 hover:bg-brand-50"
                     title="View in register"
                     aria-label={`View ${r.indentNo} in the register`}

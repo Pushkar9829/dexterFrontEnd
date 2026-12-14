@@ -12,6 +12,7 @@ import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { AckBlock, NoAccess, Section, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { useEodRights } from './common'
+import { AtmSearch, FetchedBoxes } from '../sumitForm'
 
 type Fields = Omit<EodRequestInput, 'type' | 'file' | 'ackLang' | 'ackChecked' | 'counterFile' | 'cbrSummary'>
 
@@ -40,7 +41,6 @@ export default function EodForm() {
   const site = crmSites.find((s) => s.siteId === f.siteId)
   const funding = site ? eodFundingOf(site) : null
   const set = (k: keyof Fields) => (v: string) => (setF((p) => ({ ...p, [k]: v })), setErrors((p) => (p[k] ? { ...p, [k]: '' } : p)))
-  const shown = crmSites.filter((s) => !q.trim() || `${s.atmId} ${s.siteId} ${frNameOf(s.frId)}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80)
   const input: EodRequestInput = { ...f, type, file: file ? { name: file.name, size: file.size } : null, ackLang, ackChecked: ack, counterFile: counterFile ? { name: counterFile.name, size: counterFile.size } : null, cbrSummary: cbr }
   const rule = checkCounterSlip(Number(f.slipAmount))
   const rupeesField = (k: 'slipAmount' | 'declaredCash') => (
@@ -93,7 +93,7 @@ export default function EodForm() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex flex-col gap-4">
-          <Section title="EOD type and site">
+          <Section title="EOD Request Details">
             <div className="space-y-3 px-4 py-3">
               <Tabs
                 inline
@@ -105,42 +105,43 @@ export default function EodForm() {
                 ]}
               />
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Find a CRM site">
-                  <Input value={q} onChange={onSelect(setQ)} placeholder="ATM ID, site ID or franchise" />
-                </Field>
-                <Field label="CRM site / ATM" required error={errors.siteId} hint={`${crmSites.length} CRM sites on CBR or cash loading funding`}>
-                  <Select value={f.siteId} onChange={onSelect(set('siteId'))} invalid={!!errors.siteId}>
-                    <option value="">Select a site</option>
-                    {shown.map((s) => (
-                      <option key={s.siteId} value={s.siteId}>
-                        {s.atmId} · {s.siteId} · {frNameOf(s.frId)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <AtmSearch
+                  sites={crmSites}
+                  value={q}
+                  pickedSiteId={f.siteId}
+                  onChange={(v) => {
+                    setQ(v)
+                    if (site && v !== site.atmId) set('siteId')('')
+                  }}
+                  onPick={(s) => {
+                    setQ(s.atmId)
+                    set('siteId')(s.siteId)
+                  }}
+                />
               </div>
+              {errors.siteId ? <p className="text-[12px] text-danger-700">{errors.siteId}</p> : null}
             </div>
-            {site ? (
-              <DetailList
-                className="border-t border-line"
+            <div className="px-4 pb-3">
+              <FetchedBoxes
                 items={[
-                  { label: 'ATM ID', value: site.atmId },
-                  { label: 'Franchise', value: frNameOf(site.frId) },
-                  { label: 'Funding model', value: funding },
-                  { label: 'History ledger', value: funding ? ledgerOf(funding) : null },
+                  { label: 'Machine', value: site ? site.modelNo || site.machineType : '', icon: 'atm' },
+                  { label: 'Franchise', value: site ? frNameOf(site.frId) : '', icon: 'building' },
+                  { label: 'Site Type', value: site ? [site.siteType, funding].filter(Boolean).join(' · ') : '', icon: 'tag' },
+                  { label: 'Docket Number', value: site ? 'Generated on submit' : '', icon: 'ticket' },
+                  { label: 'History ledger', value: funding ? ledgerOf(funding) : '', icon: 'history' },
                 ]}
               />
-            ) : null}
+            </div>
             <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
               <Field label="Mobile No." hint="Franchise contact for the docket email / SMS">
                 <Input inputMode="tel" maxLength={20} value={f.mobileNo ?? ''} onChange={onSelect(set('mobileNo'))} />
               </Field>
             </div>
             <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
-              <Field label="EOD date" required error={errors.eodDate}>
+              <Field label="EOD Date" required error={errors.eodDate}>
                 <Input type="date" max={todayIso()} value={f.eodDate} onChange={onSelect(set('eodDate'))} invalid={!!errors.eodDate} />
               </Field>
-              <Field label="EOD category" required={!!site && categoryRequired(site)} error={errors.category} hint={site && categoryRequired(site) ? undefined : 'Needed only for CRM machines on Full Funding sites'}>
+              <Field label="Purpose" required={!!site && categoryRequired(site)} error={errors.category} hint={site && categoryRequired(site) ? undefined : 'Needed only for CRM machines on Full Funding sites'}>
                 <Select value={f.category ?? ''} onChange={onSelect(set('category'))} invalid={!!errors.category}>
                   <option value="">Select</option>
                   {EOD_CATEGORIES.map((c) => (
@@ -190,7 +191,7 @@ export default function EodForm() {
             <div className="space-y-3 px-4 py-3">
               <p className={`text-[13px] ${errors.file ? 'text-danger-700' : 'text-muted'}`}>{file ? `${file.name} · ${fmtSize(file.size)}` : (errors.file ?? 'Photo or PDF of the counter slip, up to 5 MB.')}</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Counter slip no." required error={errors.slipNo}>
+                <Field label="Counter Slip" required error={errors.slipNo}>
                   <Input value={f.slipNo} onChange={onSelect(set('slipNo'))} invalid={!!errors.slipNo} />
                 </Field>
                 <Field label="Slip date" required error={errors.slipDate}>

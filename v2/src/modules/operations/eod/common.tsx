@@ -17,7 +17,7 @@ export function useEodRights(module: OpsModule = 'Routine EOD') {
 }
 
 /** §5.2: NCR and Perto dispensers have no docket or CRM request; only "EOD done" goes to the history ledger. */
-export function NcrMarkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NcrMarkModal({ open, onClose, initialSiteId, initialDate }: { open: boolean; onClose: () => void; initialSiteId?: string; initialDate?: string }) {
   const toast = useToast()
   const { sites } = useSites()
   const options = useMemo(() => dispenserEodSites(sites), [sites])
@@ -31,9 +31,10 @@ export function NcrMarkModal({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (!open) return
     setQ('')
-    setDate(todayIso())
+    setDate(initialDate || todayIso())
+    if (initialSiteId) setSiteId(initialSiteId)
     setErr('')
-  }, [open])
+  }, [open, initialSiteId, initialDate])
   const pickSite = (v: string) => (setSiteId(v), setErr(''))
   const pickDate = (v: string) => (setDate(v), setErr(''))
   const site = options.find((s) => s.siteId === siteId)

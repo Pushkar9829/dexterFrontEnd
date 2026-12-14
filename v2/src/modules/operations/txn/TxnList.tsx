@@ -12,6 +12,7 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, day, inr, onSelect, when } from '../shared'
 import { Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
+import TxnWeekly from './TxnWeekly'
 
 const FILTERS = ['tab', 'q', 'ver', 'mode', 'batch', 'from', 'to', 'ws', 'we'] as const
 /** Week end = week start + 6 days (the weekly TXNs report, Sumit 8d8afe2). */
@@ -33,7 +34,8 @@ export default function TxnList() {
   const [roles, setRoles] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [dialog, setDialog] = useState<{ kind: 'edit' | 'return' | 'history'; r: TxnRecord } | null>(null)
-  const tab = values.tab === 'batches' ? 'batches' : 'records'
+  // client 13.12.2026: Sumit's weekly report is the first view
+  const tab = values.tab === 'batches' ? 'batches' : values.tab === 'records' ? 'records' : 'weekly'
   const rows = useMemo(
     () =>
       records.filter(
@@ -123,7 +125,8 @@ export default function TxnList() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab} onChange={onSelect((v) => update({ tab: v === 'records' ? '' : v }))} aria-label="View">
+          <Select value={tab} onChange={onSelect((v) => update({ tab: v === 'weekly' ? '' : v }))} aria-label="View">
+            <option value="weekly">Weekly report</option>
             <option value="records">Transaction records ({rows.length})</option>
             <option value="batches">Import batches ({batches.length})</option>
           </Select>
@@ -167,7 +170,7 @@ export default function TxnList() {
           </Alert>
         ) : null}
 
-        {tab === 'records' ? (
+        {tab === 'weekly' ? <TxnWeekly records={records} /> : tab === 'records' ? (
           <>
             {load.error && !records.length ? (
               <ErrorState message={load.error} onRetry={() => void txnLoader.reload()} />
@@ -210,7 +213,7 @@ export default function TxnList() {
                   { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
                   {
                     key: 'act',
-                    header: '',
+                    header: 'Action',
                     cell: (r: TxnRecord) => (
                       <span className="flex justify-end gap-1 whitespace-nowrap">
                         {rights.edit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog({ kind: 'edit', r })}>Edit</Button> : null}
@@ -242,7 +245,7 @@ export default function TxnList() {
               { key: 'acc', header: 'Accepted', align: 'right', cell: (b: ImportBatch) => <span className="text-success-700">{b.accepted}</span> },
               { key: 'rej', header: 'Rejected', align: 'right', cell: (b: ImportBatch) => <span className={b.rejected ? 'text-danger-700' : ''}>{b.rejected}</span> },
               { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] truncate text-[11px] text-muted" title={b.errors.join(' · ') || undefined}>{b.errors.join(' · ') || '—'}</span> },
-              { key: 'act', header: '', cell: (b: ImportBatch) => <Button size="sm" variant="secondary" onClick={() => update({ tab: '', batch: b.id })}>View rows</Button> },
+              { key: 'act', header: 'Action', cell: (b: ImportBatch) => <Button size="sm" variant="secondary" onClick={() => update({ tab: 'records', batch: b.id })}>View rows</Button> },
             ]}
           />
         )}

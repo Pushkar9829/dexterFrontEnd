@@ -7,7 +7,7 @@ import { useRole } from '@/lib/rbac'
 import { useSites } from '@/data/network'
 import { ACK_VERSION } from '@/data/workflow'
 import { canCreateRole, checkSiteFor, clBalance, type CashDoc } from '@/data/cbr'
-import { Alert, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Alert, Button, Card, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { AckBlock, DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
@@ -16,6 +16,8 @@ import { MAX_DOC_BYTES, makeDoc } from './docs'
 import { CRA_OPTIONS, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type CashDetails, type CashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
 import { apiEnabled } from '@/data/opsApi'
+import { useTxnStore } from '@/data/txnData'
+import { getFranchise } from '@/data/franchises'
 
 type FormState = {
   atmId: string; formName: string; date: string; lastDate: string; amount: string; dailyIndent: string; cashWithdrawal: string; openingBalance: string; remarks: string; documents: CashDoc[]
@@ -83,8 +85,16 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     [check, list, editId],
   )
   const snap = check?.snap
+  // client 14.12.2026: Sumit's FR Name, Revised Indent and Cash in Hand. v2 does not store them, so they are shown
+  // read-only from the franchise master, the day's transaction data and the grid's physical cash row.
+  const txnRecs = useTxnStore().records
+  const chkSite = (check as { site?: { siteId: string; frId: string } } | null)?.site
+  const frOwner = chkSite ? (getFranchise(chkSite.frId)?.owner ?? '') : ''
+  const revisedIndent = chkSite ? txnRecs.find((t) => t.siteId === chkSite.siteId && t.txnDate === f.date)?.revisedIndent : undefined
+  const cashInHand = rowTotalOrNull(f.cashDetails, 'physical')
   const n = (v: string) => (v === '' ? 0 : Number(v))
-  const title = editId ? `Edit ${editId}` : reg.newLabel
+  // client 14.12.2026: Sumit's page titles (CashLoadingForm / CashReplenishmentForm)
+  const title = editId ? `Edit ${editId}` : isCl ? 'Daily ATM Cash Loading Register' : 'Daily ATM Cash Loading / Replenishment / CBR'
   const breadcrumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
 
   const blocked = (text: string, action?: React.ReactNode) => (
@@ -119,7 +129,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   }
   const input = () => ({
     atmId: f.atmId, formName: f.formName, date: f.date, lastDate: f.lastDate || lastApproved?.date || '',
-    amount: n(f.amount), dailyIndent: n(f.dailyIndent), cashWithdrawal: n(f.cashWithdrawal), openingBalance: isCl ? n(f.openingBalance) : 0,
+    amount: n(f.amount), dailyIndent: n(f.dailyIndent), cashWithdrawal: n(f.cashWithdrawal), openingBalance: isCl ? (rowTotalOrNull(f.cashDetails, 'opening') ?? n(f.openingBalance)) : 0,
     remarks: f.remarks, documents: f.documents,
   })
   const extrasInput = (): CashExtras => ({
@@ -205,20 +215,14 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         breadcrumbs={breadcrumbs}
         meta={<span className="text-xs text-muted">{m.funding} sites only</span>}
         actions={
-          <>
-            <Button variant="ghost" onClick={() => navigate(editId ? `${reg.listPath}?record=${editId}` : reg.listPath)}>
-              Cancel
-            </Button>
-            <Button variant="secondary" loading={busy} onClick={() => void saveDraft()}>
-              Save draft
-            </Button>
-            <Button variant="secondary" icon="send" disabled={busy} onClick={() => startSubmit(false)}>
-              Submit (authorised entry)
-            </Button>
-            <Button icon="send" disabled={busy} onClick={() => startSubmit(true)}>
-              Submit as franchise
-            </Button>
-          </>
+          <span className="flex items-end gap-3">
+            <Field label={isCl ? 'Loading Date' : 'CBR Date'} required error={errors.date}>
+              <Input type="date" value={f.date} onChange={onSelect((v) => set('date', v))} invalid={!!errors.date} />
+            </Field>
+            <Field label={timeLabelOf(reg.kind)} required error={errors.eodTime}>
+              <Input type="time" value={f.eodTime} onChange={onSelect((v) => set('eodTime', v))} invalid={!!errors.eodTime} />
+            </Field>
+          </span>
         }
       />
 
@@ -228,9 +232,23 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="ATM and franchise" description="Fetched from the site, franchise and bank masters">
-          <div className="space-y-3 px-4 py-3">
+      {/* client 13.12.2026: Sumit's cash loading form order (frontend-main CashLoadingForm.tsx): ATM & Franchise Information, then the cash grid */}
+      <Section title="ATM & Franchise Information" description="Identification fields come from the site, franchise and bank masters">
+        <div className="grid gap-3 px-4 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="CRA Name" htmlFor="cash-cra">
+              <Select id="cash-cra" value={f.craName} onChange={onSelect((v) => set('craName', v))}>
+                <option value="">Select CRA Name</option>
+                {[...CRA_OPTIONS, ...(f.craName && !CRA_OPTIONS.includes(f.craName) ? [f.craName] : [])].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Franchise Firm Name">
+              <Input value={snap?.franchiseName ?? ''} readOnly placeholder="—" />
+            </Field>
+            <Field label="FR Name">
+              <Input value={frOwner} readOnly placeholder="—" />
+            </Field>
             <Field label="ATM ID" required htmlFor="cash-atm" error={check && !check.ok ? undefined : errors.atmId} hint={existing ? 'The ATM cannot change after the entry is created.' : `Only ${m.funding} ATMs are listed${wrongExample ? `; a ${m.otherFunding} ATM such as ${wrongExample} is refused` : ''}.`}>
               <Input id="cash-atm" list="cash-atm-list" value={f.atmId} onChange={onSelect((v) => set('atmId', v))} placeholder="Search ATM ID or site ID" disabled={!!existing} invalid={!!errors.atmId || (!!check && !check.ok)} />
             </Field>
@@ -241,43 +259,47 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
                 </option>
               ))}
             </datalist>
-            {check && !check.ok ? <Alert tone="error">{check.error}</Alert> : null}
-            {check?.ok ? <Alert tone="success">{snap?.fundingModel} site. Identification fields are read-only (from the masters).</Alert> : null}
-            <Field label="CRA Name" htmlFor="cash-cra">
-              <Select id="cash-cra" value={f.craName} onChange={onSelect((v) => set('craName', v))}>
-                <option value="">Select CRA Name</option>
-                {[...CRA_OPTIONS, ...(f.craName && !CRA_OPTIONS.includes(f.craName) ? [f.craName] : [])].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </Select>
+        </div>
+        <div className="grid gap-3 px-4 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="ATM Location">
+              <Input value={snap?.atmLocation ?? ''} readOnly placeholder="—" />
             </Field>
-          </div>
-          <DetailList
-            className="border-t border-line"
-            items={[
-              { label: 'Franchise Firm Name', value: snap ? `${snap.franchiseName} · ${snap.frId}` : null },
-              { label: 'Site ID', value: snap?.siteId },
-              { label: 'ATM location', value: snap?.atmLocation },
-              { label: 'Bank', value: snap?.bank },
-              { label: 'WLA account', value: snap?.wlaAccount },
-              { label: 'Settlement', value: snap?.settlementExercise },
-            ]}
-          />
-          <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
+            <Field label="Bank">
+              <Input value={snap?.bank ?? ''} readOnly placeholder="—" />
+            </Field>
             <Field label="Last Day TXN Count" error={errors.lastDayTxnCount}>
               <Input inputMode="numeric" value={f.lastDayTxnCount} placeholder="--" invalid={!!errors.lastDayTxnCount} onChange={onSelect((v) => set('lastDayTxnCount', v.replace(/[^\d]/g, '')))} />
             </Field>
             <Field label="Last Day TXN Amount (₹)" error={errors.lastDayTxnAmount}>
               <MoneyInput value={f.lastDayTxnAmount === '' ? null : Math.round(Number(f.lastDayTxnAmount) * 100)} invalid={!!errors.lastDayTxnAmount} onChange={(p: number | null) => set('lastDayTxnAmount', p == null ? '' : String(p / 100))} />
             </Field>
-            <Field label="Withdrawal Indent" className="sm:col-span-2">
+        </div>
+        <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Field label="Issued Indent" error={errors.dailyIndent} hint="From the franchise app">
+              {money('dailyIndent')}
+            </Field>
+            <Field label="Revised Indent" hint="From the day's transaction data">
+              <Input value={revisedIndent == null ? '' : inr(revisedIndent)} readOnly placeholder="—" />
+            </Field>
+            <Field label="Withdrawal Indent">
               <Input value={f.withdrawalIndent} placeholder="--" maxLength={60} onChange={onSelect((v) => set('withdrawalIndent', v))} />
             </Field>
+            <Field label="Loaded Amount (₹)" required error={errors.amount} hint={isCl ? 'Cash loaded · fills from the Cash Loading row of the grid below' : 'Cash replenished · fills from the Cash Replenishment row of the grid below'}>
+              {money('amount')}
+            </Field>
+            <Field label="Cash in Hand (₹)" hint="Physical cash row of the grid below">
+              <Input value={cashInHand == null ? '' : inr(cashInHand)} readOnly placeholder="—" />
+            </Field>
+          <div className="sm:col-span-2 lg:col-span-5">
+              {check && !check.ok ? <Alert tone="error">{check.error}</Alert> : null}
+              {check?.ok ? <Alert tone="success">{snap?.fundingModel} site. Identification fields are read-only (from the masters).</Alert> : null}
           </div>
-        </Section>
+        </div>
+      </Section>
 
-        <Section title="Cash details">
-          <div className="grid gap-3 px-4 py-3 sm:grid-cols-2">
+      {isCl ? null : (
+      <Section title="Other details" description="Form, last date, withdrawal and balance (v2 verification fields)">
+        <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Form" required>
               <Select value={f.formName} onChange={onSelect((v) => set('formName', v))}>
                 {m.formNames.map((x) => (
@@ -285,20 +307,8 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
                 ))}
               </Select>
             </Field>
-            <Field label={isCl ? 'Loading date' : 'CBR date'} required error={errors.date}>
-              <Input type="date" value={f.date} onChange={onSelect((v) => set('date', v))} invalid={!!errors.date} />
-            </Field>
-            <Field label={timeLabelOf(reg.kind)} required error={errors.eodTime}>
-              <Input type="time" value={f.eodTime} onChange={onSelect((v) => set('eodTime', v))} invalid={!!errors.eodTime} />
-            </Field>
             <Field label="Last date" error={errors.lastDate} hint={lastApproved ? `Last approved: ${day(lastApproved.date)} (${lastApproved.id})` : 'Last cash replacement or relevant date'}>
               <Input type="date" value={f.lastDate} onChange={onSelect((v) => set('lastDate', v))} invalid={!!errors.lastDate} />
-            </Field>
-            <Field label={m.amountLabel} required error={errors.amount} hint={isCl ? 'Cash loaded · fills from the Cash Loading row of the grid below' : 'Cash replenished · fills from the Cash Replenishment row of the grid below'}>
-              {money('amount')}
-            </Field>
-            <Field label="Daily indent" error={errors.dailyIndent} hint="From the franchise app">
-              {money('dailyIndent')}
             </Field>
             <Field label="Cash withdrawal" error={errors.cashWithdrawal} hint="From the franchise app">
               {money('cashWithdrawal')}
@@ -313,12 +323,9 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
                 </Field>
               </>
             ) : null}
-            <Field label="Remarks" className="sm:col-span-2">
-              <Textarea rows={2} value={f.remarks} onChange={onSelect((v) => set('remarks', v))} />
-            </Field>
-          </div>
-        </Section>
-      </div>
+        </div>
+      </Section>
+      )}
 
       <Section title="Cash & Transaction Details" description="Note count per type; Total = count × denomination">
         <CashDetailsTable
@@ -331,6 +338,12 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
             if (t != null) set('amount', String(t))
           }}
         />
+      </Section>
+
+      <Section title="Remarks">
+        <div className="px-4 py-3">
+          <Textarea rows={3} value={f.remarks} onChange={onSelect((v) => set('remarks', v))} placeholder="Enter any discrepancy remarks, custodian notes or cash handling observations..." />
+        </div>
       </Section>
 
       <Section title="Supporting documents" description="Counter slip or proof; any file type, up to 5 MB">
@@ -356,6 +369,23 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
       <Alert tone="info" title="Acknowledgement on submit">
         Submitting shows the Hindi and English acknowledgement ({ACK_VERSION}); the text, version and time are stored with the record. “Submit as franchise” records the franchise as the maker (as from the mobile app). “Submit (authorised entry)” records you as the maker, so you then cannot verify it.
       </Alert>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(editId ? `${reg.listPath}?record=${editId}` : reg.listPath)}>
+          Back
+        </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" loading={busy} onClick={() => void saveDraft()}>
+            Save draft
+          </Button>
+          <Button variant="secondary" icon="send" disabled={busy} onClick={() => startSubmit(true)}>
+            Submit as franchise
+          </Button>
+          <Button icon="send" disabled={busy} onClick={() => startSubmit(false)}>
+            {isCl ? 'Submit Cash Loading' : 'Submit CBR'}
+          </Button>
+        </span>
+      </div>
 
       {ack ? <AckModal kind={reg.kind} atmId={f.atmId} amount={n(f.amount)} amountLabel={m.amountLabel} onConfirm={(l) => void confirm(l)} onClose={() => setAck(null)} /> : null}
     </div>

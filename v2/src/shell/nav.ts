@@ -42,7 +42,6 @@ export const NAV: NavGroup[] = [
     links: [
       c('/reports', 'Reports', 'chart', 'mis export'),
       { ...c('/operations/mis', 'Operations MIS & AI', 'sparkles', 'mis reports operations ai overview insights rules escalation'), also: ['/operations/ai-overview'] },
-      c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
     ],
   },
   {
@@ -74,16 +73,20 @@ export const NAV: NavGroup[] = [
     links: [
       { ...c('/operations/cbr', 'CBR register', 'banknote', 'cash balancing replenishment'), also: ['/cbr'] },
       c('/operations/eod', 'EOD', 'clock', 'end of day'),
-      c('/operations/eod/monthly', 'Monthly EOD', 'clock', 'month end reconcile difference'),
       c('/operations/cash-loading', 'Cash loading', 'truck', 'register cra'),
       { ...c('/operations/bm-cash-forecast', 'Cash forecast', 'trendingUp', 'indent additional loading fund bm ffm alf forecast projection'), also: ['/operations/alf-forecast'] },
       c('/operations/alf', 'ALF register', 'wallet', 'additional loading fund disburse recovery mapping'),
       c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
       c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'),
+      // client 14.12.2026: TDS letters box in Operations, as in Sumit's OperationsHub (WLA statement → TDS letters → TXN data)
+      c('/operations/tds', 'TDS letters', 'file', 'tds letters certificates 194n form 16a'),
       c('/operations/rp-rolls', 'RP rolls', 'printer', 'receipt paper'),
+      // client 14.12.2026: HAMP report as an Operations box (Sumit's OperationsHub); moved from Reports
+      c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
       // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
       c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
-      c('/operations/reconciliation', 'Disputes & charge-backs', 'alertTriangle', 'failed transactions chargeback settlement reconciliation'),
+      // client 14.12.2026: named Reconciliation, as in Sumit's OperationsHub
+      c('/operations/reconciliation', 'Reconciliation', 'scale', 'failed transactions chargeback disputes charge-backs settlement reconciliation'),
       c('/operations/daak', 'Postal & courier', 'send', 'daak mail dispatch'),
     ],
   },
@@ -103,7 +106,7 @@ export const NAV: NavGroup[] = [
         label: 'Account Management',
         icon: 'landmark',
         keywords: 'payout settlement bank account mapping wla axis indent icici sr change request opening tds beneficiary commission plans',
-        also: ['/finance/settlement-bank', '/finance/settlement-account', '/finance/payout-account', '/finance/payouts', '/finance/tds-compliance', '/operations/tds'],
+        also: ['/finance/settlement-bank', '/finance/settlement-account', '/finance/payout-account', '/finance/payouts', '/finance/tds-compliance'],
       },
       c('/finance/hr-payments', 'HR Payments', 'users', 'salary staff expenses payroll'),
       c('/operations/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),

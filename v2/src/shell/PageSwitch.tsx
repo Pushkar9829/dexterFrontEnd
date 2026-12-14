@@ -17,7 +17,7 @@ export const REGISTRATION_PAGES: SwitchItem[] = [
 
 export const EOD_PAGES: SwitchItem[] = [
   { to: '/operations/eod', label: 'EOD requests' },
-  { to: '/operations/eod/overview', label: 'EOD history' },
+  { to: '/operations/eod/history', label: 'EOD history' },
 ]
 
 export const TDS_PAGES: SwitchItem[] = [

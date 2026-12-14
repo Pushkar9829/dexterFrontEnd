@@ -4,13 +4,12 @@ import { useMemo, useState } from 'react'
 import { EOD_PAGES, PageSwitch } from '~/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
 import { actorName } from '@/data/workflow'
-import { COUNTER_SLIP_RULE, EOD_CATEGORIES, EOD_STAGES, eodLoader, exportEodCsv, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
-import { nextActionOf } from '@/pages/operations/eod2/flow'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { COUNTER_SLIP_RULE, eodLoader, exportEodCsv, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { NoAccess, ReasonDialog, StatusPill, contains, day, inr, onSelect, statusLabel, todayIso, when } from '../shared'
-import { NcrMarkModal, RolesModal, useEodRights } from './common'
+import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { NoAccess, ReasonDialog, contains, day, inr, onSelect, when } from '../shared'
+import { NcrMarkModal, useEodRights } from './common'
 
 const IN_FLOW: EodStage[] = ['Docket Generated', 'OTC Generated', 'Vault Opened']
 const TABS: { value: string; label: string; match: (r: EodRecord) => boolean }[] = [
@@ -24,23 +23,27 @@ const TABS: { value: string; label: string; match: (r: EodRecord) => boolean }[]
   { value: 'decisions', label: 'Exception decisions', match: (r) => !!r.rule.decision },
   { value: 'all', label: 'All', match: () => true },
 ]
-const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark'] as const
+const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark', 'atm', 'docket', 'franchise', 'slip'] as const
+// client 14.12.2026: Sumit's CRM EOD Docket filter card (frontend-main CrmEodDocketList.tsx); applied with Search.
+const DRAFT_KEYS = ['atm', 'docket', 'franchise', 'mobile', 'funding', 'type', 'slip', 'from', 'to', 'remark'] as const
+type Draft = Record<(typeof DRAFT_KEYS)[number], string>
 
 export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string }) {
-  const { records, history } = useEod()
+  const { records } = useEod()
   const load = eodLoader.use()
   const rights = useEodRights()
   const navigate = useNavigate()
   const toast = useToast()
   const { values, page, update } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
-  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [ncr, setNcr] = useState(false)
-  const [roles, setRoles] = useState(false)
   const [act, setAct] = useState<{ r: EodRecord; d: 'Cleared' | 'Returned' } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
   const tab = TABS.find((t) => t.value === (values.tab || defaultTab)) ?? TABS[0]
+  const fromUrl = (): Draft => Object.fromEntries(DRAFT_KEYS.map((k) => [k, values[k] ?? ''])) as Draft
+  const [draft, setDraft] = useState<Draft>(fromUrl)
+  const [exportOpen, setExportOpen] = useState(false)
+  const dset = (k: keyof Draft) => onSelect((v) => setDraft((p) => ({ ...p, [k]: v })))
 
   const base = useMemo(
     () =>
@@ -54,24 +57,25 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           (!values.to || r.eodDate <= values.to) &&
           (!values.mobile || (r.mobileNo ?? '').includes(values.mobile.trim())) &&
           (!values.remark || (r.remark ?? '').toLowerCase().includes(values.remark.trim().toLowerCase())) &&
+          (!values.atm || r.atmId === values.atm) &&
+          (!values.docket || (r.docket?.no ?? '').toLowerCase().includes(values.docket.trim().toLowerCase())) &&
+          (!values.franchise || r.franchiseName === values.franchise) &&
+          (!values.slip || (values.slip === 'Uploaded') === !!r.counterSlip.file) &&
           contains(values.q, r.id, r.atmId, r.siteId, r.franchiseName, r.docket?.no, r.otc?.code),
       ),
-    [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q],
+    [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q, values.atm, values.docket, values.franchise, values.slip],
   )
   const rows = useMemo(() => base.filter(tab.match), [base, tab])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
-  const marksThisMonth = useMemo(() => {
-    const monthStart = `${todayIso().slice(0, 8)}01`
-    return history.filter((h) => h.source === 'NCR / Perto EOD mark' && h.date >= monthStart).length
-  }, [history])
-  const moreActive = [values.stage, values.category, values.from || values.to, values.mobile, values.remark].filter(Boolean).length
-  const counts = useMemo(() => ({ verify: records.filter(TABS[0].match).length, exceptions: records.filter(TABS[1].match).length }), [records])
-  const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark)
+  const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark || values.atm || values.docket || values.franchise || values.slip)
   const clearAll = () => {
-    search.reset()
     // keeps the current tab (one update, so no clear is overwritten)
-    update({ q: '', type: '', funding: '', stage: '', category: '', from: '', to: '', mobile: '', remark: '' })
+    setDraft(Object.fromEntries(DRAFT_KEYS.map((k) => [k, ''])) as Draft)
+    update({ q: '', type: '', funding: '', stage: '', category: '', from: '', to: '', mobile: '', remark: '', atm: '', docket: '', franchise: '', slip: '' })
   }
+  const atmOptions = [...new Set(records.map((r) => r.atmId).filter(Boolean))].sort()
+  const franchiseOptions = [...new Set(records.map((r) => r.franchiseName).filter(Boolean))].sort()
+  const purposeOf = (r: EodRecord) => (r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit')
   if (!rights.view) return <NoAccess what="EOD" />
 
   const decide = async (text: string) => {
@@ -88,75 +92,104 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title="EOD"
-        singleLine
-        meta={
-          <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Badge>{records.length} requests</Badge>
-            {counts.verify ? <Badge tone="warning">{counts.verify} to verify</Badge> : null}
-            {counts.exceptions ? <Badge tone="danger">{counts.exceptions} exceptions</Badge> : null}
-            <span title="NCR / Perto EOD marks this month">
-              <Badge tone="violet">{marksThisMonth} NCR / Perto marks</Badge>
-            </span>
-          </span>
-        }
+        title="CRM EOD Request Docket Number Data"
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CRM EOD', to: '/operations/eod' }, { label: 'Docket Data Report' }]}
         actions={
-          <>
-            <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
-              Who can do what
-            </Button>
-            <LinkButton to="/operations/eod/monthly" variant="ghost" size="sm" icon="calendar">
-              Monthly EOD
-            </LinkButton>
-            {rights.export ? (
-              <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => (exportEodCsv(rows), toast.success(`Exported ${rows.length} EOD requests`))}>
-                Export CSV
+          rights.create ? (
+            <>
+              <Button variant="secondary" icon="check" onClick={() => setNcr(true)}>
+                Mark EOD done (NCR / Perto)
               </Button>
-            ) : null}
-            {rights.create ? (
-              <>
-                <Button variant="secondary" size="sm" icon="check" onClick={() => setNcr(true)}>
-                  Mark EOD done (NCR / Perto)
-                </Button>
-                <Button size="sm" icon="plus" onClick={() => navigate('/operations/eod/crm/new')}>
-                  Raise EOD
-                </Button>
-              </>
-            ) : null}
-          </>
+              <Button icon="plus" onClick={() => navigate('/operations/eod/crm/new')}>
+                New Docket
+              </Button>
+            </>
+          ) : null
         }
       />
+      <p className="-mt-2 mb-3 text-[13px] text-muted">View, search and manage CRM EOD docket request records.</p>
       <PageSwitch items={EOD_PAGES} active="/operations/eod" />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab.value} onChange={onSelect((v) => update({ tab: v === defaultTab ? '' : v }))} aria-label="Queue">
-            {TABS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.value === 'all' ? 'All requests' : t.label} ({base.filter(t.match).length})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="EOD ID, ATM, site, franchise, docket, OTC" aria-label="Search EOD requests" />
-          <Select value={values.type} onChange={onSelect((type) => update({ type }))} aria-label="EOD type">
-            <option value="">Any type</option>
-            <option value="Routine">Routine</option>
-            <option value="Cash Audit">Cash audit</option>
-          </Select>
-          <Select value={values.funding} onChange={onSelect((funding) => update({ funding }))} aria-label="Funding model">
-            <option value="">Any funding</option>
-            <option>Full Funding</option>
-            <option>Self Funding</option>
-          </Select>
-          <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
-            More{moreActive ? ` (${moreActive})` : ''}
-          </Button>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
+      <Card className="mb-3 shrink-0">
+        <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and view CRM EOD docket records." />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <Field label="ATM ID">
+            <Select value={draft.atm} onChange={dset('atm')}>
+              <option value="">Select ATM ID</option>
+              {atmOptions.map((x) => <option key={x}>{x}</option>)}
+            </Select>
+          </Field>
+          <Field label="Docket Number">
+            <Input value={draft.docket} onChange={dset('docket')} placeholder="Enter docket no." />
+          </Field>
+          <Field label="Franchise Name">
+            <Select value={draft.franchise} onChange={dset('franchise')}>
+              <option value="">Select franchise</option>
+              {franchiseOptions.map((x) => <option key={x}>{x}</option>)}
+            </Select>
+          </Field>
+          <Field label="Mobile No.">
+            <Input inputMode="tel" value={draft.mobile} onChange={dset('mobile')} placeholder="Enter mobile no." />
+          </Field>
+          <Field label="Site Type">
+            <Select value={draft.funding} onChange={dset('funding')}>
+              <option value="">Select site type</option>
+              <option value="Full Funding">FFM</option>
+              <option value="Self Funding">SF</option>
+            </Select>
+          </Field>
+          <Field label="Purpose">
+            <Select value={draft.type} onChange={dset('type')}>
+              <option value="">Select purpose</option>
+              <option value="Routine">Routine EOD</option>
+              <option value="Cash Audit">Cash Audit</option>
+            </Select>
+          </Field>
+          <Field label="Counter Slip">
+            <Select value={draft.slip} onChange={dset('slip')}>
+              <option value="">Select slip status</option>
+              <option>Uploaded</option>
+              <option>Pending</option>
+            </Select>
+          </Field>
+          <Field label="EOD Date From">
+            <Input type="date" value={draft.from} max={draft.to || undefined} onChange={dset('from')} />
+          </Field>
+          <Field label="EOD Date To">
+            <Input type="date" value={draft.to} min={draft.from || undefined} onChange={dset('to')} />
+          </Field>
+          <Field label="Remark">
+            <Input value={draft.remark} onChange={dset('remark')} placeholder="Enter remark" />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">
+          {defaultTab === 'all' ? null : (
+            <Select className="mr-auto w-56" value={tab.value} onChange={onSelect((v) => update({ tab: v === defaultTab ? '' : v }))} aria-label="Queue">
+              {TABS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.value === 'all' ? 'All requests' : t.label} ({base.filter(t.match).length})
+                </option>
+              ))}
+            </Select>
+          )}
+          <Button icon="search" onClick={() => update({ ...draft })}>Search</Button>
+          <Button variant="secondary" icon="refresh" onClick={clearAll}>Reset</Button>
+          {rights.export ? (
+            <span className="relative">
+              <Button variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export</Button>
+              {exportOpen ? (
+                <span className="absolute right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg">
+                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportEodCsv(rows), setExportOpen(false), toast.success(`Exported ${rows.length} EOD requests`))}>Export Filtered ({rows.length})</button>
+                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportEodCsv(records), setExportOpen(false), toast.success(`Exported ${records.length} EOD requests`))}>Export All ({records.length})</button>
+                </span>
+              ) : null}
+            </span>
           ) : null}
         </div>
+      </Card>
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <CardHeader icon="fileText" tone="brand" title="CRM EOD Docket Data Report" action={<span className="text-[12.5px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         {exceptionTab ? (
           (() => {
             const rule = `Counter-slip rule: the slip must show ${COUNTER_SLIP_RULE.mode === 'exact' ? 'exactly' : 'at least'} ₹${COUNTER_SLIP_RULE.amount.toLocaleString('en-IN')}. Failures come here instead of normal verification; Operations clears them (to verification) or returns them to the franchise. ${COUNTER_SLIP_RULE.pendingNote}`
@@ -198,59 +231,20 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : tab.value !== 'all' ? <Button variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>Show all requests</Button> : null}
             />
           }
+          // client 13.12.2026: Sumit's CRM EOD Docket columns first, same order (frontend-main CrmEodDocketList.tsx); the v2 workflow
+          // columns (stage, next step) follow.
           columns={[
-            {
-              key: 'id',
-              header: 'EOD',
-              cell: (r: EodRecord) => (
-                <span className="block whitespace-nowrap">
-                  <span className="block font-medium text-brand-700 tabular-nums">{r.id}</span>
-                  {r.channel !== 'Mobile App' ? <span className="block text-[11px] text-warning-700">Raised by CRM</span> : null}
-                </span>
-              ),
-            },
-            { key: 'type', header: 'Type', cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'violet'}>{r.type === 'Routine' ? 'Routine' : 'Cash audit'}</Badge> },
-            {
-              key: 'atm',
-              header: 'ATM / site',
-              cell: (r: EodRecord) => (
-                <span className="block whitespace-nowrap">
-                  <span className="block font-medium text-ink">{r.atmId}</span>
-                  <span className="block text-[11px] text-muted">{r.siteId}</span>
-                </span>
-              ),
-            },
+            { key: 'sn', header: 'S.N.', align: 'center', cell: (r: EodRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
+            { key: 'atm', header: 'ATM ID', cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+            { key: 'dk', header: 'Docket Number', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span> },
             { key: 'fr', header: 'Franchise', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
             { key: 'mob', header: 'Mobile No.', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
-            { key: 'fund', header: 'Funding', cell: (r: EodRecord) => <span className="whitespace-nowrap">{r.funding}</span> },
-            { key: 'cat', header: 'Category', cell: (r: EodRecord) => <span className="whitespace-nowrap">{r.category ?? <span className="text-muted">Not needed (SF)</span>}</span> },
-            { key: 'date', header: 'EOD date', cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
+            { key: 'pur', header: 'Purpose', cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge> },
+            { key: 'slip', header: 'Counter Slip', align: 'center', cell: (r: EodRecord) => (r.counterSlip.file ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>) },
+            { key: 'date', header: 'EOD Date', cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
             { key: 'rmk', header: 'Remark', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>{r.remark || '—'}</span> },
-            {
-              key: 'slip',
-              header: 'Counter slip',
-              align: 'right',
-              cell: (r: EodRecord) => (
-                <span className="block whitespace-nowrap">
-                  <span className="block tabular-nums">{inr(r.counterSlip.amount)}</span>
-                  <span className={`block text-[11px] ${r.rule.passed ? 'text-success-700' : 'text-danger-700'}`}>{r.rule.passed ? 'Rule passed' : `Rule failed${r.rule.decision ? ` · ${r.rule.decision.toLowerCase()}` : ''}`}</span>
-                </span>
-              ),
-            },
-            {
-              key: 'dk',
-              header: 'Docket / OTC',
-              cell: (r: EodRecord) => (
-                <span className="block text-xs whitespace-nowrap">
-                  <span className="block">{r.docket?.no ?? '—'}</span>
-                  <span className="block text-muted">{r.otc?.code ?? '—'}</span>
-                </span>
-              ),
-            },
-            { key: 'ev', header: 'Openings', align: 'right', cell: (r: EodRecord) => <span className="tabular-nums">{r.events.length}</span> },
-            { key: 'st', header: 'Stage', cell: (r: EodRecord) => <StatusPill status={r.stage} /> },
-            exceptionTab
-              ? {
+            ...(exceptionTab
+              ? [{
                   key: 'dec',
                   header: tab.value === 'returned' ? 'Return reason' : 'Decision',
                   cell: (r: EodRecord) => (
@@ -263,17 +257,24 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
                       )
                     })()
                   ),
-                }
-              : { key: 'next', header: 'Next step', cell: (r: EodRecord) => <span className="block max-w-[14rem] truncate text-xs text-muted" title={nextActionOf(r)}>{nextActionOf(r)}</span> },
+                }]
+              : []),
             {
               key: 'act',
-              header: '',
+              header: 'Action',
               align: 'right',
               cell: (r: EodRecord) => {
-                if (r.stage !== 'Exception Review' || !rights.verify) return null
+                const view = (
+                  <span className="flex justify-end gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" variant="ghost" icon="eye" title="View / Edit Docket" aria-label="View docket" onClick={() => navigate(`/operations/eod/record/${r.id}`)} />
+                    <Button size="sm" variant="ghost" icon="download" title="Download Docket Data" aria-label="Download docket" onClick={() => exportEodCsv([r])} />
+                  </span>
+                )
+                if (r.stage !== 'Exception Review' || !rights.verify) return view
                 const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
                 return (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
+                  <span className="flex justify-end gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {view}
                     <Button size="sm" variant="secondary" icon="check" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Cleared' })}>
                       Clear
                     </Button>
@@ -290,42 +291,6 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
-      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied as you change them." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
-        <div className="space-y-3">
-          <Field label="Stage">
-            <Select value={values.stage} onChange={onSelect((stage) => update({ stage }))} aria-label="Stage">
-              <option value="">Any stage</option>
-              {EOD_STAGES.map((s) => (
-                <option key={s} value={s}>
-                  {statusLabel(s)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Category">
-            <Select value={values.category} onChange={onSelect((category) => update({ category }))} aria-label="Category">
-              <option value="">Any category</option>
-              {EOD_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Mobile No.">
-            <Input inputMode="tel" value={values.mobile} onChange={onSelect((mobile) => update({ mobile }))} placeholder="Enter mobile number" aria-label="Mobile No." />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="EOD Date From">
-              <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="EOD Date From" />
-            </Field>
-            <Field label="EOD Date To">
-              <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="EOD Date To" />
-            </Field>
-          </div>
-          <Field label="Remark">
-            <Input value={values.remark} onChange={onSelect((remark) => update({ remark }))} placeholder="Search remark" aria-label="Remark" />
-          </Field>
-        </div>
-      </Modal>
       <ReasonDialog
         key={act ? `${act.r.id}-${act.d}` : 'none'}
         open={!!act}
@@ -338,7 +303,6 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         onConfirm={(t) => void decide(t)}
       />
       <NcrMarkModal open={ncr} onClose={() => setNcr(false)} />
-      <RolesModal open={roles} modules={['Routine EOD', 'Cash Audit EOD', 'Monthly EOD']} onClose={() => setRoles(false)} />
     </div>
   )
 }

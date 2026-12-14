@@ -28,8 +28,9 @@ export function registerOf(key: RegisterKey, base = '/cbr'): Register {
   return {
     key, kind: 'Cash Loading', master: clMaster,
     title: 'Cash loading register', noun: 'cash loading entry', newLabel: 'New cash loading',
-    listPath: '/operations/cash-loading', formPath: '/operations/cash-loading/new',
-    crumbs: [{ label: 'Cash loading register', to: '/operations/cash-loading' }],
+    listPath: '/operations/cash-loading/register', formPath: '/operations/cash-loading/new',
+    // client 14.12.2026: /operations/cash-loading is Sumit's two-box page (Overview, Cash loading register)
+    crumbs: [{ label: 'Cash loading', to: '/operations/cash-loading' }, { label: 'Cash loading register', to: '/operations/cash-loading/register' }],
   }
 }
 

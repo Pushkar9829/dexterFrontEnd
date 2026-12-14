@@ -2,14 +2,15 @@
 // Same data as the current page: API mode reads /ops-intel/rp-rolls (rpLoader → rpStore) and soft-deletes with a
 // reason (Super Admin / Admin); mock mode keeps the browser sheet (getStoredRpRolls / saveStoredRpRolls) with
 // "Restore initial template data". Search, state, delivery status, courier, PIN, dispatch-date range, sort and page
-// live in the URL. Email report and bulk upload never reached the server in the current app: kept, marked demo only.
+// live in the URL. Email report never reached the server in the current app: kept, marked demo only. Bulk upload saves rows (client 13.12.2026).
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
+import { readTable } from '@/pages/payout/monthly/parse'
 import {
-  DELIVERY_STATUSES, STATES_LIST, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpRollRecord,
+  DELIVERY_STATUSES, STATES_LIST, bulkUploadRpRollsAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
 } from '@/data/rpRolls'
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -228,22 +229,22 @@ export default function RpRollsList() {
             columns={[
               { key: 'sn', header: head('S.N.', 'sn'), cell: (r: RpRollRecord) => <span className="tabular-nums">{(page - 1) * limit + rows.indexOf(r) + 1}</span> },
               { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => <span className="font-mono font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
-              { key: 'fr', header: head('Franchisee name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
-              { key: 'hub', header: head('Hub location', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
-              { key: 'frName', header: head('FR name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
+              { key: 'fr', header: head('Franchisee Name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
+              { key: 'hub', header: head('Hub Locations', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
+              { key: 'frName', header: head('FR Name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
               { key: 'addr', header: 'FR Address with PIN Code', cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
-              { key: 'num', header: 'FR number', cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{r.frNumber}</span> },
+              { key: 'num', header: 'FR Number', cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{r.frNumber}</span> },
               { key: 'state', header: head('State', 'state'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.state}</span> },
-              { key: 'pin', header: 'PIN', cell: (r: RpRollRecord) => <span className="font-mono">{r.pinCode}</span> },
+              { key: 'pin', header: 'Pin Code', cell: (r: RpRollRecord) => <span className="font-mono">{r.pinCode}</span> },
               { key: 'challan', header: head('Despatch Challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.despatchChallanNo}</span> },
               { key: 'courier', header: head('Courier Name', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
-              { key: 'docket', header: 'Docket no.', cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
-              { key: 'disp', header: head('Dispatch date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
-              { key: 'del', header: head('Delivery date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
-              { key: 'status', header: head('Delivery Status', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
+              { key: 'docket', header: 'Docket No', cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
+              { key: 'disp', header: head('Dispatch Date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
+              { key: 'del', header: head('Delivery Date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
+              { key: 'status', header: head('Status / Remarks', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
               {
                 key: 'act',
-                header: '',
+                header: 'Action',
                 align: 'right',
                 cell: (r: RpRollRecord) => (
                   <span className="inline-flex gap-1 whitespace-nowrap">
@@ -372,13 +373,25 @@ function EmailModal({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** client 13.12.2026: real bulk upload (CSV / Excel, the export layout); every row is saved as a dispatch, bad rows are listed. */
 function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () => void }) {
   const toast = useToast()
   const [file, setFile] = useState<File | null>(null)
-  const submit = () => {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<RpBulkResult | null>(null)
+  const submit = async () => {
     if (!file) return toast.error('Please choose a valid CSV or Excel file')
-    toast.success(`File "${file.name}" received (demo: no rows are imported)`)
-    onClose()
+    setBusy(true)
+    try {
+      const res = await bulkUploadRpRollsAsync(file.name, await readTable(file))
+      setResult(res)
+      if (res.created.length) toast.success(`${res.created.length} of ${res.total} dispatch row(s) saved`)
+      else toast.error('No rows were saved. See the row errors.')
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <Modal
@@ -387,25 +400,46 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button icon="layers" onClick={submit}>Upload and import</Button>
+          <Button variant="secondary" onClick={onClose}>{result ? 'Close' : 'Cancel'}</Button>
+          {!result ? <Button icon="layers" loading={busy} disabled={!apiEnabled} onClick={() => void submit()}>Upload and import</Button> : null}
         </>
       }
     >
       <div className="space-y-3">
-        <Alert tone="warning" title="Demo only">The file is not read or sent to the server, as in the current app. Add dispatches one by one with the entry form.</Alert>
-        <DropZone
-          label={file ? `${file.name} (${fmtSize(file.size)})` : 'Upload a CSV or Excel sheet (.csv, .xlsx)'}
-          hint="Max file size 10 MB"
-          onFile={(f) => {
-            if (!/\.(csv|xlsx|xls)$/i.test(f.name)) return toast.error('Choose a .csv, .xlsx or .xls file')
-            setFile(f)
-          }}
-        />
-        <div className="flex items-center justify-between text-[12px] text-muted">
-          <span>Need the standard template?</span>
-          <Button size="sm" variant="ghost" icon="download" onClick={onSample}>Download sample CSV</Button>
-        </div>
+        {!apiEnabled ? <Alert tone="warning" title="Server connection needed">Bulk upload saves rows on the server; sign in to the live system to use it.</Alert> : null}
+        {result ? (
+          <>
+            <Alert tone={result.errors.length ? 'warning' : 'success'}>
+              {result.created.length} of {result.total} row(s) saved{result.errors.length ? `, ${result.errors.length} with errors (not saved)` : ''}.
+            </Alert>
+            {result.errors.length ? (
+              <ul className="max-h-56 space-y-1 overflow-auto rounded-lg border border-line p-2 text-[12px]">
+                {result.errors.map((e) => (
+                  <li key={e.line}>
+                    <b className="tabular-nums">Row {e.line}</b>: {e.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <DropZone
+              label={file ? `${file.name} (${fmtSize(file.size)})` : 'Upload a CSV or Excel sheet (.csv, .xlsx)'}
+              hint="Max file size 10 MB · one row per dispatch · columns as in the sample CSV"
+              onFile={(f) => {
+                if (!/\.(csv|xlsx)$/i.test(f.name)) return toast.error('Choose a .csv or .xlsx file')
+                if (f.size > 10 * 1024 * 1024) return toast.error('The file is larger than 10 MB')
+                setFile(f)
+              }}
+            />
+            <p className="text-[12px] text-muted">Required per row: ATM ID, Despatch Challan No, Courier Name, Docket No and Dispatch Date. Franchise, state and PIN come from the Site Master.</p>
+            <div className="flex items-center justify-between text-[12px] text-muted">
+              <span>Need the standard template?</span>
+              <Button size="sm" variant="ghost" icon="download" onClick={onSample}>Download sample CSV</Button>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   )

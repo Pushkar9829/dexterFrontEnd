@@ -133,7 +133,7 @@ export default function RpRollsEntry() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="RP roll request"
+        title="RP Rolls – Entry Form"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls', to: '/operations/rp-rolls' }, { label: 'Entry form' }]}
         actions={
           <>
@@ -159,7 +159,7 @@ export default function RpRollsEntry() {
         </Alert>
       ) : null}
 
-      <Section title="Site and franchise">
+      <Section title="Site & Franchise Details">
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
           <Field label="ATM ID" required error={atmUnknown ? 'Not found in the Site Master. Enter a Site Master ATM ID or Site ID.' : req(f.atmId)}>
             <Input className="font-mono uppercase" list="rp-known-atms" value={f.atmId} onChange={onSelect(onAtm)} placeholder="ATM ID or Site ID (Site Master)" invalid={atmUnknown} />
@@ -174,19 +174,19 @@ export default function RpRollsEntry() {
           <Field label="Site ID">
             <Input value={f.siteId} onChange={set('siteId')} placeholder="Site Master Site ID" />
           </Field>
-          <Field label="Franchisee name">
+          <Field label="Franchisee Name">
             <Input value={f.franchiseeName} onChange={set('franchiseeName')} placeholder="Filled from the Site Master" />
           </Field>
-          <Field label="FR name">
+          <Field label="FR Name">
             <Input value={f.frName} onChange={set('frName')} placeholder="e.g. Dexter India Management & Services" />
           </Field>
-          <Field label="FR number">
+          <Field label="FR Number">
             <Input value={f.frNumber} onChange={set('frNumber')} placeholder="e.g. 8755555003" inputMode="tel" />
           </Field>
         </div>
       </Section>
 
-      <Section title="Location and address">
+      <Section title="Location / Address Details">
         <div className="grid gap-3 p-4 md:grid-cols-12">
           <Field label="Hub Locations" className="md:col-span-3">
             <Select value={f.hubLocations} onChange={set('hubLocations')}>
@@ -195,7 +195,7 @@ export default function RpRollsEntry() {
               ))}
             </Select>
           </Field>
-          <Field label="FR address with PIN code" required error={req(f.frAddressWithPin)} className="md:col-span-5">
+          <Field label="FR Address with PIN Code" required error={req(f.frAddressWithPin)} className="md:col-span-5">
             <Input value={f.frAddressWithPin} onChange={set('frAddressWithPin')} placeholder="Complete delivery address with PIN code" />
           </Field>
           <Field label="State" required className="md:col-span-2">
@@ -205,15 +205,15 @@ export default function RpRollsEntry() {
               ))}
             </Select>
           </Field>
-          <Field label="PIN code" required error={req(f.pinCode)} className="md:col-span-2">
+          <Field label="Pin Code" required error={req(f.pinCode)} className="md:col-span-2">
             <Input value={f.pinCode} onChange={set('pinCode')} placeholder="e.g. 205001" inputMode="numeric" />
           </Field>
         </div>
       </Section>
 
-      <Section title="Dispatch">
+      <Section title="Dispatch Details">
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-          <Field label="Despatch challan no." required error={req(f.despatchChallanNo)}>
+          <Field label="Despatch Challan No." required error={req(f.despatchChallanNo)}>
             <Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} placeholder="e.g. KVP-H-610" />
           </Field>
           <Field label="Dispatched Via Courier Name" required>
@@ -223,11 +223,11 @@ export default function RpRollsEntry() {
               ))}
             </Select>
           </Field>
-          <Field label="Docket no." required error={req(f.docketNo)}>
+          <Field label="Docket No." required error={req(f.docketNo)}>
             <Input className="font-mono" value={f.docketNo} onChange={set('docketNo')} placeholder="e.g. Z49557733" />
           </Field>
-          {dateInput('dispatchDate', 'Dispatch date', true)}
-          {dateInput('deliveryStatusDate', 'Delivery status date')}
+          {dateInput('dispatchDate', 'Dispatch Date', true)}
+          {dateInput('deliveryStatusDate', 'Delivery Status (Date)')}
           <Field label="Remarks" hint="Delivery status; empty → Delivered">
             <Input list="rp-statuses" value={f.remarks} onChange={set('remarks')} placeholder="e.g. Delivered" />
             <datalist id="rp-statuses">
@@ -239,7 +239,7 @@ export default function RpRollsEntry() {
         </div>
       </Section>
 
-      <Section title="Documents" description="Optional">
+      <Section title="Document Upload" description="Optional">
         <div className="space-y-2 p-4">
           <DropZone
             label={file ? `${file.name} (${fmtSize(file.size)})` : 'Upload a document (if any)'}
