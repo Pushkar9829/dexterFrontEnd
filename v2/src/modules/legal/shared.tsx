@@ -13,10 +13,10 @@ import { fmtDate, fmtDateTime } from '~/lib/dates'
 
 // ───────────────────────── Types (backend shapes) ─────────────────────────
 
-export type DocKind = 'LOI' | 'AFF' | 'AGR' | 'KYC' | 'PVC' | 'BNK'
+export type DocKind = 'LOI' | 'AFF' | 'AGR' | 'KYC' | 'PVC' | 'BNK' | 'MFA' | 'SMFA'
 export type LegalStatus = 'Action Required' | 'Under Review' | 'Approved' | 'Resubmission Required'
 export const LEGAL_STATUSES: LegalStatus[] = ['Action Required', 'Under Review', 'Approved', 'Resubmission Required']
-export const DOC_KINDS: DocKind[] = ['LOI', 'AFF', 'AGR', 'KYC', 'PVC', 'BNK']
+export const DOC_KINDS: DocKind[] = ['LOI', 'AFF', 'AGR', 'KYC', 'PVC', 'BNK', 'MFA', 'SMFA']
 /** LOI → Affidavit → Agreement → KYC → PVC is the per-site sequence; Bank mandate is optional. */
 export const DOC_SEQUENCE: DocKind[] = ['LOI', 'AFF', 'AGR', 'KYC', 'PVC']
 /** Site Master legal tracker key of each document (sites.legal[key]). */
@@ -35,6 +35,8 @@ export const DOC_META: Record<DocKind, { title: string; short: string; pages: nu
   KYC: { title: 'KYC documents', short: 'KYC', pages: 3, required: true },
   PVC: { title: 'Police verification certificate', short: 'PVC', pages: 1, required: true },
   BNK: { title: 'Bank mandate', short: 'Bank mandate', pages: 2, required: false },
+  MFA: { title: 'MF Agreement', short: 'MF Agreement', pages: 8, required: false },
+  SMFA: { title: 'SMF Agreement', short: 'SMF Agreement', pages: 8, required: false },
 }
 
 export type DocVersion = { version: string; fileId?: string; file: string; pages?: number; createdAt?: string; createdBy?: string; sharedAt?: string; superseded?: { on: string; reason: string } }
@@ -129,7 +131,7 @@ export type ChequeRec = {
   updatedAt?: string
   events?: LegalEvent[]
 }
-export type PvcRec = { pvcId: string; siteId: string; siteLoi?: string; atmId: string; frId?: string; franchiseName: string; mobileNumber: string; model: string; type?: string; email: string; pvcDate: string; expiryDate: string; status: string; fileId?: string; fileName?: string; fileSizeKb?: number; remark: string; createdAt?: string; updatedAt?: string; events?: LegalEvent[] }
+export type PvcRec = { pvcId: string; siteId: string; siteLoi?: string; atmId: string; frId?: string; franchiseName: string; mobileNumber: string; model: string; type?: string; personId?: string; email: string; pvcDate: string; expiryDate: string; status: string; fileId?: string; fileName?: string; fileSizeKb?: number; remark: string; createdAt?: string; updatedAt?: string; events?: LegalEvent[] }
 export type OtherRec = {
   otherId: string
   siteId: string
@@ -139,6 +141,10 @@ export type OtherRec = {
   mobileNumber: string
   model: string
   email?: string
+  /** Notice only. */
+  noticeType?: string
+  receivedDate?: string
+  replyDueDate?: string
   category: string
   docTitle: string
   docRefNumber: string
@@ -344,20 +350,21 @@ export async function openStored(fileId: string | undefined) {
 }
 
 /** Download button for a stored file (shows a note when the record has no stored file). */
-export function FileButton({ file, label = 'Download', size = 'sm' }: { file: { fileId?: string; name: string }; label?: string; size?: string }) {
+/** client 14.12.2026: Legal files are view-only (no download option for LOI, affidavit, agreement, notice …). */
+export function FileButton({ file, label = 'View', size = 'sm' }: { file: { fileId?: string; name: string }; label?: string; size?: string }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   return (
     <Button
       size={size}
       variant="ghost"
-      icon="download"
+      icon="eye"
       loading={busy}
       onClick={() => {
         setBusy(true)
-        downloadStored(file.fileId, file.name)
+        openStored(file.fileId)
           .then((ok) => (ok ? undefined : toast.info('No stored file', `${file.name} was recorded without an uploaded file.`)))
-          .catch((e) => toast.error('Download failed', errText(e)))
+          .catch((e) => toast.error('Could not open the file', errText(e)))
           .finally(() => setBusy(false))
       }}
     >

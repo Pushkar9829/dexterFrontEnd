@@ -13,7 +13,7 @@ export type LegalStatus = 'Action Required' | 'Under Review' | 'Approved' | 'Res
 export const LEGAL_STATUSES: LegalStatus[] = ['Action Required', 'Under Review', 'Approved', 'Resubmission Required']
 
 /** KYC / PVC only come from the backend legal sequence (LOI → AFF → AGR → KYC → PVC); mock data has LOI / AFF / AGR / BNK. */
-export type DocKind = 'LOI' | 'AFF' | 'AGR' | 'BNK' | 'KYC' | 'PVC'
+export type DocKind = 'LOI' | 'AFF' | 'AGR' | 'BNK' | 'KYC' | 'PVC' | 'MFA' | 'SMFA'
 export const DOC_KINDS: DocKind[] = ['LOI', 'AFF', 'AGR', 'BNK']
 
 export type AuditSource = 'Mobile app' | 'Workspace'
@@ -128,6 +128,8 @@ export const DOC_META: Record<DocKind, { title: string; short: string; pages: nu
   BNK: { title: 'Bank Mandate', short: 'Bank Mandate', pages: 2, sizeMb: 0.5, required: false, stem: 'BankMandate', sign: 'Sign the mandate as per bank records and attach a cancelled cheque.' },
   KYC: { title: 'KYC Documents', short: 'KYC', pages: 3, sizeMb: 0.9, required: true, stem: 'KYC', sign: 'Self-attest every page of the KYC set.' },
   PVC: { title: 'Police Verification Certificate', short: 'PVC', pages: 1, sizeMb: 0.3, required: true, stem: 'PVC', sign: 'Upload the police verification certificate issued for the site.' },
+  MFA: { title: 'MF Agreement', short: 'MF Agreement', pages: 8, sizeMb: 1.8, required: false, stem: 'MFAgreement', sign: 'Sign every page and add the firm stamp on the last page.' },
+  SMFA: { title: 'SMF Agreement', short: 'SMF Agreement', pages: 8, sizeMb: 1.8, required: false, stem: 'SMFAgreement', sign: 'Sign every page and add the firm stamp on the last page.' },
 }
 
 const REJECTIONS: Record<DocKind, { reason: string; hint: string }> = {
@@ -137,6 +139,8 @@ const REJECTIONS: Record<DocKind, { reason: string; hint: string }> = {
   BNK: { reason: 'Cancelled cheque is not legible. Upload a clearer scan.', hint: 'with a legible cancelled cheque' },
   KYC: { reason: 'KYC copies are not legible. Upload clear self-attested scans.', hint: 'with legible self-attested copies' },
   PVC: { reason: 'Certificate is not legible. Upload a clear scan.', hint: 'with a legible certificate' },
+  MFA: { reason: 'Firm stamp missing. Upload the complete signed PDF.', hint: 'with the firm stamp' },
+  SMFA: { reason: 'Firm stamp missing. Upload the complete signed PDF.', hint: 'with the firm stamp' },
 }
 
 const IST = 'Asia/Kolkata'
@@ -458,7 +462,7 @@ export const useLegal = () => {
 
 export const getSite = (s: LegalState, id: string) => s.sites.find((x) => x.id === id)
 export const getDoc = (s: LegalState, id: string) => s.docs.find((x) => x.id === id)
-const ORDER: Record<DocKind, number> = { LOI: 0, AFF: 1, AGR: 2, KYC: 3, PVC: 4, BNK: 5 }
+const ORDER: Record<DocKind, number> = { LOI: 0, AFF: 1, AGR: 2, MFA: 3, SMFA: 4, KYC: 5, PVC: 6, BNK: 7 }
 export const docsForSite = (s: LegalState, siteId: string) => s.docs.filter((d) => d.siteId === siteId).sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
 export const eventsFor = (s: LegalState, ref: string) => s.audit.filter((e) => e.ref === ref).sort((a, b) => b.at.localeCompare(a.at))
 export const eventsForSite = (s: LegalState, siteId: string) => {
@@ -662,6 +666,8 @@ const WORKSPACE_INSTR: Record<DocKind, string> = {
   BNK: 'Bank mandate uploaded from workspace.',
   KYC: 'KYC documents uploaded from workspace.',
   PVC: 'Police verification certificate uploaded from workspace.',
+  MFA: 'MF agreement uploaded from workspace.',
+  SMFA: 'SMF agreement uploaded from workspace.',
 }
 
 /**

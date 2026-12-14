@@ -10,7 +10,7 @@ import { fmtDateTime } from '~/lib/dates'
 import { CourierAddModal, CourierUpdateModal, MyUploadModal, ReviewModal, ShareRevisionModal, UploadSignedModal } from './DocDialogs'
 import { myDocs, myFranchise, mySites, rq, siteFromMine } from './data'
 import {
-  DOC_META, EventsCard, FileButton, StatusPill, ViewOnlyNote, currentVersion, day, downloadStored, enc, errText, isOverdue, openStored, pendingUpload, sendReminder, sizeLabel, useLegalAccess, when,
+  DOC_META, EventsCard, FileButton, StatusPill, ViewOnlyNote, currentVersion, day, enc, errText, isOverdue, openStored, pendingUpload, sendReminder, sizeLabel, useLegalAccess, when,
   type CourierEntry, type DocVersion, type LegalDoc, type SignedUpload, type SiteRecordResp,
 } from './shared'
 
@@ -98,19 +98,6 @@ export default function DocumentRecord() {
       setBusy(null)
     }
   }
-  const download = async (v: DocVersion = cur) => {
-    setBusy('download')
-    try {
-      await access('Downloaded')
-      const ok = await downloadStored(v.fileId, v.file)
-      if (!ok) toast.info(`${v.file}: no stored file`, 'The download is recorded in the history.')
-      reload()
-    } catch (e) {
-      toast.error('Download failed', errText(e))
-    } finally {
-      setBusy(null)
-    }
-  }
   const remind = async () => {
     setBusy('remind')
     try {
@@ -152,11 +139,7 @@ export default function DocumentRecord() {
             <Button variant="secondary" size="sm" icon="eye" loading={busy === 'view'} onClick={() => view()}>
               View
             </Button>
-            {a.download ? (
-              <Button variant="secondary" size="sm" icon="download" loading={busy === 'download'} onClick={() => download()}>
-                Download original
-              </Button>
-            ) : null}
+            {/* client 14.12.2026: no download option for legal documents (view only). */}
             {a.edit && canSubmit ? (
               <Button variant="secondary" size="sm" icon="bell" loading={busy === 'remind'} onClick={remind}>
                 Send reminder
@@ -327,7 +310,7 @@ export default function DocumentRecord() {
             </div>
           </div>
         }
-        files={<FilesTab doc={doc} onView={view} onDownload={download} canDownload={a.download} params={params} showHistory={!fr} />}
+        files={<FilesTab doc={doc} onView={view} canDownload={a.download} params={params} showHistory={!fr} />}
         courier={
           fr ? null : <CourierTab
             doc={doc}
@@ -387,7 +370,7 @@ function workflowSteps(doc: LegalDoc, signatory: string): Step[] {
   ]
 }
 
-function FilesTab({ doc, onView, onDownload, canDownload, params, showHistory }: { doc: LegalDoc; onView: (v: DocVersion) => void; onDownload: (v: DocVersion) => void; canDownload: boolean; params: URLSearchParams; showHistory: boolean }) {
+function FilesTab({ doc, onView, canDownload, params, showHistory }: { doc: LegalDoc; onView: (v: DocVersion) => void; canDownload: boolean; params: URLSearchParams; showHistory: boolean }) {
   // keeps the other query values (e.g. ?source=report) on the History link
   const historyLink = (version: string) => {
     const q = new URLSearchParams(params)
@@ -435,11 +418,6 @@ function FilesTab({ doc, onView, onDownload, canDownload, params, showHistory }:
                   <Button size="sm" variant="ghost" icon="eye" onClick={() => onView(v)}>
                     View
                   </Button>
-                  {canDownload ? (
-                    <Button size="sm" variant="ghost" icon="download" onClick={() => onDownload(v)}>
-                      Download
-                    </Button>
-                  ) : null}
                   {showHistory ? (
                     <Link to={historyLink(v.version)} className="inline-flex h-7 items-center rounded-md px-2 text-xs text-brand-700 hover:bg-sunken">
                       History

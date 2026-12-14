@@ -162,7 +162,7 @@ export function useLegalData() {
     // category "Legal Notice"). Reminders / alerts / workflow notices stay in Notifications, not here.
     const notices = otherDocs
       .filter((r) => r.category === 'Legal Notice')
-      .map((r) => ({ id: r.id, at: r.createdAt || '', title: r.docTitle || 'Legal notice', text: [r.issueDate ? `Issued ${r.issueDate}` : '', r.docRefNumber, r.issuingAuthority, r.remark].filter(Boolean).join(' · '), files: r.documents, status: r.status, atmId: r.atmId }))
+      .map((r) => ({ id: r.id, at: r.createdAt || '', title: r.docTitle || 'Legal notice', text: [r.noticeType, r.issueDate ? `Dated ${r.issueDate}` : '', r.replyDueDate ? `Reply by ${r.replyDueDate}` : '', r.docRefNumber, r.issuingAuthority, r.remark].filter(Boolean).join(' · '), files: r.documents, status: r.status, atmId: r.atmId }))
       .sort((x, y) => String(y.at).localeCompare(String(x.at)))
 
     // ── Progress through the legal sequence (LOI → Affidavit → Agreement → KYC → PVC) ──

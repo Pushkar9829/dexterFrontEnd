@@ -36,7 +36,7 @@ export default function PvcRecord() {
         meta={<StatusPill status={r.status} />}
         actions={
           <>
-            {a.download && r.fileName ? <FileButton file={{ fileId: r.fileId, name: r.fileName }} label="Download certificate" /> : null}
+            {a.download && r.fileName ? <FileButton file={{ fileId: r.fileId, name: r.fileName }} label="View certificate" /> : null}
             {locked ? <Badge>Locked</Badge> : null}
             {locked && a.approve ? (
               <Button size="sm" variant="secondary" icon="edit" onClick={() => setModifying(true)}>

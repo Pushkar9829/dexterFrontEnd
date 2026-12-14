@@ -24,6 +24,7 @@ export default function OtherRecord() {
   if (!r) return <Loading />
   const back = a.report ? `${OTHER_BASE}?source=report` : OTHER_BASE
   const pending = r.status === 'Pending Review'
+  const notice = r.category === 'Legal Notice'
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
@@ -74,11 +75,24 @@ export default function OtherRecord() {
           <DetailList
             items={[
               { label: 'Category', value: r.category },
-              { label: 'Document title', value: r.docTitle },
-              { label: 'Reference number', value: r.docRefNumber },
-              { label: 'Issuing authority', value: r.issuingAuthority },
-              { label: 'Issue date', value: day(r.issueDate) },
-              { label: 'Expiry date', value: day(r.expiryDate) },
+              ...(notice
+                ? [
+                    { label: 'Notice title / subject', value: r.docTitle },
+                    { label: 'Notice reference no.', value: r.docRefNumber || '—' },
+                    { label: 'Issuing authority', value: r.issuingAuthority },
+                    { label: 'Notice type', value: r.noticeType || '—' },
+                    { label: 'Notice date', value: day(r.issueDate) },
+                    { label: 'Date of receipt', value: r.receivedDate ? day(r.receivedDate) : '—' },
+                    { label: 'Reply due date', value: r.replyDueDate ? day(r.replyDueDate) : '—' },
+                    { label: 'Expiry / validity date', value: r.expiryDate ? day(r.expiryDate) : '—' },
+                  ]
+                : [
+                    { label: 'Document title', value: r.docTitle },
+                    { label: 'Reference number', value: r.docRefNumber },
+                    { label: 'Issuing authority', value: r.issuingAuthority },
+                    { label: 'Issue date', value: day(r.issueDate) },
+                    { label: 'Expiry date', value: day(r.expiryDate) },
+                  ]),
               { label: 'ATM ID', value: r.atmId },
               { label: 'Site ID', value: <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
               { label: 'FR Name', value: r.franchiseeName },

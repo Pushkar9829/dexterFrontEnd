@@ -38,6 +38,10 @@ export interface OtherDocRecord {
   docRefNumber: string
   issuingAuthority: string
   issueDate: string
+  /** Notice only (client 14.12.2026). */
+  noticeType?: string
+  receivedDate?: string
+  replyDueDate?: string
   expiryDate: string
   status: OtherDocStatus
   verifiedBy: string
@@ -231,6 +235,9 @@ const otherFromApi = (d: ApiOtherDoc): OtherDocRecord => ({
   docRefNumber: d.docRefNumber ?? '',
   issuingAuthority: d.issuingAuthority ?? '',
   issueDate: isoToSlash(d.issueDate),
+  noticeType: d.noticeType,
+  receivedDate: d.receivedDate ? isoToSlash(d.receivedDate) : undefined,
+  replyDueDate: d.replyDueDate ? isoToSlash(d.replyDueDate) : undefined,
   expiryDate: isoToSlash(d.expiryDate),
   status: d.status ?? 'Pending Review',
   verifiedBy: d.verifiedBy ?? '',

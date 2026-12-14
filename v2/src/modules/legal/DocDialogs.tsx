@@ -1,13 +1,14 @@
 // Dialogs for sequence documents: upload signed copy, share original, share revision, review, courier.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { patch, post } from '@/lib/api'
+import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import {
   COURIER_DIRECTIONS, COURIER_STATUSES, DOC_KINDS, DOC_META, FilePicker, SiteDetailsPanel, SitePicker, day, enc, errText, istDay, pendingUpload, uploadLegal,
   type CourierEntry, type DocKind, type LegalDoc, type SiteInfo,
 } from './shared'
+import { PVC_API, type Person } from './pvc'
 
 /** client 13.12.2026: agreement e-sign link status. */
 const LINK_STATUS = ['Link Pending at WLAO End', 'Link Shared', 'E-Sign Pending at FR End', 'E-Sign Pending at WLAO End', 'Both E-Signs Completed – Upload Pending', 'Completed Done']
@@ -19,22 +20,56 @@ const dropErr = (k: string) => (e: Record<string, string>) => {
   return rest
 }
 
-/** Document types offered by "Upload signed copy" (client 13.12.2026): LOI, Affidavit, Franchise / MF / SMF agreement,
- * KYC, PVC, Cheques and Notice. Bank mandate and "Other legal document" are no longer offered here (other documents have
- * their own register). MF / SMF agreements and notices are recorded in the other-documents register under that category. */
-export type UploadChoice = DocKind | 'CHQ' | 'MFA' | 'SMFA' | 'NOT' | 'OTH'
-const OTHER_CHOICE: Partial<Record<UploadChoice, string>> = { MFA: 'MF Agreement', SMFA: 'SMF Agreement', NOT: 'Legal Notice' }
+/** Document types offered by "Upload signed copy" (client 13–14.12.2026): LOI, Affidavit, Franchise / MF / SMF agreement,
+ * PVC, Cheques and Notice. KYC, Bank mandate and "Other legal document" are not offered here. MF / SMF agreements follow
+ * the Franchise Agreement procedure (own document kinds MFA / SMFA); notices go to the other-documents register. */
+export type UploadChoice = DocKind | 'CHQ' | 'NOT' | 'OTH'
+const AGREEMENTS: UploadChoice[] = ['AGR', 'MFA', 'SMFA']
+/** client 14.12.2026: notice fields. */
+const NOTICE_TYPES = ['Legal Notice', 'Demand Notice', 'Show Cause Notice', 'Termination Notice', 'Other']
+/** client 14.12.2026: PVC "Type" — Franchise uses the site; the others are picked from the PVC person register. */
+const PVC_TYPES: { key: string; label: string }[] = [
+  { key: 'FR', label: 'Franchise' },
+  { key: 'MF', label: 'MF' },
+  { key: 'SMF', label: 'SMF' },
+  { key: 'Employee', label: 'Employee' },
+  { key: 'Vendor', label: 'Vendor' },
+]
 const UPLOAD_CHOICES: { key: UploadChoice; label: string }[] = [
   { key: 'LOI', label: 'Letter of Intent (LOI)' },
   { key: 'AFF', label: 'Affidavit' },
   { key: 'AGR', label: 'Franchise Agreement' },
   { key: 'MFA', label: 'MF Agreement' },
   { key: 'SMFA', label: 'SMF Agreement' },
-  { key: 'KYC', label: 'KYC documents' },
   { key: 'PVC', label: 'Police Verification Certificate (PVC)' },
   { key: 'CHQ', label: 'Cheques' },
   { key: 'NOT', label: 'Notice' },
 ]
+const NOTICE_EMPTY = { docTitle: '', docRefNumber: '', issuingAuthority: '', noticeType: '', issueDate: '', receivedDate: '', replyDueDate: '', expiryDate: '' }
+/** The chosen person's details (PVC of an MF / SMF / Employee / Vendor) in place of the site boxes. */
+function PersonPanel({ p }: { p: Person }) {
+  const rows: [string, string | undefined][] = [
+    ['Person ID', p.personId],
+    ['Name', p.name],
+    ['Type', p.personType],
+    ['Mobile', p.mobile],
+    ['Email', p.email],
+    ['Employee ID', p.employeeId],
+    ['Franchise', p.franchiseName],
+  ]
+  return (
+    <div className="grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/50 p-3 text-sm sm:grid-cols-3">
+      {rows
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k}>
+            <div className="text-[11px] uppercase tracking-wide text-muted">{k}</div>
+            <div className="text-ink">{v}</div>
+          </div>
+        ))}
+    </div>
+  )
+}
 /** client 13.12.2026: shown when uploading an affidavit. */
 function AffidavitCaution() {
   return (
@@ -62,14 +97,17 @@ function AffidavitCaution() {
 export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, siteRef: fixedSite, initialKind }: { open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void; kind?: DocKind; siteRef?: string; initialKind?: UploadChoice }) {
   const toast = useToast()
   const navigate = useNavigate()
-  const start = (initialKind === 'OTH' || initialKind === 'BNK' ? 'LOI' : initialKind) ?? 'LOI'
+  const start = (initialKind === 'OTH' || initialKind === 'BNK' || initialKind === 'KYC' ? 'LOI' : initialKind) ?? 'LOI'
   const [choice, setChoice] = useState<UploadChoice>(fixedKind ?? start)
   const [site, setSite] = useState(fixedSite ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
   const [linkStatus, setLinkStatus] = useState('Link Shared')
   const [pvcDate, setPvcDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
-  const [other, setOther] = useState({ category: '', docTitle: '', docRefNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' })
+  const [other, setOther] = useState({ ...NOTICE_EMPTY })
+  const [pvcType, setPvcType] = useState('FR')
+  const [personId, setPersonId] = useState('')
+  const [persons, setPersons] = useState<Person[] | null>(null)
   const [files, setFiles] = useState<File[]>([])
   const [remarks, setRemarks] = useState('')
   const [err, setErr] = useState<Record<string, string>>({})
@@ -84,18 +122,35 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
     setLinkStatus('Link Shared')
     setPvcDate('')
     setExpiryDate('')
-    setOther({ category: '', docTitle: '', docRefNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' })
+    setOther({ ...NOTICE_EMPTY })
+    setPvcType('FR')
+    setPersonId('')
   }, [open, fixedKind, fixedSite, start])
-  const otherCat = OTHER_CHOICE[choice]
-  const isOther = !!otherCat
+  const isOther = choice === 'NOT'
   const isSeq = choice !== 'CHQ' && !isOther
   const kind = (isSeq ? choice : 'LOI') as DocKind
   const m = DOC_META[kind]
-  const fileLabel = isOther ? `Upload ${UPLOAD_CHOICES.find((c) => c.key === choice)?.label ?? 'document'} file` : choice === 'PVC' ? 'Police verification certificate' : `Upload ${m.short} file`
+  /** PVC of an MF / SMF / Employee / Vendor: no site, the person comes from the PVC person register. */
+  const personPvc = choice === 'PVC' && pvcType !== 'FR'
+  const person = persons?.find((x) => x.personId === personId) ?? null
+  useEffect(() => {
+    if (!open || !personPvc) return
+    let live = true
+    setPersons(null)
+    get<{ items: Person[] }>(`${PVC_API}/persons?personType=${enc(pvcType)}&status=Active`)
+      .then((r) => live && setPersons(r.items))
+      .catch(() => live && setPersons([]))
+    return () => {
+      live = false
+    }
+  }, [open, personPvc, pvcType])
+  const fileLabel = isOther ? 'Upload notice file' : choice === 'PVC' ? 'Police verification certificate' : `Upload ${m.short} file`
   const setO = (k: keyof typeof other) => (e: { target: { value: string } }) => (setOther((x) => ({ ...x, [k]: val(e) })), setErr(dropErr(k)))
   const submit = async () => {
     const e: Record<string, string> = {}
-    if (!site.trim()) e.site = 'Enter a Site ID or ATM ID'
+    if (personPvc) {
+      if (!personId) e.person = `Choose the ${pvcType} from the PVC person register`
+    } else if (!site.trim()) e.site = 'Enter a Site ID or ATM ID'
     else if (!resolved) e.site = 'This site is not in Site Master'
     if (choice === 'CHQ') {
       setErr(e)
@@ -104,18 +159,53 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
       navigate(`/legal/cheques/new?site=${enc(resolved.siteId)}`)
       return
     }
-    if (!files[0]) e.file = isOther ? 'Choose the file (PDF, JPG or PNG)' : `Choose the signed ${choice === 'PVC' ? 'PVC' : m.short} (PDF, JPG or PNG)`
-    if (choice === 'AGR' && !linkStatus) e.link = 'Choose the link status'
+    if (!files[0]) e.file = isOther ? 'Choose the notice file (PDF, JPG or PNG)' : `Choose the signed ${choice === 'PVC' ? 'PVC' : m.short} (PDF, JPG or PNG)`
+    if (AGREEMENTS.includes(choice) && !linkStatus) e.link = 'Choose the link status'
     if (choice === 'PVC') {
       if (!pvcDate) e.pvcDate = 'Enter the PVC issuance date'
       if (!expiryDate) e.expiryDate = 'Enter the expiry date'
       else if (pvcDate && expiryDate < pvcDate) e.expiryDate = 'Expiry must be after the issuance date'
     }
     if (isOther) {
-      if (other.issueDate && other.expiryDate && other.expiryDate < other.issueDate) e.otherExpiry = 'Expiry must be after the issue date'
+      if (!other.docTitle.trim()) e.docTitle = 'Enter the notice title or subject'
+      if (!other.issuingAuthority.trim()) e.issuingAuthority = 'Enter the issuing authority'
+      if (!other.noticeType) e.noticeType = 'Choose the notice type'
+      if (!other.issueDate) e.issueDate = 'Enter the notice date'
+      if (other.issueDate && other.receivedDate && other.receivedDate < other.issueDate) e.receivedDate = 'Receipt must be on or after the notice date'
+      if (other.issueDate && other.expiryDate && other.expiryDate < other.issueDate) e.otherExpiry = 'Expiry must be after the notice date'
     }
     setErr(e)
-    if (Object.keys(e).length || !resolved) return
+    if (Object.keys(e).length) return
+    if (personPvc) {
+      if (!person) return
+      setBusy(true)
+      try {
+        const f = await uploadLegal(files[0]!, { entity: 'LegalPvc', ref: person.personId })
+        const saved = await post<{ pvcId: string }>('/legal/pvc', {
+          personId: person.personId,
+          type: pvcType,
+          franchiseName: person.name,
+          mobileNumber: (person.mobile ?? '').replace(/[^\d+]/g, '').slice(-15),
+          email: person.email ?? '',
+          pvcDate,
+          expiryDate,
+          remark: remarks.trim(),
+          fileId: f.fileId,
+          fileName: f.name,
+          fileSizeKb: f.sizeKb,
+          status: 'Active',
+        })
+        toast.success('PVC recorded', `${person.name} (${pvcType}) added to the PVC register.`)
+        onClose()
+        navigate(`/legal/pvc/${enc(saved.pvcId)}`)
+      } catch (x) {
+        setErr({ form: errText(x) })
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    if (!resolved) return
     setBusy(true)
     try {
       if (isOther) {
@@ -127,16 +217,19 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
           mobileNumber: (resolved.contact?.phone ?? '').replace(/[^\d+]/g, '').slice(-15),
           model: resolved.model ?? '',
           email: resolved.contact?.email ?? '',
-          category: otherCat,
-          docTitle: other.docTitle.trim() || UPLOAD_CHOICES.find((c) => c.key === choice)?.label || otherCat,
+          category: 'Legal Notice',
+          docTitle: other.docTitle.trim(),
           docRefNumber: other.docRefNumber.trim(),
           issuingAuthority: other.issuingAuthority.trim(),
+          noticeType: other.noticeType,
           issueDate: other.issueDate,
+          receivedDate: other.receivedDate || undefined,
+          replyDueDate: other.replyDueDate || undefined,
           expiryDate: other.expiryDate,
           documents: uploaded.map((d) => ({ fileId: d.fileId, name: d.name, sizeKb: Math.max(0, Math.round(d.sizeKb || 0)), type: d.type || 'application/pdf' })),
           remark: remarks.trim(),
         })
-        toast.success('Document recorded', 'It waits for verification by another person.')
+        toast.success('Notice recorded', 'It waits for verification by another person.')
         onClose()
         navigate(`/legal/other-documents/${enc(saved.otherId)}`)
         return
@@ -149,7 +242,7 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
         fileName: f.name,
         fileSizeKb: f.sizeKb,
         remarks: [remarks.trim(), choice === 'PVC' ? `PVC ${pvcDate} → ${expiryDate}` : ''].filter(Boolean).join(' · ') || undefined,
-        linkStatus: kind === 'AGR' ? linkStatus : undefined,
+        linkStatus: AGREEMENTS.includes(kind) ? linkStatus : undefined,
       })
       if (choice === 'PVC') {
         // Keep the PVC register (issuance / expiry, reminders) in step with the signed copy.
@@ -159,6 +252,7 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
           mobileNumber: (resolved.contact?.phone ?? '').replace(/[^\d+]/g, '').slice(-15),
           model: resolved.model ?? '',
           email: resolved.contact?.email ?? '',
+          type: 'FR',
           pvcDate,
           expiryDate,
           remark: remarks.trim(),
@@ -190,14 +284,14 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
             Cancel
           </Button>
           <Button icon={choice === 'CHQ' ? 'arrowRight' : 'send'} loading={busy} onClick={submit}>
-            {choice === 'CHQ' ? 'Continue to cheque form' : isOther ? 'Record document' : 'Upload for review'}
+            {choice === 'CHQ' ? 'Continue to cheque form' : isOther ? 'Record notice' : personPvc ? 'Record PVC' : 'Upload for review'}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         {err.form ? <Alert>{err.form}</Alert> : null}
-        {/* client 13.12.2026: document type and site side by side; no Site/LOI number. */}
+        {/* client 13.12.2026: document type and site side by side; no Site/LOI number. 14.12: PVC asks the Type first. */}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Document type" required htmlFor="up-kind">
             <Select id="up-kind" value={choice} disabled={!!fixedKind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (setChoice(val(e) as UploadChoice), setErr({}))}>
@@ -208,11 +302,36 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
               ))}
             </Select>
           </Field>
-          <SitePicker id="up-site" label="Site ID" value={site} onChange={(x) => (setSite(x), setErr(dropErr('site')))} onResolved={setResolved} error={err.site} disabled={!!fixedSite} />
+          {choice === 'PVC' ? (
+            <Field label="Type" required htmlFor="up-pvc-type">
+              <Select id="up-pvc-type" value={pvcType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (setPvcType(val(e)), setPersonId(''), setErr({}))}>
+                {PVC_TYPES.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {personPvc ? (
+            <Field label={`${PVC_TYPES.find((t) => t.key === pvcType)?.label} (PVC person register)`} required htmlFor="up-person" error={err.person} hint={persons && !persons.length ? `No active ${pvcType} in the PVC person register. Add the person there first.` : undefined}>
+              <Select id="up-person" value={personId} disabled={!persons} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (setPersonId(val(e)), setErr(dropErr('person')))}>
+                <option value="">{persons ? 'Choose a person' : 'Loading…'}</option>
+                {(persons ?? []).map((x) => (
+                  <option key={x.personId} value={x.personId}>
+                    {x.name} · {x.personId}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <SitePicker id="up-site" label="Site ID" value={site} onChange={(x) => (setSite(x), setErr(dropErr('site')))} onResolved={setResolved} error={err.site} disabled={!!fixedSite} />
+          )}
         </div>
-        {resolved ? <SiteDetailsPanel site={resolved} /> : null}
+        {!personPvc && resolved ? <SiteDetailsPanel site={resolved} /> : null}
+        {personPvc && person ? <PersonPanel p={person} /> : null}
         {choice === 'AFF' ? <AffidavitCaution /> : null}
-        {choice === 'AGR' ? (
+        {AGREEMENTS.includes(choice) ? (
           <Field label="Link status" required htmlFor="up-link" error={err.link}>
             <Select id="up-link" value={linkStatus} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setLinkStatus(val(e))}>
               {LINK_STATUS.map((s) => (
@@ -233,27 +352,41 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
         ) : null}
         {isOther ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Document title" htmlFor="up-oth-title" hint={`Leave empty for "${UPLOAD_CHOICES.find((c) => c.key === choice)?.label}".`}>
-              <Input id="up-oth-title" value={other.docTitle} maxLength={120} onChange={setO('docTitle')} />
+            <Field label="Notice title / subject" required htmlFor="up-not-title" error={err.docTitle}>
+              <Input id="up-not-title" value={other.docTitle} maxLength={120} onChange={setO('docTitle')} />
             </Field>
-            <Field label="Reference number" htmlFor="up-oth-ref">
-              <Input id="up-oth-ref" value={other.docRefNumber} maxLength={60} onChange={setO('docRefNumber')} />
+            <Field label="Notice reference no." htmlFor="up-not-ref" hint="Optional.">
+              <Input id="up-not-ref" value={other.docRefNumber} maxLength={60} onChange={setO('docRefNumber')} />
             </Field>
-            <Field label="Issuing Authority" htmlFor="up-oth-auth">
-              <Input id="up-oth-auth" value={other.issuingAuthority} maxLength={120} onChange={setO('issuingAuthority')} />
+            <Field label="Issuing authority" required htmlFor="up-not-auth" error={err.issuingAuthority}>
+              <Input id="up-not-auth" value={other.issuingAuthority} maxLength={120} onChange={setO('issuingAuthority')} />
             </Field>
-            <Field label="Issue date" htmlFor="up-oth-iss">
-              <Input id="up-oth-iss" type="date" value={other.issueDate} onChange={setO('issueDate')} />
+            <Field label="Notice type" required htmlFor="up-not-type" error={err.noticeType}>
+              <Select id="up-not-type" value={other.noticeType} onChange={setO('noticeType')}>
+                <option value="">Choose</option>
+                {NOTICE_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
             </Field>
-            <Field label="Expiry date" htmlFor="up-oth-exp" error={err.otherExpiry}>
-              <Input id="up-oth-exp" type="date" value={other.expiryDate} min={other.issueDate || undefined} onChange={setO('expiryDate')} />
+            <Field label="Notice date" required htmlFor="up-not-date" error={err.issueDate}>
+              <Input id="up-not-date" type="date" value={other.issueDate} max={istDay()} onChange={setO('issueDate')} />
+            </Field>
+            <Field label="Date of receipt" htmlFor="up-not-rcv" error={err.receivedDate} hint="Optional.">
+              <Input id="up-not-rcv" type="date" value={other.receivedDate} min={other.issueDate || undefined} onChange={setO('receivedDate')} />
+            </Field>
+            <Field label="Reply due date" htmlFor="up-not-due" hint="Optional.">
+              <Input id="up-not-due" type="date" value={other.replyDueDate} min={other.issueDate || undefined} onChange={setO('replyDueDate')} />
+            </Field>
+            <Field label="Expiry / validity date" htmlFor="up-not-exp" error={err.otherExpiry} hint="Optional.">
+              <Input id="up-not-exp" type="date" value={other.expiryDate} min={other.issueDate || undefined} onChange={setO('expiryDate')} />
             </Field>
           </div>
         ) : null}
         {choice !== 'CHQ' ? (
           <>
             <FilePicker id="up-file" label={fileLabel} required multiple={isOther} files={files} onFiles={(x) => (setFiles(x), setErr(dropErr('file')))} error={err.file} />
-            <Field label="Remarks" htmlFor="up-remarks" hint="Optional.">
+            <Field label={isOther ? 'Remarks / description' : 'Remarks'} htmlFor="up-remarks" hint="Optional.">
               <Textarea id="up-remarks" rows={2} maxLength={500} value={remarks} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setRemarks(val(e))} />
             </Field>
           </>

@@ -183,9 +183,9 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 cell: (r: PvcRec) => (
                   <span className="block">
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
-                      {r.atmId || 'ATM pending'}
+                      {r.siteId ? r.atmId || 'ATM pending' : `${r.type ?? 'Person'} · no site`}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.siteId}</span>
+                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.siteId || r.personId || ''}</span>
                   </span>
                 ),
               },
