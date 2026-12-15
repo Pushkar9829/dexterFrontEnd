@@ -11,10 +11,10 @@ import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
 import { useComplaintMeta } from '~/modules/service/lib'
 import { apiEnabled, errMsg, isConfigAdmin } from './api'
-import { CLIENT_COMPLAINT_TYPES, CT_DEPARTMENTS, ENGINEER_TYPES, complaintTypeApi, defaultDepartment, defaultEngineerType, type ComplaintTypeBody, type ComplaintTypeRow, type EngineerType } from './complaintTypeData'
+import { CLIENT_COMPLAINT_TYPES, CT_DEPARTMENTS, CT_PRIORITIES, ENGINEER_TYPES, complaintTypeApi, defaultDepartment, defaultEngineerType, defaultPriority, type ComplaintTypeBody, type ComplaintTypeRow, type CtPriority, type EngineerType } from './complaintTypeData'
 import { FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
 
-type Form = { category: string; type: string; flmRequired: boolean; department: string; engineerType: EngineerType; active: boolean }
+type Form = { category: string; type: string; flmRequired: boolean; department: string; engineerType: EngineerType; priority: CtPriority; active: boolean }
 const yesNo = (b: boolean) => (b ? 'Yes' : 'NO')
 
 /** Filters + table + add / edit dialog. Used by Setup (/setup/complaint-types) and by Operations › Complaint master. */
@@ -54,13 +54,13 @@ export function ComplaintTypePanel() {
     setErrors({})
     setFormError(null)
     const category = f.get('category') || ''
-    setForm({ category, type: '', flmRequired: true, department: category ? defaultDepartment(category) : 'Field Service', engineerType: category ? defaultEngineerType(category) : 'ATM', active: true })
+    setForm({ category, type: '', flmRequired: true, department: category ? defaultDepartment(category) : 'Field Service', engineerType: category ? defaultEngineerType(category) : 'ATM', priority: defaultPriority(category), active: true })
   }
   const openEdit = (r: ComplaintTypeRow) => {
     setEditing(r)
     setErrors({})
     setFormError(null)
-    setForm({ category: r.category, type: r.type, flmRequired: r.flmRequired, department: r.department, engineerType: r.engineerType, active: r.active })
+    setForm({ category: r.category, type: r.type, flmRequired: r.flmRequired, department: r.department, engineerType: r.engineerType, priority: r.priority ?? defaultPriority(r.category), active: r.active })
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((x) => (x ? { ...x, [k]: v } : x))
@@ -69,7 +69,7 @@ export function ComplaintTypePanel() {
   }
   // A new category picks its default department / engineer (still changeable).
   const setCategory = (v: string) => {
-    setForm((x) => (x ? { ...x, category: v, ...(editing ? {} : { department: defaultDepartment(v.trim()), engineerType: defaultEngineerType(v.trim()) }) } : x))
+    setForm((x) => (x ? { ...x, category: v, ...(editing ? {} : { department: defaultDepartment(v.trim()), engineerType: defaultEngineerType(v.trim()), priority: defaultPriority(v.trim()) }) } : x))
     setErrors((x) => ({ ...x, category: undefined }))
     setFormError(null)
   }
@@ -88,7 +88,7 @@ export function ComplaintTypePanel() {
     if (!e.category && !e.type && rows.some((r) => r.typeId !== editing?.typeId && r.category.toLowerCase() === category.toLowerCase() && r.type.toLowerCase() === type.toLowerCase())) e.type = 'This category already has this complaint type.'
     setErrors(e)
     if (Object.keys(e).length) return
-    const body: ComplaintTypeBody = { category, type, flmRequired: form.flmRequired, department: form.department, engineerType: form.engineerType, active: form.active }
+    const body: ComplaintTypeBody = { category, type, flmRequired: form.flmRequired, department: form.department, engineerType: form.engineerType, priority: form.priority, active: form.active }
     if (apiEnabled) {
       setBusy(true)
       try {
@@ -144,8 +144,8 @@ export function ComplaintTypePanel() {
   const exportCsv = () => {
     downloadCsv(
       `complaint-type-master-${today()}`,
-      ['S.N.', 'ID', 'Category', 'Complaint Type', 'FLM Required', 'Department', 'Engineer type', 'Active'],
-      filtered.map((r, i) => [String(i + 1), r.typeId, r.category, r.type, yesNo(r.flmRequired), r.department, `${r.engineerType} engineer`, r.active ? 'Yes' : 'No']),
+      ['S.N.', 'ID', 'Category', 'Complaint Type', 'FLM Required', 'Priority', 'Department', 'Engineer type', 'Active'],
+      filtered.map((r, i) => [String(i + 1), r.typeId, r.category, r.type, yesNo(r.flmRequired), r.priority ?? defaultPriority(r.category), r.department, `${r.engineerType} engineer`, r.active ? 'Yes' : 'No']),
     )
     toast.success('Complaint types exported')
   }
@@ -166,6 +166,7 @@ export function ComplaintTypePanel() {
       ),
     },
     { key: 'flm', header: 'FLM required', cell: (r: ComplaintTypeRow) => <Badge tone={r.flmRequired ? 'brand' : 'neutral'}>{yesNo(r.flmRequired)}</Badge> },
+    { key: 'prio', header: 'Priority', cell: (r: ComplaintTypeRow) => <span className="whitespace-nowrap">{r.priority ?? defaultPriority(r.category)}</span> },
     { key: 'dept', header: 'Department', cell: (r: ComplaintTypeRow) => <span className="whitespace-nowrap">{r.department}</span> },
     { key: 'eng', header: 'Engineer type', cell: (r: ComplaintTypeRow) => <span className="whitespace-nowrap">{r.engineerType} engineer</span> },
     {
@@ -269,6 +270,11 @@ export function ComplaintTypePanel() {
               <Select id="ct-active" value={form.active ? 'Yes' : 'No'} onChange={ev((v) => set('active', v === 'Yes'))}>
                 <option>Yes</option>
                 <option>No</option>
+              </Select>
+            </Field>
+            <Field label="Priority" hint="Complaint priority as per this issue" htmlFor="ct-prio">
+              <Select id="ct-prio" value={form.priority} onChange={ev((v) => set('priority', v as CtPriority))}>
+                {CT_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
               </Select>
             </Field>
             <Field label="Department" htmlFor="ct-dept">

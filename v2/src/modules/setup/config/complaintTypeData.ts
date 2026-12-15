@@ -8,6 +8,11 @@ import { useComplaintMeta } from '~/modules/service/lib'
 export const ENGINEER_TYPES = ['ATM', 'Network', 'UPS'] as const
 export type EngineerType = (typeof ENGINEER_TYPES)[number]
 export const CT_DEPARTMENTS = ['HD Team', 'Field Service', 'Network Operations', 'Cash Management', 'Vendor Management'] as const
+export const CT_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const
+export type CtPriority = (typeof CT_PRIORITIES)[number]
+/** Same default as the server (UAT 15.12.2026 "Priority as per issue"): ATM / Network / UPS / Electrical High, Branding Low, others Medium. */
+const PRIO: Record<string, CtPriority> = { ATM: 'High', Network: 'High', UPS: 'High', Electrical: 'High', Branding: 'Low' }
+export const defaultPriority = (category: string): CtPriority => PRIO[category] ?? 'Medium'
 
 export type ComplaintTypeRow = {
   typeId: string
@@ -18,13 +23,15 @@ export type ComplaintTypeRow = {
   sortOrder: number
   department: string
   engineerType: EngineerType
+  /** Complaint priority as per issue (server: the stored value, else the category default). */
+  priority?: CtPriority
   legacy?: boolean
   updatedBy?: string
   updatedAt?: string
 }
 /** One active row as GET /complaints/meta sends it. */
-export type MetaComplaintType = Pick<ComplaintTypeRow, 'typeId' | 'category' | 'type' | 'flmRequired' | 'department' | 'engineerType'>
-export type ComplaintTypeBody = Pick<ComplaintTypeRow, 'category' | 'type' | 'flmRequired' | 'department' | 'engineerType'> & { active?: boolean }
+export type MetaComplaintType = Pick<ComplaintTypeRow, 'typeId' | 'category' | 'type' | 'flmRequired' | 'department' | 'engineerType' | 'priority'>
+export type ComplaintTypeBody = Pick<ComplaintTypeRow, 'category' | 'type' | 'flmRequired' | 'department' | 'engineerType' | 'priority'> & { active?: boolean }
 
 /** "Category / Type": the value the mobile raise flow and Create complaint pick. */
 export const typeKey = (r: { category: string; type: string }) => `${r.category} / ${r.type}`
@@ -61,7 +68,7 @@ const SHEET: [string, string, 'Y' | 'N'][] = [
 /** The client's master (mock mode sample; the server seeds the same 53 rows). */
 export const CLIENT_COMPLAINT_TYPES: ComplaintTypeRow[] = SHEET.map(([category, type, f], i) => ({
   typeId: `CT-${String(i + 1).padStart(4, '0')}`, category, type, flmRequired: f === 'Y', active: true, sortOrder: (i + 1) * 10,
-  department: defaultDepartment(category), engineerType: defaultEngineerType(category), updatedBy: 'System',
+  department: defaultDepartment(category), engineerType: defaultEngineerType(category), priority: defaultPriority(category), updatedBy: 'System',
 }))
 
 // ── Server calls ──

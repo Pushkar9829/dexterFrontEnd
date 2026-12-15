@@ -451,7 +451,8 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
   const stateCtx = useRecordStateCtx()
   const held = stateCtx ? stateCtx.data : local // API mode: the audited record state; else the shared store
   const [redressal, setRedressal] = useState(held?.redressalDate ?? '')
-  const [outcomeDate, setOutcomeDate] = useState(held?.outcomeDate ?? '')
+  // UAT 15.12.2026: no separate "Outcome date" on screen any more — it follows the resolution day (kept for old reports)
+  const [outcomeDate] = useState(held?.outcomeDate ?? '')
   const [subStatus, setSubStatus] = useState(SUB_OK.includes(c.subStatus) ? c.subStatus : 'In progress')
   const [evidence, setEvidence] = useState(held?.evidence ?? false)
   const [tried, setTried] = useState<'resolve' | 'progress' | null>(null)
@@ -536,7 +537,7 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
         <Field className="sm:col-span-2" label="Proposed fix" hint="Optional. Saved with the progress update." htmlFor="res-fix">
           <Input id="res-fix" maxLength={1000} value={fix} onChange={(e: Change) => setFix(e.target.value)} />
         </Field>
-        <Field label="Date of redressal" htmlFor="res-redressal" error={tried && bad.redressal ? 'Cannot be in the future' : undefined}>
+        <Field label="Complaint closure date" htmlFor="res-redressal" error={tried && bad.redressal ? 'Cannot be in the future' : undefined}>
           <Input id="res-redressal" type="date" max={today} value={redressal} invalid={!!tried && bad.redressal} onChange={(e: Change) => setRedressal(e.target.value)} />
         </Field>
         <Field label="Outcome" required htmlFor="res-out">
@@ -545,9 +546,6 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
               <option key={o}>{o}</option>
             ))}
           </Select>
-        </Field>
-        <Field label="Outcome date" htmlFor="res-outdate" error={tried && bad.outcomeDate ? 'Cannot be in the future' : undefined}>
-          <Input id="res-outdate" type="date" max={today} value={outcomeDate} invalid={!!tried && bad.outcomeDate} onChange={(e: Change) => setOutcomeDate(e.target.value)} />
         </Field>
         <Field label="Sub-status (save progress)" hint={`Now: ${c.subStatus}`} htmlFor="res-sub">
           <Select id="res-sub" value={subStatus} onChange={(e: Change) => setSubStatus(e.target.value)}>
@@ -594,7 +592,7 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
   const blockers = [
     maker,
     c.resolution?.outcome !== 'Resolved' && `Outcome must be Resolved (now ${c.resolution?.outcome ?? 'not recorded'})`,
-    !redressal && 'Date of redressal not recorded',
+    !redressal && 'Complaint closure date not recorded',
     !fr && 'FR sign-off not ticked',
     !hd && 'HD Team validation not ticked',
     needNote && !note.trim() && 'Closing an unresolved complaint needs a note',
@@ -638,7 +636,7 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
       <div className="grid gap-3">
         {error ? <Alert>{error}</Alert> : null}
         {c.resolution?.note ? <p className="rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-soft">{c.resolution.note}</p> : null}
-        <Field label="Date of redressal" required htmlFor="cl-redressal" error={!redressal ? 'Record the date of redressal' : undefined}>
+        <Field label="Complaint closure date" required htmlFor="cl-redressal" error={!redressal ? 'Record the complaint closure date' : undefined}>
           <Input id="cl-redressal" type="date" max={istDay(nowMs())} value={redressal} invalid={!redressal} onChange={(e: Change) => setRedressal(e.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-[13px] text-ink">
@@ -666,6 +664,77 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
   )
 }
 
+/**
+ * CRM check of an app-raised complaint (UAT 15.12.2026): the CRM Executive checks it, modifies it if required and
+ * submits it — POST /complaints/:id/submit; the server then sends the level-1 e-mail (no Admin approval). A changed issue
+ * category re-derives the priority and the auto e-mail subject.
+ */
+export function SubmitDialog({ c, onClose, onDone }: Props) {
+  const meta = useComplaintMeta()
+  const types = meta?.types ?? (meta ? Object.entries(meta.categories).flatMap(([category, list]) => list.map((type) => ({ category, type }))) : [])
+  const cur = `${c.category} / ${c.subcategory}`
+  const options = types.map((t) => `${t.category} / ${t.type}`)
+  const [issue, setIssue] = useState(cur)
+  const [flm, setFlm] = useState<'Done' | 'Not Done' | ''>(c.flm ?? '')
+  const [details, setDetails] = useState(c.details ?? '')
+  const [authority, setAuthority] = useState(c.reportingAuthority)
+  const [note, setNote] = useState('')
+  const { busy, error, run } = useRun(onDone)
+  const authorities = meta?.reportingAuthorities ?? ['Franchise (by App)', 'CRM Executive (by CRM)', 'Field Officer (by App)']
+  const save = () => {
+    const [category, subcategory] = issue.split(' / ')
+    run(() =>
+      post<ApiComplaint>(`/complaints/${enc(c.complaintId)}/submit`, {
+        ...(issue !== cur ? { category, subcategory } : {}),
+        ...(flm && flm !== c.flm ? { flm } : {}),
+        ...(details.trim() !== (c.details ?? '').trim() ? { details: details.trim() } : {}),
+        ...(authority !== c.reportingAuthority && authorities.includes(authority) ? { reportingAuthority: authority } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      }),
+    )
+  }
+  return (
+    <Modal open size="lg" title="Check and submit complaint" description={`${c.complaintId} · raised in the app. Check it, modify it if required and submit: the level-1 e-mail goes out automatically.`} onClose={onClose} footer={<Foot onClose={onClose} onSave={save} label="Submit" busy={busy} />}>
+      {error ? <Alert className="mb-3">{error}</Alert> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Reporting authority" htmlFor="sb-auth">
+          <Select id="sb-auth" value={authority} onChange={(e: Change) => setAuthority(e.target.value)}>
+            {[...new Set([c.reportingAuthority, ...authorities])].map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Issue category" hint="Priority and e-mail subject follow the issue category" htmlFor="sb-issue">
+          <Select id="sb-issue" value={issue} onChange={(e: Change) => setIssue(e.target.value)}>
+            {[...new Set([cur, ...options])].map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="FLM status">
+          <div role="radiogroup" aria-label="FLM status" className="flex h-8 flex-wrap items-center gap-4">
+            {(['Done', 'Not Done'] as const).map((o) => (
+              <label key={o} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <input type="radio" name="sb-flm" checked={flm === o} onChange={() => setFlm(o)} className="h-4 w-4 accent-brand-600" />
+                {o}
+              </label>
+            ))}
+          </div>
+        </Field>
+        <Field label="Email subject" hint="Generated">
+          <p className="flex min-h-8 items-center text-[13px] text-ink-soft tabular-nums">{c.title}</p>
+        </Field>
+        <Field className="sm:col-span-2" label="Issue remark" htmlFor="sb-details">
+          <Textarea id="sb-details" rows={3} maxLength={4000} value={details} onChange={(e: Change) => setDetails(e.target.value)} />
+        </Field>
+        <Field className="sm:col-span-2" label="Check note" hint="Optional · kept in the history" htmlFor="sb-note">
+          <Input id="sb-note" maxLength={500} value={note} onChange={(e: Change) => setNote(e.target.value)} placeholder="e.g. Confirmed with the FR on call" />
+        </Field>
+      </div>
+    </Modal>
+  )
+}
+
 export function ReopenDialog({ c, onClose, onDone }: Props) {
   const [reason, setReason] = useState('')
   const [tried, setTried] = useState(false)
@@ -676,7 +745,7 @@ export function ReopenDialog({ c, onClose, onDone }: Props) {
     run(() => post<ApiComplaint>(`/complaints/${enc(c.complaintId)}/reopen`, { reason: reason.trim() }))
   }
   return (
-    <Modal open title="Reopen complaint" description={`${c.complaintId} · the SLA restarts and the escalation level goes back to L1.`} onClose={onClose} footer={<Foot onClose={onClose} onSave={save} label="Reopen" busy={busy} tone="danger" />}>
+    <Modal open title="Re-Open complaint" description={`${c.complaintId} · status goes back to Open (Reopened), the SLA restarts and the escalation level goes back to L1.`} onClose={onClose} footer={<Foot onClose={onClose} onSave={save} label="Re-Open" busy={busy} tone="danger" />}>
       {error ? <Alert className="mb-3">{error}</Alert> : null}
       <Field label="Reason" required htmlFor="ro-reason" error={tried && reason.trim().length < 3 ? 'Give the reason (at least 3 characters)' : undefined}>
         <Textarea id="ro-reason" rows={3} maxLength={1000} value={reason} invalid={tried && reason.trim().length < 3} onChange={(e: Change) => setReason(e.target.value)} placeholder="e.g. Resolution not holding" />

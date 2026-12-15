@@ -20,10 +20,13 @@ export function ownerOptions(): string[] {
 export const employeeIdByName = (name: string) => hierarchyStore.get().employees.find((e) => e.name === name && e.status === 'Active')?.id
 
 export type NewComplaint = {
-  atmId: string; category: string; subcategory: string; priority: Priority; title: string; details: string
+  /** priority / title: the server fills them when omitted (priority as per issue, auto e-mail subject — UAT 15.12.2026). */
+  atmId: string; category: string; subcategory: string; priority?: Priority; title?: string; details: string
   reportingAuthority?: string; component?: string; department?: Department; impact?: Impact; receivedAt?: string; files?: File[]
   /** FLM tried before raising + GPS of each file in `files` (same order; null when the file has no fix). */
   flm?: 'Done' | 'Not Done'
+  /** CRM Executive submits at once (level-1 e-mail); app raises wait for the CRM check. */
+  submit?: boolean
   geo?: ({ kind: 'photo' | 'video'; lat: number; lng: number; accuracyM?: number; at: string } | null)[]
 }
 /** POST /complaints (files uploaded first). Returns the stored complaint. */
@@ -33,7 +36,7 @@ export async function createComplaintAsync(d: NewComplaint): Promise<Complaint> 
     for (const f of d.files ?? []) attachments.push((await uploadFile(f, { purpose: 'complaint-evidence', entity: 'Complaint' })).fileId)
     const evidenceGeo = (d.geo ?? []).flatMap((g, i) => (g ? [{ ...g, fileId: attachments[i] }] : []))
     return post<ApiComplaint>('/complaints', {
-      ...(d.flm ? { flm: d.flm } : {}), ...(evidenceGeo.length ? { evidenceGeo } : {}),
+      ...(d.flm ? { flm: d.flm } : {}), ...(evidenceGeo.length ? { evidenceGeo } : {}), ...(d.submit !== undefined ? { submit: d.submit } : {}),
       atmOrSite: d.atmId, category: d.category, subcategory: d.subcategory, priority: d.priority, title: d.title, details: d.details,
       reportingAuthority: d.reportingAuthority, component: d.component, department: d.department, impact: d.impact,
       attachments: attachments.length ? attachments : undefined, receivedAt: d.receivedAt,

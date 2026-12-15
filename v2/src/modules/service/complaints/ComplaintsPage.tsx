@@ -12,7 +12,7 @@ import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { BASE, PRIORITY_TONE, SLA_TONE, STATUS_TONE, errMsg, fetchPages, plural, slaOf, useComplaintMeta, useEmployees, type ApiComplaint } from '../lib'
-import { BulkAssignDialog } from './dialogs'
+import { BulkAssignDialog, ReopenDialog } from './dialogs'
 import { useComplaintRights } from './rights'
 import { AtmLink, ColumnChooser, DatePresets, MultiPick, Popover, SortHeader, joinList, splitList, useHiddenColumns, useSiteLookup, type ColumnOption } from './list-tools'
 import { CLIENT_CAP, QUICK, exportComplaints, matchLocal, needsClient, openOnly, statusLabel, type LocalFilter } from './list-data'
@@ -54,6 +54,7 @@ const COLUMNS: ColumnOption[] = [
   { key: 'esc', label: 'Escalation' },
   { key: 'status', label: 'Status' },
   { key: 'docket', label: 'Docket' },
+  { key: 'act', label: 'Actions' },
 ]
 const DEFAULT_HIDDEN = ['docket']
 
@@ -137,6 +138,8 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
   const atmSearch = useDebouncedSearch(values.atm, (atm) => update({ atm }, { replace: true }))
   const [selected, setSelected] = useState<string[]>([])
   const [bulk, setBulk] = useState(false)
+  // Re-Open from the list / the MIS & Reports complaints report (UAT 15.12.2026), same right as close (Verify)
+  const [reopenOf, setReopenOf] = useState<ApiComplaint | null>(null)
   const [exporting, setExporting] = useState(false)
   const [hidden, setHidden] = useHiddenColumns(DEFAULT_HIDDEN)
   const tab = TABS.find((t) => t.value === values.tab) ?? TABS[0]
@@ -334,6 +337,28 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
       ),
     },
     { key: 'docket', header: sortHead('Docket', 'docket'), cell: (c: ApiComplaint) => <span className="whitespace-nowrap text-ink-soft tabular-nums">{c.docket || '—'}</span> },
+    {
+      key: 'act',
+      header: 'Actions',
+      cell: (c: ApiComplaint) =>
+        c.status === 'Closed' && rights.close ? (
+          <Button
+            size="sm"
+            variant="danger-soft"
+            icon="refresh"
+            onClick={(e: React.MouseEvent) => {
+              e.stopPropagation()
+              setReopenOf(c)
+            }}
+          >
+            Re-Open
+          </Button>
+        ) : c.status === 'Open' && c.crmCheck === 'Pending' ? (
+          <Badge tone="warning">CRM check</Badge>
+        ) : (
+          <span className="text-subtle">—</span>
+        ),
+    },
   ]
 
   return (
@@ -526,6 +551,17 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
         {total ? <Pagination page={page} limit={clientMode ? limit : list.data?.limit || limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
+      {reopenOf ? (
+        <ReopenDialog
+          c={reopenOf}
+          onClose={() => setReopenOf(null)}
+          onDone={(n) => {
+            setReopenOf(null)
+            toast.success(`${n.complaintId} re-opened`)
+            reload()
+          }}
+        />
+      ) : null}
       {bulk && canSelect ? (
         <BulkAssignDialog
           ids={selected}

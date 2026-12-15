@@ -5,6 +5,7 @@ import type { Site } from '@/data/network'
 import { MBanner, MEmpty, MFacts, MField, MFilePick, MList, MRow, MSearch, MSegment, MTextarea, cx } from '../../ui'
 import { MBlock } from './parts'
 import { REMARK_MAX, REMARK_MIN, geoText, getGeoFix, type Draft, type GeoFix } from './model'
+import { complaintSubject, istDay, nowMs } from '@/data/complaints'
 
 type Contacts = { frName: string; frMobile: string; frEmail: string; location: string; engineerName: string; engineerMobile: string; engineerType: string; engineerMatched: boolean }
 type StepProps = { d: Draft; set: (p: Partial<Draft>) => void }
@@ -209,7 +210,10 @@ export function DetailsStep({ d, set, error, contacts, flmRequired = true }: Ste
   )
 }
 
-export function ReviewStep({ d, contacts, flmRequired = true }: { d: Draft; contacts: Contacts; flmRequired?: boolean }) {
+export function ReviewStep({ d, contacts, flmRequired = true, siteId }: { d: Draft; contacts: Contacts; flmRequired?: boolean; siteId?: string }) {
+  // UAT 15.12.2026: the e-mail subject is generated (Site ID || ATM ID || Issue Category || dd.mm.yyyy); the server sets the same
+  const issue = d.problemType.split(' / ')[1] || d.problemType
+  const subject = siteId && issue ? complaintSubject(siteId, d.atmId, issue, istDay(nowMs())) : undefined
   return (
     <>
       <p className="text-[15px] font-semibold text-slate-800">Check and submit</p>
@@ -219,7 +223,8 @@ export function ReviewStep({ d, contacts, flmRequired = true }: { d: Draft; cont
             { label: 'ATM ID', value: d.atmId },
             { label: 'Site location', value: contacts.location },
             { label: 'Category / Type', value: d.problemType },
-            { label: 'FLM', value: !flmRequired ? 'Not required' : d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done' },
+            { label: 'FLM status', value: !flmRequired ? 'Not required' : d.flm === 'Done' ? (d.flmFixed ? 'Done · fixed' : 'Done · not fixed') : 'Not done' },
+            { label: 'Email subject', value: subject },
             { label: 'Photo', value: d.photo ? `${d.photo.name}${d.photoGeo ? ` · GPS ${geoText(d.photoGeo)}` : ' · no GPS'}` : 'None' },
             { label: 'Video', value: d.video ? `${d.video.name}${d.videoGeo ? ` · GPS ${geoText(d.videoGeo)}` : ' · no GPS'}` : 'None' },
           ]}
@@ -237,7 +242,7 @@ export function ReviewStep({ d, contacts, flmRequired = true }: { d: Draft; cont
           ]}
         />
       </MBlock>
-      <p className="px-0.5 text-[12px] text-slate-500">{d.flmFixed ? 'Only an FLM record is saved: no complaint and no ticket.' : 'A unique complaint number is created when you submit and you get an alert. The ticket number follows by e-mail within 3–5 hours and shows on the complaint.'}</p>
+      <p className="px-0.5 text-[12px] text-slate-500">{d.flmFixed ? 'Only an FLM record is saved: no complaint and no ticket.' : 'A unique complaint number is created when you submit and you get an alert. The CRM team checks it and sends it on; the ticket number follows by e-mail within 3–5 hours and shows on the complaint.'}</p>
     </>
   )
 }

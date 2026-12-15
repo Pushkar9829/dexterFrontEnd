@@ -1,7 +1,7 @@
 // Complaints: data shaping and the "raise" call, same rules and API as the v1 app (MobileComplaintsScreen).
 import { apiEnabled, post } from '@/lib/api'
 import { createComplaintAsync } from '@/data/complaintsApi'
-import { DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
+import { DEFAULT_COMPONENT, DEPARTMENT_FOR, aiDefault, atmById, complaintStore, complaintSubject, escalationChain, nextComplaintId, nowMs, sla, type Complaint } from '@/data/complaints'
 import { emitWorkflow } from '@/data/workflow'
 import type { MobileUser } from '@/pages/mobile/data/mobileSession'
 import type { Site } from '@/data/network'
@@ -25,7 +25,7 @@ export const REMARK_MAX = 500
 
 export type CStatus = 'Open' | 'In Progress' | 'Resolved' | 'On Hold'
 /** Franchise-facing status word (same mapping as v1). */
-export const statusOf = (c: Complaint): CStatus => (c.status === 'Closed' ? 'Resolved' : /pending|awaiting/i.test(c.subStatus) ? 'On Hold' : /progress/i.test(c.subStatus) ? 'In Progress' : 'Open')
+export const statusOf = (c: Complaint): CStatus => (c.status === 'Closed' ? 'Resolved' : /crm check/i.test(c.subStatus) ? 'Open' : /pending|awaiting/i.test(c.subStatus) ? 'On Hold' : /progress/i.test(c.subStatus) ? 'In Progress' : 'Open')
 export const STATUS_TONE: Record<CStatus, Tone> = { Open: 'amber', 'In Progress': 'sky', 'On Hold': 'amber', Resolved: 'emerald' }
 export const problemOf = (c: Complaint) => `${c.category} / ${c.subcategory}`
 export const flmOf = (c: Complaint) => (/FLM: Not Done/.test(c.details) ? 'Not Done' : /FLM: Done/.test(c.details) ? 'Done' : '—')
@@ -122,10 +122,10 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
         atmId: site.atmId,
         category,
         subcategory: subcategory || category,
-        priority: 'Medium',
-        title: d.problemType.slice(0, 200),
+        // UAT 15.12.2026: priority (as per issue) and the e-mail subject are set by the server; the complaint lands with
+        // the CRM Executive for check / submit. FLM status is sent as its own field (and kept in the remark for old servers).
         details,
-        reportingAuthority: 'Franchise representative (FR)',
+        reportingAuthority: /field officer/i.test(user?.role ?? '') ? 'Field Officer (by App)' : 'Franchise (by App)',
         files: [d.photo, d.video].filter((f): f is File => !!f),
         ...(flm ? { flm } : {}),
         geo: [d.photo ? (d.photoGeo ? { kind: 'photo' as const, ...d.photoGeo } : null) : undefined, d.video ? (d.videoGeo ? { kind: 'video' as const, ...d.videoGeo } : null) : undefined].filter((g) => g !== undefined),
@@ -143,13 +143,13 @@ export async function raiseComplaint(d: Draft, user: MobileUser | null, sites: S
   const attachments = [...(d.photo ? [`${id}_site_photo.jpg`] : []), ...(d.video ? [`${id}_site_video.mp4`] : [])]
   const by = `${user?.name ?? 'Franchise'} (Franchise app)`
   const c: Complaint = {
-    id, receivedAt: at, reportingAuthority: 'Franchise representative (FR)', channel: 'FR / Field Officer Mobile App', atmId: atm.atmId,
-    component: DEFAULT_COMPONENT[subcategory] ?? '', category, subcategory, priority: 'Medium', title: subcategory, details, attachments,
+    id, receivedAt: at, reportingAuthority: 'Franchise (by App)', channel: 'Mobile App', atmId: atm.atmId,
+    component: DEFAULT_COMPONENT[subcategory] ?? '', category, subcategory, priority: 'Medium', title: complaintSubject(site.siteId, atm.atmId, subcategory || category, at), details, attachments,
     forwardedOn: at.slice(0, 10), department: dept, docket: 'NA', owner, status: 'Open', subStatus: 'Assigned', lastAction: 'Raised from the franchise app',
     remark: '', proposedFix: '', outcome: 'Pending', outcomeRemark: '', frSignOff: false, hdValidation: false, evidence: attachments.length > 0,
     escalationLevel: 1, escalations: [], impact: 'None', tasks: [], emails: [], visits: [], vendors: [], spares: [],
     audit: [
-      { at, title: 'Complaint registered', meta: `${by} · FR / Field Officer Mobile App · ${flm ? `FLM ${flm}` : 'FLM not required'}` },
+      { at, title: 'Complaint registered', meta: `${by} · Mobile App · ${flm ? `FLM ${flm}` : 'FLM not required'}` },
       { at, title: 'Routing applied', meta: `System · ${dept} escalation matrix · L1 ${chain[0]?.person ?? '—'}` },
       { at, title: 'Site Master mapped', meta: `System · ${site.siteId} · ATM ${site.atmId}` },
       ...(attachments.length ? [{ at, title: 'Evidence attached', meta: attachments.join(' · ') }] : []),

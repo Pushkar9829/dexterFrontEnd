@@ -2,8 +2,11 @@
 // Current app: pages/complaints/CreateComplaint.tsx. Same fields, checks, draft autosave and submit flow: with a server
 // it registers (POST /complaints, Site Master validated, SLA and routing on the server), assigns, adds the remark and
 // optionally resolves + closes; without one it writes the local complaint store and the workflow task / email.
-// With a server, site facts come from the Site Master only; the current app's per-state demo contacts (complainant,
-// FR mobile / email, SSM, RM, model / serial) are not shown as if they were real.
+// Client UAT 15.12.2026 ("Complaint – Operation"): reporting authority Franchise (by App) / CRM Executive (by CRM) /
+// Field Officer (by App); the Site Master mapping search, Component and Outcome date are gone; FR name / mobile / e-mail,
+// project (HPY-WLA / HPY-BM), priority (as per issue), RH / SSM / RM and engineer fill by themselves
+// (GET /complaints/site-context); the e-mail subject is generated (Site ID || ATM ID || Issue Category || dd.mm.yyyy).
+// A complaint logged here is submitted by the CRM Executive at once: the server sends the level-1 e-mail (no Admin approval).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { guardAct, useCanIn } from '@/lib/guard'
@@ -11,18 +14,17 @@ import { allSites, franchiseNameOf, resolveSite } from '~/lib/siteRef'
 import { useReportMode } from '@/hooks/useReportMode'
 import {
   ATM_MASTER,
-  COMPONENTS,
   CURRENT_USER,
   DEFAULT_COMPONENT,
   DEPARTMENTS,
   DEPARTMENT_FOR,
-  PRIORITIES,
   REPORTING_AUTHORITIES,
   SLA_HOURS,
   aiDefault,
   atmById,
   channelFor,
   complaintStore,
+  complaintSubject,
   draftStore,
   escalationChain,
   fmtDate,
@@ -43,10 +45,12 @@ import { getFranchise } from '@/data/franchises'
 import { emitWorkflow, fundingOf, logAudit, useHierarchy } from '@/data/workflow'
 import { evidenceKind, issueKey, opsCan, saveLink, useComplaintMaster, usePermState, type AssignTeam } from '@/pages/operations/intel/opsData'
 import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, createComplaintAsync, resolveComplaintAsync } from '@/data/complaintsApi'
+import { get } from '@/lib/api'
+import { useApi } from '~/lib/useApi'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { BASE, chainFor, useComplaintMeta } from '../lib'
+import { BASE, chainFor, contactText, useComplaintMeta, type SiteContext } from '../lib'
 import { withReport } from './dash-ui'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
@@ -58,10 +62,8 @@ type FormState = {
   atmId: string
   receivedDate: string
   issue: string // "Category / Subcategory"
-  component: string
-  priority: Priority | ''
-  title: string
-  details: string
+  flm: 'Done' | 'Not Done' | ''
+  details: string // Issue Remark
   attachments: Att[]
   forwardedOn: string
   department: Department | ''
@@ -70,10 +72,8 @@ type FormState = {
   reminderDate: string
   linkTask: boolean
   remark: string
-  redressalDate: string
-  outcomeDate: string
+  redressalDate: string // Complaint Closure Date
   outcomeRemark: string
-  siteId: string // Site Master reference
   team: AssignTeam
   assigneeId: string // hierarchy employee (CRM / Field)
 }
@@ -83,13 +83,11 @@ const MAX_VIDEO_MB = 25
 const today = () => istDay(nowMs())
 const tomorrow = () => istDay(nowMs() + 86_400_000)
 const blank = (): FormState => ({
-  reportingAuthority: REPORTING_AUTHORITIES[0],
+  reportingAuthority: 'CRM Executive (by CRM)',
   atmId: '',
   receivedDate: today(),
   issue: '',
-  component: '',
-  priority: '',
-  title: '',
+  flm: '',
   details: '',
   attachments: [],
   forwardedOn: today(),
@@ -100,9 +98,7 @@ const blank = (): FormState => ({
   linkTask: true,
   remark: '',
   redressalDate: '',
-  outcomeDate: '',
   outcomeRemark: '',
-  siteId: '',
   team: 'CRM',
   assigneeId: '',
 })
@@ -119,7 +115,7 @@ function factsFor(atmId: string) {
       siteId: `${site.siteId} · ${site.location}`,
       franchise: franchiseNameOf(site),
       state: site.state,
-      project: site.projectId || undefined,
+      project: site.siteType === 'BM' ? 'HPY-BM' : 'HPY-WLA',
       model: site.machineType || undefined,
       engineer: site.engineer ? `${site.engineer.name}${site.engineer.mobile ? ` · ${site.engineer.mobile}` : ''}` : undefined,
       manager: site.manager ? `${site.manager.name}${site.manager.mobile ? ` · ${site.manager.mobile}` : ''}` : undefined,
@@ -130,7 +126,7 @@ function factsFor(atmId: string) {
     siteId: `${atm.siteId} · ${atm.siteName}`,
     franchise: `${atm.franchise} / ${atm.complainant}`,
     state: atm.state,
-    project: `${atm.project} · ${atm.projectId}`,
+    project: /BM/i.test(atm.project) ? 'HPY-BM' : 'HPY-WLA',
     model: `${atm.model} · ${atm.serial}`,
     engineer: `${atm.engineer} · ${atm.engineerPhone}`,
     mobile: atm.mobile,
@@ -255,82 +251,6 @@ function AtmPicker({ value, onChange, error }: { value: string; onChange: (v: st
   )
 }
 
-/** Site Master mapping: Site ID / ATM ID, franchise and funding model come from the central Site Master. */
-function SitePicker({ value, onChange, suggested, error }: { value: string; onChange: (v: string) => void; suggested?: string; error?: string }) {
-  const { sites } = useSites()
-  const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false)
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [])
-  const sel = sites.find((s) => s.siteId === value)
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return sites.filter((x) => !s || x.atmId.toLowerCase().includes(s) || x.siteId.toLowerCase().includes(s) || x.location.toLowerCase().includes(s) || x.district.toLowerCase().includes(s)).slice(0, 8)
-  }, [q, sites])
-  const hint = suggested && suggested === value ? 'Auto-mapped from the Site Master by ATM ID' : 'Site ID / ATM ID, franchise and funding model come from the Site Master (§13.2)'
-  return (
-    <div ref={ref} className="relative sm:col-span-2 lg:col-span-3">
-      <Field label="Site Master mapping" required error={error} hint={error ? undefined : hint} htmlFor="siteMaster">
-        {sel ? (
-          <div className={`flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-sunken px-2.5 py-1 text-[12.5px] ${error ? 'border-danger-600' : 'border-line'}`}>
-            <span className="font-semibold text-ink">{sel.siteId}</span>
-            <span>ATM {sel.atmId}</span>
-            <span>
-              {sel.location}, {sel.district}
-            </span>
-            <span>FR {getFranchise(sel.frId)?.name ?? sel.frId}</span>
-            <Badge tone="brand">{fundingOf(sel.siteType)}</Badge>
-            <Badge tone={sel.operational ? 'success' : 'warning'}>{sel.operational ? 'Operational' : 'Not operational'}</Badge>
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onChange('')}>
-              Change
-            </Button>
-          </div>
-        ) : (
-          <Input
-            id="siteMaster"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls="site-list"
-            autoComplete="off"
-            invalid={!!error}
-            value={q}
-            placeholder="Search the Site Master by ATM ID, Site ID or location"
-            onFocus={() => setOpen(true)}
-            onChange={(e: InputEv) => {
-              setQ(e.target.value)
-              setOpen(true)
-            }}
-          />
-        )}
-      </Field>
-      {open && !sel ? (
-        <ul id="site-list" role="listbox" className="absolute top-[58px] right-0 left-0 z-30 max-h-64 overflow-y-auto rounded-lg border border-line bg-paper p-1 shadow-lg">
-          {list.length === 0 ? <li className="px-3 py-2 text-xs text-muted">No matching site in the Site Master</li> : null}
-          {list.map((x) => (
-            <li key={x.siteId} role="option" aria-selected={false}>
-              <button
-                type="button"
-                onClick={() => {
-                  onChange(x.siteId)
-                  setOpen(false)
-                  setQ('')
-                }}
-                className="flex w-full rounded px-3 py-1.5 text-left text-xs text-ink hover:bg-sunken"
-              >
-                {x.siteId} · ATM {x.atmId} · {x.location}, {x.district} · {fundingOf(x.siteType)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  )
-}
-
 function Attachments({ value, onChange }: { value: Att[]; onChange: (v: Att[]) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const [err, setErr] = useState('')
@@ -414,7 +334,9 @@ export default function CreateComplaint() {
   const [f, setF] = useState<FormState>(() => {
     const d = (initialDraft ?? {}) as Partial<FormState>
     const atts = d.attachments ?? []
-    return { ...blank(), ...d, attachments: apiEnabled ? atts.filter((a) => a.file instanceof File) : atts }
+    // drafts saved before UAT 15.12.2026 may carry an old reporting authority (not offered any more)
+    const reportingAuthority = d.reportingAuthority && REPORTING_AUTHORITIES.includes(d.reportingAuthority) ? d.reportingAuthority : blank().reportingAuthority
+    return { ...blank(), ...d, reportingAuthority, attachments: apiEnabled ? atts.filter((a) => a.file instanceof File) : atts }
   })
   const [savedAt, setSavedAt] = useState<number | null>(initialDraft?.savedAt ?? null)
   const [tried, setTried] = useState(false)
@@ -456,42 +378,51 @@ export default function CreateComplaint() {
   const facts = f.atmId ? factsFor(f.atmId) : null
   const [category, subcategory] = f.issue ? f.issue.split(' / ') : ['', '']
   const cat = category ? master.find((c) => c.category === category && c.subcategory === subcategory) : undefined
-  const site = sites.find((s) => s.siteId === f.siteId)
+  const typeRow = serverTypes?.find((t) => t.category === category && t.type === subcategory) as { priority?: Priority; flmRequired?: boolean } | undefined
+  // Site: mapped automatically from the ATM ID (the separate Site Master mapping search is gone — UAT 15.12.2026).
+  const site = f.atmId ? (sites.find((s) => s.atmId === f.atmId) ?? siteByAtm(f.atmId)) : undefined
+  // FR mobile / e-mail, project, RH / SSM / RM and engineer: the server's site context (franchise mapping, Site Master,
+  // employee database). Mock mode: the demo ATM record.
+  const ctxRes = useApi(() => (apiEnabled && site ? get<SiteContext>(`/complaints/site-context/${encodeURIComponent(site.atmId)}`) : Promise.resolve(null)), [site?.atmId], { live: false })
+  const ctx = ctxRes.data && site && ctxRes.data.atmId === site.atmId ? ctxRes.data : null
+  // Priority "as per issue": the Complaint Type Master row (server) / the Complaint Master default (mock).
+  const priority: Priority | '' = !f.issue ? '' : ((apiEnabled ? typeRow?.priority : cat?.defaultPriority) ?? 'Medium')
+  const subjectSite = site?.siteId ?? atm?.siteId ?? ''
+  const subject = f.atmId && subcategory && f.receivedDate ? complaintSubject(subjectSite, f.atmId, subcategory, f.receivedDate) : ''
   const assignees = hierarchy.employees.filter((e) => e.status === 'Active' && ['Operations', 'Administration', 'Management'].includes(e.department))
   const assignee = assignees.find((e) => e.id === f.assigneeId)
   // With a server the resolution SLA is the server's (Setup › SLA rules, Complaint Resolution; built-in defaults
   // otherwise) — the same hours POST /complaints stores. Mock mode: the category's SLA, then the built-in default.
-  const slaH = f.priority ? (apiEnabled && meta ? meta.slaHours[f.priority] : (cat?.sla[f.priority] ?? SLA_HOURS[f.priority])) : 0
+  const slaH = priority ? (apiEnabled && meta ? meta.slaHours[priority] : (cat?.sla[priority] ?? SLA_HOURS[priority])) : 0
   // Escalation roles: the server's matrix with a server, the current app's matrix in mock mode.
   const chain = f.department ? (apiEnabled && meta ? chainFor(meta, f.department) : escalationChain(f.department, atm)) : []
   const receivedIso = f.receivedDate ? (f.receivedDate === today() ? new Date(nowMs()).toISOString() : ist(f.receivedDate, '10:00')) : ''
-  const dueMs = f.priority && receivedIso ? Date.parse(receivedIso) + slaH * 3_600_000 : null
-  const pickAtm = (v: string) =>
-    setF((s) => {
-      const auto = v ? siteByAtm(v)?.siteId : undefined
-      return { ...s, atmId: v, siteId: auto ?? (v ? s.siteId : '') }
-    })
+  const dueMs = priority && receivedIso ? Date.parse(receivedIso) + slaH * 3_600_000 : null
+  const pickAtm = (v: string) => setF((s) => ({ ...s, atmId: v }))
+  const frMobile = apiEnabled ? ctx?.frMobile : facts?.mock ? facts.mobile : undefined
+  const frEmail = apiEnabled ? ctx?.frEmail : facts?.mock ? facts.email : undefined
+  const rh = apiEnabled ? contactText(ctx?.contacts.rh) : undefined
+  const ssm = apiEnabled ? contactText(ctx?.contacts.ssm) : facts?.mock ? facts.ssm : undefined
+  const rm = apiEnabled ? contactText(ctx?.contacts.rm) : facts?.mock ? facts.rm : undefined
+  const engineer = apiEnabled ? (contactText(ctx?.contacts.engineer) ?? facts?.engineer) : facts?.engineer
+  const notMapped = (what: string) => (site ? (apiEnabled && ctxRes.loading ? 'Loading…' : `Not mapped (${what})`) : undefined)
 
   const errors: Partial<Record<keyof FormState, string>> = {}
   if (!f.reportingAuthority) errors.reportingAuthority = 'Select the reporting authority'
-  if (!atm || !resolveSite(f.atmId)) errors.atmId = 'Select an ATM ID from the Site Master'
+  if (!atm || !resolveSite(f.atmId) || !site) errors.atmId = 'Select an ATM ID from the Site Master'
   if (!f.receivedDate) errors.receivedDate = 'Enter the receiving date'
   else if (f.receivedDate > today()) errors.receivedDate = 'Receiving date cannot be in the future'
   if (!f.issue) errors.issue = 'Select the issue category'
-  if (!f.component) errors.component = 'Select the component'
-  if (!f.priority) errors.priority = 'Select a priority'
-  if (!f.title.trim()) errors.title = 'Enter an issue title'
+  if (!f.flm) errors.flm = 'Select the FLM status'
   if (f.details.trim().length < 15) errors.details = 'Describe the issue (at least 15 characters)'
   if (!f.forwardedOn) errors.forwardedOn = 'Enter the forwarding date'
   else if (f.receivedDate && f.forwardedOn < f.receivedDate) errors.forwardedOn = 'Cannot be before the receiving date'
   if (!f.department) errors.department = 'Select the concerned department'
-  if (!site) errors.siteId = 'Map the complaint to a Site Master record'
   if (!assignee) errors.assigneeId = 'Assign a CRM / Field employee'
   if (f.reminderDate && f.receivedDate && f.reminderDate < f.receivedDate) errors.reminderDate = 'Reminder cannot be before the receiving date'
   if (f.status === 'Close') {
     if (!canClose) errors.status = 'Only an authorized user (Complaint › Close permission) can close a complaint'
     if (!f.redressalDate) errors.redressalDate = 'Required to close the complaint'
-    if (!f.outcomeDate) errors.outcomeDate = 'Required to close the complaint'
     if (!f.outcomeRemark.trim()) errors.outcomeRemark = 'Required to close the complaint'
   }
   const e = (k: keyof FormState) => (tried ? errors[k] : undefined)
@@ -516,7 +447,7 @@ export default function CreateComplaint() {
     }
     const id = nextComplaintId()
     const nowIso = new Date(nowMs()).toISOString()
-    const pr = f.priority as Priority
+    const pr = priority as Priority
     const dept = f.department as Department
     const closed = f.status === 'Close'
     const taskId = f.linkTask && f.reminderDate ? nextTaskId(recStore.get().flatMap((r) => (r.taskId ? [r.taskId] : []))) : null
@@ -531,11 +462,11 @@ export default function CreateComplaint() {
           atmId: site!.atmId,
           category,
           subcategory,
-          priority: pr,
-          title: f.title.trim(),
+          // priority (as per issue) and the e-mail subject are set by the server from the Complaint Type Master / ATM
           details: f.details.trim(),
           reportingAuthority: f.reportingAuthority || undefined,
-          component: f.component || undefined,
+          flm: f.flm || undefined,
+          submit: true, // logged by the CRM Executive → submitted now: level-1 e-mail, no Admin approval
           department: dept,
           receivedAt: receivedIso,
           files: f.attachments.flatMap((a) => (a.file instanceof File ? [a.file] : [])),
@@ -584,12 +515,12 @@ export default function CreateComplaint() {
       reportingAuthority: f.reportingAuthority,
       channel: channelFor(f.reportingAuthority),
       atmId: f.atmId,
-      component: f.component,
+      component: DEFAULT_COMPONENT[subcategory] ?? '',
       category,
       subcategory,
       priority: pr,
-      title: f.title.trim(),
-      details: f.details.trim(),
+      title: subject,
+      details: `${f.details.trim()}${f.flm ? ` (FLM: ${f.flm})` : ''}`,
       attachments: f.attachments.map((a) => a.name),
       forwardedOn: f.forwardedOn,
       department: dept,
@@ -603,7 +534,6 @@ export default function CreateComplaint() {
       remark: f.remark.trim(),
       proposedFix: '',
       outcome: closed ? 'Resolved' : 'Pending',
-      outcomeDate: f.outcomeDate || undefined,
       outcomeRemark: f.outcomeRemark.trim(),
       redressalDate: f.redressalDate || undefined,
       frSignOff: closed,
@@ -622,7 +552,7 @@ export default function CreateComplaint() {
       audit: [
         { at: nowIso, title: 'Complaint registered', meta: `${CURRENT_USER} · ${channelFor(f.reportingAuthority)} · ${atm!.complainant} · Owner auto-assigned` },
         { at: nowIso, title: 'Routing applied', meta: `System · ${dept} escalation matrix · L1 ${escalationChain(dept, atm)[0]?.person}` },
-        { at: nowIso, title: 'Site Master mapped', meta: `${CURRENT_USER} · ${site!.siteId} · ATM ${site!.atmId} · ${fundingOf(site!.siteType)}` },
+        { at: nowIso, title: 'Site Master mapped', meta: `System · ${site!.siteId} · ATM ${site!.atmId} · ${fundingOf(site!.siteType)}` },
         { at: nowIso, title: `Assigned to ${assignee!.name}`, meta: `${CURRENT_USER} · ${f.team} team · ${assignee!.designation} · Category SLA ${slaH}h${cat ? ` (${cat.code})` : ''}` },
         ...(f.attachments.length ? [{ at: nowIso, title: 'Evidence attached', meta: f.attachments.map((a) => `${evidenceKind(a.name)}: ${a.name}`).join(' · ') }] : []),
         ...(taskId ? [{ at: nowIso, title: 'Follow-up task linked', meta: `${CURRENT_USER} · ${taskId} · Due ${fmtDate(ist(f.reminderDate, '10:00'))}` }] : []),
@@ -696,30 +626,23 @@ export default function CreateComplaint() {
           void submit()
         }}
       >
-        <Section num="01" title="Reporting and ATM selection" sub="Select one canonical ATM ID; site and franchise come from the Site Master.">
-          {sel('reportingAuthority', 'Reporting authority', REPORTING_AUTHORITIES, f.reportingAuthority, (v) => set('reportingAuthority', v), { required: true, blankLabel: 'Select' })}
+        <Section num="01" title="Reporting and ATM selection" sub="Select the ATM ID; the site, franchise and its contacts come from the Site Master and the franchise mapping.">
+          {sel('reportingAuthority', 'Reporting authority', REPORTING_AUTHORITIES, f.reportingAuthority, (v) => set('reportingAuthority', v), { required: true, blankLabel: 'Select', hint: `Receiving source: ${channelFor(f.reportingAuthority || 'CRM Executive (by CRM)')}` })}
           <AtmPicker value={f.atmId} onChange={pickAtm} error={e('atmId')} />
-          <Field label="Complaint receiving date" required error={e('receivedDate')} hint={e('receivedDate') ? undefined : 'Date received from FR / Field Officer mobile app'} htmlFor="cc-received">
+          <Field label="Complaint receiving date" required error={e('receivedDate')} hint={e('receivedDate') ? undefined : 'Date received from the app or by the CRM'} htmlFor="cc-received">
             <Input id="cc-received" type="date" max={today()} value={f.receivedDate} invalid={!!e('receivedDate')} onChange={(x: InputEv) => set('receivedDate', x.target.value)} />
           </Field>
+          <ReadOnly label="Complainant / FR name" value={ctx?.frName ?? facts?.franchise} />
+          <ReadOnly label="FR mobile" value={frMobile ?? notMapped('franchise mobile')} hint={site ? 'From the franchise mapping of the ATM' : undefined} />
+          <ReadOnly label="State" required value={ctx?.state ?? facts?.state} />
+          <ReadOnly label="FR email" value={frEmail ?? notMapped('franchise e-mail')} hint={site ? 'From the franchise mapping of the ATM' : undefined} />
           <ReadOnly label="Site ID" value={facts?.siteId} />
-          <ReadOnly label={facts?.mock ? 'Franchise name / name of complainant' : 'Franchise name'} value={facts?.franchise} />
-          <ReadOnly label="Receiving source" kind={null} value={channelFor(f.reportingAuthority)} />
-          {!apiEnabled ? (
-            <>
-              <ReadOnly label="Mobile number" value={facts?.mock ? facts.mobile : undefined} />
-              <ReadOnly label="FR email" value={facts?.mock ? facts.email : undefined} />
-            </>
-          ) : null}
-          <ReadOnly label="State" required value={facts?.state} />
-          <SitePicker value={f.siteId} onChange={(v) => set('siteId', v)} suggested={atm ? siteByAtm(atm.atmId)?.siteId : undefined} error={e('siteId')} />
-          {apiEnabled ? <p className="text-[11px] text-muted sm:col-span-2 lg:col-span-3">FR mobile / email, SSM and RM are not held in the Site Master, so they are not shown here.</p> : null}
+          <ReadOnly label="Receiving source" kind={null} value={channelFor(f.reportingAuthority || 'CRM Executive (by CRM)')} />
         </Section>
 
         <Section num="02" title="Issue and asset context" sub="Give enough detail for the help desk and engineer to act without another callback.">
-          <ReadOnly label="Project" required value={facts?.project} />
-          <ReadOnly label={apiEnabled ? 'Machine type' : 'Asset / model'} value={facts?.model} />
-          {sel('component', 'Component', COMPONENTS, f.component, (v) => set('component', v), { required: true, blankLabel: 'Select' })}
+          <ReadOnly label="Project" required value={ctx?.project ?? facts?.project} hint={site ? 'HPY-BM for a Business Model site, HPY-WLA otherwise' : undefined} />
+          <ReadOnly label="Machine type" value={ctx?.machineType ?? facts?.model} />
           <Field label="Issue category" required error={e('issue')} hint={e('issue') ? undefined : apiEnabled ? 'From the Complaint Type Master (Setup › Complaint Type Master)' : 'From Complaint Master (Operations › Complaint Master)'} htmlFor="cc-issue">
             <Select
               id="cc-issue"
@@ -733,9 +656,7 @@ export default function CreateComplaint() {
                 setF((s) => ({
                   ...s,
                   issue: v,
-                  component: v ? (DEFAULT_COMPONENT[sub] ?? s.component) : s.component,
                   department: s.department || ((row?.department as Department | undefined) || (m?.department ?? (v ? (DEPARTMENT_FOR[cg] ?? '') : ''))),
-                  priority: s.priority || (m?.defaultPriority ?? ''),
                   team: m?.team ?? s.team,
                   assigneeId: m ? m.defaultAssignee : s.assigneeId,
                 }))
@@ -749,43 +670,51 @@ export default function CreateComplaint() {
               ))}
             </Select>
           </Field>
-          {sel('priority', 'Priority', PRIORITIES, f.priority, (v) => set('priority', v as Priority | ''), { required: true, blankLabel: 'Select' })}
-          <ReadOnly label="Complaint pending since (days)" kind="Calculated" value={pending == null ? '—' : `${pending} day${pending === 1 ? '' : 's'}`} hint="From the receiving date to today" />
-          <Field label="Issue title" required error={e('title')} htmlFor="cc-title" className="sm:col-span-2 lg:col-span-3">
-            <Input id="cc-title" maxLength={120} value={f.title} invalid={!!e('title')} placeholder="e.g. Low battery backup at Kothrud ATM" onChange={(x: InputEv) => set('title', x.target.value)} />
+          <Field label="FLM status" required error={e('flm')} hint={e('flm') ? undefined : typeRow?.flmRequired === false ? 'FLM is not required for this issue type' : 'First Line Maintenance tried with the engineer on the phone'}>
+            <div role="radiogroup" aria-label="FLM status" className="flex h-8 flex-wrap items-center gap-4">
+              {(['Done', 'Not Done'] as const).map((o) => (
+                <label key={o} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                  <input type="radio" name="cc-flm" checked={f.flm === o} onChange={() => set('flm', o)} className="h-4 w-4 accent-brand-600" />
+                  {o}
+                </label>
+              ))}
+            </div>
           </Field>
-          <Field label="Issue details" required error={e('details')} htmlFor="cc-details" className="sm:col-span-2 lg:col-span-3">
+          <ReadOnly label="Priority" required kind="Auto-filled" value={priority ? <Badge tone={priority === 'Critical' ? 'danger' : priority === 'High' ? 'warning' : priority === 'Medium' ? 'info' : 'neutral'}>{priority}</Badge> : <span className="text-subtle">Select the issue category</span>} hint="As per the issue (Complaint Type Master)" />
+          <ReadOnly label="Complaint ageing" kind="Calculated" value={pending == null ? '—' : `${pending} day${pending === 1 ? '' : 's'}`} hint="From the receiving date to today" />
+          <ReadOnly label="Email subject" required kind="Auto-filled" className="sm:col-span-2 lg:col-span-3" value={subject ? <span className="tabular-nums">{subject}</span> : <span className="text-subtle">Select the ATM ID and the issue category</span>} hint="Site ID || ATM ID || Issue Category || date — generated" />
+          <Field label="Issue remark" required error={e('details')} htmlFor="cc-details" className="sm:col-span-2 lg:col-span-3">
             <Textarea id="cc-details" rows={3} value={f.details} invalid={!!e('details')} placeholder="What happened, since when, what the FR observed, current ATM state" onChange={(x: TextEv) => set('details', x.target.value)} />
           </Field>
           <Attachments value={f.attachments} onChange={(v) => set('attachments', v)} />
         </Section>
 
-        <Section num="03" title="Routing, ownership and escalation" sub="Escalation is selected automatically after the department is chosen.">
+        <Section num="03" title="Routing, ownership and escalation" sub="Escalation contacts, RM and engineer are selected automatically from the Setup module and the Site Master.">
           <Field label="Complaint forwarded to the concerned on" required error={e('forwardedOn')} htmlFor="cc-forwarded">
             <Input id="cc-forwarded" type="date" value={f.forwardedOn} invalid={!!e('forwardedOn')} onChange={(x: InputEv) => set('forwardedOn', x.target.value)} />
           </Field>
           {sel('department', 'Concerned department', DEPARTMENTS, f.department, (v) => set('department', v as Department | ''), { required: true, blankLabel: 'Select' })}
           <ReadOnly
-            label="Escalation"
-            value={chain.length ? chain.map((l) => `L${l.level} · ${l.role}`).join(' → ') : <span className="text-subtle">Select a department</span>}
-            hint={f.department ? `Auto-selected by the ${f.department} escalation matrix` : undefined}
+            label="Escalation (RH / SSM)"
+            value={
+              site ? (
+                <span className="flex flex-col py-0.5">
+                  <span>RH: {rh ?? <span className="text-subtle">{notMapped('RM reporting manager')}</span>}</span>
+                  <span>SSM: {ssm ?? <span className="text-subtle">{notMapped('franchise SSE / SSM details')}</span>}</span>
+                </span>
+              ) : undefined
+            }
+            hint={chain.length ? `Matrix: ${chain.map((l) => `L${l.level} ${l.role}`).join(' → ')}` : 'Level-1 e-mail goes out on submit'}
           />
-          {!apiEnabled ? (
-            <>
-              <ReadOnly label="SSM" value={facts?.mock ? facts.ssm : undefined} />
-              <ReadOnly label="RM" value={facts?.mock ? facts.rm : undefined} />
-            </>
-          ) : (
-            <ReadOnly label="Site manager" value={facts && !facts.mock ? (facts.manager ?? 'Not mapped in the Site Master') : undefined} />
-          )}
-          <ReadOnly label="Engineer name and number" value={facts ? (facts.engineer ?? 'Not mapped in the Site Master') : undefined} />
+          <ReadOnly label="RM" value={rm ?? notMapped('Site Master › Manager / RM')} />
+          <ReadOnly label="Engineer name and number" value={engineer ?? notMapped('Site Master › Engineer mapping')} />
           <Field label="Docket number" hint="Manual after company receipt · NA allowed" htmlFor="cc-docket">
             <Input id="cc-docket" value={f.docket} onChange={(x: InputEv) => set('docket', x.target.value)} />
           </Field>
           {sel('status', 'Complaint status', ['Open', 'Close'], f.status, (v) => set('status', (v || 'Open') as 'Open' | 'Close'), { required: true, hint: canClose ? 'Available values: Open / Close' : 'Close requires an authorized user' })}
           <ReadOnly
             label="Resolution SLA"
-            value={f.priority ? `${f.priority} priority · ${slaH} hours` : <span className="text-subtle">Select a priority</span>}
+            value={priority ? `${priority} priority · ${slaH} hours` : <span className="text-subtle">Select the issue category</span>}
             hint={dueMs ? `${cat ? `From Complaint Master ${cat.code}` : 'From SLA setup'} · due ${fmtDate(dueMs)}` : 'From the Complaint Master category SLA'}
           />
           {sel('team', 'Assignment team', ['CRM', 'Field'], f.team, (v) => set('team', (v || 'CRM') as AssignTeam), { required: true, hint: 'CRM desk or Field team (§12)' })}
@@ -805,7 +734,7 @@ export default function CreateComplaint() {
               ))}
             </Select>
           </Field>
-          <ReadOnly label="Workflow on create" kind={null} value={f.status === 'Close' ? 'No task (closed at registration)' : 'Task (due = SLA) + COMPLAINT_ASSIGN email'} hint="Task Management + Email engine (§14)" />
+          <ReadOnly label="Workflow on create" kind={null} value={f.status === 'Close' ? 'Submitted · level-1 e-mail · resolved at registration' : 'Submitted · level-1 e-mail (COMPLAINT_SUBMIT) + assignment task'} hint="No Admin approval · Task Management + Email engine (§14)" />
         </Section>
 
         <Section num="04" title="Follow-up and action tracking" sub="Reminders link to task management so every follow-up has an owner and due date.">
@@ -827,12 +756,10 @@ export default function CreateComplaint() {
         </Section>
 
         <Section cols={2} num="05" title="Closure and outcome · optional at creation" sub="Leave these blank while the complaint is open.">
-          <Field label="Date of redressal of complaint" required={f.status === 'Close'} error={e('redressalDate')} hint={e('redressalDate') ? undefined : 'Optional until closure'} htmlFor="cc-redressal">
-            <Input id="cc-redressal" type="date" value={f.redressalDate} invalid={!!e('redressalDate')} onChange={(x: InputEv) => set('redressalDate', x.target.value)} />
+          <Field label="Complaint closure date" required={f.status === 'Close'} error={e('redressalDate')} hint={e('redressalDate') ? undefined : 'Optional until closure'} htmlFor="cc-redressal">
+            <Input id="cc-redressal" type="date" max={today()} value={f.redressalDate} invalid={!!e('redressalDate')} onChange={(x: InputEv) => set('redressalDate', x.target.value)} />
           </Field>
-          <Field label="Outcome date" required={f.status === 'Close'} error={e('outcomeDate')} hint={e('outcomeDate') ? undefined : 'Date of the outcome'} htmlFor="cc-outcome-date">
-            <Input id="cc-outcome-date" type="date" value={f.outcomeDate} invalid={!!e('outcomeDate')} onChange={(x: InputEv) => set('outcomeDate', x.target.value)} />
-          </Field>
+          <ReadOnly label="Status of complaint" kind={null} value={f.status === 'Close' ? <Badge tone="success">Closed</Badge> : <Badge tone="info">Open</Badge>} hint="A closed complaint can be re-opened from its record or from MIS & Reports" />
           <Field label="Outcome remark" required={f.status === 'Close'} error={e('outcomeRemark')} htmlFor="cc-outcome-remark" className="sm:col-span-2">
             <Textarea id="cc-outcome-remark" rows={3} value={f.outcomeRemark} invalid={!!e('outcomeRemark')} placeholder="Add resolution, tests completed and complainant confirmation" onChange={(x: TextEv) => set('outcomeRemark', x.target.value)} />
           </Field>

@@ -97,7 +97,7 @@ export default function Complaints() {
       {step === 'atm' ? <AtmStep d={d} set={set} sites={sites} contacts={contacts} onPicked={() => v.open('new', 'problem')} /> : null}
       {step === 'problem' ? <ProblemStep d={d} set={set} types={types.list} loading={types.loading} onPicked={() => v.open('new', 'details')} /> : null}
       {step === 'details' ? <DetailsStep d={d} contacts={contacts} flmRequired={flmRequired} set={(p) => (set(p), p.remark !== undefined && setRemarkErr(undefined))} error={remarkErr} /> : null}
-      {step === 'review' ? <ReviewStep d={d} contacts={contacts} flmRequired={flmRequired} /> : null}
+      {step === 'review' ? <ReviewStep d={d} contacts={contacts} flmRequired={flmRequired} siteId={sites.find((x) => x.atmId === d.atmId)?.siteId} /> : null}
 
       <MActionBar>
         <MButton variant="secondary" icon={ArrowLeft} onClick={v.close} className="w-28 shrink-0">

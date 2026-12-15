@@ -44,24 +44,34 @@ const ROLE_PEOPLE: Record<string, string> = {
   'Operations Head': 'Suresh Nair',
 }
 
-export const REPORTING_AUTHORITIES = [
-  'Franchise representative (FR)',
-  'Field Officer',
-  'Site engineer',
-  'Bank / sponsor',
-  'Customer',
-  'Internal monitoring (NOC)',
-]
+/** Client UAT 15.12.2026: registered by the app (franchise / field officer) or by the CRM Executive. */
+export const REPORTING_AUTHORITIES = ['Franchise (by App)', 'CRM Executive (by CRM)', 'Field Officer (by App)']
+export const APP_AUTHORITIES = ['Franchise (by App)', 'Field Officer (by App)']
+/** Values before UAT 15.12.2026 — still shown on older complaints. */
+export const LEGACY_REPORTING_AUTHORITIES = ['Franchise representative (FR)', 'Field Officer', 'Site engineer', 'Bank / sponsor', 'Customer', 'Internal monitoring (NOC)']
+/** Receiving source: App or CRM for the current values; the old wording for older records. */
 export const channelFor = (authority: string) =>
-  authority.startsWith('Franchise') || authority === 'Field Officer'
-    ? 'FR / Field Officer Mobile App'
-    : authority === 'Site engineer'
-      ? 'Engineer app'
-      : authority.startsWith('Bank')
-        ? 'Email'
-        : authority === 'Customer'
-          ? 'Call centre'
-          : 'Remote monitoring'
+  APP_AUTHORITIES.includes(authority)
+    ? 'Mobile App'
+    : authority === 'CRM Executive (by CRM)'
+      ? 'CRM'
+      : authority.startsWith('Franchise') || authority === 'Field Officer'
+        ? 'FR / Field Officer Mobile App'
+        : authority === 'Site engineer'
+          ? 'Engineer app'
+          : authority.startsWith('Bank')
+            ? 'Email'
+            : authority === 'Customer'
+              ? 'Call centre'
+              : 'Remote monitoring'
+/** dd.mm.yyyy (IST) for a YYYY-MM-DD day or an ISO time. */
+export const dmyOf = (d: string | number) => {
+  const day = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(typeof d === 'number' ? d : Date.parse(d))
+  const [y, m, dd] = day.split('-')
+  return `${dd}.${m}.${y}`
+}
+/** E-mail subject (UAT 15.12.2026), same as the server: "<Site ID> || <ATM ID> || <Issue Category> || <dd.mm.yyyy>". */
+export const complaintSubject = (siteId: string, atmId: string, issue: string, day: string | number) => `${siteId} || ${atmId} || ${issue} || ${dmyOf(day)}`
 
 export const CATEGORIES: Record<string, string[]> = {
   'Power & UPS': ['Battery failure', 'UPS alarm', 'Mains power outage'],

@@ -12,6 +12,24 @@ export type Priority = 'Critical' | 'High' | 'Medium' | 'Low'
 export type CStatus = 'Open' | 'Resolved' | 'Closed'
 export type CUpdate = { at: string; by: string; byRole: string; kind: string; text: string; subStatus?: string; fileIds?: string[] }
 export type CHist = { at: string; by: string; text: string; diff?: { field: string; from: unknown; to: unknown }[] }
+export type Contact = { name: string; mobile?: string; email?: string; type?: string }
+/** GET /complaints/site-context/:atmOrSite — what the Log complaint form fills once the ATM is picked (UAT 15.12.2026). */
+export type SiteContext = {
+  siteId: string
+  atmId: string
+  frId: string
+  frName: string
+  frMobile?: string
+  frEmail?: string
+  state?: string
+  project: string
+  siteType?: string
+  machineType?: string
+  location?: string
+  contacts: { rh?: Contact; ssm?: Contact; rm?: Contact; engineer?: Contact }
+  missing: string[]
+}
+export const contactText = (c?: Contact) => (c ? `${c.name}${c.mobile ? ` · ${c.mobile}` : ''}` : undefined)
 export type ApiComplaint = {
   complaintId: string
   receivedAt: string
@@ -42,6 +60,16 @@ export type ApiComplaint = {
   ticketNo?: string
   ticketAlertAt?: string
   flm?: 'Done' | 'Not Done'
+  /** UAT 15.12.2026: FR contact (franchise mapping), project (HPY-WLA / HPY-BM) and the routing contacts at registration. */
+  frMobile?: string
+  frEmail?: string
+  project?: string
+  machineType?: string
+  contacts?: { rh?: Contact; ssm?: Contact; rm?: Contact; engineer?: Contact }
+  /** App-raised complaints wait for the CRM Executive (Pending) until submitted; absent on older records. */
+  crmCheck?: 'Pending' | 'Submitted'
+  submittedAt?: string
+  submittedByName?: string
   evidenceGeo?: { fileId?: string; kind: 'photo' | 'video'; lat: number; lng: number; accuracyM?: number; at: string }[]
   owner?: string
   ownerName?: string
@@ -77,12 +105,13 @@ export type ComplaintMeta = {
   /** Setup › Complaint Type Master: ACTIVE rows as Record<category, type[]> (what new complaints may use). */
   categories: Record<string, string[]>
   /** The active master rows (FLM required, routing department, engineer type). Older servers: absent. */
-  types?: { typeId: string; category: string; type: string; flmRequired: boolean; department: string; engineerType: 'ATM' | 'Network' | 'UPS' }[]
+  types?: { typeId: string; category: string; type: string; flmRequired: boolean; department: string; engineerType: 'ATM' | 'Network' | 'UPS'; priority?: Priority }[]
   /** Inactive / pre-master values that existing complaints may still carry (valid as a complaint's current value). */
   legacyCategories?: Record<string, string[]>
   engineerTypes?: string[]
   components: string[]
   reportingAuthorities: string[]
+  legacyReportingAuthorities?: string[]
   subStatuses: string[]
   outcomes: string[]
   impacts: string[]

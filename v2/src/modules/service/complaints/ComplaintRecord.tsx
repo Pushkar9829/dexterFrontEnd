@@ -10,9 +10,9 @@ import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { dueIn, fmtDate, fmtDateTime, timeAgo } from '~/lib/dates'
 import type { WfTask } from '~/pages/MyWork'
-import { BASE, PRIORITY_TONE, RESPONSE_MIN, SLA_TONE, STATUS_TONE, chainFor, dur, errMsg, plural, slaOf, useComplaintMeta, useEmployees, type ApiComplaint } from '../lib'
+import { BASE, PRIORITY_TONE, RESPONSE_MIN, SLA_TONE, STATUS_TONE, chainFor, contactText, dur, errMsg, plural, slaOf, useComplaintMeta, useEmployees, type ApiComplaint } from '../lib'
 import { setLastOpened, type Complaint } from '@/data/complaints'
-import { AddActionDialog, AssignDialog, CloseDialog, EditDetailsDialog, MaintenanceDialog, ReopenDialog, ResolveDialog } from './dialogs'
+import { AddActionDialog, AssignDialog, CloseDialog, EditDetailsDialog, MaintenanceDialog, ReopenDialog, ResolveDialog, SubmitDialog } from './dialogs'
 import { useComplaintRights } from './rights'
 import { closeBlock, resolveBlock, safeDownload, syncLocal, useLocalComplaint } from './record-local'
 import { ComposeEmailDialog, EscalateDialog, ScheduleVisitDialog } from './record-dialogs'
@@ -21,7 +21,7 @@ import { EMPTY_WORK, RecordOpsContext, useOpsItems } from './dash-data'
 import { RecordStateContext, overlayState, useRecordState } from './record-state'
 import { Strip, StripItem } from '~/modules/finance/strip'
 
-type Dialog = 'assign' | 'action' | 'edit' | 'resolve' | 'close' | 'reopen' | 'maintenance' | 'escalate' | 'visit' | 'email' | null
+type Dialog = 'assign' | 'action' | 'edit' | 'resolve' | 'close' | 'reopen' | 'submit' | 'maintenance' | 'escalate' | 'visit' | 'email' | null
 type Asset = {
   asset: { siteId?: string; atmId?: string; frId?: string; projectId?: string; siteType?: string; machineType?: string; location?: string; address?: string; state?: string; district?: string; pin?: string; operational?: string; engineer?: unknown; installation?: unknown }
   complaints: ApiComplaint[]
@@ -152,6 +152,11 @@ export default function ComplaintRecord() {
             <Button variant="ghost" size="sm" icon="download" onClick={exportOne}>
               Export
             </Button>
+            {open && c.crmCheck === 'Pending' && rights.edit ? (
+              <Button size="sm" icon="send" onClick={() => setDialog('submit')}>
+                Check and submit
+              </Button>
+            ) : null}
             {open && rights.edit ? (
               <Button variant="secondary" size="sm" icon="edit" onClick={() => setDialog('edit')}>
                 Edit details
@@ -179,7 +184,7 @@ export default function ComplaintRecord() {
             ) : null}
             {!open && rights.close ? (
               <Button variant="danger-soft" size="sm" icon="refresh" onClick={() => setDialog('reopen')}>
-                Reopen
+                Re-Open
               </Button>
             ) : null}
           </>
@@ -203,6 +208,11 @@ export default function ComplaintRecord() {
               </a>
             ))}
           </p>
+        ) : null}
+        {open && c.crmCheck === 'Pending' ? (
+          <Alert tone="info" className="mt-2">
+            Raised in the app{c.raisedByName ? ` by ${c.raisedByName}` : ''}. The CRM Executive checks it, modifies it if required and submits it; the level-1 e-mail goes out on submit.
+          </Alert>
         ) : null}
         {!c.owner && open ? (
           <Alert tone="warning" className="mt-2">
@@ -234,6 +244,7 @@ export default function ComplaintRecord() {
       {dialog === 'edit' ? <EditDetailsDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, 'Details updated')} /> : null}
       {dialog === 'resolve' ? <ResolveDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, 'Resolution recorded')} /> : null}
       {dialog === 'close' ? <CloseDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, `${c.complaintId} closed`)} /> : null}
+      {dialog === 'submit' ? <SubmitDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, `${c.complaintId} submitted · level-1 e-mail sent`)} /> : null}
       {dialog === 'reopen' ? <ReopenDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, `${c.complaintId} reopened`)} /> : null}
       {dialog === 'escalate' ? (
         <EscalateDialog
@@ -284,12 +295,12 @@ function TabBody({ tab, c, local, level, now, asset, rights, onDialog, onPrefill
     )
   if (tab === 'asset') return <AssetHistory c={c} asset={asset} rights={rights} onDialog={onDialog} />
   if (tab === 'ai') return <AiAssist c={c} local={local} now={now} canEdit={rights.edit} canAct={rights.edit && c.status === 'Open'} onUse={(t) => (onPrefill(t), onDialog('action'))} />
-  return <OverviewTab c={c} local={local} level={level} now={now} asset={asset.data} canEdit={rights.edit} onDialog={onDialog} />
+  return <OverviewTab c={c} local={local} level={level} now={now} asset={asset.data} canEdit={rights.edit} canReopen={rights.close} onDialog={onDialog} />
 }
 
 /* -------------------------------------------------------------------------------- overview */
 
-function OverviewTab({ c, local, level, now, asset, canEdit, onDialog }: { c: ApiComplaint; local?: Complaint; level: number; now: number; asset: Asset | null; canEdit: boolean; onDialog: (d: Dialog) => void }) {
+function OverviewTab({ c, local, level, now, asset, canEdit, canReopen, onDialog }: { c: ApiComplaint; local?: Complaint; level: number; now: number; asset: Asset | null; canEdit: boolean; canReopen: boolean; onDialog: (d: Dialog) => void }) {
   const meta = useComplaintMeta()
   const role = useRole()
   const { isReport } = useReportMode()
@@ -315,16 +326,20 @@ function OverviewTab({ c, local, level, now, asset, canEdit, onDialog }: { c: Ap
         <CardHeader title="Issue" icon="alertCircle" />
         <DetailList
           items={[
-            { label: 'Category', value: `${c.category} / ${c.subcategory}` },
-            { label: 'Details', value: c.details ? <span className="whitespace-pre-wrap">{c.details}</span> : undefined },
-            { label: 'Component', value: c.component || undefined },
+            { label: 'Email subject', value: <span className="tabular-nums">{c.title}</span> },
+            { label: 'Issue category', value: `${c.category} / ${c.subcategory}` },
+            { label: 'FLM status', value: c.flm ?? undefined },
+            { label: 'Priority', value: <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority}</Badge> },
+            { label: 'Issue remark', value: c.details ? <span className="whitespace-pre-wrap">{c.details}</span> : undefined },
+            c.component ? { label: 'Component', value: c.component } : null,
+            c.crmCheck ? { label: 'CRM check', value: c.crmCheck === 'Pending' ? <Badge tone="warning">Pending CRM check</Badge> : `Submitted${c.submittedByName ? ` by ${c.submittedByName}` : ''}${c.submittedAt ? ` · ${fmtDateTime(c.submittedAt)}` : ''}` } : null,
             { label: 'ATM impact', value: <Badge tone={c.impact === 'Down' ? 'danger' : c.impact === 'Degraded' ? 'warning' : 'neutral'}>{c.impact}</Badge> },
             { label: 'Sub-status', value: c.subStatus },
             { label: 'Last action', value: local?.lastAction ?? (c.updates.at(-1) ? `${c.updates.at(-1)!.text} · ${timeAgo(c.updates.at(-1)!.at)}` : 'Complaint logged') },
             { label: 'Proposed fix', value: c.proposedFix || undefined },
             { label: 'Reported by', value: `${c.reportingAuthority} · ${c.channel}` },
             { label: 'Logged by', value: c.raisedByName ? `${c.raisedByName}${c.raisedVia ? ` (${c.raisedVia === 'Franchise' ? 'franchise app' : 'staff'})` : ''}` : undefined },
-            { label: 'Pending for', value: open ? dur(now - new Date(c.receivedAt).getTime()) : `Closed ${c.closedAt ? fmtDateTime(c.closedAt) : ''}` },
+            { label: 'Complaint ageing', value: open ? dur(now - new Date(c.receivedAt).getTime()) : `Closed ${c.closedAt ? fmtDateTime(c.closedAt) : ''}` },
             {
               label: 'Files',
               value: files.length ? (
@@ -375,6 +390,11 @@ function OverviewTab({ c, local, level, now, asset, canEdit, onDialog }: { c: Ap
             items={[
               { label: 'Owner', value: c.ownerName ? `${c.ownerName}${c.assignedAt ? ` · since ${fmtDateTime(c.assignedAt)}` : ''}` : <span className="text-warning-700">Not assigned</span> },
               { label: 'Department', value: c.department },
+              // UAT 15.12.2026: auto-selected at registration from the Site Master / franchise / employee database
+              { label: 'RH', value: contactText(c.contacts?.rh) },
+              { label: 'SSM', value: contactText(c.contacts?.ssm) },
+              { label: 'RM', value: contactText(c.contacts?.rm) },
+              { label: 'Engineer', value: contactText(c.contacts?.engineer) },
               {
                 label: 'Escalation route',
                 value: (
@@ -435,10 +455,12 @@ function OverviewTab({ c, local, level, now, asset, canEdit, onDialog }: { c: Ap
           items={[
             { label: 'ATM ID', value: <span className="tabular-nums">{c.atmId}</span> },
             { label: 'Site ID', value: c.siteId },
-            { label: 'Franchise', value: `${c.franchiseName || '—'} · ${c.frId}` },
+            { label: 'Complainant / FR', value: `${c.franchiseName || '—'} · ${c.frId}` },
+            { label: 'FR mobile', value: c.frMobile },
+            { label: 'FR email', value: c.frEmail },
             { label: 'Location', value: a ? [a.location, a.address, a.district, a.state, a.pin].filter(Boolean).join(', ') : c.state },
             { label: 'Machine', value: a ? [a.machineType, a.siteType].filter(Boolean).join(' · ') || undefined : undefined },
-            { label: 'Project', value: a?.projectId },
+            { label: 'Project', value: c.project ?? (a?.siteType ? (a.siteType === 'BM' ? 'HPY-BM' : 'HPY-WLA') : a?.projectId) },
             { label: 'Engineer', value: text(a?.engineer) },
             { label: 'Installation', value: text(a?.installation) },
             { label: 'Operational', value: text(a?.operational) },
@@ -447,15 +469,25 @@ function OverviewTab({ c, local, level, now, asset, canEdit, onDialog }: { c: Ap
       </Card>
 
       <Card>
-        <CardHeader title="Resolution and closure" icon="checkCircle" />
+        <CardHeader
+          title="Resolution and closure"
+          icon="checkCircle"
+          action={
+            !open && canReopen ? (
+              <Button size="sm" variant="danger-soft" icon="refresh" onClick={() => onDialog('reopen')}>
+                Re-Open
+              </Button>
+            ) : null
+          }
+        />
         <DetailList
           items={[
+            { label: 'Status of complaint', value: <Badge tone={STATUS_TONE[c.status]}>{c.status === 'Resolved' ? 'Resolved · awaiting closure' : c.status === 'Open' && c.reopens.length ? 'Open · Reopened' : c.status}</Badge> },
             { label: 'Outcome', value: c.resolution ? <Badge tone={c.resolution.outcome === 'Resolved' ? 'success' : c.resolution.outcome === 'Not resolved' ? 'danger' : 'warning'}>{c.resolution.outcome}</Badge> : 'Pending' },
             { label: 'Resolution', value: c.resolution ? `${c.resolution.note} · ${c.resolution.by}, ${fmtDateTime(c.resolution.at)}` : undefined },
             { label: 'Component replaced', value: c.resolution?.replacement },
             { label: 'Downtime', value: c.resolution?.downtimeH != null ? `${c.resolution.downtimeH} h` : undefined },
-            { label: 'Date of redressal', value: day(local?.redressalDate) },
-            { label: 'Outcome date', value: day(local?.outcomeDate) },
+            { label: 'Complaint closure date', value: local?.redressalDate ? day(local.redressalDate) : c.closedAt ? fmtDate(c.closedAt) : day(undefined) },
             { label: 'Evidence', value: local?.evidence ? 'Restoration evidence recorded' : 'Not recorded' },
             { label: 'HD validation', value: c.hdValidation ? 'Done' : 'Not yet' },
             { label: 'FR sign-off', value: c.frSignOff ? 'Received' : 'Not received' },
