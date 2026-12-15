@@ -2,7 +2,7 @@ import type { Site } from './network'
 import { franchiseNameOf } from '@/lib/siteRef'
 import { pickSite } from './cbrSites'
 import { createStore } from '@/lib/store'
-import { del, post, uploadFile } from '@/lib/api'
+import { del, patch, post, uploadFile } from '@/lib/api'
 import { apiEnabled, apiCall, createLoader, fetchAll } from './opsApi'
 
 export interface RpRollRecord {
@@ -25,6 +25,11 @@ export interface RpRollRecord {
   remarks: string
   documentName?: string
   status?: string
+  /** client UAT 15.12.2026: a request raised by the franchise in the mobile app (to be dispatched by the dak desk). */
+  source?: string
+  requestedDate?: string
+  requestNote?: string
+  rolls?: number
 }
 
 const KNOWN_ATMS_RAW = [
@@ -497,6 +502,7 @@ type ApiRp = {
   rpId: string; atmId: string; siteId: string; frId: string; franchiseeName: string; hubLocation: string; frAddressWithPin: string; frNumber: string
   state: string; pinCode: string; despatchChallanNo: string; courierName: string; docketNo: string; rolls: number; dispatchDate: string
   deliveryStatus: string; deliveryStatusDate: string; remarks: string; documentFileId?: string
+  source?: string; requestedDate?: string; requestNote?: string
 }
 
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -540,6 +546,10 @@ const fromApi = (r: ApiRp, sn: number): RpRollRecord => ({
   remarks: r.remarks || r.deliveryStatus,
   status: r.deliveryStatus,
   documentName: r.documentFileId,
+  source: r.source,
+  requestedDate: r.requestedDate ? isoToRp(r.requestedDate) : undefined,
+  requestNote: r.requestNote,
+  rolls: r.rolls,
 })
 
 export const rpStore = createStore<RpRollRecord[]>('dexter.api.rprolls.v1', () => [])
@@ -575,6 +585,14 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
   const out = fromApi(r, rpStore.get().length + 1)
   rpStore.set((xs) => [...xs, out])
   return out
+}
+
+/** client UAT 15.12.2026: dak desk fills the dispatch of a franchise request / corrects a dispatch (PATCH, audited). */
+export type RpDispatchPatch = { despatchChallanNo?: string; courierName?: string; docketNo?: string; dispatchDate?: string; deliveryStatus?: string; deliveryStatusDate?: string; remarks?: string; hubLocation?: string }
+export async function updateRpRollAsync(id: string, p: RpDispatchPatch): Promise<void> {
+  const body = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== ''))
+  await apiCall(() => patch<ApiRp>(`/ops-intel/rp-rolls/${encodeURIComponent(id)}`, body), 'Could not update the RP roll dispatch')
+  await rpLoader.reload()
 }
 
 /** client 13.12.2026: bulk upload. Sheet columns as in the RP rolls export / sample CSV (header row first). */

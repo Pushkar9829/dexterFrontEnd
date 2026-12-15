@@ -353,7 +353,7 @@ export const useChecklists = () => checklistStore.use()
 // ── Operations notification schedule (chargeback reminders etc., §11.2) ──
 export type NotifySchedule = { key: string; label: string; perDay: number; times: string[] }
 export const scheduleStore = createStore<NotifySchedule[]>('dexter.wf.schedules.v1', () => [
-  { key: 'chargeback_franchise', label: 'Chargeback – Franchise response reminders (within 24 h)', perDay: 3, times: ['10:00', '14:00', '18:00'] },
+  { key: 'chargeback_franchise', label: 'Chargeback – Franchise response reminders (within 24 h)', perDay: 7, times: ['03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'] }, // every 3 h of the 24 h window
   { key: 'chargeback_crm', label: 'Chargeback – CRM Operations verification reminders', perDay: 2, times: ['11:00', '17:00'] },
 ])
 export const useSchedules = () => scheduleStore.use()

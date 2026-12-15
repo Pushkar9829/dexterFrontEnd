@@ -11,6 +11,7 @@ import { syncMySites } from './syncSites'
 import { MobileNavProvider, SCREENS, TABS, useMobileNav, type TabId } from './nav'
 import { MButton, MSkeleton, cx } from './ui'
 import { ScreenBoundary } from './ScreenBoundary'
+import { ChargebackAlert } from './ChargebackAlert'
 
 const Login = lazy(() => import('./screens/Login'))
 
@@ -194,6 +195,8 @@ export default function MobileApp() {
             <TopBar name={user.name} />
             <Body />
             <BottomTabs />
+            {/* charge-back evidence pop-up + vibration: on app open and every 3 h while a case awaits the franchise */}
+            <ChargebackAlert />
             <UrgentCircular />
           </>
         ) : (

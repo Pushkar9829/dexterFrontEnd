@@ -89,6 +89,13 @@ export const scheduleApi = {
   exportCsv: (name: string) => downloadServerCsv(`${C}/notification-schedules/export.csv`, {}, name),
 }
 
+// ── Notification recipients (designated e-mail IDs of system mails; cbr_daily_recipients = daily approved-CBR digest) ──
+export type ApiRecipients = { key: string; label: string; emails: string[]; updatedAt?: string; updatedBy?: string }
+export const recipientsApi = {
+  list: async () => (await get<{ items: ApiRecipients[] }>(`${C}/notification-recipients`)).items,
+  update: (key: string, emails: string[]) => put<ApiRecipients>(`${C}/notification-recipients/${enc(key)}`, { emails }),
+}
+
 // ── Address master (existing Dak endpoint: edits keep history and need a reason; no delete, deactivate instead) ──
 export type ApiAddress = {
   addressId: string; name: string; organization: string; line1: string; city: string; state: string; pin: string; phone: string; tags: string[]; active: boolean

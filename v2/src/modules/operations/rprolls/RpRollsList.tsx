@@ -10,7 +10,7 @@ import { useRole } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { readTable } from '@/pages/payout/monthly/parse'
 import {
-  DELIVERY_STATUSES, STATES_LIST, bulkUploadRpRollsAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
+  DELIVERY_STATUSES, RP_API_STATUSES, STATES_LIST, bulkUploadRpRollsAsync, updateRpRollAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
 } from '@/data/rpRolls'
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -49,6 +49,8 @@ export default function RpRollsList() {
   const sortDir = values.dir === 'desc' ? 'desc' : 'asc'
 
   const [viewing, setViewing] = useState<RpRollRecord | null>(null)
+  const [filling, setFilling] = useState<RpRollRecord | null>(null)
+  const pendingRequests = records.filter((r) => r.source === 'Franchise App' && (r.status || 'Pending') === 'Pending').length
   const [emailOpen, setEmailOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -148,6 +150,7 @@ export default function RpRollsList() {
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <Badge>{total} records</Badge>
             {!apiEnabled ? <Badge tone="warning">Sample data</Badge> : null}
+            {pendingRequests ? <Badge tone="info" dot title="Franchise app requests waiting for a dispatch (use the edit button on the row)">{pendingRequests} franchise request{pendingRequests === 1 ? '' : 's'} to dispatch</Badge> : null}
           </span>
         }
         actions={
@@ -228,7 +231,12 @@ export default function RpRollsList() {
             empty={<EmptyState icon="search" title="No RP rolls records" description={hasFilter ? 'No records match the current filters.' : 'No dispatches recorded yet.'} action={hasFilter ? <Button size="sm" variant="secondary" onClick={clearAll}>Clear filters</Button> : undefined} />}
             columns={[
               { key: 'sn', header: head('S.N.', 'sn'), cell: (r: RpRollRecord) => <span className="tabular-nums">{(page - 1) * limit + rows.indexOf(r) + 1}</span> },
-              { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => <span className="font-mono font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+              { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span className="font-mono font-medium text-brand-700">{r.atmId}</span>
+                  {r.source === 'Franchise App' ? <Badge tone="info" title={`Requested by the franchise${r.requestedDate ? ` on ${r.requestedDate}` : ''}${r.rolls ? ` · ${r.rolls} roll(s)` : ''}${r.requestNote ? ` · ${r.requestNote}` : ''}`}>FR request</Badge> : null}
+                </span>
+              ) },
               { key: 'fr', header: head('Franchisee Name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
               { key: 'hub', header: head('Hub Locations', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
               { key: 'frName', header: head('FR Name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
@@ -249,7 +257,11 @@ export default function RpRollsList() {
                 cell: (r: RpRollRecord) => (
                   <span className="inline-flex gap-1 whitespace-nowrap">
                     <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={() => setViewing(r)} />
-                    <Button size="sm" variant="ghost" icon="edit" aria-label="New entry" title="Open the entry form" onClick={() => navigate('/operations/rp-rolls/entry')} />
+                    {apiEnabled ? (
+                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.despatchChallanNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={() => setFilling(r)} />
+                    ) : (
+                      <Button size="sm" variant="ghost" icon="edit" aria-label="New entry" title="Open the entry form" onClick={() => navigate('/operations/rp-rolls/entry')} />
+                    )}
                     <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={() => askDelete(r)} />
                   </span>
                 ),
@@ -260,6 +272,7 @@ export default function RpRollsList() {
         {total ? <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
+      {filling ? <FillDispatchModal record={filling} onClose={() => setFilling(null)} onSaved={() => (setFilling(null), toast.success(`${filling.atmId} dispatch saved`))} /> : null}
       {viewing ? <ViewModal record={viewing} onClose={() => setViewing(null)} onEdit={() => navigate('/operations/rp-rolls/entry')} /> : null}
       {emailOpen ? <EmailModal onClose={() => setEmailOpen(false)} /> : null}
       {uploadOpen ? <UploadModal onClose={() => setUploadOpen(false)} onSample={() => exportCsv('csv')} /> : null}
@@ -513,6 +526,63 @@ function DeleteModal({ record, onClose }: { record: RpRollRecord; onClose: () =>
       <Field label="Reason" required error={error || undefined} hint="Stored in the audit trail.">
         <Textarea rows={3} maxLength={300} value={reason} onChange={onSelect((v) => { setReason(v); setError('') })} autoFocus />
       </Field>
+    </Modal>
+  )
+}
+
+/** client UAT 15.12.2026: the dak desk fills the dispatch of a franchise app request (or corrects a dispatch). */
+function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast()
+  const [f, setF] = useState({
+    despatchChallanNo: record.despatchChallanNo || '',
+    courierName: record.dispatchedViaCourierName || '',
+    docketNo: record.docketNo || '',
+    dispatchDate: rpDateToIso(record.dispatchDate) || new Date().toISOString().slice(0, 10),
+    deliveryStatus: record.status || 'Dispatched',
+    deliveryStatusDate: rpDateToIso(record.deliveryStatusDate),
+    remarks: record.status && record.remarks === record.status ? '' : record.remarks || '',
+  })
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }))
+  const save = async () => {
+    if (f.deliveryStatus !== 'Pending' && (!f.despatchChallanNo.trim() || !f.courierName.trim() || !f.dispatchDate)) return void toast.error('Challan no., courier and dispatch date are needed to dispatch')
+    setBusy(true)
+    try {
+      await updateRpRollAsync(record.id, { ...f, deliveryStatusDate: f.deliveryStatusDate || undefined })
+      onSaved()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not save')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      size="lg"
+      title={`Dispatch — ${record.atmId}`}
+      description={record.source === 'Franchise App' ? `Franchise request${record.requestedDate ? ` of ${record.requestedDate}` : ''}${record.rolls ? ` · ${record.rolls} roll(s)` : ''}${record.requestNote ? ` · “${record.requestNote}”` : ''}` : record.franchiseeName}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button icon="send" loading={busy} onClick={() => void save()}>Save dispatch</Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Despatch Challan No" required><Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} /></Field>
+        <Field label="Courier Name" required><Input value={f.courierName} onChange={set('courierName')} /></Field>
+        <Field label="Docket No"><Input value={f.docketNo} onChange={set('docketNo')} /></Field>
+        <Field label="Dispatch Date" required><Input type="date" value={f.dispatchDate} onChange={set('dispatchDate')} /></Field>
+        <Field label="Delivery Status">
+          <Select value={f.deliveryStatus} onChange={set('deliveryStatus')}>
+            {RP_API_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </Select>
+        </Field>
+        <Field label="Delivery Status Date"><Input type="date" value={f.deliveryStatusDate} onChange={set('deliveryStatusDate')} /></Field>
+        <div className="sm:col-span-2"><Field label="Remarks"><Textarea rows={2} value={f.remarks} onChange={set('remarks')} /></Field></div>
+      </div>
     </Modal>
   )
 }

@@ -24,7 +24,7 @@ export function MyEods({ rows, onOpen }: { rows: EodRecord[]; onOpen: (id: strin
           key={r.id}
           icon={CalendarDays}
           tone={needsMe(r) ? 'amber' : stageTone(r.stage)}
-          title={`${r.atmId} · ${r.type}`}
+          title={`${r.atmId} · ${r.type === 'Cash Audit' && r.auditReason === 'Random audit' ? 'Random EOD' : r.type}`}
           subtitle={needsMe(r) ? `${r.id} · ${fmtDate(r.eodDate)} · Your turn: ${nextActionOf(r).replace(/^Franchise: /, '')}` : `${r.id} · ${fmtDate(r.eodDate)} · ${nextActionOf(r)}`}
           right={<MPill tone={stageTone(r.stage)}>{r.stage}</MPill>}
           onClick={() => onOpen(r.id)}

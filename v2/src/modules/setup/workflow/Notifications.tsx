@@ -7,11 +7,11 @@ import { downloadCsv } from '@/lib/export'
 import { apiEnabled } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
 import { WF_MODULES, logAudit, scheduleStore, useSchedules, useWorkflow, useWorkflowLoad, wfApi, wfStore, type NotifySchedule } from '@/data/workflow'
-import { Alert, Badge, Button, Card, DataTable, ErrorState, Field, Input, Loading, PageHeader } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, ErrorState, Field, Input, Loading, PageHeader, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { errMsg, isConfigAdmin, scheduleApi, type ApiSchedule } from '../config/api'
+import { errMsg, isConfigAdmin, recipientsApi, scheduleApi, type ApiRecipients, type ApiSchedule } from '../config/api'
 import { useServerRows } from '../config/shared'
 import { Empty, FilterBar, FilterSelect, ListCard, crumbs, fmtDT, usePaged, val } from './shared'
 
@@ -173,6 +173,7 @@ function Schedules() {
       {schedules.map((s) => (
         <ScheduleCard key={`${s.key}-${s.perDay}-${s.times.join()}`} s={s} canEdit={canEdit} onSaved={server.reload} />
       ))}
+      {apiEnabled ? <DigestRecipients canEdit={canEdit} /> : null}
       <div className="flex justify-end lg:col-span-2">
         <Button variant="secondary" icon="download" onClick={() => void download()}>
           Download schedules
@@ -273,6 +274,69 @@ function ScheduleCard({ s, canEdit, onSaved }: { s: NotifySchedule; canEdit: boo
       {canEdit ? (
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="secondary" disabled={!dirty || busy} onClick={() => (setD({ perDay: String(s.perDay), times: s.times }), setErr({}), setServerErr(null))}>Undo</Button>
+          <Button icon="check" disabled={!dirty} loading={busy} onClick={() => void save()}>Save</Button>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+// ── Designated e-mail IDs of the daily approved-CBR digest (server: /setup-config/notification-recipients) ──
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const splitEmails = (v: string) => [...new Set(v.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))]
+
+function DigestRecipients({ canEdit }: { canEdit: boolean }) {
+  const server = useServerRows(recipientsApi.list, (r: ApiRecipients) => r)
+  const row = server.rows?.find((r) => r.key === 'cbr_daily_recipients')
+  if (server.error) return <Card className="lg:col-span-2"><ErrorState message={server.error} onRetry={server.reload} /></Card>
+  if (!row) return null
+  return <RecipientsCard key={row.emails.join()} row={row} canEdit={canEdit} onSaved={server.reload} />
+}
+
+function RecipientsCard({ row, canEdit, onSaved }: { row: ApiRecipients; canEdit: boolean; onSaved: () => void }) {
+  const toast = useToast()
+  const [text, setText] = useState(row.emails.join('\n'))
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const emails = splitEmails(text)
+  const dirty = emails.join() !== row.emails.join()
+  const save = async () => {
+    if (busy) return
+    const bad = emails.filter((e) => !EMAIL_RE.test(e))
+    if (bad.length) return setErr(`Invalid e-mail address: ${bad.join(', ')}`)
+    setBusy(true)
+    setErr(null)
+    try {
+      await recipientsApi.update(row.key, emails)
+      toast.success('Recipients saved.')
+      onSaved()
+    } catch (x) {
+      setErr(errMsg(x))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="p-4 lg:col-span-2">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-white">
+          <Icon name="mail" size={17} />
+        </span>
+        <div>
+          <div className="text-[14px] font-semibold text-ink">CBR daily digest – designated e-mail IDs</div>
+          <div className="text-[12px] text-muted">
+            Once a day the system e-mails every franchise its approved CBR / Cash Loading entries. Approved CBR (Full Funding) entries of all franchises also go to the addresses below (e.g. the WLA operator). {row.emails.length ? `Currently ${row.emails.length} address(es).` : 'No address yet.'}
+          </div>
+        </div>
+      </div>
+      <fieldset disabled={!canEdit}>
+        <Field label="E-mail IDs (one per line or comma-separated)" error={err ?? undefined} htmlFor="cbr-digest-recipients">
+          <Textarea id="cbr-digest-recipients" rows={3} invalid={!!err} value={text} placeholder="wla.operator@example.com" onChange={(e: { target: { value: string } }) => (setText(val(e)), setErr(null))} />
+        </Field>
+      </fieldset>
+      {canEdit ? (
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" disabled={!dirty || busy} onClick={() => (setText(row.emails.join('\n')), setErr(null))}>Undo</Button>
           <Button icon="check" disabled={!dirty} loading={busy} onClick={() => void save()}>Save</Button>
         </div>
       ) : null}

@@ -14,12 +14,24 @@ const STEPS = ['Request', 'Counter slip', 'Review']
 // v1 (Sumit) CBR popup: Note (₹) × Physical Count = Amount (₹); the total is applied to "Declared cash ₹".
 const NOTES = [100, 200, 500] as const
 const KEYS: string[][] = [['siteId', 'eodDate', 'category', 'auditReason', 'auditReasonOther'], ['file', 'slipNo', 'slipDate', 'slipAmount', 'declaredCash'], ['ack']]
+/**
+ * Client UAT process sheet 14.12.2026 lists "Random EOD" (Mobile App + CRM Executive). On the server and the CRM page it
+ * is a Cash Audit EOD with the audit reason "Random audit" (eod/model AUDIT_REASONS), so "Random EOD" here saves exactly that.
+ */
+type Mode = EodType | 'Random'
+const RANDOM_REASON = 'Random audit'
 
 export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
   const { sites } = useSites()
   const toast = useToast()
   const mySites = useMemo(() => crmEodSites(sites).filter((s) => s.frId === frId), [sites, frId])
-  const [type, setType] = useState<EodType>('Routine')
+  const [mode, setModeRaw] = useState<Mode>('Routine')
+  const type: EodType = mode === 'Routine' ? 'Routine' : 'Cash Audit'
+  const setMode = (m: Mode) => {
+    setModeRaw(m)
+    // Random EOD fixes the audit reason; leaving it clears the fixed reason again
+    setF((p) => ({ ...p, auditReason: m === 'Random' ? RANDOM_REASON : p.auditReason === RANDOM_REASON ? '' : p.auditReason, auditReasonOther: m === 'Random' ? '' : p.auditReasonOther }))
+  }
   const [f, setF] = useState({ siteId: mySites[0]?.siteId ?? '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '' })
   const [file, setFile] = useState<{ name: string; size: number } | null>(null)
   const [rawSlip, setRawSlip] = useState<File | null>(null)
@@ -84,8 +96,17 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
       {step === 0 ? (
         <>
           <MField label="EOD type">
-            <MSegment value={type} onChange={setType} options={[{ value: 'Routine', label: 'Routine EOD' }, { value: 'Cash Audit', label: 'Cash audit EOD' }]} />
+            <MSegment
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'Routine', label: 'Routine EOD' },
+                { value: 'Cash Audit', label: 'Cash audit' },
+                { value: 'Random', label: 'Random EOD' },
+              ]}
+            />
           </MField>
+          {mode === 'Random' ? <MBanner tone="info">Random EOD is a surprise cash audit of the machine. It is sent as a Cash Audit EOD with the reason “Random audit”.</MBanner> : null}
           <MField label="CRM ATM" required error={err('siteId')}>
             <MSelect value={f.siteId} onChange={(e) => set('siteId')(e.target.value)} invalid={!!err('siteId')}>
               {mySites.map((s) => (
@@ -121,7 +142,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               ))}
             </MSelect>
           </MField>
-          {type === 'Cash Audit' ? (
+          {mode === 'Cash Audit' ? (
             <>
               <MField label="Why the cash audit?" required error={err('auditReason')}>
                 <MSelect value={f.auditReason} onChange={(e) => set('auditReason')(e.target.value)} invalid={!!err('auditReason')}>
@@ -194,7 +215,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
       {step === 2 ? (
         <>
           <MCard className="px-3.5 py-1">
-            <SumRow label="Type" value={`${type} EOD`} />
+            <SumRow label="Type" value={mode === 'Random' ? 'Random EOD (Cash Audit)' : `${type} EOD`} />
             <SumRow label="ATM" value={site ? `${site.atmId} · ${eodFundingOf(site)}` : '—'} />
             <SumRow label="EOD date" value={fmtDate(f.eodDate)} />
             {f.category ? <SumRow label="Category" value={f.category} /> : null}

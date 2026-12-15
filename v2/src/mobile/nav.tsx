@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Home, MapPin, Layers, IndianRupee, LayoutGrid, Landmark, Scale, AlertTriangle, Calculator, CalendarDays, CreditCard, RotateCcw, ArrowLeftRight,
   Headphones, Megaphone, Bell, UploadCloud, Download, UserRound, ClipboardCheck, Wallet, FileText, ShieldCheck, HandCoins,
+  TrendingUp, ScrollText,
 } from 'lucide-react'
 import type { Tone } from './ui'
 
@@ -13,6 +14,7 @@ export type ScreenId =
   | 'home' | 'sites' | 'operations' | 'payout' | 'more'
   | 'accounts' | 'legal' | 'complaints' | 'cbr' | 'eod' | 'chargeback' | 'failed-txns' | 'transactions'
   | 'contact' | 'broadcasts' | 'alerts' | 'uploads' | 'downloads' | 'profile' | 'indent-confirmation' | 'cash-balance' | 'terms' | 'privacy' | 'alf'
+  | 'sf-forecast' | 'rp-rolls'
 
 export type TabId = 'home' | 'sites' | 'operations' | 'payout' | 'more'
 type Ic = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>
@@ -42,6 +44,9 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
   uploads: { title: 'Upload documents', short: 'Uploads', icon: UploadCloud, tone: 'sky', tab: 'more', keywords: 'photo kyc upload', load: L(() => import('./screens/Uploads')) },
   downloads: { title: 'Downloads', icon: Download, tone: 'indigo', tab: 'more', keywords: 'download documents bank mandate site', load: L(() => import('./screens/Downloads')) },
   profile: { title: 'My profile', short: 'Profile', icon: UserRound, tone: 'brand', tab: 'home', keywords: 'account sign out logout', load: L(() => import('./screens/Profile')) },
+  // client UAT process sheet 14.12.2026: SF cash forecast and RP rolls are done by "Mobile App + CRM Executive"
+  'sf-forecast': { title: 'SF cash forecast', short: 'SF forecast', icon: TrendingUp, tone: 'emerald', tab: 'more', keywords: 'self funding cash forecast indent required revised morning balance', load: L(() => import('./screens/SfForecast')) },
+  'rp-rolls': { title: 'RP rolls', icon: ScrollText, tone: 'sky', tab: 'more', keywords: 'receipt paper roll rp request courier dispatch', load: L(() => import('./screens/RpRolls')) },
   'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'more', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
   alf: { title: 'ALF & indent requests', short: 'ALF', icon: HandCoins, tone: 'emerald', tab: 'more', keywords: 'alf additional loading funds request indent withdrawal', load: L(() => import('./screens/Alf')) },
   'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'more', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },

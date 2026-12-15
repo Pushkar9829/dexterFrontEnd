@@ -2,7 +2,7 @@
 // the Full-Funding ATMs, then the four operations modules (v1 MobileOperationsScreen cards).
 import { useMemo } from 'react'
 import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, Calculator, Cpu, Layers, Wallet } from 'lucide-react'
-import { fmtDate } from '@/pages/mobile/data/mobileSession'
+import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { SCREENS, useMobileNav, type ScreenId } from '../nav'
 import { MHero, MList, MPill, MRow, MScreen, MSection, MStat, MTile, inr, type Tone } from '../ui'
 import { FranchiseBar, signed } from './ops/parts'
@@ -14,6 +14,7 @@ export default function Operations() {
   const { go } = useMobileNav()
   const d = useTodayDue()
   const { cbrSites } = useCashBalanceSites()
+  const hasSf = useMyScope().sites.some((s) => s.siteType === 'SF')
   const bal = useMemo(() => {
     const all = cbrSites.map((s) => ({ s, b: latestBalance(s.siteId) }))
     const off = all.filter((x) => x.b.diff !== 0)
@@ -35,6 +36,9 @@ export default function Operations() {
     { id: 'cash-balance', badge: bal.off.length, hint: 'Switch vs cash' },
     { id: 'indent-confirmation', badge: d.indentDue.length, hint: 'CBR linked' },
     { id: 'alf', hint: 'ALF · indent' },
+    // client UAT process sheet 14.12.2026: SF cash forecast (Self Funding ATMs only) and RP roll requests from the app
+    ...(hasSf ? [{ id: 'sf-forecast' as const, hint: 'Self Funding' }] : []),
+    { id: 'rp-rolls', hint: 'Receipt paper' },
   ]
 
   return (
