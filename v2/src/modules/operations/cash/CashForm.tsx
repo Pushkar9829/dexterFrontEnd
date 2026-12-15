@@ -53,10 +53,12 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   const sites = useSites()
   const list = master.store.use()
   const existing = editId ? master.get(editId) : undefined
+  // UAT 15.12.2026: the CRM EOD form's "Open CBR Form" opens a new entry with ?atm=&date= prefilled
+  const [prefill] = useSearchParams()
   const [f, setF] = useState<FormState>(() => ({
-    atmId: existing?.atmId ?? '',
+    atmId: existing?.atmId ?? (prefill.get('atm') ?? ''),
     formName: existing?.formName ?? m.formNames[0],
-    date: existing?.date ?? todayIso(),
+    date: existing?.date ?? (/^\d{4}-\d{2}-\d{2}$/.test(prefill.get('date') ?? '') && prefill.get('date')! <= todayIso() ? prefill.get('date')! : todayIso()),
     lastDate: existing?.lastDate ?? '',
     amount: existing ? String(existing.amount) : '',
     dailyIndent: existing ? String(existing.dailyIndent) : '',

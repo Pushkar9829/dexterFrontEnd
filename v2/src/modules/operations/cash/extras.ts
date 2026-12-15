@@ -3,7 +3,7 @@
 // "Cash & Transaction Details" Type 1-4 denomination grid. The backend stores them on the same CBR / Cash Loading
 // record (optional fields: the franchise app does not send them). This module reads / writes them next to the record:
 // API mode → PATCH /records/:id (draft or returned only) and the raw /records list; mock mode → a local store.
-import { get, patch } from '@/lib/api'
+import { del, get, patch } from '@/lib/api'
 import { createStore } from '@/lib/store'
 import { apiEnabled, createLoader, fetchAll, fromPaise, toPaise } from '@/data/opsApi'
 import { cashBase } from '@/data/cbrApi'
@@ -149,6 +149,17 @@ export async function saveCashExtras(kind: CashKind, id: string, x: CashExtras):
     }
   } else stores[kind].set((p) => ({ ...p, [id]: x }))
   return { ok: true }
+}
+
+/** client 15.12.2026 (Sumit's CBR list has Delete): Draft / Returned / Rejected records only; reason required (audited). */
+export async function deleteCashRecord(kind: CashKind, id: string, reason: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!apiEnabled) return { ok: false, error: 'Delete needs the live API.' }
+  try {
+    await del(`${cashBase(kind)}/records/${encodeURIComponent(id)}`, { reason })
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Could not delete the record.' }
+  }
 }
 
 /** UAT 15.12.2026 (WLA Account Based): the ATM's opening balance for a date — the closing balance of its latest earlier

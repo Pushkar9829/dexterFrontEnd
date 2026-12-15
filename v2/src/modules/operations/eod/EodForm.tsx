@@ -1,57 +1,141 @@
-// Raise an EOD request on the web (CRM exceptional case, §5.1.1). Franchises normally raise EODs from the
-// mobile app. The ₹40,000 counter-slip rule is shown before submit; a failure goes to exception review.
+// "CRM EOD Request for Docket Number" — client UAT 15.12.2026: same fields, sequence and buttons as Sumit's form
+// (frontend-main pages/operations/CrmEodDocketForm.tsx), saved through the v2 EOD API (POST /eod/records, CRM exceptional
+// case §5.1.1). The spec fields Sumit's form does not have (counter-slip no. / date / amount, declared cash, EOD category,
+// exceptional reason, acknowledgement) follow in a second card; the ₹40,000 counter-slip rule is shown before submit.
+// Comparison: wt-fe/docs/eod-sumit-parity-1512.md.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
+import { cbrMaster } from '@/data/cbr'
+import { clMaster } from '@/data/cashLoadingRegisterStore'
 import {
-  AUDIT_REASONS, CBR_DENOMS, CBR_PARTICULARS, COUNTER_SLIP_RULE, EOD_CATEGORIES, cbrRowTotal, cbrSummaryOf, categoryRequired, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, frNameOf, ledgerOf, validateEodRequest,
+  AUDIT_REASONS, CBR_DENOMS, CBR_PARTICULARS, COUNTER_SLIP_RULE, EOD_CATEGORIES, cbrRowTotal, cbrSummaryOf, categoryRequired, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, eodLoader, frNameOf, ledgerOf, useEod, validateEodRequest,
   type CbrParticular, type CbrSummary, type EodRequestInput, type EodType,
 } from '@/data/eodStore'
-import { Alert, Badge, Button, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
-import { MoneyInput, Tabs } from '~/ds/kit'
+import { Alert, Badge, Button, Card, CardHeader, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { MoneyInput } from '~/ds/kit'
+import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { AckBlock, NoAccess, Section, fmtSize, inr, onSelect, todayIso } from '../shared'
+import { useApi } from '~/lib/useApi'
+import { resolveSite } from '~/lib/siteRef'
+import { siteAccounts } from '~/modules/finance/lookup'
+import { AckBlock, NoAccess, fmtSize, inr, onSelect, todayIso } from '../shared'
+import { AtmSearch, FormFooter, viewPickedFile } from '../sumitForm'
+import { registerOf } from '../cash/kinds'
 import { useEodRights } from './common'
-import { AtmSearch, FetchedBoxes } from '../sumitForm'
 
-type Fields = Omit<EodRequestInput, 'type' | 'file' | 'ackLang' | 'ackChecked' | 'counterFile' | 'cbrSummary'>
+type Purpose = 'Routine EOD' | 'Monthly EOD' | 'Cash Audit'
+const PURPOSES: Purpose[] = ['Routine EOD', 'Monthly EOD', 'Cash Audit']
+type Fields = Omit<EodRequestInput, 'type' | 'file' | 'ackLang' | 'ackChecked' | 'counterFile' | 'cbrSummary' | 'cbrRecord'>
+const blank = (): Fields => ({ siteId: '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '', exceptionalReason: '', mobileNo: '', remark: '' })
+const MAX = 5 * 1024 * 1024
+const DRAFT_KEY = 'dexter.v2.eod.crm-draft.v1'
+type Draft = { purpose: Purpose; q: string; f: Fields; cbr: CbrSummary | null; mobileTouched: boolean; at: string }
 
 export default function EodForm() {
+  const { id } = useParams()
+  const { records } = useEod()
+  eodLoader.use()
+  // Sumit opens a saved docket at /operations/eod/crm/:docketNumber — in v2 that is the EOD record page.
+  const rec = id && id !== 'new' ? records.find((r) => r.id === id || r.docket?.no === id) : undefined
+  if (rec) return <Navigate to={`/operations/eod/record/${encodeURIComponent(rec.id)}`} replace />
+  return <EodRequestForm />
+}
+
+function EodRequestForm() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const toast = useToast()
   const rights = useEodRights()
   const { sites } = useSites()
   const crmSites = useMemo(() => crmEodSites(sites), [sites])
+  const [purpose, setPurpose] = useState<Purpose>(params.get('type') === 'Cash Audit' ? 'Cash Audit' : 'Routine EOD')
+  const type: EodType = purpose === 'Cash Audit' ? 'Cash Audit' : 'Routine'
   const [q, setQ] = useState('')
-  const [type, setType] = useState<EodType>(params.get('type') === 'Cash Audit' ? 'Cash Audit' : 'Routine')
-  const [f, setF] = useState<Fields>({ siteId: '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '', exceptionalReason: '', mobileNo: '', remark: '' })
+  const [f, setF] = useState<Fields>(blank)
   const [file, setFile] = useState<File | null>(null)
   const [counterFile, setCounterFile] = useState<File | null>(null)
   const [cbr, setCbr] = useState<CbrSummary | null>(null)
   const [cbrOpen, setCbrOpen] = useState(false)
   const [preview, setPreview] = useState(false)
-  const counterRef = useRef<HTMLInputElement>(null)
+  const [mobileTouched, setMobileTouched] = useState(false)
   const [ackLang, setAckLang] = useState<'Hindi' | 'English'>('Hindi')
   const [ack, setAck] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [popup, setPopup] = useState(false)
   const [busy, setBusy] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const slipRef = useRef<HTMLInputElement>(null)
+  const counterRef = useRef<HTMLInputElement>(null)
   const site = crmSites.find((s) => s.siteId === f.siteId)
   const funding = site ? eodFundingOf(site) : null
   const set = (k: keyof Fields) => (v: string) => (setF((p) => ({ ...p, [k]: v })), setErrors((p) => (p[k] ? { ...p, [k]: '' } : p)))
-  const input: EodRequestInput = { ...f, type, file: file ? { name: file.name, size: file.size } : null, ackLang, ackChecked: ack, counterFile: counterFile ? { name: counterFile.name, size: counterFile.size } : null, cbrSummary: cbr }
+
+  // ?atm= (ATM ID or Site ID) picks the site from the Site Master; otherwise a draft saved on this device is restored.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || !crmSites.length) return
+    started.current = true
+    const atm = params.get('atm')
+    const s = atm ? resolveSite(atm) : undefined
+    if (s && crmSites.some((c) => c.siteId === s.siteId)) {
+      setQ(s.atmId)
+      setF((p) => ({ ...p, siteId: s.siteId }))
+      return
+    }
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null
+      if (!d) return
+      setPurpose(d.purpose)
+      setQ(d.q)
+      setF({ ...blank(), ...d.f })
+      setCbr(d.cbr)
+      setMobileTouched(d.mobileTouched)
+      toast.info('Your saved draft was restored. Choose the counter slip and counter files again.')
+    } catch {
+      /* no usable draft */
+    }
+  }, [crmSites, params, toast])
+
+  // Franchise and Mobile No. come from the Site Master / mapped accounts of the picked ATM (mobile stays editable).
+  const contact = useApi(() => (site ? siteAccounts({ atmId: site.atmId }) : Promise.resolve(null)), [site?.atmId]).data
+  useEffect(() => {
+    if (!mobileTouched) setF((p) => ({ ...p, mobileNo: contact?.frMobile ?? '' }))
+  }, [contact, mobileTouched])
+
+  // "CBR - For Physical Cash Summary": the CBR (Full Funding) / cash loading (Self Funding) entry of this ATM for the EOD date.
+  const cbrList = cbrMaster.store.use()
+  const clList = clMaster.store.use()
+  const reg = registerOf(funding === 'Self Funding' ? 'cl' : 'cbr')
+  const cashEntry = site && funding ? (funding === 'Full Funding' ? cbrList : clList).find((r) => r.atmId === site.atmId && r.date === f.eodDate && r.status !== 'Rejected') : undefined
+  const cbrFormUrl = cashEntry ? `${reg.listPath}?record=${encodeURIComponent(cashEntry.id)}` : `${reg.formPath}?${new URLSearchParams(site ? { atm: site.atmId, date: f.eodDate } : {})}`
+
+  const input: EodRequestInput = {
+    ...f, type, file: file ? { name: file.name, size: file.size } : null, ackLang, ackChecked: ack, counterFile: counterFile ? { name: counterFile.name, size: counterFile.size } : null, cbrSummary: cbr,
+    cbrRecord: cashEntry ? { recordId: cashEntry.id, ledger: funding === 'Full Funding' ? 'CBR' : 'Cash Loading', date: cashEntry.date, status: cashEntry.status } : null,
+  }
   const rule = checkCounterSlip(Number(f.slipAmount))
-  const rupeesField = (k: 'slipAmount' | 'declaredCash') => (
-    <MoneyInput value={f[k] === '' ? null : Math.round(Number(f[k]) * 100)} invalid={!!errors[k]} onChange={(p: number | null) => set(k)(p == null ? '' : String(p / 100))} />
-  )
+  const rupeesField = (k: 'slipAmount' | 'declaredCash') => <MoneyInput value={f[k] === '' ? null : Math.round(Number(f[k]) * 100)} invalid={!!errors[k]} onChange={(p: number | null) => set(k)(p == null ? '' : String(p / 100))} />
+  const docketPreview = `DKT/${(f.eodDate || todayIso()).replace(/-/g, '')}/····`
 
   if (!rights.create) return <NoAccess what="raising EOD requests" />
 
+  const pick = (which: 'slip' | 'counter') => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
+    e.target.value = ''
+    if (!picked) return
+    if (picked.size > MAX) return toast.error(`The ${which === 'slip' ? 'counter slip' : 'counter file'} must be 5 MB or smaller`)
+    if (which === 'slip') (setFile(picked), setErrors((p) => ({ ...p, file: '' })), toast.info(`Attached Counter Slip: ${picked.name}`))
+    else (setCounterFile(picked), setErrors((p) => ({ ...p, counterFile: '' })), toast.info(`Attached Counter Reading: ${picked.name}`))
+  }
+  const saveDraft = () => {
+    const d: Draft = { purpose, q, f, cbr, mobileTouched, at: new Date().toISOString() }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+    toast.success('Draft saved on this device. Attachments are not kept in a draft.')
+  }
   const review = () => {
+    if (purpose === 'Monthly EOD') return toast.error('Monthly EOD is filed on the Monthly EOD page.')
     const e = validateEodRequest(input, 'Web (CRM exceptional)')
-    if (file && file.size > 5 * 1024 * 1024) e.file = 'The counter slip must be 5 MB or smaller'
+    if (!counterFile) e.counterFile = 'Choose the counter reading file'
     setErrors(e)
     if (Object.keys(e).length) return toast.error(`Complete the ${Object.keys(e).length} highlighted field${Object.keys(e).length === 1 ? '' : 's'}`)
     setPopup(true)
@@ -65,226 +149,216 @@ export default function EodForm() {
       if (res.error) setErrors((e) => ({ ...e, form: res.error! }))
       return
     }
+    localStorage.removeItem(DRAFT_KEY)
     const rec = res.rec
     if (rec.stage === 'Exception Review') toast.info(`${rec.id} created. The counter-slip rule failed, so it went to exception review.`)
-    else toast.success(`${rec.id} submitted. Operations verification task created.`)
+    else toast.success(`CRM EOD Request ${rec.id} submitted. The docket number is generated on verification.`)
     navigate(`/operations/eod/record/${rec.id}`)
   }
 
   return (
     <div className="flex flex-col gap-4 pb-8">
-      <PageHeader
-        title="Raise EOD"
-        breadcrumbs={[{ label: 'EOD', to: '/operations/eod' }]}
-        meta={<span className="text-xs text-muted">CRM exceptional case</span>}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => navigate('/operations/eod')}>
-              Cancel
-            </Button>
-            <Button icon="send" onClick={review}>
-              Review and submit
-            </Button>
-          </>
-        }
-      />
+      <PageHeader title="CRM EOD Request for Docket Number" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'CRM EOD Request', to: '/operations/eod/crm' }]} />
+      <p className="-mt-2 text-[13px] text-muted">Raise and manage CRM EOD requests for the selected ATM with complete details.</p>
       <Alert tone="info">Franchises normally raise EODs from the mobile app. Use this only in exceptional cases; the reason is stored on the record.</Alert>
       {errors.form ? <Alert tone="error">{errors.form}</Alert> : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex flex-col gap-4">
-          <Section title="EOD Request Details">
-            <div className="space-y-3 px-4 py-3">
-              <Tabs
-                inline
-                value={type}
-                onChange={(v: string) => setType(v as EodType)}
-                tabs={[
-                  { value: 'Routine', label: 'Routine EOD' },
-                  { value: 'Cash Audit', label: 'Cash audit EOD' },
-                ]}
+      <Card>
+        <CardHeader icon="fileText" tone="brand" title="EOD Request Details" />
+        <div className="grid gap-x-8 gap-y-4 p-4 md:grid-cols-2">
+          {/* ── left column: ATM ID, Machine, Purpose, Docket Number, CBR, Remark ── */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="relative">
+              <span className="absolute top-0 right-0 z-10">
+                <Badge tone="warning">Searchable</Badge>
+              </span>
+              <AtmSearch
+                sites={crmSites}
+                value={q}
+                pickedSiteId={f.siteId}
+                onChange={(v) => {
+                  setQ(v)
+                  if (site && v !== site.atmId) (set('siteId')(''), setMobileTouched(false))
+                }}
+                onPick={(s) => {
+                  setQ(s.atmId)
+                  set('siteId')(s.siteId)
+                  setMobileTouched(false)
+                  toast.info(`Fetched details for ATM ${s.atmId}`)
+                }}
               />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <AtmSearch
-                  sites={crmSites}
-                  value={q}
-                  pickedSiteId={f.siteId}
-                  onChange={(v) => {
-                    setQ(v)
-                    if (site && v !== site.atmId) set('siteId')('')
-                  }}
-                  onPick={(s) => {
-                    setQ(s.atmId)
-                    set('siteId')(s.siteId)
-                  }}
-                />
-              </div>
-              {errors.siteId ? <p className="text-[12px] text-danger-700">{errors.siteId}</p> : null}
+              {errors.siteId ? <p className="mt-1 text-[12px] text-danger-700">{errors.siteId}</p> : null}
             </div>
-            <div className="px-4 pb-3">
-              <FetchedBoxes
-                items={[
-                  { label: 'Machine', value: site ? site.modelNo || site.machineType : '', icon: 'atm' },
-                  { label: 'Franchise', value: site ? frNameOf(site.frId) : '', icon: 'building' },
-                  { label: 'Site Type', value: site ? [site.siteType, funding].filter(Boolean).join(' · ') : '', icon: 'tag' },
-                  { label: 'Docket Number', value: site ? 'Generated on submit' : '', icon: 'ticket' },
-                  { label: 'History ledger', value: funding ? ledgerOf(funding) : '', icon: 'history' },
-                ]}
-              />
-            </div>
-            <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
-              <Field label="Mobile No." hint="Franchise contact for the docket email / SMS">
-                <Input inputMode="tel" maxLength={20} value={f.mobileNo ?? ''} onChange={onSelect(set('mobileNo'))} />
-              </Field>
-            </div>
-            <div className="grid gap-3 border-t border-line px-4 py-3 sm:grid-cols-2">
-              <Field label="EOD Date" required error={errors.eodDate}>
-                <Input type="date" max={todayIso()} value={f.eodDate} onChange={onSelect(set('eodDate'))} invalid={!!errors.eodDate} />
-              </Field>
-              <Field label="Purpose" required={!!site && categoryRequired(site)} error={errors.category} hint={site && categoryRequired(site) ? undefined : 'Needed only for CRM machines on Full Funding sites'}>
-                <Select value={f.category ?? ''} onChange={onSelect(set('category'))} invalid={!!errors.category}>
-                  <option value="">Select</option>
-                  {EOD_CATEGORIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </Select>
-              </Field>
-              {type === 'Cash Audit' ? (
-                <>
-                  <Field label="Cash audit reason" required error={errors.auditReason}>
-                    <Select value={f.auditReason ?? ''} onChange={onSelect(set('auditReason'))} invalid={!!errors.auditReason}>
-                      <option value="">Select</option>
-                      {AUDIT_REASONS.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </Select>
+            <Field label="Machine">
+              <Input readOnly value={site ? [site.machineType, site.modelNo].filter(Boolean).join(' · ') : ''} placeholder="Auto-filled from the Site Master" />
+            </Field>
+            <Field label="Purpose" required>
+              <Select value={purpose} onChange={onSelect((v) => setPurpose(v as Purpose))}>
+                {PURPOSES.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </Select>
+            </Field>
+            {purpose === 'Monthly EOD' ? (
+              <Alert tone="warning" action={<Button size="sm" variant="secondary" onClick={() => navigate('/operations/eod/monthly')}>Open Monthly EOD</Button>}>
+                Monthly EOD is a month-end reconciliation and is filed on the Monthly EOD page, not as a docket request.
+              </Alert>
+            ) : null}
+            {purpose === 'Cash Audit' ? (
+              <>
+                <Field label="Cash audit reason" required error={errors.auditReason}>
+                  <Select value={f.auditReason ?? ''} onChange={onSelect(set('auditReason'))} invalid={!!errors.auditReason}>
+                    <option value="">Select</option>
+                    {AUDIT_REASONS.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </Select>
+                </Field>
+                {f.auditReason?.startsWith('Other') ? (
+                  <Field label="Describe the requirement or dispute" required error={errors.auditReasonOther}>
+                    <Input value={f.auditReasonOther ?? ''} onChange={onSelect(set('auditReasonOther'))} invalid={!!errors.auditReasonOther} />
                   </Field>
-                  {f.auditReason?.startsWith('Other') ? (
-                    <Field label="Describe the requirement or dispute" required error={errors.auditReasonOther}>
-                      <Input value={f.auditReasonOther ?? ''} onChange={onSelect(set('auditReasonOther'))} invalid={!!errors.auditReasonOther} />
-                    </Field>
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-          </Section>
+                ) : null}
+              </>
+            ) : null}
+            <Field label="Docket Number" hint="Auto-generated when Operations verifies the request (maker-checker), then emailed with the OTC link.">
+              <Input readOnly value={site ? docketPreview : ''} placeholder="Auto-generated" />
+            </Field>
 
-          <Section
-            title="Counter slip"
-            action={
-              <Button size="sm" variant="secondary" icon="plus" onClick={() => fileRef.current?.click()}>
-                {file ? 'Replace file' : 'Upload slip'}
-              </Button>
-            }
-          >
-            <input
-              ref={fileRef}
-              type="file"
-              className="sr-only"
-              accept=".jpg,.jpeg,.png,.pdf"
-              onChange={(e) => {
-                const picked = e.target.files?.[0]
-                e.target.value = ''
-                if (picked) (setFile(picked), setErrors((p) => ({ ...p, file: '' })))
-              }}
-            />
-            <div className="space-y-3 px-4 py-3">
-              <p className={`text-[13px] ${errors.file ? 'text-danger-700' : 'text-muted'}`}>{file ? `${file.name} · ${fmtSize(file.size)}` : (errors.file ?? 'Photo or PDF of the counter slip, up to 5 MB.')}</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Counter Slip" required error={errors.slipNo}>
-                  <Input value={f.slipNo} onChange={onSelect(set('slipNo'))} invalid={!!errors.slipNo} />
-                </Field>
-                <Field label="Slip date" required error={errors.slipDate}>
-                  <Input type="date" value={f.slipDate} onChange={onSelect(set('slipDate'))} invalid={!!errors.slipDate} />
-                </Field>
-                <Field label="Amount on slip" required error={errors.slipAmount}>
-                  {rupeesField('slipAmount')}
-                </Field>
-                <Field label="Declared cash" required error={errors.declaredCash}>
-                  {rupeesField('declaredCash')}
-                </Field>
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                  <Icon name="banknote" size={14} className="text-brand-600" /> CBR - For Physical Cash Summary
+                </span>
+                <a
+                  href={cbrFormUrl}
+                  target="_blank"
+                  rel="noopener"
+                  aria-disabled={!site}
+                  onClick={(e) => !site && (e.preventDefault(), toast.info('Select the ATM ID first'))}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-700 hover:underline"
+                  title={cashEntry ? `Open ${cashEntry.id} in the ${reg.title}` : `New ${reg.noun} for this ATM and EOD date`}
+                >
+                  Open {funding === 'Self Funding' ? 'Cash Loading' : 'CBR'} Form <Icon name="externalLink" size={12} />
+                </a>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="View Counter Slip">
-                  <span>
-                    <Button size="sm" variant="secondary" icon="eye" onClick={() => (file ? setPreview(true) : toast.info('No counter slip uploaded yet. Please choose a file first.'))}>
-                      View Uploaded File
-                    </Button>
+              <div className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ${cashEntry || cbr ? 'border-success-200 bg-success-50/50' : 'border-line bg-paper'}`}>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold text-ink">
+                    {!site ? 'Select the ATM ID' : cashEntry ? 'Available & Attached' : 'Not available'}
                   </span>
-                </Field>
-                <Field label="Counter" required hint={counterFile ? `${counterFile.name} · ${fmtSize(counterFile.size)}` : 'Counter reading photo or PDF, up to 5 MB'}>
-                  <span>
-                    <input
-                      ref={counterRef}
-                      type="file"
-                      className="sr-only"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      onChange={(e) => {
-                        const picked = e.target.files?.[0]
-                        e.target.value = ''
-                        if (!picked) return
-                        if (picked.size > 5 * 1024 * 1024) return toast.error('The counter file must be 5 MB or smaller')
-                        setCounterFile(picked)
-                      }}
-                    />
-                    <Button size="sm" variant="secondary" icon="plus" onClick={() => counterRef.current?.click()}>
-                      {counterFile ? 'Replace file' : 'Choose Files'}
-                    </Button>
+                  <span className="block truncate text-[11.5px] text-muted">
+                    {!site
+                      ? 'The CBR / cash loading entry of the ATM for the EOD date is checked here.'
+                      : cashEntry
+                        ? `${cashEntry.id} · ${cashEntry.status} · ${reg.title}`
+                        : `No ${reg.noun} for ${site.atmId} on ${f.eodDate || '—'}.`}
+                    {cbr ? ` · Physical: ${inr(cbr.physicalTotal)} · Replenished: ${inr(cbr.replenishTotal)}${cbr.remarks ? ` · ${cbr.remarks}` : ''}` : ''}
                   </span>
-                </Field>
+                </span>
+                <Button size="sm" variant={cbr ? 'secondary' : 'primary'} icon={cbr ? 'edit' : undefined} onClick={() => setCbrOpen(true)}>
+                  {cbr ? 'Edit CBR' : 'Fill CBR'}
+                </Button>
               </div>
-              {f.slipAmount ? <Alert tone={rule.passed ? 'success' : 'warning'}>{rule.message}</Alert> : null}
             </div>
-          </Section>
 
-          <Section
-            title="CBR - For Physical Cash Summary"
-            action={
-              <Button size="sm" variant={cbr ? 'secondary' : 'primary'} icon={cbr ? 'edit' : 'plus'} onClick={() => setCbrOpen(true)}>
-                {cbr ? 'Edit CBR' : 'Fill CBR'}
-              </Button>
-            }
-          >
-            <div className="px-4 py-3 text-[13px]">
-              {cbr ? (
-                <p className="text-ink-soft">
-                  <Badge tone="success" dot>Recorded</Badge> Physical: {inr(cbr.physicalTotal)} · Replenished: {inr(cbr.replenishTotal)} · Dispensed: {inr(cbr.dispensedTotal)} · Closing: {inr(cbr.closingTotal)}
-                  {cbr.remarks ? ` · ${cbr.remarks}` : ''}
-                </p>
-              ) : (
-                <p className="text-muted">Physical count of currency denominations for daily CBR verification. Optional.</p>
-              )}
-            </div>
-          </Section>
+            <Field label="Remark" hint={`${(f.remark ?? '').length}/500`}>
+              <Textarea rows={2} maxLength={500} value={f.remark ?? ''} onChange={onSelect(set('remark'))} placeholder="Enter Remark (if any)" />
+            </Field>
+          </div>
 
-          <Section title="Reason and acknowledgement">
-            <div className="space-y-3 px-4 py-3">
-              <Field label="Remark" hint={`${(f.remark ?? '').length}/500`}>
-                <Textarea rows={2} maxLength={500} value={f.remark ?? ''} onChange={onSelect(set('remark'))} placeholder="Enter Remark (if any)" />
-              </Field>
-              <Field label="Why is CRM raising this EOD instead of the franchise?" required error={errors.exceptionalReason}>
-                <Textarea rows={2} value={f.exceptionalReason ?? ''} onChange={onSelect(set('exceptionalReason'))} invalid={!!errors.exceptionalReason} />
-              </Field>
-              <AckBlock lang={ackLang} onLang={setAckLang} checked={ack} onChecked={(v) => (setAck(v), setErrors((p) => ({ ...p, ack: '' })))} error={errors.ack || undefined} />
-            </div>
-          </Section>
+          {/* ── right column: Franchise, Mobile No., Counter Slip, View Counter Slip, EOD Date, Counter, Site Type ── */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <Field label="Franchise">
+              <Input readOnly value={site ? (contact?.frName ?? frNameOf(site.frId)) : ''} placeholder="Auto-filled from the Site Master" />
+            </Field>
+            <Field label="Mobile No." hint="Auto-filled from the franchise mapping; you can change it.">
+              <Input inputMode="tel" maxLength={20} value={f.mobileNo ?? ''} onChange={onSelect((v) => (setMobileTouched(true), set('mobileNo')(v)))} />
+            </Field>
+            <Field label="Counter Slip" required error={errors.file}>
+              <span className="flex min-w-0 items-center gap-3">
+                <input ref={slipRef} type="file" className="sr-only" accept=".jpg,.jpeg,.png,.pdf" onChange={pick('slip')} />
+                <Button size="sm" variant="secondary" icon="file" onClick={() => slipRef.current?.click()}>
+                  Choose Files
+                </Button>
+                <span className="truncate text-[12px] text-muted" title={file?.name}>{file ? `${file.name} · ${fmtSize(file.size)}` : 'No file chosen'}</span>
+              </span>
+            </Field>
+            <Field label="View Counter Slip">
+              <span>
+                <Button size="sm" variant="secondary" icon="eye" onClick={() => (file ? setPreview(true) : toast.info('No counter slip uploaded yet. Please choose a file first.'))}>
+                  View Uploaded File
+                </Button>
+              </span>
+            </Field>
+            <Field label="EOD Date" required error={errors.eodDate}>
+              <Input type="date" max={todayIso()} value={f.eodDate} onChange={onSelect(set('eodDate'))} invalid={!!errors.eodDate} />
+            </Field>
+            <Field label="Counter" required error={errors.counterFile}>
+              <span className="flex min-w-0 items-center gap-3">
+                <input ref={counterRef} type="file" className="sr-only" accept=".jpg,.jpeg,.png,.pdf" onChange={pick('counter')} />
+                <Button size="sm" variant="secondary" icon="file" onClick={() => counterRef.current?.click()}>
+                  Choose Files
+                </Button>
+                <span className="truncate text-[12px] text-muted" title={counterFile?.name}>{counterFile ? `${counterFile.name} · ${fmtSize(counterFile.size)}` : 'No file chosen'}</span>
+                {counterFile ? <Button size="sm" variant="ghost" icon="eye" aria-label="View counter file" title="View the chosen file" onClick={() => viewPickedFile(counterFile)} /> : null}
+              </span>
+            </Field>
+            <Field label="Site Type" required hint={funding ? `From the Site Master · history goes to the ${ledgerOf(funding)}` : undefined}>
+              <Input readOnly value={site && funding ? `${funding === 'Full Funding' ? 'FFM' : 'SF'} (${funding})` : ''} placeholder="Auto-filled from the Site Master" />
+            </Field>
+          </div>
         </div>
+      </Card>
 
-        <div className="flex flex-col gap-4">
-          <Section title="What happens next">
-            <ol className="list-decimal space-y-1.5 py-3 pr-4 pl-8 text-[13px] text-ink-soft">
-              <li>₹40,000 counter-slip check; a failure goes to exception review.</li>
-              <li>Operations verification by another user (maker-checker).</li>
-              <li>Docket number generated and emailed.</li>
-              <li>OTC generated by the franchise’s authorised user via the link.</li>
-              <li>Vault / bolt opening recorded; opening time is mandatory.</li>
-              <li>Cash {funding === 'Self Funding' ? 'loading' : 'replacement'} acknowledged and written to the {funding ? ledgerOf(funding) : 'CBR or cash loading history'}.</li>
-              <li>Admin approval locks the record.</li>
-            </ol>
-          </Section>
-          <Alert tone="warning">{COUNTER_SLIP_RULE.pendingNote}</Alert>
+      <Card>
+        <CardHeader icon="receipt" tone="brand" title="Counter slip details and acknowledgement" description="Needed for the ₹40,000 counter-slip rule, the verification and the audit trail." />
+        <div className="space-y-3 p-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Counter Slip No." required error={errors.slipNo}>
+              <Input value={f.slipNo} onChange={onSelect(set('slipNo'))} invalid={!!errors.slipNo} />
+            </Field>
+            <Field label="Slip date" required error={errors.slipDate}>
+              <Input type="date" value={f.slipDate} onChange={onSelect(set('slipDate'))} invalid={!!errors.slipDate} />
+            </Field>
+            <Field label="Amount on slip" required error={errors.slipAmount}>
+              {rupeesField('slipAmount')}
+            </Field>
+            <Field label="Declared cash" required error={errors.declaredCash}>
+              {rupeesField('declaredCash')}
+            </Field>
+          </div>
+          {f.slipAmount ? <Alert tone={rule.passed ? 'success' : 'warning'}>{rule.message}</Alert> : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="EOD Category" required={!!site && categoryRequired(site)} error={errors.category} hint={site && categoryRequired(site) ? undefined : 'Needed only for CRM machines on Full Funding sites'}>
+              <Select value={f.category ?? ''} onChange={onSelect(set('category'))} invalid={!!errors.category}>
+                <option value="">Select</option>
+                {EOD_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Why is CRM raising this EOD instead of the franchise?" required error={errors.exceptionalReason}>
+              <Textarea rows={2} value={f.exceptionalReason ?? ''} onChange={onSelect(set('exceptionalReason'))} invalid={!!errors.exceptionalReason} />
+            </Field>
+          </div>
+          <AckBlock lang={ackLang} onLang={setAckLang} checked={ack} onChecked={(v) => (setAck(v), setErrors((p) => ({ ...p, ack: '' })))} error={errors.ack || undefined} />
+          <p className="text-[12px] text-muted">
+            After submit: counter-slip check → Operations verification by another user → docket number generated and emailed → OTC by the franchise’s authorised user → vault opening → cash{' '}
+            {funding === 'Self Funding' ? 'loading' : 'replacement'} acknowledged in the {funding ? ledgerOf(funding) : 'CBR or cash loading history'} → Admin approval locks the record.
+          </p>
         </div>
-      </div>
+      </Card>
+
+      <FormFooter
+        onBack={() => navigate('/operations/eod/crm')}
+        onSubmit={review}
+        extra={
+          <Button variant="secondary" icon="file" onClick={saveDraft}>
+            Save
+          </Button>
+        }
+      />
 
       <CbrModal open={cbrOpen} atmId={site?.atmId} eodDate={f.eodDate} value={cbr} onClose={() => setCbrOpen(false)} onSave={(v) => (setCbr(v), setCbrOpen(false), toast.success('CBR - Physical Cash Summary updated successfully!'))} />
       <SlipPreview open={preview} file={file} atmId={site?.atmId} eodDate={f.eodDate} onClose={() => setPreview(false)} />
@@ -306,7 +380,8 @@ export default function EodForm() {
       >
         <Alert tone={rule.passed ? 'success' : 'warning'}>{rule.message}</Alert>
         <p className="mt-2 text-xs text-muted">
-          Slip {f.slipNo} · {inr(Number(f.slipAmount))} · declared {inr(Number(f.declaredCash))} · {site?.atmId}
+          {purpose} · {site?.atmId} · slip {f.slipNo} · {inr(Number(f.slipAmount))} · declared {inr(Number(f.declaredCash))}
+          {cashEntry ? ` · ${cashEntry.id} attached` : ''}
         </p>
       </Modal>
     </div>

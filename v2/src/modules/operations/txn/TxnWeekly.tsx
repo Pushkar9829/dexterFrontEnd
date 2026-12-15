@@ -3,7 +3,7 @@
 // Built from the daily transaction records (one record per ATM per day).
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TXN_EXTRAS, type TxnRecord } from '@/data/txnData'
+import { TXN_SPLIT, type TxnRecord } from '@/data/txnData'
 import { resolveSite } from '@/lib/siteRef'
 import { Button, EmptyState, Input, Pagination, Select } from '~/ds/ui'
 import { inr, onSelect } from '../shared'
@@ -14,15 +14,20 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })
 
 /** Sumit's 11 particulars, in his order. */
+// client UAT 15.12.2026: the same 17 particulars, in the same order, as the TXN Data entry table
+const num = (v: number | undefined) => (v === undefined ? '' : String(v))
+const amt = (v: number | undefined) => (v === undefined ? '' : inr(v))
 const PARTICULARS: { label: string; value: (r: TxnRecord) => string }[] = [
   { label: 'Total Card & UPI Cash Count', value: (r) => String(r.withdrawalCount) },
-  { label: 'Total Card & UPI Dispensed AMT', value: (r) => inr(r.amount) },
-  { label: 'Total Card & UPI Non Cash Count', value: (r) => String(r.nonFinancialCount ?? Math.max(0, r.txnCount - r.withdrawalCount - r.depositCount)) },
   { label: 'Total Card & UPI Deposit Count', value: (r) => String(r.depositCount) },
-  { label: 'Total Card & UPI Deposit Amount', value: (r) => (r.depositAmount === undefined ? '' : inr(r.depositAmount)) },
-  { label: 'Total TXNs', value: (r) => String(r.txnCount) },
-  { label: 'Total Amount', value: (r) => inr(r.amount + (r.depositAmount ?? 0)) },
-  ...TXN_EXTRAS.filter((x) => x.key !== 'depositAmount').map((x) => ({ label: x.label, value: (r: TxnRecord) => (r[x.key] === undefined ? '' : inr(r[x.key]!)) })),
+  { label: 'Total Card & UPI Non Cash Count', value: (r) => String(r.nonFinancialCount ?? Math.max(0, r.txnCount - r.withdrawalCount - r.depositCount)) },
+  { label: 'Total Card & UPI Amt Dispensed', value: (r) => inr(r.amount) },
+  { label: 'Total Card & UPI Amt Deposit', value: (r) => amt(r.depositAmount) },
+  ...TXN_SPLIT.map((x) => ({ label: x.label, value: (r: TxnRecord) => (x.money ? amt(r[x.key]) : num(r[x.key])) })),
+  { label: 'Issued Indent / Settlement', value: (r) => amt(r.issuedIndent) },
+  { label: 'Revised Indent', value: (r) => amt(r.revisedIndent) },
+  { label: 'Withdrawal Amount', value: (r) => amt(r.withdrawalAmount) },
+  { label: 'Loaded Amount', value: (r) => amt(r.loadedAmount) },
 ]
 
 export default function TxnWeekly({ records }: { records: TxnRecord[] }) {

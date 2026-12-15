@@ -14,7 +14,7 @@ import { useReportMode } from '@/hooks/useReportMode'
 import { KIND_META, canCreateRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import type { OpsStatus } from '@/data/workflow'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -22,7 +22,7 @@ import { MiniTable, inr, onSelect, statusLabel, todayIso } from '../shared'
 import { DownloadMenu } from '../../reports/shared'
 import { cbrBaseOf, registerOf, type RegisterKey } from './kinds'
 import CashRecordPage from './CashRecord'
-import { rowTotalOrNull, useCashExtras, type CashExtras } from './extras'
+import { deleteCashRecord, rowTotalOrNull, useCashExtras, type CashExtras } from './extras'
 
 const FILTERS = ['from', 'to', 'atm', 'mf', 'fr'] as const
 type Draft = Record<(typeof FILTERS)[number], string>
@@ -59,6 +59,12 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const { isReport } = useReportMode()
   const rl = (to: string) => (isReport ? `${to}${to.includes('?') ? '&' : '?'}source=report` : to)
   const canEdit = !isReport && canCreateRole(role)
+  // client 15.12.2026: Delete (Draft / Returned / Rejected only — the server enforces it too)
+  const canDelete = !isReport && (role === 'Super Admin' || role === 'Admin')
+  const deletable = (r: CashRecord) => ['Draft', 'Returned for Correction', 'Rejected'].includes(String(r.status)) && !r.locked
+  const [delRec, setDelRec] = useState<CashRecord | null>(null)
+  const [delReason, setDelReason] = useState('')
+  const [delBusy, setDelBusy] = useState(false)
   const extras = useCashExtras(kind)
   const xOf = (r: CashRecord): CashExtras | undefined => extras[r.id]
   const grid = (r: CashRecord, key: string) => rowTotalOrNull(xOf(r)?.cashDetails, key)
@@ -214,6 +220,17 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
               <span className="flex items-center justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                 <Button size="sm" variant="ghost" icon="eye" title={`View ${r.id} (${r.locked ? 'approved and locked' : statusLabel(r.status)})`} aria-label={`View ${r.id}`} onClick={() => open(r.id)} />
                 {canEdit ? <Button size="sm" variant="ghost" icon="edit" title={`Edit ${r.id}`} aria-label={`Edit ${r.id}`} onClick={() => navigate(editPath(r.id))} /> : null}
+                {canDelete ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon="trash"
+                    disabled={!deletable(r)}
+                    title={deletable(r) ? `Delete ${r.id}` : 'Only Draft, Returned or Rejected records can be deleted'}
+                    aria-label={`Delete ${r.id}`}
+                    onClick={() => (setDelRec(r), setDelReason(''))}
+                  />
+                ) : null}
               </span>
             ),
           },
@@ -372,6 +389,39 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
 
       {summary ? <SummaryModal open initial={kind} onClose={() => setSummary(false)} /> : null}
       <SeparationModal open={about} onClose={() => setAbout(false)} />
+      {delRec ? (
+        <Modal
+          open
+          title={`Delete ${delRec.id}`}
+          description={`${delRec.atmId} · ${delRec.date} · ${statusLabel(delRec.status)}. The record is removed from the register; it stays in the audit log.`}
+          onClose={() => setDelRec(null)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setDelRec(null)}>Cancel</Button>
+              <Button
+                variant="danger"
+                icon="trash"
+                disabled={delBusy || delReason.trim().length < 3}
+                onClick={async () => {
+                  setDelBusy(true)
+                  const r = await deleteCashRecord(kind, delRec.id, delReason.trim())
+                  setDelBusy(false)
+                  if (!r.ok) return void toast.error(r.error)
+                  toast.success(`${delRec.id} deleted`)
+                  setDelRec(null)
+                  void master.loader.reload()
+                }}
+              >
+                Delete
+              </Button>
+            </>
+          }
+        >
+          <Field label="Reason" required>
+            <Textarea rows={3} value={delReason} onChange={(e: { target: { value: string } }) => setDelReason(e.target.value)} placeholder="Why is this entry being deleted?" />
+          </Field>
+        </Modal>
+      ) : null}
     </div>
   )
 }

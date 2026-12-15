@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { actorName } from '@/data/workflow'
 import { COUNTER_SLIP_RULE, eodLoader, exportEodCsv, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { NoAccess, ReasonDialog, contains, day, inr, onSelect, when } from '../shared'
@@ -23,7 +24,12 @@ const TABS: { value: string; label: string; match: (r: EodRecord) => boolean }[]
   { value: 'decisions', label: 'Exception decisions', match: (r) => !!r.rule.decision },
   { value: 'all', label: 'All', match: () => true },
 ]
-const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark', 'atm', 'docket', 'franchise', 'slip'] as const
+const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark', 'atm', 'docket', 'franchise', 'slip', 'sort'] as const
+// client UAT 15.12.2026: Sumit's columns sort on a header click (first click ascending, next descending)
+const SORT_VALUE: Record<string, (r: EodRecord) => string> = {
+  atm: (r) => r.atmId, docket: (r) => r.docket?.no ?? '', franchise: (r) => r.franchiseName, mobile: (r) => r.mobileNo ?? '', purpose: (r) => r.type,
+  slip: (r) => (r.counterSlip.file ? 'Uploaded' : 'Pending'), date: (r) => r.eodDate, remark: (r) => r.remark ?? '',
+}
 // client 14.12.2026: Sumit's CRM EOD Docket filter card (frontend-main CrmEodDocketList.tsx); applied with Search.
 const DRAFT_KEYS = ['atm', 'docket', 'franchise', 'mobile', 'funding', 'type', 'slip', 'from', 'to', 'remark'] as const
 type Draft = Record<(typeof DRAFT_KEYS)[number], string>
@@ -65,7 +71,23 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
       ),
     [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q, values.atm, values.docket, values.franchise, values.slip],
   )
-  const rows = useMemo(() => base.filter(tab.match), [base, tab])
+  const rows = useMemo(() => {
+    const list = base.filter(tab.match)
+    const key = (values.sort ?? '').replace(/^-/, '')
+    const val = SORT_VALUE[key]
+    if (!val) return list
+    const dir = values.sort!.startsWith('-') ? -1 : 1
+    return [...list].sort((a, b) => val(a).toLowerCase().localeCompare(val(b).toLowerCase()) * dir)
+  }, [base, tab, values.sort])
+  const sortHead = (label: string, key: string) => {
+    const dir = values.sort === key ? 'asc' : values.sort === `-${key}` ? 'desc' : null
+    return (
+      <button type="button" className="inline-flex items-center gap-1 hover:text-brand-700" title="Sort" aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined} onClick={() => update({ sort: dir === 'asc' ? `-${key}` : key })}>
+        {label}
+        <Icon name={dir ? 'chevronDown' : 'chevronsUpDown'} size={12} className={dir === 'asc' ? 'rotate-180' : dir ? '' : 'opacity-50'} />
+      </button>
+    )
+  }
   const pageRows = rows.slice((page - 1) * limit, page * limit)
   const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark || values.atm || values.docket || values.franchise || values.slip)
   const clearAll = () => {
@@ -235,14 +257,14 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           // columns (stage, next step) follow.
           columns={[
             { key: 'sn', header: 'S.N.', align: 'center', cell: (r: EodRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
-            { key: 'atm', header: 'ATM ID', cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
-            { key: 'dk', header: 'Docket Number', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span> },
-            { key: 'fr', header: 'Franchise', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-            { key: 'mob', header: 'Mobile No.', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
-            { key: 'pur', header: 'Purpose', cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge> },
-            { key: 'slip', header: 'Counter Slip', align: 'center', cell: (r: EodRecord) => (r.counterSlip.file ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>) },
-            { key: 'date', header: 'EOD Date', cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
-            { key: 'rmk', header: 'Remark', cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>{r.remark || '—'}</span> },
+            { key: 'atm', header: sortHead('ATM ID', 'atm'), cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+            { key: 'dk', header: sortHead('Docket Number', 'docket'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span> },
+            { key: 'fr', header: sortHead('Franchise', 'franchise'), cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+            { key: 'mob', header: sortHead('Mobile No.', 'mobile'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
+            { key: 'pur', header: sortHead('Purpose', 'purpose'), cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge> },
+            { key: 'slip', header: sortHead('Counter Slip', 'slip'), align: 'center', cell: (r: EodRecord) => (r.counterSlip.file ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>) },
+            { key: 'date', header: sortHead('EOD Date', 'date'), cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
+            { key: 'rmk', header: sortHead('Remark', 'remark'), cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>{r.remark || '—'}</span> },
             ...(exceptionTab
               ? [{
                   key: 'dec',

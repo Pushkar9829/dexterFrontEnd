@@ -14,6 +14,9 @@ import { Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loadi
 import { MoneyInput } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
+import { siteAccounts } from '~/modules/finance/lookup'
+import { openFile } from '~/modules/finance/lib'
 import { AckBlock, MiniTable, NoAccess, Section, StatusPill, day, inr, onSelect, signedInr, when } from '../shared'
 import { useEodRights } from './common'
 
@@ -79,7 +82,7 @@ export default function EodRecordPage() {
               </>
             ) : null}
             {['Pending Verification', 'Exception Review', 'Docket Generated', 'OTC Generated', 'Vault Opened'].includes(r.stage) && rights.verify ? (
-              <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>Reject</Button>
+              <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>Reject Request</Button>
             ) : null}
             {r.stage === 'Vault Opened' && (rights.create || rights.edit) ? (
               <Button size="sm" icon="shield" disabled={miss.length > 0} title={miss.length ? `Missing ${miss.join(', ')}` : undefined} onClick={() => setDialog('cash')}>
@@ -88,6 +91,7 @@ export default function EodRecordPage() {
             ) : null}
             {r.stage === 'Cash Acknowledged' && rights.approve ? <Button size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
             {r.stage === 'Approved' && apiEnabled && rights.approve && !own ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>Controlled correction</Button> : null}
+            <EmailButton r={r} />
           </>
         }
       />
@@ -108,38 +112,69 @@ export default function EodRecordPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title="Request">
-            <DetailList
-              items={[
-                { label: 'EOD date', value: day(r.eodDate) },
-                { label: 'Machine', value: 'CRM' },
-                { label: 'Funding model', value: r.funding },
-                { label: 'History ledger', value: ledgerOf(r.funding) },
-                { label: 'EOD category', value: r.category ?? (r.funding === 'Full Funding' ? <span className="text-danger-700">Missing</span> : 'Not needed (Self Funding)') },
-                { label: 'Channel', value: r.channel },
-                r.type === 'Cash Audit' ? { label: 'Audit reason', value: `${r.auditReason}${r.auditReasonOther ? `: ${r.auditReasonOther}` : ''}` } : null,
-                r.exceptionalReason ? { label: 'Why CRM raised it', value: r.exceptionalReason } : null,
-                r.mobileNo ? { label: 'Mobile No.', value: r.mobileNo } : null,
-                r.remark ? { label: 'Remark', value: r.remark } : null,
-              ]}
-            />
+          {/* client UAT 15.12.2026: Sumit's "EOD Request Details" sequence (CrmEodDocketForm) — left column, then right column */}
+          <Section title="EOD Request Details">
+            <div className="grid md:grid-cols-2 md:divide-x md:divide-line">
+              <DetailList
+                items={[
+                  { label: 'ATM ID', value: <span className="font-medium">{r.atmId}</span> },
+                  { label: 'Machine', value: r.machineType },
+                  { label: 'Purpose', value: r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit' },
+                  { label: 'Docket Number', value: r.docket ? <span className="font-medium">{r.docket.no}</span> : <span className="text-muted">Generated on verification</span> },
+                  {
+                    label: 'CBR - For Physical Cash Summary',
+                    value: (
+                      <span className="flex flex-col gap-0.5">
+                        {r.cbrRecord ? (
+                          <Link className="text-brand-700 hover:underline" to={`${r.cbrRecord.ledger === 'CBR' ? '/cbr/replenishment' : '/operations/cash-loading/register'}?record=${encodeURIComponent(r.cbrRecord.recordId)}`}>
+                            Available &amp; Attached · {r.cbrRecord.recordId} ({r.cbrRecord.status})
+                          </Link>
+                        ) : (
+                          <span className="text-muted">No {r.funding === 'Self Funding' ? 'cash loading' : 'CBR'} entry attached</span>
+                        )}
+                        {r.cbrSummary ? (
+                          <span className="text-xs text-ink-soft">
+                            Physical: {inr(r.cbrSummary.physicalTotal)} · Replenished: {inr(r.cbrSummary.replenishTotal)} · Dispensed: {inr(r.cbrSummary.dispensedTotal)} · Closing: {inr(r.cbrSummary.closingTotal)}
+                            {r.cbrSummary.remarks ? ` · ${r.cbrSummary.remarks}` : ''}
+                          </span>
+                        ) : null}
+                      </span>
+                    ),
+                  },
+                  { label: 'Remark', value: r.remark || null },
+                ]}
+              />
+              <DetailList
+                items={[
+                  { label: 'Franchise', value: r.franchiseName },
+                  { label: 'Mobile No.', value: r.mobileNo || null },
+                  { label: 'Counter Slip', value: <FileValue name={r.counterSlip.file} fileId={r.counterSlip.fileId} /> },
+                  { label: 'EOD Date', value: day(r.eodDate) },
+                  { label: 'Counter', value: r.counterFile ? <FileValue name={r.counterFile.name} fileId={r.counterFile.fileId} /> : null },
+                  { label: 'Site Type', value: `${r.funding === 'Full Funding' ? 'FFM' : 'SF'} (${r.funding})` },
+                ]}
+              />
+            </div>
+            <div className="border-t border-line">
+              <DetailList
+                items={[
+                  { label: 'EOD category', value: r.category ?? (r.funding === 'Full Funding' ? <span className="text-danger-700">Missing</span> : 'Not needed (Self Funding)') },
+                  r.type === 'Cash Audit' ? { label: 'Audit reason', value: `${r.auditReason}${r.auditReasonOther ? `: ${r.auditReasonOther}` : ''}` } : null,
+                  { label: 'History ledger', value: ledgerOf(r.funding) },
+                  { label: 'Channel', value: r.channel },
+                  r.exceptionalReason ? { label: 'Why CRM raised it', value: r.exceptionalReason } : null,
+                ]}
+              />
+            </div>
           </Section>
 
           <Section title="Counter slip and ₹40,000 rule">
             <DetailList
               items={[
-                { label: 'File', value: r.counterSlip.file },
                 { label: 'Slip no.', value: r.counterSlip.slipNo },
                 { label: 'Slip date', value: day(r.counterSlip.slipDate) },
                 { label: 'Slip amount', value: inr(r.counterSlip.amount) },
                 { label: 'Declared cash', value: inr(r.declaredCash) },
-                r.counterFile ? { label: 'Counter', value: r.counterFile.name } : null,
-                r.cbrSummary
-                  ? {
-                      label: 'CBR - For Physical Cash Summary',
-                      value: `Physical: ${inr(r.cbrSummary.physicalTotal)} · Replenished: ${inr(r.cbrSummary.replenishTotal)} · Dispensed: ${inr(r.cbrSummary.dispensedTotal)} · Closing: ${inr(r.cbrSummary.closingTotal)}${r.cbrSummary.remarks ? ` · ${r.cbrSummary.remarks}` : ''}`,
-                    }
-                  : null,
                 { label: 'Rule', value: <Badge tone={r.rule.passed ? 'success' : 'danger'} dot>{r.rule.passed ? 'Passed' : 'Failed'}</Badge> },
                 { label: 'Exception decision', value: r.rule.decision ? `${r.rule.decision} by ${r.rule.reviewedBy}${r.rule.remark ? `: ${r.rule.remark}` : ''}` : r.rule.passed ? null : 'Pending' },
               ]}
@@ -295,8 +330,45 @@ export default function EodRecordPage() {
         </div>
       </div>
 
+      <div>
+        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate('/operations/eod/crm')}>
+          Back
+        </Button>
+      </div>
+
       {dialog === 'correct' ? <CorrectDialog r={r} onClose={() => setDialog(null)} /> : dialog ? <ActionDialog r={r} kind={dialog} onClose={() => setDialog(null)} /> : null}
     </div>
+  )
+}
+
+/** Saved file name with a view button (API mode: opens the stored file). */
+function FileValue({ name, fileId }: { name: string; fileId?: string }) {
+  const toast = useToast()
+  if (!name) return null
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <span className="truncate" title={name}>{name}</span>
+      {fileId && apiEnabled ? (
+        <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${name}`} title="View Uploaded File" onClick={() => void openFile(fileId).catch((e: Error) => toast.error(e.message))} />
+      ) : null}
+    </span>
+  )
+}
+
+/** Sumit's "Email" button: a mail to the franchise (mapped e-mail) with the request and docket details. The docket e-mail
+ *  itself is still sent automatically on verification (template EOD_DOCKET). */
+function EmailButton({ r }: { r: EodRecord }) {
+  const contact = useApi(() => siteAccounts({ atmId: r.atmId }), [r.atmId]).data
+  const subject = `CRM EOD ${r.id}${r.docket ? ` · Docket ${r.docket.no}` : ''} · ATM ${r.atmId}`
+  const body = [
+    `ATM ID: ${r.atmId}`, `Franchise: ${r.franchiseName}`, `Purpose: ${r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit'}`, `EOD Date: ${day(r.eodDate)}`,
+    `Docket Number: ${r.docket?.no ?? 'generated on verification'}`, `Status: ${r.stage}`, r.remark ? `Remark: ${r.remark}` : '',
+  ].filter(Boolean).join('\n')
+  const href = `mailto:${encodeURIComponent(contact?.frEmail ?? '')}?${new URLSearchParams({ subject, body }).toString().replace(/\+/g, '%20')}`
+  return (
+    <Button size="sm" variant="secondary" icon="mail" title={contact?.frEmail ? `Email ${contact.frEmail}` : 'No franchise e-mail mapped; the mail opens without a recipient'} onClick={() => (window.location.href = href)}>
+      Email
+    </Button>
   )
 }
 
