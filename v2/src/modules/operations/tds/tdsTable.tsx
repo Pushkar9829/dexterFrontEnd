@@ -33,12 +33,13 @@ export function useTdsRows(docs: TdsDoc[], month: string): TdsRow[] {
 }
 
 /** Column definitions; `actions` adds the operations buttons (review / replace / withdraw) under Action Taken. */
-export function useTdsColumns({ rows, contacts, actions }: { rows: TdsRow[]; contacts: Map<string, string>; actions?: (r: TdsRow) => ReactNode }) {
+// client 15.12.2026: actions are performed by clicking the ATM ID (`onAtm`), not by buttons in the row
+export function useTdsColumns({ rows, contacts, actions, onAtm }: { rows: TdsRow[]; contacts: Map<string, string>; actions?: (r: TdsRow) => ReactNode; onAtm?: (r: TdsRow) => void }) {
   const viewFile = useViewFile()
   return [
     { key: 'sn', header: 'SN', align: 'center', cell: (r: TdsRow) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
     { key: 'month', header: 'Month', cell: (r: TdsRow) => <span className="whitespace-nowrap">{periodLabel(r.month)}</span> },
-    { key: 'atm', header: 'ATM ID', cell: (r: TdsRow) => <span className="whitespace-nowrap font-medium text-ink">{r.d.atmId || '—'}</span> },
+    { key: 'atm', header: 'ATM ID', cell: (r: TdsRow) => (onAtm ? <button type="button" title="Open to review, replace or withdraw" onClick={(e) => (e.stopPropagation(), onAtm(r))} className="whitespace-nowrap font-semibold text-brand-700 underline-offset-2 hover:underline">{r.d.atmId || '—'}</button> : <span className="whitespace-nowrap font-medium text-ink">{r.d.atmId || '—'}</span>) },
     {
       key: 'fr',
       header: 'Franchise Name & Location',

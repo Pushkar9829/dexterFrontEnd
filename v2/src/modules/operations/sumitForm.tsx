@@ -163,8 +163,17 @@ export const withPicked = (saved: DocRow[], file: File | null): DocRow[] => [...
  * "Uploaded Documents" card: S.No., File Name, Uploaded On, Uploaded By, Size, Action. `onViewAll` (client 14.12.2026,
  * WLA / TDS) adds a view-only "View Uploaded Documents" button by the heading.
  */
-export function DocsCard({ docs, onRemovePicked, onView, onViewAll }: { docs: DocRow[]; onRemovePicked: () => void; onView: (id: string) => void; onViewAll?: () => void }) {
+/** Opens a picked (not yet submitted) file in a new tab — client 15.12.2026: an upload can be seen straight away. */
+export function viewPickedFile(file: File | null | undefined) {
+  if (!file) return
+  const url = URL.createObjectURL(file)
+  window.open(url, '_blank', 'noopener')
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+export function DocsCard({ docs, onRemovePicked, onView, onViewAll, onViewPicked }: { docs: DocRow[]; onRemovePicked: () => void; onView: (id: string) => void; onViewAll?: () => void; onViewPicked?: () => void }) {
   const saved = docs.filter((d) => d.id !== 'new').length
+  const picked = !!onViewPicked && docs.some((d) => d.id === 'new')
   return (
     <Card>
       <CardHeader
@@ -174,7 +183,7 @@ export function DocsCard({ docs, onRemovePicked, onView, onViewAll }: { docs: Do
         action={
           <span className="flex items-center gap-2">
             {onViewAll ? (
-              <Button size="sm" variant="secondary" icon="eye" disabled={!saved} title={saved ? 'Open the uploaded document (view only)' : 'Nothing uploaded for this ATM and month yet'} onClick={onViewAll}>
+              <Button size="sm" variant="secondary" icon="eye" disabled={!saved && !picked} title={saved || picked ? 'Open the uploaded document (view only)' : 'Nothing uploaded for this ATM and month yet'} onClick={saved ? onViewAll : onViewPicked}>
                 View Uploaded Documents
               </Button>
             ) : null}
@@ -206,7 +215,10 @@ export function DocsCard({ docs, onRemovePicked, onView, onViewAll }: { docs: Do
                   <td className="px-4 py-2.5 whitespace-nowrap text-muted">{fmtSize(d.size)}</td>
                   <td className="px-4 py-2.5 text-center whitespace-nowrap">
                     {d.id === 'new' ? (
-                      <Button size="sm" variant="ghost" icon="trash" aria-label="Remove file" title="Delete file" onClick={onRemovePicked} />
+                      <span className="inline-flex items-center gap-1">
+                        {onViewPicked ? <Button size="sm" variant="ghost" icon="eye" aria-label="View" title="View the chosen file" onClick={onViewPicked} /> : null}
+                        <Button size="sm" variant="ghost" icon="trash" aria-label="Remove file" title="Delete file" onClick={onRemovePicked} />
+                      </span>
                     ) : (
                       <Button size="sm" variant="ghost" icon="eye" aria-label="View" title={d.status ? `${d.status} · view` : 'View'} onClick={() => onView(d.id)} />
                     )}

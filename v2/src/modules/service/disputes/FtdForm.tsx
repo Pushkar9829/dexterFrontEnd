@@ -13,7 +13,7 @@ import { useToast } from '~/ds/useToast'
 import { Icon } from '~/ds/icons'
 import { openStored } from '~/modules/legal/shared'
 import { useSites } from '@/data/network'
-import { AtmSearch, FetchedBoxes, useAtmDetails } from '~/modules/operations/sumitForm'
+import { AtmSearch, DocsCard, FetchedBoxes, useAtmDetails, viewPickedFile, withPicked } from '~/modules/operations/sumitForm'
 import { FTD_BASE, FileChip, FilePick, ReasonBox, SignedInAs, SiteLink, errText, useFreshRecord, useRep, type PickedFile } from './shared'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
@@ -301,15 +301,28 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               />
               {f.txnSlipName ? <FileChip name={f.txnSlipName} /> : null}
               {/* client 14.12.2026: "View Uploaded Slip" (view only) */}
-              {slip?.file || existing?.txnSlipFileId ? (
-                <button type="button" onClick={() => void viewSlip()} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-700 hover:bg-brand-100">
-                  <Icon name="eye" size={13} /> View Uploaded Slip
-                </button>
-              ) : null}
+              {/* client 15.12.2026: always shown, so it is clear where an upload can be seen */}
+              <button type="button" disabled={!slip?.file && !existing?.txnSlipFileId} title={slip?.file || existing?.txnSlipFileId ? 'Open the slip (view only)' : 'Upload a slip first'} onClick={() => void viewSlip()} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50">
+                <Icon name="eye" size={13} /> View Uploaded Slip
+              </button>
             </div>
           </Field>
         </div>
       </Card>
+
+      {/* client 15.12.2026: "Jo bhi documents upload kiya jayega usko mean time me bhi dekha ja sakega" — same Uploaded Documents card as the other forms */}
+      <div className="mb-4">
+        <DocsCard
+          docs={withPicked(existing?.txnSlipFileId && existing.txnSlipName ? [{ id: existing.txnSlipFileId, name: existing.txnSlipName, at: '', by: '', size: 0, status: 'Saved' }] : [], slip?.file ?? null)}
+          onRemovePicked={() => {
+            setSlip(null)
+            set('txnSlipName', existing?.txnSlipName ?? '')
+          }}
+          onView={() => void openStored(existing?.txnSlipFileId).catch(() => undefined)}
+          onViewAll={() => void openStored(existing?.txnSlipFileId).catch(() => undefined)}
+          onViewPicked={() => viewPickedFile(slip?.file)}
+        />
+      </div>
 
       <Card className="mb-4">
         <CardHeader title="Remarks" icon="message" />

@@ -11,7 +11,7 @@ import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
 import { fyOf, quarterOf } from './period'
 import { newestFirst, useViewFile } from '../viewFile'
-import { AtmSearch, BigDrop, DocsCard, FetchedBoxes, FormFooter, RemarksCard, monthOptions, useAtmDetails, withPicked } from '../sumitForm'
+import { AtmSearch, BigDrop, DocsCard, FetchedBoxes, FormFooter, RemarksCard, monthOptions, useAtmDetails, viewPickedFile, withPicked } from '../sumitForm'
 import { useSites } from '@/data/network'
 
 export default function TdsUpload() {
@@ -147,7 +147,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         </div>
       </Card>
 
-      <DocsCard docs={rows} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} />
+      <DocsCard docs={rows} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} onViewPicked={() => viewPickedFile(file)} />
 
       <RemarksCard value={remarks} onChange={setRemarks} />
 

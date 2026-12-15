@@ -10,7 +10,7 @@ import { useToast } from '~/ds/useToast'
 import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
 import { newestFirst, useViewFile } from '../viewFile'
-import { AtmSearch, DocsCard, FetchedBoxes, FormFooter, BigDrop, RemarksCard, monthOptions, useAtmDetails, withPicked } from '../sumitForm'
+import { AtmSearch, DocsCard, FetchedBoxes, FormFooter, BigDrop, RemarksCard, monthOptions, useAtmDetails, viewPickedFile, withPicked } from '../sumitForm'
 
 export default function WlaUpload() {
   const [params] = useSearchParams()
@@ -64,6 +64,9 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
     setFile(f)
   }
   const submit = async () => {
+    // client 15.12.2026 ("not working"): say plainly what is missing instead of a server block
+    if (!file) return setErr('Choose the WLA statement PDF first.')
+    if (!readable) return setErr('Tick "I opened the file. It is readable and not blurred." before submitting.')
     setBusy(true)
     setErr('')
     const res = await uploadWlaAsync({ siteId, period, file: file ? { name: file.name, size: file.size } : null, passwordProtected: pwd, password, readable, remarks, replacingId: replacing?.id, hitachiCode: replacing?.hitachiCode, clDate: replacing?.clDate, actionTaken: replacing?.actionTaken }, 'Web (on behalf)', file)
@@ -123,7 +126,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
       <Card>
         <CardHeader icon="file" tone="brand" title="WLA Statement Document" description="Upload the WLA statement document for the selected ATM and month." />
         <div className="space-y-3 p-4">
-          <BigDrop hint={`${WLA_FILE_TYPES.join(', ').toUpperCase()} (Max size: ${WLA_MAX_MB} MB)`} onFile={pick} />
+          <BigDrop hint={`PDF only (Max size: ${WLA_MAX_MB} MB)`} accept=".pdf,application/pdf" onFile={pick} />
           {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             <label className="flex items-center gap-2 text-[13px]">
@@ -141,7 +144,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         </div>
       </Card>
 
-      <DocsCard docs={docs} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} />
+      <DocsCard docs={docs} onRemovePicked={() => setFile(null)} onView={viewDoc} onViewAll={() => uploaded[0] && viewDoc(uploaded[0].id)} onViewPicked={() => viewPickedFile(file)} />
 
       <RemarksCard value={remarks} onChange={setRemarks} />
 

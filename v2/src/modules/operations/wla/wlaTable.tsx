@@ -21,13 +21,14 @@ const loc = (x: WlaStatement) => siteInfo(x.atmId || x.siteId)
 const actionText = (x: WlaStatement) => x.actionTaken || x.status
 
 /** Column definitions; `actions` adds the operations buttons (review / process / replace …) under Action Taken. */
-export function useWlaColumns({ rows, contacts, actions }: { rows: WlaStatement[]; contacts: Map<string, string>; actions?: (x: WlaStatement) => ReactNode }) {
+// client 15.12.2026: actions are performed by clicking the ATM ID (`onAtm`), not by buttons in the row
+export function useWlaColumns({ rows, contacts, actions, onAtm }: { rows: WlaStatement[]; contacts: Map<string, string>; actions?: (x: WlaStatement) => ReactNode; onAtm?: (x: WlaStatement) => void }) {
   const viewFile = useViewFile()
   const view = (x: WlaStatement) => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))
   return [
     { key: 'sn', header: 'S.N.', align: 'center', cell: (x: WlaStatement) => <span className="tabular-nums text-muted">{rows.indexOf(x) + 1}</span> },
     { key: 'period', header: 'Month', cell: (x: WlaStatement) => <span className="whitespace-nowrap">{periodLabel(x.period)}</span> },
-    { key: 'atm', header: 'ATM ID', cell: (x: WlaStatement) => <span className="whitespace-nowrap font-medium text-ink">{x.atmId || '—'}</span> },
+    { key: 'atm', header: 'ATM ID', cell: (x: WlaStatement) => (onAtm ? <button type="button" title="Open to review, process, withdraw or replace" onClick={(e) => (e.stopPropagation(), onAtm(x))} className="whitespace-nowrap font-semibold text-brand-700 underline-offset-2 hover:underline">{x.atmId || '—'}</button> : <span className="whitespace-nowrap font-medium text-ink">{x.atmId || '—'}</span>) },
     {
       key: 'fr',
       header: 'Franchise Name & Location',

@@ -44,10 +44,6 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
   {
     group: 'Compliance & legal',
     items: [
-      ['Legal LOI report', '/legal/loi?source=report', 'Letters of intent and agreement status'],
-      ['Legal affidavit report', '/legal/affidavit?source=report', 'Sworn affidavits and notary verification records'],
-      ['Legal agreement report', '/legal/agreement?source=report', 'Master franchise agreements and legal contracts'],
-      ['FFM cheques', '/legal/fm-checks?source=report', 'Franchise fee management and post-dated cheques'],
       ['PVC status report', '/legal/pvc?source=report', 'Police verification certificates and security clearance'],
     ],
   },
@@ -55,7 +51,6 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
     group: 'Projects',
     items: [
       ['Site master / projects', '/projects/active?source=report', 'Active site rollouts, coordinates and readiness status'],
-      ['Site installation', '/projects/installation?source=report', 'ATM installation, site preparation and deployment checklist'],
       ['Task report', '/tasks/my?source=report', 'Project deliverables, milestones and routine tasks'],
       ['Email tracker', '/email/inbox?source=report', 'Incoming and outgoing communications report'],
       ['Notifications broadcast', '/work-management/broadcast/all?source=report','Regulatory, system and operations broadcast history'],

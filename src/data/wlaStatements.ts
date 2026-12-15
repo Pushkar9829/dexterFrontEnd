@@ -20,7 +20,8 @@ export const WLA_STATUSES: WlaStatus[] = apiEnabled ? ['Pending Verification', '
 /** The uploader may withdraw a statement until it is processed (backend WLA_WITHDRAWABLE). */
 export const WLA_WITHDRAWABLE: WlaStatus[] = ['Pending Verification', 'Returned', 'Accepted']
 /** The backend file store accepts PDF / JPG / PNG only. */
-export const WLA_FILE_TYPES = apiEnabled ? ['pdf', 'jpg', 'jpeg', 'png'] : ['pdf', 'xlsx', 'xls', 'csv', 'jpg', 'jpeg', 'png']
+// client 15.12.2026: PDF only
+export const WLA_FILE_TYPES = ['pdf']
 export const WLA_MAX_MB = 10
 
 export type WlaCheck = { key: 'fileType' | 'size' | 'readable' | 'period' | 'account' | 'duplicate'; label: string; ok: boolean; note?: string }
@@ -145,10 +146,10 @@ export function runChecks(i: { site?: Site; period: string; fileName: string; si
   const now = new Date().toISOString().slice(0, 7)
   const dup = existing.find((x) => x.siteId === i.site?.siteId && x.period === i.period && (x.status === 'Pending Verification' || x.status === 'Accepted') && x.id !== replacingId)
   return [
-    { key: 'fileType', label: 'File type (PDF / Excel / CSV / image)', ok: WLA_FILE_TYPES.includes(ext), note: ext ? `.${ext}` : 'no file' },
+    { key: 'fileType', label: 'File type (PDF only)', ok: WLA_FILE_TYPES.includes(ext), note: ext ? `.${ext}` : 'no file' },
     { key: 'size', label: `Size ≤ ${WLA_MAX_MB} MB and not empty`, ok: i.size > 0 && i.size <= WLA_MAX_MB * 1024 * 1024 },
     { key: 'readable', label: 'Readable (not blurred / corrupt / password shared)', ok: i.readable },
-    { key: 'period', label: 'Statement period is a completed month', ok: !!i.period && i.period < now, note: i.period ? periodLabel(i.period) : 'not selected' },
+    { key: 'period', label: 'Statement month is not in the future', ok: !!i.period && i.period <= now, note: i.period ? periodLabel(i.period) : 'not selected' },
     { key: 'account', label: 'Mapped WLA account exists for the site', ok: !!acc, note: acc ? `${acc.bank} · ${acc.ref}${acc.approved ? '' : ' (mapping approval pending)'}` : 'No account mapped in Site Master' },
     { key: 'duplicate', label: 'No other pending / accepted statement for this site & month', ok: !dup, note: dup ? `${dup.id} (${dup.status}) — use replacement` : undefined },
   ]

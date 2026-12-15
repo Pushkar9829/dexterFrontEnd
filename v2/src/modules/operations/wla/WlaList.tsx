@@ -51,34 +51,8 @@ export default function WlaList() {
   const rows = useMemo(() => base.filter(tab.match).filter((x) => tab.value !== 'all' || !values.status || x.status === values.status), [base, tab, values.status])
   // client 14.12.2026: S.N. | Month | ATM ID | Franchise Name & Location | Mobile Number | State | Statement | Action Taken | Remark;
   // the operations actions sit under Action Taken (the MIS & Reports copy of this table has none)
-  const columns = useWlaColumns({
-    rows,
-    contacts,
-    actions: (x) => (
-      <>
-        {x.status === 'Pending Verification' && rights.verify ? (
-          <Button size="sm" disabled={x.uploadedBy === actorName()} title={x.uploadedBy === actorName() ? 'The uploader cannot verify their own statement' : undefined} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setReviewId(x.id))}>
-            Review
-          </Button>
-        ) : null}
-        {x.status === 'Accepted' && rights.process ? (
-          <Button size="sm" disabled={x.uploadedBy === actorName() || x.verifiedBy === actorName()} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setProcessId(x.id))}>
-            Process
-          </Button>
-        ) : null}
-        {canWithdrawWla(x) ? (
-          <Button size="sm" variant="secondary" onClick={(e: React.MouseEvent) => (e.stopPropagation(), setWithdrawId(x.id))}>
-            Withdraw
-          </Button>
-        ) : null}
-        {(x.status === 'Withdrawn' || x.status === 'Returned') && !x.replacedBy && (rights.verify || rights.create) ? (
-          <Button size="sm" variant="secondary" icon="refresh" onClick={(e: React.MouseEvent) => (e.stopPropagation(), navigate(`/operations/wla-statement/upload?replace=${encodeURIComponent(x.id)}`))}>
-            Replace
-          </Button>
-        ) : null}
-      </>
-    ),
-  })
+  // client 15.12.2026: Review / Process / Withdraw / Replace open from the ATM ID (statement popup), not as row buttons
+  const columns = useWlaColumns({ rows, contacts, onAtm: (x) => update({ open: x.id, page }) })
 
   if (!rights.view) return <NoAccess what="WLA statements" />
   const open = list.find((x) => x.id === values.open)
@@ -197,6 +171,8 @@ export default function WlaList() {
           onClose={() => update({ open: '', page })}
           onReview={rights.verify && open.status === 'Pending Verification' ? () => (update({ open: '', page }), setReviewId(open.id)) : undefined}
           onWithdraw={canWithdrawWla(open) ? () => (update({ open: '', page }), setWithdrawId(open.id)) : undefined}
+          onProcess={open.status === 'Accepted' && rights.process && open.uploadedBy !== actorName() && open.verifiedBy !== actorName() ? () => (update({ open: '', page }), setProcessId(open.id)) : undefined}
+          onReplace={(open.status === 'Withdrawn' || open.status === 'Returned') && !open.replacedBy && (rights.verify || rights.create) ? () => navigate(`/operations/wla-statement/upload?replace=${encodeURIComponent(open.id)}`) : undefined}
           onError={(m) => toast.error(m)}
         />
       ) : null}
@@ -207,7 +183,7 @@ export default function WlaList() {
   )
 }
 
-function StatementModal({ x, all, onClose, onReview, onWithdraw }: { x: WlaStatement; all: WlaStatement[]; onClose: () => void; onReview?: () => void; onWithdraw?: () => void; onError: (m: string) => void }) {
+function StatementModal({ x, all, onClose, onReview, onWithdraw, onProcess, onReplace }: { x: WlaStatement; all: WlaStatement[]; onClose: () => void; onReview?: () => void; onWithdraw?: () => void; onProcess?: () => void; onReplace?: () => void; onError: (m: string) => void }) {
   const wf = useWorkflow()
   const viewFile = useViewFile()
   const chain = all.filter((y) => y.rootId === x.rootId).sort((a, b) => a.version - b.version)
@@ -224,6 +200,8 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw }: { x: WlaState
       footer={
         <>
           {onWithdraw ? <Button variant="secondary" onClick={onWithdraw}>Withdraw</Button> : null}
+          {onReplace ? <Button variant="secondary" icon="refresh" onClick={onReplace}>Replace</Button> : null}
+          {onProcess ? <Button variant="secondary" onClick={onProcess}>Process</Button> : null}
           {/* client 14.12.2026: statements are view-only (no download) */}
           <Button variant="secondary" icon="eye" onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}>
             View statement

@@ -60,32 +60,9 @@ export default function TdsList() {
       }),
     [allRows, values.atm, values.fr, values.state, values.up, values.hc, values.ac, values.act, values.q],
   )
-  const columns = useTdsColumns({
-    rows,
-    contacts,
-    actions: (r: TdsRow) => {
-      const d = r.d
-      return (
-        <>
-          {d.status === 'Active' && !d.reviewedAt && apiEnabled && rights.verify ? (
-            <Button size="sm" variant="ghost" disabled={d.uploadedBy === actorName()} title={d.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => setReview(d)}>
-              Review
-            </Button>
-          ) : null}
-          {(rights.create || rights.verify) ? (
-            <Button size="sm" variant="secondary" icon={d.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(d.status === 'Active' ? `/operations/tds/upload?replace=${d.id}` : '/operations/tds/upload')}>
-              {d.status === 'Active' ? 'Replace' : 'Re-upload'}
-            </Button>
-          ) : null}
-          {d.status === 'Active' && (rights.verify || rights.approve) ? (
-            <Button size="sm" variant="danger" onClick={() => setWithdraw(d)}>
-              Withdraw
-            </Button>
-          ) : null}
-        </>
-      )
-    },
-  })
+  // client 15.12.2026: Review / Replace / Withdraw open from the ATM ID, not as row buttons
+  const [acting, setActing] = useState<TdsDoc | null>(null)
+  const columns = useTdsColumns({ rows, contacts, onAtm: (r: TdsRow) => setActing(r.d) })
   const opts = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort()
   const log = useMemo<LogRow[]>(
     () => docs.flatMap((d) => d.access.map((a, i) => ({ ...a, key: `${d.id}-${i}`, doc: d }))).sort((a, b) => b.at.localeCompare(a.at)),
@@ -286,6 +263,37 @@ export default function TdsList() {
       </Card>
 
       {withdraw ? <WithdrawModal key={withdraw.id} d={withdraw} onClose={() => setWithdraw(null)} /> : null}
+      {acting ? (
+        <Modal
+          open
+          onClose={() => setActing(null)}
+          title={`${acting.atmId || acting.franchiseName} · ${acting.id}`}
+          footer={<Button variant="secondary" onClick={() => setActing(null)}>Close</Button>}
+        >
+          <div className="space-y-3 text-[13px]">
+            <p className="text-muted">
+              {acting.franchiseName} · {acting.status === 'Active' ? 'Uploaded' : acting.status} · {acting.file.name}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {acting.status === 'Active' && !acting.reviewedAt && apiEnabled && rights.verify ? (
+                <Button size="sm" disabled={acting.uploadedBy === actorName()} title={acting.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => (setReview(acting), setActing(null))}>
+                  Review
+                </Button>
+              ) : null}
+              {rights.create || rights.verify ? (
+                <Button size="sm" variant="secondary" icon={acting.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(acting.status === 'Active' ? `/operations/tds/upload?replace=${acting.id}` : '/operations/tds/upload')}>
+                  {acting.status === 'Active' ? 'Replace' : 'Re-upload'}
+                </Button>
+              ) : null}
+              {acting.status === 'Active' && (rights.verify || rights.approve) ? (
+                <Button size="sm" variant="danger" onClick={() => (setWithdraw(acting), setActing(null))}>
+                  Withdraw
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </Modal>
+      ) : null}
       {review ? <ReviewModal key={review.id} d={review} onClose={() => setReview(null)} /> : null}
     </div>
   )
