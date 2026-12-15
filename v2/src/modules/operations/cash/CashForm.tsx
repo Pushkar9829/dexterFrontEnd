@@ -1,19 +1,19 @@
 // New / edit CBR or cash loading entry. Identification comes from the masters; the funding model of the ATM
 // must match the register (Full Funding → CBR, Self Funding → cash loading). Submit takes the bilingual
 // acknowledgement, then the record goes to CRM verification.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { useSites } from '@/data/network'
 import { ACK_VERSION } from '@/data/workflow'
-import { canCreateRole, checkSiteFor, clBalance, type CashDoc } from '@/data/cbr'
+import { canCreateRole, checkSiteFor, type CashDoc } from '@/data/cbr'
 import { Alert, Button, Card, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
-import { MoneyInput } from '~/ds/kit'
+import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { AckBlock, DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { cbrBaseOf, registerOf, type Register, type RegisterKey } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
-import { CRA_OPTIONS, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type CashDetails, type CashExtras } from './extras'
+import { BOX_TYPES, CRA_OPTIONS, boxTypeOfSite, fetchOpeningBalance, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type BoxType, type CashDetails, type CashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
 import { apiEnabled } from '@/data/opsApi'
 import { useTxnStore } from '@/data/txnData'
@@ -23,7 +23,10 @@ type FormState = {
   atmId: string; formName: string; date: string; lastDate: string; amount: string; dailyIndent: string; cashWithdrawal: string; openingBalance: string; remarks: string; documents: CashDoc[]
   // Sumit's form fields (8d8afe2): CBR Time / Loading Time, CRA Name, Last Day TXN Count / Amount, Withdrawal Indent, Type 1-4 grid
   eodTime: string; craName: string; lastDayTxnCount: string; lastDayTxnAmount: string; withdrawalIndent: string; cashDetails: CashDetails
+  // UAT 15.12.2026 upper box: '' = follow the site's default (WLA account mapping → WLA Account Based, else Axis Indent Based)
+  boxType: BoxType | ''; boxOpeningBalance: string; givenSettlement: string; closingBalance: string
 }
+const numStr = (v: number | null | undefined) => (v == null ? '' : String(v))
 
 export default function CashForm({ register: key }: { register: RegisterKey }) {
   const { pathname } = useLocation()
@@ -67,7 +70,14 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     lastDayTxnAmount: extras?.lastDayTxnAmount == null ? '' : String(extras.lastDayTxnAmount),
     withdrawalIndent: extras?.withdrawalIndent ?? '',
     cashDetails: extras?.cashDetails ?? {},
+    boxType: extras?.boxType ?? '',
+    boxOpeningBalance: numStr(extras?.boxOpeningBalance),
+    givenSettlement: numStr(extras?.givenSettlement),
+    closingBalance: numStr(extras?.closingBalance),
   }))
+  // the opening balance is auto-fetched until the user types one (a saved value counts as typed)
+  const [openingTouched, setOpeningTouched] = useState(() => extras?.boxOpeningBalance != null)
+  const [openingFrom, setOpeningFrom] = useState<null | { id: string | null; date: string }>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [ack, setAck] = useState<null | { asFranchise: boolean }>(null)
   const [busy, setBusy] = useState(false)
@@ -88,7 +98,23 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   // client 14.12.2026: Sumit's FR Name, Revised Indent and Cash in Hand. v2 does not store them, so they are shown
   // read-only from the franchise master, the day's transaction data and the grid's physical cash row.
   const txnRecs = useTxnStore().records
-  const chkSite = (check as { site?: { siteId: string; frId: string } } | null)?.site
+  const chkSite = (check as { site?: { siteId: string; frId: string; account?: { type?: string } } } | null)?.site
+  const boxType: BoxType = f.boxType || boxTypeOfSite(chkSite)
+  const isWla = boxType === 'WLA Account'
+  // UAT 15.12.2026: "Closing Balance — it will be next day opening balance auto fetched"
+  const atmKey = check?.ok ? check.snap.atmId : ''
+  useEffect(() => {
+    if (!isWla || !atmKey || !f.date || openingTouched) return
+    let live = true
+    void fetchOpeningBalance(reg.kind, atmKey, f.date, list.filter((r) => r.id !== editId)).then((o) => {
+      if (!live) return
+      setOpeningFrom(o ? { id: o.fromId, date: o.fromDate } : null)
+      setF((p) => ({ ...p, boxOpeningBalance: o ? String(o.amount) : '' }))
+    })
+    return () => {
+      live = false
+    }
+  }, [isWla, atmKey, f.date, openingTouched, reg.kind, list, editId])
   const frOwner = chkSite ? (getFranchise(chkSite.frId)?.owner ?? '') : ''
   const revisedIndent = chkSite ? txnRecs.find((t) => t.siteId === chkSite.siteId && t.txnDate === f.date)?.revisedIndent : undefined
   const cashInHand = rowTotalOrNull(f.cashDetails, 'physical')
@@ -122,8 +148,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     if (f.lastDayTxnCount !== '' && !/^\d+$/.test(f.lastDayTxnCount)) e.lastDayTxnCount = 'Enter a whole number.'
     if (f.lastDayTxnAmount !== '' && (Number.isNaN(Number(f.lastDayTxnAmount)) || Number(f.lastDayTxnAmount) < 0)) e.lastDayTxnAmount = 'Enter a valid amount.'
     if (!(n(f.amount) > 0)) e.amount = `${m.amountLabel} must be more than ₹0.`
-    for (const k of ['dailyIndent', 'cashWithdrawal', 'openingBalance'] as const) if (f[k] !== '' && (Number.isNaN(Number(f[k])) || Number(f[k]) < 0)) e[k] = 'Enter a valid amount.'
-    if (f.lastDate && f.date && f.lastDate > f.date) e.lastDate = 'The last date cannot be after the record date.'
+    for (const k of (isWla ? ['boxOpeningBalance', 'givenSettlement', 'closingBalance'] as const : ['dailyIndent'] as const)) if (f[k] !== '' && (Number.isNaN(Number(f[k])) || Number(f[k]) < 0)) e[k] = 'Enter a valid amount.'
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -138,6 +163,11 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     lastDayTxnAmount: f.lastDayTxnAmount === '' || Number.isNaN(Number(f.lastDayTxnAmount)) ? null : Number(f.lastDayTxnAmount),
     withdrawalIndent: f.withdrawalIndent.trim(),
     cashDetails: Object.keys(f.cashDetails).length ? f.cashDetails : undefined,
+    boxType,
+    // WLA Account Based only; switching back to Axis Indent Based clears them
+    boxOpeningBalance: isWla && f.boxOpeningBalance !== '' ? Number(f.boxOpeningBalance) : null,
+    givenSettlement: isWla && f.givenSettlement !== '' ? Number(f.givenSettlement) : null,
+    closingBalance: isWla && f.closingBalance !== '' ? Number(f.closingBalance) : null,
   })
 
   const saveDraft = async () => {
@@ -204,8 +234,15 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     setF((p) => ({ ...p, documents: [...p.documents, doc] }))
     setErrors((p) => ({ ...p, documents: '' }))
   }
-  const money = (k: 'amount' | 'dailyIndent' | 'cashWithdrawal' | 'openingBalance') => (
-    <MoneyInput value={f[k] === '' ? null : Math.round(Number(f[k]) * 100)} invalid={!!errors[k]} onChange={(p: number | null) => set(k, p == null ? '' : String(p / 100))} />
+  const money = (k: 'amount' | 'dailyIndent' | 'boxOpeningBalance' | 'givenSettlement' | 'closingBalance', after?: () => void) => (
+    <MoneyInput
+      value={f[k] === '' ? null : Math.round(Number(f[k]) * 100)}
+      invalid={!!errors[k]}
+      onChange={(p: number | null) => {
+        set(k, p == null ? '' : String(p / 100))
+        after?.()
+      }}
+    />
   )
 
   return (
@@ -233,7 +270,16 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
       ) : null}
 
       {/* client 13.12.2026: Sumit's cash loading form order (frontend-main CashLoadingForm.tsx): ATM & Franchise Information, then the cash grid */}
-      <Section title="ATM & Franchise Information" description="Identification fields come from the site, franchise and bank masters">
+      <Section
+        title="ATM & Franchise Information"
+        description="Identification fields come from the site, franchise and bank masters"
+        action={
+          <span className="flex flex-col items-end gap-1">
+            <Tabs inline tabs={BOX_TYPES.map((b) => ({ value: b.value, label: b.label }))} value={boxType} onChange={(v: BoxType) => set('boxType', v)} />
+            {!f.boxType && chkSite ? <span className="text-[11px] text-muted">Default from the site's account mapping</span> : null}
+          </span>
+        }
+      >
         <div className="grid gap-3 px-4 pt-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="CRA Name" htmlFor="cash-cra">
               <Select id="cash-cra" value={f.craName} onChange={onSelect((v) => set('craName', v))}>
@@ -274,58 +320,46 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
               <MoneyInput value={f.lastDayTxnAmount === '' ? null : Math.round(Number(f.lastDayTxnAmount) * 100)} invalid={!!errors.lastDayTxnAmount} onChange={(p: number | null) => set('lastDayTxnAmount', p == null ? '' : String(p / 100))} />
             </Field>
         </div>
-        <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Issued Indent" error={errors.dailyIndent} hint="From the franchise app">
-              {money('dailyIndent')}
-            </Field>
-            <Field label="Revised Indent" hint="From the day's transaction data">
-              <Input value={revisedIndent == null ? '' : inr(revisedIndent)} readOnly placeholder="—" />
-            </Field>
+        <div className={`grid gap-3 px-4 py-3 sm:grid-cols-2 ${isWla ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
+          {isWla ? (
+            <>
+              <Field label="Opening Balance (₹)" error={errors.boxOpeningBalance} hint={openingTouched ? 'Entered' : openingFrom ? `Previous day's closing balance${openingFrom.date ? ` (${day(openingFrom.date)})` : ''}` : 'Auto-fetched from the previous closing balance'}>
+                {money('boxOpeningBalance', () => setOpeningTouched(true))}
+              </Field>
+              <Field label="Given Settlement (₹)" error={errors.givenSettlement}>
+                {money('givenSettlement')}
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field label="Issued Indent" error={errors.dailyIndent} hint="From the franchise app">
+                {money('dailyIndent')}
+              </Field>
+              <Field label="Revised Indent" hint="From the day's transaction data">
+                <Input value={revisedIndent == null ? '' : inr(revisedIndent)} readOnly placeholder="—" />
+              </Field>
+            </>
+          )}
             <Field label="Withdrawal Indent">
               <Input value={f.withdrawalIndent} placeholder="--" maxLength={60} onChange={onSelect((v) => set('withdrawalIndent', v))} />
             </Field>
+          {isWla ? (
+            <Field label="Closing Balance (₹)" error={errors.closingBalance} hint="Next day's opening balance">
+              {money('closingBalance')}
+            </Field>
+          ) : null}
             <Field label="Loaded Amount (₹)" required error={errors.amount} hint={isCl ? 'Cash loaded · fills from the Cash Loading row of the grid below' : 'Cash replenished · fills from the Cash Replenishment row of the grid below'}>
               {money('amount')}
             </Field>
             <Field label="Cash in Hand (₹)" hint="Physical cash row of the grid below">
               <Input value={cashInHand == null ? '' : inr(cashInHand)} readOnly placeholder="—" />
             </Field>
-          <div className="sm:col-span-2 lg:col-span-5">
+          <div className={`sm:col-span-2 ${isWla ? 'lg:col-span-6' : 'lg:col-span-5'}`}>
               {check && !check.ok ? <Alert tone="error">{check.error}</Alert> : null}
               {check?.ok ? <Alert tone="success">{snap?.fundingModel} site. Identification fields are read-only (from the masters).</Alert> : null}
           </div>
         </div>
       </Section>
-
-      {isCl ? null : (
-      <Section title="Other details" description="Form, last date, withdrawal and balance (v2 verification fields)">
-        <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Form" required>
-              <Select value={f.formName} onChange={onSelect((v) => set('formName', v))}>
-                {m.formNames.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Last date" error={errors.lastDate} hint={lastApproved ? `Last approved: ${day(lastApproved.date)} (${lastApproved.id})` : 'Last cash replacement or relevant date'}>
-              <Input type="date" value={f.lastDate} onChange={onSelect((v) => set('lastDate', v))} invalid={!!errors.lastDate} />
-            </Field>
-            <Field label="Cash withdrawal" error={errors.cashWithdrawal} hint="From the franchise app">
-              {money('cashWithdrawal')}
-            </Field>
-            {isCl ? (
-              <>
-                <Field label="Opening balance" error={errors.openingBalance}>
-                  {money('openingBalance')}
-                </Field>
-                <Field label="Balance (provisional)" hint="Opening + loading − withdrawal; to be frozen with Finance and Operations">
-                  <Input disabled value={inr(clBalance({ openingBalance: n(f.openingBalance), amount: n(f.amount), cashWithdrawal: n(f.cashWithdrawal) }))} />
-                </Field>
-              </>
-            ) : null}
-        </div>
-      </Section>
-      )}
 
       <Section title="Cash & Transaction Details" description="Note count per type; Total = count × denomination">
         <CashDetailsTable

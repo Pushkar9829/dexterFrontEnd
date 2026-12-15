@@ -1,32 +1,35 @@
-// CBR register (Full Funding) and Cash loading register (Self Funding): one list per master, with the daily
-// queues as tabs. Same data, filters, export and record links (?record=ID) as the current Cash Replacement
-// Management / Detailed Cash Loading Register pages, which also replaces the CBR and Cash Loading hub pages.
+// CBR register (Full Funding) and Cash loading register (Self Funding): one list per master. Record links (?record=ID)
+// open the record (verification workflow). Client UAT 15.12.2026:
+// · CBR (/cbr/replenishment): Sumit's "Consolidated CBR Report" page same to same (frontend-main
+//   pages/cbr/CashReplenishment.tsx): From / To date, ATM ID, MF Name, Franchise Firm Name, Search + Reset, a
+//   "Consolidated report for ATM …" card with Total Records and Export, his 17 columns with View / Edit actions.
+// · Cash loading (/operations/cash-loading/register): Sumit's page frame (pages/operations/CashLoadingRegister.tsx)
+//   with the client's own columns; the ATM ID is the "click to edit" link to the record's entry form.
+// The amounts are the row totals of the record's Type 1-4 cash grid (note count × denomination).
 import { useMemo, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { KIND_META, canCreateRole, cbrMaster, clBalance, type CashKind, type CashRecord } from '@/data/cbr'
+import { KIND_META, canCreateRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import type { OpsStatus } from '@/data/workflow'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
-import { MiniTable, StatusPill, day, inr, onSelect, todayIso } from '../shared'
+import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { MiniTable, inr, onSelect, statusLabel, todayIso } from '../shared'
+import { DownloadMenu } from '../../reports/shared'
 import { cbrBaseOf, registerOf, type RegisterKey } from './kinds'
 import CashRecordPage from './CashRecord'
 import { rowTotalOrNull, useCashExtras, type CashExtras } from './extras'
 
-const TABS: { value: string; label: string; match: (r: CashRecord) => boolean }[] = [
-  { value: 'all', label: 'All', match: () => true },
-  { value: 'pv', label: 'Pending verification', match: (r) => r.status === 'Pending Verification' },
-  { value: 'pa', label: 'Pending approval', match: (r) => r.status === 'Pending Approval' },
-  { value: 'ret', label: 'Returned', match: (r) => r.status === 'Returned for Correction' },
-  { value: 'master', label: 'Approved and locked', match: (r) => r.locked },
-  { value: 'rej', label: 'Rejected', match: (r) => r.status === 'Rejected' },
-  { value: 'draft', label: 'Draft', match: (r) => r.status === 'Draft' },
-]
-const FILTERS = ['tab', 'q', 'fr', 'from', 'to'] as const
+const FILTERS = ['from', 'to', 'atm', 'mf', 'fr'] as const
+type Draft = Record<(typeof FILTERS)[number], string>
+const EMPTY: Draft = { from: '', to: '', atm: '', mf: '', fr: '' }
+
+/** yyyy-mm-dd → dd-mm-yyyy (Sumit's date format). */
+const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}` : iso || '—')
 
 export default function CashRegister({ register: key }: { register: RegisterKey }) {
   const [params] = useSearchParams()
@@ -36,6 +39,8 @@ export default function CashRegister({ register: key }: { register: RegisterKey 
   if (recordId) return <CashRecordPage key={recordId} reg={reg} id={recordId} />
   return <RegisterList key={key} reg={reg} />
 }
+
+type Col = { key: string; header: string; csv: (r: CashRecord, i: number) => string; cell: (r: CashRecord, i: number) => React.ReactNode; align?: 'left' | 'right' | 'center' }
 
 function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const { master, kind } = reg
@@ -49,78 +54,194 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const { values, page, update, params } = useUrlFilters(FILTERS)
   const [, setParams] = useSearchParams()
   const [limit, setLimit] = usePageSize(25)
-  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [summary, setSummary] = useState(false)
   const [about, setAbout] = useState(false)
   const { isReport } = useReportMode()
   const rl = (to: string) => (isReport ? `${to}${to.includes('?') ? '&' : '?'}source=report` : to)
-  const tab = TABS.find((t) => t.value === values.tab) ?? TABS[0]
-  // Sumit's register columns (EOD Time, Opening Balance, Purge Bin, Physical Cash) come from the form details
+  const canEdit = !isReport && canCreateRole(role)
   const extras = useCashExtras(kind)
   const xOf = (r: CashRecord): CashExtras | undefined => extras[r.id]
-  const opening = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'opening') ?? (isCl ? r.openingBalance : null)
-  const purge = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'purge')
-  const physical = (r: CashRecord) => rowTotalOrNull(xOf(r)?.cashDetails, 'physical')
   const grid = (r: CashRecord, key: string) => rowTotalOrNull(xOf(r)?.cashDetails, key)
-  const csvNum = (n: number | null) => (n == null ? '' : String(n))
+  // grid row first; then the upper-box balances of the 15.12 form (Axis Indent / WLA Account based), when saved
+  const opening = (r: CashRecord) => grid(r, 'opening') ?? xOf(r)?.boxOpeningBalance ?? (isCl ? r.openingBalance : null)
+  const closing = (r: CashRecord) => grid(r, 'closing') ?? xOf(r)?.closingBalance ?? null
+  const loading = (r: CashRecord) => grid(r, isCl ? 'loading' : 'replenishment') ?? r.amount
 
-  const franchises = useMemo(() => [...new Set(list.map((r) => r.franchiseName))].sort(), [list])
-  const base = useMemo(() => {
-    const needle = values.q.toLowerCase()
-    return list
-      .filter((r) => !needle || [r.id, r.atmId, r.siteId, r.franchiseName, r.frId].some((v) => v.toLowerCase().includes(needle)))
-      .filter((r) => !values.fr || r.franchiseName === values.fr)
-      .filter((r) => (!values.from || r.date >= values.from) && (!values.to || r.date <= values.to))
-  }, [list, values.q, values.fr, values.from, values.to])
-  const rows = useMemo(() => base.filter(tab.match).sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date))), [base, tab])
+  // Filter options and the default date range come from the master itself (From / To are required: they start at
+  // the first and last entry date, so the full register shows until the user narrows it).
+  const opts = useMemo(() => {
+    const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b))
+    const dates = list.map((r) => r.date).filter(Boolean).sort()
+    return {
+      atms: uniq(list.map((r) => r.atmId)),
+      mfs: uniq(list.map((r) => r.franchiseName)),
+      firms: [...new Map(list.map((r) => [r.frId, r.franchiseName])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
+      min: dates[0] ?? '',
+      max: dates[dates.length - 1] ?? '',
+    }
+  }, [list])
+  const applied: Draft = { ...EMPTY, ...values }
+  const [draft, setDraft] = useState<Draft>(applied)
+  const [seen, setSeen] = useState(applied)
+  if (FILTERS.some((k) => applied[k] !== seen[k])) {
+    setSeen(applied)
+    setDraft(applied)
+  }
+  const set = (k: keyof Draft) => onSelect((v) => setDraft((d) => ({ ...d, [k]: v })))
+
+  const rows = useMemo(
+    () =>
+      list
+        .filter((r) => (!values.from || r.date >= values.from) && (!values.to || r.date <= values.to))
+        .filter((r) => !values.atm || r.atmId === values.atm)
+        .filter((r) => !values.mf || r.franchiseName === values.mf)
+        .filter((r) => !values.fr || r.frId === values.fr)
+        .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date))),
+    [list, values.from, values.to, values.atm, values.mf, values.fr],
+  )
   const pageRows = rows.slice((page - 1) * limit, page * limit)
-  const filtered = Boolean(values.q || values.fr || values.from || values.to)
+  const filtered = FILTERS.some((k) => values[k])
 
+  const search = () => {
+    if (draft.from && draft.to && draft.from > draft.to) {
+      toast.error('From Date must be on or before To Date.')
+      return
+    }
+    update({ ...draft })
+  }
+  const reset = () => {
+    setDraft(EMPTY)
+    update({ ...EMPTY })
+  }
   const open = (id: string) => {
     const q = new URLSearchParams(params)
     q.set('record', id)
     setParams(q)
   }
-  // Clear keeps the current tab (as in the current app)
-  const clearAll = () => {
-    search.reset()
-    update({ q: '', fr: '', from: '', to: '' })
-  }
+  const editPath = (id: string) => (isCl ? `/operations/cash-loading/edit/${encodeURIComponent(id)}` : `${reg.formPath}?edit=${encodeURIComponent(id)}`)
   // Workflow status of the whole master (not filtered)
   const kpis = useMemo(() => {
-    const count = (t: string) => list.filter(TABS.find((x) => x.value === t)!.match).length
-    return { pv: count('pv'), pa: count('pa'), ret: count('ret'), master: count('master'), amount: list.filter((r) => r.locked).reduce((s, r) => s + r.amount, 0) }
+    const by = (s: OpsStatus) => list.filter((r) => r.status === s).length
+    return { pending: by('Pending Verification') + by('Pending Approval'), ret: by('Returned for Correction'), locked: list.filter((r) => r.locked).length }
   }, [list])
-  const exportCsv = () => {
+
+  const money = (key: string, header: string, f: (r: CashRecord) => number | null): Col => ({
+    key,
+    header,
+    align: 'right',
+    csv: (r) => {
+      const n = f(r)
+      return n == null ? '' : String(n)
+    },
+    cell: (r) => <span className="whitespace-nowrap tabular-nums">{inr(f(r))}</span>,
+  })
+  const sn: Col = { key: 'no', header: isCl ? 'S.N.' : 'No', align: 'center', csv: (_r, i) => String(i + 1), cell: (_r, i) => <span className="font-semibold tabular-nums text-ink">{i + 1}</span> }
+  const date: Col = { key: 'date', header: 'Date', align: 'center', csv: (r) => dmy(r.date), cell: (r) => <span className="whitespace-nowrap">{dmy(r.date)}</span> }
+  const remarks: Col = { key: 'rmk', header: 'Remarks', csv: (r) => r.remarks, cell: (r) => <span className="block max-w-[12rem] truncate text-xs" title={r.remarks}>{r.remarks || '—'}</span> }
+  const columns: Col[] = isCl
+    ? [
+        // client 15.12.2026: S.N. | Date | ATM ID | Franchise | Vault Open | Opening Balance | Dispensed | Purge Bin | Overage |
+        // Shortage | Physical Cash | Loading | Closing Balance | Counter | Remarks — "click to edit" on the ATM ID
+        sn,
+        date,
+        {
+          key: 'atm',
+          header: 'ATM ID',
+          csv: (r) => r.atmId,
+          cell: (r) =>
+            canEdit ? (
+              <Link to={editPath(r.id)} onClick={(e) => e.stopPropagation()} title={`Click to edit ${r.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">
+                {r.atmId}
+              </Link>
+            ) : (
+              <span className="font-medium whitespace-nowrap text-brand-700" title={`Open ${r.id}`}>{r.atmId}</span>
+            ),
+        },
+        { key: 'fr', header: 'Franchise', csv: (r) => r.franchiseName, cell: (r) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+        { key: 'vault', header: 'Vault Open', align: 'center', csv: (r) => xOf(r)?.eodTime ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
+        money('ob', 'Opening Balance', opening),
+        money('disp', 'Dispensed', (r) => grid(r, 'dispensed')),
+        money('pb', 'Purge Bin', (r) => grid(r, 'purge')),
+        money('ov', 'Overage', (r) => grid(r, 'overage')),
+        money('sh', 'Shortage', (r) => grid(r, 'shortage')),
+        money('pc', 'Physical Cash', (r) => grid(r, 'physical')),
+        money('ld', 'Loading', loading),
+        money('cb', 'Closing Balance', closing),
+        money('ctr', 'Counter', (r) => grid(r, 'switch')),
+        remarks,
+      ]
+    : [
+        // Sumit's Consolidated CBR Report columns, same order
+        sn,
+        date,
+        { key: 'atm', header: 'ATM ID', csv: (r) => r.atmId, cell: (r) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+        { key: 'mf', header: 'MF Name', csv: (r) => r.franchiseName, cell: (r) => <span className="block max-w-[14rem] truncate font-medium" title={r.franchiseName}>{r.franchiseName}</span> },
+        { key: 'ind', header: 'Indent No', align: 'center', csv: (r) => xOf(r)?.withdrawalIndent ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.withdrawalIndent || <span className="text-muted">—</span>}</span> },
+        { key: 'eod', header: 'EOD Time', align: 'center', csv: (r) => xOf(r)?.eodTime ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
+        money('ob', 'Opening Balance', opening),
+        money('disp', 'Dispense', (r) => grid(r, 'dispensed')),
+        money('pb', 'Purge Bin', (r) => grid(r, 'purge')),
+        money('ov', 'Overage', (r) => grid(r, 'overage')),
+        money('sh', 'Shortage', (r) => grid(r, 'shortage')),
+        money('pc', 'Physical Cash', (r) => grid(r, 'physical')),
+        money('ld', 'Loading', loading),
+        money('cb', 'Closing Balance', closing),
+        remarks,
+        money('sw', 'Switch Balance', (r) => grid(r, 'switch')),
+      ]
+
+  const atmLabel = values.atm || 'all ATMs'
+  const exportFile = (format: 'csv' | 'xlsx') => {
     downloadCsv(
-      `${m.master.toLowerCase().replace(/\s+/g, '-')}-${todayIso()}`,
-      ['Funding Model', 'Record ID', 'Date', 'EOD Time', 'Form', 'ATM ID', 'Site ID', 'Franchise ID', 'Franchise Firm Name', 'Bank', 'WLA Account', 'Opening Balance', 'Purge Bin', 'Physical Cash', m.amountLabel, 'Daily Indent', 'Cash Withdrawal', ...(isCl ? ['Balance (provisional)'] : []), 'Status', 'Locked', 'Channel', 'Submitted By', 'Verified By', 'Approved By'],
-      rows.map((r) => [
-        r.fundingModel, r.id, r.date, xOf(r)?.eodTime ?? '', r.formName, r.atmId, r.siteId, r.frId, r.franchiseName, r.bank, r.wlaAccount, csvNum(opening(r)), csvNum(purge(r)), csvNum(physical(r)),
-        String(r.amount), String(r.dailyIndent), String(r.cashWithdrawal),
-        ...(isCl ? [String(clBalance(r))] : []),
-        r.status, r.locked ? 'Yes' : 'No', r.channel, r.trail.submittedBy ?? '', r.trail.verifiedBy ?? '', r.trail.approvedBy ?? '',
-      ]),
+      isCl ? `cash-loading-register-${values.atm || 'all'}-${todayIso()}` : `consolidated-cbr-report-${values.atm || 'all'}-${todayIso()}`,
+      [...columns.map((c) => c.header), 'Record ID', 'Status'],
+      rows.map((r, i) => [...columns.map((c) => c.csv(r, i)), r.id, r.locked ? 'Approved & locked' : statusLabel(r.status)]),
     )
-    toast.success(`Exported ${rows.length} records`)
+    toast.success(`${isCl ? 'Cash loading register' : 'Consolidated CBR report'} exported (${format === 'xlsx' ? 'Excel-compatible CSV' : 'CSV'}, ${rows.length} records)`)
   }
+  const title = isCl ? 'Cash Loading Register' : isReport ? 'Cash Replenishment (CBR) Report' : 'Consolidated CBR Report'
+
+  const tableCols = [
+    ...columns.map((c) => ({ key: c.key, header: c.header, align: c.align, cell: (r: CashRecord) => c.cell(r, rows.indexOf(r)) })),
+    ...(isCl
+      ? []
+      : [
+          {
+            key: 'act',
+            header: 'Action',
+            align: 'center' as const,
+            cell: (r: CashRecord) => (
+              <span className="flex items-center justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                <Button size="sm" variant="ghost" icon="eye" title={`View ${r.id} (${r.locked ? 'approved and locked' : statusLabel(r.status)})`} aria-label={`View ${r.id}`} onClick={() => open(r.id)} />
+                {canEdit ? <Button size="sm" variant="ghost" icon="edit" title={`Edit ${r.id}`} aria-label={`Edit ${r.id}`} onClick={() => navigate(editPath(r.id))} /> : null}
+              </span>
+            ),
+          },
+        ]),
+  ]
+
+  const dateField = (k: 'from' | 'to', label: string) => (
+    <Field label={label} required>
+      <Input
+        type="date"
+        value={draft[k] || (k === 'from' ? opts.min : opts.max)}
+        min={k === 'to' ? draft.from || undefined : undefined}
+        max={k === 'from' ? draft.to || undefined : undefined}
+        onChange={set(k)}
+        aria-label={label}
+      />
+    </Field>
+  )
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        title={reg.title}
+        title={title}
         singleLine
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <span title={`${kpis.master} approved and locked in the ${m.master} · approved ${m.amountLabel.toLowerCase()} ${inr(kpis.amount)}`}>
-              <Badge>{list.length} records</Badge>
-            </span>
             <Badge tone={isCl ? 'warning' : 'violet'}>{m.funding} only</Badge>
-            {kpis.pv + kpis.pa ? (
-              <span title={`${kpis.pv} pending verification · ${kpis.pa} pending approval`}>
-                <Badge tone="warning">{kpis.pv + kpis.pa} pending</Badge>
-              </span>
-            ) : null}
+            {kpis.pending ? <Badge tone="warning">{kpis.pending} pending</Badge> : null}
             {kpis.ret ? <Badge tone="danger">{kpis.ret} returned</Badge> : null}
           </span>
         }
@@ -134,52 +255,83 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                 <LinkButton to={rl('/operations/alf')} variant="ghost" size="sm" icon="wallet">
                   ALF register
                 </LinkButton>
-              </>
-            ) : null}
-            {/* client 13.12.2026: Cash Replenishment Management (CBR) shows only the New CBR button */}
-            {isCl ? (
-              <>
                 <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
                 <Button variant="ghost" size="sm" icon="chart" onClick={() => setSummary(true)}>
                   Summary
                 </Button>
-                <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                  Export CSV
-                </Button>
               </>
             ) : null}
-            {canCreateRole(role) ? (
+            {canEdit ? (
               <Button size="sm" icon="plus" onClick={() => navigate(rl(reg.formPath))}>
-                {reg.newLabel}
+                {isCl ? 'New Cash Loading' : 'New CBR'}
               </Button>
             ) : null}
           </>
         }
       />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab.value} onChange={onSelect((v) => update({ tab: v === 'all' ? '' : v }))} aria-label="Status">
-            {TABS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.value === 'all' ? 'All statuses' : t.label} ({base.filter(t.match).length})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM ID, site ID, franchise" aria-label="Search records" />
-          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise Firm Name" title="Franchise Firm Name">
-            <option value="">All franchises</option>
-            {franchises.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" title="From date" />
-          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" title="To date" />
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+      <Card className="mb-3 shrink-0 p-4">
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-7">
+          {dateField('from', 'From Date')}
+          {dateField('to', 'To Date')}
+          <Field label="ATM ID">
+            <Select value={draft.atm} onChange={set('atm')} aria-label="ATM ID">
+              <option value="">Select ATM ID</option>
+              {opts.atms.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="MF Name">
+            <Select value={draft.mf} onChange={set('mf')} aria-label="MF Name">
+              <option value="">Select MF Name</option>
+              {opts.mfs.map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Franchise Firm Name">
+            <Select value={draft.fr} onChange={set('fr')} aria-label="Franchise Firm Name">
+              <option value="">Select Franchise</option>
+              {opts.firms.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name === id ? id : `${name} (${id})`}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="flex items-center gap-2 sm:col-span-2 xl:col-span-2">
+            <Button className="flex-1" size="sm" icon="search" onClick={search}>
+              Search
             </Button>
-          ) : null}
+            <Button className="flex-1" size="sm" variant="secondary" icon="refresh" onClick={reset}>
+              Reset
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-success-50 text-success-700">
+              <Icon name="file" size={16} />
+            </span>
+            <h2 className="text-[14px] font-semibold text-ink">{isCl ? `Cash loading register for ${values.atm ? `ATM ${values.atm}` : 'all ATMs'}` : `Consolidated report for ${values.atm ? `ATM ${atmLabel}` : atmLabel}`}</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[13px] font-semibold text-ink-soft">
+              Total Records : <span className="tabular-nums text-ink">{rows.length}</span>
+            </span>
+            {rows.length ? (
+              <DownloadMenu
+                items={[
+                  { label: 'Export as CSV', icon: 'fileText', onClick: () => exportFile('csv') },
+                  { label: 'Export as Excel', icon: 'file', onClick: () => exportFile('xlsx') },
+                ]}
+              />
+            ) : null}
+          </div>
         </div>
 
         {load.error && list.length ? (
@@ -203,56 +355,16 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             rows={pageRows}
             rowKey={(r: CashRecord) => r.id}
             onRowClick={(r: CashRecord) => open(r.id)}
-            minWidth={isCl ? 1540 : 1440}
+            minWidth={isCl ? 1700 : 1800}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'banknote'}
-                title={filtered ? 'No matching records' : `No ${tab.value === 'all' ? '' : `${tab.label.toLowerCase()} `}records`}
-                description={filtered ? 'Try another search, franchise or date range.' : `Records of the ${m.master} show up here once they are entered.`}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+                title={filtered ? 'No records found matching filters.' : 'No records'}
+                description={filtered ? 'Try another date range, ATM ID or franchise.' : `Records of the ${m.master} show up here once they are entered.`}
+                action={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Reset filters</Button> : null}
               />
             }
-            // client 13.12.2026: Sumit's Cash Loading Register / CBR Cash Replenishment columns, same order (frontend-main CashLoadingRegister.tsx,
-            // cbr/CashReplenishment.tsx); the
-            // amounts are the row totals of the record's Type 1-4 cash grid. Status stays last (verification workflow).
-            columns={[
-              { key: 'no', header: 'No', align: 'center', cell: (r: CashRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
-              { key: 'date', header: 'Date', cell: (r: CashRecord) => <span className="whitespace-nowrap">{day(r.date)}</span> },
-              { key: 'atm', header: 'ATM ID', cell: (r: CashRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
-              { key: 'fr', header: 'MF Name', cell: (r: CashRecord) => <span className="block max-w-[14rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-              { key: 'ind', header: 'Indent No', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.withdrawalIndent || <span className="text-muted">—</span>}</span> },
-              { key: 'eod', header: 'EOD Time', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
-              ...([
-                ['ob', 'Opening Balance', opening],
-                ['disp', 'Dispense', (r: CashRecord) => grid(r, 'dispensed')],
-                ['pb', 'Purge Bin', purge],
-                ['ov', 'Overage', (r: CashRecord) => grid(r, 'overage')],
-                ['sh', 'Shortage', (r: CashRecord) => grid(r, 'shortage')],
-                ['pc', 'Physical Cash', physical],
-                ['ld', 'Loading', (r: CashRecord) => grid(r, isCl ? 'loading' : 'replenishment') ?? r.amount],
-                ['cb', 'Closing Balance', (r: CashRecord) => grid(r, 'closing')],
-              ] as [string, string, (r: CashRecord) => number | null][]).map(([key, header, f]) => ({ key, header, align: 'right' as const, cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(f(r))}</span> })),
-              { key: 'rmk', header: 'Remarks', cell: (r: CashRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remarks}>{r.remarks || '—'}</span> },
-              { key: 'sw', header: 'Switch Balance', align: 'right', cell: (r: CashRecord) => <span className="whitespace-nowrap tabular-nums">{inr(grid(r, 'switch'))}</span> },
-              { key: 'st', header: 'Status', cell: (r: CashRecord) => <StatusPill status={r.status} locked={r.locked} /> },
-              {
-                key: 'act',
-                header: 'Action',
-                align: 'center',
-                cell: (r: CashRecord) => (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="eye"
-                    aria-label={`View ${r.id}`}
-                    onClick={(e: React.MouseEvent) => {
-                      e.stopPropagation()
-                      open(r.id)
-                    }}
-                  />
-                ),
-              },
-            ]}
+            columns={tableCols}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

@@ -2,7 +2,7 @@
 // lookup and the CSV import (validate rows, preview, import valid rows) — same calls as the current page.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IMPORT_HEADERS, commitImportAsync, createTxnAsync, emptyTxnInput, parseImportAsync, sampleCsv, useTxnStore, type ImportRow, type TxnInput, type TxnRecord } from '@/data/txnData'
+import { IMPORT_HEADERS, TXN_SPLIT, commitImportAsync, createTxnAsync, emptyTxnInput, hasSplitInput, parseImportAsync, sampleCsv, splitTotals, useTxnStore, type ImportRow, type TxnInput, type TxnRecord } from '@/data/txnData'
 import { useSites, type Site } from '@/data/network'
 import { AtmSearch, FetchedBoxes, FormFooter } from '../sumitForm'
 import { frNameOf } from '@/data/eodStore'
@@ -33,31 +33,39 @@ export default function TxnEntry() {
 const yesterday = (): string => new Date(Date.now() + 5.5 * 3600_000 - 86400_000).toISOString().slice(0, 10)
 
 type Cell = Partial<Record<keyof TxnInput, string>>
-/** Sumit's 11 particulars in his order; `calc` rows are worked out from the others. */
-const PARTICULARS: { key: keyof TxnInput | 'nonCash' | 'total'; label: string; calc?: boolean }[] = [
-  { key: 'withdrawalCount', label: 'Total Card & UPI Cash Count' },
-  { key: 'amount', label: 'Total Card & UPI AMT Dispensed' },
-  { key: 'depositCount', label: 'Total Card & UPI Deposit Count' },
-  { key: 'depositAmount', label: 'Total Card & UPI AMT Deposit' },
-  { key: 'nonCash', label: 'Total Card & UPI Non Cash Count', calc: true },
-  { key: 'txnCount', label: 'Total TXNs' },
-  { key: 'total', label: 'Total Amount', calc: true },
-  { key: 'issuedIndent', label: 'Issued Indent' },
-  { key: 'revisedIndent', label: 'Revised Indent' },
-  { key: 'withdrawalAmount', label: 'Withdrawal Amount' },
-  { key: 'loadedAmount', label: 'Loaded Amount' },
+type CalcKey = 'withdrawalCount' | 'depositCount' | 'amount' | 'depositAmount'
+type RowKey = CalcKey | 'nonFinancialCount' | (typeof TXN_SPLIT)[number]['key'] | 'issuedIndent' | 'revisedIndent' | 'withdrawalAmount' | 'loadedAmount'
+/**
+ * client UAT 15.12.2026: the 17 particulars in the client's order. The four Total Card & UPI rows (`calc`) are worked out
+ * from the card + UPI rows (71 = 46 + 25, 12 = 8 + 4); the rest are entered. The franchise enters the same figures in
+ * the mobile app; once saved they show here read-only.
+ */
+const PARTICULARS: { key: RowKey; label: string; calc?: boolean; money?: boolean }[] = [
+  { key: 'withdrawalCount', label: 'Total Card & UPI Cash Count', calc: true },
+  { key: 'depositCount', label: 'Total Card & UPI Deposit Count', calc: true },
+  { key: 'nonFinancialCount', label: 'Total Card & UPI Non Cash Count' },
+  { key: 'amount', label: 'Total Card & UPI Amt Dispensed', calc: true, money: true },
+  { key: 'depositAmount', label: 'Total Card & UPI Amt Deposit', calc: true, money: true },
+  ...TXN_SPLIT.map((x) => ({ key: x.key, label: x.label, money: x.money })),
+  { key: 'issuedIndent', label: 'Issued Indent / Settlement', money: true },
+  { key: 'revisedIndent', label: 'Revised Indent', money: true },
+  { key: 'withdrawalAmount', label: 'Withdrawal Amount', money: true },
+  { key: 'loadedAmount', label: 'Loaded Amount', money: true },
 ]
 const addDays = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + d * 86400_000).toISOString().slice(0, 10)
 const dotted = (iso: string) => iso.split('-').reverse().join('.')
+const str = (v: number | undefined | null) => (v == null ? '' : String(v))
+/** A saved record as table cells. Older records have only the totals: the card / UPI rows stay blank. */
 const fromRec = (r: TxnRecord): Cell => ({
-  withdrawalCount: String(r.withdrawalCount ?? ''), amount: String(r.amount ?? ''), depositCount: String(r.depositCount ?? ''), txnCount: String(r.txnCount ?? ''),
-  depositAmount: r.depositAmount == null ? '' : String(r.depositAmount), issuedIndent: r.issuedIndent == null ? '' : String(r.issuedIndent), revisedIndent: r.revisedIndent == null ? '' : String(r.revisedIndent),
-  withdrawalAmount: r.withdrawalAmount == null ? '' : String(r.withdrawalAmount), loadedAmount: r.loadedAmount == null ? '' : String(r.loadedAmount),
+  withdrawalCount: str(r.withdrawalCount), depositCount: str(r.depositCount), amount: str(r.amount), depositAmount: str(r.depositAmount),
+  nonFinancialCount: str(r.nonFinancialCount ?? Math.max(0, r.txnCount - r.withdrawalCount - r.depositCount)),
+  ...Object.fromEntries(TXN_SPLIT.map((x) => [x.key, str(r[x.key])])),
+  issuedIndent: str(r.issuedIndent), revisedIndent: str(r.revisedIndent), withdrawalAmount: str(r.withdrawalAmount), loadedAmount: str(r.loadedAmount),
 })
 const draftKey = (siteId: string) => `dexter.txn.draft.${siteId}`
 
 // client 14.12.2026: same as Sumit's Daily TXN Data page (frontend-main TxnDataDaily.tsx): Site Information,
-// Transaction Summary boxes, the 11 particulars for 4 days, then Back / Save Draft / Save Daily TXN.
+// Transaction Summary boxes, the particulars for 4 days (17 rows since UAT 15.12.2026), then Back / Save Draft / Save Daily TXN.
 function ManualEntry({ onDone }: { onDone: () => void }) {
   const toast = useToast()
   const { sites } = useSites()
@@ -91,12 +99,12 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
     }
   }
   const cell = (d: string): Cell => (saved.has(d) ? fromRec(saved.get(d)!) : (matrix[d] ?? {}))
-  const val = (d: string, k: (typeof PARTICULARS)[number]['key']) => {
+  const val = (d: string, k: RowKey) => {
     const c = cell(d)
-    const n = (x?: string) => Number(x || 0)
-    if (k === 'nonCash') return c.txnCount ? String(Math.max(0, n(c.txnCount) - n(c.withdrawalCount) - n(c.depositCount))) : ''
-    if (k === 'total') return c.amount || c.depositAmount ? String(n(c.amount) + n(c.depositAmount)) : ''
-    return c[k] ?? ''
+    if (saved.has(d) || !PARTICULARS.find((p) => p.key === k)?.calc) return c[k] ?? ''
+    // live totals while typing: card + UPI
+    const t = splitTotals(c)
+    return t.any ? String(t[k as CalcKey]) : ''
   }
   const edit = (d: string, k: keyof TxnInput, v: string) => setMatrix((p) => ({ ...p, [d]: { ...(p[d] ?? {}), [k]: v } }))
   const filled = dates.filter((d) => !saved.has(d) && Object.values(matrix[d] ?? {}).some((v) => v !== '' && v != null))
@@ -113,6 +121,10 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
     const errs: string[] = []
     let ok = 0
     for (const d of filled) {
+      if (!hasSplitInput(matrix[d] ?? {})) {
+        errs.push(`${dotted(d)}: enter the card / UPI withdrawal and deposit figures`)
+        continue
+      }
       const res = await createTxnAsync({ ...emptyTxnInput(), ...matrix[d], atmOrSite: site.atmId, txnDate: d, sourceRef: 'Daily TXN entry (web)' })
       if (res.error) errs.push(`${dotted(d)}: ${Object.values(res.error).join(' · ')}`)
       else {
@@ -203,14 +215,19 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
             </thead>
             <tbody>
               {PARTICULARS.map((p) => (
-                <tr key={p.key} className="border-t border-line">
-                  <td className="bg-brand-50 px-4 py-2 font-semibold whitespace-nowrap text-brand-700">{p.label}</td>
+                <tr key={p.key} className={`border-t border-line ${p.calc ? 'bg-sunken' : ''}`}>
+                  <td className="bg-brand-50 px-4 py-2 font-semibold whitespace-nowrap text-brand-700">
+                    {p.label}
+                    {p.calc ? <span className="ml-1.5 text-[10px] font-normal text-muted">auto</span> : null}
+                  </td>
                   {dates.map((d) => (
                     <td key={d} className="px-2 py-1.5 text-center">
                       {p.calc || saved.has(d) ? (
-                        <span className="tabular-nums text-ink-soft">{val(d, p.key) || '—'}</span>
+                        <span className={`tabular-nums ${p.calc ? 'font-semibold text-ink' : 'text-ink-soft'}`} title={p.calc ? 'Card + UPI (worked out)' : undefined}>
+                          {val(d, p.key) || '—'}
+                        </span>
                       ) : (
-                        <Input type="number" min={0} value={val(d, p.key)} placeholder="—" disabled={!site} onChange={onSelect((v) => edit(d, p.key as keyof TxnInput, v))} className="h-8 text-center" aria-label={`${p.label} ${dotted(d)}`} />
+                        <Input type="number" min={0} step={p.money ? '0.01' : '1'} inputMode={p.money ? 'decimal' : 'numeric'} value={val(d, p.key)} placeholder="—" disabled={!site} onChange={onSelect((v) => edit(d, p.key, v))} className="h-8 text-center" aria-label={`${p.label} ${dotted(d)}`} />
                       )}
                     </td>
                   ))}

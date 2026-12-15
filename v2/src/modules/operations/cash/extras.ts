@@ -51,14 +51,28 @@ export type CashExtras = {
   lastDayTxnAmount?: number | null // rupees
   withdrawalIndent?: string
   cashDetails?: CashDetails
+  // UAT 15.12.2026 upper box: Axis Indent Based | WLA Account Based (rupees; null = blank)
+  boxType?: BoxType
+  boxOpeningBalance?: number | null
+  givenSettlement?: number | null
+  closingBalance?: number | null
 }
+
+/** UAT 15.12.2026: the two upper-box types of the daily form (values as stored by the backend). */
+export const BOX_TYPES = [
+  { value: 'Axis Indent', label: 'Axis Indent Based' },
+  { value: 'WLA Account', label: 'WLA Account Based' },
+] as const
+export type BoxType = (typeof BOX_TYPES)[number]['value']
+/** Default box type of a site: a WLA settlement account mapping → WLA Account Based, else Axis Indent Based. */
+export const boxTypeOfSite = (site?: { account?: { type?: string } } | null): BoxType => (String(site?.account?.type ?? '').toUpperCase() === 'WLA' ? 'WLA Account' : 'Axis Indent')
 
 /** Σ count × denomination of one particular row (₹). */
 export const rowTotal = (d: CashDetails | undefined, key: string) => (d?.[key] ?? []).reduce<number>((s, n, i) => s + (n ?? 0) * (CASH_TYPES[i]?.value ?? 0), 0)
 /** Row total, or null when the row was never filled. */
 export const rowTotalOrNull = (d: CashDetails | undefined, key: string) => (d?.[key]?.some((n) => n != null) ? rowTotal(d, key) : null)
 
-type ApiExtras = { recordId: string; eodTime?: string; craName?: string; lastDayTxnCount?: number | null; lastDayTxnAmountPaise?: number | null; withdrawalIndent?: string; cashDetails?: CashDetails }
+type ApiExtras = { recordId: string; eodTime?: string; craName?: string; lastDayTxnCount?: number | null; lastDayTxnAmountPaise?: number | null; withdrawalIndent?: string; cashDetails?: CashDetails; boxType?: BoxType; boxOpeningBalancePaise?: number | null; givenSettlementPaise?: number | null; closingBalancePaise?: number | null }
 const fromApi = (a: ApiExtras): CashExtras => ({
   eodTime: a.eodTime ?? '',
   craName: a.craName ?? '',
@@ -66,7 +80,12 @@ const fromApi = (a: ApiExtras): CashExtras => ({
   lastDayTxnAmount: a.lastDayTxnAmountPaise == null ? null : fromPaise(a.lastDayTxnAmountPaise),
   withdrawalIndent: a.withdrawalIndent ?? '',
   cashDetails: a.cashDetails,
+  boxType: a.boxType ?? 'Axis Indent',
+  boxOpeningBalance: a.boxOpeningBalancePaise == null ? null : fromPaise(a.boxOpeningBalancePaise),
+  givenSettlement: a.givenSettlementPaise == null ? null : fromPaise(a.givenSettlementPaise),
+  closingBalance: a.closingBalancePaise == null ? null : fromPaise(a.closingBalancePaise),
 })
+const paiseOrNull = (v: number | null | undefined) => (v == null ? null : toPaise(v))
 const toApi = (x: CashExtras) => ({
   eodTime: x.eodTime ?? '',
   craName: x.craName ?? '',
@@ -74,6 +93,10 @@ const toApi = (x: CashExtras) => ({
   lastDayTxnAmountPaise: x.lastDayTxnAmount == null ? null : toPaise(x.lastDayTxnAmount),
   withdrawalIndent: x.withdrawalIndent ?? '',
   ...(x.cashDetails ? { cashDetails: x.cashDetails } : {}),
+  ...(x.boxType ? { boxType: x.boxType } : {}),
+  ...(x.boxOpeningBalance !== undefined ? { boxOpeningBalancePaise: paiseOrNull(x.boxOpeningBalance) } : {}),
+  ...(x.givenSettlement !== undefined ? { givenSettlementPaise: paiseOrNull(x.givenSettlement) } : {}),
+  ...(x.closingBalance !== undefined ? { closingBalancePaise: paiseOrNull(x.closingBalance) } : {}),
 })
 
 const KINDS: CashKind[] = ['CBR', 'Cash Loading']
@@ -126,4 +149,28 @@ export async function saveCashExtras(kind: CashKind, id: string, x: CashExtras):
     }
   } else stores[kind].set((p) => ({ ...p, [id]: x }))
   return { ok: true }
+}
+
+/** UAT 15.12.2026 (WLA Account Based): the ATM's opening balance for a date — the closing balance of its latest earlier
+ *  entry, auto-fetched. API mode → GET /opening-balance; mock mode → the local records + extras. */
+export async function fetchOpeningBalance(
+  kind: CashKind,
+  atmId: string,
+  date: string,
+  local: { id: string; atmId: string; date: string; status: string }[],
+): Promise<{ amount: number; fromId: string | null; fromDate: string } | null> {
+  if (!atmId || !date) return null
+  if (apiEnabled) {
+    try {
+      const r = await get<{ openingBalancePaise: number | null; fromRecordId: string | null; fromDate: string | null }>(`${cashBase(kind)}/opening-balance`, { atmId, date })
+      return r.openingBalancePaise == null ? null : { amount: fromPaise(r.openingBalancePaise), fromId: r.fromRecordId, fromDate: r.fromDate ?? '' }
+    } catch {
+      return null
+    }
+  }
+  const xs = stores[kind].get()
+  const prev = local
+    .filter((r) => r.atmId === atmId && r.date < date && r.status !== 'Rejected' && xs[r.id]?.closingBalance != null)
+    .sort((a, b) => b.date.localeCompare(a.date))[0]
+  return prev ? { amount: xs[prev.id]!.closingBalance!, fromId: prev.id, fromDate: prev.date } : null
 }

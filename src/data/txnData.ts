@@ -52,6 +52,15 @@ export type TxnRecord = {
   revisedIndent?: number
   withdrawalAmount?: number
   loadedAmount?: number
+  /** client UAT 15.12.2026: card / UPI breakdown (counts; amounts in rupees). Absent on older records (totals only). */
+  cardWithdrawalCount?: number
+  cardWithdrawalAmount?: number
+  cardDepositCount?: number
+  cardDepositAmount?: number
+  upiWithdrawalCount?: number
+  upiWithdrawalAmount?: number
+  upiDepositCount?: number
+  upiDepositAmount?: number
   sourceRef: string // source file name or reference
   importBatch?: string
   entryMode: 'Manual' | 'Import'
@@ -117,7 +126,44 @@ export const TXN_EXTRAS = [
   { key: 'loadedAmount', api: 'loadedAmountPaise', label: 'Loaded Amount' },
 ] as const
 export type TxnExtraKey = (typeof TXN_EXTRAS)[number]['key']
-export type TxnInput = { atmOrSite: string; txnDate: string; txnCount: string; amount: string; withdrawalCount: string; depositCount: string; sourceRef: string } & Partial<Record<TxnExtraKey, string>>
+
+/**
+ * client UAT 15.12.2026: card / UPI breakdown of the day, entered by the franchise (mobile app) or a CRM Executive (web).
+ * Totals are computed from it: cash count = card + UPI withdrawals, deposit count = card + UPI deposits, amount dispensed
+ * = card + UPI dispense amount, deposit amount = card + UPI deposit amount, total TXNs = cash + deposit + non-cash.
+ */
+export const TXN_SPLIT = [
+  { key: 'cardWithdrawalCount', label: 'Card Withdrawal Cash Count', money: false },
+  { key: 'cardWithdrawalAmount', label: 'Card Withdrawal Dispense Amount', money: true },
+  { key: 'cardDepositCount', label: 'Card Deposit Count', money: false },
+  { key: 'cardDepositAmount', label: 'Card Deposit Amount', money: true },
+  { key: 'upiWithdrawalCount', label: 'UPI Withdrawal Cash Count', money: false },
+  { key: 'upiWithdrawalAmount', label: 'UPI Withdrawal Dispense Amount', money: true },
+  { key: 'upiDepositCount', label: 'UPI Deposit Count', money: false },
+  { key: 'upiDepositAmount', label: 'UPI Deposit Amount', money: true },
+] as const
+export type TxnSplitKey = (typeof TXN_SPLIT)[number]['key']
+/** API field of a breakdown part (counts keep their name, amounts are paise). */
+export const splitApiKey = (k: TxnSplitKey) => (k.endsWith('Amount') ? `${k}Paise` : k)
+export type TxnInput = { atmOrSite: string; txnDate: string; txnCount: string; amount: string; withdrawalCount: string; depositCount: string; sourceRef: string; nonFinancialCount?: string } & Partial<Record<TxnExtraKey | TxnSplitKey, string>>
+export const hasSplitInput = (i: Partial<Record<TxnSplitKey, string>>) => TXN_SPLIT.some((x) => (i[x.key] ?? '') !== '')
+/** Totals implied by a card / UPI breakdown (strings as typed; '' when nothing is entered). */
+export function splitTotals(i: Partial<Record<TxnSplitKey | 'nonFinancialCount', string | number | undefined>>) {
+  const n = (k: TxnSplitKey | 'nonFinancialCount') => Number(i[k] || 0)
+  const any = TXN_SPLIT.some((x) => i[x.key] !== undefined && i[x.key] !== '')
+  const withdrawalCount = n('cardWithdrawalCount') + n('upiWithdrawalCount')
+  const depositCount = n('cardDepositCount') + n('upiDepositCount')
+  return {
+    any, withdrawalCount, depositCount, nonFinancialCount: n('nonFinancialCount'), txnCount: withdrawalCount + depositCount + n('nonFinancialCount'),
+    amount: n('cardWithdrawalAmount') + n('upiWithdrawalAmount'), depositAmount: n('cardDepositAmount') + n('upiDepositAmount'),
+  }
+}
+/** Fills the total fields of an input from its breakdown (no-op when no breakdown was entered). */
+export function withSplitTotals(i: TxnInput): TxnInput {
+  if (!hasSplitInput(i)) return i
+  const t = splitTotals(i)
+  return { ...i, withdrawalCount: String(t.withdrawalCount), depositCount: String(t.depositCount), txnCount: String(t.txnCount), amount: String(t.amount), depositAmount: String(t.depositAmount), nonFinancialCount: String(t.nonFinancialCount) }
+}
 export const emptyTxnInput = (): TxnInput => ({ atmOrSite: '', txnDate: '', txnCount: '', amount: '', withdrawalCount: '', depositCount: '', sourceRef: '' })
 
 export const resolveSite = (q: string): Site | undefined => {
@@ -126,8 +172,14 @@ export const resolveSite = (q: string): Site | undefined => {
   return siteByAtm(v) ?? siteStore.get().sites.find((s) => s.siteId.toLowerCase() === v.toLowerCase())
 }
 
-export function validateTxn(i: TxnInput, existing: TxnRecord[], ignoreId?: string): Record<string, string> {
+export function validateTxn(input: TxnInput, existing: TxnRecord[], ignoreId?: string): Record<string, string> {
+  const i = withSplitTotals(input)
   const e: Record<string, string> = {}
+  for (const x of TXN_SPLIT) {
+    const v = i[x.key] ?? ''
+    if (v !== '' && !(x.money ? Number(v) >= 0 : Number.isInteger(Number(v)) && Number(v) >= 0)) e[x.key] = x.money ? 'Amount ≥ 0' : 'Whole number ≥ 0'
+  }
+  if ((i.nonFinancialCount ?? '') !== '' && !(Number.isInteger(Number(i.nonFinancialCount)) && Number(i.nonFinancialCount) >= 0)) e.nonFinancialCount = 'Whole number ≥ 0'
   const s = resolveSite(i.atmOrSite)
   if (!s) e.atmOrSite = 'ATM / Site ID not found in Site Master'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(i.txnDate)) e.txnDate = 'Transaction date is required'
@@ -149,7 +201,8 @@ function nextId(st: TxnState, plus = 0) {
   return `TXN-${String(st.records.reduce((m, r) => Math.max(m, Number(r.id.slice(4)) || 0), 0) + 1 + plus).padStart(5, '0')}`
 }
 
-export function createTxn(i: TxnInput): { error?: Record<string, string>; rec?: TxnRecord } {
+export function createTxn(input: TxnInput): { error?: Record<string, string>; rec?: TxnRecord } {
+  const i = withSplitTotals(input)
   const st = txnStore.get()
   const e = validateTxn(i, st.records)
   if (Object.keys(e).length) return { error: e }
@@ -157,6 +210,8 @@ export function createTxn(i: TxnInput): { error?: Record<string, string>; rec?: 
   const rec: TxnRecord = {
     id: nextId(st), siteId: s.siteId, atmId: s.atmId, frId: s.frId, franchiseName: frNameOf(s.frId), txnDate: i.txnDate, txnCount: Number(i.txnCount), amount: Number(i.amount),
     withdrawalCount: Number(i.withdrawalCount || 0), depositCount: Number(i.depositCount || 0), sourceRef: i.sourceRef.trim(), entryMode: 'Manual', verification: 'Pending Verification',
+    ...(i.nonFinancialCount ? { nonFinancialCount: Number(i.nonFinancialCount) } : {}),
+    ...Object.fromEntries([...TXN_EXTRAS, ...TXN_SPLIT].filter((x) => (i[x.key] ?? '') !== '').map((x) => [x.key, Number(i[x.key])])),
     trail: { ...newTrail(), submittedBy: actorName(), submittedAt: nowIso() }, history: [{ at: nowIso(), by: actorName(), text: 'Created manually' }],
   }
   txnStore.set((x) => ({ ...x, records: [rec, ...x.records] }))
@@ -170,14 +225,18 @@ const FIELDS: { key: keyof TxnRecord & keyof TxnInput; label: string }[] = [
 ]
 
 /** Edits are versioned (old / new / reason). A verified record goes back to Pending Verification after an edit. */
-export function editTxn(id: string, i: TxnInput, reason: string): { error?: Record<string, string> } {
+export function editTxn(id: string, input: TxnInput, reason: string): { error?: Record<string, string> } {
+  const i = withSplitTotals(input)
   const st = txnStore.get()
   const r = st.records.find((x) => x.id === id)
   if (!r) return { error: { form: 'Record not found' } }
   const e = validateTxn({ ...i, atmOrSite: r.atmId }, st.records, id)
   if (!reason.trim()) e.reason = 'Modification reason is required'
   if (Object.keys(e).length) return { error: e }
-  const next: Partial<TxnRecord> = { txnDate: i.txnDate, txnCount: Number(i.txnCount), amount: Number(i.amount), withdrawalCount: Number(i.withdrawalCount || 0), depositCount: Number(i.depositCount || 0), sourceRef: i.sourceRef.trim() }
+  const next: Partial<TxnRecord> = {
+    txnDate: i.txnDate, txnCount: Number(i.txnCount), amount: Number(i.amount), withdrawalCount: Number(i.withdrawalCount || 0), depositCount: Number(i.depositCount || 0), sourceRef: i.sourceRef.trim(),
+    ...Object.fromEntries([...TXN_EXTRAS, ...TXN_SPLIT].filter((x) => (i[x.key] ?? '') !== '').map((x) => [x.key, Number(i[x.key])])),
+  }
   const mods = FIELDS.filter((f) => String(r[f.key]) !== String(next[f.key])).map((f) => ({ at: nowIso(), by: actorName(), field: f.label, oldValue: String(r[f.key]), newValue: String(next[f.key]), reason: reason.trim() }))
   if (!mods.length) return { error: { form: 'Nothing changed' } }
   txnStore.set((x) => ({
@@ -275,9 +334,16 @@ export function sampleCsv() {
 }
 
 export function exportTxnCsv(rows: TxnRecord[], name = 'transaction-data') {
-  downloadCsv(name, ['Record ID', 'Site ID', 'ATM ID', 'Franchise', 'Date', 'Txn count', 'Withdrawals', 'Deposits', 'Amount', 'Source', 'Batch', 'Mode', 'Verification', 'Verified by', 'Created by'], rows.map((r) => [
-    r.id, r.siteId, r.atmId, r.franchiseName, r.txnDate, String(r.txnCount), String(r.withdrawalCount), String(r.depositCount), String(r.amount), r.sourceRef, r.importBatch ?? '', r.entryMode, r.verification, r.verifiedBy ?? '', r.trail.createdBy,
-  ]))
+  const o = (v?: number) => (v == null ? '' : String(v))
+  downloadCsv(
+    name,
+    ['Record ID', 'Site ID', 'ATM ID', 'Franchise', 'Date', 'Total Card & UPI Cash Count', 'Total Card & UPI Deposit Count', 'Total Card & UPI Non Cash Count', 'Total Card & UPI Amt Dispensed', 'Total Card & UPI Amt Deposit', ...TXN_SPLIT.map((x) => x.label), 'Total TXNs', 'Issued Indent / Settlement', 'Revised Indent', 'Withdrawal Amount', 'Loaded Amount', 'Source', 'Batch', 'Mode', 'Verification', 'Verified by', 'Created by'],
+    rows.map((r) => [
+      r.id, r.siteId, r.atmId, r.franchiseName, r.txnDate, String(r.withdrawalCount), String(r.depositCount), String(r.nonFinancialCount ?? Math.max(0, r.txnCount - r.withdrawalCount - r.depositCount)), String(r.amount), o(r.depositAmount),
+      ...TXN_SPLIT.map((x) => o(r[x.key])), String(r.txnCount), o(r.issuedIndent), o(r.revisedIndent), o(r.withdrawalAmount), o(r.loadedAmount),
+      r.sourceRef, r.importBatch ?? '', r.entryMode, r.verification, r.verifiedBy ?? '', r.trail.createdBy,
+    ]),
+  )
 }
 
 // ── API mode (backend /txn-data) ─────────────────────────────────────────
@@ -286,12 +352,14 @@ export type ApiTxn = {
   txnId: string; siteId: string; atmId: string; frId: string; franchiseName: string; funding?: string; txnDate: string; month?: string
   txnCount: number; withdrawalCount: number; depositCount: number; nonFinancialCount?: number; amountPaise: number; sourceRef?: string; importBatch?: string
   depositAmountPaise?: number; issuedIndentPaise?: number; revisedIndentPaise?: number; withdrawalAmountPaise?: number; loadedAmountPaise?: number
+  cardWithdrawalCount?: number; cardWithdrawalAmountPaise?: number; cardDepositCount?: number; cardDepositAmountPaise?: number
+  upiWithdrawalCount?: number; upiWithdrawalAmountPaise?: number; upiDepositCount?: number; upiDepositAmountPaise?: number
   entryMode: 'Manual' | 'Import'; verification: TxnVerification; verifiedBy?: string; verifiedByName?: string; verifiedAt?: string; returnReason?: string
   createdBy?: string; createdByName?: string; lastEditedBy?: string; version?: number; versions?: ApiVersion[]; history?: { at: string; by: string; text: string }[]; createdAt?: string; updatedAt?: string
 }
 type ApiBatch = { batchId: string; fileName: string; at: string; by: string; byName?: string; total: number; accepted: number; rejected: number; rowErrors?: { line: number; messages: string[] }[] }
 
-const FIELD_LABEL: Record<string, string> = { txnDate: 'Transaction date', txnCount: 'Transaction count', amountPaise: 'Amount', withdrawalCount: 'Withdrawal count', depositCount: 'Deposit count', nonFinancialCount: 'Non-financial count', sourceRef: 'Source reference', depositAmountPaise: 'Deposit amount', issuedIndentPaise: 'Issued indent', revisedIndentPaise: 'Revised indent', withdrawalAmountPaise: 'Withdrawal amount', loadedAmountPaise: 'Loaded amount' }
+const FIELD_LABEL: Record<string, string> = { txnDate: 'Transaction date', txnCount: 'Transaction count', amountPaise: 'Amount', withdrawalCount: 'Withdrawal count', depositCount: 'Deposit count', nonFinancialCount: 'Non-financial count', sourceRef: 'Source reference', depositAmountPaise: 'Deposit amount', issuedIndentPaise: 'Issued indent', revisedIndentPaise: 'Revised indent', withdrawalAmountPaise: 'Withdrawal amount', loadedAmountPaise: 'Loaded amount', ...Object.fromEntries(TXN_SPLIT.map((x) => [splitApiKey(x.key), x.label])) }
 
 export function fromApiTxn(r: ApiTxn): TxnRecord {
   const createdBy = r.createdByName ?? r.createdBy ?? ''
@@ -309,6 +377,7 @@ export function fromApiTxn(r: ApiTxn): TxnRecord {
     id: r.txnId, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, txnDate: r.txnDate, txnCount: r.txnCount, amount: fromPaise(r.amountPaise),
     withdrawalCount: r.withdrawalCount ?? 0, depositCount: r.depositCount ?? 0, nonFinancialCount: r.nonFinancialCount,
     ...Object.fromEntries(TXN_EXTRAS.filter((x) => r[x.api] !== undefined).map((x) => [x.key, fromPaise(r[x.api]!)])),
+    ...Object.fromEntries(TXN_SPLIT.map((x) => [x.key, (r as unknown as Record<string, number | undefined>)[splitApiKey(x.key)]] as const).filter(([, v]) => v != null).map(([k, v]) => [k, k.endsWith('Amount') ? fromPaise(v!) : v])),
     sourceRef: r.sourceRef ?? '', importBatch: r.importBatch, entryMode: r.entryMode, verification: r.verification,
     verifiedBy: r.verifiedByName ?? r.verifiedBy, verifiedAt: r.verifiedAt, returnReason: r.returnReason,
     trail: { createdBy, createdAt, submittedBy: createdBy, submittedAt: createdAt, modifications, documents: [], taskRefs: [] },
@@ -337,15 +406,19 @@ export async function fetchTxnDetail(id: string): Promise<TxnRecord | undefined>
 
 const num = (v: string) => (v === '' ? undefined : Number(v))
 const extrasBody = (i: TxnInput) => Object.fromEntries(TXN_EXTRAS.filter((x) => (i[x.key] ?? '') !== '').map((x) => [x.api, toPaise(Number(i[x.key]))]))
+/** Card / UPI breakdown for the API (all eight parts, blanks = 0) plus the non-cash count; {} when no breakdown. */
+const splitBody = (i: TxnInput): Record<string, number> =>
+  hasSplitInput(i) ? { ...Object.fromEntries(TXN_SPLIT.map((x) => [splitApiKey(x.key), x.money ? toPaise(Number(i[x.key] || 0)) : Number(i[x.key] || 0)])), nonFinancialCount: Number(i.nonFinancialCount || 0) } : {}
 
 /** Create (API mode: POST /txn-data; mock: local store). Local field validation runs first either way. */
-export async function createTxnAsync(i: TxnInput): Promise<{ error?: Record<string, string>; rec?: TxnRecord }> {
-  if (!apiEnabled) return createTxn(i)
+export async function createTxnAsync(input: TxnInput): Promise<{ error?: Record<string, string>; rec?: TxnRecord }> {
+  if (!apiEnabled) return createTxn(input)
+  const i = withSplitTotals(input)
   const e = validateTxn(i, txnStore.get().records)
   if (Object.keys(e).length) return { error: e }
   try {
     const r = await apiCall(() =>
-      post<ApiTxn>('/txn-data', { atmOrSite: i.atmOrSite.trim(), txnDate: i.txnDate, txnCount: Number(i.txnCount), withdrawalCount: num(i.withdrawalCount), depositCount: num(i.depositCount), amountPaise: toPaise(Number(i.amount)), sourceRef: i.sourceRef.trim() || undefined, ...extrasBody(i) }),
+      post<ApiTxn>('/txn-data', { atmOrSite: i.atmOrSite.trim(), txnDate: i.txnDate, txnCount: Number(i.txnCount), withdrawalCount: num(i.withdrawalCount), depositCount: num(i.depositCount), amountPaise: toPaise(Number(i.amount)), sourceRef: i.sourceRef.trim() || undefined, ...extrasBody(i), ...splitBody(i) }),
     )
     return { rec: upsertTxn(r) }
   } catch (err) {
@@ -353,8 +426,9 @@ export async function createTxnAsync(i: TxnInput): Promise<{ error?: Record<stri
   }
 }
 
-export async function editTxnAsync(id: string, i: TxnInput, reason: string): Promise<{ error?: Record<string, string> }> {
-  if (!apiEnabled) return editTxn(id, i, reason)
+export async function editTxnAsync(id: string, input: TxnInput, reason: string): Promise<{ error?: Record<string, string> }> {
+  if (!apiEnabled) return editTxn(id, input, reason)
+  const i = withSplitTotals(input)
   const r = txnStore.get().records.find((x) => x.id === id)
   if (!r) return { error: { form: 'Record not found' } }
   const e = validateTxn({ ...i, atmOrSite: r.atmId }, txnStore.get().records, id)
@@ -368,6 +442,14 @@ export async function editTxnAsync(id: string, i: TxnInput, reason: string): Pro
   if (toPaise(Number(i.amount)) !== toPaise(r.amount)) body.amountPaise = toPaise(Number(i.amount))
   if (i.sourceRef.trim() !== r.sourceRef) body.sourceRef = i.sourceRef.trim()
   for (const x of TXN_EXTRAS) if ((i[x.key] ?? '') !== '' && toPaise(Number(i[x.key])) !== toPaise(r[x.key] ?? -1)) body[x.api] = toPaise(Number(i[x.key]))
+  if (hasSplitInput(i)) {
+    // breakdown given: send the changed parts; the server recomputes the totals (drop the total fields set above)
+    for (const k of ['txnCount', 'withdrawalCount', 'depositCount', 'amountPaise', 'depositAmountPaise']) delete body[k]
+    for (const [k, v] of Object.entries(splitBody(i))) {
+      const cur = k === 'nonFinancialCount' ? r.nonFinancialCount : (r as unknown as Record<string, number | undefined>)[k.replace(/Paise$/, '')]
+      if ((k.endsWith('Paise') ? toPaise(cur ?? -1) : (cur ?? -1)) !== v) body[k] = v
+    }
+  } else if ((i.nonFinancialCount ?? '') !== '' && Number(i.nonFinancialCount) !== (r.nonFinancialCount ?? -1)) body.nonFinancialCount = Number(i.nonFinancialCount)
   if (Object.keys(body).length === 1) return { error: { form: 'Nothing changed' } }
   try {
     upsertTxn(await apiCall(() => patch<ApiTxn>(`/txn-data/${encodeURIComponent(id)}`, body)))

@@ -1,13 +1,16 @@
 // Transaction data for the franchise's own mapped sites: totals on top, ATM / period filters, one row per ATM-day.
-// READ-ONLY (spec §8, UAT 14), entered by Dexter CRM. Same data as v1 (MobileTransactionsScreen).
+// Same data as v1 (MobileTransactionsScreen). Client UAT 15.12.2026: the franchise also enters the day's card / UPI
+// figures here ("Enter daily TXN", transactions/Entry.tsx); a CRM Executive verifies and corrects them on the web.
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Building2, Eye, IndianRupee, Lock, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, Building2, Eye, IndianRupee, Plus, ShieldCheck, TrendingDown, TrendingUp } from 'lucide-react'
 import { useSites } from '@/data/network'
 import { useTxnStore } from '@/data/txnData'
 import { frNameOf } from '@/data/eodStore'
 import { franchiseIdsWithSites, mobileFrStore, useMobileFr } from '@/pages/operations/eod2/fmt'
 import { fmtDate, useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
-import { MEmpty, MField, MHero, MList, MPill, MRow, MScreen, MSegment, MSelect, MStat, inr } from '../ui'
+import { MButton, MEmpty, MField, MHero, MList, MPill, MRow, MScreen, MSegment, MSelect, MStat, inr } from '../ui'
+import { useView } from '../nav'
+import { TxnDayEntry } from './transactions/Entry'
 
 /** Signed-in franchise; admins previewing the app can switch franchise (same store as v1's franchise bar). */
 function FranchiseStrip() {
@@ -36,6 +39,12 @@ function FranchiseStrip() {
 }
 
 export default function Transactions() {
+  const { view, open, close } = useView<'list' | 'new'>('list')
+  if (view === 'new') return <TxnDayEntry onDone={close} />
+  return <TxnHistory onNew={() => open('new')} />
+}
+
+function TxnHistory({ onNew }: { onNew: () => void }) {
   const frId = useMobileFr()
   const { records } = useTxnStore()
   const { sites } = useSites()
@@ -55,9 +64,13 @@ export default function Transactions() {
     <MScreen>
       <MHero tone="indigo" icon={ArrowLeftRight} eyebrow={`Last ${days} days${siteId ? ` · ${mySites.find((s) => s.siteId === siteId)?.atmId ?? siteId}` : ''}`} title={inr(totals.amount)} subtitle={`${totals.count.toLocaleString('en-IN')} transactions on your mapped sites`}>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold">
-          <Lock size={12} /> Read-only · entered by Dexter CRM
+          <ShieldCheck size={12} /> Verified by Dexter CRM
         </span>
       </MHero>
+
+      <MButton block icon={Plus} onClick={onNew}>
+        Enter daily TXN
+      </MButton>
 
       <FranchiseStrip />
 
@@ -102,7 +115,11 @@ export default function Transactions() {
                     {r.atmId} <span className="font-normal text-slate-500">· {fmtDate(r.txnDate)}</span>
                   </>
                 }
-                subtitle={`Total TXNs ${r.txnCount.toLocaleString('en-IN')} · ${r.withdrawalCount} withdrawals / ${r.depositCount} deposits`}
+                subtitle={
+                  r.cardWithdrawalCount != null || r.upiWithdrawalCount != null
+                    ? `Card ${r.cardWithdrawalCount ?? 0} / UPI ${r.upiWithdrawalCount ?? 0} cash · ${r.depositCount} deposits · ${r.nonFinancialCount ?? 0} non cash`
+                    : `Total TXNs ${r.txnCount.toLocaleString('en-IN')} · ${r.withdrawalCount} withdrawals / ${r.depositCount} deposits`
+                }
                 right={
                   <span className="flex flex-col items-end gap-1">
                     <span className="text-[14px] font-bold text-slate-900 tabular-nums">{inr(r.amount)}</span>
@@ -114,11 +131,11 @@ export default function Transactions() {
           </MList>
         </section>
       ) : (
-        <MEmpty icon={ArrowLeftRight} title="No transaction data for this period" text="Pick a longer period or another ATM. Data appears once Dexter CRM enters it." />
+        <MEmpty icon={ArrowLeftRight} title="No transaction data for this period" text="Pick a longer period or another ATM, or enter the day's figures with Enter daily TXN." />
       )}
 
       <p className="flex items-center gap-1.5 px-0.5 text-[12px] text-slate-500">
-        <Eye size={13} /> You can view only. Contact your CRM executive for corrections.
+        <Eye size={13} /> Saved entries are verified by your CRM executive. Contact them for corrections.
       </p>
     </MScreen>
   )

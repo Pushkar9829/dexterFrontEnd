@@ -7,6 +7,8 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
     items: [
       ['Monthly TXNs', '/reports/monthly-txns', 'Monthly transaction count and amount with date-wise details'],
       ['Cash loading register', '/operations/cash-loading/register?source=report', 'Daily cash loading and vault replenishment records'],
+      // client UAT 15.12.2026: view-only (view + download)
+      ['CBR database', '/reports/cbr-database', 'Every CBR entry per ATM, denomination-wise (2000 / 500 / 200 / 100) with totals'],
       ['EOD consolidated report', '/operations/eod/overview?source=report', 'Consolidated end of day machine balance, physical cash and overage'],
       ['Monthly EOD (FFM & SF)', '/operations/eod/monthly?source=report', 'Monthly EOD reconciliation for full funding and self funding sites'],
       ['CRM EOD docket report', '/operations/eod/crm?source=report', 'CRM EOD request docket numbers and counter slips'],

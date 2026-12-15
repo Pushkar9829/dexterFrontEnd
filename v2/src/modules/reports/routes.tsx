@@ -7,6 +7,8 @@ import { Navigate, Route, useLocation } from 'react-router-dom'
 
 const MonthlyTxns = lazy(() => import('./MonthlyTxns'))
 const MonthlyCbrMis = lazy(() => import('./MonthlyCbrMis'))
+// client UAT 15.12.2026: the stored CBR entries, denomination-wise, view + download only
+const CbrDatabase = lazy(() => import('./CbrDatabase'))
 // Same list the current app mounts here (ChargeBackDisputeList) — v2 version owned by the service module.
 const DisputesPage = lazy(() => import('../service/disputes/DisputesPage'))
 const SheetList = lazy(() => import('./financial/SheetPages').then((m) => ({ default: m.SheetListPage })))
@@ -26,6 +28,7 @@ export const routes = (
     <Route path="/reports/txn-data-report" element={<MonthlyTxns key="txn-data-report" />} />
     <Route path="/reports/monthly-cbr" element={<MonthlyCbrMis key="monthly-cbr" />} />
     <Route path="/reports/monthly-cbr-mis" element={<MonthlyCbrMis key="monthly-cbr-mis" />} />
+    <Route path="/reports/cbr-database" element={<CbrDatabase />} />
     <Route path="/reports/charge-back" element={<DisputesPage key="charge-back" kind="chargeback" />} />
     <Route path="/reports/chargeback-disputes" element={<DisputesPage key="chargeback-disputes" kind="chargeback" />} />
 

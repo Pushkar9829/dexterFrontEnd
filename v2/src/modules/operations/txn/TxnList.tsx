@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
-import { TXN_VERIFICATION, editTxnAsync, exportTxnCsv, fetchTxnDetail, returnTxnAsync, txnLoader, useTxnStore, verifyTxnAsync, type ImportBatch, type TxnInput, type TxnRecord } from '@/data/txnData'
+import { TXN_SPLIT, TXN_VERIFICATION, editTxnAsync, hasSplitInput, splitTotals, exportTxnCsv, fetchTxnDetail, returnTxnAsync, txnLoader, useTxnStore, verifyTxnAsync, type ImportBatch, type TxnInput, type TxnRecord } from '@/data/txnData'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -115,7 +115,7 @@ export default function TxnList() {
         }
       />
       {(() => {
-        const note = `Entered, imported or updated only by CRM executives or authorised users. Franchises see their own mapped sites read-only in the mobile app.${!rights.create && !rights.edit ? ` View and analyse access only for your role (${role}).` : ''}`
+        const note = `Daily TXN data is entered by the franchise in the mobile app (own sites) or by a CRM executive; imports, edits and verification by CRM executives or authorised users.${!rights.create && !rights.edit ? ` View and analyse access only for your role (${role}).` : ''}`
         return (
           <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
             {note}
@@ -179,7 +179,7 @@ export default function TxnList() {
                 loading={load.loading && !records.length}
                 rows={paged}
                 rowKey={(r: TxnRecord) => r.id}
-                minWidth={1300}
+                minWidth={1500}
                 empty={<EmptyState icon={filtered ? 'search' : 'database'} title={filtered ? 'No matching records' : 'No transaction data'} description={filtered ? 'Try another search or filter.' : 'Entered and imported records show up here.'} />}
                 columns={[
                   ...(rights.verify
@@ -207,7 +207,21 @@ export default function TxnList() {
                   { key: 'fr', header: 'Franchise', cell: (r: TxnRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
                   { key: 'cnt', header: 'Txn count', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.txnCount.toLocaleString('en-IN')}</span> },
                   { key: 'wd', header: 'W / D', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.withdrawalCount} / {r.depositCount}</span> },
-                  { key: 'amt', header: 'Amount', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
+                  { key: 'amt', header: 'Amt dispensed', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span> },
+                  { key: 'damt', header: 'Amt deposit', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.depositAmount == null ? '—' : inr(r.depositAmount)}</span> },
+                  {
+                    key: 'split',
+                    header: 'Card / UPI (W · D)',
+                    cell: (r: TxnRecord) =>
+                      r.cardWithdrawalCount == null && r.upiWithdrawalCount == null ? (
+                        <span className="text-muted">—</span>
+                      ) : (
+                        <span className="block text-[11px] whitespace-nowrap tabular-nums" title={`Card: ${r.cardWithdrawalCount ?? 0} withdrawals ${inr(r.cardWithdrawalAmount ?? 0)} · ${r.cardDepositCount ?? 0} deposits ${inr(r.cardDepositAmount ?? 0)}\nUPI: ${r.upiWithdrawalCount ?? 0} withdrawals ${inr(r.upiWithdrawalAmount ?? 0)} · ${r.upiDepositCount ?? 0} deposits ${inr(r.upiDepositAmount ?? 0)}`}>
+                          <span className="block">Card {r.cardWithdrawalCount ?? 0} · {r.cardDepositCount ?? 0}</span>
+                          <span className="block text-muted">UPI {r.upiWithdrawalCount ?? 0} · {r.upiDepositCount ?? 0}</span>
+                        </span>
+                      ),
+                  },
                   { key: 'src', header: 'Source / batch', cell: (r: TxnRecord) => <span className="block max-w-[200px]"><span className="block truncate" title={r.sourceRef}>{r.sourceRef}</span><span className="block text-[11px] whitespace-nowrap text-muted">{r.importBatch ?? r.entryMode}</span></span> },
                   { key: 'ver', header: 'Verification', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><Badge tone={verTone(r.verification)} dot>{r.verification}</Badge>{r.verifiedBy ? <span className="block text-[11px] text-muted">{r.verifiedBy}</span> : null}</span> },
                   { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
@@ -288,7 +302,14 @@ export default function TxnList() {
 
 function EditModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
   const toast = useToast()
-  const [f, setF] = useState<TxnInput>({ atmOrSite: r.atmId, txnDate: r.txnDate, txnCount: String(r.txnCount), amount: String(r.amount), withdrawalCount: String(r.withdrawalCount), depositCount: String(r.depositCount), sourceRef: r.sourceRef })
+  const [f, setF] = useState<TxnInput>({
+    atmOrSite: r.atmId, txnDate: r.txnDate, txnCount: String(r.txnCount), amount: String(r.amount), withdrawalCount: String(r.withdrawalCount), depositCount: String(r.depositCount), sourceRef: r.sourceRef,
+    nonFinancialCount: String(r.nonFinancialCount ?? Math.max(0, r.txnCount - r.withdrawalCount - r.depositCount)),
+    ...Object.fromEntries(TXN_SPLIT.filter((x) => r[x.key] != null).map((x) => [x.key, String(r[x.key])])),
+  })
+  // client UAT 15.12.2026: with a card / UPI breakdown the totals are worked out from it (read-only)
+  const split = hasSplitInput(f)
+  const t = splitTotals(f)
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -319,18 +340,34 @@ function EditModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
         <Field label="Transaction date" error={errors.txnDate}>
           <Input type="date" value={f.txnDate} onChange={set('txnDate')} invalid={!!errors.txnDate} />
         </Field>
-        <Field label="Transaction count" error={errors.txnCount}>
-          <Input type="number" value={f.txnCount} onChange={set('txnCount')} invalid={!!errors.txnCount} />
+        <Field label="Total TXNs" error={errors.txnCount} hint={split ? 'Cash + deposit + non-cash count' : undefined}>
+          <Input type="number" value={split ? String(t.txnCount) : f.txnCount} disabled={split} onChange={set('txnCount')} invalid={!!errors.txnCount} />
         </Field>
-        <Field label="Withdrawal count" error={errors.withdrawalCount}>
-          <Input type="number" value={f.withdrawalCount} onChange={set('withdrawalCount')} invalid={!!errors.withdrawalCount} />
+        <Field label="Total Card & UPI Cash Count" error={errors.withdrawalCount}>
+          <Input type="number" value={split ? String(t.withdrawalCount) : f.withdrawalCount} disabled={split} onChange={set('withdrawalCount')} invalid={!!errors.withdrawalCount} />
         </Field>
-        <Field label="Deposit count" error={errors.depositCount}>
-          <Input type="number" value={f.depositCount} onChange={set('depositCount')} invalid={!!errors.depositCount} />
+        <Field label="Total Card & UPI Deposit Count" error={errors.depositCount}>
+          <Input type="number" value={split ? String(t.depositCount) : f.depositCount} disabled={split} onChange={set('depositCount')} invalid={!!errors.depositCount} />
         </Field>
-        <Field label="Amount (₹)" error={errors.amount}>
-          <Input type="number" value={f.amount} onChange={set('amount')} invalid={!!errors.amount} />
+        <Field label="Total Card & UPI Amt Dispensed (₹)" error={errors.amount}>
+          <Input type="number" value={split ? String(t.amount) : f.amount} disabled={split} onChange={set('amount')} invalid={!!errors.amount} />
         </Field>
+        <Field label="Total Card & UPI Non Cash Count" error={errors.nonFinancialCount}>
+          <Input type="number" min={0} value={f.nonFinancialCount ?? ''} onChange={set('nonFinancialCount')} invalid={!!errors.nonFinancialCount} />
+        </Field>
+        {split ? (
+          <Field label="Total Card & UPI Amt Deposit (₹)">
+            <Input type="number" value={String(t.depositAmount)} disabled />
+          </Field>
+        ) : (
+          <span className="hidden sm:block" />
+        )}
+        <p className="text-[12px] font-semibold text-ink sm:col-span-2">Card / UPI breakdown{split ? '' : ' (optional for older records: filling it replaces the totals above)'}</p>
+        {TXN_SPLIT.map((x) => (
+          <Field key={x.key} label={x.money ? `${x.label} (₹)` : x.label} error={errors[x.key]}>
+            <Input type="number" min={0} step={x.money ? '0.01' : '1'} value={f[x.key] ?? ''} onChange={set(x.key)} invalid={!!errors[x.key]} />
+          </Field>
+        ))}
         <Field label="Source file / reference" error={errors.sourceRef}>
           <Input value={f.sourceRef} onChange={set('sourceRef')} invalid={!!errors.sourceRef} />
         </Field>
