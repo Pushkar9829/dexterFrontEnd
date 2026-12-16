@@ -17,6 +17,7 @@ import { BANK_NAMES, CLF_BANKS, STATES, useDepartments } from './lookup'
 import { printGstInvoice } from './print'
 import { GROUPS, GROUP_TITLE, type Filter, type Kpi, type Register } from './registers'
 import { useSwitchItems } from '~/shell/PageSwitch'
+import { BulkImportModal, serverExport } from './BulkImport'
 
 /** Group switch (GST, Bank & settlement, HR payments): one place per job instead of hub tiles. */
 /** A register's related Finance overview tab (SD ledger, CLF limits, GST approvals) — a link, not a new menu box. */
@@ -24,6 +25,7 @@ const RELATED: Record<string, { label: string; to: string; icon: string }> = {
   'security-deposits': { label: 'SD ledger', to: '/finance?tab=ledger', icon: 'wallet' },
   clf: { label: 'CLF limits', to: '/finance?tab=limits', icon: 'banknote' },
   'gst-invoices': { label: 'PAN groups', to: '/finance?tab=groups', icon: 'users' },
+  'icici-sr': { label: 'Account mapping', to: '/finance/settlement-bank/account-mapping', icon: 'layers' },
 }
 
 export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boolean }) {
@@ -94,6 +96,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
   const [exporting, setExporting] = useState(false)
   const [tick, setTick] = useState(0)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [importing, setImporting] = useState(false)
 
   // A filter with an opening value (TDS: current financial year) uses it until the URL says otherwise ('all' = none).
   const eff = (f: Filter) => {
@@ -372,6 +375,25 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
                 Export CSV
               </Button>
             ) : null}
+            {cfg.serverExport && allow('Export') ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="download"
+                disabled={!list.data?.total}
+                onClick={() => {
+                  const dr = cfg.filters.find((f) => f.type === 'dateRange')
+                  serverExport(cfg, 'xlsx', { ...serverQuery, status: values.status || undefined, atmId: values.atmId || undefined, from: dr ? values[`${dr.key}From`] : undefined, to: dr ? values[`${dr.key}To`] : undefined }).catch((e) => toast.error('Could not export', errText(e)))
+                }}
+              >
+                Export Excel
+              </Button>
+            ) : null}
+            {!report && cfg.bulkImport && allow('Import') ? (
+              <Button variant="secondary" size="sm" icon="upload" onClick={() => setImporting(true)}>
+                Bulk upload
+              </Button>
+            ) : null}
             {!report && allow('Create') ? (
               <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
                 {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
@@ -567,6 +589,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
           </div>
         </Modal>
       ) : null}
+      {importing ? <BulkImportModal cfg={cfg} onClose={() => setImporting(false)} onDone={reload} /> : null}
     </div>
   )
 }

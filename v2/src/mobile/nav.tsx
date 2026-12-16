@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Home, MapPin, Layers, IndianRupee, LayoutGrid, Landmark, Scale, AlertTriangle, Calculator, CalendarDays, CreditCard, RotateCcw, ArrowLeftRight,
   Headphones, Megaphone, Bell, UploadCloud, Download, UserRound, ClipboardCheck, Wallet, FileText, ShieldCheck, HandCoins,
-  TrendingUp, ScrollText,
+  TrendingUp, ScrollText, Database,
 } from 'lucide-react'
 import type { Tone } from './ui'
 
@@ -14,7 +14,7 @@ export type ScreenId =
   | 'home' | 'sites' | 'operations' | 'payout' | 'more'
   | 'accounts' | 'legal' | 'complaints' | 'cbr' | 'eod' | 'chargeback' | 'failed-txns' | 'transactions'
   | 'contact' | 'broadcasts' | 'alerts' | 'uploads' | 'downloads' | 'profile' | 'indent-confirmation' | 'cash-balance' | 'terms' | 'privacy' | 'alf'
-  | 'sf-forecast' | 'rp-rolls'
+  | 'sf-forecast' | 'rp-rolls' | 'dms'
 
 export type TabId = 'home' | 'sites' | 'operations' | 'payout' | 'more'
 type Ic = ComponentType<{ size?: number; className?: string; strokeWidth?: number }>
@@ -48,6 +48,8 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
   // client UAT 16.12.2026: "SF Forecast" renamed "ALF Forecast" (same screen and records)
   'sf-forecast': { title: 'ALF Forecast', short: 'ALF forecast', icon: TrendingUp, tone: 'emerald', tab: 'more', keywords: 'alf self funding sf cash forecast indent required revised morning balance', load: L(() => import('./screens/SfForecast')) },
   'rp-rolls': { title: 'RP rolls', icon: ScrollText, tone: 'sky', tab: 'more', keywords: 'receipt paper roll rp request courier dispatch', load: L(() => import('./screens/RpRolls')) },
+  // client UAT 16.12.2026: read-only DMS report of the franchise's own ATMs (same rows as the Franchisee ATM Report e-mail)
+  dms: { title: 'DMS report', icon: Database, tone: 'indigo', tab: 'more', keywords: 'dms dispense icd deposit dispute refund indent withdrawn cash balance 11 pm monthly report', load: L(() => import('./screens/DmsReport')) },
   'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'more', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
   alf: { title: 'ALF & indent requests', short: 'ALF', icon: HandCoins, tone: 'emerald', tab: 'more', keywords: 'alf additional loading funds request indent withdrawal', load: L(() => import('./screens/Alf')) },
   'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'more', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },

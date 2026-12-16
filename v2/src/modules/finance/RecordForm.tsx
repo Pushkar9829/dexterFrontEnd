@@ -220,6 +220,41 @@ function EmployeeSelect({ value, onPick, invalid, id }: { value: string; onPick:
 
 const OTHER = '__other__'
 /** Dropdown from a known list, keeping a value outside it, with "Other…" for typing a new one. */
+/** Rupee amount that may be negative (Overage / Shortage, spec 14.11.2026): "-2533.33" → -253333 paise. */
+function SignedMoneyInput({ id, value, invalid, onChange }: { id: string; value: number | null; invalid?: boolean; onChange: (p: number | null) => void }) {
+  const fmt = (p: number | null) => (p == null ? '' : String(p / 100))
+  const [text, setText] = useState(fmt(value))
+  const [last, setLast] = useState(value)
+  const parse = (s: string) => {
+    const m = /^(-?)(\d+)(?:\.(\d{0,2}))?$/.exec(s)
+    if (!m) return null
+    const p = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'))
+    return m[1] ? -p : p
+  }
+  if (value !== last) {
+    setLast(value)
+    if (parse(text) !== value) setText(fmt(value))
+  }
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-[13px] text-muted">₹</span>
+      <Input
+        id={id}
+        inputMode="decimal"
+        className="pl-6 tabular-nums"
+        invalid={invalid}
+        value={text}
+        placeholder="0"
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          const next = e.target.value.replace(/[^\d.-]/g, '').replace(/(?!^)-/g, '')
+          setText(next)
+          onChange(parse(next))
+        }}
+      />
+    </div>
+  )
+}
+
 function ComboSelect({ id, value, options, invalid, onChange, onCommit }: { id: string; value: string; options: readonly string[]; invalid?: boolean; onChange: (v: string) => void; onCommit?: (v: string) => void }) {
   const [typing, setTyping] = useState(false)
   if (typing)
@@ -689,6 +724,8 @@ export default function RecordForm({
         return <Textarea id={id} rows={2} invalid={invalid} value={v ?? ''} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set(f, e.target.value)} />
       case 'money':
         return <MoneyInput id={id} invalid={invalid} value={v ?? null} onChange={(p: number | null) => set(f, p ?? undefined)} />
+      case 'signedMoney':
+        return <SignedMoneyInput id={id} invalid={invalid} value={v ?? null} onChange={(p) => set(f, p ?? undefined)} />
       case 'number':
         return <Input id={id} type="number" inputMode="decimal" invalid={invalid} value={v ?? ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(f, e.target.value === '' ? undefined : Number(e.target.value))} />
       case 'date':
@@ -696,7 +733,7 @@ export default function RecordForm({
       case 'month':
         return <Input id={id} type={f.type} invalid={invalid} value={v ?? ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(f, e.target.value || undefined)} />
       case 'combo':
-        return <ComboSelect id={id} invalid={invalid} value={v ?? ''} options={optionsOf(f.source)} onChange={(x) => set(f, x)} onCommit={f.lookup ? (x) => lookup(f, x) : undefined} />
+        return <ComboSelect id={id} invalid={invalid} value={v ?? ''} options={f.source ? optionsOf(f.source) : (f.options ?? []).map(String)} onChange={(x) => set(f, x)} onCommit={f.lookup ? (x) => lookup(f, x) : undefined} />
       case 'select': {
         if (f.tabs)
           return (

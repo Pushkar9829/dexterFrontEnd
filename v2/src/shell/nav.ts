@@ -74,6 +74,8 @@ export const NAV: NavGroup[] = [
       // client 14.12.2026 (4:34 / 4:43 pm): no box opens more boxes — every sub-box sits on Operations, kept together in sequence.
       { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
       c('/cbr/replenishment', 'CBR', 'refresh', 'cbr cash replenishment management register indent cash loading schedule'),
+      // client spec 14.11.2026: WLA Indent (Operations matrix module WLA Indent, gated in opsGates)
+      c('/operations/wla-indent', 'WLA Indent', 'send', 'wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
       { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
       c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
       c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),
@@ -92,6 +94,10 @@ export const NAV: NavGroup[] = [
       c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
       // client UAT 16.12.2026: Calling Module (Operations matrix module Calling, gated in opsGates)
       c('/operations/calling', 'Calling Module', 'phone', 'calling calls call status follow up next calling date spoc franchisee site summary'),
+      // client spec 14.11.2026: Non-TXN Sites & Penalty (Operations matrix module Penalty, gated in opsGates)
+      c('/operations/non-txn', 'Non-TXN Sites & Penalty', 'ban', 'non txn non transaction zero transaction sites penalty docket complaint ai report final penalty approval'),
+      // client UAT 16.12.2026: DMS Database (Operations matrix module DMS, gated in opsGates; edits Super Admin / Admin)
+      c('/operations/dms', 'DMS Database', 'database', 'dms dispense icd customer deposit recon switch dispute refund indent withdrawn cash balance 11 pm franchisee atm report ffmodel email'),
       // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
       c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
       // client 14.12.2026 (4:11 / 4:19 pm): the two Reconciliation boxes sit directly on Operations (no Reconciliation box).
@@ -119,6 +125,9 @@ export const NAV: NavGroup[] = [
         also: ['/finance/settlement-bank', '/finance/settlement-account', '/finance/payout-account', '/finance/payouts', '/finance/tds-compliance'],
       },
       c('/finance/hr-payments', 'HR Payments', 'users', 'salary staff expenses payroll'),
+      // client spec 14.11.2026: Overage / Shortage payments + ICICI SR (Finance module rights)
+      c('/finance/overage-payments', 'Overage / Shortage Payment', 'arrowLeftRight', 'overage shortage alf difference amount cmt payment utr beneficiary sender transaction id bulk upload excel'),
+      c('/finance/icici-sr', 'ICICI SR', 'fileText', 'icici sr settlement request fund credit utr sol hpy account mapping'),
       c('/operations/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),
     ],
   },

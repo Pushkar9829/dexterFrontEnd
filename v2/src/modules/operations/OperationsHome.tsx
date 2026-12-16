@@ -14,6 +14,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
       // client 14.12.2026: every sub-box directly here, in sequence (no box opens more boxes)
       { to: '/cbr/consolidated', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
       { to: '/cbr/replenishment', label: 'CBR', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
+      // client spec 14.11.2026
+      { to: '/operations/wla-indent', label: 'WLA Indent', icon: 'send', sub: 'Cash indents to the WLA with denominations: save, submit, approve, issue and withdraw.' },
       { to: '/operations/eod/overview', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
       { to: '/operations/eod/monthly', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
       { to: '/operations/eod/crm', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },
@@ -35,6 +37,9 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/operations/hamp-report', label: 'HAMP report', icon: 'chart', sub: 'HAMP report.' },
       // client UAT 16.12.2026
       { to: '/operations/calling', label: 'Calling Module', icon: 'phone', sub: 'Track franchisee / site calling, status, follow-up and final remarks.' },
+      // client spec 14.11.2026
+      { to: '/operations/non-txn', label: 'Non-TXN Sites & Penalty', icon: 'ban', sub: 'Zero-transaction ATM days from Daily TXN, complaint dockets, monthly penalties with approval, final and AI reports.' },
+      { to: '/operations/dms', label: 'DMS Database', icon: 'database', sub: 'Daily DMS dispense, ICD, disputes, indents and 11 PM cash balance per ATM; Franchisee ATM Report e-mail.' },
     ],
   },
   {

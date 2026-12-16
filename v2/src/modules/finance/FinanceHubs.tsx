@@ -32,6 +32,8 @@ export function AccountManagementHub() {
         { to: '/finance/settlement-bank', label: 'Settlement Bank', icon: 'landmark', desc: 'Settlement account mapping, A/C change requests and new account openings' },
         { to: '/finance/payout-account', label: 'Payout Account', icon: 'banknote', desc: 'Map or change the payout bank account of a franchise or site' },
         { to: '/finance/tds-compliance', label: 'TDS Compliance', icon: 'fileText', desc: 'TDS challans, certificates and Form 16A' },
+        // client spec 14.11.2026
+        { to: '/finance/overage-payments', label: 'Overage / Shortage Payment', icon: 'arrowLeftRight', desc: 'Overage, shortage, ALF, difference and CMT amount payments with UTR, proof and Excel upload' },
       ]}
     />
   )
@@ -45,6 +47,8 @@ export function SettlementBankHub() {
       tag="Banking Operations"
       links={[
         { to: '/finance/settlement-account', label: 'Account Mapping', icon: 'arrowLeftRight', desc: 'Map the settlement account of an ATM: WLA, Axis indent or ICICI SR' },
+        // client spec 14.11.2026: ICICI SR page & database, next to Account Mapping
+        { to: '/finance/icici-sr', label: 'ICICI SR', icon: 'fileText', desc: 'Settlement / fund requests of ICICI-mapped ATMs: SR number, amounts, credit and UTR' },
         { to: '/finance/settlement-bank/ac-change-request', label: 'A/C Change Request', icon: 'listChecks', desc: 'Review, verify and approve settlement or payout account changes' },
         { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', icon: 'building', desc: 'Track new bank account opening applications and KYC' },
         { to: '/finance/settlement-bank/banks', label: 'Settlement Banks', icon: 'landmark', desc: "The company's settlement bank accounts, limits and cycles" },

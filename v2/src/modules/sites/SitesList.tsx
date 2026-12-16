@@ -129,7 +129,7 @@ const BAND_FILTER: Partial<Record<DialogKey, (l: LifecycleRow) => string | undef
   fLegal: (l) => l.docs?.LOI ?? l.loi, fFinance: (l) => l.payout, fProject: (l) => l.cashLive, fGoLive: (l) => l.firstTxn, fHandover: (l) => l.handover,
 }
 const CELL_VALUES = ['Done', 'In Progress', 'Pending', 'Locked']
-const LIFECYCLE_VALUES = ['Mapping Pending', 'Mapping Done', 'In-Pipeline', 'Incomplete', 'Completed', 'Handed over to Operations']
+const LIFECYCLE_VALUES = ['Mapping Pending', 'Mapping Done', 'In-Pipeline', 'Incomplete', 'Completed', 'Handed over to Operations', 'Under Closure', 'Closed']
 const TEXT_FILTERS: DialogKey[] = ['siteId', 'atmId']
 
 /** The status tab strip follows the part of Master Data the role works on. */

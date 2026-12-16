@@ -27,7 +27,7 @@ const CELLS: { key: keyof LifecycleRow; label: string }[] = [
   { key: 'payout', label: 'Payout' }, { key: 'clf', label: 'CLF' }, { key: 'firstTxn', label: 'First TXN' }, { key: 'handover', label: 'Handover' },
 ]
 const CELL_TONE: Record<Cell, string> = { Done: 'success', 'In Progress': 'info', Pending: 'warning', Locked: 'neutral' }
-const STATUS_TONE: Record<string, string> = { 'Mapping Pending': 'warning', 'Mapping Done': 'info', 'In-Pipeline': 'info', Incomplete: 'danger', Completed: 'success', 'Handed over to Operations': 'violet' }
+const STATUS_TONE: Record<string, string> = { 'Mapping Pending': 'warning', 'Mapping Done': 'info', 'In-Pipeline': 'info', Incomplete: 'danger', Completed: 'success', 'Handed over to Operations': 'violet', 'Under Closure': 'warning', Closed: 'neutral' }
 export const CellBadge = ({ c }: { c: Cell }) => <Badge tone={CELL_TONE[c] ?? 'neutral'}>{c === 'Locked' ? '🔒 Locked' : c}</Badge>
 export const LifecycleStatus = ({ s }: { s?: string }) => (s ? <Badge tone={STATUS_TONE[s] ?? 'neutral'}>{s}</Badge> : <span className="text-muted">—</span>)
 

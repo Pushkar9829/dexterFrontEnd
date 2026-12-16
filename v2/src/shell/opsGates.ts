@@ -20,6 +20,9 @@ const GATES: { prefix: string; can: (role: Role) => boolean }[] = [
   { prefix: '/operations/wla-statement', can: (r) => rightsFor('WLA Statement', r).view },
   { prefix: '/operations/tds', can: (r) => r !== 'Franchisee' && rightsFor('TDS Letter', r).view },
   { prefix: '/operations/calling', can: (r) => opsCan('Calling', 'View', undefined, r) },
+  { prefix: '/operations/wla-indent', can: (r) => r !== 'Franchisee' && opsCan('WLA Indent', 'View', undefined, r) },
+  { prefix: '/operations/non-txn', can: (r) => r !== 'Franchisee' && opsCan('Penalty', 'View', undefined, r) },
+  { prefix: '/operations/dms', can: (r) => r !== 'Franchisee' && opsCan('DMS', 'View', undefined, r) },
   { prefix: '/operations/mis', can: (r) => opsCan('MIS & Reports', 'View', undefined, r) },
   { prefix: '/operations/ai-overview', can: (r) => opsCan('AI Overview', 'View', undefined, r) },
   // Complaints follow the Operations matrix (module Complaint) on the server, plus Engineers on their assigned work.

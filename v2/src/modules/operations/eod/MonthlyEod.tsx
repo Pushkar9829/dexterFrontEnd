@@ -763,6 +763,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
   const [counter, setCounter] = useState<FileSlot>(() => slotOf(row?.meta.balances?.counterFileId, row?.meta.balances?.counterFileName))
   const [loadedFrom, setLoadedFrom] = useState(row?.id ?? '')
   const [carried, setCarried] = useState('')
+  const [fromDms, setFromDms] = useState<Partial<Record<FormKey, boolean>>>({})
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const d = monthDates(month)
@@ -790,6 +791,30 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
     }
   }, [siteKey, month, !!existing]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // client UAT 16.12.2026: Operations › DMS Database totals prefill Dispense Amount (DMS) / ICD Deposit when both the
+  // saved record and the form leave them empty (never over a value the user typed or saved)
+  const dms = current?.dms
+  const dmsKey = `${current?.id ?? ''}:${dms?.dispense ?? ''}:${dms?.icd ?? ''}:${loadedFrom}`
+  useEffect(() => {
+    if (!dms || locked) return
+    const saved = current?.meta.balances
+    const fill: Partial<Record<FormKey, string>> = {}
+    if (saved?.dmsDispense == null) fill.dmsDispense = String(dms.dispense)
+    if (saved?.icdDeposit == null) fill.icdDeposit = String(dms.icd)
+    if (!Object.keys(fill).length) return
+    setF((x) => {
+      const next = { ...x }
+      const marked: Partial<Record<FormKey, boolean>> = {}
+      for (const [k, v] of Object.entries(fill) as [FormKey, string][])
+        if (!x[k].trim()) {
+          next[k] = v
+          marked[k] = true
+        }
+      setFromDms(marked)
+      return next
+    })
+  }, [dmsKey, locked]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const applySaved = (r: MonthlyRow) => {
     const b = r.meta.balances
     setF(formOf(b))
@@ -800,6 +825,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
     setCounter(slotOf(b?.counterFileId, b?.counterFileName))
     setLoadedFrom(r.id)
     setCarried('')
+    setFromDms({})
   }
   const pick = (s: Site) => {
     setAtm(s.atmId)
@@ -812,6 +838,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
     setF(formOf())
     setCarried('')
     setLoadedFrom('')
+    setFromDms({})
     const r = buildMonthly(s, month, meta)
     if (r && hasBalances(r)) applySaved(r)
   }
@@ -823,8 +850,17 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
     else setSite(undefined)
   }
   const num = (k: FormKey, label: string, placeholder = 'e.g. 0') => (
-    <Field label={`${label} (₹)`}>
-      <Input type="number" value={f[k]} placeholder={placeholder} disabled={locked} onChange={onSelect((v) => setF((p) => ({ ...p, [k]: v })))} />
+    <Field label={`${label} (₹)`} hint={fromDms[k] && dms ? `From DMS database (${dms.days} day${dms.days === 1 ? '' : 's'})` : undefined}>
+      <Input
+        type="number"
+        value={f[k]}
+        placeholder={placeholder}
+        disabled={locked}
+        onChange={onSelect((v) => {
+          setF((p) => ({ ...p, [k]: v }))
+          if (fromDms[k]) setFromDms((m) => ({ ...m, [k]: false }))
+        })}
+      />
     </Field>
   )
   const auto = (label: string, phys: FormKey, dms: FormKey) => {

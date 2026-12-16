@@ -39,6 +39,7 @@ export default function Operations() {
     // client UAT process sheet 14.12.2026: SF cash forecast (Self Funding ATMs only) and RP roll requests from the app
     ...(hasSf ? [{ id: 'sf-forecast' as const, hint: 'Self Funding' }] : []),
     { id: 'rp-rolls', hint: 'Receipt paper' },
+    { id: 'dms', hint: 'Monthly DMS figures' },
   ]
 
   return (

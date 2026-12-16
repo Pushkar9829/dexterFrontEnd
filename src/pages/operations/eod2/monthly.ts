@@ -97,7 +97,10 @@ export type MonthlyRow = {
   mismatchDays: number
   status: MonthlyStatus
   meta: MonthlyMeta
+  /** client UAT 16.12.2026: Operations › DMS Database report-month totals (₹) and the empty fields they prefill. */
+  dms?: MonthlyDms | null
 }
+export type MonthlyDms = { days: number; dispense: number; icd: number; prefill: { dmsDispense?: number; icdDeposit?: number } }
 
 const emptyMeta = (): MonthlyMeta => ({ corrections: [], accepted: [], reviews: [] })
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -264,6 +267,7 @@ type ApiMonthly = {
   monthlyId: string; month: string; siteId: string; atmId: string; frId: string; franchiseName: string; funding: EodFunding; machineType?: MonthlyMachineType; source: MonthlySource; sourceOrigin: string
   days?: { date: string; source: ApiMoney; eod: ApiMoney; corrected?: { field: keyof Money; oldPaise: number; valuePaise: number; reason: string; by: string; byName?: string; at: string }; accepted?: { reason: string; by: string; byName?: string; at: string }; mismatch: boolean }[]
   totals: { source: ApiMoney; eod: ApiMoney }; mismatchDays: number; status: MonthlyStatus | 'Reconciled'; dayCount?: number
+  dms?: { days: number; dispensePaise: number; icdPaise: number; prefill: { dmsDispense?: number; icdDeposit?: number } } | null
   meta: {
     corrections: { date: string; field: keyof Money; oldPaise: number; valuePaise: number; reason: string; by: string; byName?: string; at: string }[]
     accepted: { date: string; reason: string; by: string; byName?: string; at: string }[]
@@ -298,6 +302,12 @@ function fromApiMonthly(r: ApiMonthly): MonthlyRow {
     })),
     totals: { source: rup(r.totals.source), eod: rup(r.totals.eod) }, mismatchDays: r.mismatchDays,
     status: (r.status === 'Reconciled' ? 'Corrected' : r.status) as MonthlyStatus, meta,
+    dms: r.dms
+      ? {
+          days: r.dms.days, dispense: fromPaise(r.dms.dispensePaise), icd: fromPaise(r.dms.icdPaise),
+          prefill: Object.fromEntries(Object.entries(r.dms.prefill ?? {}).map(([k, v]) => [k, fromPaise(v)])) as MonthlyDms['prefill'],
+        }
+      : null,
   }
 }
 

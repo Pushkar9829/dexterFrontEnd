@@ -36,6 +36,9 @@ const OtcLink = lazy(() => import('./eod/OtcLink'))
 const OperationsHome = lazy(() => import('./OperationsHome'))
 const HampReport = lazy(() => import('./hamp/HampReport'))
 const CallingModule = lazy(() => import('./calling/CallingModule'))
+const WlaIndentPage = lazy(() => import('./wlaindent/WlaIndent'))
+const NonTxnPenalty = lazy(() => import('./nontxn/NonTxnPenalty'))
+const DmsDatabase = lazy(() => import('./dms/DmsDatabase'))
 const CashOverview = lazy(() => import('./cash/CashOverview'))
 const CbrConsolidated = lazy(() => import('./cbr/Consolidated'))
 const CbrDaily = lazy(() => import('./cbr/DailyCbr'))
@@ -134,6 +137,14 @@ export const routes = (
 
     {/* Calling Module (client UAT 16.12.2026): ?date=&view=due&q=&spoc=&status=&purpose=&sort= */}
     <Route path="/operations/calling" element={<CallingModule />} />
+    {/* client spec 14.11.2026 WLA Indent: ?from=&to=&status=&q=&wla=&sort=&id= */}
+    <Route path="/operations/wla-indent" element={<WlaIndentPage />} />
+
+    {/* Non-TXN Sites & Penalty (client spec 14.11.2026): ?tab=sheet|penalty|final|ai&month=&q=… */}
+    <Route path="/operations/non-txn" element={<NonTxnPenalty />} />
+
+    {/* DMS Database (client UAT 16.12.2026): ?q=&atm=&month=&from=&to=&funding=&sort=&view=summary|mail */}
+    <Route path="/operations/dms" element={<DmsDatabase />} />
 
     {/* RP rolls: the three form paths open the same request form, as in the current app */}
     <Route path="/operations/rp-rolls" element={<RpRollsList />} />

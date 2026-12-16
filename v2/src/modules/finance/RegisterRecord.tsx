@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useReportMode } from '@/hooks/useReportMode'
@@ -21,8 +21,10 @@ type Mode = 'view' | 'edit' | 'correct'
 function show(f: FieldDef, r: FinRec): ReactNode {
   const v = f.key === '@atmId' ? r.atmId : f.key === '@siteId' ? r.siteId : getPath(r.data, f.key)
   if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) return null
+  if (f.linkTo && f.computed) return <Link className="font-medium text-brand-700 hover:underline" to={f.linkTo(String(v))}>{String(v)}</Link>
   switch (f.type) {
     case 'money':
+    case 'signedMoney':
       return <span className="tabular-nums">{inr(v)}</span>
     case 'date':
       return day(v)
@@ -863,7 +865,7 @@ function History({ cfg, id }: { cfg: Register; id: string }) {
   const fmt = (k: string, x: unknown): string => {
     if (x === undefined || x === null || x === '') return '—'
     const f = defs.get(k)?.f
-    if (f?.type === 'money' && typeof x === 'number') return inr(x)
+    if ((f?.type === 'money' || f?.type === 'signedMoney') && typeof x === 'number') return inr(x)
     if (f?.type === 'date') return day(x)
     if (f?.type === 'month') return monthLabel(x)
     if (typeof x === 'boolean') return x ? 'Yes' : 'No'

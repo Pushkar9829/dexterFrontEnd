@@ -31,6 +31,7 @@ export function SettlementAccountHub() {
           // client 12.12.2026: WLA, Axis Indent and ICICI SR merged into one Account Mapping (type picked on the form)
           { to: `${MAP}/new?type=WLA`, label: 'New account mapping', icon: 'landmark', desc: 'WLA, Axis Indent or ICICI SR: pick the type on the form' },
           { to: MAP, label: 'Account mapping', icon: 'layers', desc: 'Every settlement mapping and its approval status' },
+          { to: '/finance/icici-sr', label: 'ICICI SR', icon: 'fileText', desc: 'SR requests of ICICI-mapped ATMs (client spec 14.11.2026)' },
         ]}
       />
       <Section

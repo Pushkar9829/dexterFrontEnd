@@ -59,7 +59,7 @@ export const routes = (
     <Route path="/finance/gst/exceptions" element={<GstExceptions />} />
     <Route path="/finance/gst/payments" element={<GstPayments />} />
     <Route path="/finance/gst/dispatch-log" element={<GstDispatchLog />} />
-    {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'payout-accounts', 'tds-compliance', 'salaries', 'staff-expenses'].flatMap((k) => register(reg(k)))}
+    {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'payout-accounts', 'tds-compliance', 'salaries', 'staff-expenses', 'overage-payments', 'icici-sr'].flatMap((k) => register(reg(k)))}
 
     {/* hubs of tiles → the first list of the group */}
     <Route path="/finance/account-management" element={<AccountManagementHub />} />

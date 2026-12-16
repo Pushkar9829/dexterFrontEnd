@@ -14,6 +14,7 @@ import type { Register } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
 import { timeLabelOf, useCashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
+import { WlaIndentRef } from '../wlaindent/WlaIndentRef'
 
 type Dialog = null | 'return' | 'reject' | 'correct'
 
@@ -221,6 +222,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
               { label: 'Daily indent', value: inr(rec.dailyIndent) },
               { label: 'Cash withdrawal', value: inr(rec.cashWithdrawal) },
               { label: 'Withdrawal Indent', value: x?.withdrawalIndent || null },
+              { label: 'WLA Indent', value: <WlaIndentRef atmId={rec.atmId} date={rec.date} /> },
               rec.kind === 'Cash Loading' ? { label: 'Opening balance', value: inr(rec.openingBalance) } : null,
               rec.kind === 'Cash Loading' ? { label: 'Balance (provisional)', value: <span title="Opening + loading − withdrawal; formula to be frozen with Finance and Operations">{inr(clBalance(rec))}</span> } : null,
               { label: 'Remarks', value: rec.remarks || null },

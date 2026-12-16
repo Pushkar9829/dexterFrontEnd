@@ -91,8 +91,8 @@ export type OpsRole = 'Franchise' | 'CRM Executive' | 'Finance Executive' | 'Ope
 export const OPS_ROLES: OpsRole[] = ['Franchise', 'CRM Executive', 'Finance Executive', 'Operations Executive', 'Admin']
 export type OpsModule =
   | 'CBR' | 'Cash Loading' | 'ALF' | 'Routine EOD' | 'Cash Audit EOD' | 'Monthly EOD' | 'WLA Statement' | 'TDS Letter'
-  | 'Transaction Data' | 'Postal / Courier' | 'Field Transaction Dispute' | 'Chargeback Dispute' | 'Forecasting' | 'Complaint' | 'MIS & Reports' | 'AI Overview' | 'Calling'
-export const OPS_MODULES: OpsModule[] = ['CBR', 'Cash Loading', 'ALF', 'Routine EOD', 'Cash Audit EOD', 'Monthly EOD', 'WLA Statement', 'TDS Letter', 'Transaction Data', 'Postal / Courier', 'Field Transaction Dispute', 'Chargeback Dispute', 'Forecasting', 'Complaint', 'MIS & Reports', 'AI Overview', 'Calling']
+  | 'Transaction Data' | 'Postal / Courier' | 'Field Transaction Dispute' | 'Chargeback Dispute' | 'Forecasting' | 'Complaint' | 'MIS & Reports' | 'AI Overview' | 'Calling' | 'DMS' | 'Penalty' | 'WLA Indent'
+export const OPS_MODULES: OpsModule[] = ['CBR', 'Cash Loading', 'ALF', 'Routine EOD', 'Cash Audit EOD', 'Monthly EOD', 'WLA Statement', 'TDS Letter', 'Transaction Data', 'Postal / Courier', 'Field Transaction Dispute', 'Chargeback Dispute', 'Forecasting', 'Complaint', 'MIS & Reports', 'AI Overview', 'Calling', 'DMS', 'Penalty', 'WLA Indent']
 export type OpsAction = 'View Own' | 'View' | 'Create' | 'Submit' | 'Upload' | 'Request' | 'Raise' | 'Respond' | 'Verify' | 'Assign' | 'Process' | 'Review' | 'Reconcile' | 'Analyze' | 'Approve' | 'Close' | 'Export' | 'Download' | 'Control'
 export const OPS_ACTIONS: OpsAction[] = ['View Own', 'View', 'Create', 'Submit', 'Upload', 'Request', 'Raise', 'Respond', 'Verify', 'Assign', 'Process', 'Review', 'Reconcile', 'Analyze', 'Approve', 'Close', 'Export', 'Download', 'Control']
 /** Spec wording per cell (§17) — shown next to the editable actions. */
@@ -112,6 +112,9 @@ export const SPEC_TEXT: Partial<Record<OpsModule, Record<OpsRole, string>>> = {
   Forecasting: { Franchise: 'View own data as authorized', 'CRM Executive': 'View', 'Finance Executive': 'View / Analyze', 'Operations Executive': 'View', Admin: 'Full Access' },
   Complaint: { Franchise: 'Raise / View Own', 'CRM Executive': 'Verify / Assign', 'Finance Executive': 'As authorized', 'Operations Executive': 'Process', Admin: 'Control' },
   Calling: { Franchise: 'No default access', 'CRM Executive': 'View / Create / Edit', 'Finance Executive': 'View', 'Operations Executive': 'View / Create / Edit', Admin: 'Control' },
+  DMS: { Franchise: 'View Own (app)', 'CRM Executive': 'View / Export', 'Finance Executive': 'View / Export', 'Operations Executive': 'View / Export', Admin: 'Control (edit: Super Admin / Admin login only)' },
+  Penalty: { Franchise: 'No default access', 'CRM Executive': 'View', 'Finance Executive': 'View / Review', 'Operations Executive': 'View / Enter amount & remarks', Admin: 'Approve / Control' },
+  'WLA Indent': { Franchise: 'No default access', 'CRM Executive': 'Create / View', 'Finance Executive': 'View / Review', 'Operations Executive': 'Create / View / Process (issue, withdraw)', Admin: 'Approve / Control' },
 }
 type Matrix = Record<OpsModule, Record<OpsRole, OpsAction[]>>
 function seedMatrix(): Matrix {
@@ -136,6 +139,12 @@ function seedMatrix(): Matrix {
   m['AI Overview'] = row([], ['View'], ['View'], ['View'], ['Control'])
   // client UAT 16.12.2026 Calling Module (same as the server matrix): Create = add ATM, Process = inline edits
   m.Calling = row([], ['View', 'Create', 'Process'], ['View'], ['View', 'Create', 'Process'], ['Control'])
+  // client UAT 16.12.2026 DMS Database (same as the server matrix); writes also need the Super Admin / Admin login role
+  m.DMS = row(['View Own'], ['View', 'Export'], ['View', 'Export'], ['View', 'Export'], ['Control'])
+  // client spec 14.11.2026 Non-TXN Sites & Penalty (same as the server matrix): Process = penalty amount / remarks, Approve = maker-checker approval
+  m.Penalty = row([], ['View'], ['View', 'Review'], ['View', 'Process'], ['Approve', 'Control'])
+  // client spec 14.11.2026 WLA Indent (same as the server matrix): Process = issue / withdraw, Review = Finance check, Approve = Admin
+  m['WLA Indent'] = row([], ['View', 'Create'], ['View', 'Review'], ['View', 'Create', 'Process'], ['Approve', 'Control'])
   return m
 }
 export type PermOverride = { id: string; employeeId: string; module: OpsModule; action: OpsAction; effect: 'Grant' | 'Revoke'; reason: string; by: string; at: string }

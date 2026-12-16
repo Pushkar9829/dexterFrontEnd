@@ -5,6 +5,8 @@
 // Call Status | Next Calling Date | Call Summary with inline edits saved to /calling (history kept server-side).
 // Search, SPOC / status / purpose filters, sort and page live in the URL; Excel / CSV export uses the same columns.
 // Rights: Operations matrix module "Calling" (View / Create = add ATM / Process = inline edits).
+// Spec 14.11.2026 ("Calling Sheet – Remarks Database"): Site Type column (FFM / SF from the Site Master funding,
+// editable in the row), topics "Calling For EOD" / "Camera Installation"; the Call Summary is the sheet's Remark.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiEnabled, get, patch, post } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
@@ -24,14 +26,16 @@ export const CALL_PURPOSES = [
   'Monthly EOD', 'Counter Slip', 'EOD Reconciliation', 'Pending Documentation', 'Cash Loading (WLA)', 'Settlement / Payout', 'CBR Data Update', 'HAMP Status',
   'Security Deposit', 'Account Mapping', 'KYC / PVC Status', 'Agreement / LOI', 'TDS / GST Compliance', 'Payout Update', 'CBR / Cash Replenishment',
   'Site Activation Status', 'Installation / Equipment', 'Operational Activation', 'Final Status / Closure', 'Documentation Status',
+  'Calling For EOD', 'Camera Installation',
 ] as const
+const SITE_TYPES = ['FFM', 'SF'] as const
 const CALL_STATUSES = ['Connected', 'Not Connected'] as const
 
-type CallRow = { callId: string; sn: number; date: string; doc?: string; spoc: string; atmId: string; franchiseeName: string; mobile: string; purpose: string; callStatus: '' | (typeof CALL_STATUSES)[number]; nextCallingDate: string; callSummary: string }
+type CallRow = { callId: string; sn: number; date: string; doc?: string; spoc: string; atmId: string; franchiseeName: string; siteType?: '' | (typeof SITE_TYPES)[number]; mobile: string; purpose: string; callStatus: '' | (typeof CALL_STATUSES)[number]; nextCallingDate: string; callSummary: string }
 type Tiles = { total: number; connected: number; notConnected: number; notCalled: number; followUp: number; dueFollowUps: number }
 type ListRes = { items: CallRow[]; total: number; tiles: Tiles }
-type Lookup = { atmId: string; frId: string; franchiseeName: string; spoc: string; mobile: string }
-type Patch = Partial<Pick<CallRow, 'callStatus' | 'nextCallingDate' | 'callSummary'>>
+type Lookup = { atmId: string; frId: string; franchiseeName: string; spoc: string; mobile: string; siteType?: '' | (typeof SITE_TYPES)[number] }
+type Patch = Partial<Pick<CallRow, 'callStatus' | 'nextCallingDate' | 'callSummary' | 'siteType'>>
 
 const COLS: { key: keyof CallRow; label: string; sortable?: boolean; className?: string }[] = [
   { key: 'sn', label: 'S.N.', className: 'w-14' },
@@ -39,11 +43,12 @@ const COLS: { key: keyof CallRow; label: string; sortable?: boolean; className?:
   { key: 'spoc', label: 'SPOC', sortable: true, className: 'w-32' },
   { key: 'atmId', label: 'ATM ID', sortable: true, className: 'w-32' },
   { key: 'franchiseeName', label: 'FR NAME', sortable: true },
+  { key: 'siteType', label: 'Site Type', sortable: true, className: 'w-28' },
   { key: 'mobile', label: 'Mobile', className: 'w-32' },
   { key: 'purpose', label: 'Purpose / Topic', sortable: true, className: 'w-44' },
   { key: 'callStatus', label: 'Call Status', sortable: true, className: 'w-40' },
   { key: 'nextCallingDate', label: 'Next Calling Date', sortable: true, className: 'w-40' },
-  { key: 'callSummary', label: 'Call Summary', className: 'min-w-64' },
+  { key: 'callSummary', label: 'Call Summary / Remark', className: 'min-w-64' },
 ]
 const STATUS_CLASS: Record<string, string> = {
   Connected: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
@@ -61,7 +66,7 @@ export default function CallingModule() {
   const canEdit = opsCan('Calling', 'Process')
   // client 16.12.2026 (5:22 pm "Calling Module Database"): every date by default, newest DOC first, 10 rows per page;
   // DOC range (from / to) optional; "Due follow-ups" lists rows whose Next Calling Date is `date` (default today).
-  const { values, page, update } = useUrlFilters(['from', 'to', 'date', 'view', 'q', 'spoc', 'status', 'purpose', 'sort'] as const)
+  const { values, page, update } = useUrlFilters(['from', 'to', 'date', 'view', 'q', 'spoc', 'status', 'purpose', 'siteType', 'sort'] as const)
   const [limit, setLimit] = usePageSize(10)
   const [draft, setDraft] = useState(values.q)
   useEffect(() => setDraft(values.q), [values.q])
@@ -72,16 +77,16 @@ export default function CallingModule() {
   const [loading, setLoading] = useState(false)
   const [spocs, setSpocs] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
-  const [moreFilters, setMoreFilters] = useState(!!(values.spoc || values.status || values.purpose))
+  const [moreFilters, setMoreFilters] = useState(!!(values.spoc || values.status || values.purpose || values.siteType))
   const [tick, setTick] = useState(0)
   const reload = useCallback(() => setTick((n) => n + 1), [])
 
   const query = useMemo(
     () => ({
       view: due ? 'due' : 'all', date: due ? dueOn : '', from: due ? '' : values.from, to: due ? '' : values.to,
-      q: values.q, spoc: values.spoc, callStatus: values.status, purpose: values.purpose, sort: values.sort, page, limit,
+      q: values.q, spoc: values.spoc, callStatus: values.status, purpose: values.purpose, siteType: values.siteType, sort: values.sort, page, limit,
     }),
-    [due, dueOn, values.from, values.to, values.q, values.spoc, values.status, values.purpose, values.sort, page, limit],
+    [due, dueOn, values.from, values.to, values.q, values.spoc, values.status, values.purpose, values.siteType, values.sort, page, limit],
   )
   useEffect(() => {
     if (!apiEnabled || !canView) return
@@ -125,11 +130,11 @@ export default function CallingModule() {
   }
   const t = data?.tiles
   const items = data?.items ?? []
-  const filtersOn = !!(values.q || values.spoc || values.status || values.purpose || values.from || values.to)
+  const filtersOn = !!(values.q || values.spoc || values.status || values.purpose || values.siteType || values.from || values.to)
   const applyFilter = () => update({ q: draft.trim() })
   const resetFilter = () => {
     setDraft('')
-    update({ q: '', spoc: '', status: '', purpose: '', from: '', to: '' })
+    update({ q: '', spoc: '', status: '', purpose: '', siteType: '', from: '', to: '' })
   }
   const scope = due ? `Follow-ups due on ${ddmmyyyy(dueOn)}` : values.from || values.to ? `DOC ${values.from ? ddmmyyyy(values.from) : '…'} to ${values.to ? ddmmyyyy(values.to) : '…'}` : 'All dates'
 
@@ -235,6 +240,14 @@ export default function CallingModule() {
                     </option>
                   ))}
                 </Select>
+                <Select value={values.siteType} onChange={onSelect((siteType) => update({ siteType }))} aria-label="Site type" className="w-36">
+                  <option value="">All site types</option>
+                  {SITE_TYPES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </Select>
               </div>
             ) : null}
           </Card>
@@ -302,6 +315,22 @@ export default function CallingModule() {
                             {r.atmId}
                           </td>
                           <td className={`${TD} text-left font-medium text-ink`}>{r.franchiseeName}</td>
+                          <td className={TD}>
+                            <select
+                              value={r.siteType || ''}
+                              disabled={!canEdit}
+                              onChange={(e) => void save(r, { siteType: e.target.value as CallRow['siteType'] }, 'Site type updated')}
+                              aria-label={`Site type for ${r.atmId}`}
+                              className="w-full max-w-[90px] cursor-pointer rounded-lg border border-line bg-paper px-2 py-1 text-[12px] font-semibold text-ink-soft focus:ring-1 focus:ring-brand-500 focus:outline-none disabled:cursor-default"
+                            >
+                              <option value="">—</option>
+                              {SITE_TYPES.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
                           <td className={`${TD} font-mono text-[12.5px] whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
                           <td className={`${TD} text-ink-soft`}>{r.purpose}</td>
                           <td className={TD}>
@@ -337,7 +366,7 @@ export default function CallingModule() {
               <span>
                 Showing <b className="font-semibold text-ink">{items.length}</b> of <b className="font-semibold text-ink">{data?.total ?? 0}</b> records
               </span>
-              {canEdit ? <span>Tip: change Call Status, Next Calling Date or Call Summary in the row; every change is saved with who / when.</span> : null}
+              {canEdit ? <span>Tip: change Site Type, Call Status, Next Calling Date or Call Summary / Remark in the row; every change is saved with who / when.</span> : null}
             </div>
             {(data?.total ?? 0) > limit ? <Pagination page={page} limit={limit} total={data!.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
           </Card>
@@ -414,6 +443,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [site, setSite] = useState<Site | undefined>()
   const [fill, setFill] = useState<Lookup | null>(null)
   const [spoc, setSpoc] = useState('')
+  const [siteType, setSiteType] = useState('')
   const [purpose, setPurpose] = useState('')
   const [date, setDate] = useState(todayIso())
   const [busy, setBusy] = useState(false)
@@ -427,6 +457,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       .then((r) => {
         setFill(r)
         setSpoc(r.spoc)
+        setSiteType(r.siteType ?? '')
       })
       .catch((e: Error) => toast.error(e.message))
   }
@@ -437,7 +468,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     if (!date) return toast.error('Pick the Date of Calling')
     setBusy(true)
     try {
-      await apiCall(() => post('/calling', { atmOrSite: s.atmId, purpose, date, spoc: spoc.trim() || undefined }), 'Could not add the ATM')
+      await apiCall(() => post('/calling', { atmOrSite: s.atmId, purpose, date, spoc: spoc.trim() || undefined, siteType: fill ? siteType : undefined }), 'Could not add the ATM')
       toast.success(`${s.atmId} added to the calling list for ${ddmmyyyy(date)}`)
       onSaved()
     } catch {
@@ -449,7 +480,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       open
       size="xl"
       title="Add ATM to the calling list"
-      description="SPOC, FR name and mobile are filled from the Site Master / HAMP report."
+      description="SPOC, FR name, mobile and site type are filled from the Site Master / HAMP report."
       onClose={onClose}
       footer={
         <>
@@ -485,6 +516,16 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         </Field>
         <Field label="Mobile">
           <Input value={fill?.mobile ?? ''} readOnly placeholder="Franchise contact mobile" />
+        </Field>
+        <Field label="Site Type" hint={fill ? 'From the Site Master funding; editable' : undefined}>
+          <Select value={siteType} onChange={onSelect(setSiteType)} disabled={!fill}>
+            <option value="">—</option>
+            {SITE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
         </Field>
         {site && !fill ? (
           <p className="flex items-center gap-2 self-end text-[12px] text-muted">

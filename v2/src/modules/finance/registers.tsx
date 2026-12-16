@@ -6,7 +6,7 @@ import { Badge } from '~/ds/ui'
 import { STATUS, statusLabel, currentFy, day, fyOptions, getPath, inr, monthLabel, type FinRec } from './lib'
 import type { CategoryItem, SiteAccounts, SiteInfo } from './lookup'
 
-export type FieldType = 'text' | 'upper' | 'textarea' | 'number' | 'money' | 'date' | 'time' | 'month' | 'select' | 'combo' | 'bool' | 'employee' | 'file' | 'files' | 'kyc'
+export type FieldType = 'text' | 'upper' | 'textarea' | 'number' | 'money' | 'signedMoney' | 'date' | 'time' | 'month' | 'select' | 'combo' | 'bool' | 'employee' | 'file' | 'files' | 'kyc'
 /** Option sources for `combo` fields (a dropdown with "Other" for values outside the list). */
 export type OptionSource = 'banks' | 'states' | 'clfBanks' | 'hpy' | 'plans' | 'payeeCategories' | 'payeeAccounts'
 export type Field = {
@@ -46,6 +46,8 @@ export type Field = {
   /** input length (e.g. 18 for an account number) and digits-only keyboard */
   maxLength?: number
   numeric?: boolean
+  /** read-only value shown as a link (e.g. the account mapping record an ICICI SR used) */
+  linkTo?: (v: string) => string
 }
 export type Section = {
   title: string
@@ -133,6 +135,10 @@ export type Register = {
   formNote?: string
   /** values a new record starts with, taken from the address (e.g. ?type=WLA from the Settlement account page) */
   presets?: (q: URLSearchParams) => Record<string, any>
+  /** client spec 14.11.2026: Excel / CSV bulk upload to /finance/<key>/import (dry run first); `columns` = the sheet headers */
+  bulkImport?: { columns: string[]; note?: string }
+  /** server Excel / CSV download (/finance/<key>/export) in the client's column order */
+  serverExport?: boolean
 }
 
 // ── shared cells ──────────────────────────────────────────────────────────
@@ -196,6 +202,10 @@ const badge = (key: string, header: string, toneOf: (v: string) => string): Colu
 export const statusCol: Column = { key: 'status', header: 'Approval', cell: (r) => <Badge tone={STATUS[r.status].tone} dot>{statusLabel(r.status, r.module)}</Badge>, csv: (r) => statusLabel(r.status, r.module) }
 
 // ── backend enums ─────────────────────────────────────────────────────────
+// client spec 14.11.2026 (finance/overage + finance/iciciSr): other payment types may be typed
+const OVERAGE_TYPES = ['ALF', 'Overage', 'Shortage', 'Difference Amount', 'CMT Amount'] as const
+const OVERAGE_MODES = ['UPI', 'NEFT', 'RTGS', 'IMPS', 'Net Banking', 'Cheque', 'Cash', 'Other'] as const
+const SR_STATUSES = ['Raised', 'Credited', 'Rejected'] as const
 const SD_PAYMENT_TYPES = ['NEFT', 'RTGS', 'IMPS', 'Cheque', 'UPI', 'Direct Transfer', 'Cash'] as const
 const DEPOSIT_CATEGORIES = ['Security Deposit', 'Refundable Deposit', 'Additional Deposit', 'Top-up Deposit'] as const
 const SD_STATUSES = ['Pending Verification', 'Under Review', 'Verified', 'Refunded', 'Disputed'] as const
@@ -1525,6 +1535,177 @@ export const REGISTERS: Register[] = [
         fields: CONTACT_FIELDS,
       },
     ],
+  },
+  // client spec "Final Draft for Web CRM – 14.11.2026": Overage / Shortage payments (separate database). Amounts may be
+  // negative / decimal; the ATM ID fills FR contact and the paid-to account (payout account, else the franchise saving
+  // account). Backend /finance/overage-payments (+ /import Excel upload, /export in the sheet's column order).
+  {
+    key: 'overage-payments',
+    title: 'Overage / Shortage payments',
+    singular: 'Overage / shortage payment',
+    newLabel: 'New payment',
+    icon: 'arrowLeftRight',
+    list: '/finance/overage-payments',
+    recordBase: '/finance/overage-payments',
+    site: 'required',
+    search: 'Record, ATM, transaction ID, sender, contact, account or UTR',
+    filters: [
+      { key: 'paymentType', label: 'Payment type', options: OVERAGE_TYPES, server: true },
+      { key: 'paymentMode', label: 'Payment mode', options: OVERAGE_MODES, server: true },
+      { key: 'transactionDate', label: 'Transaction date', type: 'dateRange' },
+      { key: 'paymentDate', label: 'Payment date', type: 'dateRange' },
+    ],
+    columns: [
+      recordCell,
+      plain('paymentType', 'Payment Type'),
+      date('transactionDate', 'Transaction Date'),
+      siteCell,
+      plain('transactionId', 'Transaction ID'),
+      money('amount', 'Amount (₹)'),
+      plain('senderName', 'Sender Name'),
+      plain('frContact', 'FR Contact'),
+      plain('paidToAccount', 'Paid to Account Number'),
+      date('paymentDate', 'Payment Date'),
+      plain('utrNumber', 'UTR'),
+      plain('paymentMode', 'Payment Mode'),
+      statusCol,
+    ],
+    csvExtra: [['FR Name', txt('frName')], ['Remarks', txt('remarks')]],
+    serverFields: ['accountSource'],
+    summary: (r) => `${r.data.paymentType ?? ''} · ${inr(r.data.amount)} · ${r.atmId ?? ''}`,
+    defaults: () => ({ paymentType: 'Overage', proofFileIds: [] }),
+    autofill: ({ accounts, frName }) => {
+      const acc = accounts?.payout ?? accounts?.saving
+      return { frName: frName ?? accounts?.frName, frContact: accounts?.frMobile, paidToAccount: acc?.accountNo, paidToHolder: acc?.holder ?? accounts?.frName, paidToBank: acc?.bank, paidToIfsc: acc?.ifsc }
+    },
+    formNote: 'Enter the ATM ID: FR name, FR contact and the paid-to account come from the Site Master and the account mapping. Use a minus sign for a negative amount (e.g. -2533.33). Payment date, mode and UTR are needed before submitting for approval.',
+    sections: [
+      {
+        title: 'Transaction',
+        fields: [
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
+          { key: 'paymentType', label: 'Payment Type', type: 'combo', options: OVERAGE_TYPES, required: true, half: true, hint: 'Pick one or choose Other to type a new type' },
+          { key: 'transactionDate', label: 'Transaction Date', type: 'date', required: true, half: true },
+          { key: 'transactionId', label: 'Transaction ID', half: true },
+          { key: 'amount', label: 'Amount (₹)', type: 'signedMoney', required: true, half: true, hint: 'Overage amount; may be negative or have paise' },
+          { key: 'senderName', label: 'Sender Name', half: true },
+        ],
+      },
+      {
+        title: 'Beneficiary',
+        description: 'Filled from the franchise / payout account mapping when empty; edit if the payment went elsewhere.',
+        fields: [
+          { key: 'frName', label: 'FR Name', half: true },
+          { key: 'frContact', label: 'FR Contact', half: true, maxLength: 20 },
+          { key: 'paidToAccount', label: 'Paid to Account Number', half: true, maxLength: 30, noBlank: true },
+          { key: 'paidToHolder', label: 'Account holder', half: true },
+          { key: 'paidToBank', label: 'Bank', type: 'combo', source: 'banks', half: true },
+          { key: 'paidToIfsc', label: 'IFSC', type: 'upper', half: true, maxLength: 11, noBlank: true, ifscFill: { bank: 'paidToBank' } },
+          { key: 'accountSource', label: 'Account from', computed: true, half: true },
+        ],
+      },
+      {
+        title: 'Payment',
+        fields: [
+          { key: 'paymentDate', label: 'Payment Date', type: 'date', half: true, noBlank: true },
+          { key: 'paymentMode', label: 'Payment Mode', type: 'select', options: OVERAGE_MODES, half: true, noBlank: true },
+          { key: 'utrNumber', label: 'UTR Number', type: 'upper', half: true, noBlank: true, hint: 'Needed before approval (except cash)' },
+          { key: 'remarks', label: 'Remarks', type: 'textarea' },
+          { key: 'proofFileIds', label: 'Proof', type: 'files' },
+        ],
+      },
+    ],
+    bulkImport: {
+      columns: ['S.N.', 'Payment Type', 'Transaction Date', 'ATM ID', 'Transaction ID', 'Overage Amount', 'Sender Name', 'FR Contact', 'Paid to Account Number', 'Payment Date', 'UTR Number', 'Payment Mode', 'Remarks'],
+      note: 'First sheet, first row = headers. Dates as 05.11.2026 or 2026-11-05; amounts like 5266.67 or -2533.33. Each valid row is saved as a Draft; blank FR contact / account are filled from the ATM.',
+    },
+    serverExport: true,
+  },
+  // client spec 14.11.2026: ICICI SR page & database — settlement / fund requests of ATMs mapped to ICICI (Account Mapping
+  // type ICICI SR). The ATM fills the FR name and ICICI bank / account / SOL-ID / HPY code from that mapping on save.
+  {
+    key: 'icici-sr',
+    title: 'ICICI SR',
+    singular: 'ICICI SR',
+    newLabel: 'New ICICI SR',
+    icon: 'fileText',
+    list: '/finance/icici-sr',
+    recordBase: '/finance/icici-sr',
+    site: 'required',
+    search: 'Record, ATM, SR number, FR name, account, HPY code or UTR',
+    filters: [
+      { key: 'srStatus', label: 'SR status', options: SR_STATUSES, server: true },
+      { key: 'srDate', label: 'SR date', type: 'dateRange' },
+      { key: 'creditDate', label: 'Credit date', type: 'dateRange' },
+    ],
+    columns: [
+      recordCell,
+      date('srDate', 'Date'),
+      siteCell,
+      plain('frName', 'FR Name'),
+      two('acc', 'Bank / Account', 'bankName', 'accountNumber', ['Bank', 'Account']),
+      plain('srNumber', 'SR Number'),
+      money('requestedAmount', 'Requested'),
+      money('approvedAmount', 'Approved / Credited'),
+      date('creditDate', 'Credit Date'),
+      plain('utrNumber', 'UTR'),
+      badge('srStatus', 'SR Status', tone({ Raised: 'warning', Credited: 'success', Rejected: 'danger' })),
+      statusCol,
+    ],
+    csvExtra: [['IFSC', txt('ifscCode')], ['SOL ID', txt('branchSolId')], ['HPY code', txt('hpyCode')], ['Account mapping', txt('mappingRecordId')], ['Remarks', txt('remarks')]],
+    serverFields: ['mappingRecordId', 'mappingStatus'],
+    summary: (r) => `${r.data.srNumber ?? ''} · ${inr(r.data.requestedAmount)} · ${r.data.srStatus ?? ''}`,
+    defaults: () => ({ srStatus: 'Raised', documentFileIds: [] }),
+    autofill: ({ frName, accounts }) => ({ frName: frName ?? accounts?.frName }),
+    validate: (x): Record<string, string> => {
+      const e: Record<string, string> = {}
+      if (x.srStatus === 'Credited') {
+        if (!x.approvedAmount) e.approvedAmount = 'Enter the credited amount'
+        if (!x.creditDate) e.creditDate = 'Enter the credit date'
+        if (!x.utrNumber) e.utrNumber = 'Enter the UTR'
+      }
+      if (x.approvedAmount && x.requestedAmount && x.approvedAmount > x.requestedAmount) e.approvedAmount = 'Cannot be more than the requested amount'
+      if (x.srStatus === 'Rejected' && !x.remarks) e.remarks = 'Give the rejection reason'
+      return e
+    },
+    formNote: 'Enter the ATM ID: the ICICI bank, account, SOL-ID and HPY code come from the ATM’s ICICI account mapping when left empty (Finance › Settlement Bank › Account Mapping).',
+    sections: [
+      {
+        title: 'SR',
+        fields: [
+          { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
+          { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site' },
+          { key: 'srDate', label: 'Date', type: 'date', required: true, half: true },
+          { key: 'srNumber', label: 'SR Number', type: 'upper', required: true, half: true },
+          { key: 'frName', label: 'FR Name', half: true },
+          { key: 'srStatus', label: 'Status', type: 'select', options: SR_STATUSES, required: true, half: true },
+        ],
+      },
+      {
+        title: 'ICICI account (from the account mapping)',
+        fields: [
+          { key: 'bankName', label: 'Bank', type: 'combo', source: 'banks', half: true },
+          { key: 'accountNumber', label: 'Account number', half: true, maxLength: 30, noBlank: true },
+          { key: 'ifscCode', label: 'IFSC', type: 'upper', half: true, maxLength: 11, noBlank: true },
+          { key: 'branchSolId', label: 'SOL ID', half: true },
+          { key: 'hpyCode', label: 'HPY code', half: true },
+          { key: 'mappingStatus', label: 'Mapping status', computed: true, half: true },
+          { key: 'mappingRecordId', label: 'Account mapping record', computed: true, half: true, linkTo: (v) => `/finance/settlement-bank/account-mapping/${encodeURIComponent(v)}` },
+        ],
+      },
+      {
+        title: 'Amounts & credit',
+        fields: [
+          { key: 'requestedAmount', label: 'Requested Amount', type: 'money', required: true, half: true },
+          { key: 'approvedAmount', label: 'Approved / Credited Amount', type: 'money', half: true, requiredIf: (x) => x.srStatus === 'Credited' },
+          { key: 'creditDate', label: 'Credit Date', type: 'date', half: true, noBlank: true, requiredIf: (x) => x.srStatus === 'Credited' },
+          { key: 'utrNumber', label: 'UTR', type: 'upper', half: true, noBlank: true, requiredIf: (x) => x.srStatus === 'Credited' },
+          { key: 'remarks', label: 'Remarks', type: 'textarea', requiredIf: (x) => x.srStatus === 'Rejected' },
+          { key: 'documentFileIds', label: 'Documents', type: 'files' },
+        ],
+      },
+    ],
+    serverExport: true,
   },
 ]
 

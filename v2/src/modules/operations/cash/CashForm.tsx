@@ -21,6 +21,7 @@ import CashReview from './CashReview'
 import { apiEnabled } from '@/data/opsApi'
 import { useTxnStore } from '@/data/txnData'
 import { getFranchise } from '@/data/franchises'
+import { WlaIndentRef } from '../wlaindent/WlaIndentRef'
 
 type FormState = {
   atmId: string; formName: string; date: string; lastDate: string; amount: string; dailyIndent: string; cashWithdrawal: string; openingBalance: string; remarks: string; documents: CashDoc[]
@@ -325,6 +326,8 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
           )}
             <Field label="Withdrawal Indent">
               <Input value={f.withdrawalIndent} placeholder="--" maxLength={60} onChange={onSelect((v) => set('withdrawalIndent', v))} />
+              {/* spec 14.11.2026: read-only link to the WLA Indent of this ATM + date (CBR logic unchanged) */}
+              <WlaIndentRef atmId={atmKey} date={f.date} />
             </Field>
           {isWla ? (
             <Field label="Closing Balance (₹)" error={errors.closingBalance} hint="Next day's opening balance">
