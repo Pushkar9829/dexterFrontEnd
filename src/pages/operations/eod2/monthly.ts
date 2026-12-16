@@ -37,15 +37,34 @@ export type MonthlyDay = {
 export type MonthlyStatus = 'Month open' | 'Matched' | 'Mismatch' | 'Under Review' | 'Corrected' | 'Verified' | 'Approved'
 
 /** Month-end balance positions (Sumit 8d8afe2 MonthlyEodList "Add Monthly EOD Record"), in rupees. */
-export const BALANCE_KEYS = ['openDms', 'openPhys', 'openOverage', 'hpyFund', 'frLoading', 'apnaDispense', 'actualMachine', 'closeDms', 'closePhys', 'closeOverage'] as const
+// client UAT 16.12.2026 adds the HPY DMS fund movements (ICD deposit, DMS dispense, recon switch issue, customer dispute,
+// refund) and Cash in Hand / WLA A/C; apnaDispense / actualMachine stay for older records (no longer in the form).
+export const BALANCE_KEYS = [
+  'openDms', 'openPhys', 'openOverage', 'hpyFund', 'frLoading', 'apnaDispense', 'actualMachine', 'closeDms', 'closePhys', 'closeOverage',
+  'icdDeposit', 'dmsDispense', 'reconSwitch', 'customerDispute', 'refundAmount', 'cashInHand',
+] as const
 export type BalanceKey = (typeof BALANCE_KEYS)[number]
-export type MonthlyBalances = Partial<Record<BalanceKey, number>> & { state?: string; at?: string; by?: string }
+/** "FFM - CRM / FFM - ATM / SF - CRM / SF - ATM" (client UAT 16.12.2026): CRM machines, every other machine = ATM. */
+export type MonthlyMachineType = 'CRM' | 'ATM'
+export const machineTypeOf = (machineType?: string | null): MonthlyMachineType => (machineType === 'CRM' ? 'CRM' : 'ATM')
+/** Section E of the record: remarks, an attachment and the "Counter" file (stored files, API mode). */
+export type MonthlyRecordExtras = { state?: string; machineType?: MonthlyMachineType; remarks?: string; attachmentFileId?: string; attachmentFileName?: string; counterFileId?: string; counterFileName?: string }
+export type MonthlyBalances = Partial<Record<BalanceKey, number>> & MonthlyRecordExtras & { at?: string; by?: string }
+/** What the "Add Monthly EOD Record" form saves (rupees). */
+export type BalanceInput = Partial<Record<BalanceKey, number>> & MonthlyRecordExtras
 /** Sumit's month dates: opening = last day of the previous month, closing = last day of the month (DD.MM.YYYY). */
 export function monthDates(month: string) {
   const [y, m] = month.split('-').map(Number)
   const f = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`
-  return { openingDate: f(new Date(Date.UTC(y, m - 1, 0))), closingDate: f(new Date(Date.UTC(y, m, 0))), monthYear: monthLabel(month) }
+  const short = (d: Date) => d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+  const opening = new Date(Date.UTC(y, m - 1, 0))
+  return {
+    openingDate: f(opening), closingDate: f(new Date(Date.UTC(y, m, 0))), monthYear: monthLabel(month),
+    /** "Sep 2026" (last month) / "Oct 2026" (this month) — the consolidated report's header bands. */
+    prevShort: short(opening), monthShort: short(new Date(Date.UTC(y, m - 1, 1))), prevMonth: opening.toISOString().slice(0, 7),
+  }
 }
+export const prevMonthOf = (month: string) => monthDates(month).prevMonth
 /** "Discrepancy / Variance": physical balance differs from the DMS balance at opening or closing. */
 export const hasVariance = (b?: MonthlyBalances) => !!b && ((b.openPhys ?? 0) !== (b.openDms ?? 0) || (b.closePhys ?? 0) !== (b.closeDms ?? 0))
 
@@ -70,6 +89,7 @@ export type MonthlyRow = {
   frId: string
   franchiseName: string
   funding: EodFunding
+  machineType: MonthlyMachineType
   source: MonthlySource
   sourceOrigin: string
   days: MonthlyDay[]
@@ -160,8 +180,9 @@ export function buildMonthly(site: Site, month: string, all: Record<string, Mont
     void loadMonthlyApi(month)
     return apiRows.get(`MEOD-${month}-${site.siteId}`) ?? null
   }
+  // client UAT 16.12.2026: every machine on a Full / Self Funding site (CRM or ATM) has a Monthly EOD
   const funding = eodFundingOf(site)
-  if (!funding || site.machineType !== 'CRM') return null
+  if (!funding) return null
   const id = `MEOD-${month}-${site.siteId}`
   const meta = all[id] ?? emptyMeta()
   const src = fetchSource(site, funding, month)
@@ -181,7 +202,7 @@ export function buildMonthly(site: Site, month: string, all: Record<string, Mont
   const status: MonthlyStatus = meta.approvedBy ? 'Approved' : meta.verifiedBy ? 'Verified' : month === CURRENT_MONTH ? 'Month open'
     : mismatchDays ? (meta.reviews.length ? 'Under Review' : 'Mismatch') : meta.corrections.length || meta.accepted.length ? 'Corrected' : 'Matched'
   return {
-    id, month, siteId: site.siteId, atmId: site.atmId, frId: site.frId, franchiseName: frNameOf(site.frId), funding, source: sourceOf(funding), sourceOrigin: src.origin,
+    id, month, siteId: site.siteId, atmId: site.atmId, frId: site.frId, franchiseName: frNameOf(site.frId), funding, machineType: meta.balances?.machineType ?? machineTypeOf(site.machineType), source: sourceOf(funding), sourceOrigin: src.origin,
     days, totals: { source: sum(days.map((d) => d.source)), eod: sum(days.map((d) => d.eod)) }, mismatchDays, status, meta,
   }
 }
@@ -240,7 +261,7 @@ export function exportMonthlyCsv(rows: MonthlyRow[], name: string) {
 // `buildMonthly` returns the cached server row; list rows have no `days` until the row is opened (loadMonthlyRow).
 type ApiMoney = { opening: number; loaded: number; dispensed: number; closing: number }
 type ApiMonthly = {
-  monthlyId: string; month: string; siteId: string; atmId: string; frId: string; franchiseName: string; funding: EodFunding; source: MonthlySource; sourceOrigin: string
+  monthlyId: string; month: string; siteId: string; atmId: string; frId: string; franchiseName: string; funding: EodFunding; machineType?: MonthlyMachineType; source: MonthlySource; sourceOrigin: string
   days?: { date: string; source: ApiMoney; eod: ApiMoney; corrected?: { field: keyof Money; oldPaise: number; valuePaise: number; reason: string; by: string; byName?: string; at: string }; accepted?: { reason: string; by: string; byName?: string; at: string }; mismatch: boolean }[]
   totals: { source: ApiMoney; eod: ApiMoney }; mismatchDays: number; status: MonthlyStatus | 'Reconciled'; dayCount?: number
   meta: {
@@ -248,8 +269,15 @@ type ApiMonthly = {
     accepted: { date: string; reason: string; by: string; byName?: string; at: string }[]
     reviews: { at: string; by: string; byName?: string; text: string; kind?: string }[]
     verifiedBy?: string; verifiedByName?: string; verifiedAt?: string; approvedBy?: string; approvedByName?: string; approvedAt?: string; reconciledByName?: string
-    balances?: Partial<Record<BalanceKey, number>> & { state?: string; at?: string; by?: string; byName?: string }
+    balances?: ApiBalances
   }
+}
+type ApiBalances = Partial<Record<BalanceKey, number>> & MonthlyRecordExtras & { at?: string; by?: string; byName?: string }
+const EXTRA_KEYS = ['state', 'machineType', 'remarks', 'attachmentFileId', 'attachmentFileName', 'counterFileId', 'counterFileName'] as const
+function fromApiBalances(b: ApiBalances): MonthlyBalances {
+  const out: MonthlyBalances = { ...Object.fromEntries(BALANCE_KEYS.filter((k) => b[k] != null).map((k) => [k, fromPaise(b[k])])), at: b.at, by: b.byName ?? b.by }
+  for (const k of EXTRA_KEYS) if (b[k]) Object.assign(out, { [k]: b[k] })
+  return out
 }
 const rup = (m: ApiMoney): Money => ({ opening: fromPaise(m.opening), loaded: fromPaise(m.loaded), dispensed: fromPaise(m.dispensed), closing: fromPaise(m.closing) })
 
@@ -259,12 +287,10 @@ function fromApiMonthly(r: ApiMonthly): MonthlyRow {
     accepted: (r.meta?.accepted ?? []).map((a) => ({ date: a.date, reason: a.reason, by: a.byName ?? a.by, at: a.at })),
     reviews: (r.meta?.reviews ?? []).map((v) => ({ at: v.at, by: v.byName ?? v.by, text: v.kind === 'Reconcile' ? `Reconciliation: ${v.text}` : v.text })),
     verifiedBy: r.meta?.verifiedByName ?? r.meta?.verifiedBy, verifiedAt: r.meta?.verifiedAt, approvedBy: r.meta?.approvedByName ?? r.meta?.approvedBy, approvedAt: r.meta?.approvedAt,
-    balances: r.meta?.balances
-      ? { ...Object.fromEntries(BALANCE_KEYS.filter((k) => r.meta.balances![k] != null).map((k) => [k, fromPaise(r.meta.balances![k])])), state: r.meta.balances.state, at: r.meta.balances.at, by: r.meta.balances.byName ?? r.meta.balances.by }
-      : undefined,
+    balances: r.meta?.balances ? fromApiBalances(r.meta.balances) : undefined,
   }
   return {
-    id: r.monthlyId, month: r.month, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, funding: r.funding, source: r.source, sourceOrigin: r.sourceOrigin,
+    id: r.monthlyId, month: r.month, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, funding: r.funding, machineType: r.machineType ?? r.meta?.balances?.machineType ?? 'CRM', source: r.source, sourceOrigin: r.sourceOrigin,
     days: (r.days ?? []).map((d) => ({
       date: d.date, source: rup(d.source), eod: rup(d.eod), mismatch: d.mismatch,
       corrected: d.corrected ? { field: d.corrected.field, old: fromPaise(d.corrected.oldPaise), value: fromPaise(d.corrected.valuePaise), reason: d.corrected.reason, by: d.corrected.byName ?? d.corrected.by, at: d.corrected.at } : undefined,
@@ -348,31 +374,43 @@ export async function acceptDifferenceAsync(row: MonthlyRow, date: string, reaso
   if (reason.trim().length < 3) return 'Explain why the difference is accepted'
   return mAct(row, 'accept', { date, reason: reason.trim() })
 }
+/** Overage / shortage = physical − DMS at opening (B) and closing (D vs the DMS machine balance of C). */
+export function withOverages<T extends Partial<Record<BalanceKey, number>>>(b: T): T {
+  const out = { ...b }
+  if (out.openDms != null && out.openPhys != null) out.openOverage = out.openPhys - out.openDms
+  if (out.closeDms != null && out.closePhys != null) out.closeOverage = out.closePhys - out.closeDms
+  return out
+}
+/** Local (mock) record: overages computed, the machine type defaulted. */
+const localBalances = (b: BalanceInput, machineType: MonthlyMachineType): MonthlyBalances => ({ ...withOverages(b), machineType: b.machineType ?? machineType, at: nowIso(), by: actorName() })
+/** API body (paise); file names come from the backend file store. */
+function balancesBody(b: BalanceInput) {
+  const body: Record<string, unknown> = { state: b.state?.trim() || undefined, machineType: b.machineType, remarks: b.remarks?.trim() || undefined, attachmentFileId: b.attachmentFileId || undefined, counterFileId: b.counterFileId || undefined }
+  for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
+  return body
+}
 /** Save the month's balance positions (rupees). Verified months are locked. */
-export async function saveBalancesAsync(row: MonthlyRow, b: Partial<Record<BalanceKey, number>> & { state?: string }): Promise<string | null> {
+export async function saveBalancesAsync(row: MonthlyRow, b: BalanceInput): Promise<string | null> {
   if (row.meta.verifiedBy) return 'Verified months are locked'
   if (!apiEnabled) {
-    setMeta(row.id, (m) => ({ ...m, balances: { ...b, at: nowIso(), by: actorName() } }))
+    setMeta(row.id, (m) => ({ ...m, balances: localBalances(b, row.machineType) }))
     return null
   }
-  const body: Record<string, unknown> = { state: b.state?.trim() || undefined }
-  for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
-  return mAct(row, 'balances', body)
+  return mAct(row, 'balances', balancesBody(b))
 }
 /**
  * Sumit's "Add Monthly EOD Record" (client 14.12.2026): save the balance positions for a site + month picked in the
  * form (ATM ID → Site Master). One record per site and month: saving again updates it. Verified months are locked.
  */
-export async function saveSiteBalancesAsync(site: Site, month: string, b: Partial<Record<BalanceKey, number>> & { state?: string }): Promise<string | null> {
+export async function saveSiteBalancesAsync(site: Site, month: string, b: BalanceInput): Promise<string | null> {
   const id = `MEOD-${month}-${site.siteId}`
   if (!apiEnabled) {
     if (monthlyStore.get()[id]?.verifiedBy) return 'Verified months are locked'
-    setMeta(id, (m) => ({ ...m, balances: { ...b, at: nowIso(), by: actorName() } }))
+    setMeta(id, (m) => ({ ...m, balances: localBalances(b, machineTypeOf(site.machineType)) }))
     return null
   }
   if (apiRows.get(id)?.meta.verifiedBy) return 'Verified months are locked'
-  const body: Record<string, unknown> = { state: b.state?.trim() || undefined }
-  for (const k of BALANCE_KEYS) if (b[k] != null && !Number.isNaN(b[k])) body[k] = toPaise(b[k]!)
+  const body = balancesBody(b)
   try {
     const r = await apiCall(() => post<ApiMonthly>(`/eod/monthly/${encodeURIComponent(site.siteId)}/${month}/balances`, body))
     apiRows.set(r.monthlyId, fromApiMonthly(r))
@@ -398,16 +436,77 @@ export async function deleteBalancesAsync(row: MonthlyRow): Promise<string | nul
     return (e as Error).message
   }
 }
-/** Sumit's FFM / SF "EOD Consolidated Report" CSV: the balance columns with the month's dates in the headers. */
+/**
+ * Consolidated EOD report columns (client UAT 16.12.2026 Excel "Full Funding Sites - Consolidated EOD Report - October
+ * 2026"): S.N. | ATM ID | FR Name || last month (opening) || current month HPY DMS data || current month FR actual data.
+ * The list table, the ATM history and the Download use these same columns.
+ */
+export type ReportColumn = { key: string; group?: string; header: string; value: (b: MonthlyBalances | undefined) => number | undefined; overage?: boolean; variance?: 'openDms' | 'closeDms' }
+export function reportColumns(month: string | null): ReportColumn[] {
+  // month = null: the same columns without dates (ATM history across months)
+  const d = month ? monthDates(month) : null
+  const last = d ? `${d.prevShort} (Last Month)` : 'Last Month'
+  const hpy = d ? `Current Month HPY DMS Data - ${d.monthYear}` : 'Current Month HPY DMS Data'
+  const fr = d ? `Current Month FR Actual Data - ${d.monthYear}` : 'Current Month FR Actual Data'
+  const open = d ? `as on ${d.openingDate}` : 'as on last month end'
+  const close = d ? `as on ${d.closingDate}` : 'as on month end'
+  const v = (k: BalanceKey) => (b: MonthlyBalances | undefined) => b?.[k]
+  return [
+    { key: 'openDms', group: last, header: d ? `DMS as On ${d.openingDate} 11:00 PM` : 'DMS as on last month end 11:00 PM', value: v('openDms') },
+    { key: 'openPhys', group: last, header: `FR EOD ${open}`, value: v('openPhys'), variance: 'openDms' },
+    { key: 'openOverage', group: last, header: `Actual Overage/shortage ${open}`, value: v('openOverage'), overage: true },
+    { key: 'hpyFund', group: hpy, header: d ? `HPY Given Fund ${d.monthShort.toUpperCase()}` : 'HPY Given Fund', value: v('hpyFund') },
+    { key: 'icdDeposit', group: hpy, header: 'ICD Deposit', value: v('icdDeposit') },
+    { key: 'dmsDispense', group: hpy, header: d ? `DMS Dispence Fund ${d.monthShort}` : 'DMS Dispence Fund', value: v('dmsDispense') },
+    { key: 'reconSwitch', group: hpy, header: 'Recon Switch Issue', value: v('reconSwitch') },
+    { key: 'customerDispute', group: hpy, header: 'Customer Dispute', value: v('customerDispute') },
+    { key: 'refundAmount', group: hpy, header: 'Refund Amount', value: v('refundAmount') },
+    { key: 'closeDms', group: hpy, header: d ? `DMS as On ${d.closingDate} 11:00 PM` : 'DMS as on month end 11:00 PM', value: v('closeDms') },
+    { key: 'closePhys', group: fr, header: `FR EOD ${close}`, value: v('closePhys'), variance: 'closeDms' },
+    { key: 'closeOverage', group: fr, header: `Actual Overage/shortage ${close}`, value: v('closeOverage'), overage: true },
+    { key: 'frLoading', group: fr, header: d ? `FR Loading Fund ${d.monthShort}` : 'FR Loading Fund', value: v('frLoading') },
+    { key: 'cashInHand', group: fr, header: 'Cash in Hand / WLA AC', value: v('cashInHand') },
+  ]
+}
+/** The consolidated report CSV: the same columns as the list (group band prefixed to each header). */
 export function exportBalancesCsv(rows: MonthlyRow[], name: string, month: string) {
-  const d = monthDates(month)
-  const n = (r: MonthlyRow, k: BalanceKey) => (r.meta.balances?.[k] != null ? String(r.meta.balances[k]) : '')
-  downloadCsv(name, [
-    'S.N.', 'ATM ID', 'Site ID', 'FR Name', 'State', 'Funding',
-    `Machine Balance as per DMS @11:00 PM (${d.openingDate})`, `Physical Balance as per FR @11:00 PM (${d.openingDate})`, `Actual Overage as on ${d.openingDate}`,
-    `HPY Gen Fund ${d.monthYear}`, `FR Loading Fund ${d.monthYear}`, `Apna App Dispenser Fund ${d.monthYear}`,
-    `Actual Machine Balance ${d.closingDate}`, `Machine Balance as per DMS @11:00 PM (${d.closingDate})`, `Physical Balance as per FR @11:00 PM (${d.closingDate})`, `Actual Overage as on ${d.closingDate}`,
-  ], rows.map((r, i) => [String(i + 1), r.atmId, r.siteId, r.franchiseName, r.meta.balances?.state ?? '', r.funding === 'Full Funding' ? 'FFM' : 'SF', ...BALANCE_KEYS.map((k) => n(r, k))]))
+  const cols = reportColumns(month)
+  downloadCsv(name, ['S.N.', 'ATM ID', 'FR Name', 'Site ID', 'State', 'Funding Type', ...cols.map((c) => (c.group ? `${c.group} - ${c.header}` : c.header))], rows.map((r, i) => [
+    String(i + 1), r.atmId, r.franchiseName, r.siteId, r.meta.balances?.state ?? '', `${r.funding === 'Full Funding' ? 'FFM' : 'SF'} - ${r.machineType}`,
+    ...cols.map((c) => {
+      const x = c.value(r.meta.balances)
+      return x != null ? String(x) : ''
+    }),
+  ]))
+}
+
+/** One saved month of an ATM (history drawer). */
+export type MonthlyHistoryItem = { id: string; month: string; machineType: MonthlyMachineType; funding: EodFunding; balances: MonthlyBalances; verifiedBy?: string; approvedBy?: string }
+/**
+ * "Click on ATM ID then data history will open" (client UAT 16.12.2026): every saved month of the site, newest first.
+ * API: GET /eod/monthly-history/:site (franchise: /my/eod/monthly-history/:site); demo mode: the local store.
+ */
+export async function loadMonthlyHistory(site: Pick<Site, 'siteId' | 'machineType' | 'siteType'>): Promise<MonthlyHistoryItem[]> {
+  if (!apiEnabled) {
+    const funding = eodFundingOf(site)
+    if (!funding) return []
+    const prefix = 'MEOD-'
+    const suffix = `-${site.siteId}`
+    return Object.entries(monthlyStore.get())
+      .filter(([id, m]) => id.startsWith(prefix) && id.endsWith(suffix) && m.balances)
+      .map(([id, m]) => ({ id, month: id.slice(prefix.length, prefix.length + 7), machineType: m.balances!.machineType ?? machineTypeOf(site.machineType), funding, balances: m.balances!, verifiedBy: m.verifiedBy, approvedBy: m.approvedBy }))
+      .sort((a, b) => b.month.localeCompare(a.month))
+  }
+  type H = { items: { monthlyId: string; month: string; machineType: MonthlyMachineType; funding: EodFunding; balances: ApiBalances; verifiedByName?: string; approvedByName?: string }[] }
+  const r = await apiCall(() => get<H>(`${isFrRole() ? '/my/eod/monthly-history' : '/eod/monthly-history'}/${encodeURIComponent(site.siteId)}`))
+  return r.items.map((x) => ({ id: x.monthlyId, month: x.month, machineType: x.machineType, funding: x.funding, balances: fromApiBalances(x.balances), verifiedBy: x.verifiedByName, approvedBy: x.approvedByName }))
+}
+/** The site's previous-month closing (opening position of `month`), if a record exists. */
+export async function previousClosing(site: Pick<Site, 'siteId' | 'machineType' | 'siteType'>, month: string): Promise<{ openDms?: number; openPhys?: number } | null> {
+  const prev = prevMonthOf(month)
+  const items = await loadMonthlyHistory(site)
+  const b = items.find((x) => x.month === prev)?.balances
+  return b && (b.closeDms != null || b.closePhys != null) ? { openDms: b.closeDms, openPhys: b.closePhys } : null
 }
 export async function verifyMonthlyAsync(row: MonthlyRow) {
   if (!apiEnabled) return verifyMonthly(row)
