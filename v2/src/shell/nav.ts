@@ -90,6 +90,8 @@ export const NAV: NavGroup[] = [
       c('/operations/rp-rolls', 'RP rolls', 'printer', 'receipt paper'),
       // client 14.12.2026: HAMP report as an Operations box (Sumit's OperationsHub); moved from Reports
       c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
+      // client UAT 16.12.2026: Calling Module (Operations matrix module Calling, gated in opsGates)
+      c('/operations/calling', 'Calling Module', 'phone', 'calling calls call status follow up next calling date spoc franchisee site summary'),
       // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
       c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
       // client 14.12.2026 (4:11 / 4:19 pm): the two Reconciliation boxes sit directly on Operations (no Reconciliation box).

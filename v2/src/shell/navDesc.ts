@@ -8,6 +8,7 @@ export const NAV_DESC: Record<string, string> = {
   '/governance/atm-audit-trail': 'Every ATM with a downloadable audit-trail PDF',
   '/operations/mis': 'MIS reports, AI insights and escalation rules',
   '/operations/hamp-report': 'HAMP compliance by site and month',
+  '/operations/calling': 'Franchisee / site calls, status and follow-ups',
   '/operations/ai-overview': 'Insights, rules and escalations',
   '/mobile': 'Try the franchise app in the browser',
   '/user/help-support': 'Guides, FAQs and support tickets',

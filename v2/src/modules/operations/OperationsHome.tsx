@@ -33,6 +33,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/operations/txn-data', label: 'Transaction data', icon: 'database', sub: 'Track transaction dates and manage records.' },
       { to: '/operations/rp-rolls', label: 'RP rolls', icon: 'printer', sub: 'Receipt paper roll requests and stock.' },
       { to: '/operations/hamp-report', label: 'HAMP report', icon: 'chart', sub: 'HAMP report.' },
+      // client UAT 16.12.2026
+      { to: '/operations/calling', label: 'Calling Module', icon: 'phone', sub: 'Track franchisee / site calling, status, follow-up and final remarks.' },
     ],
   },
   {

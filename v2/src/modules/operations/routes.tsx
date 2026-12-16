@@ -35,6 +35,7 @@ const MonthlyEod = lazy(() => import('./eod/MonthlyEod'))
 const OtcLink = lazy(() => import('./eod/OtcLink'))
 const OperationsHome = lazy(() => import('./OperationsHome'))
 const HampReport = lazy(() => import('./hamp/HampReport'))
+const CallingModule = lazy(() => import('./calling/CallingModule'))
 const CashOverview = lazy(() => import('./cash/CashOverview'))
 const CbrConsolidated = lazy(() => import('./cbr/Consolidated'))
 const CbrDaily = lazy(() => import('./cbr/DailyCbr'))
@@ -130,6 +131,9 @@ export const routes = (
     {/* HAMP report (?tab=crm) */}
     <Route path="/operations/hamp-report" element={<HampReport />} />
     <Route path="/operations/hamp" element={<HampReport />} />
+
+    {/* Calling Module (client UAT 16.12.2026): ?date=&view=due&q=&spoc=&status=&purpose=&sort= */}
+    <Route path="/operations/calling" element={<CallingModule />} />
 
     {/* RP rolls: the three form paths open the same request form, as in the current app */}
     <Route path="/operations/rp-rolls" element={<RpRollsList />} />
