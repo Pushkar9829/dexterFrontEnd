@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
@@ -79,7 +80,7 @@ function TransferRecord() {
     )
   if (!t) return <Loading />
 
-  const isSuper = role === 'Super Admin'
+  const isSuper = accessCan('franchise.transfer-final-approval', 'Approve', role === 'Super Admin', role)
   const final = isFinal(t)
   const stage = stageOf(t)
   const view = mappingView(t, names)

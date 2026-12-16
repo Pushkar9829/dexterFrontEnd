@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { getSession, patchSession, sessionSnapshot, signOut, subscribeSession } from '@/lib/auth'
 import { ApiError, apiEnabled, get, onSessionEnded, post } from '@/lib/api'
-import { applyServerRights, can, rbacChanged, routeBlock, usePerms, useRole, type ServerRights } from '@/lib/rbac'
+import { applyServerRights, can, rbacChanged, usePerms, useRole, type ServerRights } from '@/lib/rbac'
 import { Card, EmptyState } from '~/ds/ui'
 import { policyStore, usePolicy } from '@/data/security'
 import { sessionFromUser, type ApiUser } from '@/pages/auth/apiFlow'
@@ -10,14 +10,14 @@ import { loadCategories, loadMySites, loadNetwork, loadSiteDirectory, loadSites 
 import { toast } from '@/components/ui/Toast'
 import { DeskFrame } from './DeskFrame'
 import { PageBoundary } from './PageBoundary'
-import { serverBlock } from './serverGates'
-import { opsAllows } from './opsGates'
+import { filterNav, pageGate } from './access'
+import { engineActive } from '@/lib/access'
 import { opsMeLoader } from '@/pages/operations/eod2/access'
 import { opsMeStore, usePermState } from '@/pages/operations/intel/opsData'
 import { NAV } from './nav'
 import { NavGroupsContext } from './navContext'
 import { refreshUnread, useUnread } from '~/lib/unread'
-import { loadAccessMe, useAccessMe } from '~/modules/admin/access/api'
+import { clearAccessMe, loadAccessMe, useAccessMe } from '~/modules/admin/access/api'
 
 /** Security policy watermark (user + time). Kept from the current app, drawn much lighter so it doesn't fight the content. */
 function Watermark({ text }: { text: string }) {
@@ -108,24 +108,24 @@ export function AppShell() {
   const opsMe = opsMeStore.use()
   const perms = usePermState()
   const rolePerms = usePerms() // changes when the server rights (module rights included) arrive
-  // unified access (GET /access/me): who may open / edit Identity & Access › Access control
+  // Unified access (GET /access/me, RBAC phase 4): menus, tiles, pages and buttons follow the Super Admin's permissions
+  // when the server engine is 'new' (lib/access). Reloaded on sign-in, user switch and role change; cleared on sign-out.
   const accessMe = useAccessMe()
   useEffect(() => {
-    if (apiEnabled && session) loadAccessMe(true)
+    if (!apiEnabled) return
+    if (session) loadAccessMe(true)
+    else clearAccessMe()
   }, [session?.userId, role]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Only the links this role can open (same rules as the current app, plus the operations permission matrix).
+  // Only the links this user can open — one filter (shell/access filterNav) shared with Access control › View as.
   const groups = useMemo(
-    () =>
-      NAV.map((g) => ({
-        ...g,
-        links: g.links.filter((l) => (!l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))) && opsAllows(l.to, role)).map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)),
-      })).filter((g) => g.links.length > 0),
+    () => filterNav(NAV, role).map((g) => ({ ...g, links: g.links.map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [role, unread, opsAccess, opsMe, perms, rolePerms, accessMe],
   )
 
   // Group pages (/section/…) list only the boxes this role can open, so they are never blocked themselves.
-  const blocked = pathname === '/' || pathname.startsWith('/section/') ? null : routeBlock(pathname, role) || serverBlock(pathname, role)
+  const enforced = !!accessMe && !!engineActive(role)
+  const blocked = pathname === '/' || pathname.startsWith('/section/') ? null : pageGate(pathname, role)
   if (!session) return <Navigate to="/login" replace />
   const label = role === 'Franchisee' ? 'Franchise console' : 'Operations console'
   const mark = session.watermark ?? (policy.watermarkEnabled ? `${session.name} · ${session.email ?? session.userId ?? ''}` : null)
@@ -140,7 +140,9 @@ export function AppShell() {
               <EmptyState icon="lock" title="Not available for your role" description={blocked} />
             </Card>
           ) : (
-            <PageBoundary key={pathname}>
+            // Remounted when the deciding engine changes (legacy ↔ Super Admin permissions), so every button check on
+            // the page re-reads the rules; in legacy mode (default) the key never changes.
+            <PageBoundary key={`${pathname}|${enforced ? 'new' : 'legacy'}`}>
               <Outlet />
             </PageBoundary>
           )}

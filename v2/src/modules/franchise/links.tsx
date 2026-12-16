@@ -2,7 +2,8 @@
 import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { PageTrailContext } from '~/ds/pageTrail'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { useCanIn, type AppModule } from '@/lib/guard'
 import { Alert } from '~/ds/ui'
 
@@ -18,7 +19,7 @@ export function QuickLinks({ links, className = '' }: { links: QuickLink[]; clas
     if (!trail?.links) return true
     return trail.links.some((l) => [l.to, ...(l.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`)))
   }
-  const shown = links.filter((l) => !routeBlock(l.to, role) && inGroup(l.to))
+  const shown = links.filter((l) => !routeGate(l.to, role) && inGroup(l.to))
   if (!shown.length) return null
   return (
     <nav aria-label="Related pages" className={`mb-3 flex shrink-0 flex-wrap items-center gap-1 ${className}`}>

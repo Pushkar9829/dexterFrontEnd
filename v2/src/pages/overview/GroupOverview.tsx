@@ -5,7 +5,8 @@ import { Icon } from '~/ds/icons'
 import { cx } from '~/ds/cx'
 import { NAV, hubPath, slugOf } from '~/shell/nav'
 import { useNavGroups } from '~/shell/navContext'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { OVERVIEWS, inr, type Bar, type BarDef, type Row, type StatDef } from './config'
 
 // Sites & Projects: the Site setup tracker (department / AI pending tasks / insights) is part of this Overview.
@@ -91,7 +92,7 @@ export default function GroupOverview() {
   }
   const loading = data === null
   // Same access rule the tracker page had (Master Data overview: Admin / Project Head).
-  const tracker = group.key === 'Sites & franchises' && !routeBlock('/master-data/setup-tracker', role)
+  const tracker = group.key === 'Sites & franchises' && !routeGate('/master-data/setup-tracker', role)
   const has = (from: string) => loading || data?.[from] != null
   const stats = def.stats.filter((s) => has(s.from)).map((s) => ({ ...s, to: own(s.to) }))
   const barCards = def.bars

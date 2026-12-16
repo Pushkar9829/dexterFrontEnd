@@ -4,6 +4,7 @@
 //   governance security pages -> requireSecurityAdmin (backend/src/middleware/rbac.ts)
 //   franchise uploads         -> UPLOAD_REVIEWERS (backend/src/modules/franuploads/routes.ts); Franchisee is already
 //                                blocked from the web portal by routeBlock.
+import { accessCan } from '@/lib/access'
 import { getServerRights, type Role } from '@/lib/rbac'
 import { getAccessMe } from '~/modules/admin/access/api'
 
@@ -15,7 +16,7 @@ const UPLOAD_REVIEWERS: Role[] = ['Super Admin', 'Admin', 'Sub-Admin', 'Operatio
 export const PAYOUT_READERS: Role[] = ['Super Admin', 'Admin', 'Sub-Admin', 'Finance Team', 'MIS Team']
 
 /** True when the server will answer /payout/* reads for this role. Pages shown to other roles skip those calls. */
-export const canReadPayout = (role: Role | null | undefined): boolean => !!role && PAYOUT_READERS.includes(role)
+export const canReadPayout = (role: Role | null | undefined): boolean => !!role && accessCan('finance.payouts', 'View', PAYOUT_READERS.includes(role), role)
 
 /** Neutral note shown where payout-only figures are left out for the signed-in role. */
 export const PAYOUT_HIDDEN_NOTE = 'Payout figures are visible to Finance, MIS and admins.'

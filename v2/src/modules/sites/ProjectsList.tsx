@@ -5,7 +5,8 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LIFECYCLES, LIFECYCLE_MEANING, PENDING_CATEGORIES, exportSiteMaster, type Lifecycle, type SiteMasterRow } from '@/data/projects'
-import { can, masterAccess, routeBlock, usePerms, useRole } from '@/lib/rbac'
+import { can, masterAccess, usePerms, useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { canInstall, useAiSummary, useInstallAccess } from '@/data/siteInstallation'
 import { apiEnabled } from '@/lib/api'
 import { Link } from 'react-router-dom'
@@ -112,8 +113,8 @@ export default function ProjectsList() {
   }
   const canEdit = can('Edit') && !isReport
   const mayStartInstall = !isReport && canInstall('Start')
-  const installBlocked = Boolean(routeBlock('/projects/installation', role))
-  const masterBlocked = Boolean(routeBlock('/master-data/sites', role))
+  const installBlocked = Boolean(routeGate('/projects/installation', role))
+  const masterBlocked = Boolean(routeGate('/master-data/sites', role))
   const awaiting = installs.filter((r) => r.status === 'Pending Admin Approval').length
   const lifecycles: Lifecycle[] = isOther ? ['Closed', 'Archived'] : LIFECYCLES
   const recordPath = (r: SiteMasterRow) => `/projects/${r.lifecycle === 'Archived' ? 'archived' : 'active'}/${enc(r.p.id || r.site.siteId)}`
@@ -310,7 +311,7 @@ export default function ProjectsList() {
                       { label: 'Finance · account mapping', to: '/finance/settlement-bank/account-mapping' },
                       { label: 'Franchise network', to: `/franchise/network/${enc(r.site.frId)}` },
                     ]
-                      .filter((m) => !routeBlock(m.to, role))
+                      .filter((m) => !routeGate(m.to, role))
                       .map((m) => ({ ...m, to: withReport(m.to, isReport) }))}
                   />
                 </span>

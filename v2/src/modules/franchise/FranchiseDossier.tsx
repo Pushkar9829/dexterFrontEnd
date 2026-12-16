@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get } from '@/lib/api'
@@ -76,7 +77,7 @@ function FranchiseDossier() {
   const allowFr = useRights('Franchise')
   const role = useMyRole()
   // Same rule as the franchise record's "Edit details" (server: Franchise › Edit).
-  const canEdit = !MASTER_VIEW_ONLY && allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
+  const canEdit = !MASTER_VIEW_ONLY && accessCan('franchise.master', 'Edit', () => allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role), role)
   const [editing, setEditing] = useState(() => params.get('edit') === '1')
 
   const fr = useApi(() => attempt(() => get<ApiFranchise>(`/franchises/${enc}`)), [frId])

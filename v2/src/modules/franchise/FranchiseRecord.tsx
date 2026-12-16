@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
@@ -71,8 +72,8 @@ export default function FranchiseRecord() {
   // AND the current network profile's role rules, so v2 is never looser: "Edit profile" was off for Franchisee, Engineer
   // and MIS Team; the Status tab allowed only Admin, Super Admin and Project Head.
   const role = useMyRole()
-  const canEdit = !MASTER_VIEW_ONLY && allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
-  const canChangeStatus = !MASTER_VIEW_ONLY && allowFr('Approve') && ['Admin', 'Super Admin', 'Project Head'].includes(role)
+  const canEdit = !MASTER_VIEW_ONLY && accessCan('franchise.master', 'Edit', () => allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role), role)
+  const canChangeStatus = !MASTER_VIEW_ONLY && accessCan('franchise.master', 'Approve', () => allowFr('Approve') && ['Admin', 'Super Admin', 'Project Head'].includes(role), role)
 
   if (fr.error && !fr.data) {
     return (

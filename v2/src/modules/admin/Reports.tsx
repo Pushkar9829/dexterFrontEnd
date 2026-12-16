@@ -7,7 +7,8 @@ import { apiEnabled, del } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { downloadCsv } from '@/lib/export'
 import { canIn, guardAct, useModuleRights } from '@/lib/guard'
-import { routeBlock, useRole, type Role } from '@/lib/rbac'
+import { useRole, type Role } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { franchiseStore } from '@/data/franchises'
 import {
   CATEGORIES,
@@ -62,7 +63,7 @@ const RESTRICTED: Record<string, string[]> = {
 /** Null when the role may open this report, else the reason it is blocked. */
 function reportBlock(id: string, role: Role): string | null {
   for (const path of RESTRICTED[id] ?? []) {
-    const why = routeBlock(path, role)
+    const why = routeGate(path, role)
     if (why) return why
   }
   return null

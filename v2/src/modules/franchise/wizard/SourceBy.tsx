@@ -1,6 +1,7 @@
 // UAT 06.12.2026 §12 — "Source By": Employee (searchable, with employee code) or Vendor (only registered vendors,
 // each with a unique generated vendor code; a new vendor can be registered from here). Stores the display name in
 // `sourcedBy` (as before), plus `sourcedByType` and `sourcedByCode`.
+import { accessCan } from '@/lib/access'
 import { useState } from 'react'
 import { apiEnabled } from '@/lib/api'
 import { SEED_EMPLOYEES } from '@/data/employees'
@@ -56,7 +57,7 @@ export function SourcePicker({
   const vendors = useVendorOptions()
   const [register, setRegister] = useState<string | null>(null)
   const role = useRole()
-  const canRegister = role === 'Super Admin' || role === 'Admin'
+  const canRegister = accessCan('system.setup', 'Create', role === 'Super Admin' || role === 'Admin', role) // register a new employee / vendor source
   const options = type === 'Employee' ? employees : vendors
   const err = c.errors[nameKey]
   const pick = (code: string, o?: ComboOpt) => {

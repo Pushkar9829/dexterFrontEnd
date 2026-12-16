@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { COMPLETION_STEPS, LEGAL_SEQUENCE, accountStatusOf, agreementStatusOf, completionOf, pendingActivities, useSites, type Department, type Site } from '@/data/network'
 import { useFrMap } from '@/pages/masterdata/hub/hooks'
 import { currentStage, fmtDate, predictCompletion, STEP_TARGET_DAYS, useHub } from '@/pages/masterdata/hub/hubStore'
@@ -46,7 +47,7 @@ type Act = ReturnType<typeof pendingActivities>[number]
 
 export default function MasterOverview() {
   const role = useRole()
-  const tiles = TILES.filter((t) => !routeBlock(t.to, role))
+  const tiles = TILES.filter((t) => !routeGate(t.to, role))
   return (
     <PageShell back={false} title="Master data" sub="Mapping registers, category masters, TIS register and the master-data audit log.">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

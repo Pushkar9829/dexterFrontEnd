@@ -7,6 +7,7 @@ import { Lock } from 'lucide-react'
 import { createStore } from './store'
 import { ACTIONS, ROLES, can, currentRole, onServerRights, useRole, usePerms, type Action, type Role } from './rbac'
 import { apiEnabled, get, put } from './api'
+import { LEGACY_MODULE_KEY, accessCan } from './access'
 import { toast } from '@/components/ui/Toast'
 
 export type AppModule =
@@ -132,9 +133,12 @@ export async function loadModuleRights() {
 
 /** Can the role do `action` in `module`? Module rule AND global action right. */
 export function canIn(module: AppModule, action: Action, role: Role = currentRole()): boolean {
-  if (role === 'Super Admin') return true
-  const rule = moduleRightsStore.get()[module]?.[role] ?? []
-  return rule.includes(action) && can(action, role)
+  // engine 'new': the module's canonical catalogue key decides (same mapping as the server's requireRight)
+  return accessCan(LEGACY_MODULE_KEY[module], action, () => {
+    if (role === 'Super Admin') return true
+    const rule = moduleRightsStore.get()[module]?.[role] ?? []
+    return rule.includes(action) && can(action, role)
+  }, role)
 }
 
 /** Reactive checker for components: `const allow = useCanIn('Legal'); allow('Create')`. */

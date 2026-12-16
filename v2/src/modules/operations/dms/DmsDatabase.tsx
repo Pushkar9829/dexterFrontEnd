@@ -8,6 +8,7 @@
 // the server refuses everyone else (403 DMS_ADMIN_ONLY); other Operations users see the page read-only.
 // Report month: a Trans Date runs 11:00 PM → 11:00 PM, so it belongs to the month of the next day (client sample: the
 // December report lists Trans Date 30-11).
+import { accessCan } from '@/lib/access'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, apiEnabled, del, get, patch, post } from '@/lib/api'
 import { currentRole } from '@/lib/rbac'
@@ -60,7 +61,7 @@ export default function DmsDatabase() {
   const role = currentRole()
   const canView = role !== 'Franchisee' && opsCan('DMS', 'View')
   const canExport = opsCan('DMS', 'Export')
-  const canEdit = role === 'Super Admin' || role === 'Admin' // server: login role only (DMS_ADMIN_ONLY)
+  const canEdit = accessCan('ops.dms-admin', 'Edit', role === 'Super Admin' || role === 'Admin', role) // server: DMS_ADMIN_ONLY (catalogue ops.dms-admin)
   const { values, page, update } = useUrlFilters(['view', 'q', 'atm', 'month', 'from', 'to', 'funding', 'sort'] as const)
   const view = values.view === 'summary' || values.view === 'mail' ? values.view : 'list'
   const [months, setMonths] = useState<string[]>([])

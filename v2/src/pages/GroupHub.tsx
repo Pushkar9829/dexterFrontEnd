@@ -6,7 +6,8 @@ import { NAV, hubPath, matchLink, slugOf, type NavLink } from '~/shell/nav'
 import { OVERVIEWS } from './overview/config'
 import { useNavGroups } from '~/shell/navContext'
 import { HubTiles } from '~/shell/HubTiles'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { REPORT_HUB } from '~/modules/admin/reportHub'
 import { FinanceLanding } from '~/modules/finance/FinanceLanding'
 
@@ -48,7 +49,7 @@ export default function GroupHub() {
             .map(([label, to, desc]): NavLink => ({ to, label, desc, icon: REPORT_ICON[sec.group] ?? 'chart' }))
             .filter((l) => {
               const path = l.to.split('?')[0]
-              return !routeBlock(path, role) && (!!matchLink(groups, path) || !matchLink(NAV, path))
+              return !routeGate(path, role) && (!!matchLink(groups, path) || !matchLink(NAV, path))
             }),
         })).filter((sec) => sec.links.length)
       : []

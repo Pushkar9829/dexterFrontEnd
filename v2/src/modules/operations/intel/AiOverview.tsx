@@ -1,6 +1,7 @@
 // Operations AI overview (`/operations/ai-overview`): live ERP figures plus rule-based AI observations, kept
 // visibly apart. Same data and rules as the current page (sources adapter, aiRules, server overview
 // GET /ops-intel/overview?ai=true in API mode), same "AI Overview › View" right. AI never approves anything.
+import { accessCan } from '@/lib/access'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
@@ -224,7 +225,7 @@ export default function AiOverview() {
   const period = `Live snapshot as of ${when(new Date(now).toISOString())}`
   const role = useRole()
   /** Server rule: POST /workflow/escalations/run is Super Admin / Admin only. */
-  const canEscalate = !apiEnabled || role === 'Super Admin' || role === 'Admin'
+  const canEscalate = !apiEnabled || accessCan('system.setup-config', 'Edit', role === 'Super Admin' || role === 'Admin', role) // escalation rules
   const [escConfirm, setEscConfirm] = useState(false)
   const [escBusy, setEscBusy] = useState(false)
 

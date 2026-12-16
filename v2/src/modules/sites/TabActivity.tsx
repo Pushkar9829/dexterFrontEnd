@@ -1,6 +1,7 @@
 // Site record › History: one timeline for the site (Master Data changes, project events, installation history and
 // workflow events), plus tasks and emails, and the mapping histories. Replaces Site Profile › History and the
 // project Activity history / Task history pages.
+import { accessCan } from '@/lib/access'
 import { useEffect, useMemo, useState } from 'react'
 import { useMasterAudit, useCategories, type MasterAudit, type Site } from '@/data/network'
 import { projectAudit, useProjects } from '@/data/projects'
@@ -23,7 +24,7 @@ const str = (v: unknown) => (v === undefined ? undefined : typeof v === 'string'
 
 export function ActivityTab({ site, master, view, onView }: { site: Site; master: boolean; view: string; onView: (v: string) => void }) {
   const role = useRole()
-  const admin = role === 'Super Admin' || role === 'Admin'
+  const admin = accessCan('identity.audit', 'View', role === 'Super Admin' || role === 'Admin', role) // /audit reader
   const ps = useProjects()
   const inst = useSiteInstallations()
   const wf = useWorkflow()

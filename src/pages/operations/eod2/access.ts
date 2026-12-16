@@ -3,6 +3,7 @@
 // in the Operations department, so 'Operations Team' gets the CRM column here. Every right is ALSO gated by the
 // editable action rights (`can`) so Governance › Roles & Permissions keeps the final say. Backend must enforce the same.
 import { can, type Role } from '@/lib/rbac'
+import { LEGACY_OPS_KEY, engineActions } from '@/lib/access'
 import { get } from '@/lib/api'
 import { apiEnabled, createLoader } from '@/data/opsApi'
 
@@ -99,6 +100,9 @@ function fromBackend(module: OpsModule, role: Role, acts: string[]): OpsRights {
 }
 
 export function rightsFor(module: OpsModule, role: Role): OpsRights {
+  // engine 'new': the Super Admin's grants on the module's catalogue key (the Super Admin has every action)
+  const granted = engineActions(LEGACY_OPS_KEY[module], role)
+  if (granted) return fromBackend(module, role, granted.includes('*') ? ['Control'] : granted)
   if (apiEnabled) {
     void opsMeLoader.load()
     if (opsMe && opsMe.role === role) return fromBackend(module, role, opsMe.modules[module] ?? [])

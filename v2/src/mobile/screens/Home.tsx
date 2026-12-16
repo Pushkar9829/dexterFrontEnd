@@ -5,7 +5,7 @@ import { inrP } from '@/data/payout'
 import { MobileFrBar } from '@/pages/operations/eod2/MobileFrBar'
 import type { MobileAlert } from '@/pages/mobile/data/mobileFeeds'
 import { fmtDateTime, greeting, relTime, useMobileUser } from '@/pages/mobile/data/mobileSession'
-import { SCREENS, isScreen, useMobileNav } from '../nav'
+import { SCREENS, isScreen, useMobileNav, useScreenAccess } from '../nav'
 import { MBanner, MButton, MList, MPill, MRow, MScreen, MSection, MStat, MTile, cx, type Tone } from '../ui'
 import { useHomeData } from './home/useHomeData'
 
@@ -24,6 +24,7 @@ const ALERT_ICON: Record<MobileAlert['type'], { icon: typeof Check; tone: Tone }
 export default function Home() {
   const user = useMobileUser()
   const { go } = useMobileNav()
+  const allowed = useScreenAccess()
   const { k, sites, overview, growth, recent, attention } = useHomeData()
   if (!user) return null
   const frName = user.isPreview ? user.roleTitle : (user.franchise?.name ?? user.roleTitle)
@@ -89,7 +90,7 @@ export default function Home() {
       <MSection title="Needs your attention">
         {attention.length ? (
           <MList>
-            {attention.map((a) => (
+            {attention.filter((a) => allowed(a.to)).map((a) => (
               <MRow key={a.key} icon={SCREENS[a.to].icon} tone={a.tone} title={a.title} subtitle={a.subtitle} onClick={() => go(a.to)} />
             ))}
           </MList>
@@ -119,10 +120,10 @@ export default function Home() {
       {/* Shortcuts (v1 quick actions) */}
       <MSection title="Quick actions">
         <div className="grid grid-cols-4 gap-2">
-          <MTile icon={FileSpreadsheet} tone="teal" label="Submit CBR" onClick={() => go('cbr')} />
-          <MTile icon={AlertTriangle} tone="rose" label="Raise complaint" onClick={() => go('complaints')} />
+          {allowed('cbr') ? <MTile icon={FileSpreadsheet} tone="teal" label="Submit CBR" onClick={() => go('cbr')} /> : null}
+          {allowed('complaints') ? <MTile icon={AlertTriangle} tone="rose" label="Raise complaint" onClick={() => go('complaints')} /> : null}
           <MTile icon={UploadCloud} tone="sky" label="Upload docs" onClick={() => go('uploads')} />
-          <MTile icon={CalendarClock} tone="indigo" label="EOD" onClick={() => go('eod')} />
+          {allowed('eod') ? <MTile icon={CalendarClock} tone="indigo" label="EOD" onClick={() => go('eod')} /> : null}
         </div>
       </MSection>
 

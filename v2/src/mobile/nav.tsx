@@ -9,6 +9,7 @@ import {
   TrendingUp, ScrollText, Database,
 } from 'lucide-react'
 import type { Tone } from './ui'
+import { useAccess } from '@/lib/access'
 
 export type ScreenId =
   | 'home' | 'sites' | 'operations' | 'payout' | 'more'
@@ -55,6 +56,35 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
   'cash-balance': { title: 'Cash balance', icon: Wallet, tone: 'emerald', tab: 'more', keywords: 'cash balance atm', load: L(() => import('./screens/CashBalance')) },
   terms: { title: 'Terms of use', icon: FileText, tone: 'slate', tab: 'more', load: L(() => import('./screens/Terms')) },
   privacy: { title: 'Privacy policy', icon: ShieldCheck, tone: 'slate', tab: 'more', load: L(() => import('./screens/Privacy')) },
+}
+
+/**
+ * RBAC phase 4: screens governed by a catalogue key on the franchise-app panel. Shown when the user has View or
+ * View Own on the key — only when the Super Admin's permissions decide (engine 'new'); in legacy mode every screen
+ * stays open as before (the server still checks each call). Screens not listed (home, sites, payout, profile, help,
+ * documents, …) are the franchise's own records and are always open.
+ */
+export const SCREEN_ACCESS: Partial<Record<ScreenId, string>> = {
+  cbr: 'ops.cbr',
+  eod: 'ops.routine-eod',
+  alf: 'ops.alf',
+  'indent-confirmation': 'ops.cash-loading',
+  'cash-balance': 'ops.cash-loading',
+  'sf-forecast': 'ops.forecasting',
+  'rp-rolls': 'ops.rp-rolls',
+  dms: 'ops.dms',
+  complaints: 'ops.complaints',
+  chargeback: 'ops.chargeback',
+  'failed-txns': 'ops.field-dispute',
+  transactions: 'ops.txn-data',
+}
+/** `const allowed = useScreenAccess(); allowed('cbr')` — same useAccess() check as the web menu. */
+export function useScreenAccess() {
+  const access = useAccess()
+  return (id: ScreenId) => {
+    const key = SCREEN_ACCESS[id]
+    return !key || access.canAny(key, ['View', 'View Own'], true)
+  }
 }
 
 // UAT 04.12.2026: bottom bar is Home, My Site, Payout, More; ATM operations moved under More.

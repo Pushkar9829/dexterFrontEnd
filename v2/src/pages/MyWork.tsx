@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { get, post } from '@/lib/api'
-import { getServerRights, routeBlock, useRole } from '@/lib/rbac'
+import { getServerRights, useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { getSession } from '@/lib/auth'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -50,7 +51,7 @@ export default function MyWork() {
   // Everyone's workflow tasks have their own page (Communications › Workflow tasks). Roles that can open it see only
   // their own tasks here; roles that cannot keep the team switch (people with no employee record start on it).
   const role = useRole()
-  const teamPage = !routeBlock('/work-management/workflow-tasks', role)
+  const teamPage = !routeGate('/work-management/workflow-tasks', role)
   const everyone = teamPage ? false : values.everyone ? values.everyone === '1' : !getSession()?.employeeId
   const [closing, setClosing] = useState<WfTask | null>(null)
 

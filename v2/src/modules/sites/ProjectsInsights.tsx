@@ -4,7 +4,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LIFECYCLES, LIFECYCLE_MEANING, PENDING_CATEGORIES, type Lifecycle } from '@/data/projects'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { AiProjectOverview } from '@/pages/projects/AiProjectOverview'
 import { Bars, Donut, Trend } from '@/pages/projects/bands'
 import { lifecycleSlices, pctTxt } from '@/pages/projects/format'
@@ -55,7 +56,7 @@ export default function ProjectsInsights() {
     if (isReport) n.set('source', 'report')
     navigate(`/projects/active${n.toString() ? `?${n}` : ''}`)
   }
-  const installBlocked = Boolean(routeBlock('/projects/installation', role))
+  const installBlocked = Boolean(routeGate('/projects/installation', role))
 
   if (sitesLoading && !rows.length) return <Loading label="Loading projects…" />
 

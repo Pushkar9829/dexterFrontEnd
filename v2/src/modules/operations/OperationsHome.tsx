@@ -2,7 +2,8 @@
 // and quick link is kept (same targets and descriptions); links your role cannot open (routeBlock) are hidden.
 // The tile badges ("16 Reports", "8 Reports"…) were fixed text, not data, so they are not shown.
 import { Link } from 'react-router-dom'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { Card, CardHeader, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 
@@ -64,7 +65,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
 
 export default function OperationsHome() {
   const role = useRole()
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !routeBlock(i.to, role)) })).filter((g) => g.items.length)
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !routeGate(i.to, role)) })).filter((g) => g.items.length)
   return (
     <div className="space-y-3">
       <PageHeader title="Operations" />

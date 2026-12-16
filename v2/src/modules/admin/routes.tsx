@@ -1,4 +1,5 @@
 // Module 10 · Access control, privacy, settings and reports (key `admin`). See modules/10-admin.md.
+import { accessCan } from '@/lib/access'
 import { Fragment, lazy, type ReactNode } from 'react'
 import { Navigate, Route, useParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
@@ -34,7 +35,7 @@ const ClassicOpsPermissions = lazy(() => import('@/pages/operations/intel/Permis
 function OpsPermissions() {
   const role = useRole()
   const me = useAccessMe()
-  return role === 'Super Admin' || role === 'Admin' || me?.canManagePermissions ? <Navigate to="/governance/roles?tab=operations" replace /> : <ClassicOpsPermissions />
+  return accessCan('identity.roles', 'View', role === 'Super Admin' || role === 'Admin', role) || me?.canManagePermissions ? <Navigate to="/governance/roles?tab=operations" replace /> : <ClassicOpsPermissions />
 }
 
 export const routes = (

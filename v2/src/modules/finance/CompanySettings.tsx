@@ -1,6 +1,7 @@
 // /finance/company-settings: the company's own particulars (invoice bill-to block, SAC/HSN, payout debit accounts,
 // payout bank list, financial years). Everyone in Finance can read them; Super Admin / Admin save (the server checks
 // it too, and audits every save with before / after).
+import { accessCan } from '@/lib/access'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
@@ -121,7 +122,7 @@ function ListEditor({ id, items, onChange, disabled, placeholder, upper }: { id:
 export default function CompanySettingsPage() {
   const role = useRole()
   const toast = useToast()
-  const canEdit = role === 'Super Admin' || role === 'Admin'
+  const canEdit = accessCan('system.company-settings', 'Edit', role === 'Super Admin' || role === 'Admin', role)
   const sections = SECTIONS.filter((x) => !('admin' in x) || canEdit)
   const [saved, setSaved] = useState<CompanySettings | null>(null)
   const [form, setForm] = useState<CompanySettings | null>(null)

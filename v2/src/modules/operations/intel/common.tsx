@@ -3,7 +3,8 @@
 // a panel card and a figure tile. Rights come from the current app's ops permission helpers (opsCan).
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { opsMeStore, usePermState } from '@/pages/operations/intel/opsData'
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
@@ -31,7 +32,7 @@ export function IntelFrame({ title, active, sub, meta, actions, fill, children }
   const navigate = useNavigate()
   const role = useRole()
   const set = MASTER_TABS.some((t) => t.value === active) ? MASTER_TABS : REPORT_TABS.some((t) => t.value === active) ? REPORT_TABS : []
-  const tabs = set.filter((t) => t.value === active || !routeBlock(t.value, role))
+  const tabs = set.filter((t) => t.value === active || !routeGate(t.value, role))
   return (
     <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
       {/* The page switch sits in the header (one tab row on the page: the page's own view tabs stay below). */}

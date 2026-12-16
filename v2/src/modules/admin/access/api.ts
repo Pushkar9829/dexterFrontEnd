@@ -2,7 +2,8 @@
 // The server is the source of truth; this module only loads, caches the signed-in user's effective access for menu
 // gating, and calls the write routes (every write needs a reason and creates a version on the server).
 import { useSyncExternalStore } from 'react'
-import { apiEnabled, del, get, patch, post, put } from '@/lib/api'
+import { del, get, patch, post, put } from '@/lib/api'
+import { getAccessMe, subscribeAccess } from '@/lib/access'
 
 export type CatalogModule = { key: string; label: string; description?: string; actions: string[]; group: string; paths: string[]; panels: string[]; legacy: string }
 export type Catalog = { actions: string[]; panels: string[]; sections: { key: string; label: string; modules: CatalogModule[] }[]; size: { sections: number; modules: number; actions: number } }
@@ -53,37 +54,10 @@ export type UserAccess = {
   effective: Effective
 }
 
-// ── signed-in user's effective access (menu gating + read-only decisions) ──
-let me: AccessMe | null = null
-let inflight: Promise<AccessMe | null> | null = null
-const listeners = new Set<() => void>()
-const emit = () => listeners.forEach((l) => l())
-export function loadAccessMe(force = false): Promise<AccessMe | null> {
-  if (!apiEnabled) return Promise.resolve(null)
-  if (inflight) return inflight
-  if (me && !force) return Promise.resolve(me)
-  inflight = get<AccessMe>('/access/me')
-    .then((r) => {
-      me = r
-      emit()
-      return r
-    })
-    .catch(() => null)
-    .finally(() => {
-      inflight = null
-    })
-  return inflight
-}
-export const getAccessMe = () => me
-export const clearAccessMe = () => {
-  me = null
-  emit()
-}
-export function useAccessMe() {
-  return useSyncExternalStore(
-    (l) => (listeners.add(l), () => listeners.delete(l)),
-    () => me,
-  )
+// ── signed-in user's effective access: one shared store (@/lib/access) used by the menu, pages and buttons ──
+export { loadAccessMe, getAccessMe, clearAccessMe } from '@/lib/access'
+export function useAccessMe(): AccessMe | null {
+  return useSyncExternalStore(subscribeAccess, getAccessMe)
 }
 
 // ── reads ──

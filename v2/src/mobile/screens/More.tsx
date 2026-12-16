@@ -1,7 +1,7 @@
 // All services, grouped by what the franchisee is trying to do, with one search box over everything.
 import { useMemo, useState } from 'react'
 import { SearchX } from 'lucide-react'
-import { SCREENS, useMobileNav, type ScreenId } from '../nav'
+import { SCREENS, useMobileNav, useScreenAccess, type ScreenId } from '../nav'
 import { MEmpty, MList, MRow, MScreen, MSearch, MSection, MTile } from '../ui'
 
 const GROUPS: { title: string; ids: ScreenId[] }[] = [
@@ -15,18 +15,19 @@ const GROUPS: { title: string; ids: ScreenId[] }[] = [
 
 export default function More() {
   const { go, params } = useMobileNav()
+  const allowed = useScreenAccess()
   const [q, setQ] = useState('')
   const focus = params.get('search') === '1'
   const hits = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return null
-    const all = [...new Set(GROUPS.flatMap((g) => g.ids))]
+    const all = [...new Set(GROUPS.flatMap((g) => g.ids))].filter(allowed)
     return all.filter((id) => {
       const m = SCREENS[id]
       const hay = `${m.title} ${m.short ?? ''} ${m.keywords ?? ''}`.toLowerCase()
       return words.every((w) => hay.includes(w))
     })
-  }, [q])
+  }, [q, allowed])
 
   return (
     <MScreen>
@@ -43,7 +44,7 @@ export default function More() {
           <MEmpty icon={SearchX} title={`Nothing matches “${q.trim()}”`} text="Try another word, or call the help desk." />
         )
       ) : (
-        GROUPS.map((g) => (
+        GROUPS.map((g) => ({ ...g, ids: g.ids.filter(allowed) })).filter((g) => g.ids.length).map((g) => (
           <MSection key={g.title} title={g.title}>
             <div className="grid grid-cols-3 gap-2.5">
               {g.ids.map((id) => {

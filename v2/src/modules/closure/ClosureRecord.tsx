@@ -2,6 +2,7 @@
 // earlier, which were returned, who sent the dak and when, consignment no., when the FR received it, SD to return,
 // deductions, FNF paid (date + UTR) and whether every formality is complete — plus the actions of each stage:
 // formalities, cheque return (creates ONE linked outward dak in Postal), FNF calculation, payment, Final Approval.
+import { accessCan } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled, get, post, uploadFile } from '@/lib/api'
@@ -41,7 +42,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
   const { closureId = '' } = useParams()
   const toast = useToast()
   const role = useRole()
-  const isApprover = role === 'Super Admin' || role === 'Admin'
+  const isApprover = accessCan('projects.site-closure', 'Approve', role === 'Super Admin' || role === 'Admin', role)
   const h = useApi(() => get<History>(`/site-closures/history/${encodeURIComponent(closureId)}`), [closureId])
   const meta = useApi(() => get<Meta>('/site-closures/meta'), [], { live: false })
   const cheques = useApi(() => get<{ items: ChequeRow[] }>(`/site-closures/${encodeURIComponent(closureId)}/cheques`), [closureId])

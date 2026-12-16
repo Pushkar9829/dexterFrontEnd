@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { getSession, setSessionRole } from './auth'
 import { apiEnabled, get, patch as apiPatch, post, put } from './api'
 import { toast } from '@/components/ui/Toast'
+import { BASELINE_KEY, accessCan, allows, engineActive } from './access'
 
 export type Role =
   | 'Super Admin'
@@ -132,8 +133,18 @@ export function usePerms() {
   )
 }
 
-export const can = (action: Action, role: Role = currentRole()) => (perms[role] ?? []).includes(action)
-export const masterAccess = (role: Role = currentRole()) => MASTER_ACCESS[role]
+/** Global (baseline) action right. Engine 'new': Identity & Access › Access control › Baseline action rights (lib/access). */
+export const can = (action: Action, role: Role = currentRole()) => accessCan(BASELINE_KEY, action, () => (perms[role] ?? []).includes(action), role)
+/** Master Data level. Engine 'new': derived from the master-data catalogue keys (overview = full, else the part). */
+export const masterAccess = (role: Role = currentRole()): MasterAccess => {
+  const m = engineActive(role)
+  if (!m) return MASTER_ACCESS[role]
+  if (allows(m, 'system.master-overview', 'View')) return 'full'
+  if (allows(m, 'system.master-project', 'View')) return 'project'
+  if (allows(m, 'system.master-accounts', 'View')) return 'finance'
+  if (allows(m, 'system.master-legal', 'View')) return 'legal'
+  return 'none'
+}
 
 /**
  * Route-level gate. Returns null when allowed, else a reason shown on the No-access page.

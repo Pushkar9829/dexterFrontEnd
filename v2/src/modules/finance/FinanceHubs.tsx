@@ -5,14 +5,15 @@
 //   GST                → GST Mapping | GST Invoice (→ Invoice data | New invoice entry) | Monthly run | Exceptions | Payments | Dispatch log
 //   HR Payments        → Staff Salary | Expenses
 // Each box opens the next level; boxes the role cannot open are left out (same rules as the sidebar).
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { PageHeader } from '~/ds/ui'
 import { HubTiles } from '~/shell/HubTiles'
 import type { NavLink } from '~/shell/nav'
 
 function FlowHub({ title, sub, links, tag }: { title: string; sub: string; links: NavLink[]; tag: string }) {
   const role = useRole()
-  const shown = links.filter((l) => !routeBlock(l.to.split('?')[0], role))
+  const shown = links.filter((l) => !routeGate(l.to.split('?')[0], role))
   return (
     <>
       <PageHeader title={title} meta={<span className="text-[12px] text-muted">{sub}</span>} />

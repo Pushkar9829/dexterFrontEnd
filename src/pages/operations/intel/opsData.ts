@@ -3,6 +3,7 @@
 // workflow engine (emitWorkflow / wfStore) and the complaint store helpers.
 import { createStore } from '@/lib/store'
 import { can, currentRole, type Action, type Role } from '@/lib/rbac'
+import { LEGACY_OPS_KEY, accessCan } from '@/lib/access'
 import { CATEGORIES, DEPARTMENT_FOR, PRIORITIES, SLA_HOURS, type Department, type Priority } from '@/data/complaints'
 import { actorName, hierarchyStore, nowIso, wid } from '@/data/workflow'
 import { api, get, post, put } from '@/lib/api'
@@ -233,6 +234,10 @@ export function effectiveActions(s: PermState, roles: OpsRole[], module: OpsModu
 export const employeeByName = (name: string) => hierarchyStore.get().employees.find((e) => e.name === name && e.status === 'Active')
 /** Permission check for the signed-in session: demo ERP role → Operations role, plus that person's explicit overrides. */
 export function opsCan(module: OpsModule, action: OpsAction, s: PermState = permStore.get(), role: Role = currentRole()): boolean {
+  // engine 'new': the Operations module's catalogue key decides (same mapping as the server's opsDecision)
+  return accessCan(LEGACY_OPS_KEY[module], action, () => legacyOpsCan(module, action, s, role), role)
+}
+function legacyOpsCan(module: OpsModule, action: OpsAction, s: PermState, role: Role): boolean {
   if (apiEnabled) {
     // backend effective rights are authoritative; the local rule below applies only until they arrive
     void opsMeIntelLoader.load()

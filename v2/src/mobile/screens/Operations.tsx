@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, Calculator, Cpu, Layers, Wallet } from 'lucide-react'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
-import { SCREENS, useMobileNav, type ScreenId } from '../nav'
+import { SCREENS, useMobileNav, useScreenAccess, type ScreenId } from '../nav'
 import { MHero, MList, MPill, MRow, MScreen, MSection, MStat, MTile, inr, type Tone } from '../ui'
 import { FranchiseBar, signed } from './ops/parts'
 import { latestBalance, useCashBalanceSites, useTodayDue } from './ops/data'
@@ -12,6 +12,7 @@ type Due = { key: string; icon: typeof Layers; tone: Tone; title: string; subtit
 
 export default function Operations() {
   const { go } = useMobileNav()
+  const allowed = useScreenAccess()
   const d = useTodayDue()
   const { cbrSites } = useCashBalanceSites()
   const hasSf = useMyScope().sites.some((s) => s.siteType === 'SF')
@@ -27,7 +28,7 @@ export default function Operations() {
     d.eodAction.length && { key: 'eod', icon: CalendarDays, tone: 'amber', title: `${d.eodAction.length} CRM EOD${d.eodAction.length > 1 ? 's' : ''} waiting on you`, subtitle: d.eodAction.map((r) => `${r.atmId} (${r.stage})`).slice(0, 2).join(', '), pill: 'Action', go: ['eod'] },
     d.ncrDue.length && { key: 'ncr', icon: Cpu, tone: 'amber', title: `Mark EOD done on ${d.ncrDue.length} NCR / Perto`, subtitle: d.ncrDue.map((s) => s.atmId).slice(0, 3).join(', '), pill: 'Due', go: ['eod', { tab: 'ncr' }] },
     d.indentDue.length && { key: 'indent', icon: ClipboardCheck, tone: 'amber', title: `${d.indentDue.length} indent${d.indentDue.length > 1 ? 's' : ''} to confirm`, subtitle: d.indentDue.map((r) => `${r.atmId} · ${fmtDate(r.date)}`).slice(0, 2).join(', '), pill: 'Confirm', go: ['indent-confirmation'] },
-  ].filter(Boolean) as Due[]
+  ].filter((x) => x && allowed((x as Due).go[0])) as Due[]
   const open = due.filter((x) => x.pill !== 'Done').length
 
   const tiles: { id: ScreenId; badge?: number; hint: string }[] = [
@@ -79,7 +80,7 @@ export default function Operations() {
 
       <MSection title="Modules">
         <div className="grid grid-cols-2 gap-2.5">
-          {tiles.map((t) => {
+          {tiles.filter((t) => allowed(t.id)).map((t) => {
             const m = SCREENS[t.id]
             return <MTile key={t.id} icon={m.icon} tone={m.tone} label={m.title} hint={t.hint} badge={t.badge || undefined} onClick={() => go(t.id)} />
           })}

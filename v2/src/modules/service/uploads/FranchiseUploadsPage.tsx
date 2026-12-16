@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { get, post } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
@@ -53,7 +54,7 @@ const MAX_PAGES = 25 // fetchAll: 25 × 200 = 5,000 uploads
 export default function FranchiseUploadsPage() {
   const toast = useToast()
   const role = useRole()
-  const canReview = REVIEWERS.includes(role)
+  const canReview = accessCan('franchise.uploads', 'Verify', REVIEWERS.includes(role), role)
   const { values, page, update } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))

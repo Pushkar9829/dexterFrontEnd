@@ -2,7 +2,8 @@
 // Account Management, Payout, GST, Plan Mapping & Site Expenses and HR Payment, with Overview / SD / CLF on top.
 // Boxes the role cannot open are left out (same rules as the sidebar); a section with no box left is hidden.
 import { Link } from 'react-router-dom'
-import { routeBlock, useRole } from '@/lib/rbac'
+import { useRole } from '@/lib/rbac'
+import { routeGate } from '~/shell/access'
 import { Icon } from '~/ds/icons'
 import { cx } from '~/ds/cx'
 
@@ -106,7 +107,7 @@ function FinBox({ box, big }: { box: Box; big?: boolean }) {
 
 export function FinanceLanding() {
   const role = useRole()
-  const ok = (b: Box) => !routeBlock(b.to.split('?')[0], role)
+  const ok = (b: Box) => !routeGate(b.to.split('?')[0], role)
   const top = TOP.filter(ok)
   const sections = SECTIONS.map((s) => ({ ...s, boxes: s.boxes.filter(ok) })).filter((s) => s.boxes.length)
   return (

@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post } from '@/lib/api'
@@ -66,7 +67,7 @@ function ExitRecord() {
     )
   if (!e) return <Loading />
 
-  const isSuper = role === 'Super Admin'
+  const isSuper = accessCan('franchise.transfer-final-approval', 'Approve', role === 'Super Admin', role) // final approval of exits (§25)
   const open = e.status === 'Requested' || e.status === 'Under Review'
   const node = party.data
   const kids = kidsApi.data ?? []

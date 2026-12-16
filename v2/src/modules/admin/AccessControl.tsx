@@ -10,6 +10,8 @@ import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal,
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { NAV } from '~/shell/nav'
+import { filterNav } from '~/shell/access'
+import type { Role } from '@/lib/rbac'
 import { ReasonDialog, fmtDT } from './shared'
 import * as A from './access/api'
 
@@ -571,9 +573,11 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
   const assignable = data.roles.filter((r) => r.kind !== 'login' && r.active)
   const menu = useMemo(() => {
     if (!ua) return []
-    const pages = new Set(ua.effective.pages)
-    return NAV.map((g) => ({ title: g.title, links: g.links.filter((l) => pages.has(l.to) || (l.also ?? []).some((a) => pages.has(a))) })).filter((g) => g.links.length)
-  }, [ua])
+    // Same filter as the real sidebar (shell/access filterNav), fed with this user's effective permissions, so the
+    // preview equals the menu they get once the engine is 'new'.
+    const mods = data.catalog.sections.flatMap((s) => s.modules)
+    return filterNav(NAV, ua.user.role as Role, { role: ua.effective.role, superAdmin: ua.effective.superAdmin, keys: ua.effective.keys, canManagePermissions: !!ua.effective.keys['identity.manage-permissions']?.includes('Control') }, mods)
+  }, [ua, data.catalog])
 
   const saveRoles = (reason: string) => {
     if (!ua) return

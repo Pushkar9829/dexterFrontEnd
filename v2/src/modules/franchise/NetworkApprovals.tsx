@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
@@ -88,8 +89,8 @@ function NetworkApprovals() {
   const net = useNetwork()
   const frs = useFranchises()
   const role = useRole()
-  const isAdmin = role === 'Admin' || role === 'Super Admin'
-  const isSuper = role === 'Super Admin'
+  const isAdmin = accessCan('franchise.network-registrations', 'Approve', role === 'Admin' || role === 'Super Admin', role)
+  const isSuper = accessCan('franchise.transfer-final-approval', 'Approve', role === 'Super Admin', role) // mapping-change final approval
   const { values, page, update, clear } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))

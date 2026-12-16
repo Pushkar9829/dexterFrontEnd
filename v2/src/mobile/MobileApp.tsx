@@ -8,7 +8,8 @@ import { syncFranchiseContext, useMobileUser } from '@/pages/mobile/data/mobileS
 import { useFranchiseBroadcasts, useMobileAlerts } from '@/pages/mobile/data/mobileFeeds'
 import { nativeApp } from '@/pages/mobile/data/nativeApp'
 import { syncMySites } from './syncSites'
-import { MobileNavProvider, SCREENS, TABS, useMobileNav, type TabId } from './nav'
+import { MobileNavProvider, SCREENS, TABS, useMobileNav, useScreenAccess, type TabId } from './nav'
+import { clearAccessMe, loadAccessMe } from '@/lib/access'
 import { MButton, MSkeleton, cx } from './ui'
 import { ScreenBoundary } from './ScreenBoundary'
 import { ChargebackAlert } from './ChargebackAlert'
@@ -129,6 +130,7 @@ function UrgentCircular() {
 
 function Body() {
   const { screen, go } = useMobileNav()
+  const allowed = useScreenAccess()
   const Screen = SCREENS[screen].load
   // Each screen starts at the top.
   useEffect(() => {
@@ -144,7 +146,17 @@ function Body() {
         }
       >
         <ScreenBoundary key={screen} onHome={() => go('home')}>
-          <Screen />
+          {allowed(screen) ? (
+            <Screen />
+          ) : (
+            <div className="p-6 text-center text-[14px] text-slate-600">
+              <p className="font-semibold text-slate-900">Not available for your account</p>
+              <p className="mt-1">This service is not in your permissions. Please contact Dexter if you need it.</p>
+              <MButton variant="ghost" size="md" onClick={() => go('home')}>
+                Go to Home
+              </MButton>
+            </div>
+          )}
         </ScreenBoundary>
       </Suspense>
     </div>
@@ -185,6 +197,11 @@ export default function MobileApp() {
   useEffect(() => {
     if (signedIn) syncMySites().catch(() => undefined)
   }, [signedIn])
+  // RBAC phase 4: the franchise app follows the same effective permissions (GET /access/me) as the web menu.
+  useEffect(() => {
+    if (signedIn) loadAccessMe(true)
+    else clearAccessMe()
+  }, [signedIn, user?.name])
   useKeyboardReveal(!user)
   // TODO(push): register the FCM token after sign-in — POST /my/devices/push-token (same as the v1 app).
   return (

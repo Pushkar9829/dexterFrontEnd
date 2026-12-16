@@ -1,6 +1,7 @@
 // Server calls for the Setup screens (API mode). SLA rules, escalation contacts, organisation units and notification
 // schedules live under /setup-config (GET any staff; writes Super Admin / Admin). Address master and installation
 // checklists reuse the existing /courier/addresses and /installations/checklists endpoints.
+import { accessCan } from '@/lib/access'
 import { api, apiEnabled, del, get, patch, post, put } from '@/lib/api'
 import type { Role } from '@/lib/rbac'
 
@@ -9,7 +10,8 @@ export { apiEnabled }
 export const errMsg = (e: unknown, fallback = 'The server did not accept this change') => (e instanceof Error && e.message ? e.message : fallback)
 
 /** Setup configuration is changed by Super Admin / Admin only (server: requireSecurityAdmin). */
-export const isConfigAdmin = (role: Role) => role === 'Super Admin' || role === 'Admin'
+/** SLA rules / escalation / org units / notification setup writes — catalogue system.setup-config · Edit (legacy: Super Admin / Admin). */
+export const isConfigAdmin = (role: Role) => accessCan('system.setup-config', 'Edit', role === 'Super Admin' || role === 'Admin', role)
 
 type Page<T> = { items: T[]; total: number; page: number; pages: number }
 /** Every row of a paged list (the setup lists are small; filters run in the page so the counters stay complete). */

@@ -1,3 +1,4 @@
+import { accessCan } from '@/lib/access'
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, patch as apiPatch, post } from '@/lib/api'
@@ -255,7 +256,7 @@ function ProfileTab({ f, reqs, onSaved }: { f: Fr; reqs: Reqs; onSaved: () => vo
   const [busy, setBusy] = useState(false)
   const pendingEntity = reqs.data?.items.find((r) => r.type === 'entity' && r.status === 'Pending')
   // Current screen: off for Franchisee, Engineer and MIS Team; the server also needs Franchise › Edit.
-  const canEdit = allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role)
+  const canEdit = accessCan('franchise.master', 'Edit', () => allowFr('Edit') && !['Franchisee', 'Engineer', 'MIS Team'].includes(role), role)
 
   const set = (p: Partial<RegForm>) => {
     setForm((x) => ({ ...x, ...p }))
@@ -405,8 +406,8 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
   // mapping changes raised here and staff / team remaps from Master Data both move the parent (one pending at a time)
   const all = (reqs.data?.items ?? []).filter((r) => r.type === 'mapping' || r.type === 'staff-remap')
   const pending = all.find((r) => r.status === 'Pending')
-  const canRequest = role === 'Admin' || role === 'Super Admin'
-  const canApprove = role === 'Super Admin'
+  const canRequest = accessCan('franchise.transfers', 'Create', role === 'Admin' || role === 'Super Admin', role)
+  const canApprove = accessCan('franchise.transfer-final-approval', 'Approve', role === 'Super Admin', role)
   const reqRows = all.filter((r) => (!f1 || r.status === f1) && matches(q1, r.requestId, r.fromParent?.name, r.toParent?.name, r.reason, r.requestedBy.name))
   const history = hist?.mappingHistory ?? []
   const since = history[history.length - 1]?.at ?? history[0]?.at
@@ -837,7 +838,7 @@ function HistoryTab({ f, hist, reqs, onChanged }: { f: Fr; hist: { data: History
       alive = false
     }
   }, [])
-  const canApprove = role === 'Admin' || role === 'Super Admin'
+  const canApprove = accessCan('franchise.master', 'Approve', role === 'Admin' || role === 'Super Admin', role)
   const entityReqs = (reqs.data?.items ?? []).filter((r) => r.type === 'entity' && matches(qe, r.requestId, r.fromEntity, r.toEntity, r.reason, r.status))
   const entityHist = [...(hist.data?.entityHistory ?? [])].reverse().filter((h) => matches(qe, h.from, h.to, h.by))
   const auditRows = audit.filter((a) => a.ref === f.frId && matches(qa, a.action, a.by, a.before, a.after))
@@ -988,7 +989,7 @@ function StatusTab({ f, hist, onChanged }: { f: Fr; hist: History | null; onChan
   const [busy, setBusy] = useState(false)
   const locked = isLocked(f.status)
   // Current screen: Admin, Super Admin or Project Head; the server also needs Franchise › Approve.
-  const canChange = ['Admin', 'Super Admin', 'Project Head'].includes(role) && allowFr('Approve')
+  const canChange = accessCan('franchise.master', 'Approve', () => ['Admin', 'Super Admin', 'Project Head'].includes(role) && allowFr('Approve'), role)
   const allowed = STATUS_FLOW[f.status] ?? []
   const options = MANAGED_STATUSES.filter((s) => s !== f.status)
 
