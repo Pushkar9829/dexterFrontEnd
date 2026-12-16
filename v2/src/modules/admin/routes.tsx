@@ -2,6 +2,7 @@
 import { Fragment, lazy, type ReactNode } from 'react'
 import { Navigate, Route, useParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
+import { useAccessMe } from './access/api'
 
 /** Remounts a record page when its URL id changes: no previous user / report (data, dialogs, employee link) is shown. */
 function KeyedBy({ param, children }: { param: string; children: ReactNode }) {
@@ -12,6 +13,7 @@ function KeyedBy({ param, children }: { param: string; children: ReactNode }) {
 const UsersList = lazy(() => import('./Users').then((m) => ({ default: m.UsersList })))
 const UserRecord = lazy(() => import('./Users').then((m) => ({ default: m.UserRecord })))
 const RolesPage = lazy(() => import('./Roles'))
+const AccessControlPage = lazy(() => import('./AccessControl'))
 const SecurityPolicy = lazy(() => import('./SecurityPolicy'))
 const BackupPage = lazy(() => import('./Backup'))
 const DevicesPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.DevicesPage })))
@@ -31,7 +33,8 @@ const ClassicOpsPermissions = lazy(() => import('@/pages/operations/intel/Permis
 /** Operations permissions now live in Roles & permissions › Operations (Admin only, routeBlock). Others keep the view-only screen. */
 function OpsPermissions() {
   const role = useRole()
-  return role === 'Super Admin' || role === 'Admin' ? <Navigate to="/governance/roles?tab=operations" replace /> : <ClassicOpsPermissions />
+  const me = useAccessMe()
+  return role === 'Super Admin' || role === 'Admin' || me?.canManagePermissions ? <Navigate to="/governance/roles?tab=operations" replace /> : <ClassicOpsPermissions />
 }
 
 export const routes = (
@@ -40,6 +43,7 @@ export const routes = (
     <Route path="/governance/users-access" element={<UsersList />} />
     <Route path="/governance/users-access/:id" element={<KeyedBy param="id"><UserRecord /></KeyedBy>} />
     <Route path="/governance/roles" element={<RolesPage />} />
+    <Route path="/governance/access" element={<AccessControlPage />} />
     <Route path="/operations/permissions" element={<OpsPermissions />} />
     <Route path="/governance/devices" element={<DevicesPage />} />
     <Route path="/governance/live-sessions" element={<SessionsPage />} />
@@ -61,7 +65,8 @@ export const routes = (
 
 export const nav = [
   { path: '/governance/users-access', label: 'Users & access', icon: 'userPlus', group: 'Access control', keywords: 'users accounts block unlock disable reset password mfa force sign out devices sessions overrides' },
-  { path: '/governance/roles', label: 'Roles & permissions', icon: 'key', group: 'Access control', keywords: 'rights matrix module rights data scope master data operations permissions overrides' },
+  { path: '/governance/access', label: 'Access control', icon: 'shield', group: 'Access control', keywords: 'super admin roles permissions grid hierarchy custom role user access overrides expiry view as history version rollback transfer engine catalogue' },
+  { path: '/governance/roles', label: 'Roles & permissions', icon: 'key', group: 'Access control', keywords: 'rights matrix module rights data scope master data operations permissions overrides legacy' },
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },

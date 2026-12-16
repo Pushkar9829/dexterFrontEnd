@@ -17,6 +17,7 @@ import { opsMeStore, usePermState } from '@/pages/operations/intel/opsData'
 import { NAV } from './nav'
 import { NavGroupsContext } from './navContext'
 import { refreshUnread, useUnread } from '~/lib/unread'
+import { loadAccessMe, useAccessMe } from '~/modules/admin/access/api'
 
 /** Security policy watermark (user + time). Kept from the current app, drawn much lighter so it doesn't fight the content. */
 function Watermark({ text }: { text: string }) {
@@ -107,6 +108,11 @@ export function AppShell() {
   const opsMe = opsMeStore.use()
   const perms = usePermState()
   const rolePerms = usePerms() // changes when the server rights (module rights included) arrive
+  // unified access (GET /access/me): who may open / edit Identity & Access › Access control
+  const accessMe = useAccessMe()
+  useEffect(() => {
+    if (apiEnabled && session) loadAccessMe(true)
+  }, [session?.userId, role]) // eslint-disable-line react-hooks/exhaustive-deps
   // Only the links this role can open (same rules as the current app, plus the operations permission matrix).
   const groups = useMemo(
     () =>
@@ -115,7 +121,7 @@ export function AppShell() {
         links: g.links.filter((l) => (!l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))) && opsAllows(l.to, role)).map((l) => (l.to === '/notifications' ? { ...l, badge: unread } : l)),
       })).filter((g) => g.links.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [role, unread, opsAccess, opsMe, perms, rolePerms],
+    [role, unread, opsAccess, opsMe, perms, rolePerms, accessMe],
   )
 
   // Group pages (/section/…) list only the boxes this role can open, so they are never blocked themselves.

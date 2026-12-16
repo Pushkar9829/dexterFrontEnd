@@ -16,6 +16,7 @@ import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { ReasonDialog } from './shared'
 import { OpsPermissionsPanel } from './opsPermissions'
+import { loadAccessMe, useAccessMe } from './access/api'
 
 const MASTER_LABEL = { full: 'Full (overview + database)', project: 'Project part only', finance: 'Account mapping only', legal: 'Legal tracking only', none: 'No access' }
 const TABS = [
@@ -31,6 +32,13 @@ export default function RolesPage() {
   const [params] = useSearchParams()
   const tab = params.get('tab') || 'actions'
   const perms = usePerms()
+  // RBAC phase 1: editing is for the Super Admin / users granted Manage permissions; everyone else reads
+  const accessMe = useAccessMe()
+  const role = useRole()
+  const canEdit = accessMe ? accessMe.canManagePermissions : role === 'Super Admin'
+  useEffect(() => {
+    loadAccessMe()
+  }, [])
   const scopes = scopeStore.use()
   const [draft, setDraft] = useState<Record<Role, Action[]>>(() => getRolePerms())
   const [scopeDraft, setScopeDraft] = useState<Record<Role, DataScope>>(() => scopeStore.get())
@@ -168,6 +176,11 @@ export default function RolesPage() {
     <div data-fill={tab === 'operations' ? undefined : ''} className={tab === 'operations' ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
       <PageHeader title="Roles & permissions" meta={<Badge>{ROLES.length} roles</Badge>} singleLine />
       {loadError ? <Alert tone="error" className="mb-3 shrink-0">{loadError}</Alert> : null}
+      {!canEdit ? (
+        <Alert tone="info" className="mb-3 shrink-0">
+          View only. Roles and permissions are decided by the Super Admin (Identity &amp; Access › Access control); users granted “Manage permissions” can edit too.
+        </Alert>
+      ) : null}
       {loading ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading roles from the server…</p> : null}
       <div className="shrink-0">
         <Tabs param="tab" tabs={TABS} />
@@ -191,7 +204,7 @@ export default function RolesPage() {
                   const changed = on !== !!perms[r]?.includes(a)
                   return (
                     <span className={changed ? 'block rounded bg-warning-50 py-0.5 text-center' : 'block text-center'}>
-                      <input type="checkbox" aria-label={`${r}: ${a}`} checked={on} onChange={() => toggle(r, a)} />
+                      <input type="checkbox" aria-label={`${r}: ${a}`} checked={on} disabled={!canEdit} onChange={() => toggle(r, a)} />
                     </span>
                   )
                 },
@@ -203,7 +216,7 @@ export default function RolesPage() {
             <Button variant="ghost" onClick={() => setDraft(getRolePerms())} disabled={!permChanges.length}>
               Discard changes
             </Button>
-            <Button onClick={savePerms} disabled={!permChanges.length}>
+            <Button onClick={savePerms} disabled={!permChanges.length || !canEdit}>
               Save rights
             </Button>
           </div>
@@ -226,7 +239,7 @@ export default function RolesPage() {
                 key: 'scope',
                 header: 'Data access scope',
                 cell: (r: Role) => (
-                  <Select className={scopes[r] !== scopeDraft[r] ? 'w-40 ring-2 ring-warning-600/30' : 'w-40'} value={scopeDraft[r]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setScopeDraft((d) => ({ ...d, [r]: e.target.value as DataScope }))} aria-label={`Scope for ${r}`}>
+                  <Select className={scopes[r] !== scopeDraft[r] ? 'w-40 ring-2 ring-warning-600/30' : 'w-40'} disabled={!canEdit} value={scopeDraft[r]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setScopeDraft((d) => ({ ...d, [r]: e.target.value as DataScope }))} aria-label={`Scope for ${r}`}>
                     {DATA_SCOPES.map((s) => (
                       <option key={s}>{s}</option>
                     ))}
@@ -241,7 +254,7 @@ export default function RolesPage() {
             <Button variant="ghost" onClick={() => setScopeDraft(scopeStore.get())} disabled={!scopeChanges.length}>
               Discard changes
             </Button>
-            <Button onClick={saveScopes} disabled={!scopeChanges.length}>
+            <Button onClick={saveScopes} disabled={!scopeChanges.length || !canEdit}>
               Save scopes
             </Button>
           </div>
@@ -293,7 +306,9 @@ export default function RolesPage() {
 function ModuleRights({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const toast = useToast()
   const me = useRole()
-  const editable = me === 'Super Admin' || me === 'Admin'
+  // RBAC phase 1: only the Super Admin (or a user granted Manage permissions) edits permissions; Admin reads
+  const accessMe = useAccessMe()
+  const editable = accessMe ? accessMe.canManagePermissions : me === 'Super Admin'
   const rights = useModuleRights()
   const perms = usePerms()
   const [mod, setMod] = useState<AppModule>(APP_MODULES[0])
@@ -347,8 +362,8 @@ function ModuleRights({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           </Button>
         ) : null}
       </div>
-      <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title={`Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right. ${editable ? 'Changes save immediately and are audited.' : 'View only: only Super Admin and Admin can change module rights.'}`}>
-        {editable ? null : <strong>View only: only Super Admin and Admin can change module rights. </strong>}
+      <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title={`Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right. ${editable ? 'Changes save immediately and are audited.' : 'View only: only the Super Admin (or a user granted Manage permissions) can change module rights.'}`}>
+        {editable ? null : <strong>View only: only the Super Admin (or a user granted Manage permissions) can change module rights. </strong>}
         Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally; “capped” cells are blocked by it. Super Admin always has every right.{editable ? ' Changes save immediately and are audited.' : ''}
       </p>
       <DataTable

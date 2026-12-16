@@ -31,6 +31,7 @@ import {
 } from '@/pages/operations/intel/opsData'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useAccessMe } from './access/api'
 import { ReasonDialog, fmtDT } from './shared'
 
 export function useOpsPerms() {
@@ -39,7 +40,9 @@ export function useOpsPerms() {
   opsMeIntelLoader.use()
   const me = opsMeStore.use()
   const role = useRole()
-  const canEdit = role === 'Super Admin' || role === 'Admin'
+  // RBAC phase 1: only the Super Admin (or a user granted Manage permissions) edits permissions; Admin reads
+  const accessMe = useAccessMe()
+  const canEdit = accessMe ? accessMe.canManagePermissions : role === 'Super Admin'
   const h = useHierarchy()
   useEffect(() => {
     if (apiEnabled && !h.employees.length) loadHierarchy().catch(() => undefined)

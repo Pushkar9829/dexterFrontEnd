@@ -5,6 +5,7 @@
 //   franchise uploads         -> UPLOAD_REVIEWERS (backend/src/modules/franuploads/routes.ts); Franchisee is already
 //                                blocked from the web portal by routeBlock.
 import { getServerRights, type Role } from '@/lib/rbac'
+import { getAccessMe } from '~/modules/admin/access/api'
 
 const SECURITY_ADMINS: Role[] = ['Super Admin', 'Admin']
 /** Privacy officers run the DPDP registers (officer guard in backend/src/modules/privacy/routes.ts). */
@@ -58,6 +59,13 @@ const under = (pathname: string, prefix: string) => pathname === prefix || pathn
 
 /** Reason the server will refuse this page for the role, or null. */
 export function serverBlock(pathname: string, role: Role): string | null {
+  // Access control (RBAC phases 1-3): readers are the Super Admin, holders of identity.roles View (Admin by default) and
+  // users granted Manage permissions (GET /access/me); the page itself is read-only for everyone but them.
+  if (under(pathname, '/governance/access')) {
+    const me = getAccessMe()
+    if (role === 'Super Admin' || role === 'Admin' || me?.canManagePermissions || me?.keys['identity.roles']?.includes('View')) return null
+    return 'Access control is limited to the Super Admin and administrators.'
+  }
   const g = GATES.find((x) => (x.exact ? pathname === x.prefix : under(pathname, x.prefix)))
   if (g && !g.roles.includes(role)) return g.why
   const rights = getServerRights()
