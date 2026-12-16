@@ -40,7 +40,7 @@ export type Effective = {
   pages: string[]
 }
 export type AccessMe = Effective & { canManagePermissions: boolean; isSuperAdmin: boolean }
-export type VersionChange = { type: 'grant' | 'role' | 'user' | 'settings'; ref: string; before?: unknown; after?: unknown }
+export type VersionChange = { type: 'grant' | 'role' | 'user' | 'settings' | 'chain'; ref: string; before?: unknown; after?: unknown }
 export type Version = { version: number; at: string; by: { userId: string; name: string; role: string }; kind: string; reason: string; changes: VersionChange[]; changeCount: number; rolledBackTo?: number }
 export type SuperAdminDetails = {
   superAdmin: { userId: string; name: string; email: string; mobile?: string; employeeId?: string; status?: string; lastLoginAt?: string } | null
@@ -87,3 +87,35 @@ export const startTransfer = (toUserId: string, reason?: string) => post<{ trans
 export const confirmTransfer = (transferId: string, code: string) => post('/access/super-admin/transfer/confirm', { transferId, code })
 export const cancelTransfer = (transferId: string) => post('/access/super-admin/transfer/cancel', { transferId })
 export const resolveConflict = (userId: string, role: string, reason: string) => post(`/access/super-admin/conflicts/${encodeURIComponent(userId)}/resolve`, { role, reason })
+
+// ── approval chains (RBAC phase 5): read = access readers, edit = Super Admin only ──
+export type ChainAlt = { key: string; action: string }
+export type ChainStep = {
+  id?: string
+  step: string
+  label: string
+  roleKeys: string[]
+  alternatively: ChainAlt[]
+  minDistinctFromPrevious: boolean
+  minAmountPaise?: number | null
+  notify: { roles: string[]; levels: number[] }
+}
+export type ChainBinding = { step: string; label: string; legacy: string; alternatively: ChainAlt[]; builtInMakerChecker: boolean; multiSign?: boolean; ceiling?: string }
+export type Chain = {
+  key: string
+  section: string
+  module: string
+  label: string
+  description: string
+  amount: string | null
+  staffOnly: boolean
+  bindings: ChainBinding[]
+  steps: ChainStep[]
+  defaults: ChainStep[]
+  updatedBy?: string
+  updatedAt?: string
+}
+export type ChainPreview = { chain: string; engine: string; steps: { id: string; label: string; step: string; count: number; users: { userId: string; name: string; role: string }[] }[] }
+export const fetchChains = () => get<{ items: Chain[] }>('/access/chains')
+export const previewChain = (key: string, steps: ChainStep[]) => post<ChainPreview>(`/access/chains/${encodeURIComponent(key)}/preview`, { steps })
+export const saveChain = (key: string, steps: ChainStep[], reason: string) => put<{ key: string; steps: ChainStep[]; version: number | null; changes: number }>(`/access/chains/${encodeURIComponent(key)}`, { steps, reason })

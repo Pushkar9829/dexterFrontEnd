@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { DEDUCTION_LABELS, financeRulesStore, logPayout, monthLabel, sumP, toPaise, type Deductions, type PayoutLine } from '@/data/payout'
 import { maskPan } from '@/lib/mask'
 import { useRole } from '@/lib/rbac'
+import { accessCan } from '@/lib/access'
 import { toast } from '@/components/ui/Toast'
 import { frLink, mfLink, MONTHLY_LINK } from '@/pages/payout/overview/ai'
 import { actor, buildMfRows, buildSmfRows, emptyFilters, filterBm, filterFr, groupBm, inr2, logExport, mfAdjStore, mfKey, rs, signed, useModel, type FrRow, type MfAdj, type MfRow, type SmfRow } from '@/pages/payout/overview/compute'
@@ -151,7 +152,7 @@ type RegRow = { r: FrRow; l: PayoutLine }
 export function FranchiseRegister() {
   const { m, month, get, set } = useRegisterFilters()
   const role = useRole()
-  const showPan = FIN_ROLES.includes(role)
+  const showPan = accessCan('finance.payouts', 'Edit', FIN_ROLES.includes(role), role)
   const source = get('source') || 'Payable'
   const [open, setOpen] = useState<FrRow | null>(null)
   const atm = get('atm')
@@ -344,7 +345,7 @@ function MfView({ view, onClose }: { view: MfRow; onClose: () => void }) {
 export function MfRegister() {
   const { m, month, get, set } = useRegisterFilters()
   const role = useRole()
-  const canEdit = FIN_ROLES.includes(role)
+  const canEdit = accessCan('finance.payouts', 'Edit', FIN_ROLES.includes(role), role)
   const [edit, setEdit] = useState<MfRow | null>(null)
   const [view, setView] = useState<MfRow | null>(null)
   const mfSel = get('mf')

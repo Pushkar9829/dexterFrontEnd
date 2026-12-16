@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
+import { accessCanAny } from '@/lib/access'
 import { useReportMode } from '@/hooks/useReportMode'
 import { KIND_META, canCreateRole, canVerifyRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
@@ -62,7 +63,8 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const rl = (to: string) => (isReport ? `${to}${to.includes('?') ? '&' : '?'}source=report` : to)
   const canEdit = !isReport && canCreateRole(role)
   // client 15.12.2026: Delete (Draft / Returned / Rejected only — the server enforces it too)
-  const canDelete = !isReport && (role === 'Super Admin' || role === 'Admin')
+  // server: DELETE /records/:id needs the module's ops key · Control (or Approve)
+  const canDelete = !isReport && accessCanAny(isCl ? 'ops.cash-loading' : 'ops.cbr', ['Control', 'Approve'], role === 'Super Admin' || role === 'Admin', role)
   const deletable = (r: CashRecord) => ['Draft', 'Returned for Correction', 'Rejected'].includes(String(r.status)) && !r.locked
   const [delRec, setDelRec] = useState<CashRecord | null>(null)
   const [delReason, setDelReason] = useState('')

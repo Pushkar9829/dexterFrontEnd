@@ -6,6 +6,7 @@ import { get, post, put } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { ROLES } from '@/lib/rbac'
 import { useRole } from '@/lib/rbac'
+import { accessCan } from '@/lib/access'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, Field, Input, Loading, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
@@ -41,7 +42,7 @@ function RoleChips({ value, onChange, disabled }: { value: string[]; onChange: (
 export function ApprovalChainCard({ id }: { id: string }) {
   const role = useRole()
   const toast = useToast()
-  const canEdit = role === 'Super Admin' || role === 'Admin'
+  const canEdit = accessCan('finance.approval-chain', 'Edit', role === 'Super Admin' || role === 'Admin', role)
   const [items, setItems] = useState<({ key: string } & Chain)[] | null>(null)
   const [saved, setSaved] = useState<string>('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -107,8 +108,8 @@ const thisMonth = () => new Date().toISOString().slice(0, 7)
 export function PeriodsCard({ id }: { id: string }) {
   const role = useRole()
   const toast = useToast()
-  const canClose = role === 'Super Admin' || role === 'Admin'
-  const canReopen = role === 'Super Admin'
+  const canClose = accessCan('finance.period-lock', 'Close', role === 'Super Admin' || role === 'Admin', role)
+  const canReopen = accessCan('finance.period-lock', 'Control', role === 'Super Admin', role)
   const [items, setItems] = useState<Period[] | null>(null)
   const [ym, setYm] = useState('')
   const [reopen, setReopen] = useState<string | null>(null)

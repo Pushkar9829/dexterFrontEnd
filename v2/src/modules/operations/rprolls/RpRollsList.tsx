@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
+import { accessCan } from '@/lib/access'
 import { downloadCsv } from '@/lib/export'
 import { readTable } from '@/pages/payout/monthly/parse'
 import {
@@ -127,7 +128,7 @@ export default function RpRollsList() {
   }
 
   const askDelete = (r: RpRollRecord) => {
-    if (apiEnabled && role !== 'Super Admin' && role !== 'Admin') return toast.error('Only a Super Admin / Admin can delete a dispatch record')
+    if (apiEnabled && !accessCan('ops.rp-rolls', 'Control', role === 'Super Admin' || role === 'Admin', role)) return toast.error('Only a Super Admin / Admin can delete a dispatch record')
     setDelFor(r)
   }
   const deleteLocal = (r: RpRollRecord) => {

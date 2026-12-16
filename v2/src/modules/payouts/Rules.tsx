@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { financeRulesStore, logPayout, pendingRuleCount, RULE_LABELS, toPaise, useFinanceRules, type FinanceRules } from '@/data/payout'
 import { apiEnabled, apiPatchRules } from '@/data/payoutApi'
 import { useRole } from '@/lib/rbac'
+import { accessCan } from '@/lib/access'
 import { toast } from '@/components/ui/Toast'
 import { actor, inr2, rs } from '@/pages/payout/overview/compute'
 import { Alert, Badge, Button, Field, Modal, PageHeader, Textarea } from '~/ds/ui'
@@ -134,7 +135,7 @@ function EditRule({ k, rules, onClose }: { k: Key; rules: FinanceRules; onClose:
 export default function Rules() {
   const rules = useFinanceRules()
   const role = useRole()
-  const canEdit = ['Super Admin', 'Admin', 'Finance Team'].includes(role)
+  const canEdit = accessCan('finance.payout-rules', 'Approve', ['Super Admin', 'Admin', 'Finance Team'].includes(role), role)
   const [edit, setEdit] = useState<Key | null>(null)
   const rows = useMemo<Row[]>(
     () => ([...Object.keys(RULE_LABELS), 'tdsRates'] as Key[]).map((k) => ({ k, label: LABEL(k), value: show(k, rules), affects: AFFECTS[k] })).sort((a, b) => a.label.localeCompare(b.label)),

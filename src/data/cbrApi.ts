@@ -123,7 +123,11 @@ export function cashApi(kind: CashKind, putRec: (r: CashRecord) => void) {
   const base = () => cashBase(kind)
   const run = async (p: Promise<ApiCashRecord>): Promise<Result> => {
     try {
-      const rec = toCashRecord(await p)
+      const body = await p
+      // RBAC phase 5 (engine 'new' + an extra sign-off in the approval chain): signed, waiting for the next approver
+      const pend = body as unknown as { pendingApproval?: boolean; message?: string }
+      if (pend.pendingApproval) return { ok: false, error: pend.message ?? 'Signed — waiting for the next approver.' }
+      const rec = toCashRecord(body)
       putRec(rec)
       return ok(rec.id)
     } catch (e) {

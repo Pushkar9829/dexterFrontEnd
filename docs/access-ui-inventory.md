@@ -80,7 +80,7 @@ Franchisee on the web portal → only `/`, `/user`, `/dashboard`, `/governance/p
 | v2/src/modules/franchise/NetworkApprovals.tsx:92 | decide registrations = SA / Admin | `franchise.network-registrations` · Approve |
 | v2/src/modules/franchise/NetworkApprovals.tsx:93 | approve mapping change = SA | `franchise.transfer-final-approval` · Approve |
 | v2/src/modules/franchise/NetworkProfile.tsx:259 | edit = Franchise Edit ∧ not Franchisee / Engineer / MIS | `franchise.master` · Edit |
-| v2/src/modules/franchise/NetworkProfile.tsx:409 | request mapping change = SA / Admin | `franchise.transfers` · Create |
+| v2/src/modules/franchise/NetworkProfile.tsx:409 | request mapping change = SA / Admin | `franchise.mapping-requests` · Raise (server key, phase 5 follow-up; was `franchise.transfers` · Create) |
 | v2/src/modules/franchise/NetworkProfile.tsx:410 | approve mapping change = SA | `franchise.transfer-final-approval` · Approve |
 | v2/src/modules/franchise/NetworkProfile.tsx:841 | approve entity change = SA / Admin | `franchise.master` · Approve |
 | v2/src/modules/franchise/NetworkProfile.tsx:992 | status change = SA / Admin / Project Head ∧ Franchise Approve | `franchise.master` · Approve |
@@ -102,7 +102,6 @@ Franchisee on the web portal → only `/`, `/user`, `/dashboard`, `/governance/p
 | v2/src/modules/admin/AccessControl.tsx:570, 636, 858 | Super Admin cannot be edited / is never a transfer target | Super Admin protections (phase 1), kept as built |
 | v2/src/modules/admin/Roles.tsx:38, opsPermissions.tsx:45 | `accessMe.canManagePermissions` (fallback SA) | already `/access/me` |
 | v2/src/shell/serverGates.ts:66 | `/governance/access` readers | already `/access/me` (+ engine branch) |
-| v2/src/modules/finance/FinanceControls.tsx:111 | period reopen = Super Admin | Super-Admin-only control, kept |
 | v2/src/modules/finance/FinanceOverview.tsx:365 | `allow('Approve') && role !== 'Franchisee'` | `allow` = `useCanIn('Finance')` (routed, B); Franchisee = web panel rule |
 | v2/src/modules/operations/dms/DmsDatabase.tsx:62 | `role !== 'Franchisee' && opsCan('DMS','View')` | `opsCan` routed (B); Franchisee = web panel rule |
 | v2/src/modules/operations/tds/TdsList.tsx:78, TdsReport.tsx:43, TdsUpload.tsx:73 | `rights.view/create` ∧ not Franchisee | `rightsFor` routed (B); Franchisee = web panel rule |
@@ -115,25 +114,30 @@ Franchisee on the web portal → only `/`, `/user`, `/dashboard`, `/governance/p
 | v2/src/modules/sites/actions.ts:254/275, InstallationRecord.tsx:868, siteMeta.ts:163, service/lib.ts:159, complaints/record-dialogs.tsx:71, setup/workflow/EmailTemplateForm.tsx:43-47, admin/Users.tsx:310, mobile/screens/* `role:` | actor labels, API paths, recipient roles, badges | display / data, not access |
 | v2/src/modules/franchiseApp/* (MobileAppShell, MobileDrawer, MobileProfileScreen) | demo role switcher | demo screens, no permissions |
 
-## E. Gaps — no catalogue key with the same meaning yet (legacy rule kept, also on the server)
+## E. Former gaps — wired to the server's keys (phase-5 follow-up)
 
-| file:line | rule | suggested key (backend phase 5) |
+The 8 gaps of phase 4 now use the keys the server enforces (`rbac-be/docs/access-enforcement-inventory.md`). The
+legacy argument is still the old role rule verbatim, so legacy / shadow behaviour is unchanged.
+
+| file:line | old rule | catalogue key · action |
 |---|---|---|
-| v2/src/modules/finance/FinanceControls.tsx:44 | approval chain edit = SA / Admin (server approvalChain.ts) | `finance.controls` · Edit |
-| v2/src/modules/finance/FinanceControls.tsx:110 | period close = SA / Admin (server periodLock.ts) | `finance.controls` · Close |
-| v2/src/modules/operations/business/SiteExpenses.tsx:569 | over-limit approval = SA / Admin | `finance.site-expenses` · Control |
-| v2/src/modules/operations/cash/CashRegister.tsx:65 | delete draft cash record = SA / Admin | `ops.cbr` / `ops.cash-loading` · Delete (ops keys have no Delete) |
-| v2/src/modules/operations/rprolls/RpRollsList.tsx:130 | delete dispatch = SA / Admin | `ops.rp-rolls` · Delete |
-| v2/src/modules/legal/pvc.tsx:193 (PvcPolicy.tsx:49/94, PvcCompliance.tsx:85) | PVC policy edit / run check = SA / Admin (server pvcRoutes.ts:38) | `legal.pvc` · Control |
-| v2/src/modules/payouts/Registers.tsx:154, 347; Rules.tsx:137 | PAN / register edit / rules edit = SA / Admin / Finance | `finance.payouts` · Edit (catalogue has View only) |
-| v2/src/modules/sites/SitesList.tsx:227 (`isAdmin`) | column chooser = SA / Admin | cosmetic; none needed |
+| v2/src/modules/finance/FinanceControls.tsx:45 | approval chain edit = SA / Admin | `finance.approval-chain` · Edit |
+| v2/src/modules/finance/FinanceControls.tsx:111 | period close = SA / Admin | `finance.period-lock` · Close |
+| v2/src/modules/finance/FinanceControls.tsx:112 | period reopen = SA | `finance.period-lock` · Control |
+| v2/src/modules/operations/business/SiteExpenses.tsx:570 | over-limit approval = SA / Admin | `finance.payouts` · Approve |
+| v2/src/modules/operations/cash/CashRegister.tsx:67 | delete draft cash record = SA / Admin | `ops.cbr` / `ops.cash-loading` · Control or Approve (same as the server route) |
+| v2/src/modules/operations/rprolls/RpRollsList.tsx:131 | delete dispatch = SA / Admin | `ops.rp-rolls` · Control |
+| v2/src/modules/legal/pvc.tsx:193 (PvcPolicy.tsx:49/94, PvcCompliance.tsx:85) | PVC policy edit / run check = SA / Admin | `legal.pvc-policy` · Edit |
+| v2/src/modules/payouts/Registers.tsx:155, 348 | PAN view / MF register edit = SA / Admin / Finance | `finance.payouts` · Edit |
+| v2/src/modules/payouts/Rules.tsx:138 | rules edit = SA / Admin / Finance | `finance.payout-rules` · Approve (server PATCH /payout/rules = `canSignOffRules`) |
+| v2/src/modules/sites/SitesList.tsx:228 (`isAdmin`) | column chooser = SA / Admin | `system.master-columns` · Edit |
 
 ## Counts
 
 * Hard-coded `role === / !== '…'` checks in v2/src: **49** lines (+ 21 role-list `includes(role)` checks).
   Replaced with a catalogue key: 23 entries in C (27 lines incl. the 5 `isConfigAdmin` users) and 20 path / tile gates
   in A (`routeBlock` / `serverBlock` / `opsAllows` call sites). The rest are listed in D (kept by design: Super Admin
-  protections, display labels, data-scope or configurable-policy rules) or E (8 gaps, legacy kept).
+  protections, display labels, data-scope or configurable-policy rules) or E (the 8 former gaps, now wired to server keys).
 * Indirect checks now following the engine through the routed helpers (B): 204 call sites in 56 files.
 
 ## Notes
@@ -142,3 +146,18 @@ Franchisee on the web portal → only `/`, `/user`, `/dashboard`, `/governance/p
   engine mode (design §2.5). With engine `new` the UI may show a button the server then refuses for keys whose legacy
   source is `roles` (e.g. a Finance user granted `projects.site-closure` · Approve). Route those server guards next.
 * No frontend unit-test runner exists in the repo (no vitest in `package.json` / `v2/package.json`).
+
+## F. Phase 5 — approval chains (Access control › Approval chains)
+
+* New tab **Approval chains** (`v2/src/modules/admin/access/ChainsTab.tsx`, client in `access/api.ts`): chains listed by
+  section (badge "custom" when they differ from the defaults), step editor (drag / ↑↓ order within the workflow order,
+  label, role multi-select incl. custom roles, "…or anyone holding" catalogue key · action, maker-checker toggle —
+  locked on where the workflow has a built-in check, amount threshold on additional sign-offs, notify roles + L1–L5),
+  "who acts at each step" preview (`POST /access/chains/:key/preview`), Defaults / Discard, save with reason
+  (`PUT /access/chains/:key` → new version; rollback via History). Only the Super Admin edits; everyone who can read
+  Access control sees it read-only. History shows `chain` changes.
+* `src/data/cbrApi.ts` `run`: a 202 "signed, waiting for the next approver" answer (engine `new` + extra sign-off) is
+  shown as a message and not cached as a record. Other workflow screens: follow-up (backend `docs/approval-chains.md` §5).
+* The approval buttons themselves keep their phase-4 checks (`opsCan` etc.); in engine `new` a chain-only approver
+  (role list without the catalogue grant) is accepted by the server but may not see the button until it is also
+  granted — follow-up: expose the user's chain steps in `/access/me`.

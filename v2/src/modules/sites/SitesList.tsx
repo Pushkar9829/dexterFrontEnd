@@ -6,6 +6,7 @@ import { useFranchises, type Franchise } from '@/data/franchises'
 import { ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
 import { can, masterAccess, useRole, type MasterAccess } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
+import { accessCan } from '@/lib/access'
 import { COMPLETION_BUCKETS, bucketOf, buildRows, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -224,7 +225,7 @@ export default function SitesList() {
   }
 
   const mayExport = can('Export', role) || can('Download', role)
-  const admin = isAdmin(role)
+  const admin = accessCan('system.master-columns', 'Edit', isAdmin(role), role)
   const exportCsv = () => {
     if (!mayExport) return toast.error('Your role cannot download Master Data.')
     if (!filtered.length) return toast.info('No records to export')

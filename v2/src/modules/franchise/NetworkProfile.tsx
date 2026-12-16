@@ -406,7 +406,7 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
   // mapping changes raised here and staff / team remaps from Master Data both move the parent (one pending at a time)
   const all = (reqs.data?.items ?? []).filter((r) => r.type === 'mapping' || r.type === 'staff-remap')
   const pending = all.find((r) => r.status === 'Pending')
-  const canRequest = accessCan('franchise.transfers', 'Create', role === 'Admin' || role === 'Super Admin', role)
+  const canRequest = accessCan('franchise.mapping-requests', 'Raise', role === 'Admin' || role === 'Super Admin', role)
   const canApprove = accessCan('franchise.transfer-final-approval', 'Approve', role === 'Super Admin', role)
   const reqRows = all.filter((r) => (!f1 || r.status === f1) && matches(q1, r.requestId, r.fromParent?.name, r.toParent?.name, r.reason, r.requestedBy.name))
   const history = hist?.mappingHistory ?? []

@@ -1,6 +1,6 @@
 // Identity & Access › Access control (RBAC phases 1-3): ONE Super Admin decides every role and permission.
 // Tabs: Roles (list + hierarchy) · Permissions (role × section → module × action grid) · User access (extra roles,
-// overrides, "view as") · History (versions, diff, rollback) · Super Admin (the single Super Admin, transfer, engine).
+// overrides, "view as") · Approval chains (phase 5, Super Admin edits) · History (versions, diff, rollback) · Super Admin (the single Super Admin, transfer, engine).
 // Everyone who may read it sees it read-only; edits need the Super Admin or "Access Control › Manage permissions".
 // Server: /access/* (backend docs/access-control-design.md).
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -14,11 +14,13 @@ import { filterNav } from '~/shell/access'
 import type { Role } from '@/lib/rbac'
 import { ReasonDialog, fmtDT } from './shared'
 import * as A from './access/api'
+import { ChainsTab } from './access/ChainsTab'
 
 const TABS = [
   { value: 'roles', label: 'Roles' },
   { value: 'permissions', label: 'Permissions' },
   { value: 'users', label: 'User access' },
+  { value: 'chains', label: 'Approval chains' },
   { value: 'history', label: 'History' },
   { value: 'super-admin', label: 'Super Admin' },
 ]
@@ -81,6 +83,8 @@ export default function AccessControlPage() {
         <PermissionsTab data={data} canEdit={canEdit} isSA={isSA} onChanged={reload} />
       ) : tab === 'users' ? (
         <UsersTab data={data} canEdit={canEdit} isSA={isSA} myId={me?.userId ?? null} />
+      ) : tab === 'chains' ? (
+        <ChainsTab isSA={isSA} roles={data.roles} catalog={data.catalog} engine={me?.engine} />
       ) : tab === 'history' ? (
         <HistoryTab isSA={isSA} onChanged={reload} />
       ) : (

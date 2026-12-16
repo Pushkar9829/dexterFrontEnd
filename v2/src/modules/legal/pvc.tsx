@@ -2,6 +2,7 @@
 // Backend: /legal/pvc-compliance/* (staff, Legal rights) and /my/pvc (self-service for every signed-in user).
 import { useEffect, useState } from 'react'
 import { get, post } from '@/lib/api'
+import { accessCan } from '@/lib/access'
 import { useRole, type Role } from '@/lib/rbac'
 import { Alert, Badge, Button, Field, Input, Modal } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -190,7 +191,7 @@ export function usePvcRoles(policy: Policy | null) {
     approve: !!policy?.approverRoles.includes(role),
     override: !!policy?.overrideRoles.includes(role) && !!policy?.overrideAllowed,
     modify: !!policy && (policy.verifierRoles.includes(role) || policy.approverRoles.includes(role)),
-    admin: role === 'Super Admin' || role === 'Admin',
+    admin: accessCan('legal.pvc-policy', 'Edit', role === 'Super Admin' || role === 'Admin', role),
   }
 }
 

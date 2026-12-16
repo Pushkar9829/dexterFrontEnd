@@ -10,6 +10,7 @@ import { apiCreateExpenses, apiDecideExpenses, apiEnabled, apiPayExpense } from 
 import { uploadFile } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { currentRole } from '@/lib/rbac'
+import { accessCan } from '@/lib/access'
 import { siteByAtm, useSites, type Site } from '@/data/network'
 import { EXPENSE_HEADS, businessStore, fromPaise, logPayout, monthLabel, pid, sumP, useBusiness, useFinanceRules, type BmExpense, type ExpenseHead, type ExpenseStatus, nowIso } from '@/data/payout'
 import {
@@ -566,7 +567,7 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
   const recorded = ex.filter((e) => e.status === 'Recorded')
   const recordedTotal = sumP(recorded.map((e) => e.amount))
   const role = currentRole()
-  const overLimit = limit !== null && recordedTotal > limit && role !== 'Super Admin' && role !== 'Admin'
+  const overLimit = limit !== null && recordedTotal > limit && !accessCan('finance.payouts', 'Approve', role === 'Super Admin' || role === 'Admin', role)
   const block = checkerBlock(maker) ?? (overLimit ? `Total ${rs(recordedTotal)} exceeds the approval limit ${rs(limit ?? 0)}: Super Admin / Admin approval required.` : null)
   const [pay, setPay] = useState<Record<string, string>>({})
   const [payDate, setPayDate] = useState(today())
