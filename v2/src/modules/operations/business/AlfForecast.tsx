@@ -54,13 +54,14 @@ function validate(e: Omit<Entry, 'id'>, list: AlfRow[], siteOf: (a: string) => S
 
 const typeBadge = (t: AlfRow['type']) => <Badge tone={t === 'Monthly' ? 'info' : 'success'}>{t}</Badge>
 
-export default function AlfForecast() {
+/** UAT 16.12.2026: shown as the "Approval & report" section of the merged ALF Forecast page (defaultTab approval). */
+export default function AlfForecast({ defaultTab = 'forecast' }: { defaultTab?: Tab } = {}) {
   const b = useBusiness()
   const sites = useSites()
   const local = useBmLocal()
   const url = useUrlFilters(KEYS)
   const { values, update } = url
-  const tab: Tab = (TABS as string[]).includes(values.tab) ? (values.tab as Tab) : 'forecast'
+  const tab: Tab = (TABS as string[]).includes(values.tab) ? (values.tab as Tab) : defaultTab
   const siteMap = useMemo(() => new Map(sites.sites.map((s) => [s.atmId.toLowerCase(), s])), [sites.sites])
   const siteOf = (a: string) => siteMap.get(a.trim().toLowerCase())
   const locOf = useMemo(() => {
@@ -141,10 +142,10 @@ export default function AlfForecast() {
   const metaFor = (id: string) => metaOf(local, 'alfMeta', id)
 
   return (
-    <OpsFrame title="Cash forecast" crumb="Cash forecast" actions={<ForecastSwitch value="ALF" />}>
+    <OpsFrame title="ALF Forecast" crumb="ALF Forecast" actions={<ForecastSwitch value="ALF" />}>
       <Tabs
         value={tab}
-        onChange={(v: Tab) => update({ tab: v === 'forecast' ? '' : v, q: '', hstatus: '' })}
+        onChange={(v: Tab) => update({ tab: v === defaultTab ? '' : v, q: '', hstatus: '' })}
         tabs={[
           { value: 'forecast', label: 'ALF forecast' },
           { value: 'history', label: 'ALF history' },

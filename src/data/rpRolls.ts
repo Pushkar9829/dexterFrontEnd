@@ -2,7 +2,7 @@ import type { Site } from './network'
 import { franchiseNameOf } from '@/lib/siteRef'
 import { pickSite } from './cbrSites'
 import { createStore } from '@/lib/store'
-import { del, patch, post, uploadFile } from '@/lib/api'
+import { del, get, patch, post, uploadFile } from '@/lib/api'
 import { apiEnabled, apiCall, createLoader, fetchAll } from './opsApi'
 
 export interface RpRollRecord {
@@ -30,7 +30,16 @@ export interface RpRollRecord {
   requestedDate?: string
   requestNote?: string
   rolls?: number
+  /** client UAT 16.12.2026: NCR / CRM / Perto (defaults from the Site Master machine). */
+  machineType?: string
+  /** client UAT 16.12.2026: list "Mobile" — FR number, else the franchise contact mobile (server). */
+  mobile?: string
 }
+
+/** client UAT 16.12.2026: machine types for the entry form / list filter. */
+export const RP_MACHINE_TYPES = ['NCR', 'CRM', 'Perto'] as const
+/** Site Master machine → RP machine type ('' when it is none of NCR / CRM / Perto). */
+export const rpMachineOf = (m?: string) => RP_MACHINE_TYPES.find((x) => x.toLowerCase() === String(m ?? '').trim().toLowerCase()) ?? ''
 
 const KNOWN_ATMS_RAW = [
   {
@@ -106,15 +115,19 @@ export const STATES_LIST = [
   'PUNJAB',
 ]
 
+/** Logistics companies offered in the searchable "Logistics Company" field (client UAT 16.12.2026); a new name can be typed. */
 export const COURIER_LIST = [
   'DTDC',
   'Blue Dart',
   'Delhivery',
-  'Professional Couriers',
+  'India Post',
   'Speed Post',
+  'Professional Couriers',
   'Trackon',
-  'Tirupati Courier',
+  'Ekart',
   'Ecom Express',
+  'Tirupati Courier',
+  'Other',
 ]
 
 export const HUB_LOCATIONS_LIST = [
@@ -502,7 +515,7 @@ type ApiRp = {
   rpId: string; atmId: string; siteId: string; frId: string; franchiseeName: string; hubLocation: string; frAddressWithPin: string; frNumber: string
   state: string; pinCode: string; despatchChallanNo: string; courierName: string; docketNo: string; rolls: number; dispatchDate: string
   deliveryStatus: string; deliveryStatusDate: string; remarks: string; documentFileId?: string
-  source?: string; requestedDate?: string; requestNote?: string
+  source?: string; requestedDate?: string; requestNote?: string; machineType?: string; mobile?: string; podNumber?: string
 }
 
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -537,7 +550,7 @@ const fromApi = (r: ApiRp, sn: number): RpRollRecord => ({
   frNumber: r.frNumber,
   state: r.state,
   pinCode: r.pinCode,
-  despatchChallanNo: r.despatchChallanNo,
+  despatchChallanNo: r.podNumber ?? r.despatchChallanNo,
   dispatchedViaCourierName: r.courierName,
   docketNo: r.docketNo,
   dispatchDate: isoToRp(r.dispatchDate),
@@ -550,6 +563,8 @@ const fromApi = (r: ApiRp, sn: number): RpRollRecord => ({
   requestedDate: r.requestedDate ? isoToRp(r.requestedDate) : undefined,
   requestNote: r.requestNote,
   rolls: r.rolls,
+  machineType: r.machineType || '',
+  mobile: r.mobile || r.frNumber || '',
 })
 
 export const rpStore = createStore<RpRollRecord[]>('dexter.api.rprolls.v1', () => [])
@@ -561,8 +576,10 @@ export const rpLoader = createLoader('RP rolls', async () => {
 /** API-aware create (mock mode → addRpRollRecord). Uploads the optional document first. */
 export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | 'sn'>, file?: File | null): Promise<RpRollRecord> {
   if (!apiEnabled) return addRpRollRecord(newEntry)
-  const remark = (newEntry.remarks || newEntry.status || '').trim()
-  const status = RP_API_STATUSES.find((x) => x.toLowerCase() === remark.toLowerCase())
+  // explicit delivery status (v2 form, client UAT 16.12.2026) or, as before, a status typed in Remarks
+  const remark = (newEntry.remarks || '').trim()
+  const pick = (v?: string) => RP_API_STATUSES.find((x) => x.toLowerCase() === String(v ?? '').trim().toLowerCase())
+  const status = pick(newEntry.status) ?? pick(remark)
   const dispatchDate = rpDateToIso(newEntry.dispatchDate)
   if (!dispatchDate) throw new Error('Dispatch date must be a date such as 19-Nov-2026')
   const r = await apiCall(async () => {
@@ -572,13 +589,14 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
       hubLocation: newEntry.hubLocations,
       frAddressWithPin: newEntry.frAddressWithPin,
       frNumber: newEntry.frNumber,
-      despatchChallanNo: newEntry.despatchChallanNo,
+      podNumber: newEntry.despatchChallanNo,
       courierName: newEntry.dispatchedViaCourierName,
+      machineType: rpMachineOf(newEntry.machineType) || undefined,
       docketNo: newEntry.docketNo,
       dispatchDate,
       deliveryStatus: status ?? 'Dispatched',
       deliveryStatusDate: rpDateToIso(newEntry.deliveryStatusDate),
-      remarks: status ? '' : remark,
+      remarks: status && remark.toLowerCase() === status.toLowerCase() ? '' : remark,
       documentFileId,
     })
   }, 'Could not save RP roll dispatch')
@@ -588,11 +606,25 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
 }
 
 /** client UAT 15.12.2026: dak desk fills the dispatch of a franchise request / corrects a dispatch (PATCH, audited). */
-export type RpDispatchPatch = { despatchChallanNo?: string; courierName?: string; docketNo?: string; dispatchDate?: string; deliveryStatus?: string; deliveryStatusDate?: string; remarks?: string; hubLocation?: string }
-export async function updateRpRollAsync(id: string, p: RpDispatchPatch): Promise<void> {
-  const body = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== ''))
+export type RpDispatchPatch = { despatchChallanNo?: string; podNumber?: string; courierName?: string; docketNo?: string; dispatchDate?: string; deliveryStatus?: string; deliveryStatusDate?: string; remarks?: string; hubLocation?: string; machineType?: string; frAddressWithPin?: string; frNumber?: string }
+/** keepEmpty: fields sent even when '' (the edit form clears a remark / POD number). */
+export async function updateRpRollAsync(id: string, p: RpDispatchPatch, keepEmpty: (keyof RpDispatchPatch)[] = []): Promise<void> {
+  const body = Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== undefined && (v !== '' || keepEmpty.includes(k as keyof RpDispatchPatch))))
   await apiCall(() => patch<ApiRp>(`/ops-intel/rp-rolls/${encodeURIComponent(id)}`, body), 'Could not update the RP roll dispatch')
   await rpLoader.reload()
+}
+
+/** One record for the edit form (`/operations/rp-rolls/entry?id=…`): server in API mode, the browser sheet otherwise. */
+export async function getRpRollAsync(id: string): Promise<RpRollRecord | undefined> {
+  if (!apiEnabled) return getStoredRpRolls().find((r) => r.id === id)
+  const hit = rpStore.get().find((r) => r.id === id)
+  const r = await apiCall(() => get<ApiRp>(`/ops-intel/rp-rolls/${encodeURIComponent(id)}`), 'Could not load the RP roll dispatch')
+  return fromApi(r, hit?.sn ?? 0)
+}
+
+/** Mock mode edit (browser sheet): replaces the record with the same id. */
+export function updateRpRollLocal(id: string, p: Partial<RpRollRecord>): void {
+  saveStoredRpRolls(getStoredRpRolls().map((r) => (r.id === id ? { ...r, ...p } : r)))
 }
 
 /** client 13.12.2026: bulk upload. Sheet columns as in the RP rolls export / sample CSV (header row first). */
@@ -603,8 +635,9 @@ export async function bulkUploadRpRollsAsync(fileName: string, grid: string[][])
   const col = (...names: string[]) => head.findIndex((h) => names.map(norm).includes(norm(h)))
   const at = {
     atm: col('ATM ID', 'Site ID'), hub: col('Hub Locations', 'Hub Location'), addr: col('FR Address with PIN Code'), num: col('FR Number'),
-    challan: col('Despatch Challan No', 'Despatch Challan', 'Despatch Challan No.'), courier: col('Dispatched Via Courier Name', 'Courier Name'), docket: col('Docket No', 'Docket No.'),
-    disp: col('Dispatch Date'), del: col('Delivery Status (Date)', 'Delivery Date'), status: col('Status / Remarks', 'Remarks', 'Delivery Status'),
+    challan: col('POD Number', 'POD No', 'Despatch Challan No', 'Despatch Challan', 'Despatch Challan No.'), courier: col('Logistic Name', 'Logistics Company', 'Dispatched Via Courier Name', 'Courier Name'), docket: col('Docket No', 'Docket No.', 'Docket Number'),
+    disp: col('Dispatch Date'), del: col('Delivery Status (Date)', 'Delivery Date'), status: col('Current Status', 'Status / Remarks', 'Remarks', 'Delivery Status'), machine: col('Machine Type'),
+    addr2: col('Delivery Address'), num2: col('Mobile'),
   }
   if (at.atm < 0) throw new Error('The sheet needs an "ATM ID" column (download the sample CSV for the layout)')
   const v = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -612,7 +645,8 @@ export async function bulkUploadRpRollsAsync(fileName: string, grid: string[][])
     const remark = v(r, at.status)
     const status = RP_API_STATUSES.find((x) => x.toLowerCase() === remark.toLowerCase())
     return {
-      atmOrSite: v(r, at.atm), hubLocation: v(r, at.hub), frAddressWithPin: v(r, at.addr), frNumber: v(r, at.num), despatchChallanNo: v(r, at.challan),
+      atmOrSite: v(r, at.atm), hubLocation: v(r, at.hub), frAddressWithPin: v(r, at.addr) || v(r, at.addr2), frNumber: v(r, at.num) || v(r, at.num2), podNumber: v(r, at.challan),
+      ...(v(r, at.machine) ? { machineType: rpMachineOf(v(r, at.machine)) || v(r, at.machine) } : {}),
       courierName: v(r, at.courier), docketNo: v(r, at.docket), dispatchDate: rpDateToIso(v(r, at.disp)), deliveryStatus: status ?? 'Dispatched',
       deliveryStatusDate: rpDateToIso(v(r, at.del)), remarks: status ? '' : remark,
     }

@@ -34,7 +34,7 @@ import { sourceLabel, sourceRecordsFor } from '@/pages/operations/recon2/atmDire
 import { uploadPicked } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { AuditPanel, FTD_BASE, FilePick, Info, ReasonDialog, SignedInAs, SiteLink, SourceBox, Stepper, Timeline, errText, fmtDt, must, rupees, useFreshRecord, useNow, useRep, type PickedFile } from './shared'
+import { AuditPanel, FTD_BASE, FilePick, Info, ReasonDialog, SignedInAs, SiteLink, SourceBox, Stepper, Timeline, errText, fmtDt, ftdEmailStatus, must, rupees, useFreshRecord, useNow, useRep, type PickedFile } from './shared'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
@@ -507,7 +507,8 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </div>
           </Card>
           <Card>
-            <CardHeader title="Emails and tasks" icon="mail" />
+            {/* client UAT 16.12.2026: Email Status */}
+            <CardHeader title="Emails and tasks" icon="mail" action={<Badge tone={ftdEmailStatus(r).tone}>Email: {ftdEmailStatus(r).label}</Badge>} />
             <div className="space-y-2 p-4 text-xs">
               {(r.emailsSent ?? []).map((m, i) => (
                 <div key={`${m.at}-${i}`} className="rounded-md bg-sunken px-2.5 py-1.5">

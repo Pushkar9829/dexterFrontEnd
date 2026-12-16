@@ -5,7 +5,7 @@ import { FTD_STATUSES, exportDisputesToCsv, ftdLoader, useFailedTxnDisputes, use
 import { CB_STAGES, cbLoader, cbStage, cbStatus, exportChargeBackCsv, isCbOverdue, processDueReminders, reminderPlan, useCbLoad, useChargebacks, type ChargeBackDisputeRecord } from '@/data/chargeBackDisputes'
 import { useSchedules } from '@/data/workflow'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { SignedInAs, SiteLink, useRep } from './shared'
+import { SignedInAs, SiteLink, ftdEmailStatus, useRep } from './shared'
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Strip, StripItem } from '~/modules/finance/strip'
@@ -366,6 +366,8 @@ function FailedList() {
             { key: 'rrn', header: 'RRN', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
             { key: 'amt', header: 'Amount (₹)', align: 'right', cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span> },
             { key: 'st', header: 'Status', cell: (r: FailedTxnDisputeRecord) => <Badge tone={FTD_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge> },
+            // client UAT 16.12.2026: Email Status (the bank email is triggered after Admin approval)
+            { key: 'email', header: 'Email Status', cell: (r: FailedTxnDisputeRecord) => { const e = ftdEmailStatus(r); return <Badge tone={e.tone}>{e.label}</Badge> } },
             { key: 'slip', header: 'TXN Slip', cell: (r: FailedTxnDisputeRecord) => (r.txnSlipName ? <span className="block max-w-[10rem] truncate" title={r.txnSlipName}>{r.txnSlipName}</span> : <span className="text-muted">—</span>) },
             { key: 'rem', header: 'Remarks', cell: (r: FailedTxnDisputeRecord) => <span className="block max-w-[14rem] truncate" title={r.remarks}>{r.remarks || '—'}</span> },
             {

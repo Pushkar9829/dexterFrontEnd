@@ -178,7 +178,7 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
       <MBlock title="Communication & Remarks">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <MField label="Hitachi Email Date" htmlFor="cb-hitachi">
+            <MField label="Email Received Date" htmlFor="cb-hitachi">
               <MInput id="cb-hitachi" maxLength={20} value={hitachiEmailDate} onChange={(e) => setHitachiEmailDate(e.target.value)} placeholder="03-10-2026" />
             </MField>
             <MField label="Email Response Date" htmlFor="cb-email-resp">

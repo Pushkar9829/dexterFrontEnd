@@ -3,27 +3,37 @@
 // reason (Super Admin / Admin); mock mode keeps the browser sheet (getStoredRpRolls / saveStoredRpRolls) with
 // "Restore initial template data". Search, state, delivery status, courier, PIN, dispatch-date range, sort and page
 // live in the URL. Email report never reached the server in the current app: kept, marked demo only. Bulk upload saves rows (client 13.12.2026).
+// Client UAT 16.12.2026: default columns S.N. | ATM ID | Machine Type | Franchise Name | Mobile | Delivery Address | Dispatch
+// Date | Logistic Name | Docket No. | Delivery Date | Current Status (other fields stay in the record / view dialog); the
+// ATM ID opens the record in the entry form for editing; CSV / Excel export use the same columns.
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { readTable } from '@/pages/payout/monthly/parse'
 import {
-  DELIVERY_STATUSES, RP_API_STATUSES, STATES_LIST, bulkUploadRpRollsAsync, updateRpRollAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
+  COURIER_LIST, DELIVERY_STATUSES, RP_API_STATUSES, RP_MACHINE_TYPES, STATES_LIST, rpMachineOf, bulkUploadRpRollsAsync, updateRpRollAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
 } from '@/data/rpRolls'
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { resolveSite } from '~/lib/siteRef'
 import { DropZone, fmtSize, onSelect } from '../shared'
 
-type SortField = 'sn' | 'atmId' | 'franchiseeName' | 'hubLocations' | 'frName' | 'state' | 'despatchChallanNo' | 'dispatchedViaCourierName' | 'dispatchDate' | 'deliveryStatusDate' | 'remarks'
-const SORTABLE: SortField[] = ['sn', 'atmId', 'franchiseeName', 'hubLocations', 'frName', 'state', 'despatchChallanNo', 'dispatchedViaCourierName', 'dispatchDate', 'deliveryStatusDate', 'remarks']
-// the current page's "Add filter option" courier list (a subset of the form's couriers)
-const FILTER_COURIERS = ['DTDC', 'Blue Dart', 'Delhivery', 'Speed Post', 'Professional Couriers']
+type SortField = 'sn' | 'atmId' | 'machineType' | 'franchiseeName' | 'mobile' | 'frAddressWithPin' | 'dispatchedViaCourierName' | 'docketNo' | 'dispatchDate' | 'deliveryStatusDate' | 'status'
+const SORTABLE: SortField[] = ['sn', 'atmId', 'machineType', 'franchiseeName', 'mobile', 'frAddressWithPin', 'dispatchedViaCourierName', 'docketNo', 'dispatchDate', 'deliveryStatusDate', 'status']
+// "More filters" courier list: the entry form's logistics companies
+const FILTER_COURIERS = COURIER_LIST
 
-const statusOf = (r: RpRollRecord) => r.remarks || r.status || ''
+/** Current status: the delivery status (older sheet rows kept it in Remarks). */
+const statusOf = (r: RpRollRecord) => r.status || r.remarks || ''
+const mobileOf = (r: RpRollRecord) => r.mobile || r.frNumber || ''
+/** Stored machine type, else the Site Master machine (older records). */
+const machineOf = (r: RpRollRecord) => r.machineType || rpMachineOf(resolveSite(r.siteId || r.atmId)?.machineType)
+const sortVal = (r: RpRollRecord, f: SortField): string | number => (f === 'status' ? statusOf(r) : f === 'mobile' ? mobileOf(r) : f === 'machineType' ? machineOf(r) : f === 'dispatchDate' || f === 'deliveryStatusDate' ? rpDateToIso(r[f]) || r[f] : (r[f] ?? ''))
+const editPath = (r: RpRollRecord) => `/operations/rp-rolls/entry?id=${encodeURIComponent(r.id)}`
 function DeliveryBadge({ status }: { status: string }) {
   const s = status.toLowerCase()
   if (s.includes('deliver')) return <Badge tone="success" dot>Delivered</Badge>
@@ -42,7 +52,7 @@ export default function RpRollsList() {
   const load = rpLoader.use()
   const records = apiEnabled ? liveRecords : localRecords
 
-  const { values, page, update } = useUrlFilters(['q', 'state', 'status', 'courier', 'pin', 'from', 'to', 'sort', 'dir'] as const)
+  const { values, page, update } = useUrlFilters(['q', 'state', 'status', 'courier', 'pin', 'machine', 'from', 'to', 'sort', 'dir'] as const)
   const [limit, setLimit] = usePageSize(10)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const sortField: SortField = (SORTABLE as string[]).includes(values.sort) ? (values.sort as SortField) : 'sn'
@@ -61,7 +71,8 @@ export default function RpRollsList() {
     const q = values.q.trim().toLowerCase()
     const res = records.filter((r) => {
       if (!r.atmId && !r.franchiseeName && !r.despatchChallanNo) return false // empty sheet rows
-      if (q && ![r.atmId, r.franchiseeName, r.frName, r.despatchChallanNo, r.docketNo].some((v) => (v || '').toLowerCase().includes(q))) return false
+      if (q && ![r.atmId, r.franchiseeName, r.frName, r.despatchChallanNo, r.docketNo, mobileOf(r), r.dispatchedViaCourierName].some((v) => (v || '').toLowerCase().includes(q))) return false
+      if (values.machine && machineOf(r) !== values.machine) return false
       if (values.state && r.state.toUpperCase() !== values.state.toUpperCase()) return false
       if (values.status && statusOf(r).toLowerCase() !== values.status.toLowerCase()) return false
       if (values.courier && r.dispatchedViaCourierName !== values.courier) return false
@@ -75,22 +86,22 @@ export default function RpRollsList() {
       return true
     })
     res.sort((a, b) => {
-      const va = a[sortField] ?? ''
-      const vb = b[sortField] ?? ''
+      const va = sortVal(a, sortField)
+      const vb = sortVal(b, sortField)
       if (typeof va === 'number' && typeof vb === 'number') return sortDir === 'asc' ? va - vb : vb - va
       const sa = String(va).toLowerCase()
       const sb = String(vb).toLowerCase()
       return sortDir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa)
     })
     return res
-  }, [records, values.q, values.state, values.status, values.courier, values.pin, values.from, values.to, sortField, sortDir])
+  }, [records, values.q, values.state, values.status, values.courier, values.pin, values.machine, values.from, values.to, sortField, sortDir])
 
   const total = filtered.length
   const sheetRows = records.filter((r) => r.atmId || r.franchiseeName || r.despatchChallanNo)
   const statusCount = (s: string) => (s === 'All Status' ? sheetRows.length : sheetRows.filter((r) => statusOf(r).toLowerCase() === s.toLowerCase()).length)
   const rows = filtered.slice((page - 1) * limit, page * limit)
-  const hasFilter = Boolean(values.q || values.state || values.status || values.courier || values.pin || values.from || values.to)
-  const extraCount = (values.courier ? 1 : 0) + (values.pin ? 1 : 0)
+  const hasFilter = Boolean(values.q || values.state || values.status || values.courier || values.pin || values.machine || values.from || values.to)
+  const extraCount = (values.courier ? 1 : 0) + (values.pin ? 1 : 0) + (values.machine ? 1 : 0)
 
   const sortBy = (f: SortField) => {
     const dir = sortField === f && sortDir === 'asc' ? 'desc' : 'asc'
@@ -109,8 +120,8 @@ export default function RpRollsList() {
   const exportCsv = (type: 'csv' | 'excel') => {
     downloadCsv(
       `RP_Rolls_Consolidated_${type === 'excel' ? 'Excel' : 'Data'}`,
-      ['S.N.', 'ATM ID', 'Franchisee Name', 'Hub Locations', 'FR Name', 'FR Address with PIN Code', 'FR Number', 'State', 'Pin Code', 'Despatch Challan No', 'Dispatched Via Courier Name', 'Docket No', 'Dispatch Date', 'Delivery Status (Date)', 'Status / Remarks'],
-      filtered.map((r, i) => [String(i + 1), r.atmId, r.franchiseeName, r.hubLocations, r.frName, r.frAddressWithPin, r.frNumber, r.state, r.pinCode, r.despatchChallanNo, r.dispatchedViaCourierName, r.docketNo, r.dispatchDate, r.deliveryStatusDate, statusOf(r)]),
+      ['S.N.', 'ATM ID', 'Machine Type', 'Franchise Name', 'Mobile', 'Delivery Address', 'Dispatch Date', 'Logistic Name', 'Docket No.', 'Delivery Date', 'Current Status'],
+      filtered.map((r, i) => [String(i + 1), r.atmId, machineOf(r), r.franchiseeName, mobileOf(r), r.frAddressWithPin, r.dispatchDate, r.dispatchedViaCourierName, r.docketNo, r.deliveryStatusDate, statusOf(r)]),
     )
     toast.success(`RP rolls report downloaded as ${type === 'excel' ? 'Excel-ready CSV' : 'CSV'}`)
   }
@@ -137,7 +148,7 @@ export default function RpRollsList() {
   }
   const clearAll = () => {
     search.reset()
-    update({ q: '', state: '', status: '', courier: '', pin: '', from: '', to: '' })
+    update({ q: '', state: '', status: '', courier: '', pin: '', machine: '', from: '', to: '' })
   }
 
   return (
@@ -195,7 +206,7 @@ export default function RpRollsList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM ID, franchisee, FR, challan, docket…" aria-label="Search" />
+          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM ID, franchise, mobile, POD, docket, logistics…" aria-label="Search" />
           <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
             {STATES_LIST.map((s) => (
               <option key={s} value={s === 'All States' ? '' : s}>
@@ -226,30 +237,28 @@ export default function RpRollsList() {
             loading={apiEnabled && load.loading && !records.length}
             rows={rows}
             rowKey={(r: RpRollRecord) => r.id}
-            minWidth={1800}
+            minWidth={1500}
             onRowClick={(r: RpRollRecord) => setViewing(r)}
             empty={<EmptyState icon="search" title="No RP rolls records" description={hasFilter ? 'No records match the current filters.' : 'No dispatches recorded yet.'} action={hasFilter ? <Button size="sm" variant="secondary" onClick={clearAll}>Clear filters</Button> : undefined} />}
             columns={[
               { key: 'sn', header: head('S.N.', 'sn'), cell: (r: RpRollRecord) => <span className="tabular-nums">{(page - 1) * limit + rows.indexOf(r) + 1}</span> },
               { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => (
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="font-mono font-medium text-brand-700">{r.atmId}</span>
+                  <Link to={editPath(r)} onClick={(e) => e.stopPropagation()} className="font-mono font-medium text-brand-700 underline-offset-2 hover:underline" title="Open this record in the entry form to edit">
+                    {r.atmId}
+                  </Link>
                   {r.source === 'Franchise App' ? <Badge tone="info" title={`Requested by the franchise${r.requestedDate ? ` on ${r.requestedDate}` : ''}${r.rolls ? ` · ${r.rolls} roll(s)` : ''}${r.requestNote ? ` · ${r.requestNote}` : ''}`}>FR request</Badge> : null}
                 </span>
               ) },
-              { key: 'fr', header: head('Franchisee Name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
-              { key: 'hub', header: head('Hub Locations', 'hubLocations'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.hubLocations}>{r.hubLocations}</span> },
-              { key: 'frName', header: head('FR Name', 'frName'), cell: (r: RpRollRecord) => <span className="block max-w-40 truncate" title={r.frName}>{r.frName}</span> },
-              { key: 'addr', header: 'FR Address with PIN Code', cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
-              { key: 'num', header: 'FR Number', cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{r.frNumber}</span> },
-              { key: 'state', header: head('State', 'state'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.state}</span> },
-              { key: 'pin', header: 'Pin Code', cell: (r: RpRollRecord) => <span className="font-mono">{r.pinCode}</span> },
-              { key: 'challan', header: head('Despatch Challan', 'despatchChallanNo'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.despatchChallanNo}</span> },
-              { key: 'courier', header: head('Courier Name', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
-              { key: 'docket', header: 'Docket No', cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
+              { key: 'machine', header: head('Machine Type', 'machineType'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{machineOf(r) || '—'}</span> },
+              { key: 'fr', header: head('Franchise Name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
+              { key: 'mobile', header: head('Mobile', 'mobile'), cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{mobileOf(r) || '—'}</span> },
+              { key: 'addr', header: head('Delivery Address', 'frAddressWithPin'), cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
               { key: 'disp', header: head('Dispatch Date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
+              { key: 'courier', header: head('Logistic Name', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
+              { key: 'docket', header: head('Docket No.', 'docketNo'), cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
               { key: 'del', header: head('Delivery Date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
-              { key: 'status', header: head('Status / Remarks', 'remarks'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
+              { key: 'status', header: head('Current Status', 'status'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
               {
                 key: 'act',
                 header: 'Action',
@@ -258,9 +267,9 @@ export default function RpRollsList() {
                   <span className="inline-flex gap-1 whitespace-nowrap">
                     <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={() => setViewing(r)} />
                     {apiEnabled ? (
-                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.despatchChallanNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={() => setFilling(r)} />
+                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.docketNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={() => setFilling(r)} />
                     ) : (
-                      <Button size="sm" variant="ghost" icon="edit" aria-label="New entry" title="Open the entry form" onClick={() => navigate('/operations/rp-rolls/entry')} />
+                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit in the entry form" onClick={() => navigate(editPath(r))} />
                     )}
                     <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={() => askDelete(r)} />
                   </span>
@@ -273,15 +282,16 @@ export default function RpRollsList() {
       </Card>
 
       {filling ? <FillDispatchModal record={filling} onClose={() => setFilling(null)} onSaved={() => (setFilling(null), toast.success(`${filling.atmId} dispatch saved`))} /> : null}
-      {viewing ? <ViewModal record={viewing} onClose={() => setViewing(null)} onEdit={() => navigate('/operations/rp-rolls/entry')} /> : null}
+      {viewing ? <ViewModal record={viewing} onClose={() => setViewing(null)} onEdit={() => navigate(editPath(viewing))} /> : null}
       {emailOpen ? <EmailModal onClose={() => setEmailOpen(false)} /> : null}
       {uploadOpen ? <UploadModal onClose={() => setUploadOpen(false)} onSample={() => exportCsv('csv')} /> : null}
       {moreOpen ? (
         <MoreFiltersModal
           courier={values.courier}
           pin={values.pin}
-          onApply={(courier, pin) => {
-            update({ courier, pin })
+          machine={values.machine}
+          onApply={(courier, pin, machine) => {
+            update({ courier, pin, machine })
             setMoreOpen(false)
             toast.info('Additional filters applied')
           }}
@@ -325,7 +335,7 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
       footer={
         <>
           <Button variant="secondary" icon="edit" onClick={onEdit}>
-            Entry form
+            Edit in entry form
           </Button>
           <Button onClick={onClose}>Close</Button>
         </>
@@ -334,8 +344,9 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
       <DetailList
         className="-mx-4"
         items={[
-          { label: 'Challan no.', value: r.despatchChallanNo },
-          { label: 'Courier and docket', value: `${r.dispatchedViaCourierName} (${r.docketNo})` },
+          { label: 'Machine type', value: machineOf(r) || undefined },
+          { label: 'POD number', value: r.despatchChallanNo || undefined },
+          { label: 'Logistics company and docket', value: `${r.dispatchedViaCourierName} (${r.docketNo})` },
           { label: 'Dispatch date', value: r.dispatchDate },
           { label: 'Delivery date', value: r.deliveryStatusDate || undefined },
           { label: 'Delivery status', value: <DeliveryBadge status={statusOf(r)} /> },
@@ -343,7 +354,8 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
           { label: 'FR delivery address', value: r.frAddressWithPin },
           { label: 'State', value: r.state },
           { label: 'PIN code', value: r.pinCode },
-          { label: 'FR contact', value: r.frNumber },
+          { label: 'Mobile', value: mobileOf(r) || undefined },
+          r.remarks && r.remarks !== statusOf(r) ? { label: 'Remark', value: r.remarks } : null,
           r.documentName ? { label: 'Document', value: r.documentName } : null,
         ]}
       />
@@ -446,7 +458,7 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
                 setFile(f)
               }}
             />
-            <p className="text-[12px] text-muted">Required per row: ATM ID, Despatch Challan No, Courier Name, Docket No and Dispatch Date. Franchise, state and PIN come from the Site Master.</p>
+            <p className="text-[12px] text-muted">Required per row: ATM ID, Logistic Name, Docket No. and Dispatch Date (POD Number and Machine Type optional; machine type defaults from the Site Master). Franchise, state and PIN come from the Site Master.</p>
             <div className="flex items-center justify-between text-[12px] text-muted">
               <span>Need the standard template?</span>
               <Button size="sm" variant="ghost" icon="download" onClick={onSample}>Download sample CSV</Button>
@@ -458,9 +470,10 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
   )
 }
 
-function MoreFiltersModal({ courier, pin, onApply, onClose }: { courier: string; pin: string; onApply: (courier: string, pin: string) => void; onClose: () => void }) {
+function MoreFiltersModal({ courier, pin, machine, onApply, onClose }: { courier: string; pin: string; machine: string; onApply: (courier: string, pin: string, machine: string) => void; onClose: () => void }) {
   const [c, setC] = useState(courier)
   const [p, setP] = useState(pin)
+  const [m, setM] = useState(machine)
   const couriers = FILTER_COURIERS.includes(courier) || !courier ? FILTER_COURIERS : [...FILTER_COURIERS, courier]
   return (
     <Modal
@@ -470,15 +483,23 @@ function MoreFiltersModal({ courier, pin, onApply, onClose }: { courier: string;
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => onApply('', '')}>Clear extra filters</Button>
-          <Button onClick={() => onApply(c, p.trim())}>Apply filters</Button>
+          <Button variant="secondary" onClick={() => onApply('', '', '')}>Clear extra filters</Button>
+          <Button onClick={() => onApply(c, p.trim(), m)}>Apply filters</Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="Filter by Courier Name">
+        <Field label="Machine Type">
+          <Select value={m} onChange={onSelect(setM)}>
+            <option value="">All machine types</option>
+            {RP_MACHINE_TYPES.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Filter by Logistics Company">
           <Select value={c} onChange={onSelect(setC)}>
-            <option value="">All couriers</option>
+            <option value="">All logistics companies</option>
             {couriers.map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -541,14 +562,16 @@ function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord;
     deliveryStatus: record.status || 'Dispatched',
     deliveryStatusDate: rpDateToIso(record.deliveryStatusDate),
     remarks: record.status && record.remarks === record.status ? '' : record.remarks || '',
+    machineType: record.machineType || '',
   })
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }))
   const save = async () => {
-    if (f.deliveryStatus !== 'Pending' && (!f.despatchChallanNo.trim() || !f.courierName.trim() || !f.dispatchDate)) return void toast.error('Challan no., courier and dispatch date are needed to dispatch')
+    if (f.deliveryStatus !== 'Pending' && (!f.courierName.trim() || !f.docketNo.trim() || !f.dispatchDate)) return void toast.error('Logistics company, docket number and dispatch date are needed to dispatch')
     setBusy(true)
     try {
-      await updateRpRollAsync(record.id, { ...f, deliveryStatusDate: f.deliveryStatusDate || undefined })
+      const { despatchChallanNo, ...rest } = f
+      await updateRpRollAsync(record.id, { ...rest, podNumber: despatchChallanNo, machineType: f.machineType || undefined, deliveryStatusDate: f.deliveryStatusDate || undefined })
       onSaved()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not save')
@@ -571,17 +594,26 @@ function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord;
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Despatch Challan No" required><Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} /></Field>
-        <Field label="Courier Name" required><Input value={f.courierName} onChange={set('courierName')} /></Field>
-        <Field label="Docket No"><Input value={f.docketNo} onChange={set('docketNo')} /></Field>
         <Field label="Dispatch Date" required><Input type="date" value={f.dispatchDate} onChange={set('dispatchDate')} /></Field>
-        <Field label="Delivery Status">
+        <Field label="Docket Number" required><Input value={f.docketNo} onChange={set('docketNo')} /></Field>
+        <Field label="Logistics Company" required hint="Search the list or type a new name">
+          <Input list="rp-fill-couriers" value={f.courierName} onChange={set('courierName')} autoComplete="off" />
+          <datalist id="rp-fill-couriers">{COURIER_LIST.map((c) => <option key={c} value={c} />)}</datalist>
+        </Field>
+        <Field label="Delivery Date"><Input type="date" value={f.deliveryStatusDate} onChange={set('deliveryStatusDate')} /></Field>
+        <Field label="Status">
           <Select value={f.deliveryStatus} onChange={set('deliveryStatus')}>
             {RP_API_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </Select>
         </Field>
-        <Field label="Delivery Status Date"><Input type="date" value={f.deliveryStatusDate} onChange={set('deliveryStatusDate')} /></Field>
-        <div className="sm:col-span-2"><Field label="Remarks"><Textarea rows={2} value={f.remarks} onChange={set('remarks')} /></Field></div>
+        <Field label="Machine Type">
+          <Select value={f.machineType} onChange={set('machineType')}>
+            <option value="">From the Site Master</option>
+            {RP_MACHINE_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
+          </Select>
+        </Field>
+        <Field label="POD Number"><Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} /></Field>
+        <div className="sm:col-span-2"><Field label="Remark"><Textarea rows={2} value={f.remarks} onChange={set('remarks')} /></Field></div>
       </div>
     </Modal>
   )

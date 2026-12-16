@@ -68,6 +68,8 @@ export type ApiComplaint = {
   contacts?: { rh?: Contact; ssm?: Contact; rm?: Contact; engineer?: Contact }
   /** App-raised complaints wait for the CRM Executive (Pending) until submitted; absent on older records. */
   crmCheck?: 'Pending' | 'Submitted'
+  /** UAT 16.12.2026: saved from the Log complaint form, not yet submitted. */
+  draft?: boolean
   submittedAt?: string
   submittedByName?: string
   evidenceGeo?: { fileId?: string; kind: 'photo' | 'video'; lat: number; lng: number; accuracyM?: number; at: string }[]

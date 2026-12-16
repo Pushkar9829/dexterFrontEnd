@@ -402,7 +402,7 @@ export async function must(p: Promise<{ ok: boolean; error?: string }> | { ok: b
 export type CbComms = { wlaoRemark: string; hitachiEmailDate: string; emailResponseDate: string; frRemark: string }
 export const EMPTY_CB_COMMS: CbComms = { wlaoRemark: '', hitachiEmailDate: '', emailResponseDate: '', frRemark: '' }
 
-/** The four v1 fields in v1 order: WLAO Remark, Hitachi Email Date, Email Response Date, FR Remark. */
+/** The four v1 fields in v1 order: WLAO Remark, Email Received Date, Email Response Date, FR Remark. */
 export function CbCommsFields({ value, onChange, disabled, idPrefix = 'cb' }: { value: CbComms; onChange: (v: CbComms) => void; disabled?: boolean; idPrefix?: string }) {
   const set = (k: keyof CbComms) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value })
   return (
@@ -410,7 +410,7 @@ export function CbCommsFields({ value, onChange, disabled, idPrefix = 'cb' }: { 
       <Field label="WLAO Remark" htmlFor={`${idPrefix}-wlao`}>
         <Input id={`${idPrefix}-wlao`} maxLength={500} disabled={disabled} value={value.wlaoRemark} placeholder="Done" onChange={set('wlaoRemark')} />
       </Field>
-      <Field label="Hitachi Email Date" htmlFor={`${idPrefix}-hitachi`}>
+      <Field label="Email Received Date" htmlFor={`${idPrefix}-hitachi`}>
         <Input id={`${idPrefix}-hitachi`} maxLength={20} disabled={disabled} value={value.hitachiEmailDate} placeholder="03-10-2026" onChange={set('hitachiEmailDate')} />
       </Field>
       <Field label="Email Response Date" htmlFor={`${idPrefix}-resp`}>
@@ -464,7 +464,7 @@ Please find the Charge Back Dispute details for your review:
 • Error Description: ${d.errorDescription}
 • WLAO Remark: ${d.wlaoRemark}
 • FR Remark: ${d.frRemark}
-• Hitachi Email Date: ${d.hitachiEmailDate}
+• Email Received Date: ${d.hitachiEmailDate}
 • Email Response Date: ${d.emailResponseDate}
 
 Kindly acknowledge and verify the settlement accordingly.
@@ -494,4 +494,19 @@ Dexter India Operator Operations Team`
       </div>
     </div>
   )
+}
+
+/**
+ * client UAT 16.12.2026: Email Status of a failed-transaction dispute. The email to the bank / NPCI recipient is triggered only
+ * after Admin approval (POST /failed-txn-disputes/:id/send-to-bank), so earlier stages read "After approval".
+ */
+export function ftdEmailStatus(r: { status: string; emailsSent?: { ok: boolean }[]; emailRefs?: string[] }): { label: string; tone: string } {
+  const sent = r.emailsSent ?? []
+  if (sent.some((m) => m.ok) || (r.emailRefs?.length ?? 0) > 0) return { label: 'Sent', tone: 'success' }
+  if (sent.length) return { label: 'Failed', tone: 'danger' }
+  if (['Sent to Bank', 'In Progress', 'Resolved', 'Closed'].includes(r.status)) return { label: 'Sent', tone: 'success' }
+  if (r.status === 'Approved') return { label: 'Ready to send', tone: 'warning' }
+  if (r.status === 'Rejected') return { label: 'Not applicable', tone: 'neutral' }
+  if (r.status === 'Draft') return { label: 'Not submitted', tone: 'neutral' }
+  return { label: 'After approval', tone: 'info' }
 }

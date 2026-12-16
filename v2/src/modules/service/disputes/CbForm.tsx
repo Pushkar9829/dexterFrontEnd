@@ -301,7 +301,7 @@ export default function CbForm() {
                   {text('txnDate', 'TXN DATE', { required: true, type: 'date', icon: 'calendar' })}
                   {text('txnTime', 'TXN TIME', { required: true, type: 'time', icon: 'clock' })}
                   {text('wlaoRemark', 'WLAO Remark', { placeholder: 'Enter WLAO Remark', maxLength: 500 })}
-                  {text('hitachiEmailDate', 'Hitachi Email Date', { type: 'date', icon: 'calendar' })}
+                  {text('hitachiEmailDate', 'Email Received Date', { type: 'date', icon: 'calendar' })}
                   {text('emailResponseDate', 'Email Response Date', { type: 'date', icon: 'calendar' })}
                 </div>
               </div>
@@ -339,7 +339,7 @@ export default function CbForm() {
               'message',
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {text('wlaoRemark', 'WLAO Remark', { placeholder: 'Done', maxLength: 500 })}
-                {text('hitachiEmailDate', 'Hitachi Email Date', { type: 'date', icon: 'calendar' })}
+                {text('hitachiEmailDate', 'Email Received Date', { type: 'date', icon: 'calendar' })}
                 {text('emailResponseDate', 'Email Response Date', { type: 'date', icon: 'calendar' })}
                 {text('frRemark', 'FR Remark', { placeholder: 'FR Confirm No Overage Found.', maxLength: 500 })}
                 <div className="lg:col-span-2">{remarksRow}</div>

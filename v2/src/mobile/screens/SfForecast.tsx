@@ -1,3 +1,5 @@
+// ALF Forecast — named "SF cash forecast" until client UAT 16.12.2026 renamed it (same screen, same records; on the CRM
+// it is the "SF daily forecast" section of Operations › ALF Forecast).
 // SF cash forecast (client UAT process sheet 14.12.2026: "SF Cash Forecast — Mobile App + CRM Executive"). The franchise
 // enters the day's cash forecast (morning balance, dispensed, required revised indent) for its own Self Funding ATMs and
 // follows the status. Same cash_forecasts record the CRM page Operations › SF Cash Forecast shows; Finance / Admin approve.
@@ -51,7 +53,7 @@ function ForecastList({ rows, loading, error, onNew, onEdit }: { rows: Fc[] | nu
   return (
     <MScreen>
       <FranchiseBar />
-      <MHero tone="emerald" icon={TrendingUp} eyebrow="Self Funding" title="SF cash forecast" subtitle={fix ? `${fix} forecast${fix > 1 ? 's' : ''} returned to you. Tap to correct and resend.` : waiting ? `${waiting} waiting for Dexter approval.` : 'Tell Dexter how much cash your Self Funding ATMs need.'}>
+      <MHero tone="emerald" icon={TrendingUp} eyebrow="Self Funding" title="ALF Forecast" subtitle={fix ? `${fix} forecast${fix > 1 ? 's' : ''} returned to you. Tap to correct and resend.` : waiting ? `${waiting} waiting for Dexter approval.` : 'Tell Dexter how much cash your Self Funding ATMs need.'}>
         <MButton variant="secondary" icon={Plus} className="border-0" onClick={onNew} disabled={!apiEnabled || !sf.length}>
           New forecast
         </MButton>

@@ -29,6 +29,8 @@ export interface HampRow {
   status: HampStatus
   remarks?: string
   date: string // e.g. "2026-11-03"
+  /** client UAT 16.12.2026: franchise contact mobile (server: Site Master → franchise mapping). */
+  mobile?: string
 }
 
 const STATUS_DEFAULTS: HampStatus[] = [
@@ -84,7 +86,7 @@ const seedHamp = (): HampRow[] => [...generateSeedRows('ATM'), ...generateSeedRo
 export const hampStore = createStore<HampRow[]>(apiEnabled ? 'dexter.api.hamp.v1' : 'dexter_hamp_reports.v2', apiEnabled ? () => [] : seedHamp)
 
 // ── Backend (/ops-intel/hamp) ─────────────────────────────────────────
-type ApiHamp = { hampId: string; type: HampViewType; spoc: string; atmId: string; siteId?: string; franchiseeName: string; cbrDate: string; counterDate: string; status: string; remarks?: string; date: string }
+type ApiHamp = { hampId: string; type: HampViewType; spoc: string; atmId: string; siteId?: string; franchiseeName: string; cbrDate: string; counterDate: string; status: string; remarks?: string; date: string; mobile?: string }
 
 const fromApi = (r: ApiHamp, sn: number): HampRow => ({
   id: r.hampId,
@@ -99,6 +101,7 @@ const fromApi = (r: ApiHamp, sn: number): HampRow => ({
   status: r.status ?? '',
   remarks: r.remarks ?? '',
   date: r.date,
+  mobile: r.mobile ?? '',
 })
 
 /** Renumber S.N. per view type (oldest first, as the register reads). */

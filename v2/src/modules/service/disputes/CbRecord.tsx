@@ -757,7 +757,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
 
 const commsOf = (r: ChargeBackDisputeRecord): CbComms => ({ wlaoRemark: r.wlaoRemark ?? '', hitachiEmailDate: r.hitachiEmailDate ?? '', emailResponseDate: r.emailResponseDate ?? '', frRemark: r.frRemark ?? '' })
 
-/** v1 "Communication & Remarks" (WLAO Remark, Hitachi Email Date, Email Response Date, FR Remark) and the system-generated dispute email. */
+/** v1 "Communication & Remarks" (WLAO Remark, Email Received Date, Email Response Date, FR Remark) and the system-generated dispute email. */
 function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: boolean }) {
   const toast = useToast()
   const [c, setC] = useState<CbComms>(() => commsOf(r))

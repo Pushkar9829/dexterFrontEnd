@@ -2,7 +2,14 @@
 // Each route sits at the current app's path and replaces that screen; everything not listed here keeps
 // running as the current screen (see modules/04-operations.md for the parity checklist).
 import { lazy } from 'react'
-import { Route } from 'react-router-dom'
+import { Navigate, Route, useLocation } from 'react-router-dom'
+
+/** UAT 16.12.2026: SF cash forecast + ALF register merged into ALF Forecast — old links open its section (query kept). */
+function ToAlfForecast({ section }: { section: string }) {
+  const q = new URLSearchParams(useLocation().search)
+  q.set('section', section)
+  return <Navigate replace to={`/operations/alf-forecast?${q}`} />
+}
 
 const CashRegister = lazy(() => import('./cash/CashRegister'))
 const CashForm = lazy(() => import('./cash/CashForm'))
@@ -22,7 +29,7 @@ const WlaReport = lazy(() => import('./wla/WlaReport'))
 const TdsReport = lazy(() => import('./tds/TdsReport'))
 const TxnList = lazy(() => import('./txn/TxnList'))
 const TxnEntry = lazy(() => import('./txn/TxnEntry'))
-const AlfRegister = lazy(() => import('./alf/AlfRegister'))
+const AlfForecastHub = lazy(() => import('./alf/AlfForecastHub'))
 const AlfForm = lazy(() => import('./alf/AlfForm'))
 const MonthlyEod = lazy(() => import('./eod/MonthlyEod'))
 const OtcLink = lazy(() => import('./eod/OtcLink'))
@@ -40,7 +47,6 @@ const Mis = lazy(() => import('./intel/Mis'))
 const Masters = lazy(() => import('./intel/Masters'))
 const ComplaintMaster = lazy(() => import('./intel/ComplaintMaster'))
 const BmCashForecast = lazy(() => import('./business/BmCashForecast'))
-const AlfForecast = lazy(() => import('./business/AlfForecast'))
 const SiteExpenses = lazy(() => import('./business/SiteExpenses'))
 const DaakHub = lazy(() => import('./daak/DaakHub'))
 
@@ -118,7 +124,7 @@ export const routes = (
     <Route path="/operations/txn-data/daily" element={<TxnEntry />} />
 
     {/* ALF register (record at ?record=ID, outstanding report at ?view=outstanding) */}
-    <Route path="/operations/alf" element={<AlfRegister />} />
+    <Route path="/operations/alf" element={<ToAlfForecast section="register" />} />
     <Route path="/operations/alf/new" element={<AlfForm />} />
 
     {/* HAMP report (?tab=crm) */}
@@ -139,8 +145,8 @@ export const routes = (
 
     {/* Business Model operations (each page loads the payout data itself, as withPayoutData did) */}
     <Route path="/operations/bm-cash-forecast" element={<BmCashForecast />} />
-    <Route path="/operations/sf-cash-forecast" element={<BmCashForecast defaultKind="SF" />} />
-    <Route path="/operations/alf-forecast" element={<AlfForecast />} />
+    <Route path="/operations/sf-cash-forecast" element={<ToAlfForecast section="sf" />} />
+    <Route path="/operations/alf-forecast" element={<AlfForecastHub />} />
     <Route path="/operations/site-expenses" element={<SiteExpenses />} />
 
     {/* Postal & courier: tab from /:sub or ?tab= (old aliases kept) */}

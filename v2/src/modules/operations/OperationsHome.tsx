@@ -20,8 +20,8 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/operations/cash-loading/overview', label: 'Cash loading overview', icon: 'truck', sub: 'Self funding (SF) CBR and counter verification.' },
       { to: '/operations/cash-loading/register', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
       { to: '/operations/bm-cash-forecast', label: 'BM cash forecast', icon: 'trendingUp', sub: 'Daily BM site cash forecast and required revised indent.' },
-      { to: '/operations/sf-cash-forecast', label: 'SF cash forecast', icon: 'trendingUp', sub: 'Daily self funding site cash forecast.' },
-      { to: '/operations/alf', label: 'Additional loading fund (ALF)', icon: 'banknote', sub: 'ALF request → verification → email → disbursement → cash loading mapping → recovery and outstanding.' },
+      // client UAT 16.12.2026: "SF Forecast" renamed "ALF Forecast" and merged with the ALF register tile (one module)
+      { to: '/operations/alf-forecast', label: 'ALF Forecast', icon: 'trendingUp', sub: 'ALF form → view → submit → email; SF daily forecast, approvals and the ALF register (disbursal and recovery).' },
       { to: '/operations/site-expenses', label: 'Site expenses (BM)', icon: 'receipt', sub: 'Rent, electricity, housekeeping, staff and other expenses of Business Model sites with bills.' },
     ],
   },

@@ -67,7 +67,7 @@ export function CaseStatus({ r, now }: { r: ChargeBackDisputeRecord; now: number
         <MBlock title="Communication & Remarks">
           <MFacts
             items={[
-              { label: 'Hitachi Email Date', value: r.hitachiEmailDate || '—' },
+              { label: 'Email Received Date', value: r.hitachiEmailDate || '—' },
               { label: 'Email Response Date', value: r.emailResponseDate || '—' },
               { label: 'FR Remark', value: r.frRemark || '—' },
               { label: 'WLAO Remark', value: r.wlaoRemark || '—' },

@@ -45,7 +45,8 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
   downloads: { title: 'Downloads', icon: Download, tone: 'indigo', tab: 'more', keywords: 'download documents bank mandate site', load: L(() => import('./screens/Downloads')) },
   profile: { title: 'My profile', short: 'Profile', icon: UserRound, tone: 'brand', tab: 'home', keywords: 'account sign out logout', load: L(() => import('./screens/Profile')) },
   // client UAT process sheet 14.12.2026: SF cash forecast and RP rolls are done by "Mobile App + CRM Executive"
-  'sf-forecast': { title: 'SF cash forecast', short: 'SF forecast', icon: TrendingUp, tone: 'emerald', tab: 'more', keywords: 'self funding cash forecast indent required revised morning balance', load: L(() => import('./screens/SfForecast')) },
+  // client UAT 16.12.2026: "SF Forecast" renamed "ALF Forecast" (same screen and records)
+  'sf-forecast': { title: 'ALF Forecast', short: 'ALF forecast', icon: TrendingUp, tone: 'emerald', tab: 'more', keywords: 'alf self funding sf cash forecast indent required revised morning balance', load: L(() => import('./screens/SfForecast')) },
   'rp-rolls': { title: 'RP rolls', icon: ScrollText, tone: 'sky', tab: 'more', keywords: 'receipt paper roll rp request courier dispatch', load: L(() => import('./screens/RpRolls')) },
   'indent-confirmation': { title: 'Indent confirmation', short: 'Indent', icon: ClipboardCheck, tone: 'teal', tab: 'more', keywords: 'cash indent', load: L(() => import('./screens/IndentConfirmation')) },
   alf: { title: 'ALF & indent requests', short: 'ALF', icon: HandCoins, tone: 'emerald', tab: 'more', keywords: 'alf additional loading funds request indent withdrawal', load: L(() => import('./screens/Alf')) },

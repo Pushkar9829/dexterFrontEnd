@@ -4,6 +4,9 @@
 // Franchisee Name, CBR Last Update, Counter Last Update, HAMP Status as a coloured inline dropdown).
 // Same store and server calls (/ops-intel/hamp) as before: inline status and date edits, add row (Site Master
 // validated, ATM ID search auto-fills franchisee / SPOC), CSV export. `?tab=crm` kept; search / status in the URL.
+// Client UAT 16.12.2026 columns — FFM CRM: S.N. | SPOC | ATM ID | Franchise Name | Mobile | Last CBR Email | Status / Remark |
+// Last Counter Received; FFM ATM: S.N. | SPOC | ATM ID | Franchise Name | Mobile | HAMP Last Update | HAMP Status (As on
+// Date) | Received Last Counter. Same stored fields (cbrDate / status / counterDate); Mobile = franchise contact (server).
 import { useMemo, useState } from 'react'
 import { patch } from '@/lib/api'
 import { apiCall, apiEnabled } from '@/data/opsApi'
@@ -46,6 +49,12 @@ const dayBefore = (iso: string) => {
   return d.toISOString().slice(0, 10)
 }
 const DEFAULT_DATE = '2026-11-03' // as in Sumit's page
+/** Column labels per tab (client UAT 16.12.2026): first date = cbrDate, second date = counterDate. */
+const labelsOf = (atm: boolean, date: string) => ({
+  cbr: atm ? 'HAMP Last Update' : 'Last CBR Email',
+  status: atm ? `HAMP Status (As on ${date.split('-').reverse().join('-')})` : 'Status / Remark',
+  counter: atm ? 'Received Last Counter' : 'Last Counter Received',
+})
 
 type ApiHamp = { hampId: string; spoc: string; cbrDate?: string; counterDate?: string; status?: string; remarks?: string }
 
@@ -83,6 +92,7 @@ export default function HampReport() {
   const tab: HampViewType = values.tab === 'crm' ? 'CRM' : 'ATM'
   const date = values.date || DEFAULT_DATE
   const isAtm = tab === 'ATM'
+  const L = labelsOf(isAtm, date)
 
   const tabRows = useMemo(() => rows.filter((r) => r.type === tab), [rows, tab])
   const filtered = useMemo(
@@ -91,7 +101,7 @@ export default function HampReport() {
         if (values.status === 'EMPTY' && r.status) return false
         if (values.status && values.status !== 'EMPTY' && r.status !== values.status) return false
         const q = values.q.trim().toLowerCase()
-        return !q || [r.atmId, r.franchiseeName, r.spoc, r.status || ''].some((v) => v.toLowerCase().includes(q))
+        return !q || [r.atmId, r.franchiseeName, r.spoc, r.status || '', r.mobile || ''].some((v) => v.toLowerCase().includes(q))
       }),
     [tabRows, values.status, values.q],
   )
@@ -102,8 +112,8 @@ export default function HampReport() {
   const exportCsv = () => {
     downloadCsv(
       `HAMP_Report_${tab}_${date}`,
-      ['S.N.', 'SPOC', 'ATM ID', 'Franchisee Name', isAtm ? 'CBR Last Update' : 'CBR Email Done', 'Counter Last Update', isAtm ? 'HAMP Status' : 'Status / Remark'],
-      filtered.map((r) => [String(r.sn), r.spoc, r.atmId, r.franchiseeName, r.cbrDate || 'Calender', r.counterDate || 'Calender', r.status || 'Select']),
+      ['S.N.', 'SPOC', 'ATM ID', 'Franchise Name', 'Mobile', L.cbr, L.status, L.counter],
+      filtered.map((r) => [String(r.sn), r.spoc, r.atmId, r.franchiseeName, r.mobile || '', r.cbrDate || '', r.status || '', r.counterDate || '']),
     )
     toast.success(`Exported HAMP ${tab} Report to CSV`)
   }
@@ -124,7 +134,7 @@ export default function HampReport() {
           className="h-8! w-36!"
           defaultValue={toIso(r[field]) || dayBefore(date)}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => void setDate(r, field, e.target.value)}
-          aria-label={`${field === 'cbrDate' ? 'CBR' : 'Counter'} date for ${r.atmId}`}
+          aria-label={`${field === 'cbrDate' ? L.cbr : L.counter} for ${r.atmId}`}
         />
         <button type="button" onClick={() => setEditing(null)} className="rounded p-1 text-subtle hover:text-ink" aria-label="Cancel">
           <Icon name="x" size={13} />
@@ -231,22 +241,23 @@ export default function HampReport() {
                   <th className={`${TH} w-14`}>S.N.</th>
                   <th className={`${TH} w-28`}>SPOC</th>
                   <th className={`${TH} w-36`}>ATM ID</th>
-                  <th className={TH}>Franchisee Name</th>
-                  <th className={`${TH} w-44`}>{isAtm ? 'CBR Last Update' : 'CBR Email Done'}</th>
-                  <th className={`${TH} w-44`}>Counter Last Update</th>
-                  <th className={`${TH} w-64`}>{isAtm ? 'HAMP Status' : 'Status / Remark'}</th>
+                  <th className={TH}>Franchise Name</th>
+                  <th className={`${TH} w-32`}>Mobile</th>
+                  <th className={`${TH} w-44`}>{L.cbr}</th>
+                  <th className={`${TH} w-64`}>{L.status}</th>
+                  <th className={`${TH} w-44`}>{L.counter}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {apiEnabled && load.loading && !rows.length ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-muted">
+                    <td colSpan={8} className="py-12 text-center text-muted">
                       <Spinner size={20} />
                     </td>
                   </tr>
                 ) : !shown.length ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center">
+                    <td colSpan={8} className="py-12 text-center">
                       <Icon name="alertCircle" size={28} className="mx-auto mb-2 text-subtle" />
                       <p className="font-medium text-ink-soft">No matching records found</p>
                       <p className="mt-0.5 text-[12px] text-muted">Try resetting the search or status filter</p>
@@ -259,8 +270,8 @@ export default function HampReport() {
                       <td className={`${TD} font-medium text-ink-soft`}>{r.spoc}</td>
                       <td className={`${TD} font-mono font-semibold text-ink`}>{r.atmId}</td>
                       <td className={`${TD} font-medium text-ink`}>{r.franchiseeName}</td>
+                      <td className={`${TD} font-mono text-[12.5px] whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
                       <td className={TD}>{dateCell(r, 'cbrDate')}</td>
-                      <td className={TD}>{dateCell(r, 'counterDate')}</td>
                       <td className={TD}>
                         <select
                           value={r.status || ''}
@@ -277,6 +288,7 @@ export default function HampReport() {
                           {r.status && !(HAMP_STATUS_OPTIONS as readonly string[]).includes(r.status) ? <option value={r.status}>{r.status}</option> : null}
                         </select>
                       </td>
+                      <td className={TD}>{dateCell(r, 'counterDate')}</td>
                     </tr>
                   ))
                 )}
@@ -288,7 +300,7 @@ export default function HampReport() {
           <span>
             Showing <b className="font-semibold text-ink">{filtered.length}</b> of <b className="font-semibold text-ink">{tabRows.length}</b> {tab} site records
           </span>
-          <span>Tip: Click any date cell to update CBR or Counter timestamp.</span>
+          <span>Tip: Click any date cell to update the {L.cbr} or {L.counter} date.</span>
         </div>
         {filtered.length > limit ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
@@ -370,16 +382,16 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
             {site?.atmId} is already in the {tab} report (S.N. {existing.sn}, {existing.status || 'no status'}).
           </Alert>
         ) : null}
-        <Field label="Franchisee Name" required className="sm:col-span-2">
+        <Field label="Franchise Name" required className="sm:col-span-2">
           <Input value={f.franchiseeName} onChange={set('franchiseeName')} placeholder="Filled from the Site Master" />
         </Field>
-        <Field label={tab === 'ATM' ? 'CBR Last Update' : 'CBR Email Done'}>
+        <Field label={labelsOf(tab === 'ATM', date).cbr}>
           <Input type="date" value={f.cbrDate} onChange={set('cbrDate')} />
         </Field>
-        <Field label="Counter Last Update">
+        <Field label={labelsOf(tab === 'ATM', date).counter}>
           <Input type="date" value={f.counterDate} onChange={set('counterDate')} />
         </Field>
-        <Field label={tab === 'ATM' ? 'HAMP Status' : 'Status / Remark'} className="sm:col-span-2">
+        <Field label={labelsOf(tab === 'ATM', date).status} className="sm:col-span-2">
           <select value={f.status} onChange={set('status')} className={`h-9 w-full rounded-lg border px-2.5 text-[13px] font-medium focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[f.status] ?? 'border-line bg-paper text-ink'}`}>
             <option value="">Select (Select Status)</option>
             {HAMP_STATUS_OPTIONS.map((o) => (

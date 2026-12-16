@@ -354,7 +354,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
             Re-Open
           </Button>
         ) : c.status === 'Open' && c.crmCheck === 'Pending' ? (
-          <Badge tone="warning">CRM check</Badge>
+          <Badge tone="warning">{c.draft ? 'Draft · submit' : 'CRM check'}</Badge>
         ) : (
           <span className="text-subtle">—</span>
         ),

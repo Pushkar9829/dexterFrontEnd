@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { resolveSite } from '~/lib/siteRef'
-import { BANK_RECIPIENTS, FTD_EDITABLE, FTD_TXN_TYPES, editFtdAsync, raiseFtdAsync, refreshFtd, useFailedTxnDisputes, validateFtd, type FailedTxnDisputeRecord, type FtdInput } from '@/data/failedTxnDisputes'
+import { BANK_RECIPIENTS, FTD_EDITABLE, FTD_TXN_TYPES, editFtdAsync, raiseFtdAsync, refreshFtd, submitFtdAsync, useFailedTxnDisputes, validateFtd, type FailedTxnDisputeRecord, type FtdInput } from '@/data/failedTxnDisputes'
 import { atmInfo, sourceLabel } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
@@ -14,7 +14,8 @@ import { Icon } from '~/ds/icons'
 import { openStored } from '~/modules/legal/shared'
 import { useSites } from '@/data/network'
 import { AtmSearch, DocsCard, FetchedBoxes, useAtmDetails, viewPickedFile, withPicked } from '~/modules/operations/sumitForm'
-import { FTD_BASE, FileChip, FilePick, ReasonBox, SignedInAs, SiteLink, errText, useFreshRecord, useRep, type PickedFile } from './shared'
+import { FTD_BASE, FileChip, FilePick, ReasonBox, SignedInAs, SiteLink, errText, ftdEmailStatus, rupees, useFreshRecord, useRep, type PickedFile } from './shared'
+import { ReviewSteps, ReviewSummary } from '~/modules/common/ReviewSummary'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
@@ -114,6 +115,12 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
     }
   }
   const [busy, setBusy] = useState(false)
+  // client UAT 16.12.2026: Save → View → Submit → Email → Database. Save keeps a draft, View is a read-only review, Submit
+  // enters the CRM verification → Admin approval flow; the bank email is triggered after approval.
+  const draftFlow = !existing || existing.status === 'Draft' || existing.status === 'Returned for Correction'
+  const [mode, setMode] = useState<'edit' | 'view'>('edit')
+  const [draftId, setDraftId] = useState<string | undefined>(draftFlow ? existing?.id : undefined)
+  const [savedSnap, setSavedSnap] = useState<string>(() => (existing ? JSON.stringify(toInput(existing)) : ''))
   // ATM picker = Site Master ATMs only (one common Site / ATM ID across modules)
   const info = useMemo(() => atmInfo(f.atmId), [f.atmId])
   const { sites: siteList } = useSites()
@@ -157,6 +164,56 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
     }
   }
 
+  /** Save (draft) → View. A new dispute is created as a draft; later saves PATCH the same draft. */
+  const saveAndView = async () => {
+    if (busy) return
+    if (apiEnabled && !f.atmId.trim()) {
+      setErrors({ atmId: 'ATM ID is required' })
+      return toast.error('Please fix the highlighted fields')
+    }
+    setErrors({})
+    setBusy(true)
+    try {
+      if (!draftId) {
+        const slipFileId = await uploadPicked(slip, { entity: 'FailedTxnDispute' })
+        const res = await raiseFtdAsync(f, { draft: true, slipFileId })
+        if (!res.ok) return toast.error('Could not save the draft', res.error)
+        setDraftId(res.id)
+        setSlip(null)
+        toast.success(`Draft ${res.id} saved`, 'Review it, then Submit.')
+      } else {
+        const changed = JSON.stringify(f) !== savedSnap || !!slip?.file
+        if (changed) {
+          const slipFileId = slip?.file ? await uploadPicked(slip, { entity: 'FailedTxnDispute', ref: draftId }) : undefined
+          const res = await editFtdAsync(draftId, f, reason.trim() || 'Draft updated before submit', { slipFileId })
+          if (!res.ok && res.error !== 'Nothing changed') return toast.error('Could not save the changes', res.error)
+          setSlip(null)
+          toast.success(`Draft ${draftId} saved`)
+        }
+      }
+      setSavedSnap(JSON.stringify(f))
+      setMode('view')
+      window.scrollTo?.({ top: 0 })
+    } catch (err) {
+      toast.error('Upload failed', errText(err, 'Upload failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submit = async () => {
+    if (busy || !draftId) return
+    setBusy(true)
+    try {
+      const res = await submitFtdAsync(draftId)
+      if (!res.ok) return toast.error('Could not submit the dispute', res.error)
+      toast.success(`Dispute ${draftId} submitted`, 'A CRM Executive other than you verifies it; the bank email is triggered after Admin approval.')
+      navigate(rep(FTD_BASE))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const crumbs = [{ label: 'Disputes', to: rep(FTD_BASE) }]
   if (existing && !FTD_EDITABLE.includes(existing.status)) {
     return (
@@ -179,6 +236,71 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
   }
   const fe = (k: string) => errors[k]
 
+  if (mode === 'view' && draftId) {
+    const problems = Object.entries(validateFtd(f))
+      .filter(([k]) => !(apiEnabled && k === 'atmId'))
+      .map(([, v]) => v)
+    const em = ftdEmailStatus({ status: 'Draft' })
+    return (
+      <div className="mx-auto w-full max-w-[1100px] pb-12">
+        <PageHeader title={`Review ${draftId}`} breadcrumbs={crumbs} meta={<Badge>Draft</Badge>} />
+        <ReviewSummary
+          title="Failed transaction dispute"
+          refId={draftId}
+          busy={busy}
+          canSubmit={allowed}
+          problems={problems}
+          onBack={() => setMode('edit')}
+          onSubmit={() => void submit()}
+          submitLabel="Submit for CRM verification"
+          email={{
+            status: em.label,
+            tone: em.tone,
+            note: (
+              <>
+                After Submit, a CRM Executive other than you verifies the dispute and Admin approves it. The dispute email is then triggered to{' '}
+                <b className="text-ink">{f.recipient?.name || 'the bank'}</b>
+                {f.recipient?.email ? ` <${f.recipient.email}>` : ''}. Its Email Status shows on the disputes list and the record.
+              </>
+            ),
+          }}
+          sections={[
+            {
+              title: 'ATM & Transaction Details',
+              icon: 'atm',
+              items: [
+                { label: 'ATM ID', value: f.atmId },
+                { label: 'Machine Type', value: f.machineType },
+                { label: 'TXN Type', value: f.txnType },
+                { label: 'Funding Type', value: f.atmId && ftdSite ? info.funding : '' },
+                { label: 'TXN Date', value: f.txnDate },
+                { label: 'TXN Time', value: f.txnTime },
+                { label: 'TXN ID', value: f.txnId },
+                { label: 'UTR', value: f.utr },
+              ],
+            },
+            {
+              title: 'Customer Details',
+              icon: 'user',
+              items: [
+                { label: 'Name', value: f.customerName },
+                { label: 'Account No', value: f.accountNo },
+                { label: 'Bank Name', value: f.bankName },
+                { label: 'IFSC Code', value: f.ifscCode },
+                { label: 'Card Details', value: f.cardDetails },
+                { label: 'Branch', value: f.branch },
+                { label: 'RRN', value: f.rrn },
+                { label: 'Amount', value: f.amount ? rupees(f.amount) : '' },
+                { label: 'TXN Slip', value: f.txnSlipName },
+              ],
+            },
+            { title: 'Remarks', icon: 'message', items: [{ label: 'Remarks', value: f.remarks }] },
+          ]}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1100px] pb-12">
       <PageHeader
@@ -190,6 +312,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
         Operations §11.1, mainly for Self Funding sites. A system dispute ID is generated on save; a CRM Executive other than you verifies it, then Admin approves and the email is triggered.
       </p>
       <SignedInAs />
+      {draftFlow ? <ReviewSteps at="Save" /> : null}
       {!allowed ? (
         <Alert tone="warning" className="mb-3">
           Your role cannot raise disputes on the web portal (CRM Executive / Admin). Franchises raise from the mobile app.
@@ -345,14 +468,16 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
         <Button variant="secondary" onClick={() => navigate(-1)}>
           Cancel
         </Button>
-        {!existing ? (
-          <Button variant="secondary" icon="file" disabled={!allowed || busy} onClick={() => void save(true)}>
-            Save draft
+        {draftFlow ? (
+          // client UAT 16.12.2026: Save → View (read-only review) → Submit
+          <Button icon="eye" loading={busy} disabled={!allowed || (existing?.status === 'Returned for Correction' && !reason.trim())} onClick={() => void saveAndView()}>
+            Save &amp; View
           </Button>
-        ) : null}
-        <Button icon="send" loading={busy} disabled={!allowed || (!!existing && !reason.trim())} onClick={() => void save(false)}>
-          {existing ? 'Save changes' : 'Raise dispute'}
-        </Button>
+        ) : (
+          <Button icon="send" loading={busy} disabled={!allowed || !reason.trim()} onClick={() => void save(false)}>
+            Save changes
+          </Button>
+        )}
       </div>
     </div>
   )

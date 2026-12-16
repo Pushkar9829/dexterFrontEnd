@@ -80,9 +80,9 @@ export const NAV: NavGroup[] = [
       { ...c('/operations/cash-loading/overview', 'Cash loading overview', 'truck', 'cash loading self funding sf overview'), also: ['/operations/cash-loading'] },
       c('/operations/cash-loading/register', 'Cash loading register', 'wallet', 'cash loading register cra'),
       // client 14.12.2026 (4:33 pm): BM Cash Forecast + SF Cash Forecast (one page, BM / SF / FFM / ALF tabs)
-      { ...c('/operations/bm-cash-forecast', 'BM cash forecast', 'trendingUp', 'indent additional loading fund bm ffm alf forecast projection'), also: ['/operations/alf-forecast'] },
-      c('/operations/sf-cash-forecast', 'SF cash forecast', 'trendingUp', 'self funding sf indent forecast projection'),
-      c('/operations/alf', 'ALF register', 'wallet', 'additional loading fund disburse recovery mapping'),
+      c('/operations/bm-cash-forecast', 'BM cash forecast', 'trendingUp', 'indent bm ffm forecast projection'),
+      // client UAT 16.12.2026: SF cash forecast renamed ALF Forecast and merged with the ALF register (one module)
+      { ...c('/operations/alf-forecast', 'ALF Forecast', 'trendingUp', 'alf additional loading fund self funding sf forecast indent register disburse recovery mapping'), also: ['/operations/alf', '/operations/sf-cash-forecast'] },
       c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
       c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'),
       // client 14.12.2026: TDS letters box in Operations, as in Sumit's OperationsHub (WLA statement → TDS letters → TXN data)

@@ -353,7 +353,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
             <div className="p-3.5 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-600 block mb-1">Hitachi Email Date</label>
+                  <label className="text-[10px] font-bold text-slate-600 block mb-1">Email Received Date</label>
                   <input
                     type="text"
                     value={hitachiEmailDate}
@@ -707,7 +707,7 @@ export function MobileChargebackScreen({ onBackToMore }: MobileChargebackScreenP
               <div className="p-3 rounded-xl border border-slate-200 space-y-1.5 text-[11px]">
                 <span className="text-[10px] font-bold text-slate-600 block">Communication Timeline</span>
                 <div className="flex justify-between text-slate-600">
-                  <span>Hitachi Email Date:</span>
+                  <span>Email Received Date:</span>
                   <span className="font-bold text-slate-800">{selectedDetailRecord.hitachiEmailDate || '—'}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">

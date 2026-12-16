@@ -224,10 +224,11 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
     setEntryOpen(false)
   }
 
+  // UAT 16.12.2026: the SF view is the "SF daily forecast" section of the merged ALF Forecast page
   return (
     <OpsFrame
-      title={`${kind} Cash Forecast`}
-      crumb={`${kind} Cash Forecast`}
+      title={kind === 'SF' ? 'ALF Forecast · SF daily forecast' : `${kind} Cash Forecast`}
+      crumb={kind === 'SF' ? 'ALF Forecast' : `${kind} Cash Forecast`}
       fill
       meta={
         <span className="flex items-center gap-1.5 whitespace-nowrap">

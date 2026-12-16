@@ -8,7 +8,7 @@
 // (GET /complaints/site-context); the e-mail subject is generated (Site ID || ATM ID || Issue Category || dd.mm.yyyy).
 // A complaint logged here is submitted by the CRM Executive at once: the server sends the level-1 e-mail (no Admin approval).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { guardAct, useCanIn } from '@/lib/guard'
 import { allSites, franchiseNameOf, resolveSite } from '~/lib/siteRef'
 import { useReportMode } from '@/hooks/useReportMode'
@@ -44,14 +44,18 @@ import { siteByAtm, useSites } from '@/data/network'
 import { getFranchise } from '@/data/franchises'
 import { emitWorkflow, fundingOf, logAudit, useHierarchy } from '@/data/workflow'
 import { evidenceKind, issueKey, opsCan, saveLink, useComplaintMaster, usePermState, type AssignTeam } from '@/pages/operations/intel/opsData'
-import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, createComplaintAsync, resolveComplaintAsync } from '@/data/complaintsApi'
+import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, complaintAsset, createComplaintAsync, resolveComplaintAsync, submitComplaintAsync } from '@/data/complaintsApi'
 import { get } from '@/lib/api'
 import { useApi } from '~/lib/useApi'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { BASE, chainFor, contactText, useComplaintMeta, type SiteContext } from '../lib'
+import { BASE, STATUS_TONE, chainFor, contactText, useComplaintMeta, type ApiComplaint, type SiteContext } from '../lib'
 import { withReport } from './dash-ui'
+import { ReopenDialog } from './dialogs'
+import { useComplaintRights } from './rights'
+import { ReviewSteps, ReviewSummary } from '~/modules/common/ReviewSummary'
+import { fmtDateTime } from '~/lib/dates'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
@@ -342,6 +346,13 @@ export default function CreateComplaint() {
   const [tried, setTried] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const lastSaved = useRef(JSON.stringify(f))
+  // client UAT 16.12.2026: Save → View → Submit → Email → Database. "Save & View" stores the complaint as a server draft
+  // (POST /complaints { draft: true }, no e-mail yet) and opens a read-only review; Submit = POST /complaints/:id/submit
+  // (level-1 e-mail), then the assignment / remark / closure steps as before. Mock mode keeps the local draft.
+  const [mode, setMode] = useState<'edit' | 'view'>('edit')
+  const [serverDraft, setServerDraft] = useState<{ id: string; category: string; subcategory: string; details: string; flm: string; reportingAuthority: string; department: string } | null>(null)
+  const [reopenOf, setReopenOf] = useState<ApiComplaint | null>(null)
+  const rights = useComplaintRights()
 
   // autosave draft (debounced) — only when the form actually changed
   useEffect(() => {
@@ -405,6 +416,10 @@ export default function CreateComplaint() {
   const ssm = apiEnabled ? contactText(ctx?.contacts.ssm) : facts?.mock ? facts.ssm : undefined
   const rm = apiEnabled ? contactText(ctx?.contacts.rm) : facts?.mock ? facts.rm : undefined
   const engineer = apiEnabled ? (contactText(ctx?.contacts.engineer) ?? facts?.engineer) : facts?.engineer
+  // client UAT 16.12.2026: complaint history of the selected ATM, with Re-Open on closed complaints (POST /complaints/:id/reopen)
+  const histRes = useApi(() => (apiEnabled && site ? complaintAsset(site.atmId) : Promise.resolve(null)), [site?.atmId], { live: false })
+  const atmHistory = ((histRes.data as { complaints?: ApiComplaint[] } | null)?.complaints ?? []).filter((c) => !site || c.atmId === site.atmId)
+  const closedHistory = atmHistory.filter((c) => c.status === 'Closed')
   const notMapped = (what: string) => (site ? (apiEnabled && ctxRes.loading ? 'Loading…' : `Not mapped (${what})`) : undefined)
 
   const errors: Partial<Record<keyof FormState, string>> = {}
@@ -595,6 +610,108 @@ export default function CreateComplaint() {
     nav(withReport(`${BASE}/${encodeURIComponent(id)}`, isReport))
   }
 
+  /** Assignment, remark and optional resolution after the complaint is registered on the server (unchanged steps). */
+  const afterRegister = async (created: Complaint) => {
+    const dept = f.department as Department
+    let followUpFailed = false
+    try {
+      await assignComplaintAsync(created, assignee!.name, f.remark.trim() || undefined)
+      if (f.remark.trim()) await addComplaintUpdateAsync(created.id, { kind: 'Note', text: f.remark.trim() })
+      if (f.status === 'Close') await resolveComplaintAsync(created.id, { outcome: 'Resolved', note: f.outcomeRemark.trim() || 'Resolved at registration' })
+    } catch {
+      followUpFailed = true // already toasted; the complaint itself is registered
+    }
+    saveLink(
+      created.id,
+      {
+        siteId: site!.siteId,
+        frId: site!.frId,
+        fundingModel: fundingOf(site!.siteType),
+        categoryCode: cat?.code,
+        slaHours: slaH,
+        team: f.team,
+        assigneeId: assignee!.id,
+        evidence: f.attachments.map((a) => ({ name: a.name, size: a.size, kind: evidenceKind(a.name) ?? 'PDF' })),
+      },
+      `Registered on the server · ${dept} · assigned to ${assignee!.name}`,
+    )
+    return followUpFailed
+  }
+
+  /** Save → View: validates, stores the draft (server draft once; local draft in mock mode) and opens the read-only review. */
+  const saveAndView = async () => {
+    if (!guardAct('Complaints', 'Create', 'create complaints')) return
+    if (f.status === 'Close' && !guardAct('Complaints', 'Close', 'close complaints')) return
+    setTried(true)
+    const n = Object.keys(errors).length
+    if (n) {
+      toast.error(`${n} field${n > 1 ? 's need' : ' needs'} attention`)
+      setTimeout(() => document.querySelector('[aria-invalid="true"], [role="alert"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30)
+      return
+    }
+    if (!apiEnabled) {
+      saveDraft()
+      setMode('view')
+      window.scrollTo?.({ top: 0 })
+      return
+    }
+    if (!serverDraft) {
+      if (submitting) return
+      setSubmitting(true)
+      try {
+        const created = await createComplaintAsync({
+          atmId: site!.atmId,
+          category,
+          subcategory,
+          details: f.details.trim(),
+          reportingAuthority: f.reportingAuthority || undefined,
+          flm: f.flm || undefined,
+          draft: true, // stored, not submitted: no level-1 e-mail until Submit
+          department: f.department as Department,
+          receivedAt: receivedIso,
+          files: f.attachments.flatMap((a) => (a.file instanceof File ? [a.file] : [])),
+        })
+        setServerDraft({ id: created.id, category, subcategory, details: f.details.trim(), flm: f.flm, reportingAuthority: f.reportingAuthority, department: f.department })
+        toast.success(`Draft ${created.id} saved`, 'Review it, then Submit to send the level-1 e-mail.')
+      } catch {
+        return // the API helper already showed the error
+      } finally {
+        setSubmitting(false)
+      }
+    }
+    setMode('view')
+    window.scrollTo?.({ top: 0 })
+  }
+
+  /** View → Submit: POST /complaints/:id/submit (level-1 e-mail) with any field changed since Save, then the follow-up steps. */
+  const submitDraft = async () => {
+    if (!apiEnabled) return void submit()
+    if (!serverDraft || submitting) return
+    setSubmitting(true)
+    const d = serverDraft
+    const changed = <T,>(now: T, was: T) => (now !== was ? now : undefined)
+    let created: Complaint
+    try {
+      created = await submitComplaintAsync(d.id, {
+        ...(category !== d.category || subcategory !== d.subcategory ? { category, subcategory } : {}),
+        details: changed(f.details.trim(), d.details),
+        flm: (changed<string>(f.flm, d.flm) || undefined) as 'Done' | 'Not Done' | undefined,
+        reportingAuthority: changed(f.reportingAuthority, d.reportingAuthority) || undefined,
+        department: (changed(f.department, d.department) || undefined) as Department | undefined,
+      })
+    } catch {
+      setSubmitting(false)
+      return
+    }
+    const followUpFailed = await afterRegister(created)
+    setSubmitting(false)
+    draftStore.set(null)
+    setLastOpened(created.id)
+    if (followUpFailed) toast.warning(`${created.id} submitted`, 'Level-1 e-mail sent. Some follow-up steps failed. Finish them on the complaint.')
+    else toast.success(`${created.id} submitted`, `Level-1 e-mail sent · assigned to ${assignee!.name}`)
+    nav(withReport(BASE, isReport))
+  }
+
   const sel = (id: keyof FormState, label: string, options: readonly string[], value: string, onChange: (v: string) => void, opts: { required?: boolean; hint?: string; blankLabel?: string } = {}) => (
     <Field label={label} required={opts.required} error={e(id)} hint={e(id) ? undefined : opts.hint} htmlFor={`cc-${id}`}>
       <Select id={`cc-${id}`} value={value} invalid={!!e(id)} onChange={(x: SelectEv) => onChange(x.target.value)}>
@@ -609,9 +726,112 @@ export default function CreateComplaint() {
   )
   const pending = f.receivedDate ? pendingDays(ist(f.receivedDate)) : null
 
+  const reopenModal = reopenOf ? (
+    <ReopenDialog
+      c={reopenOf}
+      onClose={() => setReopenOf(null)}
+      onDone={(n) => {
+        setReopenOf(null)
+        toast.success(`${n.complaintId} re-opened`, 'Status back to Open (Reopened); the SLA restarts.')
+        histRes.reload()
+      }}
+    />
+  ) : null
+
+  if (mode === 'view') {
+    const flmText = f.flm || ''
+    return (
+      <div className="mx-auto w-full max-w-[1200px] pb-12">
+        <PageHeader title={serverDraft ? `Review ${serverDraft.id}` : 'Review complaint'} breadcrumbs={[{ label: 'Complaints', to: withReport(BASE, isReport) }]} meta={<Badge>Draft</Badge>} />
+        <ReviewSummary
+          title="Complaint"
+          refId={serverDraft?.id}
+          busy={submitting}
+          canSubmit={allow('Create')}
+          onBack={() => setMode('edit')}
+          onSubmit={() => void submitDraft()}
+          submitLabel="Submit complaint"
+          email={{
+            status: 'On submit',
+            tone: 'info',
+            note: (
+              <>
+                Submit sends the level-1 e-mail (COMPLAINT_SUBMIT, subject <b className="text-ink">{subject || '—'}</b>) to the {f.department || 'concerned'} escalation contact
+                {rh || ssm ? ` (cc ${[rh, ssm].filter(Boolean).join(', ')})` : ''}; no Admin approval. The complaint then shows in the complaints list with its e-mail log on the record.
+              </>
+            ),
+          }}
+          sections={[
+            {
+              title: 'Reporting and ATM',
+              icon: 'atm',
+              items: [
+                { label: 'Reporting authority', value: f.reportingAuthority },
+                { label: 'ATM ID', value: f.atmId },
+                { label: 'Site ID', value: facts?.siteId ?? site?.siteId },
+                { label: 'Receiving date', value: f.receivedDate },
+                { label: 'Complainant / FR name', value: ctx?.frName ?? facts?.franchise },
+                { label: 'FR mobile', value: frMobile },
+                { label: 'FR email', value: frEmail },
+                { label: 'State', value: ctx?.state ?? facts?.state },
+              ],
+            },
+            {
+              title: 'Issue',
+              icon: 'alertTriangle',
+              items: [
+                { label: 'Project', value: ctx?.project ?? facts?.project },
+                { label: 'Machine type', value: ctx?.machineType ?? facts?.model },
+                { label: 'Issue category', value: f.issue },
+                { label: 'FLM status', value: flmText },
+                { label: 'Priority', value: priority },
+                { label: 'Email subject', value: subject },
+                { label: 'Issue remark', value: f.details.trim() },
+                { label: 'Attachments', value: f.attachments.map((a) => a.name).join(', ') },
+              ],
+            },
+            {
+              title: 'Routing and follow-up',
+              icon: 'users',
+              items: [
+                { label: 'Forwarded on', value: f.forwardedOn },
+                { label: 'Department', value: f.department },
+                { label: 'RH / SSM', value: [rh && `RH: ${rh}`, ssm && `SSM: ${ssm}`].filter(Boolean).join(' · ') },
+                { label: 'RM', value: rm },
+                { label: 'Engineer', value: engineer },
+                { label: 'Docket', value: f.docket },
+                { label: 'Resolution SLA', value: priority ? `${priority} · ${slaH} h` : '' },
+                { label: 'Assigned to', value: assignee ? `${assignee.name} (${f.team})` : '' },
+                { label: 'Reminder date', value: f.reminderDate },
+                { label: 'Remark', value: f.remark.trim() },
+              ],
+            },
+            {
+              title: 'Closure',
+              icon: 'checkCircle',
+              items: [
+                { label: 'Complaint status', value: f.status },
+                { label: 'Closure date', value: f.redressalDate },
+                { label: 'Outcome remark', value: f.outcomeRemark.trim() },
+              ],
+            },
+          ]}
+        />
+        {reopenModal}
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1200px]">
-      <PageHeader title="Log complaint" breadcrumbs={[{ label: 'Complaints', to: withReport(BASE, isReport) }]} meta={<Badge>New · draft</Badge>} />
+      {reopenModal}
+      <PageHeader title="Log complaint" breadcrumbs={[{ label: 'Complaints', to: withReport(BASE, isReport) }]} meta={<Badge>{serverDraft ? `Draft ${serverDraft.id}` : 'New · draft'}</Badge>} />
+      <ReviewSteps at="Save" />
+      {serverDraft ? (
+        <Alert tone="info" className="mb-3">
+          Draft <b>{serverDraft.id}</b> is saved (not yet submitted, no e-mail sent). ATM, receiving date and attachments are fixed; other changes go with Submit. You can also submit it later from its record (CRM check).
+        </Alert>
+      ) : null}
       <p className="mb-3 text-[13px] text-muted">Register a complaint and route it to the responsible team. Fields marked * are required. Master data fills linked site information; calculated fields are read-only; closure details can be added after resolution.</p>
       {!allow('Create') ? (
         <Alert tone="warning" className="mb-3">
@@ -623,14 +843,14 @@ export default function CreateComplaint() {
         noValidate
         onSubmit={(ev) => {
           ev.preventDefault()
-          void submit()
+          void saveAndView()
         }}
       >
         <Section num="01" title="Reporting and ATM selection" sub="Select the ATM ID; the site, franchise and its contacts come from the Site Master and the franchise mapping.">
           {sel('reportingAuthority', 'Reporting authority', REPORTING_AUTHORITIES, f.reportingAuthority, (v) => set('reportingAuthority', v), { required: true, blankLabel: 'Select', hint: `Receiving source: ${channelFor(f.reportingAuthority || 'CRM Executive (by CRM)')}` })}
-          <AtmPicker value={f.atmId} onChange={pickAtm} error={e('atmId')} />
+          {serverDraft ? <ReadOnly label="ATM ID" required kind={null} value={f.atmId} hint={`Saved in draft ${serverDraft.id}`} /> : <AtmPicker value={f.atmId} onChange={pickAtm} error={e('atmId')} />}
           <Field label="Complaint receiving date" required error={e('receivedDate')} hint={e('receivedDate') ? undefined : 'Date received from the app or by the CRM'} htmlFor="cc-received">
-            <Input id="cc-received" type="date" max={today()} value={f.receivedDate} invalid={!!e('receivedDate')} onChange={(x: InputEv) => set('receivedDate', x.target.value)} />
+            <Input id="cc-received" type="date" max={today()} disabled={!!serverDraft} value={f.receivedDate} invalid={!!e('receivedDate')} onChange={(x: InputEv) => set('receivedDate', x.target.value)} />
           </Field>
           <ReadOnly label="Complainant / FR name" value={ctx?.frName ?? facts?.franchise} />
           <ReadOnly label="FR mobile" value={frMobile ?? notMapped('franchise mobile')} hint={site ? 'From the franchise mapping of the ATM' : undefined} />
@@ -639,6 +859,12 @@ export default function CreateComplaint() {
           <ReadOnly label="Site ID" value={facts?.siteId} />
           <ReadOnly label="Receiving source" kind={null} value={channelFor(f.reportingAuthority || 'CRM Executive (by CRM)')} />
         </Section>
+
+        {apiEnabled && site ? (
+          <div id="cc-history">
+            <AtmComplaintHistory atmId={site.atmId} rows={atmHistory} loading={histRes.loading} canReopen={rights.close} onReopen={setReopenOf} isReport={isReport} />
+          </div>
+        ) : null}
 
         <Section num="02" title="Issue and asset context" sub="Give enough detail for the help desk and engineer to act without another callback.">
           <ReadOnly label="Project" required value={ctx?.project ?? facts?.project} hint={site ? 'HPY-BM for a Business Model site, HPY-WLA otherwise' : undefined} />
@@ -686,7 +912,7 @@ export default function CreateComplaint() {
           <Field label="Issue remark" required error={e('details')} htmlFor="cc-details" className="sm:col-span-2 lg:col-span-3">
             <Textarea id="cc-details" rows={3} value={f.details} invalid={!!e('details')} placeholder="What happened, since when, what the FR observed, current ATM state" onChange={(x: TextEv) => set('details', x.target.value)} />
           </Field>
-          <Attachments value={f.attachments} onChange={(v) => set('attachments', v)} />
+          {serverDraft ? <ReadOnly label="Attachments" kind={null} className="sm:col-span-2 lg:col-span-3" value={f.attachments.length ? f.attachments.map((a) => a.name).join(', ') : 'None'} hint={`Uploaded with draft ${serverDraft.id}`} /> : <Attachments value={f.attachments} onChange={(v) => set('attachments', v)} />}
         </Section>
 
         <Section num="03" title="Routing, ownership and escalation" sub="Escalation contacts, RM and engineer are selected automatically from the Setup module and the Site Master.">
@@ -779,14 +1005,78 @@ export default function CreateComplaint() {
           >
             Cancel
           </Button>
-          <Button variant="secondary" onClick={saveDraft}>
-            Save draft
-          </Button>
-          <Button type="submit" loading={submitting} disabled={!allow('Create')} title={allow('Create') ? undefined : 'Your role cannot create complaints'}>
-            Create complaint
+          {closedHistory.length && rights.close ? (
+            // client UAT 16.12.2026: "If need complaint reopen then reopen by from history"
+            <Button variant="danger-soft" icon="refresh" onClick={() => document.getElementById('cc-history')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+              Re-Open from history ({closedHistory.length})
+            </Button>
+          ) : null}
+          {!serverDraft ? (
+            <Button variant="secondary" onClick={saveDraft}>
+              Save draft
+            </Button>
+          ) : null}
+          <Button type="submit" icon="eye" loading={submitting} disabled={!allow('Create')} title={allow('Create') ? undefined : 'Your role cannot create complaints'}>
+            Save &amp; View
           </Button>
         </div>
       </form>
     </div>
+  )
+}
+
+/** client UAT 16.12.2026: the selected ATM's complaints (history) — closed ones can be re-opened here (Verify right, as on the list). */
+function AtmComplaintHistory({ atmId, rows, loading, canReopen, onReopen, isReport }: { atmId: string; rows: ApiComplaint[]; loading: boolean; canReopen: boolean; onReopen: (c: ApiComplaint) => void; isReport: boolean }) {
+  const closed = rows.filter((c) => c.status === 'Closed').length
+  return (
+    <Card className="mb-4">
+      <CardHeader title={`Complaint history · ATM ${atmId}`} icon="history" action={<span className="text-[11px] text-muted">{rows.length} complaint{rows.length === 1 ? '' : 's'} · {closed} closed</span>} />
+      {loading && !rows.length ? (
+        <p className="px-4 py-3 text-[12px] text-muted">Loading history…</p>
+      ) : !rows.length ? (
+        <p className="px-4 py-3 text-[12px] text-muted">No earlier complaints for this ATM.</p>
+      ) : (
+        <div className="max-h-64 overflow-auto">
+          <table className="w-full text-[12px]">
+            <thead className="sticky top-0 bg-sunken text-left text-[11px] text-muted">
+              <tr>
+                <th className="px-3 py-1.5 font-medium">Complaint</th>
+                <th className="px-3 py-1.5 font-medium">Received</th>
+                <th className="px-3 py-1.5 font-medium">Issue</th>
+                <th className="px-3 py-1.5 font-medium">Status</th>
+                <th className="px-3 py-1.5 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.slice(0, 20).map((c) => (
+                <tr key={c.complaintId}>
+                  <td className="px-3 py-1.5 tabular-nums">
+                    <Link className="font-medium text-brand-700 hover:underline" to={withReport(`${BASE}/${encodeURIComponent(c.complaintId)}`, isReport)}>
+                      {c.complaintId}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-ink-soft">{fmtDateTime(c.receivedAt)}</td>
+                  <td className="px-3 py-1.5">{c.category} / {c.subcategory}</td>
+                  <td className="px-3 py-1.5">
+                    <Badge tone={STATUS_TONE[c.status] ?? 'neutral'} dot>
+                      {c.draft ? 'Draft' : c.status}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-1.5 text-right">
+                    {c.status === 'Closed' && canReopen ? (
+                      <Button size="sm" variant="danger-soft" icon="refresh" onClick={() => onReopen(c)}>
+                        Re-Open
+                      </Button>
+                    ) : (
+                      <span className="text-subtle">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   )
 }
