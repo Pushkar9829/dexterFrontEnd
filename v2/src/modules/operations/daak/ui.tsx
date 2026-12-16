@@ -1,6 +1,6 @@
 // Small DS pieces for the Postal & courier (daak) screens: tones, signed-in line, file pick / chip, info grid,
 // audit panel, tag picker. Plain logic (rights, search, store) stays in the current app's data layer.
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { apiEnabled } from '@/data/opsApi'
 import type { AuditTrail } from '@/data/workflow'
 import type { DeliveryStatus, InwardStatus } from '@/data/daakData'
@@ -248,6 +248,118 @@ export function TextF({ label, required, value, onChange, type = 'text', placeho
   return (
     <Field label={label} required={required} className={className}>
       <Input type={type} min={min} value={value} placeholder={placeholder} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} />
+    </Field>
+  )
+}
+
+/**
+ * Searchable dropdown that can also add a new value (UAT 16.12 "Search + add + dropdown"): type to filter, pick with
+ * mouse or ↑ ↓ Enter; when nothing matches, "+ Add “…”" saves the value through `onAdd` (it then shows next time).
+ */
+export function ComboAdd({ label, required, options, value, onChange, onAdd, addLabel = (v) => <>Add “{v}” to the list</>, clearable, placeholder = 'Search or add…', hint, className = '' }: { label: string; required?: boolean; options: readonly string[]; value: string; onChange: (v: string) => void; onAdd?: (v: string) => Promise<string | null>; addLabel?: (v: string) => ReactNode; clearable?: boolean; placeholder?: string; hint?: ReactNode; className?: string }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [hi, setHi] = useState(0)
+  const [adding, setAdding] = useState(false)
+  const t = q.trim().toLowerCase()
+  const list = [...new Set(options)].filter((o) => !t || o.toLowerCase().includes(t))
+  const canAdd = !!onAdd && q.trim().length >= 2 && !options.some((o) => o.toLowerCase() === t)
+  const count = list.length + (canAdd ? 1 : 0)
+  const close = () => {
+    setOpen(false)
+    setQ('')
+  }
+  const pick = (v: string) => {
+    onChange(v)
+    close()
+  }
+  const add = async () => {
+    if (!onAdd || adding) return
+    setAdding(true)
+    const stored = await onAdd(q.trim()).finally(() => setAdding(false))
+    if (stored) pick(stored)
+  }
+  const choose = (i: number) => (i < list.length ? pick(list[i]!) : void add())
+  return (
+    <Field label={label} required={required} htmlFor={id} hint={hint} className={className}>
+      <div className="relative">
+        <Input
+          id={id}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          autoComplete="off"
+          className="pr-8"
+          value={open ? q : value}
+          placeholder={open && value ? value : placeholder}
+          onFocus={() => {
+            setOpen(true)
+            setHi(0)
+          }}
+          onBlur={close}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            setQ(e.target.value)
+            setHi(0)
+            setOpen(true)
+          }}
+          onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setOpen(true)
+              setHi((h) => Math.min(count - 1, h + 1))
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setHi((h) => Math.max(0, h - 1))
+            } else if (e.key === 'Enter' && open && count) {
+              e.preventDefault()
+              choose(Math.min(hi, count - 1))
+            } else if (e.key === 'Escape' && open) {
+              e.stopPropagation()
+              close()
+            }
+          }}
+        />
+        {clearable && value && !open ? (
+          <button type="button" aria-label={`Clear ${label}`} onClick={() => onChange('')} className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted hover:bg-sunken hover:text-ink">
+            <Icon name="x" size={13} />
+          </button>
+        ) : (
+          <Icon name="chevronDown" size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
+        )}
+        {open ? (
+          <ul id={`${id}-list`} role="listbox" className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-line bg-paper py-1 text-[13px] shadow-lg">
+            {list.map((o, i) => (
+              <li
+                key={o}
+                role="option"
+                aria-selected={o === value}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setHi(i)}
+                onClick={() => pick(o)}
+                className={`flex cursor-pointer items-center gap-2 px-2.5 py-1.5 ${i === hi ? 'bg-sunken' : ''} ${o === value ? 'font-semibold text-brand-700' : ''}`}
+              >
+                <span className="min-w-0 flex-1 truncate">{o}</span>
+                {o === value ? <Icon name="check" size={13} /> : null}
+              </li>
+            ))}
+            {canAdd ? (
+              <li
+                role="option"
+                aria-selected={false}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setHi(list.length)}
+                onClick={() => void add()}
+                className={`flex cursor-pointer items-center gap-2 border-t border-line px-2.5 py-1.5 text-brand-700 ${hi === list.length ? 'bg-sunken' : ''}`}
+              >
+                <Icon name="plus" size={13} /> {adding ? 'Adding…' : addLabel(q.trim())}
+              </li>
+            ) : null}
+            {!count ? <li className="px-2.5 py-1.5 text-muted">No match — type at least 2 characters to add.</li> : null}
+          </ul>
+        ) : null}
+      </div>
     </Field>
   )
 }

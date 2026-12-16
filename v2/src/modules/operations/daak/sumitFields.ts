@@ -4,7 +4,8 @@
 // Studio (cheques in custody, saved on the server at /courier/inward/:dakId/cheques and /courier/cheques).
 import { actorName, logAudit, nowIso } from '@/data/workflow'
 import { daakLoader, daakStore, type ChequeRecord, type InwardDak, type OutwardDak } from '@/data/daakData'
-import { post as httpPost } from '@/lib/api'
+import { get as httpGet, post as httpPost } from '@/lib/api'
+import { createStore } from '@/lib/store'
 import { apiEnabled, createLoader, errMsg, fetchAll, fromPaise, toPaise } from '@/data/opsApi'
 
 // ── Masters (Sumit's option lists) ─────────────────────────────────────────
@@ -39,7 +40,7 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // ── Extra record fields (optional: older records do not carry them) ───────────
 export type InwardExtras = { branch?: string; chequeIncluded?: boolean; remarks?: string; sender: InwardDak['sender'] & { email?: string } }
-export type OutwardExtras = { branch?: string; recipientPhone?: string; recipientEmail?: string; handledBy?: string; remarks?: string; document: OutwardDak['document'] & { particulars?: string } }
+export type OutwardExtras = { branch?: string; recipientPhone?: string; recipientEmail?: string; handledBy?: string; handledByCode?: string; remarks?: string; document: OutwardDak['document'] & { particulars?: string } }
 export type InwardX = InwardDak & InwardExtras
 export type OutwardX = OutwardDak & OutwardExtras
 export const inX = (r: InwardDak) => r as InwardX
@@ -113,4 +114,47 @@ export async function linkChequeToDakAsync(dakId: string, input: ChequeLinkInput
   }))
   logAudit('Postal & Courier', chequeId, 'Cheque linked to inward dak', dakId)
   return { ok: true, id: chequeId }
+}
+
+// ── Courier Provider / Document type masters (UAT 16.12 "Search + add + dropdown") ──────────
+// Sumit's lists stay built in; values a user adds are kept on the server (POST /courier/masters, also saved
+// automatically when an outward dak uses a new value) and here in mock mode, so they show next time.
+export type DakMasterKind = 'courier' | 'documentType'
+type DakMasters = Record<DakMasterKind, string[]>
+const masterStore = createStore<DakMasters>('dexter.daak.masters.v1', () => ({ courier: [], documentType: [] }))
+const BUILT_IN: Record<DakMasterKind, string[]> = { courier: COURIER_OPTIONS, documentType: ATTACHMENT_DOCUMENT_TYPES }
+/** API mode: values added earlier (GET /courier/masters/:kind → added). */
+export const dakMasterLoader = createLoader('courier / document lists', async () => {
+  const [courier, documentType] = await Promise.all((['courier', 'documentType'] as const).map((k) => httpGet<{ added?: string[] }>(`/courier/masters/${k}`).then((r) => r.added ?? [])))
+  masterStore.set({ courier, documentType })
+})
+const mergeCi = (base: string[], extra: string[]) => {
+  const seen = new Set(base.map((v) => v.toLowerCase()))
+  return [...base, ...extra.filter((v) => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()))]
+}
+/** Built-in list + values added by users (case-insensitive, no duplicates). */
+export function useDakMasterOptions(kind: DakMasterKind): string[] {
+  dakMasterLoader.use()
+  const m = masterStore.use()
+  return mergeCi(BUILT_IN[kind], m[kind])
+}
+/** Add a value to the Courier Provider / Document type list; returns the stored spelling. */
+export async function addDakMasterAsync(kind: DakMasterKind, raw: string): Promise<{ ok: true; value: string } | { ok: false; error: string }> {
+  const value = raw.trim().replace(/\s+/g, ' ')
+  if (value.length < 2) return { ok: false, error: 'Enter at least 2 characters.' }
+  if (value.length > 80) return { ok: false, error: 'Keep it under 80 characters.' }
+  const existing = mergeCi(BUILT_IN[kind], masterStore.get()[kind]).find((v) => v.toLowerCase() === value.toLowerCase())
+  if (existing) return { ok: true, value: existing }
+  if (apiEnabled) {
+    try {
+      const r = await httpPost<{ value: string }>('/courier/masters', { kind, value })
+      masterStore.set((p) => ({ ...p, [kind]: mergeCi(p[kind], [r.value]) }))
+      return { ok: true, value: r.value }
+    } catch (e) {
+      return { ok: false, error: errMsg(e) }
+    }
+  }
+  masterStore.set((p) => ({ ...p, [kind]: [...p[kind], value] }))
+  logAudit('Postal & Courier', value, kind === 'courier' ? 'Courier provider added' : 'Document type added', value)
+  return { ok: true, value }
 }

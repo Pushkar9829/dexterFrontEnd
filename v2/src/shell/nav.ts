@@ -73,7 +73,7 @@ export const NAV: NavGroup[] = [
     links: [
       // client 14.12.2026 (4:34 / 4:43 pm): no box opens more boxes — every sub-box sits on Operations, kept together in sequence.
       { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
-      c('/cbr/replenishment', 'Cash replenishment management', 'refresh', 'cbr register replenishment indent cash loading schedule'),
+      c('/cbr/replenishment', 'CBR', 'refresh', 'cbr cash replenishment management register indent cash loading schedule'),
       { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
       c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
       c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),

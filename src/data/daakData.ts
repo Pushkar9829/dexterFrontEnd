@@ -57,6 +57,9 @@ export const DELIVERY_STATUSES: DeliveryStatus[] = ['Dispatched', 'In Transit', 
 export type PaidByKind = 'Employee' | 'Department' | 'Company'
 export const PAID_BY_KINDS: PaidByKind[] = ['Employee', 'Department', 'Company']
 
+/** One cheque sent in an outward dak (UAT 16.12 "Cheque details", in sequence). Amount in whole rupees. */
+export type OutwardCheque = { seq: number; chequeNo: string; chequeDate: string; bankName: string; amount: number; payee: string; purpose: string }
+
 export type OutwardDak = {
   id: string
   dispatchDate: string // yyyy-mm-dd
@@ -76,6 +79,10 @@ export type OutwardDak = {
   department: string
   costCentre: string // project / site the spend is for (§10.2)
   handledBy?: string
+  /** Employee code of the Handled By staff (e.g. EMP-013). */
+  handledByCode?: string
+  chequeEnclosed?: boolean
+  cheques?: OutwardCheque[]
   remarks?: string
   deliveryStatus: DeliveryStatus
   deliveredAt?: string
@@ -553,8 +560,27 @@ export type OutwardInput = {
   department: string
   costCentre: string
   handledBy?: string
+  handledByCode?: string
+  chequeEnclosed?: boolean
+  cheques?: OutwardCheque[]
   remarks?: string
   inwardRef?: string
+}
+
+/** Cheque rows check shared by mock and API mode (the server validates the same rules). */
+export function outwardChequeError(input: Pick<OutwardInput, 'chequeEnclosed' | 'cheques'>): string | null {
+  if (!input.chequeEnclosed) return null
+  const rows = input.cheques ?? []
+  if (!rows.length) return 'Cheque enclosed is Yes — add at least one cheque row.'
+  for (const [i, c] of rows.entries()) {
+    const n = `Cheque row ${i + 1}`
+    if (!/^\d{6}$/.test(c.chequeNo.trim())) return `${n}: Cheque No. must be 6 digits.`
+    if (!c.chequeDate) return `${n}: Cheque Date is required.`
+    if (c.bankName.trim().length < 2) return `${n}: Bank Name is required.`
+    if (!(c.amount > 0)) return `${n}: Amount must be greater than zero.`
+    if (c.payee.trim().length < 2) return `${n}: Payee / Issued To is required.`
+  }
+  return null
 }
 
 export function createOutward(input: OutwardInput): Result {
@@ -563,14 +589,17 @@ export function createOutward(input: OutwardInput): Result {
   if (!input.recipientName.trim() || !input.document.name.trim() || !input.courierCompany || !input.dispatchDate) return { ok: false, error: 'Recipient, document, courier / postal company and dispatch date are required.' }
   if (input.courierCompany !== 'By Hand' && input.courierCompany !== 'Hand Delivery' && !input.awb.trim()) return { ok: false, error: 'AWB / tracking number is required for courier and postal dispatch.' }
   if (input.charges < 0) return { ok: false, error: 'Dispatch charges cannot be negative.' }
+  const chqErr = outwardChequeError(input)
+  if (chqErr) return { ok: false, error: chqErr }
   const s = daakStore.get()
   const id = nextId('DAAK-OUT', s.outward.map((r) => r.id))
   const by = actorName()
   const copy = input.copy ? fileOf(input.copy, 'Document copy') : undefined
   const proof = input.paymentProof ? fileOf(input.paymentProof, 'Payment proof') : undefined
   const docs = [copy, proof].filter((f): f is DakFile => !!f).map((f) => ({ at: f.at, by: f.by, name: f.name, action: 'Uploaded' as const }))
+  const cheques = input.chequeEnclosed ? (input.cheques ?? []).map((c, i) => ({ ...c, seq: i + 1 })) : []
   const rec: OutwardDak = {
-    ...input, id, copy, paymentProof: proof, addressSnapshot: addressSnapshot(addr), deliveryStatus: 'Dispatched', dispatchedBy: by, approval: 'Pending',
+    ...input, cheques, chequeEnclosed: !!input.chequeEnclosed, id, copy, paymentProof: proof, addressSnapshot: addressSnapshot(addr), deliveryStatus: 'Dispatched', dispatchedBy: by, approval: 'Pending',
     history: [{ at: nowIso(), by, action: 'Created', note: `${input.courierCompany}${input.awb ? ` · ${input.awb}` : ''}` }, { at: nowIso(), by, action: 'Dispatched', note: `To ${addr.organization}` }],
     trail: { ...newTrail(), submittedBy: by, submittedAt: nowIso(), documents: docs },
   }
@@ -667,7 +696,9 @@ export function searchInward(list: InwardDak[], q: string) {
 // /courier and every mutation goes to the backend. Cheques-in-custody have no backend yet and stay mock data.
 type ApiDakFile = { fileId: string; name: string; kind: string; at: string; by: string }
 type ApiInward = Omit<InwardDak, 'id' | 'scans' | 'mapping' | 'trail'> & { dakId: string; scans: ApiDakFile[]; mapping: { legalRef: string; siteId: string; atmId: string; frId: string }; createdBy?: string; createdAt?: string }
-type ApiOutward = Omit<OutwardDak, 'id' | 'charges' | 'copy' | 'paymentProof' | 'pod' | 'trail' | 'expenseRef' | 'dispatchedBy'> & {
+type ApiOutwardCheque = Omit<OutwardCheque, 'amount'> & { amountPaise: number }
+type ApiOutward = Omit<OutwardDak, 'id' | 'charges' | 'copy' | 'paymentProof' | 'pod' | 'trail' | 'expenseRef' | 'dispatchedBy' | 'cheques'> & {
+  cheques?: ApiOutwardCheque[]
   dakId: string; chargesPaise: number; copy?: ApiDakFile; paymentProof?: ApiDakFile; pod?: ApiDakFile; dispatchedBy: string; dispatchedByName: string
   expense?: { ref?: string; status: 'Created' | 'Pending HRMS' | 'Not applicable'; amountPaise: number; at: string }; approvedBy?: string; approvedAt?: string; createdAt?: string
 }
@@ -696,6 +727,8 @@ export function outwardFromApi(d: ApiOutward): OutwardDak {
   return {
     id: d.dakId, dispatchDate: d.dispatchDate, recipientName: d.recipientName, addressId: d.addressId, addressSnapshot: d.addressSnapshot, document: d.document,
     branch: d.branch ?? '', recipientPhone: d.recipientPhone ?? '', recipientEmail: d.recipientEmail ?? '', handledBy: d.handledBy ?? '', remarks: d.remarks ?? '',
+    handledByCode: d.handledByCode ?? '', chequeEnclosed: !!d.chequeEnclosed,
+    cheques: (d.cheques ?? []).map(({ amountPaise, ...c }) => ({ ...c, purpose: c.purpose ?? '', amount: fromPaise(amountPaise) })),
     copy: d.copy ? dakFile(d.copy) : undefined, courierCompany: d.courierCompany, awb: d.awb ?? '', charges: fromPaise(d.chargesPaise), paidBy: d.paidBy,
     paymentProof: d.paymentProof ? dakFile(d.paymentProof) : undefined, department: d.department ?? '', costCentre: d.costCentre ?? '', deliveryStatus: d.deliveryStatus,
     deliveredAt: d.deliveredAt, returnReason: d.returnReason, pod: d.pod ? dakFile(d.pod) : undefined, expenseRef: d.expense?.ref, inwardRef: d.inwardRef,
@@ -851,6 +884,8 @@ export async function saveAddressAsync(input: Omit<Address, 'id' | 'updatedAt' |
 export async function createOutwardAsync(input: Omit<OutwardInput, 'copy' | 'paymentProof'> & { copy?: DakUpload; paymentProof?: DakUpload }): Promise<Result> {
   if (!apiEnabled) return createOutward(input)
   if (!input.recipientName.trim() || !input.document.name.trim() || !input.courierCompany || !input.dispatchDate) return { ok: false, error: 'Recipient, document, courier / postal company and dispatch date are required.' }
+  const chqErr = outwardChequeError(input)
+  if (chqErr) return { ok: false, error: chqErr }
   return tryRes(async () => {
     const copyFileId = await upload(input.copy, { entity: 'Dak' })
     const paymentProofFileId = await upload(input.paymentProof, { entity: 'Dak' })
@@ -858,6 +893,9 @@ export async function createOutwardAsync(input: Omit<OutwardInput, 'copy' | 'pay
       dispatchDate: input.dispatchDate, recipientName: input.recipientName, addressId: input.addressId, document: input.document, courierCompany: input.courierCompany, awb: input.awb,
       chargesPaise: toPaise(input.charges), paidBy: input.paidBy, department: input.department, costCentre: input.costCentre,
       branch: input.branch ?? '', recipientPhone: input.recipientPhone ?? '', recipientEmail: input.recipientEmail ?? '', handledBy: input.handledBy ?? '', remarks: input.remarks ?? '',
+      // handledByCode is resolved by the server from the Employee master (by the Handled By name)
+      chequeEnclosed: !!input.chequeEnclosed,
+      cheques: input.chequeEnclosed ? (input.cheques ?? []).map((c) => ({ chequeNo: c.chequeNo.trim(), chequeDate: c.chequeDate, bankName: c.bankName.trim(), amountPaise: toPaise(c.amount), payee: c.payee.trim(), purpose: c.purpose.trim() })) : [],
       ...(copyFileId ? { copyFileId } : {}), ...(paymentProofFileId ? { paymentProofFileId } : {}), ...(input.inwardRef ? { inwardRef: input.inwardRef } : {}),
     })
     if (input.inwardRef) await daakLoader.reload() // the linked inward dak is now Dispatched
