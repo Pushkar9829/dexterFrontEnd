@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { actorName, useWorkflow } from '@/data/workflow'
 import {
-  AUDIT_REASONS, EOD_CATEGORIES, EOD_CORRECTABLE_FIELDS, acknowledgeCashAsync, addEventAsync, approveEodAsync, completeness, correctEodAsync, eodLoader, emptyEvent, ledgerOf, rejectEodAsync,
-  returnEodAsync, reviewExceptionAsync, useEod, validateEvent, verifyEodAsync, verifyEventAsync,
+  AUDIT_REASONS, EOD_CATEGORIES, EOD_CORRECTABLE_FIELDS, EOD_DATA_COLS, acknowledgeCashAsync, addEventAsync, approveEodAsync, completeness, correctEodAsync, eodLoader, emptyEvent, ledgerOf, rejectEodAsync,
+  purposeOf, returnEodAsync, reviewExceptionAsync, useEod, validateEvent, verifyEodAsync, verifyEventAsync,
   type EodCorrectableKey, type EodRecord, type EventInput,
 } from '@/data/eodStore'
 import { apiEnabled } from '@/data/opsApi'
@@ -62,7 +62,7 @@ export default function EodRecordPage() {
         breadcrumbs={crumbs}
         meta={
           <>
-            <Badge tone={r.type === 'Routine' ? 'sky' : 'violet'}>{r.type === 'Routine' ? 'Routine EOD' : 'Cash audit EOD'}</Badge>
+            <Badge tone={r.type === 'Routine' ? 'sky' : 'violet'}>{purposeOf(r)}</Badge>
             <StatusPill status={r.stage} />
             <Badge>{r.status}</Badge>
           </>
@@ -118,8 +118,7 @@ export default function EodRecordPage() {
               <DetailList
                 items={[
                   { label: 'ATM ID', value: <span className="font-medium">{r.atmId}</span> },
-                  { label: 'Machine', value: r.machineType },
-                  { label: 'Purpose', value: r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit' },
+                  { label: 'Purpose', value: `${purposeOf(r)}${r.purpose && r.purpose !== (r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit') ? ` (${r.type} EOD)` : ''}` },
                   { label: 'Docket Number', value: r.docket ? <span className="font-medium">{r.docket.no}</span> : <span className="text-muted">Generated on verification</span> },
                   {
                     label: 'CBR - For Physical Cash Summary',
@@ -150,7 +149,6 @@ export default function EodRecordPage() {
                   { label: 'Mobile No.', value: r.mobileNo || null },
                   { label: 'Counter Slip', value: <FileValue name={r.counterSlip.file} fileId={r.counterSlip.fileId} /> },
                   { label: 'EOD Date', value: day(r.eodDate) },
-                  { label: 'Counter', value: r.counterFile ? <FileValue name={r.counterFile.name} fileId={r.counterFile.fileId} /> : null },
                   { label: 'Site Type', value: `${r.funding === 'Full Funding' ? 'FFM' : 'SF'} (${r.funding})` },
                 ]}
               />
@@ -158,7 +156,7 @@ export default function EodRecordPage() {
             <div className="border-t border-line">
               <DetailList
                 items={[
-                  { label: 'EOD category', value: r.category ?? (r.funding === 'Full Funding' ? <span className="text-danger-700">Missing</span> : 'Not needed (Self Funding)') },
+                  r.category || r.channel === 'Mobile App' ? { label: 'EOD category', value: r.category ?? (r.funding === 'Full Funding' ? <span className="text-danger-700">Missing</span> : 'Not needed (Self Funding)') } : null,
                   r.type === 'Cash Audit' ? { label: 'Audit reason', value: `${r.auditReason}${r.auditReasonOther ? `: ${r.auditReasonOther}` : ''}` } : null,
                   { label: 'History ledger', value: ledgerOf(r.funding) },
                   { label: 'Channel', value: r.channel },
@@ -168,6 +166,35 @@ export default function EodRecordPage() {
             </div>
           </Section>
 
+          {/* client UAT 16.12.2026: EOD data table and the counters taken at EOD time */}
+          {r.eodData || r.counterFile || r.counter2File ? (
+            <Section title="EOD Data" description={r.eodData?.at ? `EOD date & time: ${when(r.eodData.at)}` : undefined}>
+              {r.eodData ? (
+                <MiniTable
+                  heads={['Denomination', ...EOD_DATA_COLS.map((c) => c.label)]}
+                  empty=""
+                  rows={[
+                    ...r.eodData.rows.map((x) => [`₹${x.denom}`, ...EOD_DATA_COLS.map((c) => inr(x[c.key]))]),
+                    [<b key="t">Total</b>, ...EOD_DATA_COLS.map((c) => <b key={c.key}>{inr(r.eodData!.totals[c.key])}</b>)],
+                  ]}
+                />
+              ) : null}
+              <DetailList
+                items={[
+                  { label: 'Counter 1', value: r.counterFile ? <FileValue name={r.counterFile.name} fileId={r.counterFile.fileId} /> : null },
+                  { label: 'Counter 2', value: r.counter2File ? <FileValue name={r.counter2File.name} fileId={r.counter2File.fileId} /> : null },
+                ]}
+              />
+            </Section>
+          ) : null}
+
+          {r.rule.skipped ? (
+            r.trail.returnReason ? (
+              <Alert tone="error">
+                {r.stage === 'Rejected' ? 'Rejected' : 'Returned'} by {r.trail.returnedBy}: {r.trail.returnReason}
+              </Alert>
+            ) : null
+          ) : (
           <Section title="Counter slip and ₹40,000 rule">
             <DetailList
               items={[
@@ -188,6 +215,7 @@ export default function EodRecordPage() {
               ) : null}
             </div>
           </Section>
+          )}
 
           <Section title="Docket and OTC" description="The OTC is generated once by the franchise’s authorised user and stays view-only">
             <DetailList
@@ -294,8 +322,8 @@ export default function EodRecordPage() {
                   ['OTC on record', !!r.otc],
                   ['Vault opening time recorded', r.events.length > 0 && r.events.every((e) => !!e.boltOpenedAt)],
                   ['Every opening verified', r.events.length > 0 && r.events.every((e) => !!e.verifiedBy)],
-                  ['EOD category (Full Funding CRM)', r.funding !== 'Full Funding' || !!r.category],
-                  ['Acknowledgement stored', !!r.trail.acknowledgement],
+                  // franchise app requests only: the CRM form has no category / acknowledgement (client UAT 16.12.2026)
+                  ...(r.channel === 'Mobile App' ? [['EOD category (Full Funding CRM)', r.funding !== 'Full Funding' || !!r.category], ['Acknowledgement stored', !!r.trail.acknowledgement]] : []),
                 ] as [string, boolean][]
               ).map(([l, ok]) => (
                 <li key={l} className="flex items-center gap-2">
@@ -361,7 +389,7 @@ function EmailButton({ r }: { r: EodRecord }) {
   const contact = useApi(() => siteAccounts({ atmId: r.atmId }), [r.atmId]).data
   const subject = `CRM EOD ${r.id}${r.docket ? ` · Docket ${r.docket.no}` : ''} · ATM ${r.atmId}`
   const body = [
-    `ATM ID: ${r.atmId}`, `Franchise: ${r.franchiseName}`, `Purpose: ${r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit'}`, `EOD Date: ${day(r.eodDate)}`,
+    `ATM ID: ${r.atmId}`, `Franchise: ${r.franchiseName}`, `Purpose: ${purposeOf(r)}`, `EOD Date: ${day(r.eodDate)}`,
     `Docket Number: ${r.docket?.no ?? 'generated on verification'}`, `Status: ${r.stage}`, r.remark ? `Remark: ${r.remark}` : '',
   ].filter(Boolean).join('\n')
   const href = `mailto:${encodeURIComponent(contact?.frEmail ?? '')}?${new URLSearchParams({ subject, body }).toString().replace(/\+/g, '%20')}`

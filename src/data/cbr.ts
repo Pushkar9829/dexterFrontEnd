@@ -629,7 +629,9 @@ export function makeCashMaster(kind: CashKind, key: string) {
     const chk = checkSiteFor(kind, input.atmId)
     if (!chk.ok) return { ok: false, error: chk.error }
     const prev = opts.id ? get(opts.id) : undefined
-    if (prev && !editable(prev.status)) return { ok: false, error: `${prev.id} is ${prev.status} and can no longer be edited here.` }
+    // UAT 16.12.2026: the CRM checker may correct a franchise-submitted record (Pending Verification) before verifying it
+    const review = prev?.status === 'Pending Verification' && !prev.locked && !isOwnRecord(prev.trail)
+    if (prev && !editable(prev.status) && !review) return { ok: false, error: `${prev.id} is ${prev.status} and can no longer be edited here.` }
     const maker = opts.asFranchise ? franchiseUser(chk.snap.franchiseName) : actorName()
     const docs = input.documents ?? prev?.documents ?? []
     const { documents: _ignored, ...fields } = input
@@ -788,8 +790,35 @@ export function makeCashMaster(kind: CashKind, key: string) {
   }
 
   // Async variants used by the pages: backend in API mode, the local engine above in mock mode.
-  const saveDraftAsync = async (input: CashInput, opts: { id?: string; asFranchise?: boolean; channel?: CashChannel } = {}): Promise<Result> =>
+  const saveDraftAsync = async (input: CashInput, opts: { id?: string; asFranchise?: boolean; channel?: CashChannel; extra?: Record<string, unknown> } = {}): Promise<Result> =>
     apiEnabled ? remote.saveDraft(input, opts) : saveDraft(input, opts)
+  /**
+   * UAT 16.12.2026 — CRM review page "Submit for approval": a franchise-submitted record (Pending Verification) is
+   * verified; a CRM-entered Draft / Returned record goes straight to Pending Approval (the CRM user is its reviewer).
+   */
+  function submitForApproval(id: string, remark?: string): Result {
+    const rec = get(id)
+    if (!rec) return { ok: false, error: 'Record not found.' }
+    if (rec.status === 'Pending Verification') return verify(id, remark)
+    if (!editable(rec.status)) return { ok: false, error: `${id} is ${rec.status} and cannot be submitted for approval.` }
+    if (rec.status === 'Draft' && rec.channel === 'Franchise App') return { ok: false, error: `${id} is a franchise draft — the franchise submits it with its acknowledgement first.` }
+    if (!rec.amount || rec.amount <= 0) return { ok: false, error: `${m.amountLabel} is required.` }
+    if (!rec.documents.length) return { ok: false, error: 'Attach at least one supporting document (counter slip / proof).' }
+    const dup = store.get().find((x) => x.id !== id && x.atmId === rec.atmId && x.date === rec.date && x.status !== 'Rejected' && x.status !== 'Draft')
+    if (dup) return { ok: false, error: `Duplicate: ${dup.id} already exists for ATM ${rec.atmId} on ${dmy(rec.date)} (${dup.status}).` }
+    const by = actorName()
+    let next: CashRecord = {
+      ...rec,
+      status: 'Pending Approval',
+      trail: { ...rec.trail, submittedBy: rec.status === 'Draft' || !rec.trail.submittedBy ? by : rec.trail.submittedBy, submittedAt: rec.status === 'Draft' || !rec.trail.submittedAt ? nowIso() : rec.trail.submittedAt, verifiedBy: by, verifiedAt: nowIso() },
+    }
+    next = log(log(next, 'Submitted', rec.status === 'Returned for Correction' ? 'Corrected and resubmitted by CRM after review' : 'Reviewed and submitted for approval by CRM', by), 'Pending Approval', undefined, 'System')
+    const task = emitWorkflow({ module: m.module, event: 'Verify', refId: id, vars: vars(next, `Admin approval of ${kind} ${id}`), nextAction: { title: `Approve ${kind} ${id} – ${rec.atmId}`, ownerId: 'EMP-002', dueHours: 24, priority: 'High' } })
+    if (task) next = { ...next, trail: { ...next.trail, taskRefs: [...next.trail.taskRefs, task.id] } }
+    put(next)
+    return { ok: true, id }
+  }
+  const submitForApprovalAsync = async (id: string, remark?: string): Promise<Result> => (apiEnabled ? remote.submitForApproval(id, remark) : submitForApproval(id, remark))
   const submitAsync = async (id: string, ack: { lang: 'Hindi' | 'English'; asFranchise?: boolean }): Promise<Result> => (apiEnabled ? remote.submit(id, ack.lang) : submit(id, ack))
   const verifyAsync = async (id: string, remark?: string): Promise<Result> => (apiEnabled ? remote.verify(id, remark) : verify(id, remark))
   const returnAsync = async (id: string, reason: string): Promise<Result> => {
@@ -812,7 +841,7 @@ export function makeCashMaster(kind: CashKind, key: string) {
 
   return {
     kind, meta: m, store, get, saveDraft, submit, verify, returnForCorrection, approve, reject, correct, docAction,
-    loader, saveDraftAsync, submitAsync, verifyAsync, returnAsync, approveAsync, rejectAsync, correctAsync, docActionAsync,
+    loader, saveDraftAsync, submitAsync, submitForApprovalAsync, verifyAsync, returnAsync, approveAsync, rejectAsync, correctAsync, docActionAsync,
   }
 }
 export type CashMaster = ReturnType<typeof makeCashMaster>

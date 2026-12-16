@@ -2,7 +2,9 @@
 // open the record (verification workflow). Client UAT 15.12.2026:
 // · CBR (/cbr/replenishment): Sumit's "Consolidated CBR Report" page same to same (frontend-main
 //   pages/cbr/CashReplenishment.tsx): From / To date, ATM ID, MF Name, Franchise Firm Name, Search + Reset, a
-//   "Consolidated report for ATM …" card with Total Records and Export, his 17 columns with View / Edit actions.
+//   "Consolidated report for ATM …" card with Total Records and Export, his columns. UAT 16.12.2026: no Action column
+//   ("Action will done in History page") — the ATM ID opens that ATM's CBR history (AtmHistoryModal) with View /
+//   Edit / Delete per entry; a row click still opens the record.
 // · Cash loading (/operations/cash-loading/register): Sumit's page frame (pages/operations/CashLoadingRegister.tsx)
 //   with the client's own columns; the ATM ID is the "click to edit" link to the record's entry form.
 // The amounts are the row totals of the record's Type 1-4 cash grid (note count × denomination).
@@ -11,14 +13,14 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { KIND_META, canCreateRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
+import { KIND_META, canCreateRole, canVerifyRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
-import type { OpsStatus } from '@/data/workflow'
+import { isOwnRecord, type OpsStatus } from '@/data/workflow'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
-import { MiniTable, inr, onSelect, statusLabel, todayIso } from '../shared'
+import { MiniTable, StatusPill, inr, onSelect, statusLabel, todayIso } from '../shared'
 import { DownloadMenu } from '../../reports/shared'
 import { cbrBaseOf, registerOf, type RegisterKey } from './kinds'
 import CashRecordPage from './CashRecord'
@@ -65,6 +67,10 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const [delRec, setDelRec] = useState<CashRecord | null>(null)
   const [delReason, setDelReason] = useState('')
   const [delBusy, setDelBusy] = useState(false)
+  const [historyAtm, setHistoryAtm] = useState<string | null>(null)
+  // UAT 16.12.2026: editable from the history = Draft / Returned, or a franchise-submitted record the CRM checker may correct
+  const editable = (r: CashRecord) =>
+    canEdit && !r.locked && (r.status === 'Draft' || r.status === 'Returned for Correction' || (r.status === 'Pending Verification' && canVerifyRole(role) && !isOwnRecord(r.trail)))
   const extras = useCashExtras(kind)
   const xOf = (r: CashRecord): CashExtras | undefined => extras[r.id]
   const grid = (r: CashRecord, key: string) => rowTotalOrNull(xOf(r)?.cashDetails, key)
@@ -180,7 +186,21 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         // Sumit's Consolidated CBR Report columns, same order
         sn,
         date,
-        { key: 'atm', header: 'ATM ID', csv: (r) => r.atmId, cell: (r) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
+        {
+          key: 'atm',
+          header: 'ATM ID',
+          csv: (r) => r.atmId,
+          cell: (r) => (
+            <button
+              type="button"
+              title={`CBR history of ATM ${r.atmId}`}
+              className="font-medium whitespace-nowrap text-brand-700 hover:underline"
+              onClick={(e) => (e.stopPropagation(), setHistoryAtm(r.atmId))}
+            >
+              {r.atmId}
+            </button>
+          ),
+        },
         { key: 'mf', header: 'MF Name', csv: (r) => r.franchiseName, cell: (r) => <span className="block max-w-[14rem] truncate font-medium" title={r.franchiseName}>{r.franchiseName}</span> },
         { key: 'ind', header: 'Indent No', align: 'center', csv: (r) => xOf(r)?.withdrawalIndent ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.withdrawalIndent || <span className="text-muted">—</span>}</span> },
         { key: 'eod', header: 'EOD Time', align: 'center', csv: (r) => xOf(r)?.eodTime ?? '', cell: (r) => <span className="whitespace-nowrap tabular-nums">{xOf(r)?.eodTime || <span className="text-muted">—</span>}</span> },
@@ -209,32 +229,6 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
 
   const tableCols = [
     ...columns.map((c) => ({ key: c.key, header: c.header, align: c.align, cell: (r: CashRecord) => c.cell(r, rows.indexOf(r)) })),
-    ...(isCl
-      ? []
-      : [
-          {
-            key: 'act',
-            header: 'Action',
-            align: 'center' as const,
-            cell: (r: CashRecord) => (
-              <span className="flex items-center justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                <Button size="sm" variant="ghost" icon="eye" title={`View ${r.id} (${r.locked ? 'approved and locked' : statusLabel(r.status)})`} aria-label={`View ${r.id}`} onClick={() => open(r.id)} />
-                {canEdit ? <Button size="sm" variant="ghost" icon="edit" title={`Edit ${r.id}`} aria-label={`Edit ${r.id}`} onClick={() => navigate(editPath(r.id))} /> : null}
-                {canDelete ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon="trash"
-                    disabled={!deletable(r)}
-                    title={deletable(r) ? `Delete ${r.id}` : 'Only Draft, Returned or Rejected records can be deleted'}
-                    aria-label={`Delete ${r.id}`}
-                    onClick={() => (setDelRec(r), setDelReason(''))}
-                  />
-                ) : null}
-              </span>
-            ),
-          },
-        ]),
   ]
 
   const dateField = (k: 'from' | 'to', label: string) => (
@@ -389,6 +383,22 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
 
       {summary ? <SummaryModal open initial={kind} onClose={() => setSummary(false)} /> : null}
       <SeparationModal open={about} onClose={() => setAbout(false)} />
+      {historyAtm ? (
+        <AtmHistoryModal
+          atmId={historyAtm}
+          records={list.filter((r) => r.atmId === historyAtm).sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))}
+          loadingOf={loading}
+          openingOf={opening}
+          closingOf={closing}
+          physicalOf={(r) => grid(r, 'physical')}
+          canEditRec={editable}
+          canDeleteRec={(r) => canDelete && deletable(r)}
+          onView={(id) => (setHistoryAtm(null), open(id))}
+          onEdit={(id) => navigate(editPath(id))}
+          onDelete={(r) => (setDelRec(r), setDelReason(''))}
+          onClose={() => setHistoryAtm(null)}
+        />
+      ) : null}
       {delRec ? (
         <Modal
           open
@@ -423,6 +433,57 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         </Modal>
       ) : null}
     </div>
+  )
+}
+
+/** UAT 16.12.2026 ("Action will done in History page"): all entries of one ATM, newest first, with the row actions. */
+function AtmHistoryModal(props: {
+  atmId: string
+  records: CashRecord[]
+  loadingOf: (r: CashRecord) => number | null
+  openingOf: (r: CashRecord) => number | null
+  closingOf: (r: CashRecord) => number | null
+  physicalOf: (r: CashRecord) => number | null
+  canEditRec: (r: CashRecord) => boolean
+  canDeleteRec: (r: CashRecord) => boolean
+  onView: (id: string) => void
+  onEdit: (id: string) => void
+  onDelete: (r: CashRecord) => void
+  onClose: () => void
+}) {
+  const { atmId, records: rs } = props
+  const first = rs[0]
+  const money = (n: number | null) => <span className="whitespace-nowrap tabular-nums">{inr(n)}</span>
+  return (
+    <Modal
+      open
+      size="2xl"
+      title={`CBR history · ATM ${atmId}`}
+      description={first ? `${first.franchiseName} · ${first.atmLocation} · ${rs.length} entr${rs.length === 1 ? 'y' : 'ies'}, newest first` : 'No entries'}
+      onClose={props.onClose}
+      footer={<Button onClick={props.onClose}>Done</Button>}
+    >
+      <div className="-mx-1 overflow-hidden rounded-lg border border-line">
+        <MiniTable
+          heads={['Date', 'Record', 'Status', 'Opening', 'Physical Cash', 'Loading', 'Closing', '']}
+          empty="No CBR entries for this ATM."
+          rows={rs.map((r) => [
+            <span key="d" className="whitespace-nowrap">{dmy(r.date)}</span>,
+            <span key="i" className="font-medium whitespace-nowrap text-ink">{r.id}</span>,
+            <StatusPill key="s" status={r.status} locked={r.locked} />,
+            money(props.openingOf(r)),
+            money(props.physicalOf(r)),
+            money(props.loadingOf(r)),
+            money(props.closingOf(r)),
+            <span key="a" className="flex items-center justify-end gap-0.5">
+              <Button size="sm" variant="ghost" icon="eye" title={`View ${r.id}`} aria-label={`View ${r.id}`} onClick={() => props.onView(r.id)} />
+              {props.canEditRec(r) ? <Button size="sm" variant="ghost" icon="edit" title={`Edit ${r.id}`} aria-label={`Edit ${r.id}`} onClick={() => props.onEdit(r.id)} /> : null}
+              {props.canDeleteRec(r) ? <Button size="sm" variant="ghost" icon="trash" title={`Delete ${r.id}`} aria-label={`Delete ${r.id}`} onClick={() => props.onDelete(r)} /> : null}
+            </span>,
+          ])}
+        />
+      </div>
+    </Modal>
   )
 }
 

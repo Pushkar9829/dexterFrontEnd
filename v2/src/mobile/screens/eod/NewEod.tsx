@@ -2,11 +2,11 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, Send } from 'lucide-react'
 import { useSites } from '@/data/network'
-import { AUDIT_REASONS, CBR_DENOMS, COUNTER_SLIP_RULE, EOD_CATEGORIES, cbrSummaryOf, categoryRequired, frNameOf, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, validateEodRequest, type EodRequestInput, type EodType } from '@/data/eodStore'
+import { AUDIT_REASONS, CBR_DENOMS, COUNTER_SLIP_RULE, EOD_CATEGORIES, EOD_PURPOSES, cbrSummaryOf, categoryRequired, frNameOf, checkCounterSlip, createEodRequestAsync, crmEodSites, eodFundingOf, purposeType, validateEodRequest, type EodPurpose, type EodRequestInput, type EodType } from '@/data/eodStore'
 import { todayIso } from '@/pages/operations/eod2/fmt'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSegment, MSelect, MSheet, inr, MTextarea } from '../../ui'
+import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSelect, MSheet, inr, MTextarea } from '../../ui'
 import { AckBox, Steps, SumRow, signed, type Lang } from '../ops/parts'
 import { useStep } from '../ops/data'
 
@@ -15,18 +15,20 @@ const STEPS = ['Request', 'Counter slip', 'Review']
 const NOTES = [100, 200, 500] as const
 const KEYS: string[][] = [['siteId', 'eodDate', 'category', 'auditReason', 'auditReasonOther'], ['file', 'slipNo', 'slipDate', 'slipAmount', 'declaredCash'], ['ack']]
 /**
- * Client UAT process sheet 14.12.2026 lists "Random EOD" (Mobile App + CRM Executive). On the server and the CRM page it
- * is a Cash Audit EOD with the audit reason "Random audit" (eod/model AUDIT_REASONS), so "Random EOD" here saves exactly that.
+ * client UAT 16.12.2026: the purpose list is the CRM form's (EOD_PURPOSES; the type follows from the purpose).
+ * Client UAT process sheet 14.12.2026 lists "Random EOD" (Mobile App + CRM Executive). On the server it is a Cash Audit
+ * EOD with the audit reason "Random audit" (eod/model AUDIT_REASONS), so "Random EOD" (kept last in the app) saves exactly that.
  */
-type Mode = EodType | 'Random'
+type Mode = EodPurpose | 'Random'
 const RANDOM_REASON = 'Random audit'
 
 export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
   const { sites } = useSites()
   const toast = useToast()
   const mySites = useMemo(() => crmEodSites(sites).filter((s) => s.frId === frId), [sites, frId])
-  const [mode, setModeRaw] = useState<Mode>('Routine')
-  const type: EodType = mode === 'Routine' ? 'Routine' : 'Cash Audit'
+  const [mode, setModeRaw] = useState<Mode>('Routine EOD')
+  const type: EodType = mode === 'Random' ? 'Cash Audit' : purposeType(mode)
+  const purpose: EodPurpose = mode === 'Random' ? 'Cash Audit' : mode
   const setMode = (m: Mode) => {
     setModeRaw(m)
     // Random EOD fixes the audit reason; leaving it clears the fixed reason again
@@ -47,7 +49,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
   const site = mySites.find((s) => s.siteId === f.siteId)
   // Store the CBR popup note counts with the request (Sumit: CBR - For Physical Cash Summary).
   const cbrSummary = physical != null ? cbrSummaryOf({ physical: CBR_DENOMS.map((d) => Math.max(0, Math.trunc(Number(counts[d]) || 0))) }) : undefined
-  const req: EodRequestInput = { ...f, type, category: f.category as EodRequestInput['category'], file, ackLang: lang, ackChecked: ack, cbrSummary }
+  const req: EodRequestInput = { ...f, type, purpose, category: f.category as EodRequestInput['category'], file, ackLang: lang, ackChecked: ack, cbrSummary }
   const errors = validateEodRequest(req, 'Mobile App')
   const errsOf = (i: number) => KEYS[i].filter((k) => errors[k])
   // Only show a step when every step before it is complete.
@@ -95,16 +97,13 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
       <Steps steps={STEPS} current={step} />
       {step === 0 ? (
         <>
-          <MField label="EOD type">
-            <MSegment
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'Routine', label: 'Routine EOD' },
-                { value: 'Cash Audit', label: 'Cash audit' },
-                { value: 'Random', label: 'Random EOD' },
-              ]}
-            />
+          <MField label="Purpose" required>
+            <MSelect value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
+              {EOD_PURPOSES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+              <option value="Random">Random EOD</option>
+            </MSelect>
           </MField>
           {mode === 'Random' ? <MBanner tone="info">Random EOD is a surprise cash audit of the machine. It is sent as a Cash Audit EOD with the reason “Random audit”.</MBanner> : null}
           <MField label="CRM ATM" required error={err('siteId')}>
@@ -142,7 +141,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               ))}
             </MSelect>
           </MField>
-          {mode === 'Cash Audit' ? (
+          {type === 'Cash Audit' && mode !== 'Random' ? (
             <>
               <MField label="Why the cash audit?" required error={err('auditReason')}>
                 <MSelect value={f.auditReason} onChange={(e) => set('auditReason')(e.target.value)} invalid={!!err('auditReason')}>
@@ -215,7 +214,7 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
       {step === 2 ? (
         <>
           <MCard className="px-3.5 py-1">
-            <SumRow label="Type" value={mode === 'Random' ? 'Random EOD (Cash Audit)' : `${type} EOD`} />
+            <SumRow label="Purpose" value={mode === 'Random' ? 'Random EOD (Cash Audit)' : purpose} />
             <SumRow label="ATM" value={site ? `${site.atmId} · ${eodFundingOf(site)}` : '—'} />
             <SumRow label="EOD date" value={fmtDate(f.eodDate)} />
             {f.category ? <SumRow label="Category" value={f.category} /> : null}

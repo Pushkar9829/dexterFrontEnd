@@ -1,20 +1,23 @@
 // New / edit CBR or cash loading entry. Identification comes from the masters; the funding model of the ATM
-// must match the register (Full Funding → CBR, Self Funding → cash loading). Submit takes the bilingual
-// acknowledgement, then the record goes to CRM verification.
+// must match the register (Full Funding → CBR, Self Funding → cash loading).
+// UAT 16.12.2026: Back | Save — Save keeps the entry and opens the separate review page (?step=review, CashReview),
+// where the CRM Executive checks everything and submits it for approval. A franchise-submitted record (Pending
+// Verification) can be corrected here by the CRM checker before that; approved records stay locked.
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { useSites } from '@/data/network'
-import { ACK_VERSION } from '@/data/workflow'
-import { canCreateRole, checkSiteFor, type CashDoc } from '@/data/cbr'
-import { Alert, Button, Card, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { isOwnRecord } from '@/data/workflow'
+import { canCreateRole, canVerifyRole, checkSiteFor, type CashDoc } from '@/data/cbr'
+import { Alert, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
-import { AckBlock, DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
+import { DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
 import { cbrBaseOf, registerOf, type Register, type RegisterKey } from './kinds'
 import { MAX_DOC_BYTES, makeDoc } from './docs'
-import { BOX_TYPES, CRA_OPTIONS, boxTypeOfSite, fetchOpeningBalance, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type BoxType, type CashDetails, type CashExtras } from './extras'
+import { BOX_TYPES, CRA_OPTIONS, boxTypeOfSite, cashExtrasBody, fetchCashExtras, fetchOpeningBalance, rowTotalOrNull, saveCashExtras, timeLabelOf, useCashExtrasState, type BoxType, type CashDetails, type CashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
+import CashReview from './CashReview'
 import { apiEnabled } from '@/data/opsApi'
 import { useTxnStore } from '@/data/txnData'
 import { getFranchise } from '@/data/franchises'
@@ -40,6 +43,7 @@ export default function CashForm({ register: key }: { register: RegisterKey }) {
   const xs = useCashExtrasState(reg.kind)
   if (editId && !existing && (load.loading || !load.loaded)) return <Loading label={`Loading ${editId}…`} />
   if (editId && apiEnabled && !xs.loaded && !xs.error) return <Loading label={`Loading ${editId}…`} />
+  if (editId && params.get('step') === 'review') return <CashReview key={editId} reg={reg} id={editId} />
   return <FormInner key={`${editId ?? 'new'}-${existing ? 'loaded' : 'none'}`} reg={reg} editId={editId} extras={editId ? xs.extras[editId] : undefined} />
 }
 
@@ -81,7 +85,6 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   const [openingTouched, setOpeningTouched] = useState(() => extras?.boxOpeningBalance != null)
   const [openingFrom, setOpeningFrom] = useState<null | { id: string | null; date: string }>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [ack, setAck] = useState<null | { asFranchise: boolean }>(null)
   const [busy, setBusy] = useState(false)
   // Editing a field clears its own error (a stale message stays otherwise until the next submit).
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
@@ -134,7 +137,9 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     </>
   )
   if (editId && !existing) return blocked(`${editId} was not found in the ${m.master}.`, <Button variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>)
-  if (existing && existing.status !== 'Draft' && existing.status !== 'Returned for Correction')
+  // UAT 16.12.2026: the CRM checker may correct a franchise-submitted record before submitting it for approval
+  const reviewEdit = existing?.status === 'Pending Verification' && !existing.locked && canVerifyRole(role) && !isOwnRecord(existing.trail)
+  if (existing && existing.status !== 'Draft' && existing.status !== 'Returned for Correction' && !reviewEdit)
     return blocked(
       `${existing.id} is ${existing.status.toLowerCase()}${existing.locked ? ' and locked. Admins can use controlled correction on the record.' : ' and can no longer be edited.'}`,
       <Button variant="secondary" size="sm" onClick={() => navigate(`${reg.listPath}?record=${existing.id}`)}>Open the record</Button>,
@@ -172,56 +177,27 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
     closingBalance: isWla && f.closingBalance !== '' ? Number(f.closingBalance) : null,
   })
 
-  const saveDraft = async () => {
-    if (!check?.ok) {
-      const msg = check ? check.error : 'Enter an ATM ID.'
-      setErrors({ atmId: msg })
-      toast.error(msg)
-      return
+  /** Record fields + the form extras in one request (one version per save on a CRM review edit). */
+  const persist = async () => {
+    const x = extrasInput()
+    const res = await master.saveDraftAsync(input(), { id: editId, extra: apiEnabled ? cashExtrasBody(x) : undefined })
+    if (!res.ok) return res
+    if (apiEnabled) await fetchCashExtras(reg.kind, res.id)
+    else {
+      const xr = await saveCashExtras(reg.kind, res.id, x)
+      if (!xr.ok) return { ok: false as const, error: `${res.id} saved, but the form details were not: ${xr.error}` }
     }
-    setBusy(true)
-    const res = await master.saveDraftAsync(input(), { id: editId })
-    if (!res.ok) {
-      setBusy(false)
-      return toast.error(res.error)
-    }
-    const xr = await saveCashExtras(reg.kind, res.id, extrasInput())
-    setBusy(false)
-    if (!xr.ok) toast.error(`${res.id} saved, but the form details were not: ${xr.error}`)
-    toast.success(`Draft ${res.id} saved`)
-    navigate(`${reg.listPath}?record=${res.id}`)
+    return res
   }
-  const startSubmit = (asFranchise: boolean) => {
+  /** Save → the separate review page. Documents may still be missing (the review page says so before submit). */
+  const save = async () => {
     if (!validate()) return toast.error(check && !check.ok ? check.error : 'Fix the highlighted fields.')
-    if (!f.documents.length) {
-      setErrors((p) => ({ ...p, documents: 'Attach at least one supporting document (counter slip or proof).' }))
-      return toast.error('Attach at least one supporting document (counter slip or proof).')
-    }
-    setAck({ asFranchise })
-  }
-  const confirm = async (lang: 'Hindi' | 'English') => {
-    const asFranchise = ack?.asFranchise ?? false
-    setAck(null)
     setBusy(true)
-    const saved = await master.saveDraftAsync(input(), { id: editId, asFranchise })
-    if (!saved.ok) {
-      setBusy(false)
-      return toast.error(saved.error)
-    }
-    const xr = await saveCashExtras(reg.kind, saved.id, extrasInput())
-    if (!xr.ok) {
-      setBusy(false)
-      toast.error(`${xr.error} (saved as draft ${saved.id})`)
-      return navigate(`${reg.listPath}?record=${saved.id}`)
-    }
-    const res = await master.submitAsync(saved.id, { lang, asFranchise })
+    const res = await persist()
     setBusy(false)
-    if (!res.ok) {
-      toast.error(`${res.error} (saved as draft ${saved.id})`)
-      return navigate(`${reg.listPath}?record=${saved.id}`)
-    }
-    toast.success(`${saved.id} submitted. It now waits for CRM verification.`)
-    navigate(`${reg.listPath}?record=${saved.id}`)
+    if (!res.ok) return toast.error(res.error)
+    toast.success(`${res.id} saved. Review it before submitting.`)
+    navigate(`${reg.formPath}?edit=${encodeURIComponent(res.id)}&step=review`)
   }
   const addFile = async (file: File) => {
     if (file.size > MAX_DOC_BYTES) {
@@ -267,7 +243,12 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
 
       {existing?.status === 'Returned for Correction' ? (
         <Alert tone="warning" title={`Returned by ${existing.trail.returnedBy ?? '—'}`}>
-          {existing.trail.returnReason} Correct the data and resubmit; the acknowledgement is taken again.
+          {existing.trail.returnReason} Correct the data, save and submit it again from the review page.
+        </Alert>
+      ) : null}
+      {reviewEdit && existing ? (
+        <Alert tone="info" title={`Submitted by ${existing.trail.submittedBy ?? existing.franchiseName}`}>
+          Check the franchise's data and correct it if needed. Every change is logged with the old and new value. Save opens the review page, where you submit it for approval.
         </Alert>
       ) : null}
 
@@ -283,9 +264,9 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         }
       >
         <div className="grid gap-3 px-4 pt-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="CRA Name" htmlFor="cash-cra">
+            <Field label="CRA / MF Name" htmlFor="cash-cra">
               <Select id="cash-cra" value={f.craName} onChange={onSelect((v) => set('craName', v))}>
-                <option value="">Select CRA Name</option>
+                <option value="">Select CRA / MF Name</option>
                 {[...CRA_OPTIONS, ...(f.craName && !CRA_OPTIONS.includes(f.craName) ? [f.craName] : [])].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
@@ -402,54 +383,18 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         {errors.documents ? <p className="px-4 pb-3 text-[11px] text-danger-700">{errors.documents}</p> : null}
       </Section>
 
-      <Alert tone="info" title="Acknowledgement on submit">
-        Submitting shows the Hindi and English acknowledgement ({ACK_VERSION}); the text, version and time are stored with the record. “Submit as franchise” records the franchise as the maker (as from the mobile app). “Submit (authorised entry)” records you as the maker, so you then cannot verify it.
+      <Alert tone="info" title="Save and review">
+        Save keeps the entry and opens the review page with all the data together. Go back to edit from there if anything is wrong, then submit it for approval. After approval the record is locked.
       </Alert>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(editId ? `${reg.listPath}?record=${editId}` : reg.listPath)}>
           Back
         </Button>
-        <span className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" loading={busy} onClick={() => void saveDraft()}>
-            Save draft
-          </Button>
-          <Button variant="secondary" icon="send" disabled={busy} onClick={() => startSubmit(true)}>
-            Submit as franchise
-          </Button>
-          <Button icon="send" disabled={busy} onClick={() => startSubmit(false)}>
-            {isCl ? 'Submit Cash Loading' : 'Submit CBR'}
-          </Button>
-        </span>
+        <Button icon="check" loading={busy} onClick={() => void save()}>
+          Save
+        </Button>
       </div>
-
-      {ack ? <AckModal kind={reg.kind} atmId={f.atmId} amount={n(f.amount)} amountLabel={m.amountLabel} onConfirm={(l) => void confirm(l)} onClose={() => setAck(null)} /> : null}
     </div>
-  )
-}
-
-function AckModal({ kind, atmId, amount, amountLabel, onConfirm, onClose }: { kind: string; atmId: string; amount: number; amountLabel: string; onConfirm: (lang: 'Hindi' | 'English') => void; onClose: () => void }) {
-  const [lang, setLang] = useState<'Hindi' | 'English'>('English')
-  const [agree, setAgree] = useState(false)
-  return (
-    <Modal
-      open
-      size="lg"
-      title="Acknowledgement / पावती"
-      description={`${kind} · ATM ${atmId} · ${amountLabel} ${inr(amount)}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button icon="send" disabled={!agree} onClick={() => onConfirm(lang)}>
-            Confirm and submit
-          </Button>
-        </>
-      }
-    >
-      <AckBlock lang={lang} onLang={setLang} checked={agree} onChecked={setAgree} />
-    </Modal>
   )
 }

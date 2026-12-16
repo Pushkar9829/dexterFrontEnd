@@ -132,8 +132,15 @@ export function cashApi(kind: CashKind, putRec: (r: CashRecord) => void) {
   }
   return {
     list: async () => (await fetchAll<ApiCashRecord>(`${base()}/records`)).map(toCashRecord),
-    saveDraft: (input: CashInput, opts: { id?: string; asFranchise?: boolean } = {}) =>
-      run(opts.id ? patch<ApiCashRecord>(`${base()}/records/${opts.id}`, recordBody(kind, input, false)) : post<ApiCashRecord>(`${base()}/records`, recordBody(kind, input, true, opts.asFranchise))),
+    /** `extra` = additional body fields sent in the same request (the web form's extras, UAT 16.12.2026: one save = one version). */
+    saveDraft: (input: CashInput, opts: { id?: string; asFranchise?: boolean; extra?: Record<string, unknown> } = {}) =>
+      run(
+        opts.id
+          ? patch<ApiCashRecord>(`${base()}/records/${opts.id}`, { ...recordBody(kind, input, false), ...opts.extra })
+          : post<ApiCashRecord>(`${base()}/records`, { ...recordBody(kind, input, true, opts.asFranchise), ...opts.extra }),
+      ),
+    /** UAT 16.12.2026: CRM review page → Submit for approval (Pending Verification → verified; own Draft / Returned → Pending Approval). */
+    submitForApproval: (id: string, remark?: string) => run(post<ApiCashRecord>(`${base()}/records/${id}/submit-for-approval`, { remark: remark || undefined })),
     submit: (id: string, lang: 'Hindi' | 'English') => run(post<ApiCashRecord>(`${base()}/records/${id}/submit`, { lang, accepted: true })),
     verify: (id: string, remark?: string) => run(post<ApiCashRecord>(`${base()}/records/${id}/verify`, { remark: remark || undefined })),
     returnForCorrection: (id: string, reason: string) => run(post<ApiCashRecord>(`${base()}/records/${id}/return`, { reason: reason.trim() })),

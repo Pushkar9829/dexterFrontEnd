@@ -76,6 +76,11 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
                 {rec.status === 'Draft' ? 'Edit and submit' : 'Correct and resubmit'}
               </Button>
             ) : null}
+            {rec.status === 'Pending Verification' && checker && !own && !rec.locked && canCreateRole(role) ? (
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}>
+                Check and edit
+              </Button>
+            ) : null}
             {rec.status === 'Pending Verification' && checker ? (
               <Button size="sm" icon="shield" loading={busy} onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}>
                 Verify
@@ -192,7 +197,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
             { label: rec.kind === 'CBR' ? 'CBR date' : 'Loading date', value: day(rec.date) },
             { label: timeLabelOf(rec.kind), value: x?.eodTime || null },
             { label: 'Form', value: rec.formName },
-            { label: 'CRA Name', value: x?.craName || null },
+            { label: 'CRA / MF Name', value: x?.craName || null },
             { label: 'Site ID', value: rec.siteId },
             { label: 'ATM ID', value: rec.atmId },
             { label: 'Franchise Firm Name', value: `${rec.franchiseName} · ${rec.frId}` },

@@ -13,7 +13,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       // client 14.12.2026: every sub-box directly here, in sequence (no box opens more boxes)
       { to: '/cbr/consolidated', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
-      { to: '/cbr/replenishment', label: 'Cash replenishment management', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
+      { to: '/cbr/replenishment', label: 'CBR', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
       { to: '/operations/eod/overview', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
       { to: '/operations/eod/monthly', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
       { to: '/operations/eod/crm', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },

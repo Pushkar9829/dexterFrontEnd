@@ -9,13 +9,18 @@ import { apiEnabled, createLoader, fetchAll, fromPaise, toPaise } from '@/data/o
 import { cashBase } from '@/data/cbrApi'
 import type { CashKind } from '@/data/cbr'
 
-/** Sumit's denomination columns, in his order. */
+/** Sumit's denomination columns, in his order. This is the STORED order of every cashDetails row (backend
+ *  CASH_DETAIL_TYPES = [200, 100, 500, 2000]) — never reorder it; use CASH_TYPE_DISPLAY for the on-screen order. */
 export const CASH_TYPES = [
   { label: 'Type 1 - 200', sub: '(₹200)', value: 200 },
   { label: 'Type 2 - 100', sub: '(₹100)', value: 100 },
   { label: 'Type 3 - 500', sub: '(₹500)', value: 500 },
   { label: 'Type 4 - 2000', sub: '(₹2,000)', value: 2000 },
 ] as const
+
+/** UAT 16.12.2026 ("only location interchange"): the grid shows ₹100 before ₹200 — ₹100, ₹200, ₹500, ₹2,000.
+ *  Display only: `index` points into CASH_TYPES / the stored array, so saved counts keep their meaning. */
+export const CASH_TYPE_DISPLAY = [1, 0, 2, 3].map((index, pos) => ({ index, value: CASH_TYPES[index]!.value, sub: CASH_TYPES[index]!.sub, label: `Type ${pos + 1} - ${CASH_TYPES[index]!.value}` }))
 
 export type Particular = { key: string; label: string; info: string }
 /** Sumit's PARTICULARS rows (CashReplenishmentForm / CashLoadingForm). */
@@ -98,6 +103,9 @@ const toApi = (x: CashExtras) => ({
   ...(x.givenSettlement !== undefined ? { givenSettlementPaise: paiseOrNull(x.givenSettlement) } : {}),
   ...(x.closingBalance !== undefined ? { closingBalancePaise: paiseOrNull(x.closingBalance) } : {}),
 })
+
+/** API body of the extras, for sending them in the same PATCH / POST as the record (UAT 16.12.2026). */
+export const cashExtrasBody = (x: CashExtras) => toApi(x)
 
 const KINDS: CashKind[] = ['CBR', 'Cash Loading']
 const stores = Object.fromEntries(

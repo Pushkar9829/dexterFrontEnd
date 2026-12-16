@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { EOD_PAGES, PageSwitch } from '~/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
 import { actorName } from '@/data/workflow'
-import { COUNTER_SLIP_RULE, eodLoader, exportEodCsv, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
+import { EOD_PURPOSES, eodAmountOf, eodLoader, exportCrmEodCsv, purposeOf, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -24,14 +24,15 @@ const TABS: { value: string; label: string; match: (r: EodRecord) => boolean }[]
   { value: 'decisions', label: 'Exception decisions', match: (r) => !!r.rule.decision },
   { value: 'all', label: 'All', match: () => true },
 ]
-const FILTERS = ['tab', 'q', 'type', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark', 'atm', 'docket', 'franchise', 'slip', 'sort'] as const
+const FILTERS = ['tab', 'q', 'type', 'purpose', 'funding', 'stage', 'category', 'from', 'to', 'mobile', 'remark', 'atm', 'docket', 'franchise', 'slip', 'sort'] as const
 // client UAT 15.12.2026: Sumit's columns sort on a header click (first click ascending, next descending)
-const SORT_VALUE: Record<string, (r: EodRecord) => string> = {
-  atm: (r) => r.atmId, docket: (r) => r.docket?.no ?? '', franchise: (r) => r.franchiseName, mobile: (r) => r.mobileNo ?? '', purpose: (r) => r.type,
-  slip: (r) => (r.counterSlip.file ? 'Uploaded' : 'Pending'), date: (r) => r.eodDate, remark: (r) => r.remark ?? '',
+// client UAT 16.12.2026 (Table 05): S.N. | Date | ATM ID | FR Name | Mobile | Docket No. | EOD Type | EOD Amount | Remark
+const SORT_VALUE: Record<string, (r: EodRecord) => string | number> = {
+  atm: (r) => r.atmId, docket: (r) => r.docket?.no ?? '', franchise: (r) => r.franchiseName, mobile: (r) => r.mobileNo ?? '', purpose: (r) => purposeOf(r),
+  amount: (r) => eodAmountOf(r), date: (r) => r.eodDate, remark: (r) => r.remark ?? '',
 }
 // client 14.12.2026: Sumit's CRM EOD Docket filter card (frontend-main CrmEodDocketList.tsx); applied with Search.
-const DRAFT_KEYS = ['atm', 'docket', 'franchise', 'mobile', 'funding', 'type', 'slip', 'from', 'to', 'remark'] as const
+const DRAFT_KEYS = ['atm', 'docket', 'franchise', 'mobile', 'funding', 'purpose', 'slip', 'from', 'to', 'remark'] as const
 type Draft = Record<(typeof DRAFT_KEYS)[number], string>
 
 export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string }) {
@@ -56,6 +57,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
       records.filter(
         (r) =>
           (!values.type || r.type === values.type) &&
+          (!values.purpose || purposeOf(r) === values.purpose) &&
           (!values.funding || r.funding === values.funding) &&
           (!values.stage || r.stage === values.stage) &&
           (!values.category || r.category === values.category) &&
@@ -69,7 +71,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           (!values.slip || (values.slip === 'Uploaded') === !!r.counterSlip.file) &&
           contains(values.q, r.id, r.atmId, r.siteId, r.franchiseName, r.docket?.no, r.otc?.code),
       ),
-    [records, values.type, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q, values.atm, values.docket, values.franchise, values.slip],
+    [records, values.type, values.purpose, values.funding, values.stage, values.category, values.from, values.to, values.mobile, values.remark, values.q, values.atm, values.docket, values.franchise, values.slip],
   )
   const rows = useMemo(() => {
     const list = base.filter(tab.match)
@@ -77,7 +79,11 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
     const val = SORT_VALUE[key]
     if (!val) return list
     const dir = values.sort!.startsWith('-') ? -1 : 1
-    return [...list].sort((a, b) => val(a).toLowerCase().localeCompare(val(b).toLowerCase()) * dir)
+    return [...list].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).toLowerCase().localeCompare(String(y).toLowerCase())) * dir
+    })
   }, [base, tab, values.sort])
   const sortHead = (label: string, key: string) => {
     const dir = values.sort === key ? 'asc' : values.sort === `-${key}` ? 'desc' : null
@@ -89,15 +95,14 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
     )
   }
   const pageRows = rows.slice((page - 1) * limit, page * limit)
-  const filtered = Boolean(values.q || values.type || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark || values.atm || values.docket || values.franchise || values.slip)
+  const filtered = Boolean(values.q || values.type || values.purpose || values.funding || values.stage || values.category || values.from || values.to || values.mobile || values.remark || values.atm || values.docket || values.franchise || values.slip)
   const clearAll = () => {
     // keeps the current tab (one update, so no clear is overwritten)
     setDraft(Object.fromEntries(DRAFT_KEYS.map((k) => [k, ''])) as Draft)
-    update({ q: '', type: '', funding: '', stage: '', category: '', from: '', to: '', mobile: '', remark: '', atm: '', docket: '', franchise: '', slip: '' })
+    update({ q: '', type: '', purpose: '', funding: '', stage: '', category: '', from: '', to: '', mobile: '', remark: '', atm: '', docket: '', franchise: '', slip: '' })
   }
   const atmOptions = [...new Set(records.map((r) => r.atmId).filter(Boolean))].sort()
   const franchiseOptions = [...new Set(records.map((r) => r.franchiseName).filter(Boolean))].sort()
-  const purposeOf = (r: EodRecord) => (r.type === 'Routine' ? 'Routine EOD' : 'Cash Audit')
   if (!rights.view) return <NoAccess what="EOD" />
 
   const decide = async (text: string) => {
@@ -129,11 +134,10 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
           ) : null
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">View, search and manage CRM EOD docket request records.</p>
       <PageSwitch items={EOD_PAGES} active="/operations/eod" />
 
       <Card className="mb-3 shrink-0">
-        <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and view CRM EOD docket records." />
+        <CardHeader icon="filter" tone="brand" title="Filter" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="ATM ID">
             <Select value={draft.atm} onChange={dset('atm')}>
@@ -161,10 +165,9 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
             </Select>
           </Field>
           <Field label="Purpose">
-            <Select value={draft.type} onChange={dset('type')}>
+            <Select value={draft.purpose} onChange={dset('purpose')}>
               <option value="">Select purpose</option>
-              <option value="Routine">Routine EOD</option>
-              <option value="Cash Audit">Cash Audit</option>
+              {EOD_PURPOSES.map((p) => <option key={p}>{p}</option>)}
             </Select>
           </Field>
           <Field label="Counter Slip">
@@ -201,8 +204,8 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               <Button variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export</Button>
               {exportOpen ? (
                 <span className="absolute right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg">
-                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportEodCsv(rows), setExportOpen(false), toast.success(`Exported ${rows.length} EOD requests`))}>Export Filtered ({rows.length})</button>
-                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportEodCsv(records), setExportOpen(false), toast.success(`Exported ${records.length} EOD requests`))}>Export All ({records.length})</button>
+                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportCrmEodCsv(rows), setExportOpen(false), toast.success(`Exported ${rows.length} EOD requests`))}>Export Filtered ({rows.length})</button>
+                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportCrmEodCsv(records), setExportOpen(false), toast.success(`Exported ${records.length} EOD requests`))}>Export All ({records.length})</button>
                 </span>
               ) : null}
             </span>
@@ -212,17 +215,6 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <CardHeader icon="fileText" tone="brand" title="CRM EOD Docket Data Report" action={<span className="text-[12.5px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
-        {exceptionTab ? (
-          (() => {
-            const rule = `Counter-slip rule: the slip must show ${COUNTER_SLIP_RULE.mode === 'exact' ? 'exactly' : 'at least'} ₹${COUNTER_SLIP_RULE.amount.toLocaleString('en-IN')}. Failures come here instead of normal verification; Operations clears them (to verification) or returns them to the franchise. ${COUNTER_SLIP_RULE.pendingNote}`
-            return (
-              <p className="shrink-0 truncate border-b border-line bg-warning-50 px-3 py-1.5 text-[12px] text-warning-700" title={rule}>
-                {rule}
-              </p>
-            )
-          })()
-        ) : null}
-
         {load.error && records.length ? (
           <Alert
             tone="error"
@@ -253,17 +245,16 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : tab.value !== 'all' ? <Button variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>Show all requests</Button> : null}
             />
           }
-          // client 13.12.2026: Sumit's CRM EOD Docket columns first, same order (frontend-main CrmEodDocketList.tsx); the v2 workflow
-          // columns (stage, next step) follow.
+          // client UAT 16.12.2026 (Table 05) columns; the exception decision (exception tabs) and actions follow.
           columns={[
             { key: 'sn', header: 'S.N.', align: 'center', cell: (r: EodRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span> },
+            { key: 'date', header: sortHead('Date', 'date'), cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
             { key: 'atm', header: sortHead('ATM ID', 'atm'), cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span> },
-            { key: 'dk', header: sortHead('Docket Number', 'docket'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span> },
-            { key: 'fr', header: sortHead('Franchise', 'franchise'), cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
-            { key: 'mob', header: sortHead('Mobile No.', 'mobile'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
-            { key: 'pur', header: sortHead('Purpose', 'purpose'), cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge> },
-            { key: 'slip', header: sortHead('Counter Slip', 'slip'), align: 'center', cell: (r: EodRecord) => (r.counterSlip.file ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>) },
-            { key: 'date', header: sortHead('EOD Date', 'date'), cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span> },
+            { key: 'fr', header: sortHead('FR Name', 'franchise'), cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
+            { key: 'mob', header: sortHead('Mobile', 'mobile'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span> },
+            { key: 'dk', header: sortHead('Docket No.', 'docket'), cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span> },
+            { key: 'pur', header: sortHead('EOD Type', 'purpose'), cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge> },
+            { key: 'amt', header: sortHead('EOD Amount', 'amount'), align: 'right', cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{inr(eodAmountOf(r))}</span> },
             { key: 'rmk', header: sortHead('Remark', 'remark'), cell: (r: EodRecord) => <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>{r.remark || '—'}</span> },
             ...(exceptionTab
               ? [{
@@ -289,7 +280,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
                 const view = (
                   <span className="flex justify-end gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <Button size="sm" variant="ghost" icon="eye" title="View / Edit Docket" aria-label="View docket" onClick={() => navigate(`/operations/eod/record/${r.id}`)} />
-                    <Button size="sm" variant="ghost" icon="download" title="Download Docket Data" aria-label="Download docket" onClick={() => exportEodCsv([r])} />
+                    <Button size="sm" variant="ghost" icon="download" title="Download Docket Data" aria-label="Download docket" onClick={() => exportCrmEodCsv([r], `crm-eod-${r.id}`)} />
                   </span>
                 )
                 if (r.stage !== 'Exception Review' || !rights.verify) return view
@@ -317,7 +308,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         key={act ? `${act.r.id}-${act.d}` : 'none'}
         open={!!act}
         title={act?.d === 'Cleared' ? 'Clear exception' : 'Return to franchise'}
-        description={act ? `${act.r.id} · slip ${inr(act.r.counterSlip.amount)}` : undefined}
+        description={act ? `${act.r.id}${act.r.counterSlip.amount ? ` · slip ${inr(act.r.counterSlip.amount)}` : ''}` : undefined}
         label={act?.d === 'Cleared' ? 'Why the rule exception is acceptable' : 'Reason for return'}
         confirmLabel={act?.d === 'Cleared' ? 'Clear' : 'Return'}
         busy={busy}

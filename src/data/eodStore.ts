@@ -38,6 +38,38 @@ export const AUDIT_REASONS = [
 ] as const
 
 /**
+ * client UAT 16.12.2026 (Form 01): CRM EOD "Purpose" list in the client's order (backend EOD_PURPOSES). The workflow still
+ * runs on the type: the three cash-audit purposes are Cash Audit EODs, every other purpose a Routine EOD.
+ */
+export const EOD_PURPOSES = [
+  'Cash Audit', 'Cash Loading', 'Monthly Cash Audit EOD', 'Routine EOD', 'Remote Support', 'Machine Installation', 'De-Installation',
+  'Grouting/De-Grouting', 'Engineer Request for SLM Visit', 'De-activation of the Lock', 'Lock Activation Request', 'Date & Time Error',
+  'Reset Code Required', 'OTC/Schedule Received, but Lock is Not Opening', 'SSM and Engineer Joint Visit', 'High-Priority Cash Audit',
+] as const
+export type EodPurpose = (typeof EOD_PURPOSES)[number]
+export const CASH_AUDIT_PURPOSES: readonly EodPurpose[] = ['Cash Audit', 'Monthly Cash Audit EOD', 'High-Priority Cash Audit']
+export const purposeType = (p: EodPurpose): EodType => (CASH_AUDIT_PURPOSES.includes(p) ? 'Cash Audit' : 'Routine')
+export const defaultPurpose = (t: EodType): EodPurpose => (t === 'Routine' ? 'Routine EOD' : 'Cash Audit')
+/** Purpose shown for a record (older records have none: their type's default purpose). */
+export const purposeOf = (r: Pick<EodRecord, 'purpose' | 'type'>): EodPurpose => r.purpose ?? defaultPurpose(r.type)
+
+/** client UAT 16.12.2026 (Form 04): "EOD Data" table — rows ₹100 / ₹200 / ₹500, amounts in rupees in the UI. */
+export const EOD_DATA_DENOMS = [100, 200, 500] as const
+export const EOD_DATA_COLS = [
+  { key: 'opening', label: 'Opening Balance' }, { key: 'rejectBin', label: 'Reject Bin' }, { key: 'cassette', label: 'Cassette Amount' }, { key: 'loading', label: 'Loading Amount' },
+  { key: 'closing', label: 'Closing Balance' }, { key: 'overage', label: 'Overage' }, { key: 'shortage', label: 'Shortage' },
+] as const
+export type EodDataCol = (typeof EOD_DATA_COLS)[number]['key']
+export type EodDataRow = { denom: number } & Record<EodDataCol, number>
+export type EodData = { at?: string; rows: EodDataRow[]; totals: Record<EodDataCol, number> }
+export function eodDataOf(rows: EodDataRow[], at?: string): EodData {
+  const totals = Object.fromEntries(EOD_DATA_COLS.map((c) => [c.key, rows.reduce((s, r) => s + (Number(r[c.key]) || 0), 0)])) as Record<EodDataCol, number>
+  return { at: at || undefined, rows, totals }
+}
+/** "EOD Amount" on the docket report: closing balance total of the EOD data table, else the declared cash (older records). */
+export const eodAmountOf = (r: Pick<EodRecord, 'eodData' | 'declaredCash'>) => (r.eodData ? r.eodData.totals.closing : r.declaredCash)
+
+/**
  * §5.3 points 3–4 — "the counter slip must show ₹40,000". The exact interpretation is still to be confirmed with
  * Operations, so the rule is one config object: today it is read as "counter-slip amount must be at least ₹40,000".
  */
@@ -116,6 +148,8 @@ export type EodRecord = {
   funding: EodFunding
   machineType: 'CRM'
   eodDate: string
+  /** client UAT 16.12.2026: CRM purpose; older records have none (see purposeOf). */
+  purpose?: EodPurpose
   category?: EodCategory
   auditReason?: string
   auditReasonOther?: string
@@ -127,10 +161,13 @@ export type EodRecord = {
   mobileNo?: string
   remark?: string
   counterFile?: { name: string; size: number; fileId?: string }
+  /** client UAT 16.12.2026: "Counter 2" (counterFile is "Counter 1") and the EOD data table. */
+  counter2File?: { name: string; size: number; fileId?: string }
+  eodData?: EodData
   cbrSummary?: CbrSummary
   /** UAT 15.12.2026: the CBR / cash loading register entry (same ATM + EOD date) attached to the request. */
   cbrRecord?: EodCbrRecord
-  rule: { passed: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
+  rule: { passed: boolean; skipped?: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
   docket?: { no: string; at: string; by: string; emailId?: string }
   otcLinkToken?: string
   otcLinkIssuedAt?: string
@@ -388,55 +425,67 @@ export type EodRequestInput = {
   cbrSummary?: CbrSummary | null
   /** UAT 15.12.2026: attach this CBR / cash loading entry (same ATM + EOD date). */
   cbrRecord?: EodCbrRecord | null
+  /** client UAT 16.12.2026 (CRM form): purpose, Site Type FFM / SF, EOD data table, Counter 2. */
+  purpose?: EodPurpose
+  siteFunding?: 'FFM' | 'SF'
+  eodData?: EodData | null
+  counter2File?: { name: string; size: number } | null
 }
 
 /** UAT 8 — every mandatory field of an EOD request. Returns field → message. */
 export function validateEodRequest(i: EodRequestInput, channel: EodRecord['channel']): Record<string, string> {
   const e: Record<string, string> = {}
+  // client UAT 16.12.2026: the CRM form has no counter-slip details, declared cash, category, reason or acknowledgement
+  const app = channel === 'Mobile App'
+  const purpose = i.purpose ?? defaultPurpose(i.type)
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
   if (!site) e.siteId = 'Select the site / ATM'
   else if (!isCrmSite(site)) e.siteId = `${site.machineType} machines have no CRM EOD request — use "Mark EOD done (NCR / Perto)"`
   else if (!eodFundingOf(site)) e.siteId = `Funding model "${fundingOf(site.siteType)}" has no CBR / Cash Loading source — EOD not applicable`
   if (!i.eodDate) e.eodDate = 'EOD date is required'
   else if (i.eodDate > new Date().toISOString().slice(0, 10)) e.eodDate = 'EOD date cannot be in the future'
-  if (site && categoryRequired(site) && !i.category) e.category = 'EOD category is mandatory for CRM + Full Funding sites'
+  if (app && site && categoryRequired(site) && !i.category) e.category = 'EOD category is mandatory for CRM + Full Funding sites'
   if (i.type === 'Cash Audit' && !i.auditReason) e.auditReason = 'Select why the cash audit is being done'
   if (i.type === 'Cash Audit' && i.auditReason?.startsWith('Other') && !i.auditReasonOther?.trim()) e.auditReasonOther = 'Describe the requirement / dispute'
   if (!i.file) e.file = 'Upload the counter slip'
-  if (!i.slipNo.trim()) e.slipNo = 'Counter slip number is required'
-  if (!i.slipDate) e.slipDate = 'Counter slip date is required'
-  if (!(Number(i.slipAmount) > 0)) e.slipAmount = 'Enter the amount shown on the counter slip'
-  if (!(Number(i.declaredCash) > 0)) e.declaredCash = 'Enter the declared cash'
-  if (!i.ackChecked) e.ack = 'Accept the acknowledgement to submit'
-  if (channel === 'Web (CRM exceptional)' && !i.exceptionalReason?.trim()) e.exceptionalReason = 'CRM-created EOD needs the exceptional reason'
-  if (site && i.eodDate && eodStore.get().records.some((r) => r.siteId === site.siteId && r.eodDate === i.eodDate && r.type === i.type && r.stage !== 'Rejected'))
-    e.eodDate = `A ${i.type} EOD already exists for this ATM on this date`
+  if (app) {
+    if (!i.slipNo.trim()) e.slipNo = 'Counter slip number is required'
+    if (!i.slipDate) e.slipDate = 'Counter slip date is required'
+    if (!(Number(i.slipAmount) > 0)) e.slipAmount = 'Enter the amount shown on the counter slip'
+    if (!(Number(i.declaredCash) > 0)) e.declaredCash = 'Enter the declared cash'
+    if (!i.ackChecked) e.ack = 'Accept the acknowledgement to submit'
+  }
+  // one request per ATM, date and purpose
+  if (site && i.eodDate && eodStore.get().records.some((r) => r.siteId === site.siteId && r.eodDate === i.eodDate && purposeOf(r) === purpose && r.stage !== 'Rejected'))
+    e.eodDate = `A ${purpose === defaultPurpose(i.type) ? `${i.type} EOD` : `"${purpose}" request`} already exists for this ATM on this date`
   return e
 }
 
 export function createEodRequest(i: EodRequestInput, channel: EodRecord['channel']): EodRecord {
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)!
-  const funding = eodFundingOf(site)!
+  const funding: EodFunding = channel !== 'Mobile App' && i.siteFunding ? (i.siteFunding === 'FFM' ? 'Full Funding' : 'Self Funding') : eodFundingOf(site)!
   const maker = channel === 'Mobile App' ? frUser(site.frId) : actorName()
   const st = eodStore.get()
   const prefix = i.type === 'Routine' ? 'EOD-RT-' : 'EOD-CA-'
   const n = st.records.filter((r) => r.id.startsWith(prefix)).reduce((m, r) => Math.max(m, Number(r.id.slice(prefix.length)) || 0), 0) + 1
   const id = `${prefix}${String(n).padStart(4, '0')}`
-  const rule = checkCounterSlip(Number(i.slipAmount))
-  const ack: Ack = { text: ACK_TEXT[i.ackLang], version: ACK_VERSION, lang: i.ackLang, at: nowIso(), by: maker }
+  // the ₹40,000 rule needs a slip amount; a CRM request without one skips it (backend does the same)
+  const rule = Number(i.slipAmount) > 0 || channel === 'Mobile App' ? { ...checkCounterSlip(Number(i.slipAmount)), skipped: false } : { passed: true, skipped: true, message: 'Counter-slip ₹40,000 rule not applied: CRM-created request without a counter-slip amount.' }
+  const ack: Ack | undefined = channel === 'Mobile App' || i.ackChecked ? { text: ACK_TEXT[i.ackLang], version: ACK_VERSION, lang: i.ackLang, at: nowIso(), by: maker } : undefined
   const rec: EodRecord = {
-    id, type: i.type, siteId: site.siteId, atmId: site.atmId, frId: site.frId, franchiseName: frNameOf(site.frId), siteType: site.siteType, funding, machineType: 'CRM', eodDate: i.eodDate,
+    id, type: i.type, purpose: i.purpose ?? defaultPurpose(i.type), siteId: site.siteId, atmId: site.atmId, frId: site.frId, franchiseName: frNameOf(site.frId), siteType: site.siteType, funding, machineType: 'CRM', eodDate: i.eodDate,
     category: (i.category || undefined) as EodCategory | undefined, auditReason: i.type === 'Cash Audit' ? i.auditReason : undefined, auditReasonOther: i.auditReasonOther?.trim() || undefined,
     channel, exceptionalReason: i.exceptionalReason?.trim() || undefined,
     counterSlip: { file: i.file!.name, size: i.file!.size, slipNo: i.slipNo.trim(), slipDate: i.slipDate, amount: Number(i.slipAmount) },
     declaredCash: Number(i.declaredCash),
-    mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFile: i.counterFile ?? undefined, cbrSummary: i.cbrSummary ?? undefined, cbrRecord: i.cbrRecord ?? undefined,
+    mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFile: i.counterFile ?? undefined, counter2File: i.counter2File ?? undefined, eodData: i.eodData ?? undefined,
+    cbrSummary: i.cbrSummary ?? undefined, cbrRecord: i.cbrRecord ?? undefined,
     rule: { ...rule, checkedAt: nowIso() },
     events: [],
     stage: rule.passed ? 'Pending Verification' : 'Exception Review',
     status: rule.passed ? 'Pending Verification' : 'In Progress',
     trail: { ...newTrail(), createdBy: maker, submittedBy: maker, submittedAt: nowIso(), acknowledgement: ack, documents: [{ at: nowIso(), by: maker, name: i.file!.name, action: 'Uploaded' }] },
-    log: [line(`${i.type} EOD request submitted (${channel})${channel !== 'Mobile App' ? ` — ${i.exceptionalReason}` : ''}`, maker)],
+    log: [line(`${i.type} EOD request submitted (${channel})${i.purpose && i.purpose !== defaultPurpose(i.type) ? ` · purpose ${i.purpose}` : ''}${channel !== 'Mobile App' && i.exceptionalReason ? ` — ${i.exceptionalReason}` : ''}`, maker)],
   }
   if (!rule.passed) rec.log.push(line('Counter-slip rule failed → Operations exception review', 'System'))
   const task = emitWorkflow({
@@ -684,6 +733,12 @@ export function exportEodCsv(rows: EodRecord[], name = 'eod-master') {
     r.docket?.no ?? '', r.otc?.code ?? '', String(r.events.length), r.stage, r.status, r.trail.submittedBy ?? '', r.trail.verifiedBy ?? '', r.trail.approvedBy ?? '',
   ]))
 }
+/** client UAT 16.12.2026 (Table 05): "CRM EOD Docket Data Report" export — the same columns as the list. */
+export function exportCrmEodCsv(rows: EodRecord[], name = 'crm-eod-docket-data') {
+  downloadCsv(name, ['S.N.', 'Date', 'ATM ID', 'FR Name', 'Mobile', 'Docket No.', 'EOD Type', 'EOD Amount', 'Remark'], rows.map((r, i) => [
+    String(i + 1), r.eodDate, r.atmId, r.franchiseName, r.mobileNo ?? '', r.docket?.no ?? '', purposeOf(r), String(eodAmountOf(r)), r.remark ?? '',
+  ]))
+}
 export function exportHistoryCsv(rows: HistoryEntry[], name = 'eod-history') {
   downloadCsv(name, ['Ledger', 'Date', 'Site ID', 'ATM ID', 'Machine', 'Source', 'Reference', 'Docket', 'OTC', 'Amount', 'Detail', 'By', 'At'], rows.map((h) => [h.ledger, h.date, h.siteId, h.atmId, h.machineType, h.source, h.refId, h.docketNo ?? '', h.otc ?? '', h.amount != null ? String(h.amount) : '', h.text, h.by, h.at]))
 }
@@ -711,9 +766,11 @@ type ApiEvent = {
 export type ApiEod = {
   eodId: string; type: EodType; siteId: string; atmId: string; frId: string; franchiseName: string; siteType: string; funding: EodFunding; machineType: 'CRM'; eodDate: string
   category?: EodCategory; auditReason?: string; auditReasonOther?: string; channel: EodRecord['channel']; exceptionalReason?: string
-  counterSlip: { fileId?: string; name: string; size: number; slipNo: string; slipDate: string; amountPaise: number }; declaredCashPaise: number
+  counterSlip: { fileId?: string; name: string; size: number; slipNo?: string; slipDate?: string; amountPaise?: number }; declaredCashPaise?: number
   mobileNo?: string; remark?: string; counterFile?: { fileId?: string; name: string; size: number }; cbrSummary?: CbrSummary; cbrRecord?: EodCbrRecord
-  rule: { passed: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedByName?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
+  purpose?: EodPurpose; counter2File?: { fileId?: string; name: string; size: number }
+  eodData?: { at?: string; rows: ({ denom: number } & Partial<Record<`${EodDataCol}Paise`, number>>)[]; totals?: Partial<Record<`${EodDataCol}Paise`, number>> }
+  rule: { passed: boolean; skipped?: boolean; message: string; checkedAt: string; reviewedBy?: string; reviewedByName?: string; reviewedAt?: string; decision?: 'Cleared' | 'Returned'; remark?: string }
   docket?: { no: string; at: string; by: string; byName?: string; emailId?: string }; otcLinkToken?: string; otcLinkIssuedAt?: string; otc?: Otc & { generatedByUserId?: string }
   events?: ApiEvent[]; cash?: { mode: 'Cash Replacement' | 'Cash Loading'; amountPaise: number; remarks?: string; ack: ApiAck; at: string; by: string; byName?: string }
   historyRef?: { ledger: Ledger; entryId: string; at: string }; stage: EodStage; status: OpsStatus
@@ -739,12 +796,14 @@ export function fromApiEod(r: ApiEod): EodRecord {
     acknowledgement: ackOf(r.trail?.acknowledgement), taskRefs: r.taskRefs ?? [],
   }
   return {
-    id: r.eodId, type: r.type, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, siteType: r.siteType, funding: r.funding, machineType: 'CRM', eodDate: r.eodDate,
+    id: r.eodId, type: r.type, purpose: r.purpose, siteId: r.siteId, atmId: r.atmId, frId: r.frId, franchiseName: r.franchiseName, siteType: r.siteType, funding: r.funding, machineType: 'CRM', eodDate: r.eodDate,
     category: r.category, auditReason: r.auditReason, auditReasonOther: r.auditReasonOther, channel: r.channel, exceptionalReason: r.exceptionalReason,
     counterSlip: { file: r.counterSlip?.name ?? '', size: r.counterSlip?.size ?? 0, slipNo: r.counterSlip?.slipNo ?? '', slipDate: r.counterSlip?.slipDate ?? '', amount: fromPaise(r.counterSlip?.amountPaise), fileId: r.counterSlip?.fileId },
     declaredCash: fromPaise(r.declaredCashPaise),
     mobileNo: r.mobileNo, remark: r.remark, counterFile: r.counterFile ? { name: r.counterFile.name, size: r.counterFile.size, fileId: r.counterFile.fileId } : undefined, cbrSummary: r.cbrSummary, cbrRecord: r.cbrRecord,
-    rule: { passed: r.rule?.passed ?? false, message: r.rule?.message ?? '', checkedAt: r.rule?.checkedAt ?? '', reviewedBy: r.rule?.reviewedByName ?? r.rule?.reviewedBy, reviewedAt: r.rule?.reviewedAt, decision: r.rule?.decision, remark: r.rule?.remark },
+    counter2File: r.counter2File ? { name: r.counter2File.name, size: r.counter2File.size, fileId: r.counter2File.fileId } : undefined,
+    eodData: r.eodData ? eodDataOf(r.eodData.rows.map((x) => ({ denom: x.denom, ...(Object.fromEntries(EOD_DATA_COLS.map((c) => [c.key, fromPaise(x[`${c.key}Paise`])])) as Record<EodDataCol, number>) })), r.eodData.at) : undefined,
+    rule: { passed: r.rule?.passed ?? false, skipped: r.rule?.skipped, message: r.rule?.message ?? '', checkedAt: r.rule?.checkedAt ?? '', reviewedBy: r.rule?.reviewedByName ?? r.rule?.reviewedBy, reviewedAt: r.rule?.reviewedAt, decision: r.rule?.decision, remark: r.rule?.remark },
     docket: r.docket ? { no: r.docket.no, at: r.docket.at, by: r.docket.byName ?? r.docket.by, emailId: r.docket.emailId } : undefined,
     otcLinkToken: r.otcLinkToken, otcLinkIssuedAt: r.otcLinkIssuedAt,
     otc: r.otc ? { code: r.otc.code, generatedAt: r.otc.generatedAt, generatedBy: r.otc.generatedBy, designation: r.otc.designation, mobile: r.otc.mobile, purpose: r.otc.purpose, linkToken: r.otc.linkToken } : undefined,
@@ -793,18 +852,24 @@ async function act(fn: () => Promise<ApiEod>, reloadHistory = false): Promise<st
 const ackBody = (lang: 'Hindi' | 'English') => ({ lang, accepted: true as const })
 
 /** Create a CRM-exceptional (web) or franchise EOD request; uploads the counter slip first. */
-export async function createEodRequestAsync(i: EodRequestInput, channel: EodRecord['channel'], slip?: File | null, counter?: File | null): Promise<{ rec?: EodRecord; error?: string }> {
+export async function createEodRequestAsync(i: EodRequestInput, channel: EodRecord['channel'], slip?: File | null, counter?: File | null, counter2?: File | null): Promise<{ rec?: EodRecord; error?: string }> {
   if (!apiEnabled) return { rec: createEodRequest(i, channel) }
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
   if (!site) return { error: 'Select the site / ATM' }
   try {
     const slipFileId = await uploadDoc(slip, { purpose: 'EOD counter slip', entity: 'EodRecord' })
     const counterFileId = counter ? await uploadDoc(counter, { purpose: 'EOD counter reading', entity: 'EodRecord' }) : undefined
+    const counter2FileId = counter2 ? await uploadDoc(counter2, { purpose: 'EOD counter reading (Counter 2)', entity: 'EodRecord' }) : undefined
+    const crm = channel === 'Web (CRM exceptional)' && !isFr()
     const body = {
-      type: i.type, atmId: site.atmId, eodDate: i.eodDate, category: i.category || undefined, auditReason: i.type === 'Cash Audit' ? i.auditReason || undefined : undefined, auditReasonOther: i.auditReasonOther?.trim() || undefined,
-      slipFileId, slipNo: i.slipNo.trim(), slipDate: i.slipDate, slipAmountPaise: toPaise(Number(i.slipAmount)), declaredCashPaise: toPaise(Number(i.declaredCash)), ack: ackBody(i.ackLang),
-      ...(channel === 'Web (CRM exceptional)' && !isFr() ? { exceptionalReason: i.exceptionalReason?.trim() } : {}),
-      mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFileId: counterFileId || undefined,
+      type: i.type, purpose: i.purpose, atmId: site.atmId, eodDate: i.eodDate, category: i.category || undefined, auditReason: i.type === 'Cash Audit' ? i.auditReason || undefined : undefined, auditReasonOther: i.auditReasonOther?.trim() || undefined,
+      slipFileId,
+      // client UAT 16.12.2026: the CRM form sends counter-slip details / declared cash / acknowledgement only when filled (v1 page)
+      slipNo: i.slipNo.trim() || undefined, slipDate: i.slipNo.trim() ? i.slipDate : undefined, slipAmountPaise: Number(i.slipAmount) > 0 ? toPaise(Number(i.slipAmount)) : undefined,
+      declaredCashPaise: Number(i.declaredCash) > 0 ? toPaise(Number(i.declaredCash)) : undefined, ack: !crm || i.ackChecked ? ackBody(i.ackLang) : undefined,
+      ...(crm ? { exceptionalReason: i.exceptionalReason?.trim() || undefined, siteFunding: i.siteFunding } : {}),
+      mobileNo: i.mobileNo?.trim() || undefined, remark: i.remark?.trim() || undefined, counterFileId: counterFileId || undefined, counter2FileId: counter2FileId || undefined,
+      eodData: i.eodData ? { at: i.eodData.at, rows: i.eodData.rows.map((x) => ({ denom: x.denom, ...Object.fromEntries(EOD_DATA_COLS.map((c) => [`${c.key}Paise`, toPaise(x[c.key])])) })) } : undefined,
       cbrSummary: i.cbrSummary ? { matrix: i.cbrSummary.matrix, remarks: i.cbrSummary.remarks } : undefined,
       cbrRecordId: i.cbrRecord?.recordId || undefined,
     }

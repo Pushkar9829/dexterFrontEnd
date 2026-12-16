@@ -84,7 +84,7 @@ v2: Exception Review (₹40,000 rule failed) or Pending Verification → (Return
 - **No "EOD Cancel" status.** v2 has Return for correction and Reject (with reason, audited). A separate Cancelled
   state would need a new backend stage across the EOD flow; not added without a decision.
 - **Save is a device draft**, not a server record (no Draft stage in the EOD API).
-- **Franchise / Site Type / Machine are read-only** (Site Master is the source of truth); Mobile No. stays editable.
+- **Franchise is read-only** (Site Master is the source of truth); Mobile No. and (since UAT 16.12) Site Type stay editable.
 - **Monthly EOD** is not raised from this form (own module).
 
 ## 6. Backend change (additive)
@@ -92,3 +92,23 @@ v2: Exception Review (₹40,000 rule failed) or Pending Verification → (Return
 `POST /eod/records` and `POST /my/eod/records` accept optional `cbrRecordId`. It must be the CBR (Full Funding) or
 cash loading (Self Funding) entry of the same ATM for the EOD date and not Rejected, else 400 with `details.cbrRecordId`.
 Stored as `cbrRecord { recordId, ledger, date, status }` on the EOD record. Test: `wt-be/tests/eod-cbr-attach.test.ts`.
+
+## 7. Client UAT 16.12.2026 (annotated screenshots, Forms 01–04, Table 05)
+
+- **Form:** page subtitle and info notes removed; no Machine field; "View Counter Slip" → "View Uploaded Counter";
+  Site Type is an FFM / SF dropdown (default from the Site Master, changeable — it decides the history ledger).
+- **Purpose** (stored as `purpose`, same list in the franchise app, which also keeps "Random EOD"): Cash Audit; Cash Loading;
+  Monthly Cash Audit EOD; Routine EOD; Remote Support; Machine Installation; De-Installation; Grouting/De-Grouting;
+  Engineer Request for SLM Visit; De-activation of the Lock; Lock Activation Request; Date & Time Error; Reset Code Required;
+  OTC/Schedule Received, but Lock is Not Opening; SSM and Engineer Joint Visit; High-Priority Cash Audit.
+  Workflow type: Cash Audit, Monthly Cash Audit EOD, High-Priority Cash Audit → **Cash Audit** (audit reason, repeated
+  vault openings); all others → **Routine**. One request per ATM + EOD date + purpose. Random EOD = Cash Audit + "Random audit".
+- **Removed from the CRM form:** Counter Slip No., Slip date, Amount on slip, Declared cash, EOD Category, "Why is CRM
+  raising this EOD", the acknowledgement (franchise app only). The ₹40,000 rule needs the slip amount, so a CRM request
+  without it skips the rule (`rule.skipped: true`) and goes to verification; if a slip amount is sent the rule still runs.
+- **EOD Data** card: EOD date & time, rows ₹100 / ₹200 / ₹500 × Opening Balance, Reject Bin, Cassette Amount, Loading
+  Amount, Closing Balance, Overage, Shortage (₹, with totals) — stored as `eodData` (paise); **Counter 1** (`counterFile`)
+  and **Counter 2** (`counter2File`). Footer: Back | Email | Save | Submit.
+- **List / export:** S.N. | Date | ATM ID | FR Name | Mobile | Docket No. | EOD Type (purpose) | EOD Amount (EOD data
+  closing balance total, else declared cash) | Remark. `GET /eod/records?purpose=` filters (older records count as their
+  type's default purpose). Test: `wt-be/tests/eod-crm-uat-1612.test.ts`.
