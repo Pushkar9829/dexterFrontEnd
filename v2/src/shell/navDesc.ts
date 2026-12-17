@@ -109,6 +109,11 @@ export const NAV_DESC: Record<string, string> = {
   // Settings
   '/master-data/overview': 'Engineer, manager and staff mapping, category masters, TIS register and audit log',
   '/master-data/categories': 'Master lists and categories',
+  '/master-data/engineers': 'Engineer mapped to each site by ATM ID, with history',
+  '/master-data/managers': 'Manager and Relationship Manager of each site',
+  '/master-data/staff': 'SMF / MF / Team Leader / Direct Company parent mapping',
+  '/master-data/tis': 'Who created each TIS, photos, status and remarks',
+  '/master-data/audit': 'Old and new value of every master-data change',
   '/setup/masters': 'Every dropdown list: add, rename, reorder, activate / deactivate',
   '/work-management/workflow-tasks': 'Central task list for all modules with escalation and reassignment',
   '/setup': 'SLA rules, escalation, business settings, email templates, notifications and checklists',

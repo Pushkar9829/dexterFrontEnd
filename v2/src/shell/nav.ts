@@ -50,6 +50,10 @@ export const NAV: NavGroup[] = [
     tile: 'bg-brand-500',
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
+      // 17.12.2026: the System Configuration › Master data box is gone; its pages sit next to the data they map
+      c('/master-data/engineers', 'Engineer mapping', 'wrench', 'engineer mapping atm id site master data'),
+      c('/master-data/managers', 'Manager / RM mapping', 'user', 'manager rm relationship manager mapping site master data'),
+      c('/master-data/tis', 'TIS register', 'fileText', 'tis register photos verification remarks master data'),
       c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
       // client 10.12.2026: Apna App registration moves back to the Project department (out of Franchise Network)
       c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app project'),
@@ -64,6 +68,7 @@ export const NAV: NavGroup[] = [
       { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
       c('/kyc', 'KYC', 'checkCircle', 'verification documents'),
       c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
+      c('/master-data/staff', 'Staff / team mapping', 'users', 'staff team mapping smf mf team leader direct company parent master data'),
     ],
   },
   {
@@ -163,6 +168,7 @@ export const NAV: NavGroup[] = [
       c('/governance/login-history', 'Login history', 'history', 'logins'),
       c('/governance/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
       c('/governance/security-audit', 'Audit log', 'inbox', 'audit trail'),
+      c('/master-data/audit', 'Master data audit log', 'history', 'master data audit log old new value changes'),
     ],
   },
   {
@@ -182,7 +188,6 @@ export const NAV: NavGroup[] = [
     icon: 'settings',
     tile: 'bg-slate-500',
     links: [
-      { ...c('/master-data/overview', 'Master data', 'database', 'master data hub engineers managers staff mapping tis accounts audit'), also: ['/master-data'] },
       c('/setup', 'Setup', 'settings', 'setup sla rules escalation contacts business settings org unit hierarchy email templates email log notifications address checklists workflow audit categories complaint type master flm'),
       c('/setup/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
       { ...c('/operations/masters', 'Operations master data', 'layers', 'operations masters complaint master'), also: ['/operations/complaint-master'] },
