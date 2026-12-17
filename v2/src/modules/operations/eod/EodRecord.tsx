@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { actorName, useWorkflow } from '@/data/workflow'
+import { useAccess } from '@/lib/access'
 import {
   AUDIT_REASONS, EOD_CATEGORIES, EOD_CORRECTABLE_FIELDS, EOD_DATA_COLS, acknowledgeCashAsync, addEventAsync, approveEodAsync, completeness, correctEodAsync, eodLoader, emptyEvent, ledgerOf, rejectEodAsync,
   purposeOf, returnEodAsync, reviewExceptionAsync, useEod, validateEvent, verifyEodAsync, verifyEventAsync,
@@ -31,6 +32,9 @@ export default function EodRecordPage() {
   const r = records.find((x) => x.id === id)
   const rights = useEodRights(r?.type === 'Cash Audit' ? 'Cash Audit EOD' : 'Routine EOD')
   const [dialog, setDialog] = useState<Dialog>(null)
+  const { canChain } = useAccess()
+  // RBAC phase 6: approval chain by the record's module (legacy / shadow → today's rights, unchanged)
+  const chain = r?.type === 'Cash Audit' ? 'ops.cash-audit-eod.request' : 'ops.routine-eod.request'
   const load = eodLoader.use()
   const crumbs = [{ label: 'EOD', to: '/operations/eod' }]
 
@@ -75,13 +79,13 @@ export default function EodRecordPage() {
                 <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('exReturn')}>Return to franchise</Button>
               </>
             ) : null}
-            {r.stage === 'Pending Verification' && rights.verify ? (
-              <>
-                <Button size="sm" icon="listChecks" onClick={() => setDialog('verify')}>Verify and generate docket</Button>
-                <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>Return for correction</Button>
-              </>
+            {r.stage === 'Pending Verification' && canChain(chain, 'Verify', rights.verify) ? (
+              <Button size="sm" icon="listChecks" onClick={() => setDialog('verify')}>Verify and generate docket</Button>
             ) : null}
-            {['Pending Verification', 'Exception Review', 'Docket Generated', 'OTC Generated', 'Vault Opened'].includes(r.stage) && rights.verify ? (
+            {r.stage === 'Pending Verification' && canChain(chain, ['Verify', 'Approve'], rights.verify) ? (
+              <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>Return for correction</Button>
+            ) : null}
+            {['Pending Verification', 'Exception Review', 'Docket Generated', 'OTC Generated', 'Vault Opened'].includes(r.stage) && canChain(chain, ['Verify', 'Approve'], rights.verify) ? (
               <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>Reject Request</Button>
             ) : null}
             {r.stage === 'Vault Opened' && (rights.create || rights.edit) ? (
@@ -89,7 +93,7 @@ export default function EodRecordPage() {
                 Acknowledge cash (on behalf)
               </Button>
             ) : null}
-            {r.stage === 'Cash Acknowledged' && rights.approve ? <Button size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
+            {r.stage === 'Cash Acknowledged' && canChain(chain, 'Approve', rights.approve) ? <Button size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
             {r.stage === 'Approved' && apiEnabled && rights.approve && !own ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>Controlled correction</Button> : null}
             <EmailButton r={r} />
           </>
@@ -105,7 +109,7 @@ export default function EodRecordPage() {
 
       {own && ['Pending Verification', 'Exception Review'].includes(r.stage) ? <Alert tone="warning" title="Maker-checker">You submitted this request, so you cannot verify, return or reject it.</Alert> : null}
       {r.stage === 'Approved' && apiEnabled && rights.approve && own ? <Alert tone="warning">You created or submitted this request, so you cannot correct it (maker-checker).</Alert> : null}
-      {r.stage === 'Cash Acknowledged' && !rights.approve ? <Alert tone="info">Waiting for Admin approval.</Alert> : null}
+      {r.stage === 'Cash Acknowledged' && !canChain(chain, 'Approve', rights.approve) ? <Alert tone="info">Waiting for Admin approval.</Alert> : null}
       {r.stage === 'Approved' ? <Alert tone="success">Approved by {r.trail.approvedBy} · {when(r.trail.approvedAt)}. Record locked{(r.version ?? 1) > 1 ? ` · version ${r.version} (corrected)` : ''}.</Alert> : null}
       {r.stage === 'Returned for Correction' ? <Alert tone="warning">Waiting for the franchise to resubmit from the mobile app.</Alert> : null}
       {r.stage === 'Docket Generated' ? <Alert tone="info">Waiting for the franchise’s authorised user to generate the OTC through the link.</Alert> : null}

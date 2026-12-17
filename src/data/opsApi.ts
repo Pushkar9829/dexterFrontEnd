@@ -2,7 +2,7 @@
 // In mock mode (apiEnabled = false) none of this runs: the createStore seeds stay the source of truth.
 import { onLiveChange } from '@/lib/live'
 import { useEffect, useSyncExternalStore } from 'react'
-import { apiEnabled, ApiError, get } from '@/lib/api'
+import { apiEnabled, ApiError, get, isPendingApproval } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 
 export { apiEnabled }
@@ -35,6 +35,11 @@ export function errMsg(e: unknown): string {
 
 /** Toast a backend error (and return the message). */
 export function toastError(e: unknown, prefix?: string): string {
+  // RBAC phase 6: a 202 "your approval is recorded — waiting for the next approver" is not a failure
+  if (isPendingApproval(e)) {
+    toast(e.message, 'info')
+    return e.message
+  }
   const m = errMsg(e)
   // 401 = not signed in / session ended: the sign-in screen handles it, so no error pop-up
   if (!(e instanceof ApiError && e.status === 401)) toast(prefix ? `${prefix}: ${m}` : m, 'error')

@@ -203,6 +203,7 @@ export default function MobileApp() {
     else clearAccessMe()
   }, [signedIn, user?.name])
   useKeyboardReveal(!user)
+  const allowed = useScreenAccess()
   // TODO(push): register the FCM token after sign-in — POST /my/devices/push-token (same as the v1 app).
   return (
     <Frame>
@@ -213,7 +214,7 @@ export default function MobileApp() {
             <Body />
             <BottomTabs />
             {/* charge-back evidence pop-up + vibration: on app open and every 3 h while a case awaits the franchise */}
-            <ChargebackAlert />
+            {allowed('chargeback') ? <ChargebackAlert /> : null}
             <UrgentCircular />
           </>
         ) : (

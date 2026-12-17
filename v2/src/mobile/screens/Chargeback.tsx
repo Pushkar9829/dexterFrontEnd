@@ -6,7 +6,7 @@ import { cbLoader, cbStage, cbStatus, isCbOverdue, useCbLoad, useChargebacks, ty
 import { fmtLeft, rupees, useNow, useReminderProcessor } from '@/pages/operations/recon2/util'
 import { useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { useView } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { MBanner, MButton, MEmpty, MField, MHero, MList, MPill, MRow, MScreen, MSearch, MSegment, MSelect, MSkeleton } from '../ui'
 import { EvidenceForm } from './chargeback/EvidenceForm'
 import { CaseStatus } from './chargeback/CaseStatus'
@@ -22,6 +22,8 @@ export default function Chargeback() {
   const scope = useMyScope()
   const toast = useToast()
   const v = useView<'list' | 'case'>('list')
+  // RBAC: the evidence form = Charge back dispute · Respond (the server also takes Verify / Process); legacy: always
+  const canRespond = useActionAccess()('ops.chargeback', ['Respond', 'Verify', 'Process'], true)
   const franchises = useMemo(() => [...new Set(all.map((r) => r.franchiseName))].sort(), [all])
   const [previewPick, setFranchise] = useState('')
   const franchise = user?.isPreview ? previewPick : (scope.franchise?.name ?? scope.frId)
@@ -44,7 +46,7 @@ export default function Chargeback() {
           <MEmpty title="Case not found" text="It may belong to another franchise. Go back to your cases." action={<MButton variant="soft" onClick={v.close}>Back to cases</MButton>} />
         </MScreen>
       )
-    return needsResponse(r) ? (
+    return needsResponse(r) && canRespond ? (
       <EvidenceForm
         key={r.id}
         r={r}

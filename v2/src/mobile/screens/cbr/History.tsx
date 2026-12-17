@@ -11,7 +11,7 @@ type F = 'all' | 'open' | 'returned' | 'done'
 const groupOf = (r: CashRecord): Exclude<F, 'all'> => (r.locked || r.status === 'Approved' ? 'done' : r.status === 'Returned for Correction' || r.status === 'Rejected' ? 'returned' : 'open')
 const rank = (r: CashRecord) => (groupOf(r) === 'returned' ? 0 : groupOf(r) === 'open' ? 1 : 2)
 
-export function CbrHistory({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) => void }) {
+export function CbrHistory({ onNew, onOpen }: { onNew?: () => void; onOpen: (id: string) => void }) {
   const rows = useMyCashRecords()
   const { cashSites, cbrDue } = useTodayDue()
   const [f, setF] = useState<F>('all')
@@ -29,9 +29,11 @@ export function CbrHistory({ onNew, onOpen }: { onNew: () => void; onOpen: (id: 
     <MScreen>
       <FranchiseBar />
       <MHero tone="teal" icon={Calculator} eyebrow="Today" title={cashSites.length ? `${done} of ${cashSites.length} ATMs reported` : 'No cash ATMs mapped'} subtitle={cbrDue.length ? `Still to report: ${cbrDue.map((s) => s.atmId).slice(0, 3).join(', ')}${cbrDue.length > 3 ? ` +${cbrDue.length - 3}` : ''}` : cashSites.length ? 'All your ATMs are reported for today.' : 'Full-funding (CBR) and self-funding (cash loading) ATMs show here.'}>
-        <MButton variant="secondary" icon={Plus} onClick={onNew} className="border-0">
-          New cash loading entry
-        </MButton>
+        {onNew ? (
+          <MButton variant="secondary" icon={Plus} onClick={onNew} className="border-0">
+            New cash loading entry
+          </MButton>
+        ) : null}
       </MHero>
       <div className="grid grid-cols-3 gap-2">
         <MStat label="Waiting" value={count('open')} tone="amber" onClick={() => setF('open')} />

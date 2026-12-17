@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
 import { canApproveRole, canCreateRole, canVerifyRole } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
@@ -17,6 +18,7 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, day, inr, onSelect, todayIso, when } from '../shared'
 import { SeparationModal } from '../cash/CashRegister'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 
 const TONE: Record<string, string> = { Draft: 'neutral', Submitted: 'warning', Verified: 'info', Approved: 'violet', Recovered: 'success', Closed: 'success', Rejected: 'danger' }
 const AlfStatus = ({ status }: { status: string }) => (
@@ -39,7 +41,11 @@ function useRun() {
   return async (p: Promise<AlfResult>, ok: string) => {
     const res = await p
     if (res.ok) toast.success(ok)
-    else toast.error(res.error)
+    else if (res.pending) {
+      // RBAC phase 6: 202 — the sign-off is recorded, the next approver must sign; not a failure
+      toast.info(res.error)
+      void alfLoader.reload()
+    } else toast.error(res.error)
     return res
   }
 }
@@ -256,6 +262,8 @@ function AlfRecordPage({ id }: { id: string }) {
   const run = useRun()
   const [busy, setBusy] = useState<string | null>(null)
   const [modal, setModal] = useState<'disburse' | 'recovery' | 'map' | 'reject' | null>(null)
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const rec = list.find((r) => r.id === id)
   const crumbs = [...CRUMBS, { label: 'ALF register', to: '/operations/alf' }, { label: id }]
   if (!rec && (load.loading || !load.loaded) && !load.error) return <Loading label={`Loading ${id}…`} />
@@ -274,6 +282,10 @@ function AlfRecordPage({ id }: { id: string }) {
     )
   const checker = canVerifyRole(role)
   const approver = canApproveRole(role)
+  // RBAC phase 6: chain-aware step buttons (legacy / shadow → today's role rule, unchanged)
+  const chainVerify = canChain('ops.alf.request', 'Verify', checker)
+  const chainApprove = canChain('ops.alf.request', 'Approve', approver)
+  const chainReject = canChain('ops.alf.request', ['Verify', 'Approve'], checker || approver)
   const own = isOwnRecord(rec.trail)
   const tasks = wf.tasks.filter((t) => t.refId === rec.id)
   const emails = wf.emails.filter((e) => e.refId === rec.id)
@@ -308,7 +320,7 @@ function AlfRecordPage({ id }: { id: string }) {
                 </Button>
               </>
             ) : null}
-            {rec.status === 'Submitted' && checker ? (
+            {rec.status === 'Submitted' && chainVerify ? (
               <Button size="sm" icon="shield" loading={busy === 'verify'} onClick={() => void act('verify', () => verifyAlf(rec.id), `${rec.id} verified. Submit it for email next.`)}>
                 Verify (CRM / Ops)
               </Button>
@@ -318,12 +330,12 @@ function AlfRecordPage({ id }: { id: string }) {
                 Submit for email
               </Button>
             ) : null}
-            {rec.status === 'Verified' && rec.emailSubmittedAt && approver ? (
+            {rec.status === 'Verified' && rec.emailSubmittedAt && chainApprove ? (
               <Button size="sm" icon="wallet" onClick={() => setModal('disburse')}>
                 Approve and record disbursement
               </Button>
             ) : null}
-            {(rec.status === 'Submitted' || rec.status === 'Verified') && (checker || approver) ? (
+            {(rec.status === 'Submitted' || rec.status === 'Verified') && chainReject ? (
               <Button size="sm" variant="danger" onClick={() => setModal('reject')}>
                 Reject
               </Button>
@@ -356,6 +368,7 @@ function AlfRecordPage({ id }: { id: string }) {
           Raised on behalf of the franchise by {rec.onBehalfBy ?? rec.trail.createdBy}: {rec.onBehalfReason}
         </Alert>
       ) : null}
+      <ChainSignoffs chain="ops.alf.request" refId={rec.id} reloadKey={`${signKey}-${rec.status}-${rec.statusLog.length}`} />
       {rec.status === 'Rejected' ? (
         <Alert tone="error">
           Rejected by {rec.trail.returnedBy}: {rec.rejectReason}
@@ -458,7 +471,15 @@ function AlfRecordPage({ id }: { id: string }) {
         </Card>
       </div>
 
-      {modal === 'disburse' ? <DisburseModal rec={rec} onClose={() => setModal(null)} /> : null}
+      {modal === 'disburse' ? (
+        <DisburseModal
+          rec={rec}
+          onClose={() => {
+            setModal(null)
+            setSignKey((k) => k + 1)
+          }}
+        />
+      ) : null}
       {modal === 'recovery' ? <RecoveryModal rec={rec} onClose={() => setModal(null)} /> : null}
       {modal === 'map' ? <MappingModal rec={rec} onClose={() => setModal(null)} /> : null}
       {modal === 'reject' ? <RejectModal rec={rec} onClose={() => setModal(null)} /> : null}
@@ -485,7 +506,8 @@ function ActionModal({ title, description, confirm, danger, disabled, onConfirm,
               setBusy(true)
               const res = await onConfirm()
               setBusy(false)
-              if (res.ok) onClose()
+              // a 202 "approval recorded — waiting for the next approver" also closes the modal (useRun showed it)
+              if (res.ok || res.pending) onClose()
             }}
           >
             {confirm}

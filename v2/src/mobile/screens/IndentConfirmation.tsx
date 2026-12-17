@@ -6,7 +6,7 @@ import { Check, ClipboardCheck, SearchX } from 'lucide-react'
 import { indentConfirmStore } from '@/pages/mobile/data/mobileFeeds'
 import { fmtDate, fmtDateTime, useMobileUser } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { useView } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MEmpty, MHero, MList, MPill, MRow, MScreen, MSearch, MSegment, cx, inr } from '../ui'
 import { FranchiseBar } from './ops/parts'
 import { useIndentRecords } from './ops/data'
@@ -78,6 +78,7 @@ function IndentRecord({ id }: { id: string | null }) {
   const toast = useToast()
   const { records, confirms } = useIndentRecords()
   const [ask, setAsk] = useState(false)
+  const can = useActionAccess()
   const rec = records.find((r) => r.id === id)
   if (!rec) return <MScreen><MEmpty title="Indent not found" text="Go back to the list and pick it again." /></MScreen>
   const revision = rec.trail.modifications.filter((m) => m.field === 'dailyIndent' || m.field === 'Daily Indent').pop()
@@ -114,13 +115,14 @@ function IndentRecord({ id }: { id: string | null }) {
         <MBanner tone="success" title="Confirmed">
           By {confirmed.by} · {fmtDateTime(confirmed.at)}
         </MBanner>
-      ) : (
+      ) : can(rec.kind === 'CBR' ? 'ops.cbr' : 'ops.cash-loading', 'Submit', true) ? (
+        // RBAC: confirming = Submit on the record's register (CBR / Cash Loading); legacy: always shown
         <MActionBar>
           <MButton block icon={Check} onClick={() => setAsk(true)}>
             Confirm withdrawal indent
           </MButton>
         </MActionBar>
-      )}
+      ) : null}
       <MConfirm open={ask} title="Confirm this withdrawal indent?" text={`${rec.atmId} · ${fmtDate(rec.date)} · ${rec.kind === 'CBR' ? 'injected' : 'loaded'} ${inr(rec.amount)}. You can't undo this.`} confirmLabel="Confirm" onConfirm={confirm} onClose={() => setAsk(false)} />
     </MScreen>
   )

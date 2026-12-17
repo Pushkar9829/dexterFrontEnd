@@ -7,6 +7,7 @@ import { apiEnabled } from '@/lib/api'
 import { periodLabel, uploadWla, uploadWlaAsync, withdrawWlaAsync } from '@/data/wlaStatements'
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MInput, MList, MPill, MRow, MScreen, MSection, MSegment, MSelect, MSheet, MTextarea, toneOfStatus } from '../../ui'
 import { lastMonth, MPassword, type AccountsData } from './shared'
+import { useActionAccess } from '../../nav'
 
 type Stmt = AccountsData['wlaStatements'][number]
 
@@ -26,6 +27,8 @@ export default function Wla({ d }: { d: AccountsData }) {
   const [reason, setReason] = useState('')
   const [wdBusy, setWdBusy] = useState(false)
   const [ask, setAsk] = useState(false)
+  // RBAC: upload / withdraw = WLA statements · Upload (the server also takes Verify); legacy: always shown, as today
+  const canUpload = useActionAccess()('ops.wla-statement', ['Upload', 'Verify'], true)
   const monthYear = periodLabel(period)
   const bad = d.wlaStatements.filter((w) => w.status === 'Returned' || w.status === 'Rejected')
   const rest = d.wlaStatements.filter((w) => !bad.includes(w))
@@ -90,11 +93,13 @@ export default function Wla({ d }: { d: AccountsData }) {
         )}
       </MSection>
 
-      <MActionBar>
-        <MButton block icon={Upload} disabled={!d.wlaSites.length} onClick={() => (setError(''), setUpOpen(true))}>
-          Upload statement
-        </MButton>
-      </MActionBar>
+      {canUpload ? (
+        <MActionBar>
+          <MButton block icon={Upload} disabled={!d.wlaSites.length} onClick={() => (setError(''), setUpOpen(true))}>
+            Upload statement
+          </MButton>
+        </MActionBar>
+      ) : null}
 
       <MSheet
         open={upOpen}
@@ -144,7 +149,7 @@ export default function Wla({ d }: { d: AccountsData }) {
         onClose={() => setSel(null)}
         footer={
           <>
-            {sel?.canWithdraw ? (
+            {sel?.canWithdraw && canUpload ? (
               <MButton variant="danger-soft" block icon={Undo2} onClick={() => setWd(sel)}>
                 Withdraw
               </MButton>

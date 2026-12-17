@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, apiEnabled, get, patch, post, put } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
+import { useAccess } from '@/lib/access'
 import { downloadAuthed } from '@/data/docsApi'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
 import { Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
@@ -76,7 +77,9 @@ export default function NonTxnPenalty() {
   const canView = opsCan('Penalty', 'View')
   const canProcess = opsCan('Penalty', 'Process')
   const canReview = opsCan('Penalty', 'Review')
-  const canApprove = opsCan('Penalty', 'Approve')
+  // RBAC phase 6: approve / reject decision = chain ops.penalty.decision · Approve (legacy / shadow → opsCan, unchanged)
+  const { canChain } = useAccess()
+  const canApprove = canChain('ops.penalty.decision', 'Approve', opsCan('Penalty', 'Approve'))
   const canControl = opsCan('Penalty', 'Control')
   const { values, page, update } = useUrlFilters(['tab', 'month', 'date', 'q', 'status', 'docket', 'amount', 'sort', 'dockets', 'by'] as const)
   const [limit, setLimit] = usePageSize(25)

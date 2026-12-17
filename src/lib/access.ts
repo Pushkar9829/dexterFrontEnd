@@ -30,6 +30,11 @@ export type AccessEffective = {
   engine: AccessEngine
   keys: Record<string, string[]>
   pages: string[]
+  /**
+   * RBAC phase 6: approval-chain transitions the user may act on, per chain key (backend chainCatalog.ts):
+   * { 'ops.alf.request': { Verify: true, Approve: false }, … }. Computed by the server for the current flag mode.
+   */
+  chains?: Record<string, Record<string, boolean>>
 }
 export type AccessMeData = AccessEffective & { canManagePermissions: boolean; isSuperAdmin: boolean }
 /** Catalogue module as far as menu gating needs it (GET /access/catalog). */
@@ -139,6 +144,21 @@ export function accessCanAny(key: string, actions: string[], legacy: Legacy, rol
   if (m) return actions.some((a) => allows(m, key, a))
   return legacyOf(legacy)
 }
+/**
+ * Approval-chain button check (RBAC phase 6). `transition` = the chain step the button runs (Verify, Approve, …; an
+ * array = any of, e.g. a reject that the verifier or the approver may do). Engine 'new' → the server's answer for the
+ * Super Admin's chain (role lists ∪ "alternatively" permissions, own-franchise / assigned-only rules) from
+ * /access/me `chains`; otherwise (legacy / shadow / not loaded / older server without `chains`) → `legacy`, today's rule.
+ * Record-level rules (maker-checker, thresholds, sign-offs already given) stay on the server.
+ */
+export function accessCanChain(chainKey: string, transition: string | string[], legacy: Legacy, role?: string): boolean {
+  const m = engineActive(role)
+  if (!m || !m.chains) return legacyOf(legacy)
+  if (m.superAdmin) return true
+  const row = m.chains[chainKey]
+  if (!row) return legacyOf(legacy)
+  return (Array.isArray(transition) ? transition : [transition]).some((t) => !!row[t])
+}
 /** Actions granted on a key by the new engine, or null when the legacy rules decide. */
 export function engineActions(key: string, role?: string): string[] | null {
   const m = engineActive(role)
@@ -171,6 +191,8 @@ export function useAccess() {
   return {
     can: (key: string, action: string, legacy: Legacy, role?: string) => accessCan(key, action, legacy, role),
     canAny: (key: string, actions: string[], legacy: Legacy, role?: string) => accessCanAny(key, actions, legacy, role),
+    /** Approval-chain step button: canChain('ops.alf.request', 'Approve', legacyRule). */
+    canChain: (chainKey: string, transition: string | string[], legacy: Legacy, role?: string) => accessCanChain(chainKey, transition, legacy, role),
     loading,
     perms,
     engine: (perms?.engine ?? 'legacy') as AccessEngine,

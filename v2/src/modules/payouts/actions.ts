@@ -3,7 +3,7 @@
 // server accepted it and the server's own message is shown when it refused; the current app's store is then reloaded
 // through its loaders so every other screen shows the server state. Without an API (local demo) the current app's
 // local functions run unchanged.
-import { apiEnabled, del, get, patch, post } from '@/lib/api'
+import { apiEnabled, del, get, isPendingApproval, patch, post } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { accountsLoader, auditLoader, monthlyLoader, planToApi, plansLoader, tlLoader } from '@/data/payoutApi'
 import { accountStore, logPayout, planMappingStore, planStore, tlStore, type BeneficiaryAccount, type PayoutBatch, type PayoutLine, type TlRule, type TlShare } from '@/data/payout'
@@ -16,7 +16,8 @@ import {
 } from '@/pages/payout/plans/model'
 import { addAdjustment, decideAdjustment, holdBatch, setStatus, unholdBatch, type Adjustment } from '@/pages/payout/monthly/lib'
 
-export type Outcome<T = unknown> = { ok: true; data: T } | { ok: false; error: string; code?: string }
+/** `pending` (RBAC phase 6): a 202 — the sign-off is stored, the next approver must sign; `error` = that message. */
+export type Outcome<T = unknown> = { ok: true; data: T } | { ok: false; error: string; code?: string; pending?: true }
 
 const B = (id: string) => `/payout/batches/${encodeURIComponent(id)}`
 const msg = (e: unknown) => (e instanceof Error && e.message ? e.message : 'The server did not accept this. Try again.')
@@ -39,7 +40,7 @@ async function call<T>(fn: () => Promise<T>): Promise<Outcome<T>> {
   try {
     out = { ok: true, data: await fn() }
   } catch (e) {
-    out = { ok: false, error: msg(e), code: code(e) }
+    out = isPendingApproval(e) ? { ok: false, error: e.message, code: e.code, pending: true } : { ok: false, error: msg(e), code: code(e) }
   }
   await refreshRuns()
   return out

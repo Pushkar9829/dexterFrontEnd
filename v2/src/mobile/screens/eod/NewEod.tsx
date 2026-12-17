@@ -9,6 +9,7 @@ import { useToast } from '~/ds/useToast'
 import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSelect, MSheet, inr, MTextarea } from '../../ui'
 import { AckBox, Steps, SumRow, signed, type Lang } from '../ops/parts'
 import { useStep } from '../ops/data'
+import { useActionAccess } from '../../nav'
 
 const STEPS = ['Request', 'Counter slip', 'Review']
 // v1 (Sumit) CBR popup: Note (₹) × Physical Count = Amount (₹); the total is applied to "Declared cash ₹".
@@ -26,7 +27,12 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
   const { sites } = useSites()
   const toast = useToast()
   const mySites = useMemo(() => crmEodSites(sites).filter((s) => s.frId === frId), [sites, frId])
-  const [mode, setModeRaw] = useState<Mode>('Routine EOD')
+  // RBAC: each purpose files a Routine or a Cash Audit EOD (Submit on that key); legacy: every purpose, as today
+  const can = useActionAccess()
+  const routineOk = can('ops.routine-eod', 'Submit', true)
+  const auditOk = can('ops.cash-audit-eod', 'Submit', true)
+  const purposes = EOD_PURPOSES.filter((p) => (purposeType(p) === 'Cash Audit' ? auditOk : routineOk))
+  const [mode, setModeRaw] = useState<Mode>(routineOk ? 'Routine EOD' : 'Cash Audit')
   const type: EodType = mode === 'Random' ? 'Cash Audit' : purposeType(mode)
   const purpose: EodPurpose = mode === 'Random' ? 'Cash Audit' : mode
   const setMode = (m: Mode) => {
@@ -99,10 +105,10 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
         <>
           <MField label="Purpose" required>
             <MSelect value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              {EOD_PURPOSES.map((p) => (
+              {purposes.map((p) => (
                 <option key={p}>{p}</option>
               ))}
-              <option value="Random">Random EOD</option>
+              {auditOk ? <option value="Random">Random EOD</option> : null}
             </MSelect>
           </MField>
           {mode === 'Random' ? <MBanner tone="info">Random EOD is a surprise cash audit of the machine. It is sent as a Cash Audit EOD with the reason “Random audit”.</MBanner> : null}

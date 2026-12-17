@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { ACK_VERSION, isOwnRecord } from '@/data/workflow'
 import { canCreateRole, canVerifyRole } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
@@ -27,6 +28,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
   const load = master.loader.use()
   const x = useCashExtras(reg.kind)[id]
   const role = useRole()
+  const { canChain } = useAccess()
   const navigate = useNavigate()
   const toast = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -53,9 +55,12 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
   const draftLike = rec.status === 'Draft' || rec.status === 'Returned for Correction'
   const frDraft = rec.status === 'Draft' && rec.channel === 'Franchise App'
   // CRM path: own Draft / Returned → Pending Approval; someone else's Pending Verification → verify
-  const canFinal = checker && ((draftLike && !frDraft) || (rec.status === 'Pending Verification' && !own && !rec.locked))
+  // RBAC phase 6: verify / submit for approval = chain step Verify (legacy / shadow → today's rule)
+  const chain = reg.kind === 'CBR' ? 'ops.cbr.record' : 'ops.cash-loading.record'
+  const chainChecker = canChain(chain, 'Verify', checker)
+  const canFinal = chainChecker && ((draftLike && !frDraft) || (rec.status === 'Pending Verification' && !own && !rec.locked))
   // other creators: the old submit with acknowledgement → CRM verification
-  const canAckSubmit = !checker && canCreateRole(role) && draftLike
+  const canAckSubmit = !chainChecker && canChain(chain, 'Submit', canCreateRole(role)) && draftLike
   const canEdit = draftLike || (rec.status === 'Pending Verification' && checker && !own && !rec.locked)
 
   const boxType = x?.boxType ?? 'Axis Indent'

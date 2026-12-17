@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { getServerRights, masterAccess, useRole } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
@@ -49,6 +50,7 @@ export default function ComplaintRecord() {
   const { complaintId = '' } = useParams()
   const toast = useToast()
   const rights = useComplaintRights()
+  const { canChain } = useAccess()
   const [params] = useSearchParams()
   const { isReport } = useReportMode()
   const tab = params.get('tab') || 'overview'
@@ -83,7 +85,9 @@ export default function ComplaintRecord() {
   const open = c.status === 'Open'
   const s = slaOf(c, now)
   const resolveWhy = open && rights.edit ? resolveBlock(c) : null
-  const closeWhy = c.status === 'Resolved' && rights.close ? closeBlock(c) : null
+  // RBAC phase 6: CRM verify / close = chain ops.complaints.crm-check · Verify (legacy / shadow → rights.close)
+  const canCrmCheck = canChain('ops.complaints.crm-check', 'Verify', rights.close)
+  const closeWhy = c.status === 'Resolved' && canCrmCheck ? closeBlock(c) : null
   const level = Math.max(c.escalationLevel, local?.escalationLevel ?? 1)
   const done = (next: ApiComplaint, msg: string) => {
     rec.setData({ ...next, repeatCount: c.repeatCount })
@@ -177,7 +181,7 @@ export default function ComplaintRecord() {
                 Update resolution
               </Button>
             ) : null}
-            {c.status === 'Resolved' && rights.close ? (
+            {c.status === 'Resolved' && canCrmCheck ? (
               <Button size="sm" icon="check" disabled={!!closeWhy} title={closeWhy ?? undefined} onClick={() => setDialog('close')}>
                 Verify and close
               </Button>

@@ -1,7 +1,7 @@
 // API adapters for the CBR / Cash Loading masters, the daily denomination CBR and the counter clears
 // (backend /cbr, /cash-loading, /cbr/daily, /my/cbr, /my/cash-loading). Only used when apiEnabled.
 // Type-only imports from ./cbr keep this module free of a runtime import cycle.
-import { api, get, patch, post, put, uploadFile } from '@/lib/api'
+import { api, get, isPendingApproval, patch, post, put, uploadFile } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { fromPaise, toPaise, errMsg, fetchAll } from './opsApi'
 import type { CashDoc, CashInput, CashKind, CashRecord, CorrectableKey, CounterClear, DailyCbr, GroupKey, Qty, Result } from './cbr'
@@ -96,7 +96,7 @@ export function toCashRecord(a: ApiCashRecord): CashRecord {
 }
 
 const ok = (id: string): Result => ({ ok: true, id })
-const fail = (e: unknown): Result => ({ ok: false, error: errMsg(e) })
+const fail = (e: unknown): Result => (isPendingApproval(e) ? { ok: false, error: e.message, pending: true } : { ok: false, error: errMsg(e) })
 
 /** Body for POST / PATCH /records from the frontend input (rupees → paise, documents → fileIds). */
 function recordBody(kind: CashKind, input: CashInput, create: boolean, asFranchise?: boolean) {
@@ -123,10 +123,9 @@ export function cashApi(kind: CashKind, putRec: (r: CashRecord) => void) {
   const base = () => cashBase(kind)
   const run = async (p: Promise<ApiCashRecord>): Promise<Result> => {
     try {
+      // RBAC phase 5/6 (engine 'new' + an extra sign-off in the approval chain): a 202 is thrown by api() as a
+      // PendingApprovalError → fail() returns { ok: false, pending: true, error: "Your approval is recorded — …" }
       const body = await p
-      // RBAC phase 5 (engine 'new' + an extra sign-off in the approval chain): signed, waiting for the next approver
-      const pend = body as unknown as { pendingApproval?: boolean; message?: string }
-      if (pend.pendingApproval) return { ok: false, error: pend.message ?? 'Signed — waiting for the next approver.' }
       const rec = toCashRecord(body)
       putRec(rec)
       return ok(rec.id)

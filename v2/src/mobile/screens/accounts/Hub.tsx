@@ -5,6 +5,7 @@ import { MBanner, MButton, MHero, MList, MPill, MRow, MScreen, MSection, MSkelet
 import { lastMonth, rs, type AccountsData, type AccountsNav, type AccountsView } from './shared'
 import { periodLabel } from '@/data/wlaStatements'
 import GstReadyPopup from './GstReadyPopup'
+import { ACCOUNTS_ACCESS, useActionAccess } from '../../nav'
 
 const MODULES = [
   ['gst-invoices', 'GST invoices'],
@@ -14,13 +15,17 @@ const MODULES = [
 ] as const
 
 export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
+  // RBAC: WLA statements / TDS letters rows and to-dos follow their Operations keys; legacy: always shown
+  const can = useActionAccess()
+  const viewOk = (v: AccountsView) => !(v in ACCOUNTS_ACCESS) || can(ACCOUNTS_ACCESS[v], ['View', 'View Own'], true)
+  const wlaOk = viewOk('wla')
   const gstTodo = d.gstRecords.filter((r) => r.status === 'Action Required')
   const gstReview = d.gstRecords.filter((r) => r.status === 'Submitted').length
   const clfPending = d.clfRecords.filter((r) => r.status === 'Pending Verification').length
   const clfOutstanding = d.clfRecords.reduce((a, r) => a + r.outstandingAmount, 0)
-  const wlaBad = d.wlaStatements.filter((w) => w.status === 'Returned' || w.status === 'Rejected')
+  const wlaBad = wlaOk ? d.wlaStatements.filter((w) => w.status === 'Returned' || w.status === 'Rejected') : []
   const prev = lastMonth()
-  const wlaMissing = d.wlaSites.filter((s) => !d.wlaStatements.some((w) => w.atmId === s.atmId && w.period === prev && w.status !== 'Withdrawn' && w.status !== 'Rejected'))
+  const wlaMissing = !wlaOk ? [] : d.wlaSites.filter((s) => !d.wlaStatements.some((w) => w.atmId === s.atmId && w.period === prev && w.status !== 'Withdrawn' && w.status !== 'Rejected'))
   const sdPending = d.sdMine.filter((x) => /pending/i.test(x.status)).length
   const bankPending = d.myRequests.length
   const headroom = Math.max(0, d.clfTotal - d.pendingCash)
@@ -128,7 +133,7 @@ export default function Hub({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
       {sections.map((s) => (
         <MSection key={s.title} title={s.title}>
           <MList>
-            {s.rows.map((r) => (
+            {s.rows.filter((r) => viewOk(r.v)).map((r) => (
               <MRow key={r.v} icon={r.icon} tone={r.tone} title={r.title} subtitle={r.sub} right={r.right} onClick={go(r.v)} />
             ))}
           </MList>

@@ -9,7 +9,7 @@ import {
   TrendingUp, ScrollText, Database,
 } from 'lucide-react'
 import type { Tone } from './ui'
-import { useAccess } from '@/lib/access'
+import { useAccess, type Legacy } from '@/lib/access'
 
 export type ScreenId =
   | 'home' | 'sites' | 'operations' | 'payout' | 'more'
@@ -59,17 +59,21 @@ export const SCREENS: Record<ScreenId, ScreenMeta> = {
 }
 
 /**
- * RBAC phase 4: screens governed by a catalogue key on the franchise-app panel. Shown when the user has View or
- * View Own on the key — only when the Super Admin's permissions decide (engine 'new'); in legacy mode every screen
- * stays open as before (the server still checks each call). Screens not listed (home, sites, payout, profile, help,
- * documents, …) are the franchise's own records and are always open.
+ * RBAC phase 4: screens governed by catalogue key(s) on the franchise-app panel. Shown when the user has View or
+ * View Own on one of the keys — only when the Super Admin's permissions decide (engine 'new'); in legacy mode every
+ * screen stays open as before (the server still checks each call). A list = any of them: the CBR screen routes a
+ * Full-Funding ATM to CBR and a Self-Funding ATM to Cash Loading, the EOD screen holds Routine and Cash Audit EODs.
+ * Screens not listed (home, sites, payout, accounts hub, legal, uploads, profile, help, documents, …) are the
+ * franchise's own records on self-service endpoints that no catalogue key governs (/my/finance, /my/legal,
+ * /my/installations, /payout/self, …); they stay open. Inside Accounts the WLA statements and TDS letters views are
+ * gated with ACCOUNTS_ACCESS.
  */
-export const SCREEN_ACCESS: Partial<Record<ScreenId, string>> = {
-  cbr: 'ops.cbr',
-  eod: 'ops.routine-eod',
+export const SCREEN_ACCESS: Partial<Record<ScreenId, string | string[]>> = {
+  cbr: ['ops.cbr', 'ops.cash-loading'],
+  eod: ['ops.routine-eod', 'ops.cash-audit-eod'],
   alf: 'ops.alf',
-  'indent-confirmation': 'ops.cash-loading',
-  'cash-balance': 'ops.cash-loading',
+  'indent-confirmation': ['ops.cbr', 'ops.cash-loading'],
+  'cash-balance': ['ops.cbr', 'ops.cash-loading'],
   'sf-forecast': 'ops.forecasting',
   'rp-rolls': 'ops.rp-rolls',
   dms: 'ops.dms',
@@ -78,12 +82,29 @@ export const SCREEN_ACCESS: Partial<Record<ScreenId, string>> = {
   'failed-txns': 'ops.field-dispute',
   transactions: 'ops.txn-data',
 }
+/** Accounts inner views governed by an Operations key (the rest of Accounts is /my/finance, always open). */
+export const ACCOUNTS_ACCESS: Record<string, string> = { wla: 'ops.wla-statement', tds: 'ops.tds-letter' }
+const keysOf = (k: string | string[]) => (Array.isArray(k) ? k : [k])
+
 /** `const allowed = useScreenAccess(); allowed('cbr')` — same useAccess() check as the web menu. */
 export function useScreenAccess() {
   const access = useAccess()
   return (id: ScreenId) => {
     const key = SCREEN_ACCESS[id]
-    return !key || access.canAny(key, ['View', 'View Own'], true)
+    return !key || keysOf(key).some((k) => access.canAny(k, ['View', 'View Own'], true))
+  }
+}
+
+/**
+ * Action buttons: `const can = useActionAccess(); can('ops.alf', 'Request', true)`. Any of the keys × any of the
+ * actions. `legacy` = today's rule, verbatim (the franchise app shows its buttons to every franchise user: `true`);
+ * it answers in engine 'legacy' / 'shadow', the Super Admin's grants answer in 'new'.
+ */
+export function useActionAccess() {
+  const access = useAccess()
+  return (key: string | string[], actions: string | string[], legacy: Legacy) => {
+    const acts = keysOf(actions)
+    return keysOf(key).some((k) => access.canAny(k, acts, legacy))
   }
 }
 

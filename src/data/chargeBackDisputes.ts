@@ -8,7 +8,7 @@ import { actorName, emitWorkflow, hierarchyStore, logAudit, nowIso, scheduleStor
 import { atmInfo, normaliseDate, sourceRecordsFor } from '@/pages/operations/recon2/atmDirectory'
 import { legacyCbrSite } from '@/data/cbrSites'
 import { siteAt, resolveSite } from '@/lib/siteRef'
-import { get as httpGet, post as httpPost } from '@/lib/api'
+import { get as httpGet, post as httpPost, isPendingApproval } from '@/lib/api'
 import { apiEnabled, createLoader, errMsg, fetchAll, fromPaise, toPaise } from './opsApi'
 
 export const CB_STAGES = ['New', 'CRM Review', 'Franchise Response', 'Submitted', 'Closed'] as const
@@ -327,7 +327,8 @@ export function processDueReminders(now = Date.now()) {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
-type Result = { ok: true; id: string } | { ok: false; error: string }
+/** `pending` (RBAC phase 6): a 202 — the sign-off is stored, the next approver must sign; `error` = that message. */
+type Result = { ok: true; id: string } | { ok: false; error: string; pending?: true }
 const get = (id: string) => chargeBackStore.get().find((r) => r.id === id)
 const patch = (id: string, fn: (r: ChargeBackDisputeRecord) => ChargeBackDisputeRecord) => chargeBackStore.set((p) => p.map((r) => (r.id === id ? fn(r) : r)))
 const vars = (r: ChargeBackDisputeRecord, status: string) => ({ Site_ID: r.siteId, ATM_ID: r.atmId, Franchise_Name: r.franchiseName, Current_Status: status })
@@ -592,6 +593,8 @@ async function actCb(fn: () => Promise<ApiCb>): Promise<Result> {
     upsertCb(rec)
     return { ok: true, id: rec.id }
   } catch (e) {
+    // RBAC phase 6: 202 "approval recorded — waiting for the next approver" (api() throws it; nothing is cached)
+    if (isPendingApproval(e)) return { ok: false, error: e.message, pending: true }
     return { ok: false, error: errMsg(e) }
   }
 }

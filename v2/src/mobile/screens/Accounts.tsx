@@ -1,6 +1,6 @@
 // Accounts hub: what is due / pending across the franchise's finance registers, then one section per register.
 // Each section is an inner view (?view=…) so the phone's Back closes it. Parts live in ./accounts/.
-import { useView } from '../nav'
+import { ACCOUNTS_ACCESS, useActionAccess, useView } from '../nav'
 import { useAccounts, type AccountsView } from './accounts/shared'
 import Hub from './accounts/Hub'
 import BankAccount from './accounts/BankAccount'
@@ -18,7 +18,11 @@ import SdForm from './accounts/SdForm'
 export default function Accounts() {
   const nav = useView<AccountsView>('hub')
   const d = useAccounts()
-  const { view, id } = nav
+  const can = useActionAccess()
+  const { id } = nav
+  // RBAC: WLA statements / TDS letters follow their Operations keys (View / View Own); legacy: always open
+  const blocked = nav.view in ACCOUNTS_ACCESS && !can(ACCOUNTS_ACCESS[nav.view], ['View', 'View Own'], true)
+  const view: AccountsView = blocked ? 'hub' : nav.view
   switch (view) {
     case 'settlement':
     case 'payout':

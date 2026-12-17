@@ -9,7 +9,7 @@ import { atmInfo, atmOptions } from '@/pages/operations/recon2/atmDirectory'
 import { fmtDt, rupees } from '@/pages/operations/recon2/util'
 import { useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { useMobileNav, useView } from '../nav'
+import { useActionAccess, useMobileNav, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MConfirm, MEmpty, MHero, MList, MPill, MRow, MScreen, MSearch } from '../ui'
 import { MSteps } from './complaints/parts'
 import { CustomerStep, ReviewStep, STEP_KEYS, TxnStep, machineTypeOf } from './failedTxns/RaiseSteps'
@@ -32,6 +32,8 @@ export default function FailedTxns() {
   const { state } = useLocation()
   const { setParams } = useMobileNav()
   const v = useView<'list' | 'record' | 'new'>('list')
+  // RBAC: raising = Failed txns dispute · Raise (the server also takes Verify); legacy: always shown, as today
+  const canRaise = useActionAccess()('ops.field-dispute', ['Raise', 'Verify'], true)
   const defaultAtm = atms.find((a) => atmInfo(a).funding === 'Self Funding') ?? atms[0] ?? ''
   const [form, setForm] = useState<FtdInput>(() => blank(defaultAtm))
   const f = form.atmId ? form : { ...form, atmId: defaultAtm }
@@ -53,7 +55,7 @@ export default function FailedTxns() {
     )
   }
 
-  if (v.view === 'new') {
+  if (v.view === 'new' && canRaise) {
     const step: Step = (STEPS as readonly string[]).includes(v.id ?? '') ? (v.id as Step) : 'txn'
     const idx = STEPS.indexOf(step)
     const next = () => {
@@ -140,11 +142,13 @@ export default function FailedTxns() {
       ) : (
         <MEmpty icon={RotateCcw} title={`No disputes for ${info.franchiseName} yet`} text="Disputes you raise show here with their progress." />
       )}
-      <MActionBar>
-        <MButton block icon={Plus} onClick={() => (setErrors({}), v.open('new', 'txn'))}>
-          Raise a dispute
-        </MButton>
-      </MActionBar>
+      {canRaise ? (
+        <MActionBar>
+          <MButton block icon={Plus} onClick={() => (setErrors({}), v.open('new', 'txn'))}>
+            Raise a dispute
+          </MButton>
+        </MActionBar>
+      ) : null}
     </MScreen>
   )
 }

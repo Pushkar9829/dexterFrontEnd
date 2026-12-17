@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
+import { useAccess } from '@/lib/access'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
@@ -52,6 +53,8 @@ export default function Expenses() {
   const toast = useToast()
   const allow = useCanIn('HRMS')
   const approver = allow('Approve')
+  // RBAC phase 6: a row's decision runs the claim's current stage of chain hr.expenses.claim (legacy / shadow → approver)
+  const { canChain } = useAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
@@ -249,7 +252,7 @@ export default function Expenses() {
                     header: '',
                     align: 'right',
                     cell: (c: Claim) =>
-                      c.status === 'Pending' && approver && !isOwnClaim(c) ? (
+                      c.status === 'Pending' && canChain('hr.expenses.claim', c.stage || ['Senior', 'HR', 'Admin', 'Finance'], approver) && !isOwnClaim(c) ? (
                         <span className="flex justify-end gap-1 whitespace-nowrap">
                           <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
                             Approve

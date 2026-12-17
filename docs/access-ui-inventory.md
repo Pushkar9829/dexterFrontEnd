@@ -161,3 +161,42 @@ legacy argument is still the old role rule verbatim, so legacy / shadow behaviou
 * The approval buttons themselves keep their phase-4 checks (`opsCan` etc.); in engine `new` a chain-only approver
   (role list without the catalogue grant) is accepted by the server but may not see the button until it is also
   granted — follow-up: expose the user's chain steps in `/access/me`.
+
+## G. Phase 6 — chain-aware buttons, 202 sign-offs, franchise app
+
+* `src/lib/access.ts`: `/access/me` now carries `chains` (`{ [chainKey]: { [transition]: boolean } }`);
+  `accessCanChain(chainKey, transition | transition[], legacy, role?)` / `useAccess().canChain(...)` — engine `new` →
+  the server's chain answer (role lists ∪ alternatives); legacy / shadow / not loaded / older server → `legacy`.
+* Approval buttons of the 17 chains wrapped (`legacy` = the old check verbatim, record rules kept outside):
+
+| Chain | File | Transition(s) |
+|---|---|---|
+| `ops.cbr.record` / `ops.cash-loading.record` | v2/src/modules/operations/cash/CashRecord.tsx, CashReview.tsx | Verify, Approve, Return/Reject `Verify\|Approve` (Reject at Pending Approval = Approve), Submit |
+| `ops.routine-eod.request` / `ops.cash-audit-eod.request` | operations/eod/EodRecord.tsx | Verify, Approve, Return/Reject `Verify\|Approve` |
+| `ops.monthly-eod.month` | operations/eod/MonthlyEod.tsx | Verify, Approve |
+| `ops.alf.request` | operations/alf/AlfRegister.tsx | Verify, Approve, Reject `Verify\|Approve` |
+| `ops.forecasting.cash` / `ops.forecasting.alf` | operations/business/BmCashForecast.tsx, AlfForecast.tsx | Approve (legacy `true`: no check existed) |
+| `ops.field-dispute.case` | service/disputes/FtdRecord.tsx | Verify, Process, Approve, Return `Verify\|Process\|Approve`, Reject `Verify\|Approve` |
+| `ops.chargeback.case` | service/disputes/CbRecord.tsx | Review, Approve (approve + send back) |
+| `ops.complaints.crm-check` | service/complaints/ComplaintRecord.tsx | Verify (verify & close) |
+| `ops.penalty.decision` | operations/nontxn/NonTxnPenalty.tsx | Approve |
+| `projects.site-closure.fnf` | closure/ClosureRecord.tsx | Approve (approve / reject) |
+| `ops.wla-indent.indent` | operations/wlaindent/WlaIndent.tsx | Review, Approve, Reject `Approve\|Review` |
+| `ops.postal.outward` | operations/daak/OutwardTab.tsx | Approve |
+| `hr.expenses.claim` | people/hrms/ExpenseRecord.tsx, Expenses.tsx | the claim's stage (Senior / HR / Admin / Finance) |
+| `finance.payouts.batch` | payouts/RunRecord.tsx, Release.tsx | Submit, Approve (approve / reject), Release |
+
+* 202 handling: `src/lib/api.ts` throws a 202 `{ pendingApproval: true }` body as `PendingApprovalError`
+  (`isPendingApproval`), so no store caches it as a record; `opsApi` / `bizApi` `toastError` show it as an info toast;
+  the data wrappers (`cbrApi`, `alfApi`, `failedTxnDisputes`, `chargeBackDisputes`, `daakData`, payouts `actions.ts`)
+  return `{ ok: false, pending: true, error }`. The 9 multi-sign screens (CBR / Cash Loading, ALF, FTD, chargeback,
+  WLA indent, outward dak, site closure, payout batch) show "Your approval is recorded — waiting for …", re-read the
+  record, and show `<ChainSignoffs>` (`v2/src/shell/ChainSignoffs.tsx`, `GET /access/chains/:key/signoffs/:refId`;
+  renders nothing when no sign-off is pending).
+* Franchise app (`v2/src/mobile`): `SCREEN_ACCESS` entries may list several keys (CBR or Cash Loading, Routine or
+  Cash Audit EOD), WLA / TDS views gated by `ops.wla-statement` / `ops.tds-letter`, and the create / submit / raise
+  buttons go through `useActionAccess()` (legacy argument `true` = today). Data scope: the app uses `/my/*` and the
+  franchise-scoped shared endpoints only (server `ownFranchiseOnly` / `frScope`). Open points: some loaders still
+  request blocked modules in `new` mode (403 ignored); backend catalogue panels should tag `ops.forecasting`,
+  `ops.rp-rolls`, `ops.txn-data`, `ops.monthly-eod` as franchise-app keys; a few `/my/*` writes are looser on the
+  server than in the UI.

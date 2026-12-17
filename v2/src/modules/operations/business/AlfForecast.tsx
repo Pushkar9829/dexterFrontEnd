@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react'
 import { apiAlfStatus, apiDeleteAlf, apiEnabled, apiSaveAlf } from '@/data/payoutApi'
 import { downloadCsv } from '@/lib/export'
+import { useAccess } from '@/lib/access'
 import { useSites, type Site } from '@/data/network'
 import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type AlfRow, nowIso } from '@/data/payout'
 import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal, type MakerMeta } from '@/pages/payout/business/bmStore'
@@ -500,6 +501,9 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
 
 function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf: (id: string) => string }) {
   const toast = useToast()
+  // RBAC phase 6: approve / reject = chain ops.forecasting.alf · Approve (legacy / shadow → shown as today)
+  const { canChain } = useAccess()
+  const canDecide = canChain('ops.forecasting.alf', 'Approve', true)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState('')
   const { search, list, visible, pager } = useTabList(url, rows, (r, s) => r.atmId.toLowerCase().includes(s))
@@ -533,12 +537,16 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
           <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ATM ID…" aria-label="Search ATM ID" />
           <span className="ml-auto" />
-          <Button size="sm" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
-            Approve ({sel.size})
-          </Button>
-          <Button size="sm" variant="danger" icon="x" loading={busy === 'bulk-Rejected'} onClick={() => void decide([...sel], 'Rejected', 'bulk-Rejected')}>
-            Reject
-          </Button>
+          {canDecide ? (
+            <>
+              <Button size="sm" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
+                Approve ({sel.size})
+              </Button>
+              <Button size="sm" variant="danger" icon="x" loading={busy === 'bulk-Rejected'} onClick={() => void decide([...sel], 'Rejected', 'bulk-Rejected')}>
+                Reject
+              </Button>
+            </>
+          ) : null}
           <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
             Download
           </Button>
@@ -559,6 +567,7 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
               key: 'act',
               header: 'Action',
               cell: (r: AlfRow) => {
+                if (!canDecide) return '—'
                 const block = checkerBlock(makerOf(r.id))
                 return (
                   <span className="flex gap-1" title={block ?? undefined}>
@@ -579,6 +588,9 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
 
 function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; locOf: Map<string, Loc>; metaFor: (id: string) => MakerMeta }) {
   const toast = useToast()
+  // RBAC phase 6: reverse = chain ops.forecasting.alf · Approve (legacy / shadow → shown as today)
+  const { canChain } = useAccess()
+  const canReverse = canChain('ops.forecasting.alf', 'Approve', true)
   const status = url.values.hstatus || 'all'
   const [busy, setBusy] = useState('')
   const byStatus = useMemo(() => rows.filter((r) => status === 'all' || r.status === status).sort((a, b) => b.start.localeCompare(a.start)), [rows, status])
@@ -649,7 +661,7 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
             key: 'act',
             header: 'Action',
             cell: (r: AlfRow) =>
-              r.status === 'Approved' ? (
+              r.status === 'Approved' && canReverse ? (
                 <Button size="sm" variant="ghost" icon="arrowLeft" loading={busy === r.id} onClick={() => void reverse(r)}>
                   Reverse
                 </Button>

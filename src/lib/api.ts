@@ -55,6 +55,32 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * RBAC phase 6 — body of a 202 from a multi-sign approval-chain step (engine 'new' + an extra sign-off configured by
+ * the Super Admin): the caller's signature is stored, the transition has NOT run, `next` must sign first.
+ * `api()` throws it as a PendingApprovalError so a 202 body is never mistaken for the updated record.
+ */
+export type PendingApprovalBody = {
+  pendingApproval: true
+  chain: string
+  signed: { label: string; name: string; at?: string }[]
+  next: string
+  /** Who may sign next (role names / permissions), when the server sends it. */
+  nextWho?: string[]
+  remaining: number
+  message?: string
+}
+export const pendingApprovalMessage = (b: Pick<PendingApprovalBody, 'next' | 'nextWho' | 'message'>) =>
+  b.message ?? `Your approval is recorded — waiting for "${b.next}"${b.nextWho?.length ? ` (${b.nextWho.join(', ')})` : ''}.`
+export class PendingApprovalError extends ApiError {
+  body: PendingApprovalBody
+  constructor(body: PendingApprovalBody) {
+    super(202, 'PENDING_APPROVAL', pendingApprovalMessage(body), body)
+    this.body = body
+  }
+}
+export const isPendingApproval = (e: unknown): e is PendingApprovalError => e instanceof PendingApprovalError
+
 let refreshing: Promise<boolean> | null = null
 async function refreshTokens(): Promise<boolean> {
   if (!tokens) return false
@@ -109,6 +135,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
     const e = (data as { error?: { code?: string; message?: string; details?: unknown } })?.error
     throw new ApiError(res.status, e?.code ?? `HTTP_${res.status}`, e?.message ?? res.statusText, e?.details)
   }
+  if (res.status === 202 && data && typeof data === 'object' && (data as { pendingApproval?: unknown }).pendingApproval === true) throw new PendingApprovalError(data as PendingApprovalBody)
   return data as T
 }
 

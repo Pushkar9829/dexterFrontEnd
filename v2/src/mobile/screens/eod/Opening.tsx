@@ -5,6 +5,7 @@ import { addEventAsync, emptyEvent, frUser, useEod, validateEvent, type EventInp
 import { inr } from '@/pages/operations/eod2/fmt'
 import { useToast } from '~/ds/useToast'
 import { MActionBar, MButton, MCard, MConfirm, MEmpty, MField, MFilePick, MInput, MList, MRow, MScreen } from '../../ui'
+import { useActionAccess } from '../../nav'
 import { SumRow, signed } from '../ops/parts'
 
 export function EodOpening({ id, onDone }: { id: string | null; onDone: () => void }) {
@@ -16,7 +17,10 @@ export function EodOpening({ id, onDone }: { id: string | null; onDone: () => vo
   const [err, setErr] = useState<Record<string, string>>({})
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
+  const can = useActionAccess()
   if (!r) return <MScreen><MEmpty title="EOD not found" text="Go back and open the EOD again." /></MScreen>
+  // RBAC: recording an opening = Submit on the EOD's type (Routine / Cash Audit); legacy: always, as today
+  if (!can(r.type === 'Cash Audit' ? 'ops.cash-audit-eod' : 'ops.routine-eod', 'Submit', true)) return <MScreen><MEmpty title="Not available for your account" text="Recording a vault opening is not in your permissions." /></MScreen>
   if (!(r.stage === 'OTC Generated' || (r.stage === 'Vault Opened' && r.type === 'Cash Audit'))) return <MScreen><MEmpty title="No opening needed now" text={`${r.id} is at “${r.stage}”.`} /></MScreen>
   const n = r.events.length + 1
   const set = (k: keyof EventInput) => (e: React.ChangeEvent<HTMLInputElement>) => setEv((p) => ({ ...p, [k]: e.target.value }))

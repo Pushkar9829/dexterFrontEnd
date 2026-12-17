@@ -6,11 +6,13 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addHrmsExpense } from '@/data/hrmsExpenses'
 import { apiEnabled } from '@/data/opsApi'
+import { useAccess } from '@/lib/access'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 import { addressSnapshot, useAddresses, useHierarchy } from '@/data/workflow'
 import { useSites } from '@/data/network'
 import {
   DELIVERY_STATUSES,
-  approveOutwardAsync, attachOutwardFileAsync, createDakExpenseAsync, createOutwardAsync, setDeliveryStatusAsync, useDaakState,
+  approveOutwardAsync, attachOutwardFileAsync, createDakExpenseAsync, createOutwardAsync, daakLoader, setDeliveryStatusAsync, useDaakState,
   type DeliveryStatus, type OutwardCheque, type OutwardDak, type OutwardInput,
 } from '@/data/daakData'
 import { canApprove, canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
@@ -351,6 +353,10 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
   const [pod, setPod] = useState<PickedFile | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState('')
+  const [signKey, setSignKey] = useState(0)
+  // RBAC phase 6: admin approval = chain ops.postal.outward · Approve (legacy / shadow → today's canApprove, unchanged)
+  const { canChain } = useAccess()
+  const chainApp = canChain('ops.postal.outward', 'Approve', canApp)
   const exp = expenses.find((e) => e.ref === rec.expenseRef)
   const own = [rec.trail.createdBy, rec.trail.submittedBy].includes(me)
 
@@ -368,7 +374,12 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
     setBusy('approve')
     const res = await approveOutwardAsync(rec.id).finally(() => setBusy(''))
     if (res.ok) toast.success('Dispatch approved')
-    else toast.error(res.error)
+    else if (res.pending) {
+      // RBAC phase 6: 202 — the approval is recorded, the next approver must sign; not a failure
+      toast.info(res.error)
+      void daakLoader.reload()
+    } else toast.error(res.error)
+    setSignKey((k) => k + 1)
   }
   const expense = async () => {
     setBusy('expense')
@@ -405,7 +416,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
         <Badge tone={deliveryTone(rec.deliveryStatus)} dot>{rec.deliveryStatus}</Badge>
         <Badge tone={rec.approval === 'Approved' ? 'success' : 'warning'}>{rec.approval === 'Approved' ? 'Approved' : 'Approval pending'}</Badge>
         <div className="ml-auto flex flex-wrap gap-2">
-          {rec.approval === 'Pending' && canApp ? (
+          {rec.approval === 'Pending' && chainApp ? (
             <Button size="sm" icon="checkCircle" loading={busy === 'approve'} disabled={own} title={own ? 'Maker-checker: you created this dispatch' : undefined} onClick={() => void approve()}>
               Approve dispatch
             </Button>
@@ -417,6 +428,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
           ) : null}
         </div>
       </div>
+      {rec.approval === 'Pending' ? <ChainSignoffs className="mb-3" chain="ops.postal.outward" refId={rec.id} reloadKey={signKey} /> : null}
       <Tabs
         value={tab}
         onChange={(v: string) => setTab(v as typeof tab)}

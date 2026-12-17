@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
 import { CORRECTABLE, canApproveRole, canCreateRole, canVerifyRole, clBalance, type CashRecord, type CorrectableKey, type Result } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
@@ -15,6 +16,7 @@ import { MAX_DOC_BYTES, makeDoc } from './docs'
 import { timeLabelOf, useCashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
 import { WlaIndentRef } from '../wlaindent/WlaIndentRef'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 
 type Dialog = null | 'return' | 'reject' | 'correct'
 
@@ -29,6 +31,8 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const toast = useToast()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [busy, setBusy] = useState(false)
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const rec = list.find((r) => r.id === id)
   const crumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
 
@@ -44,16 +48,30 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
     )
 
   const own = isOwnRecord(rec.trail)
+  // RBAC phase 6: chain-aware step buttons (legacy / shadow → today's role rule, unchanged)
+  const chain = rec.kind === 'CBR' ? 'ops.cbr.record' : 'ops.cash-loading.record'
   const checker = canVerifyRole(role)
   const approver = canApproveRole(role)
+  const canVerify = canChain(chain, 'Verify', checker)
+  const canApprove = canChain(chain, 'Approve', approver)
   const pending = rec.status === 'Pending Verification' || rec.status === 'Pending Approval'
   const canDecide = rec.status === 'Pending Verification' ? checker : approver
+  const canReturn = canChain(chain, ['Verify', 'Approve'], canDecide)
+  const canReject = rec.status === 'Pending Verification' ? canChain(chain, ['Verify', 'Approve'], canDecide) : canChain(chain, 'Approve', canDecide)
   const run = async (p: Promise<Result>, ok: string) => {
     setBusy(true)
     const res = await p
     setBusy(false)
+    if (!res.ok && res.pending) {
+      // 202: the sign-off is recorded, the next approver must sign — not a failure; re-read the record + sign-offs
+      toast.info(res.error)
+      void master.loader.reload()
+      setSignKey((k) => k + 1)
+      return true
+    }
     if (!res.ok) toast.error(res.error)
     else toast.success(ok)
+    setSignKey((k) => k + 1)
     return res.ok
   }
   const tasks = wf.tasks.filter((t) => t.refId === rec.id)
@@ -82,25 +100,25 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
                 Check and edit
               </Button>
             ) : null}
-            {rec.status === 'Pending Verification' && checker ? (
+            {rec.status === 'Pending Verification' && canVerify ? (
               <Button size="sm" icon="shield" loading={busy} onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}>
                 Verify
               </Button>
             ) : null}
-            {rec.status === 'Pending Approval' && approver ? (
+            {rec.status === 'Pending Approval' && canApprove ? (
               <Button size="sm" icon="lock" loading={busy} onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}>
                 Approve and lock
               </Button>
             ) : null}
-            {pending && canDecide ? (
-              <>
-                <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>
-                  Return for correction
-                </Button>
-                <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>
-                  Reject
-                </Button>
-              </>
+            {pending && canReturn ? (
+              <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>
+                Return for correction
+              </Button>
+            ) : null}
+            {pending && canReject ? (
+              <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>
+                Reject
+              </Button>
             ) : null}
             {rec.locked && approver ? (
               <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>
@@ -116,6 +134,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
           You ({actorName()}) created or submitted this record, so you cannot verify, approve, return or reject it.
         </Alert>
       ) : null}
+      <ChainSignoffs chain={chain} refId={rec.id} reloadKey={`${signKey}-${rec.status}-${rec.statusLog.length}`} />
       {rec.status === 'Returned for Correction' ? <Alert tone="warning" title={`Returned by ${rec.trail.returnedBy ?? '—'}`}>{rec.trail.returnReason}</Alert> : null}
       {rec.status === 'Rejected' ? <Alert tone="error" title={`Rejected by ${rec.trail.returnedBy ?? '—'}`}>{rec.rejectReason}</Alert> : null}
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
+import { useAccess } from '@/lib/access'
 import { Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -19,6 +20,7 @@ export default function ExpenseRecord() {
 function ClaimView({ claimNo }: { claimNo: string }) {
   const toast = useToast()
   const allow = useCanIn('HRMS')
+  const { canChain } = useAccess()
   const claim = useApi(() => get<Claim>(`/hrms/expenses/${encodeURIComponent(claimNo)}`), [claimNo])
   const [decide, setDecide] = useState<{ claim: Claim; decision: 'Approved' | 'Rejected' } | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -37,7 +39,8 @@ function ClaimView({ claimNo }: { claimNo: string }) {
 
   const own = isOwnClaim(c)
   const editable = own && (c.status === 'Draft' || c.status === 'Rejected') && allow('Create')
-  const canDecide = c.status === 'Pending' && allow('Approve') && !own
+  // RBAC phase 6: the decision runs the claim's current stage of chain hr.expenses.claim (legacy / shadow → HRMS Approve)
+  const canDecide = c.status === 'Pending' && canChain('hr.expenses.claim', c.stage || ['Senior', 'HR', 'Admin', 'Finance'], () => allow('Approve')) && !own
   const field = c.segment === 'Field'
 
   const submit = async () => {

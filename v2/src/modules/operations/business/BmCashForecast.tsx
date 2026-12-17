@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiEnabled, apiForecastStatus, apiSaveForecast } from '@/data/payoutApi'
 import { downloadCsv } from '@/lib/export'
+import { useAccess } from '@/lib/access'
 import { useSites } from '@/data/network'
 import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type ForecastRow, nowIso } from '@/data/payout'
 import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal } from '@/pages/payout/business/bmStore'
@@ -29,6 +30,9 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
   const sites = useSites()
   const local = useBmLocal()
   const toast = useToast()
+  // RBAC phase 6: approve / reject = chain ops.forecasting.cash · Approve (legacy / shadow → shown as today)
+  const { canChain } = useAccess()
+  const canDecide = canChain('ops.forecasting.cash', 'Approve', true)
   const { values, page, update } = useUrlFilters(KEYS)
   const [limit, setLimit] = usePageSize(10)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
@@ -300,12 +304,16 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
           <Button size="sm" variant="secondary" icon="send" loading={busy === 'Submitted'} onClick={() => void bulk('Submitted')}>
             Submit
           </Button>
-          <Button size="sm" variant="secondary" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
-            Approve
-          </Button>
-          <Button size="sm" variant="danger" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
-            Reject
-          </Button>
+          {canDecide ? (
+            <>
+              <Button size="sm" variant="secondary" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
+                Approve
+              </Button>
+              <Button size="sm" variant="danger" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
+                Reject
+              </Button>
+            </>
+          ) : null}
           <Button size="sm" variant="ghost" icon="download" onClick={exportCsv}>
             Download
           </Button>

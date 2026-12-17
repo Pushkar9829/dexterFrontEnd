@@ -26,6 +26,9 @@ export default function Home() {
   const { go } = useMobileNav()
   const allowed = useScreenAccess()
   const { k, sites, overview, growth, recent, attention } = useHomeData()
+  // RBAC: items / figures of a screen the user cannot open are left out (legacy mode: every screen is allowed)
+  const todo = attention.filter((a) => allowed(a.to))
+  const txnOk = allowed('transactions')
   if (!user) return null
   const frName = user.isPreview ? user.roleTitle : (user.franchise?.name ?? user.roleTitle)
 
@@ -68,10 +71,10 @@ export default function Home() {
             <span className="mt-1 block text-[16px] font-bold tabular-nums">{overview.payout !== null ? inrP(overview.payout, 0) : '—'}</span>
             <span className="block text-[10px] text-white/70">{overview.payout === null ? 'Not processed yet' : overview.credited ? 'Credited' : 'Processing'}</span>
           </button>
-          <button type="button" onClick={() => go('transactions')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+          <button type="button" onClick={() => go('transactions')} disabled={!txnOk} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
             <span className="block text-[11px] leading-tight text-white/75">Last month TXNs</span>
-            <span className="mt-1 block text-[16px] font-bold tabular-nums">{n(overview.txns)}</span>
-            {growth !== null && k.latestMonth === overview.month ? (
+            <span className="mt-1 block text-[16px] font-bold tabular-nums">{txnOk ? n(overview.txns) : '—'}</span>
+            {txnOk && growth !== null && k.latestMonth === overview.month ? (
               <span className={cx('inline-flex items-center gap-0.5 text-[10px] font-semibold', growth >= 0 ? 'text-emerald-100' : 'text-rose-100')}>
                 {growth >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
                 {growth >= 0 ? '+' : ''}
@@ -79,18 +82,18 @@ export default function Home() {
               </span>
             ) : null}
           </button>
-          <button type="button" onClick={() => go('transactions')} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
+          <button type="button" onClick={() => go('transactions')} disabled={!txnOk} className="rounded-xl bg-white/12 p-2.5 text-left active:bg-white/20">
             <span className="block text-[11px] leading-tight text-white/75">Average TXN per day</span>
-            <span className="mt-1 block text-[16px] font-bold tabular-nums">{overview.txns ? n(Math.round(overview.avgPerDay)) : '—'}</span>
+            <span className="mt-1 block text-[16px] font-bold tabular-nums">{txnOk && overview.txns ? n(Math.round(overview.avgPerDay)) : '—'}</span>
           </button>
         </div>
       </section>
 
       {/* What to do now */}
       <MSection title="Needs your attention">
-        {attention.length ? (
+        {todo.length ? (
           <MList>
-            {attention.filter((a) => allowed(a.to)).map((a) => (
+            {todo.map((a) => (
               <MRow key={a.key} icon={SCREENS[a.to].icon} tone={a.tone} title={a.title} subtitle={a.subtitle} onClick={() => go(a.to)} />
             ))}
           </MList>
@@ -102,18 +105,20 @@ export default function Home() {
       </MSection>
 
       {/* KPIs (v1's two metric sets, shown together) */}
-      <MSection title="Last 30 days">
-        <div className="grid grid-cols-3 gap-2">
-          <MStat label="All txns" value={n(k.total)} icon={ArrowLeftRight} tone="indigo" onClick={() => go('transactions')} />
-          <MStat label="Cash" value={n(k.cash)} icon={Banknote} tone="emerald" onClick={() => go('transactions')} />
-          <MStat label="Non-cash" value={n(k.nonCash)} icon={CreditCard} tone="orange" onClick={() => go('transactions')} />
-        </div>
-      </MSection>
+      {txnOk ? (
+        <MSection title="Last 30 days">
+          <div className="grid grid-cols-3 gap-2">
+            <MStat label="All txns" value={n(k.total)} icon={ArrowLeftRight} tone="indigo" onClick={() => go('transactions')} />
+            <MStat label="Cash" value={n(k.cash)} icon={Banknote} tone="emerald" onClick={() => go('transactions')} />
+            <MStat label="Non-cash" value={n(k.nonCash)} icon={CreditCard} tone="orange" onClick={() => go('transactions')} />
+          </div>
+        </MSection>
+      ) : null}
       <MSection title="My ATMs now">
         <div className="grid grid-cols-3 gap-2">
-          <MStat label="ATM cash" value={k.atmCashKnown ? lakh(k.atmCash) : '—'} icon={Banknote} tone="teal" onClick={() => go('cash-balance')} />
+          {allowed('cash-balance') ? <MStat label="ATM cash" value={k.atmCashKnown ? lakh(k.atmCash) : '—'} icon={Banknote} tone="teal" onClick={() => go('cash-balance')} /> : null}
           <MStat label="Live ATMs" value={`${k.live}/${sites.length}`} icon={Check} tone="violet" onClick={() => go('sites')} />
-          <MStat label="Open faults" value={k.openFaults} icon={AlertTriangle} tone={k.openFaults ? 'rose' : 'slate'} onClick={() => go('complaints')} />
+          {allowed('complaints') ? <MStat label="Open faults" value={k.openFaults} icon={AlertTriangle} tone={k.openFaults ? 'rose' : 'slate'} onClick={() => go('complaints')} /> : null}
         </div>
       </MSection>
 
@@ -140,7 +145,7 @@ export default function Home() {
           <MList>
             {recent.map((a) => {
               const s = ALERT_ICON[a.type]
-              const to = a.targetRoute && isScreen(a.targetRoute) ? a.targetRoute : null
+              const to = a.targetRoute && isScreen(a.targetRoute) && allowed(a.targetRoute) ? a.targetRoute : null
               return <MRow key={a.id} icon={s.icon} tone={s.tone} title={a.title} subtitle={`${relTime(a.at)} · ${a.subtitle}`} right={a.read ? null : <MPill tone="sky">New</MPill>} onClick={to ? () => go(to) : undefined} />
             })}
           </MList>

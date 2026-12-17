@@ -11,6 +11,7 @@ import { MActionBar, MBanner, MButton, MCard, MEmpty, MFacts, MField, MFilePick,
 import { AckBox, signed, type Lang } from '../ops/parts'
 import { needsMe } from '../ops/data'
 import { stageTone } from './Lists'
+import { useActionAccess } from '../../nav'
 
 type Sheet = 'resubmit' | 'otc' | 'ack' | null
 
@@ -18,6 +19,7 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
   const { records } = useEod()
   const r = records.find((x) => x.id === id)
   const [sheet, setSheet] = useState<Sheet>(null)
+  const can = useActionAccess()
   if (!r) return <MScreen><MEmpty title="EOD not found" text="Go back to the list and pick it again." /></MScreen>
   const { current, failedAt } = stepOf(r)
   const canOpen = r.stage === 'OTC Generated' || (r.stage === 'Vault Opened' && r.type === 'Cash Audit')
@@ -115,7 +117,8 @@ export function EodRecordView({ id, onOpening }: { id: string | null; onOpening:
         </MSection>
       ) : null}
 
-      {r.stage === 'Returned for Correction' || r.stage === 'Docket Generated' || canOpen || r.stage === 'Vault Opened' ? (
+      {/* RBAC: every franchise step (re-submit, OTC, opening, cash acknowledgement) = Submit on the EOD's type; legacy: always */}
+      {(r.stage === 'Returned for Correction' || r.stage === 'Docket Generated' || canOpen || r.stage === 'Vault Opened') && can(r.type === 'Cash Audit' ? 'ops.cash-audit-eod' : 'ops.routine-eod', 'Submit', true) ? (
         <MActionBar>
           {r.stage === 'Returned for Correction' ? (
             <MButton block icon={RotateCcw} onClick={() => setSheet('resubmit')}>

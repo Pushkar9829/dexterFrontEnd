@@ -34,7 +34,7 @@ export function MyEods({ rows, onOpen }: { rows: EodRecord[]; onOpen: (id: strin
   )
 }
 
-export function NcrMarks({ frId }: { frId: string }) {
+export function NcrMarks({ frId, canMark = true }: { frId: string; canMark?: boolean }) {
   const { sites } = useSites()
   const { history } = useEod()
   const toast = useToast()
@@ -73,10 +73,12 @@ export function NcrMarks({ frId }: { frId: string }) {
               right={
                 done ? (
                   <MPill tone="emerald">Done</MPill>
-                ) : (
+                ) : canMark ? (
                   <MButton size="md" onClick={() => setAsk(s.siteId)}>
                     Mark done
                   </MButton>
+                ) : (
+                  <MPill tone="amber">Not done</MPill>
                 )
               }
             />

@@ -41,7 +41,8 @@ export type AlfRecord = SiteSnapshot & {
   trail: AuditTrail
   statusLog: { at: string; by: string; status: AlfStatus; note?: string }[]
 }
-export type AlfResult = { ok: true; id: string } | { ok: false; error: string }
+/** `pending` (RBAC phase 6): a 202 — the sign-off is stored, the next approver must sign; `error` = that message. */
+export type AlfResult = { ok: true; id: string } | { ok: false; error: string; pending?: true }
 
 export const recoveredOf = (r: AlfRecord) => r.recoveries.reduce((s, x) => s + x.amount, 0)
 export const outstandingOf = (r: AlfRecord) => (r.approvedAmount == null ? 0 : Math.max(0, r.approvedAmount - recoveredOf(r)))

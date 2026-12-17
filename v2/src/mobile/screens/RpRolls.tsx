@@ -9,7 +9,7 @@ import { errMsg } from '@/data/opsApi'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
-import { useView } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MCard, MEmpty, MFacts, MField, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSkeleton, MTextarea, type Tone } from '../ui'
 import { FranchiseBar } from './ops/parts'
 
@@ -25,7 +25,9 @@ export default function RpRolls() {
   const v = useView<'list' | 'new' | 'record'>('list')
   const list = useApi(() => (apiEnabled ? get<{ items: Rp[] }>('/my/rp-rolls', { limit: 100 }) : Promise.resolve({ items: [] as Rp[] })), [])
   const rows = list.data?.items ?? null
-  if (v.view === 'new')
+  // RBAC: requesting rolls = RP rolls · Request (legacy: every franchise user, as today)
+  const canRequest = useActionAccess()('ops.rp-rolls', 'Request', true)
+  if (v.view === 'new' && canRequest)
     return (
       <RpRequest
         openAtms={new Set((rows ?? []).filter(open).map((r) => r.atmId))}
@@ -41,9 +43,11 @@ export default function RpRolls() {
     <MScreen>
       <FranchiseBar />
       <MHero tone="sky" icon={ScrollText} eyebrow="Receipt paper" title="RP rolls" subtitle="Ask Dexter for receipt-paper rolls for your ATM and follow the courier until delivery.">
-        <MButton variant="secondary" icon={Plus} className="border-0" disabled={!apiEnabled} onClick={() => v.open('new')}>
-          Request rolls
-        </MButton>
+        {canRequest ? (
+          <MButton variant="secondary" icon={Plus} className="border-0" disabled={!apiEnabled} onClick={() => v.open('new')}>
+            Request rolls
+          </MButton>
+        ) : null}
       </MHero>
       {!apiEnabled ? (
         <MBanner tone="info" title="Live app only">

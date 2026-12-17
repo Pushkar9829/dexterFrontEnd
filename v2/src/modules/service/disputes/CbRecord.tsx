@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
+import { useAccess } from '@/lib/access'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 import { useSchedules, useWorkflow, type FundingModel } from '@/data/workflow'
 import {
   CB_OUTCOMES,
@@ -72,7 +74,7 @@ import {
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
 type TextEv = React.ChangeEvent<HTMLTextAreaElement>
-type Res = { ok: boolean; error?: string }
+type Res = { ok: boolean; error?: string; pending?: true }
 
 const FIELD_MAP: Partial<Record<CbFieldKey, keyof CbEditable>> = { atmId: 'atmId', rrn: 'rrn', amount: 'disputeAmount', txnDate: 'txnDate', reason: 'reason', cardNumber: 'cardNumber', caseRef: 'caseRef', txnTime: 'txnTime' }
 const editableOf = (r: ChargeBackDisputeRecord): CbEditable => ({
@@ -137,6 +139,8 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
   const [channel, setChannel] = useState('NPCI DMS portal')
   const [reference, setReference] = useState('')
   const [apprNote, setApprNote] = useState('')
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const sources = useMemo(() => sourceRecordsFor(r.fundingModel, r.atmId, r.txnDate), [r])
   const planNow = Math.floor(now / 30_000) * 30_000 // re-plan every 30 s, not every tick
   const plan = useMemo(() => reminderPlan(r, schedules, planNow), [r, schedules, planNow])
@@ -148,7 +152,10 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
   const overdue = isCbOverdue(r, now)
   const st = r.apiStatus
   // API mode: Finance reviews (decision + recovery) once evidence is verified or the chargeback escalated without a response
-  const canReview = apiEnabled ? (u.isFinance || admin) && (st === 'Evidence Verified' || st === 'Escalated') && !r.report : crm && !!r.evidenceCheck && !r.closure
+  // RBAC phase 6: chain ops.chargeback.case — financial review = Review, approve / send back = Approve (legacy → today's rule)
+  const CB = 'ops.chargeback.case'
+  const canReview = apiEnabled ? canChain(CB, 'Review', u.isFinance || admin) && (st === 'Evidence Verified' || st === 'Escalated') && !r.report : canChain(CB, 'Review', crm) && !!r.evidenceCheck && !r.closure
+  const cbApprove = canChain(CB, 'Approve', admin)
   const against = r.fundingModel === 'Full Funding' ? 'CBR Master' : r.fundingModel === 'Self Funding' ? 'Cash Loading Master' : '—'
   const visiblePlan = plan.filter((p) => p.state !== 'Stopped')
   const emails = wf.emails.filter((m) => m.refId === r.id)
@@ -159,8 +166,16 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
     setBusy(true)
     try {
       const res = await fn()
+      if (!res.ok && res.pending) {
+        // 202: the approval is recorded, the next approver must sign — not a failure; re-read the record + sign-offs
+        toast.info(res.error ?? 'Your approval is recorded')
+        await refreshCb(r.id).catch(() => undefined)
+        setSignKey((k) => k + 1)
+        return
+      }
       if (!res.ok) return toast.error('Action failed', res.error)
       toast.success(msg)
+      setSignKey((k) => k + 1)
       after?.()
     } catch (e) {
       toast.error('Action failed', errText(e))
@@ -328,8 +343,9 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     {r.report.submittedAt ? ` · approved by ${r.report.approvedBy} and submitted ${fmtDt(r.report.submittedAt)}` : ''}
                     {r.submission ? ` via ${r.submission.channel} (${r.submission.reference})` : ''}
                   </p>
+                  {apiEnabled && st === 'Pending Approval' ? <ChainSignoffs chain={CB} refId={r.id} reloadKey={`${signKey}-${st}`} /> : null}
                   {apiEnabled && st === 'Pending Approval' ? (
-                    admin ? (
+                    cbApprove ? (
                       <div className="space-y-2">
                         {r.report.preparedBy === u.name ? <Alert tone="error">Maker-checker: you reviewed this chargeback.</Alert> : null}
                         <Field label="Approval note (optional)" htmlFor="cb-appr-note">
@@ -368,7 +384,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     )
                   ) : null}
                   {!apiEnabled && !r.report.submittedAt ? (
-                    admin ? (
+                    cbApprove ? (
                       <>
                         {r.report.preparedBy === u.name ? <Alert tone="error">Maker-checker: you prepared this report.</Alert> : null}
                         <Button size="sm" icon="send" loading={busy} disabled={r.report.preparedBy === u.name} onClick={() => void run(() => approveCbReportAsync(r.id), `Report approved and submitted to ${r.source}`)}>
@@ -562,6 +578,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
         onConfirm={async (note) => {
           await must(rejectCbReviewAsync(r.id, note))
           toast.success('Review sent back to Finance')
+          setSignKey((k) => k + 1)
         }}
       />
     </div>

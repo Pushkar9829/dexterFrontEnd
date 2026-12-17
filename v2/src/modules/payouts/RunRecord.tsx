@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { can, useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/lib/api'
+import { useAccess } from '@/lib/access'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 import { DEDUCTION_LABELS, ZERO_DED, toPaise, usePayout, type Deductions, type PayoutLine } from '@/data/payout'
 import {
   PRE_APPROVAL, actor, adjOf, approvalBlock, approvedLike, batchAdj, buildRecon, downloadOriginal, effNet, exportBatch, extStore,
@@ -50,6 +52,8 @@ function RunRecordView({ batchId }: { batchId: string }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [linePage, setLinePage] = useState(1)
   const [lineLimit, setLineLimit] = useState(25)
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const unresolved = useMemo(() => (batch && batch.type === 'Auto Reconciliation' ? buildRecon(state, ext, batch).filter((r) => r.critical).length : 0), [state, ext, batch])
 
   if (!batch) {
@@ -74,7 +78,9 @@ function RunRecordView({ batchId }: { batchId: string }) {
   const adjs = ext.adjustments.filter((a) => a.batchId === batch.id)
   const pendingAdjs = adjs.filter((a) => a.status === 'Pending').length
   const adjTotal = batchAdj(batch.id, ext.adjustments)
-  const block = approvalBlock(batch, can('Approve'), unresolved)
+  // RBAC phase 6: chain finance.payouts.batch — submit / approve & reject (legacy / shadow → today's rights, unchanged)
+  const PB = 'finance.payouts.batch'
+  const block = approvalBlock(batch, canChain(PB, 'Approve', can('Approve')), unresolved)
   const afterApproval = approvedLike(batch.status) || (batch.status === 'On Hold' && approvedLike(meta?.holdFrom ?? 'Draft'))
   const canDl = can('Download') || can('Export')
   const trailItems = [
@@ -136,13 +142,19 @@ function RunRecordView({ batchId }: { batchId: string }) {
     setBusy(name)
     const out = await fn()
     setBusy(null)
+    setSignKey((k) => k + 1)
+    if (!out.ok && out.pending) {
+      // 202: the approval is recorded, the next approver must sign (runs already re-read) — not a failure
+      toast(out.error, 'info')
+      return true
+    }
     if (out.ok) toast(done)
     else if (onFail) onFail(out.error)
     else toast(out.error, 'error')
     return out.ok
   }
   const submit = () => {
-    if (!can('Create') && !can('Edit')) return toast('Your role cannot submit payout runs.', 'error')
+    if (!canChain(PB, 'Submit', () => can('Create') || can('Edit'))) return toast('Your role cannot submit payout runs.', 'error')
     if (!lines.length) return toast('No lines to submit yet.', 'error')
     void run('submit', () => runAction(batch, 'submit'), `${batch.name} submitted for approval`)
   }
@@ -232,7 +244,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
             ) : null}
             {preApproval ? (
               <>
-                <Button variant="danger-soft" size="sm" icon="x" disabled={!(can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
+                <Button variant="danger-soft" size="sm" icon="x" disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
                 <Button variant="success" size="sm" icon="check" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('approve')}>
@@ -263,6 +275,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         </Alert>
       ) : null}
 
+      {preApproval ? <ChainSignoffs className="mb-3" chain={PB} refId={batch.id} reloadKey={`${signKey}-${batch.status}`} /> : null}
       <Tabs value={tab} onChange={setTab} tabs={tabs} />
 
       {tab === 'summary' ? (

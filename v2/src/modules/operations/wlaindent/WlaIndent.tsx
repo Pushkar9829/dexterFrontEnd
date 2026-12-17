@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiEnabled, get, patch, post, uploadFile } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
+import { useAccess } from '@/lib/access'
+import { ChainSignoffs, handlePendingApproval } from '~/shell/ChainSignoffs'
 import { downloadAuthed } from '@/data/docsApi'
 import { useSites, type Site } from '@/data/network'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
@@ -439,6 +441,8 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
   const [date, setDate] = useState(todayIso())
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const load = useCallback(() => {
     get<WlaIndentRow>(`/wla-indents/${encodeURIComponent(id)}`)
       .then((x) => (setR(x), setErr(null)))
@@ -451,18 +455,28 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
     review: opsCan('WLA Indent', 'Review'),
     approve: opsCan('WLA Indent', 'Approve'),
   }
+  // RBAC phase 6: chain ops.wla-indent.indent step buttons (legacy / shadow → today's opsCan rule, unchanged)
+  const WLA = 'ops.wla-indent.indent'
+  const chainReview = canChain(WLA, 'Review', can.review)
+  const chainApprove = canChain(WLA, 'Approve', can.approve)
+  const chainReject = canChain(WLA, ['Approve', 'Review'], can.review || can.approve)
+  const done = () => {
+    setAct(null)
+    setText('')
+    setAmount('')
+    load()
+    onChanged()
+    setSignKey((k) => k + 1)
+  }
   const run = async (path: string, body: unknown, msg: string) => {
     setBusy(true)
     try {
       await apiCall(() => post(`/wla-indents/${encodeURIComponent(id)}/${path}`, body), 'Action failed')
       toast.success(msg)
-      setAct(null)
-      setText('')
-      setAmount('')
-      load()
-      onChanged()
-    } catch {
-      /* toast shown */
+      done()
+    } catch (e) {
+      /* toast shown (a 202 "approval recorded — waiting for the next approver" as info): close the step and re-read */
+      handlePendingApproval(e, done)
     } finally {
       setBusy(false)
     }
@@ -501,9 +515,9 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
                 Submit
               </Button>
             ) : null}
-            {s === 'Raised' && can.review ? <Button variant="secondary" onClick={() => open('review')}>Review</Button> : null}
-            {s === 'Raised' && (can.review || can.approve) ? <Button variant="danger" onClick={() => open('reject')}>Reject</Button> : null}
-            {s === 'Raised' && can.approve ? <Button onClick={() => open('approve')}>Approve</Button> : null}
+            {s === 'Raised' && chainReview ? <Button variant="secondary" onClick={() => open('review')}>Review</Button> : null}
+            {s === 'Raised' && chainReject ? <Button variant="danger" onClick={() => open('reject')}>Reject</Button> : null}
+            {s === 'Raised' && chainApprove ? <Button onClick={() => open('approve')}>Approve</Button> : null}
             {s === 'Approved' && can.process ? <Button onClick={() => open('issue')}>Record issue</Button> : null}
             {s === 'Issued' && can.process ? <Button onClick={() => open('withdraw')}>Record withdrawal</Button> : null}
           </>
@@ -524,6 +538,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             </Badge>
             {r.rejectReason && r.status === 'Rejected' ? <span className="text-[12px] text-rose-700">Rejected: {r.rejectReason}</span> : null}
           </div>
+          {r.status === 'Raised' ? <ChainSignoffs chain={WLA} refId={r.indentId} reloadKey={signKey} /> : null}
           <Card>
             <DetailList
               items={[

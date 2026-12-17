@@ -11,6 +11,7 @@ import { mobileUploadStore } from '@/pages/mobile/data/mobileFeeds'
 import { apiEnabled } from '@/lib/api'
 import { useFranchiseUploads } from '@/data/franchiseUploads'
 import { useMyScope } from '@/pages/mobile/data/mobileSession'
+import { ACCOUNTS_ACCESS, useActionAccess, useScreenAccess } from '../../nav'
 
 export type UploadRow = { id: string; category: string; siteId: string; atmId: string; fileName: string; at: string; status: string; source: string; title?: string; remarks?: string; sizeKb?: number; review?: string; reviewedBy?: string }
 
@@ -27,6 +28,12 @@ export function useUploadRecords() {
   const inst = useSiteInstallations()
   const cbs = useChargebacks()
   const wla = useWlaStatements()
+  // RBAC: rows of an Operations module the user cannot view are left out (legacy: all shown, as today)
+  const allowed = useScreenAccess()
+  const can = useActionAccess()
+  const cashOk = allowed('cbr')
+  const cbOk = allowed('chargeback')
+  const wlaOk = can(ACCOUNTS_ACCESS.wla, ['View', 'View Own'], true)
   const records = useMemo<UploadRow[]>(() => {
     const rows: UploadRow[] = []
     if (apiEnabled)
@@ -41,7 +48,7 @@ export function useUploadRecords() {
         d.uploads.filter((u) => u.source === 'Mobile app').forEach((u) => rows.push({ id: u.id, category: `Legal · ${d.kind}`, siteId: d.siteId, atmId: legalSites.get(d.siteId)?.atmId || '—', fileName: u.file, at: u.uploadedAt, status: u.decision ?? 'Pending Verification', source: 'Legal', sizeKb: u.sizeKb, review: u.reason, reviewedBy: u.reviewer })),
       )
     ;[...cbr, ...cl]
-      .filter((r) => r.frId === frId || atmIds.has(r.atmId))
+      .filter((r) => cashOk && (r.frId === frId || atmIds.has(r.atmId)))
       .forEach((r) => r.documents.forEach((d) => rows.push({ id: d.id, category: `Operations Documents · ${r.kind}`, siteId: r.siteId, atmId: r.atmId, fileName: d.name, at: d.at, status: r.locked ? 'Approved' : r.status, source: r.id })))
     inst.records
       .filter((r) => r.frId === frId)
@@ -51,10 +58,10 @@ export function useUploadRecords() {
           .forEach((p) => rows.push({ id: p.id, category: `ATM Readiness · ${p.stage}`, siteId: p.siteId, atmId: sites.find((x) => x.siteId === p.siteId)?.atmId ?? '—', fileName: p.name, at: p.uploadedAt, status: p.review === 'Accepted' ? 'Approved' : p.review === 'Rejected' ? 'Rejected' : 'Pending Verification', source: 'Site Installation' })),
       )
     cbs
-      .filter((r) => atmIds.has(r.atmId))
+      .filter((r) => cbOk && atmIds.has(r.atmId))
       .forEach((r) => (r.evidence?.files ?? []).forEach((x, i) => rows.push({ id: `${r.id}-EV${i}`, category: `Chargeback evidence · ${x.kind}`, siteId: '—', atmId: r.atmId, fileName: x.name, at: x.at, status: r.evidenceCheck ? r.evidenceCheck.result : 'Pending Verification', source: r.id })))
-    wla.filter((w) => w.frId === frId && w.channel === 'Mobile App').forEach((w) => rows.push({ id: w.id, category: 'WLA Statement', siteId: w.siteId, atmId: w.atmId, fileName: w.file.name, at: w.uploadedAt, status: w.status, source: w.id, review: w.reason, reviewedBy: w.verifiedBy }))
+    wla.filter((w) => wlaOk && w.frId === frId && w.channel === 'Mobile App').forEach((w) => rows.push({ id: w.id, category: 'WLA Statement', siteId: w.siteId, atmId: w.atmId, fileName: w.file.name, at: w.uploadedAt, status: w.status, source: w.id, review: w.reason, reviewedBy: w.verifiedBy }))
     return rows.filter((r) => r.at).sort((x, y) => y.at.localeCompare(x.at))
-  }, [own, serverUploads, legal, cbr, cl, inst, cbs, wla, frId, atmIds, sites])
+  }, [own, serverUploads, legal, cbr, cl, inst, cbs, wla, frId, atmIds, sites, cashOk, cbOk, wlaOk])
   return { records, loading: loading && !loaded, error, reload }
 }

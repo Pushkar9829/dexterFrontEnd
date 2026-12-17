@@ -12,7 +12,7 @@ import { errMsg } from '@/data/opsApi'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
-import { useView } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFacts, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSkeleton, MTextarea, inr, type Tone } from '../ui'
 import { FranchiseBar } from './ops/parts'
 
@@ -35,15 +35,17 @@ export default function SfForecast() {
     list.reload()
     close()
   }
-  if (view === 'new') return <ForecastForm onDone={done} />
-  if (view === 'edit') {
+  // RBAC: entering / correcting a forecast = Forecasting · Create (legacy: every franchise user, as today)
+  const canCreate = useActionAccess()('ops.forecasting', 'Create', true)
+  if (view === 'new' && canCreate) return <ForecastForm onDone={done} />
+  if (view === 'edit' && canCreate) {
     const row = list.data?.items.find((r) => r.forecastId === id)
     if (row && editable(row)) return <ForecastForm row={row} onDone={done} />
   }
-  return <ForecastList rows={list.data?.items ?? null} loading={list.loading} error={list.error} onNew={() => open('new')} onEdit={(fid) => open('edit', fid)} />
+  return <ForecastList rows={list.data?.items ?? null} loading={list.loading} error={list.error} onNew={canCreate ? () => open('new') : undefined} onEdit={canCreate ? (fid) => open('edit', fid) : undefined} />
 }
 
-function ForecastList({ rows, loading, error, onNew, onEdit }: { rows: Fc[] | null; loading: boolean; error: string | null; onNew: () => void; onEdit: (id: string) => void }) {
+function ForecastList({ rows, loading, error, onNew, onEdit }: { rows: Fc[] | null; loading: boolean; error: string | null; onNew?: () => void; onEdit?: (id: string) => void }) {
   const { sites } = useMyScope()
   const sf = sites.filter((s) => s.siteType === 'SF')
   const [atm, setAtm] = useState('')
@@ -54,9 +56,11 @@ function ForecastList({ rows, loading, error, onNew, onEdit }: { rows: Fc[] | nu
     <MScreen>
       <FranchiseBar />
       <MHero tone="emerald" icon={TrendingUp} eyebrow="Self Funding" title="ALF Forecast" subtitle={fix ? `${fix} forecast${fix > 1 ? 's' : ''} returned to you. Tap to correct and resend.` : waiting ? `${waiting} waiting for Dexter approval.` : 'Tell Dexter how much cash your Self Funding ATMs need.'}>
-        <MButton variant="secondary" icon={Plus} className="border-0" onClick={onNew} disabled={!apiEnabled || !sf.length}>
-          New forecast
-        </MButton>
+        {onNew ? (
+          <MButton variant="secondary" icon={Plus} className="border-0" onClick={onNew} disabled={!apiEnabled || !sf.length}>
+            New forecast
+          </MButton>
+        ) : null}
       </MHero>
       {!apiEnabled ? (
         <MBanner tone="info" title="Live app only">
@@ -93,7 +97,7 @@ function ForecastList({ rows, loading, error, onNew, onEdit }: { rows: Fc[] | nu
                     title={`${r.atmId} · ${fmtDate(r.date)}`}
                     subtitle={`${r.forecastId} · required ${rs(r.requiredIndentPaise)} · balance ${rs(r.morningBalancePaise)}${r.status === 'Rejected' ? ' · tap to correct' : ''}`}
                     right={<MPill tone={TONE[r.status]}>{r.status}</MPill>}
-                    onClick={editable(r) ? () => onEdit(r.forecastId) : undefined}
+                    onClick={editable(r) && onEdit ? () => onEdit(r.forecastId) : undefined}
                   />
                 ))}
               </MList>

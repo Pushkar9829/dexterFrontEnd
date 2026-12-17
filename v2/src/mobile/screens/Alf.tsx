@@ -11,6 +11,10 @@ import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { MBanner, MButton, MEmpty, MField, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSegment, MSelect, MSkeleton, MTextarea, inr } from '../ui'
 import { FranchiseBar } from './ops/parts'
+import { useActionAccess } from '../nav'
+
+/** Daily indent / withdrawal (/my/cash-submissions): the server takes View Own / Create on either cash register. */
+const CASH_KEYS = ['ops.cbr', 'ops.cash-loading']
 
 const PURPOSES = ['High weekend / festival demand', 'Delayed settlement credit', 'Cash-out risk (low cassette balance)', 'Salary-day demand', 'Bank holiday buffer', 'Other'] as const
 type AlfRow = { alfId: string; atmId: string; requestDate: string; requestedAmountPaise: number; approvedAmountPaise?: number; purpose: string; status: string }
@@ -21,12 +25,16 @@ const toPaise = (v: string) => Math.round((Number(v) || 0) * 100)
 const TONE: Record<string, 'amber' | 'emerald' | 'rose' | 'sky' | 'slate'> = { Draft: 'slate', Submitted: 'amber', Verified: 'sky', Approved: 'emerald', Recovered: 'emerald', Closed: 'slate', Rejected: 'rose' }
 
 export default function Alf() {
-  const [tab, setTab] = useState<'alf' | 'cash'>('alf')
+  const can = useActionAccess()
+  // RBAC: the indent & withdrawal tab follows the cash registers (CBR / Cash Loading), not ALF
+  const cashOk = can(CASH_KEYS, ['View', 'View Own', 'Create'], true)
+  const [picked, setTab] = useState<'alf' | 'cash'>('alf')
+  const tab = cashOk ? picked : 'alf'
   return (
     <MScreen>
       <FranchiseBar />
       <MHero tone="emerald" icon={HandCoins} eyebrow="Cash requests" title={tab === 'alf' ? 'ALF request' : 'Daily indent & withdrawal'} subtitle={tab === 'alf' ? 'Ask for Additional Loading Funds for your Self Funding ATMs. CRM verifies and Admin approves.' : 'Report the day’s indent and cash withdrawal per ATM. They fill your CBR / cash loading entry.'} />
-      <MSegment value={tab} onChange={setTab} options={[{ value: 'alf', label: 'ALF' }, { value: 'cash', label: 'Indent & withdrawal' }]} />
+      {cashOk ? <MSegment value={tab} onChange={setTab} options={[{ value: 'alf', label: 'ALF' }, { value: 'cash', label: 'Indent & withdrawal' }]} /> : null}
       {!apiEnabled ? (
         <MBanner tone="info" title="Live app only">
           Requests are sent to the Dexter server. This demo build has no server connection.
@@ -45,6 +53,7 @@ function AlfTab() {
   const toast = useToast()
   const sfSites = useMemo(() => scope.sites.filter((s) => s.siteType === 'SF'), [scope.sites])
   const list = useApi(() => get<Page<AlfRow>>('/my/alf/records', { limit: 50 }), [])
+  const canRequest = useActionAccess()('ops.alf', 'Request', true) // POST /my/alf/records: ALF · Request
   const [atmId, setAtm] = useState('')
   const [amount, setAmount] = useState('')
   const [purpose, setPurpose] = useState<string>(PURPOSES[0])
@@ -68,6 +77,7 @@ function AlfTab() {
   }
   return (
     <>
+      {canRequest ? (
       <MSection title="New request">
         {sfSites.length ? (
           <div className="grid gap-3">
@@ -101,6 +111,7 @@ function AlfTab() {
           <MEmpty icon={SearchX} title="No Self Funding ATMs" text="ALF is available only for ATMs mapped as Self Funding in the Site Master." />
         )}
       </MSection>
+      ) : null}
       <MSection title="My requests">
         {list.loading && !list.data ? (
           <MSkeleton />
@@ -123,6 +134,7 @@ function CashTab() {
   const toast = useToast()
   const cashSites = useMemo(() => scope.sites.filter((s) => s.siteType === 'FFM' || s.siteType === 'SF'), [scope.sites])
   const list = useApi(() => get<Page<SubRow>>('/my/cash-submissions', { limit: 30 }), [])
+  const canSubmit = useActionAccess()(CASH_KEYS, 'Create', true) // POST /my/cash-submissions: Create on CBR or Cash Loading
   const [atmId, setAtm] = useState('')
   const [date, setDate] = useState(today())
   const [indent, setIndent] = useState('')
@@ -146,6 +158,7 @@ function CashTab() {
   }
   return (
     <>
+      {canSubmit ? (
       <MSection title="Today’s figures">
         {cashSites.length ? (
           <div className="grid gap-3">
@@ -175,6 +188,7 @@ function CashTab() {
           <MEmpty icon={SearchX} title="No cash ATMs" text="Indent and withdrawal apply to Full Funding and Self Funding ATMs." />
         )}
       </MSection>
+      ) : null}
       <MSection title="Recent submissions">
         {list.loading && !list.data ? (
           <MSkeleton />

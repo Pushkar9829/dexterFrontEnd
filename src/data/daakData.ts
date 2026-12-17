@@ -2,7 +2,7 @@
 // §10.2 HRMS expense integration). Mock store (localStorage) — stands in for the API.
 import { createStore } from '@/lib/store'
 import { actorName, addressSnapshot, addressStore, emitWorkflow, logAudit, newTrail, nowIso, type Address, type AuditTrail } from '@/data/workflow'
-import { patch as httpPatch, post as httpPost, uploadFile, type UploadMeta } from '@/lib/api'
+import { isPendingApproval, patch as httpPatch, post as httpPost, uploadFile, type UploadMeta } from '@/lib/api'
 import { apiEnabled, createLoader, errMsg, fetchAll, fromPaise, toPaise } from './opsApi'
 
 // ── Masters ───────────────────────────────────────────────────────────────
@@ -414,7 +414,8 @@ const SEED_CHEQUES: ChequeRecord[] = [
 export const daakStore = createStore<DaakState>('dexter.daak.v2', () => ({ inward: seedInward(), outward: seedOutward(), expenses: seedExpenses(), cheques: SEED_CHEQUES }))
 export const useDaakState = () => daakStore.use()
 
-type Result = { ok: true; id: string } | { ok: false; error: string }
+/** `pending` (RBAC phase 6): a 202 — the sign-off is stored, the next approver must sign; `error` = that message. */
+type Result = { ok: true; id: string } | { ok: false; error: string; pending?: true }
 const year = () => new Date().getFullYear()
 const nextId = (prefix: string, ids: string[]) => {
   const n = ids.map((i) => Number(i.match(/(\d+)$/)?.[1] ?? 0)).reduce((a, b) => Math.max(a, b), 0) + 1
@@ -787,6 +788,8 @@ async function tryRes(fn: () => Promise<{ id: string }>): Promise<Result> {
   try {
     return { ok: true, id: (await fn()).id }
   } catch (e) {
+    // RBAC phase 6: 202 "approval recorded — waiting for the next approver" (api() throws it; nothing is cached)
+    if (isPendingApproval(e)) return { ok: false, error: e.message, pending: true }
     return { ok: false, error: errMsg(e) }
   }
 }

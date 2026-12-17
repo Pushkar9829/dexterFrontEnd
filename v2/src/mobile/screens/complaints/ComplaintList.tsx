@@ -8,7 +8,7 @@ import { STATUS_TONE, problemOf, slaFlag, statusOf, type CStatus } from './model
 
 type F = 'All' | CStatus
 
-export function ComplaintList({ list, notice, onDismiss, onOpen, onRaise }: { list: Complaint[]; notice: string | null; onDismiss: () => void; onOpen: (id: string) => void; onRaise: () => void }) {
+export function ComplaintList({ list, notice, onDismiss, onOpen, onRaise }: { list: Complaint[]; notice: string | null; onDismiss: () => void; onOpen: (id: string) => void; onRaise?: () => void }) {
   const [q, setQ] = useState('')
   const [f, setF] = useState<F>('All')
   const count = (s: CStatus) => list.filter((c) => statusOf(c) === s).length
@@ -86,11 +86,13 @@ export function ComplaintList({ list, notice, onDismiss, onOpen, onRaise }: { li
         <MEmpty icon={Ticket} title="No complaints yet" text="When an ATM has a problem, raise a complaint and we'll send it to the right team." />
       )}
 
-      <MActionBar>
-        <MButton block icon={Plus} onClick={onRaise}>
-          Raise a complaint
-        </MButton>
-      </MActionBar>
+      {onRaise ? (
+        <MActionBar>
+          <MButton block icon={Plus} onClick={onRaise}>
+            Raise a complaint
+          </MButton>
+        </MActionBar>
+      ) : null}
     </MScreen>
   )
 }

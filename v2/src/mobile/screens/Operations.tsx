@@ -62,7 +62,7 @@ export default function Operations() {
         )}
       </MSection>
 
-      {bal.count ? (
+      {bal.count && allowed('cash-balance') ? (
         <MSection title="Cash balance">
           <div className="grid grid-cols-2 gap-2">
             <MStat label="System / expected" value={inr(bal.expected)} tone="sky" icon={Wallet} onClick={() => go('cash-balance')} sub={`${bal.count} Full-Funding ATM${bal.count > 1 ? 's' : ''}`} />

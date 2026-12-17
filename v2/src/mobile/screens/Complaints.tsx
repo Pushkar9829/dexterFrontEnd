@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useMyComplaints } from '@/pages/mobile/data/mobileFeeds'
 import { useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
-import { useMobileNav, useView } from '../nav'
+import { useActionAccess, useMobileNav, useView } from '../nav'
 import { MActionBar, MButton, MConfirm, MScreen } from '../ui'
 import { ComplaintList } from './complaints/ComplaintList'
 import { ComplaintRecord } from './complaints/ComplaintRecord'
@@ -28,6 +28,8 @@ export default function Complaints() {
   const { state } = useLocation()
   const { setParams } = useMobileNav()
   const v = useView<'list' | 'record' | 'new'>('list')
+  // RBAC: raising = Complaints · Raise (what the server checks for a franchise user); legacy: always shown, as today
+  const canRaise = useActionAccess()('ops.complaints', 'Raise', true)
 
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(sites[0]?.atmId ?? ''))
   const set = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }))
@@ -46,7 +48,7 @@ export default function Complaints() {
   const contacts = contactsFor(user, sites, d.atmId, d.problemType, row)
 
   if (v.view === 'record') return <ComplaintRecord c={mine.find((c) => c.id === v.id)} onBack={v.close} />
-  if (v.view !== 'new') return <ComplaintList list={list} notice={notice} onDismiss={() => setNotice(null)} onOpen={(id) => v.open('record', id)} onRaise={() => v.open('new', 'atm')} />
+  if (v.view !== 'new' || !canRaise) return <ComplaintList list={list} notice={notice} onDismiss={() => setNotice(null)} onOpen={(id) => v.open('record', id)} onRaise={canRaise ? () => v.open('new', 'atm') : undefined} />
 
   const step: Step = (STEPS as readonly string[]).includes(v.id ?? '') ? (v.id as Step) : 'atm'
   const idx = STEPS.indexOf(step)

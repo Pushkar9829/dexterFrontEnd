@@ -2,7 +2,7 @@
 // earlier, which were returned, who sent the dak and when, consignment no., when the FR received it, SD to return,
 // deductions, FNF paid (date + UTR) and whether every formality is complete — plus the actions of each stage:
 // formalities, cheque return (creates ONE linked outward dak in Postal), FNF calculation, payment, Final Approval.
-import { accessCan } from '@/lib/access'
+import { accessCan, useAccess } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled, get, post, uploadFile } from '@/lib/api'
@@ -13,6 +13,7 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
 import { useApi } from '~/lib/useApi'
+import { ChainSignoffs, handlePendingApproval } from '~/shell/ChainSignoffs'
 import { openFile, useRights } from '../franchise/shared'
 import { NoAccess, onSelect, todayIso } from '../operations/shared'
 import { BASE, ddmmyyyy, inr, STATUS_TONE, toPaise, type Closure, type Meta } from './lib'
@@ -42,7 +43,10 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
   const { closureId = '' } = useParams()
   const toast = useToast()
   const role = useRole()
-  const isApprover = accessCan('projects.site-closure', 'Approve', role === 'Super Admin' || role === 'Admin', role)
+  // RBAC phase 6: final approval = chain projects.site-closure.fnf · Approve (legacy / shadow → today's check, unchanged)
+  const { canChain } = useAccess()
+  const isApprover = canChain('projects.site-closure.fnf', 'Approve', () => accessCan('projects.site-closure', 'Approve', role === 'Super Admin' || role === 'Admin', role), role)
+  const [signKey, setSignKey] = useState(0)
   const h = useApi(() => get<History>(`/site-closures/history/${encodeURIComponent(closureId)}`), [closureId])
   const meta = useApi(() => get<Meta>('/site-closures/meta'), [], { live: false })
   const cheques = useApi(() => get<{ items: ChequeRow[] }>(`/site-closures/${encodeURIComponent(closureId)}/cheques`), [closureId])
@@ -68,9 +72,15 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
       toast.success(ok)
       setModal('')
       reloadAll()
+      setSignKey((k) => k + 1)
       return true
-    } catch {
-      return false
+    } catch (e) {
+      // 202 "approval recorded — waiting for the next approver" (apiCall already showed it as an info toast)
+      return handlePendingApproval(e, () => {
+        setModal('')
+        reloadAll()
+        setSignKey((k) => k + 1)
+      })
     } finally {
       setBusy(false)
     }
@@ -121,6 +131,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
       ) : c.status === 'Cancelled' ? (
         <Alert tone="info" title="Closure cancelled">{c.cancelReason}</Alert>
       ) : null}
+      {awaiting ? <ChainSignoffs chain="projects.site-closure.fnf" refId={c.closureId} reloadKey={signKey} /> : null}
       {c.approval?.status === 'Rejected' && open ? <Alert tone="error" title="Final Approval rejected">{c.approval.decidedByName}: {c.approval.remark}</Alert> : null}
 
       <div className="grid gap-3 lg:grid-cols-2">

@@ -9,6 +9,7 @@ import { apiEnabled } from '@/data/opsApi'
 import { useSites, type Site } from '@/data/network'
 import { eodFundingOf, frNameOf, type EodFunding } from '@/data/eodStore'
 import { uploadFile } from '@/lib/api'
+import { useAccess } from '@/lib/access'
 import type { OpsRights } from '@/pages/operations/eod2/access'
 import {
   BALANCE_KEYS, BUSINESS_CLOSE_NOTE, CURRENT_MONTH, acceptDifferenceAsync, hasVariance, monthDates, saveBalancesAsync, saveSiteBalancesAsync, deleteBalancesAsync, approveMonthlyAsync, buildMonthly, correctDayAsync, exportBalancesCsv, loadMonthlyHistory, loadMonthlyRow, machineTypeOf, monthLabel, monthlyLoadState, prevMonthOf, previousClosing, reconcileMonthlyAsync, reportColumns, startReviewAsync, useMonthlyMeta, verifyMonthlyAsync, withOverages,
@@ -377,6 +378,8 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
   const [busy, setBusy] = useState<string | null>(null)
   const [balOpen, setBalOpen] = useState(false)
   const canFix = rights.reconcile || rights.verify || rights.approve
+  // RBAC phase 6: chain-aware month verify / approve (legacy / shadow → today's rights, unchanged)
+  const { canChain } = useAccess()
   useEffect(() => {
     if (apiEnabled) void loadMonthlyRow(row.siteId, row.month).catch(() => undefined)
   }, [row.siteId, row.month])
@@ -410,12 +413,12 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
       onClose={onClose}
       footer={
         <>
-          {rights.verify && !row.meta.verifiedBy ? (
+          {canChain('ops.monthly-eod.month', 'Verify', rights.verify) && !row.meta.verifiedBy ? (
             <Button icon="checkCircle" loading={busy === 'verify'} disabled={row.mismatchDays > 0 || row.status === 'Month open'} title={row.mismatchDays > 0 ? 'Resolve the mismatch days first' : undefined} onClick={() => void run('verify', () => verifyMonthlyAsync(row), 'Monthly EOD verified. An approval task was created.')}>
               Verify
             </Button>
           ) : null}
-          {rights.approve && row.meta.verifiedBy && !row.meta.approvedBy ? (
+          {canChain('ops.monthly-eod.month', 'Approve', rights.approve) && row.meta.verifiedBy && !row.meta.approvedBy ? (
             <Button icon="lock" loading={busy === 'approve'} onClick={() => void run('approve', () => approveMonthlyAsync(row), 'Monthly EOD approved')}>
               Approve
             </Button>

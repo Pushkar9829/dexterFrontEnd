@@ -10,6 +10,7 @@ import { useCashSites, useStep } from '../ops/data'
 import { DenomCard, MoneyField } from './Fields'
 import { Remark, Slips } from './Slips'
 import { useCbrForm, type CbrForm } from './form'
+import { useActionAccess } from '../../nav'
 
 const STEPS = ['ATM & date', 'Indent', 'Cash counts', 'Slips', 'Review']
 
@@ -34,6 +35,11 @@ export function CbrEntry() {
   const [lang, setLang] = useState<Lang>('English')
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null)
+  // RBAC: the ATM's register decides the key (CBR / Cash Loading); Draft = Create, Submit = Submit. Legacy: always shown.
+  const can = useActionAccess()
+  const regKey = f.route.ok && f.route.kind === 'Cash Loading' ? 'ops.cash-loading' : f.route.ok ? 'ops.cbr' : ['ops.cbr', 'ops.cash-loading']
+  const canDraft = can(regKey, 'Create', true)
+  const canSubmit = can(regKey, 'Submit', true)
 
   const saveDraft = async () => {
     setBusy('draft')
@@ -161,22 +167,26 @@ export function CbrEntry() {
       {block && step > 0 ? <MBanner tone="warning">{block}</MBanner> : null}
 
       <MActionBar>
-        <MButton variant="secondary" icon={Save} loading={busy === 'draft'} disabled={!f.route.ok || busy === 'submit'} onClick={() => void saveDraft()}>
-          Draft
-        </MButton>
+        {canDraft ? (
+          <MButton variant="secondary" icon={Save} loading={busy === 'draft'} disabled={!f.route.ok || busy === 'submit'} onClick={() => void saveDraft()}>
+            Draft
+          </MButton>
+        ) : null}
         {step < STEPS.length - 1 ? (
           <MButton block icon={ArrowRight} disabled={!!block} onClick={next}>
             Next: {STEPS[step + 1] === 'Indent' && f.mode === 'wla' ? 'Account' : STEPS[step + 1]}
           </MButton>
-        ) : (
+        ) : canSubmit ? (
           <MButton block icon={Send} onClick={openAck}>
             Submit
           </MButton>
+        ) : (
+          <MBanner tone="info">Saving as a draft only: submitting is not in your permissions.</MBanner>
         )}
       </MActionBar>
 
       <MSheet
-        open={ackOpen && f.route.ok}
+        open={ackOpen && f.route.ok && canSubmit}
         title="Acknowledgement / पावती"
         subtitle={f.route.ok ? `${f.route.kind} · ${f.atmId} · ${inr(f.totalLoading)} · ${ACK_VERSION}` : undefined}
         onClose={() => busy !== 'submit' && setAckOpen(false)}

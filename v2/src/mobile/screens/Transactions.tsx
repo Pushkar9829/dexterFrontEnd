@@ -9,7 +9,7 @@ import { frNameOf } from '@/data/eodStore'
 import { franchiseIdsWithSites, mobileFrStore, useMobileFr } from '@/pages/operations/eod2/fmt'
 import { fmtDate, useMobileUser, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { MButton, MEmpty, MField, MHero, MList, MPill, MRow, MScreen, MSegment, MSelect, MStat, inr } from '../ui'
-import { useView } from '../nav'
+import { useActionAccess, useView } from '../nav'
 import { TxnDayEntry } from './transactions/Entry'
 
 /** Signed-in franchise; admins previewing the app can switch franchise (same store as v1's franchise bar). */
@@ -40,11 +40,13 @@ function FranchiseStrip() {
 
 export default function Transactions() {
   const { view, open, close } = useView<'list' | 'new'>('list')
-  if (view === 'new') return <TxnDayEntry onDone={close} />
-  return <TxnHistory onNew={() => open('new')} />
+  // RBAC: the daily TXN entry = Transaction data · Create; legacy: always shown, as today
+  const canCreate = useActionAccess()('ops.txn-data', 'Create', true)
+  if (view === 'new' && canCreate) return <TxnDayEntry onDone={close} />
+  return <TxnHistory onNew={canCreate ? () => open('new') : undefined} />
 }
 
-function TxnHistory({ onNew }: { onNew: () => void }) {
+function TxnHistory({ onNew }: { onNew?: () => void }) {
   const frId = useMobileFr()
   const { records } = useTxnStore()
   const { sites } = useSites()
@@ -68,9 +70,11 @@ function TxnHistory({ onNew }: { onNew: () => void }) {
         </span>
       </MHero>
 
-      <MButton block icon={Plus} onClick={onNew}>
-        Enter daily TXN
-      </MButton>
+      {onNew ? (
+        <MButton block icon={Plus} onClick={onNew}>
+          Enter daily TXN
+        </MButton>
+      ) : null}
 
       <FranchiseStrip />
 

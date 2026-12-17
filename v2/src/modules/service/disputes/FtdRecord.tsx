@@ -3,6 +3,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
+import { useAccess } from '@/lib/access'
+import { ChainSignoffs } from '~/shell/ChainSignoffs'
 import { useHierarchy, useWorkflow } from '@/data/workflow'
 import {
   FTD_EDITABLE,
@@ -39,7 +41,7 @@ import { AuditPanel, FTD_BASE, FilePick, Info, ReasonDialog, SignedInAs, SiteLin
 type InputEv = React.ChangeEvent<HTMLInputElement>
 type SelectEv = React.ChangeEvent<HTMLSelectElement>
 type TextEv = React.ChangeEvent<HTMLTextAreaElement>
-type Res = { ok: boolean; error?: string }
+type Res = { ok: boolean; error?: string; pending?: true }
 
 const STATUS_TONE: Record<string, string> = {
   Draft: 'neutral',
@@ -92,6 +94,8 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   const now = useNow(60_000)
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState<Ask | null>(null)
+  const [signKey, setSignKey] = useState(0)
+  const { canChain } = useAccess()
   const [procNote, setProcNote] = useState('')
   const [respFrom, setRespFrom] = useState<ResponseFrom>('Bank')
   const [respText, setRespText] = useState('')
@@ -106,6 +110,14 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   const own = isOwnFtd(r, u.name)
   const crm = canCrmAct(u)
   const admin = canApprove(u)
+  // RBAC phase 6: chain-aware step buttons; the legacy argument is today's rule for that stage (unchanged)
+  const FTD = 'ops.field-dispute.case'
+  const stageRule = r.status === 'Processed' || r.status === 'Pending Approval' ? admin : crm
+  const cVerify = canChain(FTD, 'Verify', crm)
+  const cProcess = canChain(FTD, 'Process', crm)
+  const cApprove = canChain(FTD, 'Approve', admin)
+  const cReturn = canChain(FTD, ['Verify', 'Process', 'Approve'], stageRule)
+  const cReject = canChain(FTD, ['Verify', 'Approve'], stageRule)
   const tasks = wf.tasks.filter((t) => t.refId === r.id)
   const emails = wf.emails.filter((m) => m.refId === r.id)
   const owners = h.employees.filter((e) => e.status === 'Active' && ['Operations', 'Administration'].includes(e.department))
@@ -116,8 +128,16 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
     setBusy(true)
     try {
       const res = await fn()
+      if (!res.ok && res.pending) {
+        // 202: the approval is recorded, the next approver must sign — not a failure; re-read the record + sign-offs
+        toast.info(res.error ?? 'Your approval is recorded')
+        await refreshFtd(r.id).catch(() => undefined)
+        setSignKey((k) => k + 1)
+        return
+      }
       if (!res.ok) return toast.error('Action failed', res.error)
       toast.success(msg)
+      setSignKey((k) => k + 1)
       after?.()
     } catch (e) {
       toast.error('Action failed', errText(e))
@@ -152,17 +172,21 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
         </div>
       )
     if (r.status === 'Pending Verification')
-      return crm ? (
+      return cVerify || cReturn || cReject ? (
         <div>
           {own ? makerBlock('Maker-checker: you raised / submitted this dispute. Another CRM executive must verify it.') : null}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon="checkCircle" disabled={own} loading={busy} onClick={() => void run(() => verifyFtdAsync(r.id), apiEnabled ? 'Verified, sent to Operations for processing' : 'Verified, sent for Admin approval')}>
-              {apiEnabled ? 'Verify, send for processing' : 'Verify and submit for approval'}
-            </Button>
-            <Button size="sm" variant="danger" disabled={own || busy} onClick={() => setAsk(askReturn())}>
-              Return for correction
-            </Button>
-            {apiEnabled ? (
+            {cVerify ? (
+              <Button size="sm" icon="checkCircle" disabled={own} loading={busy} onClick={() => void run(() => verifyFtdAsync(r.id), apiEnabled ? 'Verified, sent to Operations for processing' : 'Verified, sent for Admin approval')}>
+                {apiEnabled ? 'Verify, send for processing' : 'Verify and submit for approval'}
+              </Button>
+            ) : null}
+            {cReturn ? (
+              <Button size="sm" variant="danger" disabled={own || busy} onClick={() => setAsk(askReturn())}>
+                Return for correction
+              </Button>
+            ) : null}
+            {apiEnabled && cReject ? (
               <Button size="sm" variant="secondary" icon="ban" disabled={own || busy} onClick={() => setAsk(askReject())}>
                 Reject
               </Button>
@@ -173,7 +197,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
         <p className="text-xs text-muted">Awaiting CRM Executive verification.</p>
       )
     if (r.status === 'Verified')
-      return crm ? (
+      return cProcess || cReturn || cReject ? (
         <div className="space-y-2">
           <p className="text-xs text-muted">
             Verified by {r.trail.verifiedBy}. Operations checks the source record{r.cashSource ? ` (${r.cashSource.kind} ${r.cashSource.refId})` : ' / EJ'} and processes the dispute.
@@ -182,22 +206,28 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             <Input id="ftd-proc" value={procNote} onChange={(e: InputEv) => setProcNote(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon="checkCircle" loading={busy} disabled={procNote.trim().length < 3} onClick={() => void run(() => processFtdAsync(r.id, procNote), 'Processed, sent for Admin approval', () => setProcNote(''))}>
-              Mark processed
-            </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
-              Return
-            </Button>
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
-              Reject
-            </Button>
+            {cProcess ? (
+              <Button size="sm" icon="checkCircle" loading={busy} disabled={procNote.trim().length < 3} onClick={() => void run(() => processFtdAsync(r.id, procNote), 'Processed, sent for Admin approval', () => setProcNote(''))}>
+                Mark processed
+              </Button>
+            ) : null}
+            {cReturn ? (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
+                Return
+              </Button>
+            ) : null}
+            {cReject ? (
+              <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
+                Reject
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : (
         <p className="text-xs text-muted">Awaiting Operations processing.</p>
       )
     if (r.status === 'Processed')
-      return admin ? (
+      return cApprove || cReturn || cReject ? (
         <div className="space-y-2">
           {r.processed ? (
             <p className="text-xs text-muted">
@@ -205,15 +235,21 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), 'Approved, record locked')}>
-              Approve
-            </Button>
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
-              Reject
-            </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
-              Return
-            </Button>
+            {cApprove ? (
+              <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), 'Approved, record locked')}>
+                Approve
+              </Button>
+            ) : null}
+            {cReject ? (
+              <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
+                Reject
+              </Button>
+            ) : null}
+            {cReturn ? (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
+                Return
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -235,19 +271,25 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
       )
     if (r.status === 'Pending Approval') {
       const blocked = own || r.trail.verifiedBy === u.name
-      return admin ? (
+      return cApprove || cReturn || cReject ? (
         <div>
           {blocked ? makerBlock('Maker-checker: you raised or verified this dispute and cannot approve it.') : null}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon="mail" disabled={blocked} loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), `Approved, email sent to ${r.recipient.name}`)}>
-              Approve and trigger email
-            </Button>
-            <Button size="sm" variant="danger" disabled={blocked || busy} onClick={() => setAsk(askReject())}>
-              Reject
-            </Button>
-            <Button size="sm" variant="secondary" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
-              Return
-            </Button>
+            {cApprove ? (
+              <Button size="sm" icon="mail" disabled={blocked} loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), `Approved, email sent to ${r.recipient.name}`)}>
+                Approve and trigger email
+              </Button>
+            ) : null}
+            {cReject ? (
+              <Button size="sm" variant="danger" disabled={blocked || busy} onClick={() => setAsk(askReject())}>
+                Reject
+              </Button>
+            ) : null}
+            {cReturn ? (
+              <Button size="sm" variant="secondary" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
+                Return
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -390,6 +432,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             <CardHeader title="Next step" icon="listChecks" />
             <div className="p-4">{actions}</div>
           </Card>
+          <ChainSignoffs chain={FTD} refId={r.id} reloadKey={`${signKey}-${r.status}`} />
 
           <Card>
             <CardHeader title="Transaction and customer" icon="receipt" />
@@ -571,6 +614,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           if (!ask) return
           await must(ask.run(reason))
           toast.success(ask.done)
+          setSignKey((k) => k + 1)
         }}
       />
     </div>

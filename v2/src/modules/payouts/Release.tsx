@@ -3,6 +3,7 @@
 // mark failed with a reason and the second-user failure confirmation; segregation-of-duties warnings.
 import { useState } from 'react'
 import { can } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { apiEnabled } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { usePayout, type PayoutBatch, type PayoutLine } from '@/data/payout'
@@ -33,6 +34,9 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(25)
   const company = useCompanySettings().settings
+  // RBAC phase 6: release = chain finance.payouts.batch · Release (legacy / shadow → can('Edit'), unchanged)
+  const { canChain } = useAccess()
+  const canRelease = canChain('finance.payouts.batch', 'Release', () => can('Edit')) && batch.status !== 'On Hold'
 
   const editable = can('Edit') && batch.status !== 'On Hold'
   const rel = (l: PayoutLine) => releaseOf(l, batch, ext)
@@ -286,7 +290,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
           <Button
             size="sm"
             icon="send"
-            disabled={!editable}
+            disabled={!canRelease}
             loading={busy === 'release'}
             onClick={openRelease}
           >

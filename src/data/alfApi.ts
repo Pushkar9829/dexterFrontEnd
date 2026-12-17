@@ -1,6 +1,6 @@
 // API adapters for the ALF register (backend /alf, franchise /my/alf). Only used when apiEnabled.
 // Type-only import of the frontend ALF types keeps this module free of a runtime import cycle.
-import { get, patch, post } from '@/lib/api'
+import { get, isPendingApproval, patch, post } from '@/lib/api'
 import { errMsg, fetchAll, fromPaise, toPaise } from './opsApi'
 import { isFranchiseeSession } from './cbrApi'
 import type { AlfInput, AlfRecord, AlfResult, AlfStatus } from '@/pages/operations/alf/alfData'
@@ -80,6 +80,8 @@ export function alfApi(putRec: (r: AlfRecord) => void) {
       putRec(rec)
       return { ok: true, id: rec.id }
     } catch (e) {
+      // RBAC phase 6: 202 "approval recorded — waiting for the next approver" (api() throws it; nothing is cached)
+      if (isPendingApproval(e)) return { ok: false, error: e.message, pending: true }
       return { ok: false, error: errMsg(e) }
     }
   }

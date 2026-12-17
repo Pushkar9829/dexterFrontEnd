@@ -529,7 +529,8 @@ export const CORRECTABLE: { key: CorrectableKey; label: string; num?: boolean; k
 
 export const franchiseUser = (frName: string) => `${frName} (Franchise)`
 export const ackText = () => `${ACK_TEXT.English}\n${ACK_TEXT.Hindi}`
-export type Result = { ok: true; id: string } | { ok: false; error: string }
+/** `pending` (RBAC phase 6): a 202 — the user's sign-off is stored, the next approver must sign; `error` = that message. */
+export type Result = { ok: true; id: string } | { ok: false; error: string; pending?: true }
 
 let docSeq = 0
 export const newDoc = (name: string, size: number, by = actorName()): CashDoc => ({ id: `DOC-${Date.now().toString(36)}${(docSeq++).toString(36)}`.toUpperCase(), name, size, at: nowIso(), by })

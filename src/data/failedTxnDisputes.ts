@@ -7,7 +7,7 @@ import { actorName, emitWorkflow, logAudit, newTrail, nowIso, wfStore, type Audi
 import { atmInfo, normaliseDate } from '@/pages/operations/recon2/atmDirectory'
 import { legacyCbrSite } from '@/data/cbrSites'
 import { siteAt, resolveSite } from '@/lib/siteRef'
-import { get as httpGet, post as httpPost, patch as httpPatch } from '@/lib/api'
+import { get as httpGet, post as httpPost, patch as httpPatch, isPendingApproval } from '@/lib/api'
 import { apiEnabled, createLoader, errMsg, fetchAll, fromPaise, toPaise } from './opsApi'
 import { toast } from '@/components/ui/Toast'
 
@@ -147,7 +147,8 @@ function seedRaw(): FailedTxnDisputeRecord[] {
 export const disputeStore = createStore<FailedTxnDisputeRecord[]>('dexter.ftd.v4', seed)
 export const useFailedTxnDisputes = () => disputeStore.use()
 
-type Result = { ok: true; id: string } | { ok: false; error: string }
+/** `pending` (RBAC phase 6): a 202 — the sign-off is stored, the next approver must sign; `error` = that message. */
+type Result = { ok: true; id: string } | { ok: false; error: string; pending?: true }
 export const FTD_EDITABLE: FtdStatus[] = ['Draft', 'Returned for Correction', 'Pending Verification']
 const vars = (r: FailedTxnDisputeRecord) => ({ Site_ID: r.siteId, ATM_ID: r.atmId, Franchise_Name: r.franchiseName, Current_Status: r.status })
 const patch = (id: string, fn: (r: FailedTxnDisputeRecord) => FailedTxnDisputeRecord) => disputeStore.set((p) => p.map((r) => (r.id === id ? fn(r) : r)))
@@ -429,6 +430,8 @@ async function act(fn: () => Promise<ApiFtd>): Promise<Result> {
     upsert(rec)
     return { ok: true, id: rec.id }
   } catch (e) {
+    // RBAC phase 6: 202 "approval recorded — waiting for the next approver" (api() throws it; nothing is cached)
+    if (isPendingApproval(e)) return { ok: false, error: e.message, pending: true }
     return { ok: false, error: errMsg(e) }
   }
 }
