@@ -9,6 +9,7 @@ import { useUrlFilters } from '~/lib/listState'
 import { toggleIn, type SelectEv } from '../lib'
 import { DEPTS, REGIONS } from './taskTypes'
 import { RebalanceDialog } from './RebalanceDialog'
+import { useMasterOptions } from '~/lib/masters'
 
 // Task command centre (current /tasks/command-center): real KPIs from GET /tasks/command-center over a period,
 // filtered by departments and regions; department × region matrix and blockers by department.
@@ -58,6 +59,8 @@ function Kpi({ label, value, hint, tone, to }: { label: string; value?: string |
 }
 
 export default function CommandCenter() {
+  // Masters: departments are the admin-editable 'departments' list (DEPTS = fallback)
+  const deptOpts = useMasterOptions('departments', { fallback: DEPTS }).options
   const allow = useCanIn('Tasks')
   const toast = useToast()
   const [rebalance, setRebalance] = useState(false)
@@ -69,7 +72,9 @@ export default function CommandCenter() {
   const d = cc.data
 
   const shownRegions = regions.length ? REGIONS.filter((r) => regions.includes(r)) : REGIONS
-  const rows: Row[] = (depts.length ? DEPTS.filter((x) => depts.includes(x)) : DEPTS)
+  // rows: the master's active departments (or the picked ones), plus any department the server reports cells for
+  const allDepts = [...new Set([...deptOpts.map((o) => o.value), ...(d?.cells ?? []).map((c) => c.dept)])]
+  const rows: Row[] = (depts.length ? allDepts.filter((x) => depts.includes(x)) : allDepts)
     .map((dept) => {
       const mine = (d?.cells ?? []).filter((c) => c.dept === dept)
       const closed = mine.reduce((s, c) => s + c.closed, 0)
@@ -142,9 +147,9 @@ export default function CommandCenter() {
           </Select>
           <Select className="w-44" value="" onChange={(e: SelectEv) => e.target.value && update({ departments: toggleIn(depts, e.target.value).join(',') })} aria-label="Add department">
             <option value="">Departments…</option>
-            {DEPTS.map((x) => (
+            {deptOpts.map(({ value: x, label }) => (
               <option key={x} value={x}>
-                {depts.includes(x) ? `✓ ${x}` : x}
+                {depts.includes(x) ? `✓ ${label}` : label}
               </option>
             ))}
           </Select>

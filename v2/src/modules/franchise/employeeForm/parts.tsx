@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { createEmptyEmployee, type EducationRecord, type Employee, type EmployeeStatus, type ExperienceRecord, type JobType, type TrainingRecord } from '@/data/employees'
 import { Button, DataTable, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
+import { useMasterOptions } from '~/lib/masters'
 
 // ══════════════════════════════ Backend mapping (same as data/employeeStore.ts) ══════════════════════════════
 export type ApiEmployee = {
@@ -77,13 +78,32 @@ export const isMasked = (v?: string) => !!v && /[X•*]/i.test(v)
 /** Options list that always contains the current value (records saved with a value no longer in the list keep it). */
 export const withCurrent = (list: readonly string[], current?: string) => (current && !list.includes(current) ? [current, ...list] : [...list])
 
-export function Options({ list, current, placeholder }: { list: readonly string[]; current?: string; placeholder?: string }) {
+/**
+ * `master`: the options come from that admin-editable master (System Configuration › Masters) and `list` is only the
+ * fallback (mock mode / before it loads); the current value stays listed, marked "(inactive)" when it was deactivated.
+ */
+export function Options({ list, current, placeholder, master }: { list: readonly string[]; current?: string; placeholder?: string; master?: string }) {
+  if (master) return <MasterOptionList master={master} list={list} current={current} placeholder={placeholder} />
   return (
     <>
       {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
       {withCurrent(list, current).map((o) => (
         <option key={o} value={o}>
           {o}
+        </option>
+      ))}
+    </>
+  )
+}
+
+function MasterOptionList({ master, list, current, placeholder }: { master: string; list: readonly string[]; current?: string; placeholder?: string }) {
+  const { options } = useMasterOptions(master, { current: current || undefined, fallback: list })
+  return (
+    <>
+      {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
+      {options.map((o) => (
+        <option key={o.value} value={o.value} disabled={o.inactive && o.value !== current}>
+          {o.label}
         </option>
       ))}
     </>
@@ -177,7 +197,7 @@ export function EducationDialog({ initial, onClose, onSave }: { initial: Educati
         </Field>
         <Field label="Course type">
           <Select value={r.courseType} onChange={set('courseType')}>
-            <Options list={COURSE_TYPES} current={r.courseType} />
+            <Options master="courseTypes" list={COURSE_TYPES} current={r.courseType} />
           </Select>
         </Field>
         <Field label="Passing year">

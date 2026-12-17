@@ -13,6 +13,7 @@ import { SelectionBar, selectColumn } from '../ui'
 import { DEPTS, KINDS, PRIORITIES, PRIORITY_TONE, REGIONS, STATUS_LABEL, STATUS_TONE, STATUSES, loadPeople, slaLine, slaTone, type Employee, type Task } from './taskTypes'
 import { DUE_FILTERS, dueParam, istDay, riskOf, riskTone, type DueFilter } from './taskExtras'
 import { QuickCreateDialog } from './QuickCreateDialog'
+import { useMasterOptions } from '~/lib/masters'
 
 // One team task list for the current Tasks hub tiles (my, today, daily, monthly, overdue, blocked, approval pending)
 // and the "Team tasks" tab: GET /tasks with view / status / filters / due (IST) / sort=risk, all paged by the server;
@@ -68,6 +69,8 @@ function queryFor(tab: Preset) {
 }
 
 export default function TaskList({ preset = 'open', kind: presetKind = '' }: { preset?: Preset; kind?: string }) {
+  // Masters: departments are the admin-editable 'departments' list (DEPTS = fallback)
+  const deptOpts = useMasterOptions('departments', { fallback: DEPTS }).options
   const nav = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Tasks')
@@ -260,8 +263,10 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
           ) : null}
           <Select className="w-40" value={values.department} onChange={(e: SelectEv) => update({ department: e.target.value })} aria-label="Department">
             <option value="">Any department</option>
-            {DEPTS.map((d) => (
-              <option key={d}>{d}</option>
+            {deptOpts.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
             ))}
           </Select>
           <Select className="w-32" value={values.region} onChange={(e: SelectEv) => update({ region: e.target.value })} aria-label="Region">

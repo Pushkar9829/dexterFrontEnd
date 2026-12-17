@@ -6,6 +6,7 @@ import { useToast } from '~/ds/useToast'
 import { errMsg, inr, type InputEv, type SelectEv, type TextEv } from '../lib'
 import { Toolbar } from '../ui'
 import { APPLICABLE_TO, HEAD_CATEGORIES, expenseMaster, headByName, loadExpenseMaster, masterOnServer, useExpenseMasterState, type HeadCategory, type MasterHead } from './expenseHeads'
+import { useMasterOptions } from '~/lib/masters'
 
 // Current "Expense master" tab: add / edit / activate / delete heads. Server master (/hrms/expense-heads) in API mode,
 // this browser in mock mode (see expenseHeads.ts).
@@ -15,6 +16,7 @@ export default function ExpenseMaster() {
   const canEdit = useCanIn('HRMS')('Edit')
   const master = useExpenseMasterState()
   const heads = master.heads
+  const categories = useMasterOptions('expenseHeadCategories', { fallback: HEAD_CATEGORIES }).options
   const [busy, setBusy] = useState<string | null>(null)
   const run = async (key: string, fn: () => Promise<void>, ok: string) => {
     setBusy(key)
@@ -54,8 +56,10 @@ export default function ExpenseMaster() {
         <SearchInput className="w-full sm:w-60" value={q} onChange={setQ} placeholder="Expense head" aria-label="Search heads" />
         <Select className="w-48" value={cat} onChange={(e: SelectEv) => setCat(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
-          {HEAD_CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
+          {categories.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
           ))}
         </Select>
         <span className="text-[12px] text-muted">
@@ -156,6 +160,8 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
   )
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // Masters: head categories are an admin-editable list ('Other' reserved); the head's own category stays selectable
+  const categories = useMasterOptions('expenseHeadCategories', { current: head?.category, fallback: HEAD_CATEGORIES }).options
   const set = (p: Partial<MasterHead>) => (setF((x) => ({ ...x, ...p })), setError(''))
   const save = async () => {
     const name = f.name.trim()
@@ -197,8 +203,10 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
         </Field>
         <Field label="Category" htmlFor="hd-cat">
           <Select id="hd-cat" value={f.category} onChange={(e: SelectEv) => set({ category: e.target.value as HeadCategory })}>
-            {HEAD_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {categories.map((c) => (
+              <option key={c.value} value={c.value} disabled={c.inactive && c.value !== f.category}>
+                {c.label}
+              </option>
             ))}
           </Select>
         </Field>

@@ -8,6 +8,7 @@ import { useToast } from '~/ds/useToast'
 import { errMsg, inr, istToday, me, type InputEv, type SelectEv, type TextEv } from '../lib'
 import { headByName, masterOnServer, useExpenseMaster, type MasterHead } from './expenseHeads'
 import { EXPENSE_HEADS, OFFICE_CATEGORIES, PAYMENT_MODES, SEGMENT_LABEL, SEGMENTS, TRAVEL_MODES, type Claim, type ClaimItem, type PaymentMode, type Segment } from './expenseTypes'
+import { useMasterOptions } from '~/lib/masters'
 
 // New claim (POST /hrms/expenses) or edit of an own Draft / Rejected claim (PATCH /hrms/expenses/:claimNo).
 // Replaces the current "New claim" dialog and the per-segment "add expense" rows: one claim, any number of lines.
@@ -280,6 +281,10 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
 }
 
 function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: { n: number; line: Line; segment: Segment; master: MasterHead[]; errors: Record<string, string>; onChange: (p: Partial<Line>) => void; onRemove?: () => void }) {
+  // Masters (System Configuration › Masters): travel modes and payment modes are admin-editable lists; the line's own
+  // value stays selectable when it was deactivated
+  const travelModes = useMasterOptions('travelModes', { current: l.travelMode || undefined, fallback: TRAVEL_MODES }).options
+  const payModes = useMasterOptions('paymentModes', { current: l.paymentMode, fallback: PAYMENT_MODES }).options
   const toast = useToast()
   const file = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -330,8 +335,10 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
         {segment === 'Field' ? (
           <Field label="Travel mode" htmlFor={id('mode')}>
             <Select id={id('mode')} value={l.travelMode} onChange={(e: SelectEv) => onChange({ travelMode: e.target.value })}>
-              {TRAVEL_MODES.map((m) => (
-                <option key={m}>{m}</option>
+              {travelModes.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
               ))}
             </Select>
           </Field>
@@ -351,8 +358,10 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
         </Field>
         <Field label="Paid by" htmlFor={id('pay')}>
           <Select id={id('pay')} value={l.paymentMode} onChange={(e: SelectEv) => onChange({ paymentMode: e.target.value as PaymentMode })}>
-            {PAYMENT_MODES.map((m) => (
-              <option key={m}>{m}</option>
+            {payModes.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
             ))}
           </Select>
         </Field>

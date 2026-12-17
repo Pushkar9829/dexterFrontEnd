@@ -26,6 +26,7 @@ import { useApi } from '~/lib/useApi'
 import { EMP_TONE } from './Employees'
 import { message, ToneBadge, useRights } from './shared'
 import { EducationDialog, ExperienceDialog, fromApi, isMasked, Options, Radios, RowsTable, toApi, TrainingDialog, type ApiEmployee } from './employeeForm/parts'
+import { useMasterOptions } from '~/lib/masters'
 
 // Employee onboarding form (/onboarding/users/new and /onboarding/users/:id/edit). Same fields, defaults, rights
 // (Users › Create / Edit, as the current form) and endpoints (POST / PATCH /onboarding/employees) as
@@ -143,6 +144,9 @@ function NotFound({ error, onRetry }: { error?: string | null; onRetry?: () => v
 }
 
 function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
+  // Masters (System Configuration › Masters): skills and cheque facility are admin-editable lists
+  const skillOpts = useMasterOptions('skills', { fallback: ALL_SKILLS }).options
+  const chequeOpts = useMasterOptions('chequeFacility', { current: initial.chequeFacility, fallback: [{ value: 'Available', label: 'Available' }, { value: 'Not Available', label: 'Not available' }] }).options
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useRights('Users')
@@ -443,7 +447,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Gender">
               <Select value={emp.gender} onChange={text('gender')}>
-                <Options list={GENDERS} current={emp.gender} />
+                <Options master="genders" list={GENDERS} current={emp.gender} />
               </Select>
             </Field>
             <Field label="Father / husband's name">
@@ -457,17 +461,17 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Marital status">
               <Select value={emp.maritalStatus} onChange={text('maritalStatus')}>
-                <Options list={MARITAL} current={emp.maritalStatus} />
+                <Options master="maritalStatuses" list={MARITAL} current={emp.maritalStatus} />
               </Select>
             </Field>
             <Field label="Nationality">
               <Select value={emp.nationality} onChange={text('nationality')}>
-                <Options list={NATIONALITIES} current={emp.nationality} />
+                <Options master="nationalities" list={NATIONALITIES} current={emp.nationality} />
               </Select>
             </Field>
             <Field label="Blood group">
               <Select value={emp.bloodGroup} onChange={text('bloodGroup')}>
-                <Options list={BLOOD_GROUPS} current={emp.bloodGroup} placeholder="Select" />
+                <Options master="bloodGroups" list={BLOOD_GROUPS} current={emp.bloodGroup} placeholder="Select" />
               </Select>
             </Field>
             <Field label="Relation name">
@@ -545,17 +549,17 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
           <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-5">
             <Field label="Designation" required>
               <Select value={emp.designation} onChange={text('designation')}>
-                <Options list={DESIGNATIONS} current={emp.designation} />
+                <Options master="designations" list={DESIGNATIONS} current={emp.designation} />
               </Select>
             </Field>
             <Field label="Department" required>
               <Select value={emp.department} onChange={text('department')}>
-                <Options list={DEPARTMENTS} current={emp.department} />
+                <Options master="departments" list={DEPARTMENTS} current={emp.department} />
               </Select>
             </Field>
             <Field label="Functional role">
               <Select value={emp.functionalRole} onChange={text('functionalRole')}>
-                <Options list={FUNCTIONAL_ROLES} current={emp.functionalRole} />
+                <Options master="functionalRoles" list={FUNCTIONAL_ROLES} current={emp.functionalRole} />
               </Select>
             </Field>
             <Field label="Organization unit name" required>
@@ -565,7 +569,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Project">
               <Select value={emp.project} onChange={text('project')}>
-                <Options list={PROJECTS} current={emp.project} />
+                <Options master="employeeProjects" list={PROJECTS} current={emp.project} />
               </Select>
             </Field>
             <Field label="Reporting manager">
@@ -586,7 +590,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Salary booked under project name">
               <Select value={emp.salaryBookedUnderProject} onChange={text('salaryBookedUnderProject')}>
-                <Options list={PROJECTS} current={emp.salaryBookedUnderProject} />
+                <Options master="employeeProjects" list={PROJECTS} current={emp.salaryBookedUnderProject} />
               </Select>
             </Field>
             <Field label="Employee code (ORG)" required>
@@ -603,7 +607,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Geo fencing name">
               <Select value={emp.geoFencingName} onChange={text('geoFencingName')}>
-                <Options list={GEO_FENCING_ZONES} current={emp.geoFencingName} />
+                <Options master="geoFences" list={GEO_FENCING_ZONES} current={emp.geoFencingName} />
               </Select>
             </Field>
             <Field label="Live tracking">
@@ -629,9 +633,9 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
                   className="h-6 min-w-[120px] flex-1 bg-transparent text-[12px] text-muted outline-none"
                 >
                   <option value="">+ Add skill…</option>
-                  {ALL_SKILLS.filter((s) => !emp.skills.includes(s)).map((s) => (
-                    <option key={s} value={s}>
-                      {s}
+                  {skillOpts.filter((s) => !emp.skills.includes(s.value)).map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
                     </option>
                   ))}
                 </select>
@@ -769,23 +773,20 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             </Field>
             <Field label="Account status">
               <Select value={emp.accountStatus} onChange={text('accountStatus')}>
-                <Options list={ACCOUNT_TYPES} current={emp.accountStatus} />
+                <Options master="bankAccountTypes" list={ACCOUNT_TYPES} current={emp.accountStatus} />
               </Select>
             </Field>
             <Field label="Cheque facility">
               <Radios
                 name="chequeFacility"
                 value={emp.chequeFacility}
-                options={[
-                  { value: 'Available' as const, label: 'Available' },
-                  { value: 'Not Available' as const, label: 'Not available' },
-                ]}
+                options={chequeOpts.map((o) => ({ value: o.value as Employee['chequeFacility'], label: o.label }))}
                 onChange={(v) => set('chequeFacility', v)}
               />
             </Field>
             <Field label="Salary payout mode" required className="xl:col-span-2">
               <Select value={emp.salaryPayoutMode} onChange={text('salaryPayoutMode')}>
-                <Options list={PAYOUT_MODES} current={emp.salaryPayoutMode} />
+                <Options master="paymentModes" list={PAYOUT_MODES} current={emp.salaryPayoutMode} />
               </Select>
             </Field>
           </div>

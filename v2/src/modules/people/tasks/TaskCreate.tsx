@@ -8,6 +8,7 @@ import { fmtDateTime } from '~/lib/dates'
 import { errMsg, localInputToIso, toLocalInput, type InputEv, type SelectEv, type TextEv } from '../lib'
 import { DEPTS, KINDS, PRIORITIES, loadPeople, type Employee, type Kind, type Priority, type Task } from './taskTypes'
 import { ParentTaskPicker } from './ParentTaskPicker'
+import { useMasterOptions } from '~/lib/masters'
 
 // Create task (current /tasks/create and /tasks/new): POST /tasks, then each attachment is uploaded
 // (POST /files, entity WorkTask) and attached as evidence. Templates, TAT presets and "save and create another" kept.
@@ -39,6 +40,8 @@ const blank = () => ({
 })
 
 export default function TaskCreate() {
+  // Masters: departments are the admin-editable 'departments' list (DEPTS = fallback)
+  const deptOpts = useMasterOptions('departments', { fallback: DEPTS }).options
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Tasks')
@@ -176,8 +179,10 @@ export default function TaskCreate() {
                 </Field>
                 <Field label="Department" htmlFor="tc-dept">
                   <Select id="tc-dept" value={f.department} onChange={(e: SelectEv) => set('department', e.target.value)}>
-                    {DEPTS.map((d) => (
-                      <option key={d}>{d}</option>
+                    {deptOpts.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label}
+                      </option>
                     ))}
                   </Select>
                 </Field>

@@ -4,6 +4,7 @@ import { Button, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { errMsg, localInputToIso, toLocalInput, type InputEv, type SelectEv } from '../lib'
 import { DEPTS, KINDS, PRIORITIES, loadPeople, type Employee, type Kind, type Priority, type Task } from './taskTypes'
+import { useMasterOptions } from '~/lib/masters'
 
 // Quick create (current list's top-bar "Create task" → ?create=1): the minimum fields; POST /tasks.
 // The full form (outcome, reviewer, approver, parent, attachments, templates) stays at /tasks/create.
@@ -11,6 +12,8 @@ import { DEPTS, KINDS, PRIORITIES, loadPeople, type Employee, type Kind, type Pr
 const blank = () => ({ title: '', assigneeId: '', due: toLocalInput(Date.now() + 24 * 3600_000), priority: 'Medium' as Priority, kind: 'Ad-hoc' as Kind, department: 'Verification' })
 
 export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (t: Task) => void }) {
+  // Masters: departments are the admin-editable 'departments' list (DEPTS = fallback)
+  const deptOpts = useMasterOptions('departments', { fallback: DEPTS }).options
   const toast = useToast()
   const [f, setF] = useState(blank)
   const [people, setPeople] = useState<Employee[]>([])
@@ -107,8 +110,10 @@ export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean;
           </Field>
           <Field label="Department" htmlFor="qc-dept">
             <Select id="qc-dept" value={f.department} onChange={(e: SelectEv) => set('department', e.target.value)}>
-              {DEPTS.map((d) => (
-                <option key={d}>{d}</option>
+              {deptOpts.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
+                </option>
               ))}
             </Select>
           </Field>
