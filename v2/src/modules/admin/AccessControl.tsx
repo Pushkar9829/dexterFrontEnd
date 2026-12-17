@@ -459,10 +459,10 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
           : `${role?.name ?? roleKey}: tick the actions this role may perform. Click a module name to select / clear its row, an action header to select / clear its column. Greyed cells do not exist for that module.${role?.kind === 'login' ? ' Operations and Installation modules are still capped by the role’s Baseline action rights (Identity & Access).' : ''}`}
       </p>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-[12px]">
+        <table className="w-max min-w-0 border-separate border-spacing-0 text-[12px]">
           <thead className="sticky top-0 z-10 bg-paper">
             <tr>
-              <th className="sticky left-0 z-20 min-w-64 border-b border-line bg-paper px-3 py-2 text-left font-semibold">Module</th>
+              <th className="sticky left-0 z-20 w-72 min-w-64 border-b border-line bg-paper px-3 py-2 text-left font-semibold">Module</th>
               {actions.map((a) => (
                 <th key={a} className="border-b border-line px-1 py-2 text-center font-medium whitespace-nowrap">
                   <button
