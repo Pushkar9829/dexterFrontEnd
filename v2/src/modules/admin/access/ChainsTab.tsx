@@ -4,6 +4,7 @@
 // rollback through History. The server enforces it only in engine 'new' (legacy / shadow: today's rules).
 // Server: /access/chains (backend docs/approval-chains.md).
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Select, Switch } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { ReasonDialog } from '../shared'
@@ -11,6 +12,11 @@ import * as A from './api'
 
 const errMsg = (e: unknown) => (e as Error)?.message || 'Something went wrong'
 const rupees = (p?: number | null) => (p == null ? '' : String(Math.round(p) / 100))
+/** Chains whose default is a role list stored with its own editor (approval-chains.md §6). */
+const STORE_LABEL: Record<'finance.approval-chain' | 'legal.pvc-policy', { short: string; long: string }> = {
+  'finance.approval-chain': { short: 'follows Finance', long: 'Finance › Controls › Approval chain' },
+  'legal.pvc-policy': { short: 'follows PVC policy', long: 'Legal › PVC compliance › Policy (verifier / approver / override roles)' },
+}
 const KIND_LABEL: Record<string, string> = { login: 'Login roles', ops: 'Operations roles', project: 'Functional roles', custom: 'Custom roles' }
 
 type Props = { isSA: boolean; roles: A.AccessRole[]; catalog: A.Catalog; engine?: string }
@@ -18,7 +24,9 @@ type Props = { isSA: boolean; roles: A.AccessRole[]; catalog: A.Catalog; engine?
 export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
   const toast = useToast()
   const [items, setItems] = useState<A.Chain[] | null>(null)
-  const [sel, setSel] = useState<string>('')
+  const [params] = useSearchParams()
+  // ?chain=<key>: opened from the Finance approval chain / PVC policy editors ("Managed in Access control › Approval chains")
+  const [sel, setSel] = useState<string>(params.get('chain') ?? '')
   const [q, setQ] = useState('')
   const load = () =>
     A.fetchChains()
@@ -44,7 +52,7 @@ export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
                 return (
                   <button key={c.key} type="button" onClick={() => setSel(c.key)} className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] ${sel === c.key ? 'bg-brand-50 text-ink' : 'text-ink hover:bg-sunken'}`}>
                     <span>{c.label}</span>
-                    {changed ? <Badge tone="warning">custom</Badge> : null}
+                    {changed ? <Badge tone="warning">custom</Badge> : c.followsStore ? <Badge tone="neutral">{STORE_LABEL[c.legacyRoles!.store].short}</Badge> : null}
                   </button>
                 )
               })}
@@ -127,6 +135,14 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
           <Badge>Read only — the Super Admin edits approval chains</Badge>
         )}
       </div>
+      {chain.legacyRoles ? (
+        <Alert tone="info" className="mb-2">
+          {chain.followsStore
+            ? <>Not saved here yet: the steps follow the role lists stored in {STORE_LABEL[chain.legacyRoles.store].long} (exactly today's rule). Saving here makes this chain decide in engine “new”; saving the unchanged defaults keeps it following.</>
+            : <>Saved here: in engine “new” this chain decides; {STORE_LABEL[chain.legacyRoles.store].long} keeps deciding in legacy / shadow (shadow logs the differences) and is read-only in “new”. “Defaults” = the stored lists; rolling back to a version before this chain was saved makes it follow them again.</>}
+          {' '}The Super Admin acts on these steps only when listed (as today).
+        </Alert>
+      ) : null}
       {engine !== 'new' ? <Alert tone="info" className="mb-2">Engine is “{engine ?? 'legacy'}”: today's rules decide. A saved chain takes effect when the Super Admin switches the engine to “new” (shadow mode logs the differences).</Alert> : null}
       {err ? <Alert tone="error" className="mb-2">{err}</Alert> : null}
       <ol className="flex flex-col gap-2">

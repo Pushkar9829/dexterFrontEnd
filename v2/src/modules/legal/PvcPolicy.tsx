@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { put } from '@/lib/api'
+import { useAccess } from '@/lib/access'
 import { ROLES, type Role } from '@/lib/rbac'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Switch } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -38,6 +40,8 @@ export default function PvcPolicy() {
   const toast = useToast()
   const res = usePvcPolicy()
   const can = usePvcRoles(res.data)
+  // engine 'new': verifier / approver / override roles = the approval chain legal.pvc.policy (edited in Access control)
+  const rolesManaged = useAccess().engine === 'new'
   const [f, setF] = useState<Policy | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -74,17 +78,17 @@ export default function PvcPolicy() {
       <Switch checked={!!f[k]} disabled={ro} onChange={(v: boolean) => set(k, v as never)} label={label} />
     </div>
   )
-  const checks = (items: [string, string][], value: string[], onChange: (v: string[]) => void) => (
+  const checks = (items: [string, string][], value: string[], onChange: (v: string[]) => void, locked = ro) => (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {items.map(([v, label]) => (
         <label key={v} className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={ro} checked={value.includes(v)} onChange={() => onChange(toggle(value, v))} />
+          <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={locked} checked={value.includes(v)} onChange={() => onChange(toggle(value, v))} />
           {label}
         </label>
       ))}
     </div>
   )
-  const roleChecks = (k: 'verifierRoles' | 'approverRoles' | 'overrideRoles') => checks(STAFF_ROLES.map((r) => [r, r]), f[k], (v) => set(k, v as Role[]))
+  const roleChecks = (k: 'verifierRoles' | 'approverRoles' | 'overrideRoles') => checks(STAFF_ROLES.map((r) => [r, r]), f[k], (v) => set(k, v as Role[]), ro || rolesManaged)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
@@ -158,6 +162,11 @@ export default function PvcPolicy() {
         </Card>
         <Card>
           <CardHeader title="Who verifies, approves and overrides" icon="key" description="Submitter, verifier and approver must be three different people" />
+          {rolesManaged ? (
+            <Alert tone="info" className="mx-4 mb-1 text-[12px]">
+              Managed in <Link className="font-medium text-brand-700 underline" to="/governance/access?tab=chains&chain=legal.pvc.policy">Access control › Approval chains</Link>: with the new access engine the Super Admin sets the verifier, approver and override roles there (chain “PVC certificate — PVC policy roles”). The lists below are the stored legacy lists (read-only).
+            </Alert>
+          ) : null}
           <div className="divide-y divide-line px-4 pb-2">
             <div className="py-2">
               <p className="mb-1.5 text-[13px] font-medium text-ink">Verifier roles (also need Legal Approve)</p>

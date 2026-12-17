@@ -106,8 +106,8 @@ Franchisee on the web portal → only `/`, `/user`, `/dashboard`, `/governance/p
 | v2/src/modules/operations/dms/DmsDatabase.tsx:62 | `role !== 'Franchisee' && opsCan('DMS','View')` | `opsCan` routed (B); Franchisee = web panel rule |
 | v2/src/modules/operations/tds/TdsList.tsx:78, TdsReport.tsx:43, TdsUpload.tsx:73 | `rights.view/create` ∧ not Franchisee | `rightsFor` routed (B); Franchisee = web panel rule |
 | v2/src/modules/service/complaints/rights.ts:13 | Engineer works assigned complaints | data-scope rule the server keeps; the rest is `opsCan` (routed) |
-| v2/src/modules/legal/pvc.tsx:189-192 | verifier / approver / override roles | configurable PVC policy (data), not a hard-coded role |
-| v2/src/modules/finance/approvals.ts:51 | two-stage chain membership | configurable approval chain (data) |
+| v2/src/modules/legal/pvc.tsx `usePvcRoles` | verifier / approver / override roles | PVC policy lists (data); since 2026-12-17 through `canChain('legal.pvc.policy', Verify / Approve / Override, legacy = the policy list)` |
+| v2/src/modules/finance/approvals.ts `useStageRights` | two-stage chain membership | Finance approval chain (data); since 2026-12-17 through `canChain('finance.approval.<register>', Verify / Approve, legacy = the stored list)` |
 | v2/src/modules/operations/daak/ExpensesTab.tsx:20 | demo-mode only (`!apiEnabled`) | no API path |
 | v2/src/shell/AppShell.tsx:66, 130 | Franchisee → load own sites / "Franchise console" label | data loading / label, not a permission |
 | v2/src/modules/franchiseApp/data/franchiseApi.ts:169 | resume session only for Franchisee | authentication, not a permission |
@@ -198,5 +198,26 @@ legacy argument is still the old role rule verbatim, so legacy / shadow behaviou
   buttons go through `useActionAccess()` (legacy argument `true` = today). Data scope: the app uses `/my/*` and the
   franchise-scoped shared endpoints only (server `ownFranchiseOnly` / `frScope`). Open points: some loaders still
   request blocked modules in `new` mode (403 ignored); backend catalogue panels should tag `ops.forecasting`,
-  `ops.rp-rolls`, `ops.txn-data`, `ops.monthly-eod` as franchise-app keys; a few `/my/*` writes are looser on the
-  server than in the UI.
+  `ops.rp-rolls`, `ops.txn-data`, `ops.monthly-eod` as franchise-app keys. The `/my/*` writes that were looser on the
+  server than in the UI (RP roll request, SF forecast create / fix, daily TXN entry) now check the same key · action
+  in `new` (backend `access-enforcement-inventory.md` §7).
+
+## H. Finance approval chain + PVC policy as approval chains (2026-12-17)
+
+Backend `docs/approval-chains.md` §6. UI:
+
+* `v2/src/modules/admin/access/ChainsTab.tsx`: lists the 4 new chains (`finance.approval.security-deposits` / `.clf`
+  / `.gst-invoices` under Finance, `legal.pvc.policy` under Legal). A chain that follows its store shows the badge
+  "follows Finance" / "follows PVC policy" and an info box (defaults = the stored lists; saving makes the chain decide
+  in `new`; saving the unchanged defaults keeps it following; the Super Admin acts only when listed). `?chain=<key>`
+  pre-selects a chain (links from the old editors). `api.ts` `Chain` gains `legacyRoles`, `followsStore`.
+* `v2/src/modules/finance/FinanceControls.tsx` `ApprovalChainCard`: engine `new` (`managedByAccessChains` from `GET
+  /finance/approval-chain`) → read-only + "Managed in Access control › Approval chains" link; legacy / shadow
+  unchanged.
+* `v2/src/modules/legal/PvcPolicy.tsx`: engine `new` → the verifier / approver / override role checkboxes read-only
+  with the same link (other policy fields stay editable; the server refuses only role-list changes, 409
+  `CHAIN_MANAGED`).
+* `v2/src/modules/finance/approvals.ts` `useStageRights` and `v2/src/modules/legal/pvc.tsx` `usePvcRoles`: `canChain`
+  with the old role-list check as `legacy`.
+* `src/lib/access.ts` `accessCanChain`: when the server sent a row for the chain it is used for the Super Admin too
+  (the Super Admin is not bypassed on these role-list chains, as today); without a row the Super Admin still passes.

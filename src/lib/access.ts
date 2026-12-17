@@ -154,9 +154,10 @@ export function accessCanAny(key: string, actions: string[], legacy: Legacy, rol
 export function accessCanChain(chainKey: string, transition: string | string[], legacy: Legacy, role?: string): boolean {
   const m = engineActive(role)
   if (!m || !m.chains) return legacyOf(legacy)
-  if (m.superAdmin) return true
   const row = m.chains[chainKey]
-  if (!row) return legacyOf(legacy)
+  // the server's row is exact for the Super Admin too (who is NOT bypassed on the Finance approval chain / PVC policy
+  // chains — only when listed, as today); without a row the Super Admin passes as before
+  if (!row) return m.superAdmin ? true : legacyOf(legacy)
   return (Array.isArray(transition) ? transition : [transition]).some((t) => !!row[t])
 }
 /** Actions granted on a key by the new engine, or null when the legacy rules decide. */

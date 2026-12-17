@@ -112,6 +112,12 @@ export type Chain = {
   bindings: ChainBinding[]
   steps: ChainStep[]
   defaults: ChainStep[]
+  /**
+   * Today's rule is a stored login-role list with its own editor (Finance approval chain per register, PVC policy
+   * roles). Defaults = that stored list (read live); `followsStore` = not saved here yet, so the chain follows it.
+   */
+  legacyRoles?: { store: 'finance.approval-chain'; register: string } | { store: 'legal.pvc-policy' }
+  followsStore?: boolean
   updatedBy?: string
   updatedAt?: string
 }

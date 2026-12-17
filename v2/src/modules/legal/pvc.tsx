@@ -2,7 +2,7 @@
 // Backend: /legal/pvc-compliance/* (staff, Legal rights) and /my/pvc (self-service for every signed-in user).
 import { useEffect, useState } from 'react'
 import { get, post } from '@/lib/api'
-import { accessCan } from '@/lib/access'
+import { accessCan, useAccess } from '@/lib/access'
 import { useRole, type Role } from '@/lib/rbac'
 import { Alert, Badge, Button, Field, Input, Modal } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -182,15 +182,20 @@ export const NOTE_TYPE: Record<string, string> = { '30_DAY': '30-day reminder', 
 export function usePvcPolicy() {
   return useApi(() => get<Policy>(`${PVC_API}/policy`), [])
 }
-/** Which PVC steps the signed-in role may take under the policy (the server re-checks everything). */
+/**
+ * Which PVC steps the signed-in role may take under the policy (the server re-checks everything). With the new access
+ * engine the approval chain legal.pvc.policy answers (Verify / Approve / Override; modify = Verify or Approve).
+ */
 export function usePvcRoles(policy: Policy | null) {
   const role = useRole()
+  const { canChain } = useAccess()
+  const C = 'legal.pvc.policy'
   return {
     role,
-    verify: !!policy?.verifierRoles.includes(role),
-    approve: !!policy?.approverRoles.includes(role),
-    override: !!policy?.overrideRoles.includes(role) && !!policy?.overrideAllowed,
-    modify: !!policy && (policy.verifierRoles.includes(role) || policy.approverRoles.includes(role)),
+    verify: canChain(C, 'Verify', () => !!policy?.verifierRoles.includes(role)),
+    approve: canChain(C, 'Approve', () => !!policy?.approverRoles.includes(role)),
+    override: canChain(C, 'Override', () => !!policy?.overrideRoles.includes(role)) && !!policy?.overrideAllowed,
+    modify: canChain(C, ['Verify', 'Approve'], () => !!policy && (policy.verifierRoles.includes(role) || policy.approverRoles.includes(role))),
     admin: accessCan('legal.pvc-policy', 'Edit', role === 'Super Admin' || role === 'Admin', role),
   }
 }

@@ -2,6 +2,7 @@
 // (who verifies / who gives final approval for SD, CLF and GST invoices), closed accounting periods, and per-user
 // finance data scopes. Each card saves on its own; the server checks the role again and audits every change.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { get, post, put } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { ROLES } from '@/lib/rbac'
@@ -42,13 +43,15 @@ function RoleChips({ value, onChange, disabled }: { value: string[]; onChange: (
 export function ApprovalChainCard({ id }: { id: string }) {
   const role = useRole()
   const toast = useToast()
-  const canEdit = accessCan('finance.approval-chain', 'Edit', role === 'Super Admin' || role === 'Admin', role)
+  // engine 'new': each register is the approval chain finance.approval.<register>, edited in Access control (read-only here)
+  const [managed, setManaged] = useState(false)
+  const canEdit = !managed && accessCan('finance.approval-chain', 'Edit', role === 'Super Admin' || role === 'Admin', role)
   const [items, setItems] = useState<({ key: string } & Chain)[] | null>(null)
   const [saved, setSaved] = useState<string>('')
   const [busy, setBusy] = useState<string | null>(null)
   const load = () =>
-    get<{ items: ({ key: string } & Chain)[] }>('/finance/approval-chain').then(
-      (r) => (setItems(r.items), setSaved(JSON.stringify(r.items))),
+    get<{ items: ({ key: string } & Chain)[]; managedByAccessChains?: boolean }>('/finance/approval-chain').then(
+      (r) => (setItems(r.items), setSaved(JSON.stringify(r.items)), setManaged(!!r.managedByAccessChains)),
       (e: unknown) => toast.error('Approval chain not loaded', errText(e)),
     )
   useEffect(() => void load(), [])
@@ -71,6 +74,11 @@ export function ApprovalChainCard({ id }: { id: string }) {
   return (
     <Card id={id} className="shrink-0">
       <CardHeader title="Finance approval chain" description="Two-stage approval: Finance verifies (pending at Finance), then Admin gives the final approval (pending at Admin). Maker, verifier and approver must be different people." />
+      {managed ? (
+        <Alert tone="info" className="mx-4 mt-3">
+          Managed in <Link className="font-medium text-brand-700 underline" to="/governance/access?tab=chains&chain=finance.approval.security-deposits">Access control › Approval chains</Link>: with the new access engine the Super Admin sets who verifies and approves there (chains “Finance approval chain” per register). The lists below are the stored legacy lists (read-only).
+        </Alert>
+      ) : null}
       {!items ? (
         <Loading />
       ) : (
