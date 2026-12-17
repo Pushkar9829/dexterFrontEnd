@@ -15,6 +15,7 @@ import RecordForm, { DocumentTable, FileChip, blankErrors, buildBody, duplicateE
 import { GROUP_TITLE, type Field as FieldDef, type Register } from './registers'
 import { printGstInvoice } from './print'
 import { loadEmployees } from './lookup'
+import { IciciSrMailButton } from './IciciSrMail'
 
 type Mode = 'view' | 'edit' | 'correct'
 
@@ -550,6 +551,8 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   ) : (
     <>
       {printBtn}
+      {/* WhatsApp UAT 17.12.2026: the ICICI SR e-mail of the client's sample (template ICICI_SR_MAIL) */}
+      {cfg.key === 'icici-sr' ? <IciciSrMailButton recordId={r.recordId} canSend={allow('Edit')} /> : null}
       {deletable && allow('Delete') && allow('Edit') ? (
         <Button variant="ghost" size="sm" icon="trash" onClick={() => setDialog('delete')}>
           Delete draft
