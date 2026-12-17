@@ -4,11 +4,10 @@
 // Without a backend: the current app's sample values, kept in the page only.
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { useRole } from '@/lib/rbac'
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { usePageSize } from '~/lib/listState'
-import { ORG_ROOT, apiEnabled, errMsg, isConfigAdmin, unitApi, type ApiUnit, type UnitBody } from './api'
+import { ORG_ROOT, apiEnabled, errMsg, unitApi, type ApiUnit, type UnitBody } from './api'
 import { INITIAL_UNITS, type OrgUnit, type OrgUnitType } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
 import { useMasterLabel, useMasterOptions } from '~/lib/masters'
@@ -22,8 +21,8 @@ const fromApi = (u: ApiUnit): OrgUnit => ({ ...u, id: u.code, type: u.type as Or
 
 export default function OrgUnitList() {
   const toast = useToast()
-  const role = useRole()
-  const canWrite = !apiEnabled || isConfigAdmin(role)
+  // client 17.12.2026: Setup removed, settings final — view only
+  const canWrite = false
   const server = useServerRows(unitApi.list, fromApi)
   const [local, setLocal] = useState<OrgUnit[]>(INITIAL_UNITS)
   const units = server.rows ?? (apiEnabled ? [] : local)

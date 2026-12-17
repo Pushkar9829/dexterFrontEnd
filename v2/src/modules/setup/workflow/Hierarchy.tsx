@@ -4,7 +4,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { apiEnabled } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
-import { can, useRole } from '@/lib/rbac'
 import {
   WF_MODULES, chainFor, changeEmployeeEmail, exitEmployee, hierarchyStore, logAudit, useHierarchy, useWorkflow, useWorkflowLoad, wfApi, wfStore,
   type Employee, type EscalationRule, type HierarchyState, type WfModule,
@@ -44,8 +43,8 @@ type Dialog = { kind: 'line' | 'email' | 'exit'; emp: Employee } | null
 const EMP_CSV = ['Emp ID', 'Name', 'Designation', 'Department', 'Reports To', 'Email ID', 'Status', 'Replaced By', 'Open Tasks']
 
 function EmployeesTab({ h }: { h: HierarchyState }) {
-  const role = useRole()
-  const canEdit = can('Edit', role)
+  // client 17.12.2026: Setup removed, settings final — view only
+  const canEdit = false
   const { tasks } = useWorkflow()
   const [q, setQ] = useState('')
   const [dept, setDept] = useState('all')
@@ -311,7 +310,7 @@ const TD = 'border-b border-line px-4 py-2 align-middle'
 
 // ── Module owners ──
 function OwnersTab({ h }: { h: HierarchyState }) {
-  const canEdit = can('Edit', useRole())
+  const canEdit = false
   const toast = useToast()
   const [draft, setDraft] = useState<HierarchyState['moduleOwners']>(h.moduleOwners)
   const [q, setQ] = useState('')
@@ -387,7 +386,7 @@ function OwnersTab({ h }: { h: HierarchyState }) {
 type RuleDraft = { level: number; designation: string; afterHours: string }
 const RESP = ['First-level action', 'First escalation', 'Second escalation', 'Approval / intervention', 'Higher-level escalation']
 function MatrixTab({ h }: { h: HierarchyState }) {
-  const canEdit = can('Edit', useRole())
+  const canEdit = false
   const toast = useToast()
   const [mod, setMod] = useState<WfModule>('CBR')
   const [q, setQ] = useState('')

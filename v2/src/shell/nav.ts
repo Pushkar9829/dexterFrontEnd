@@ -190,7 +190,7 @@ export const NAV: NavGroup[] = [
     icon: 'settings',
     tile: 'bg-slate-500',
     links: [
-      c('/setup', 'Setup', 'settings', 'setup sla rules escalation contacts business settings org unit hierarchy email templates email log notifications address checklists workflow audit categories complaint type master flm'),
+      // 17.12.2026: Setup removed (client) — its settings are final; pages open read-only at their own address.
       c('/setup/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
       // 17.12.2026: out of Setup into its own box (view only; Postal & courier edits addresses)
       c('/setup/address-master', 'Address master', 'mapPin', 'address master saved dispatch addresses courier dak'),

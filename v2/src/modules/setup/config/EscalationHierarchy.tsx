@@ -6,14 +6,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
-import { useRole } from '@/lib/rbac'
 import { WF_MODULES } from '@/data/workflow'
 import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize } from '~/lib/listState'
-import { apiEnabled, contactApi, errMsg, isConfigAdmin, type ApiContact, type ContactBody } from './api'
+import { apiEnabled, contactApi, errMsg, type ApiContact, type ContactBody } from './api'
 import { INITIAL_HIERARCHY, type EscalationLevel, type EscalationNode } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
 import { useMasterOptions } from '~/lib/masters'
@@ -50,8 +49,8 @@ const fromApi = (c: ApiContact): EscalationNode => {
 
 export default function EscalationHierarchy() {
   const toast = useToast()
-  const role = useRole()
-  const canWrite = !apiEnabled || isConfigAdmin(role)
+  // client 17.12.2026: Setup removed, settings final — view only
+  const canWrite = false
   const server = useServerRows(contactApi.list, fromApi)
   const [local, setLocal] = useState<EscalationNode[]>(INITIAL_HIERARCHY)
   const nodes = server.rows ?? (apiEnabled ? [] : local)

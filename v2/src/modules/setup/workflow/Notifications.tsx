@@ -5,13 +5,12 @@
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { apiEnabled } from '@/lib/api'
-import { can, useRole } from '@/lib/rbac'
 import { WF_MODULES, logAudit, scheduleStore, useSchedules, useWorkflow, useWorkflowLoad, wfApi, wfStore, type NotifySchedule } from '@/data/workflow'
 import { Alert, Badge, Button, Card, DataTable, ErrorState, Field, Input, Loading, PageHeader, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { errMsg, isConfigAdmin, recipientsApi, scheduleApi, type ApiRecipients, type ApiSchedule } from '../config/api'
+import { errMsg, recipientsApi, scheduleApi, type ApiRecipients, type ApiSchedule } from '../config/api'
 import { useServerRows } from '../config/shared'
 import { Empty, FilterBar, FilterSelect, ListCard, crumbs, fmtDT, usePaged, val } from './shared'
 
@@ -142,8 +141,8 @@ const fromApi = (s: ApiSchedule): NotifySchedule => ({ key: s.key, label: s.labe
 
 function Schedules() {
   const toast = useToast()
-  const role = useRole()
-  const canEdit = apiEnabled ? isConfigAdmin(role) : can('Edit', role)
+  // client 17.12.2026: Setup removed, settings final — view only
+  const canEdit = false
   const local = useSchedules()
   const server = useServerRows(scheduleApi.list, fromApi)
   const schedules = server.rows ?? (apiEnabled ? [] : local)

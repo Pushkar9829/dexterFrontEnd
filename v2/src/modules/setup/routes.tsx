@@ -6,7 +6,6 @@
 import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
 
-const SetupHome = lazy(() => import('./config/SetupHome'))
 const BusinessSettingsHub = lazy(() => import('./config/SetupHome').then((m) => ({ default: m.BusinessSettingsHub })))
 const SlaRules = lazy(() => import('./config/SlaRules'))
 const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
@@ -24,7 +23,8 @@ const WorkflowAudit = lazy(() => import('./workflow/WorkflowAudit'))
 
 export const routes = (
   <>
-    <Route path="/setup" element={<SetupHome />} />
+    {/* Setup removed (client, 17.12.2026): its settings are final; old links land on System Configuration. */}
+    <Route path="/setup" element={<Navigate to="/section/system-configuration" replace />} />
     <Route path="/setup/sla-rules" element={<SlaRules />} />
     <Route path="/setup/escalation-matrix" element={<Navigate to="/setup/escalation-matrix/hierarchy" replace />} />
     <Route path="/setup/escalation-matrix/hierarchy" element={<EscalationHierarchy />} />
