@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePerms, useRole } from '@/lib/rbac'
+import { useMasterOptions } from '~/lib/masters'
 import { useReportMode } from '@/hooks/useReportMode'
 import { useChecklists } from '@/data/workflow'
 import { useSites } from '@/data/network'
@@ -547,6 +548,9 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
   const cfg = useChecklists()
   const { verify, saveEntry, busy } = useEntryActions()
   const rows = checklistRows(cfg, stage)
+  // ATM machine make = the 'machineTypes' master (ATM_MAKES while it has no active value / offline)
+  const makeMaster = useMasterOptions('machineTypes', { fallback: ATM_MAKES.map(([value, label]) => ({ value, label })) }).options
+  const makes: [string, string][] = makeMaster.some((o) => !o.inactive) ? makeMaster.map((o) => [o.value, o.label]) : ATM_MAKES
   return (
     <Section
       title={stage === 'readiness' ? 'Stage 3 · Initial readiness checklist' : 'Stage 4 · Equipment installation status'}
@@ -582,7 +586,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                           // picking the make marks the item Delivered, clearing it puts it back to Pending
                           <Select value={e.value ?? ''} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { value: ev.target.value, status: ev.target.value ? (it.statuses.find((s) => s !== 'Pending') ?? 'Delivered') : 'Pending' })} aria-label={label}>
                             <option value="">Select ATM Machine</option>
-                            {ATM_MAKES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                            {[...makes, ...(e.value && !makes.some(([v]) => v === e.value) ? [[e.value, e.value] as [string, string]] : [])].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                           </Select>
                         ) : (
                           <Select value={e.status} disabled={busy} onChange={(ev: Ev) => saveEntry(r, ds, it.key, { status: ev.target.value })} aria-label={`${label} status`}>
@@ -597,7 +601,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-1">
-                        {make ? <span className="font-medium text-ink">{e.value ? (ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value) : '—'}</span> : null}
+                        {make ? <span className="font-medium text-ink">{e.value ? (makes.find(([v]) => v === e.value)?.[1] ?? ATM_MAKES.find(([v]) => v === e.value)?.[1] ?? e.value) : '—'}</span> : null}
                         {make ? null : <Badge tone={isNA(e.status) ? 'neutral' : isDone(e.status) ? 'success' : toneOf(e.status)}>{company && e.value ? e.value : e.status}</Badge>}
                       </div>
                     )}

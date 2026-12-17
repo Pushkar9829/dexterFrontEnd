@@ -8,6 +8,7 @@ import { changeProjectOwnership, closeProjectAs, restoreProjectFrom, saveProject
 import { LIFECYCLE_MEANING, PENDING_MODULE, SITE_CATEGORIES, isLoiUnique, type OwnershipField, type SiteMasterRow } from '@/data/projects'
 import { Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { useReportMode } from '@/hooks/useReportMode'
 import { Facts, Panel, Progress, Status, dDate, dTime, enc, withReport } from './lib'
 
@@ -214,6 +215,8 @@ function EditModal({ row, onClose }: { row: SiteMasterRow; onClose: () => void }
   const loiErr = !d.loiNumber.trim() ? 'Enter the LOI number.' : !isLoiUnique(d.loiNumber, row.site.siteId) ? 'This LOI number is already used by another site.' : ''
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // site category = the admin-editable 'rbiCategories' master; the project's stored value stays selectable
+  const catOpts = useMasterOptions('rbiCategories', { current: row.p.siteCategory, fallback: SITE_CATEGORIES }).options
   const save = async () => {
     if (loiErr || busy) return
     setBusy(true)
@@ -254,8 +257,10 @@ function EditModal({ row, onClose }: { row: SiteMasterRow; onClose: () => void }
         <Field label="Site category" htmlFor="pj-cat">
           <Select id="pj-cat" value={d.siteCategory} onChange={on('siteCategory')}>
             <option value="">Choose</option>
-            {SITE_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {catOpts.map((c) => (
+              <option key={c.value} value={c.value} disabled={c.inactive && c.value !== d.siteCategory}>
+                {c.label}
+              </option>
             ))}
           </Select>
         </Field>
