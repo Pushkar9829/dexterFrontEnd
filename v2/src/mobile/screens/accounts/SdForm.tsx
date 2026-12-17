@@ -7,7 +7,7 @@ import { getMasterAccountForAtm } from '@/data/financeClf'
 import { createEmptySecurityDeposit, saveSecurityDeposit } from '@/data/financeSdStore'
 import { rupeesToPaise, submitMyFinance, uploadMyFinanceFile } from '@/data/myFinanceApi'
 import { MActionBar, MBanner, MButton, MConfirm, MField, MFilePick, MInput, MPill, MScreen, MSearchSelect, MSelect } from '../../ui'
-import { BANKS } from '../../banks'
+import { useBanks } from '../../banks'
 import { finErr, num, rs, todayIso, type AccountsData, type AccountsNav } from './shared'
 
 export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }) {
@@ -18,6 +18,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
   const [date, setDate] = useState(todayIso)
   const [utr, setUtr] = useState('')
   const [bank, setBank] = useState('')
+  const banks = useBanks() // 'banks' master (BANKS offline)
   const [account, setAccount] = useState('')
   const [ifsc, setIfsc] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -100,7 +101,7 @@ export default function SdForm({ d, nav }: { d: AccountsData; nav: AccountsNav }
         <MInput id="sd-utr" className="font-mono" value={utr} onChange={(e) => setUtr(e.target.value.toUpperCase())} placeholder="e.g. UTIBR52026120400123456" />
       </MField>
       <MField label="Select Bank" required htmlFor="sd-bank">
-        <MSearchSelect id="sd-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" />
+        <MSearchSelect id="sd-bank" value={bank} onChange={setBank} options={banks} placeholder="Search or pick the bank" />
       </MField>
       <MField label="Paid from account number" required={d.apiFin} htmlFor="sd-acc">
         <MInput id="sd-acc" className="font-mono" inputMode="numeric" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, '').slice(0, 18))} placeholder="9 to 18 digits" />

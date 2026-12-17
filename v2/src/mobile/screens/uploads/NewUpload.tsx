@@ -1,5 +1,6 @@
 // New upload in three steps: 1 what is it, 2 which site + title, 3 the file. Same rules and calls as v1.
 import { useState } from 'react'
+import { useMasterOptions } from '~/lib/masters'
 import { Building, Camera, Check, FileText, LayoutGrid, UploadCloud, Wrench } from 'lucide-react'
 import { emitWorkflow } from '@/data/workflow'
 import { mobileUploadStore } from '@/pages/mobile/data/mobileFeeds'
@@ -17,6 +18,17 @@ export const CATEGORIES: { id: string; hint: string; icon: typeof Camera; tone: 
   { id: 'Other Uploads', hint: 'Something else', icon: LayoutGrid, tone: 'slate' },
 ]
 const MAX_MB = 10
+const ICONS: Record<string, typeof Camera> = { Camera, FileText, Wrench, Building, LayoutGrid }
+/** Category cards = the admin-editable 'mobileUploadCategories' master (hint / icon / tone from each option's meta);
+ *  CATEGORIES is the offline fallback and supplies the look of the seeded values. */
+function useCategories() {
+  const { options } = useMasterOptions('mobileUploadCategories', { fallback: CATEGORIES.map((c) => ({ value: c.id, label: c.id })) })
+  return options.map((o) => {
+    const base = CATEGORIES.find((c) => c.id === o.value)
+    const m = (o.meta ?? {}) as { hint?: string; icon?: string; tone?: Tone }
+    return { id: o.value, label: o.label, hint: m.hint ?? base?.hint ?? '', icon: (m.icon && ICONS[m.icon]) || base?.icon || LayoutGrid, tone: (m.tone && m.tone in TONE ? m.tone : base?.tone) ?? 'slate' }
+  })
+}
 
 function Steps({ step }: { step: number }) {
   const names = ['What', 'Where', 'File']
@@ -39,6 +51,7 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
   const { frId, sites } = useMyScope()
   const monthTag = new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
   const [step, setStep] = useState(0)
+  const categories = useCategories()
   const [category, setCategory] = useState('Monthly Site Photographs')
   const [siteId, setSiteId] = useState(() => sites[0]?.siteId ?? '')
   const site = sites.find((x) => x.siteId === siteId) ?? sites[0]
@@ -115,13 +128,13 @@ export default function NewUpload({ onDone }: { onDone: () => void }) {
           <h2 className="text-[17px] font-bold text-slate-900">
             Select Upload Category <span className="text-rose-600">*</span>
           </h2>
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <MCard key={c.id} onClick={() => pickCategory(c.id)} className={cx('flex min-h-[64px] items-center gap-3 px-3.5 py-3', c.id === category && 'border-[#1e3f95] ring-2 ring-[#1e3f95]/15')}>
               <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', TONE[c.tone].soft)}>
                 <c.icon size={21} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold text-slate-900">{c.id}</span>
+                <span className="block text-[14px] font-semibold text-slate-900">{c.label}</span>
                 <span className="block text-[12px] text-slate-500">{c.hint}</span>
               </span>
               {c.id === category ? <Check size={18} className="text-[#1e3f95]" /> : null}

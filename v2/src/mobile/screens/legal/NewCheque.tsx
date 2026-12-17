@@ -10,7 +10,8 @@ import { addChequeRecord, updateChequeRecord, type ChequeAllottedTo } from '@/da
 import { apiEnabled, post, uploadFile } from '@/lib/api'
 import { useToast } from '~/ds/useToast'
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MField, MFilePick, MInput, MScreen, MSearchSelect, MSection, MSelect } from '../../ui'
-import { BANKS } from '../../banks'
+import { useBanks } from '../../banks'
+import { useMasterOptions } from '~/lib/masters'
 import type { LegalData } from './useLegalData'
 
 const COURIERS = ['India Post (Speed Post)', 'BlueDart', 'DTDC', 'Trackon', 'Professional Couriers', 'Delhivery', 'By hand']
@@ -32,6 +33,11 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
   const [err, setErr] = useState<Record<string, string>>({})
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
+  // admin-editable masters (banks, couriers; 'Allotted to' is a fixed list whose labels come from the master)
+  const banks = useBanks()
+  const courierMaster = useMasterOptions('couriers', { fallback: COURIERS }).options
+  const couriers = courierMaster.some((o) => !o.inactive) ? courierMaster : COURIERS.map((c) => ({ value: c, label: c }))
+  const allottedOpts = useMasterOptions('chequeAllottedTo', { fallback: ['Dexter', 'Hitachi', 'Bank', 'Both'] }).options
   const site = data.sites.find((x) => x.siteId === siteId)
   const siteNo = (id: string) => data.sites.findIndex((x) => x.siteId === id) + 1
 
@@ -110,17 +116,18 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
           <MInput id="chq-no" inputMode="numeric" className="font-mono" value={num} invalid={!!err.num} onChange={(e) => setNum(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="e.g. 449105" />
         </MField>
         <MField label="Bank name" required htmlFor="chq-bank" error={err.bank}>
-          <MSearchSelect id="chq-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick the bank" invalid={!!err.bank} />
+          <MSearchSelect id="chq-bank" value={bank} onChange={setBank} options={banks} placeholder="Search or pick the bank" invalid={!!err.bank} />
         </MField>
         <MField label="Account No" required htmlFor="chq-acc" error={err.acc} hint="The account the cheque is drawn on (usually 15 digits)">
           <MInput id="chq-acc" inputMode="numeric" className="font-mono" value={acc} invalid={!!err.acc} onChange={(e) => setAcc(e.target.value.replace(/\D/g, '').slice(0, 18))} placeholder="e.g. 918020087654321" />
         </MField>
         <MField label="Allotted to" htmlFor="chq-to">
           <MSelect id="chq-to" value={allotted} onChange={(e) => setAllotted(e.target.value as ChequeAllottedTo)}>
-            <option>Dexter</option>
-            <option>Hitachi</option>
-            <option>Bank</option>
-            <option>Both</option>
+            {allottedOpts.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </MSelect>
         </MField>
         <MField label="Amount (₹)" htmlFor="chq-amt" hint="A security cheque is always for ₹0">
@@ -138,8 +145,10 @@ export default function NewCheque({ data, onDone }: { data: LegalData; onDone: (
         <MCard className="space-y-4 p-4">
           <MField label="Sent by (courier / Speed Post)" required htmlFor="chq-courier">
             <MSelect id="chq-courier" value={courier} onChange={(e) => setCourier(e.target.value)}>
-              {COURIERS.map((c) => (
-                <option key={c}>{c}</option>
+              {[...couriers, ...(couriers.some((c) => c.value === courier) ? [] : [{ value: courier, label: courier }])].map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
             </MSelect>
           </MField>

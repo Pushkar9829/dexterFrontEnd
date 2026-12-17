@@ -6,7 +6,7 @@ import { useToast } from '~/ds/useToast'
 import { addAcChangeRequest } from '@/data/financeSettlementBank'
 import { submitMyFinance, uploadMyFinanceFile } from '@/data/myFinanceApi'
 import { MActionBar, MBanner, MButton, MConfirm, MField, MFilePick, MInput, MScreen, MSearchSelect } from '../../ui'
-import { BANKS } from '../../banks'
+import { useBanks } from '../../banks'
 import { finErr, type AccountsData, type AccountsNav } from './shared'
 
 export default function BankRequestForm({ d, type, nav }: { d: AccountsData; type: 'settlement' | 'payout'; nav: AccountsNav }) {
@@ -14,6 +14,7 @@ export default function BankRequestForm({ d, type, nav }: { d: AccountsData; typ
   const { user, franchise, frId, sites } = d
   const [holder] = useState(() => user?.name ?? '')
   const [bank, setBank] = useState('')
+  const banks = useBanks() // 'banks' master (BANKS offline)
   const [acc, setAcc] = useState('')
   const [acc2, setAcc2] = useState('')
   const [ifsc, setIfsc] = useState('')
@@ -100,7 +101,7 @@ export default function BankRequestForm({ d, type, nav }: { d: AccountsData; typ
         <MInput id="bq-holder" value={holder} readOnly disabled />
       </MField>
       <MField label="Bank name" required htmlFor="bq-bank" error={bad(bank) ? 'Enter the bank name.' : undefined}>
-        <MSearchSelect id="bq-bank" value={bank} onChange={setBank} options={BANKS} placeholder="Search or pick your bank" invalid={bad(bank)} />
+        <MSearchSelect id="bq-bank" value={bank} onChange={setBank} options={banks} placeholder="Search or pick your bank" invalid={bad(bank)} />
       </MField>
       <MField label="Account number" required htmlFor="bq-acc" error={bad(acc) ? 'Enter the account number.' : undefined}>
         <MInput id="bq-acc" type="password" inputMode="numeric" autoComplete="off" value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="Enter account no." invalid={bad(acc)} />

@@ -5,6 +5,7 @@ import { submitFranchiseUpload } from '@/data/franchiseUploads'
 import { kycUploadStore } from '@/pages/mobile/data/mobileFeeds'
 import { apiEnabled } from '@/lib/api'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { MBanner, MButton, MCard, MConfirm, MEmpty, MFacts, MField, MFilePick, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSheet, MTextarea } from '../../ui'
 import { DocCard } from './DocView'
 import type { KycDoc, LegalData } from './useLegalData'
@@ -31,6 +32,8 @@ const kycLabel = (k: KycDoc) => (k.rejected ? 'Rejected' : k.status)
 function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: LegalData }) {
   const toast = useToast()
   const [type, setType] = useState(KYC_DOC_TYPES[0])
+  // document types = the admin-editable 'mobileKycDocTypes' master ('Other Document' is reserved: it asks for a name)
+  const types = useMasterOptions('mobileKycDocTypes', { fallback: KYC_DOC_TYPES }).options
   const [custom, setCustom] = useState('')
   const [num, setNum] = useState('')
   const [notes, setNotes] = useState('')
@@ -90,8 +93,10 @@ function AddKycSheet({ open, onClose, data }: { open: boolean; onClose: () => vo
       >
         <MField label="Document type" required htmlFor="kyc-type">
           <MSelect id="kyc-type" value={type} onChange={(e) => setType(e.target.value)}>
-            {KYC_DOC_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+            {types.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
             ))}
           </MSelect>
         </MField>

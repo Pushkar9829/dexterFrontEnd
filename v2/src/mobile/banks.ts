@@ -1,3 +1,5 @@
+import { useMasterOptions } from '~/lib/masters'
+
 // Banks for the searchable bank pickers (account requests, security deposit, security cheques).
 // Public & private sector, small finance and the larger co-operative / payments banks seen on Dexter sites.
 export const BANKS = [
@@ -19,3 +21,10 @@ export const BANKS = [
   'Kerala Gramin Bank', 'Karnataka Gramin Bank', 'Tamil Nadu Grama Bank', 'Andhra Pradesh Grameena Vikas Bank', 'Telangana Grameena Bank',
   'Standard Chartered Bank', 'HSBC', 'Citibank', 'DBS Bank India', 'Deutsche Bank',
 ]
+
+/** Bank picker list = the admin-editable 'banks' master (Masters › Banks); BANKS while it has no active value / offline. */
+export function useBanks(): string[] {
+  const { options } = useMasterOptions('banks', { fallback: BANKS })
+  const active = options.filter((o) => !o.inactive).map((o) => o.value)
+  return active.length ? active : BANKS
+}

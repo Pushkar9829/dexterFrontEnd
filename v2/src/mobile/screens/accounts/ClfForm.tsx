@@ -5,6 +5,7 @@ import { CheckCircle2, Landmark } from 'lucide-react'
 import { useToast } from '~/ds/useToast'
 import { getMasterAccountForAtm, saveClfRecord } from '@/data/financeClf'
 import { rupeesToPaise, submitMyFinance, uploadMyFinanceFile } from '@/data/myFinanceApi'
+import { useMasterOptions } from '~/lib/masters'
 import { MActionBar, MBanner, MButton, MCard, MConfirm, MFacts, MField, MFilePick, MInput, MPill, MScreen, MSelect } from '../../ui'
 import { ddmmyyyy, finErr, MCopyField, num, rs, showDate, StepHead, todayIso, type AccountsData, type AccountsNav } from './shared'
 
@@ -19,6 +20,8 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
   const master = getMasterAccountForAtm(site || sites[0]?.atmId || '')
   const [txnDate, setTxnDate] = useState(todayIso)
   const [payType, setPayType] = useState('NEFT')
+  // payment type = the admin-editable 'paymentModes' master (the four app values offline)
+  const payTypes = useMasterOptions('paymentModes', { fallback: [{ value: 'NEFT', label: 'NEFT' }, { value: 'RTGS', label: 'RTGS' }, { value: 'IMPS', label: 'IMPS' }, { value: 'UPI', label: 'UPI / NetBanking' }] }).options
   const [utr, setUtr] = useState('')
   const [count, setCount] = useState('1st')
   const [senderName, setSenderName] = useState(() => franchise?.name ?? '')
@@ -141,10 +144,11 @@ export default function ClfForm({ d, nav }: { d: AccountsData; nav: AccountsNav 
         <>
           <MField label="1 Payment Type" required htmlFor="clf-type">
             <MSelect id="clf-type" value={payType} onChange={(e) => setPayType(e.target.value)}>
-              <option value="NEFT">NEFT</option>
-              <option value="RTGS">RTGS</option>
-              <option value="IMPS">IMPS</option>
-              <option value="UPI">UPI / NetBanking</option>
+              {payTypes.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
             </MSelect>
           </MField>
           <MField label="2 UTR Number" required htmlFor="clf-utr" error={bad(utr) ? 'Enter the UTR from your bank.' : undefined}>
