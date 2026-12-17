@@ -20,6 +20,8 @@ type Ev = React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaE
 // natures of incident / error descriptions: admin-editable masters 'cbNatureOfIncident' / 'cbErrorDescriptions' (these
 // lists are their seeds and the offline fallback); "Add Option" still adds a one-off value for this form only
 const NATURE_DEFAULT = [...NATURES_OF_INCIDENT, SF_NATURE_OF_INCIDENT, 'Representment Filed', 'Arbitration Accepted']
+/** offline fallback with the master's hideOnForm flag */
+const NATURE_FALLBACK = NATURE_DEFAULT.map((v) => (v === SF_NATURE_OF_INCIDENT ? { value: v, label: v, meta: { hideOnForm: true } } : v))
 const ERROR_DEFAULT = ['POWER INTERRUPTION D TRXN STATUS JAM', 'TRXN STATUS JAM', 'SHUTTER OPEN TIMEOUT', 'PARTIAL CASH DISPENSED', 'NETWORK TIMEOUT / COMM FAIL', 'CARD RETRACTED / PURGE ERROR']
 const SEND_STATUS = ['Send', 'DONE', 'Pending']
 const EMPTY = { atmId: '', cardNumber: '', rrn: '', txnAmt: '', disputeAmt: '', mspRef: '', adjAmt: '', sendStatus: 'Send', nature: NATURE_DEFAULT[0]!, error: ERROR_DEFAULT[0]!, txnDate: '', txnTime: '', wlaoRemark: '', hitachiEmailDate: '', emailResponseDate: '', frRemark: '', remarks: '' }
@@ -62,7 +64,8 @@ export default function CbForm() {
   const { sites } = useSites()
   const [tab, setTab] = useState<Tab>('FFM')
   const [f, setF] = useState(EMPTY)
-  const natureMaster = useMasterOptions('cbNatureOfIncident', { fallback: NATURE_DEFAULT }).options
+  // 'Chargeback Raised' (SF_NATURE_OF_INCIDENT) is flagged meta.hideOnForm: the SF tab saves it, the FFM list does not offer it
+  const natureMaster = useMasterOptions('cbNatureOfIncident', { fallback: NATURE_FALLBACK }).options
   const errorMaster = useMasterOptions('cbErrorDescriptions', { fallback: ERROR_DEFAULT }).options
   const [extraNatures, setNatures] = useState<string[]>([])
   const [extraErrors, setErrorsList] = useState<string[]>([])

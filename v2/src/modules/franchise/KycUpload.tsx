@@ -4,6 +4,7 @@ import { apiEnabled, get, patch, post, uploadFile } from '@/lib/api'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { FranchisePicker } from './portability'
 import { KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type ApiFranchise, type KycCase, type KycDocType } from './shared'
 
@@ -17,6 +18,7 @@ import { KYC_LABEL, KYC_TONE, message, ToneBadge, useRights, type ApiFranchise, 
 // (last 4), IFSC and GSTIN (the current screen kept only the bank name). Without a backend the current screen is shown.
 const LegacyKycUpload = lazy(() => import('@/pages/onboarding/KycUpload'))
 
+/** offline fallback of the 'kycEntityTypes' master (upload list) */
 const ENTITY_TYPES = ['Proprietorship', 'Partnership', 'Private Limited', 'Individual', 'LLP']
 type DocKey = 'pan' | 'aadhaar' | 'rent' | 'gst' | 'msme' | 'cheque' | 'electricity'
 const SLOTS: { key: DocKey; title: string; hint: string; required?: boolean; type?: KycDocType }[] = [
@@ -53,6 +55,8 @@ function KycUpload() {
   const frParam = params.get('franchiseId') ?? ''
   const [fr, setFr] = useState<ApiFranchise | null>(null)
   const [form, setForm] = useState<Form>(EMPTY)
+  // Masters: 'kycEntityTypes' (upload list); a value carried over from the previous case stays selectable
+  const entityTypes = useMasterOptions('kycEntityTypes', { current: form.entityType || undefined, fallback: ENTITY_TYPES, filter: { field: 'lists', value: 'upload' } }).options
   const [docs, setDocs] = useState<Partial<Record<DocKey, File>>>({})
   const [confirmed, setConfirmed] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<keyof Form | 'fr' | 'confirmed', string>>>({})
@@ -214,9 +218,9 @@ function KycUpload() {
               </Field>
               <Field label="Entity type">
                 <Select value={form.entityType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('entityType')(e.target.value)}>
-                  {ENTITY_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {entityTypes.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
                     </option>
                   ))}
                 </Select>

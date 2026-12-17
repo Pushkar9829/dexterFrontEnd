@@ -61,6 +61,7 @@ export default function RpRollsEntry() {
   const editId = params.get('id') || ''
   const [init] = useState(() => (editId ? { form: EMPTY, sample: false } : initial()))
   const [f, setF] = useState<FormState>(init.form)
+  const machines = useMasterOptions('rpMachineTypes', { fallback: RP_MACHINE_TYPES }).options // Masters: fixed codes, admin-renamed labels
   // admin-editable masters: hub locations ('hubLocations') and logistics companies (dak 'couriers'); consts = offline fallback
   const hubs = useMasterOptions('hubLocations', { current: f.hubLocations || undefined, fallback: HUB_LOCATIONS_LIST }).options
   const couriers = useMasterOptions('couriers', { fallback: COURIER_LIST }).options
@@ -266,9 +267,9 @@ export default function RpRollsEntry() {
           <Field label="Machine Type" hint={site?.machineType ? `Site Master: ${site.machineType}` : undefined}>
             <Select value={f.machineType} onChange={set('machineType')}>
               <option value="">Select</option>
-              {RP_MACHINE_TYPES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
+              {machines.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
                 </option>
               ))}
             </Select>

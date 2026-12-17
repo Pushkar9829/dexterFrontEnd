@@ -12,6 +12,7 @@ import { errMsg } from '@/data/opsApi'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { useActionAccess, useView } from '../nav'
 import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFacts, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSelect, MSkeleton, MTextarea, inr, type Tone } from '../ui'
 import { FranchiseBar } from './ops/parts'
@@ -120,6 +121,8 @@ function ForecastForm({ row, onDone }: { row?: Fc; onDone: () => void }) {
     atmId: row?.atmId ?? sf[0]?.atmId ?? '', date: row?.date ?? today(), cra: row?.craFeasibility ?? 'CMS', morning: rup(row?.morningBalancePaise), dispensed: rup(row?.dispensedPaise),
     indent: rup(row?.todaysIndentPaise), required: rup(row?.requiredIndentPaise), reason: row?.reason ?? '',
   })
+  // Masters: 'craAgencies' (stored code, full name as label); CRA = offline fallback
+  const craOptions = useMasterOptions('craAgencies', { current: row?.craFeasibility, fallback: CRA }).options
   const [hint, setHint] = useState<Suggest | null>(null)
   const [busy, setBusy] = useState<'save' | 'send' | 'suggest' | null>(null)
   const [shown, setShown] = useState(false)
@@ -185,8 +188,8 @@ function ForecastForm({ row, onDone }: { row?: Fc; onDone: () => void }) {
         </MField>
         <MField label="CRA feasibility" htmlFor="fc-cra">
           <MSelect id="fc-cra" value={f.cra} onChange={(e) => set('cra')(e.target.value)}>
-            {CRA.map((c) => (
-              <option key={c}>{c}</option>
+            {craOptions.map((c) => (
+              <option key={c.value} value={c.value} disabled={c.inactive && c.value !== f.cra}>{c.label}</option>
             ))}
           </MSelect>
         </MField>

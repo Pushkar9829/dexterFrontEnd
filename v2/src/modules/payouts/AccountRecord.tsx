@@ -219,6 +219,8 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
   const company = useCompanySettings().settings
   const banks = [...new Set([...(company.banks.length ? company.banks : BANKS), ...(rec?.bank ? [rec.bank] : []), ...(source?.bank ? [source.bank] : [])])]
   const [f, setF] = useState<Form>(() => (rec ? fromRecord(rec, false) : source ? fromRecord(source, true) : blank()))
+  // Masters: 'financeDocTypes' beneficiary list (DOC_TYPES = offline fallback); the record's stored type stays selectable
+  const docTypes = useMasterOptions('financeDocTypes', { current: f.docType || undefined, fallback: DOC_TYPES, filter: { field: 'lists', value: 'beneficiary' } }).options
   const [mode, setMode] = useState<null | 'draft' | 'submit'>(null)
   const [showAcc, setShowAcc] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -431,7 +433,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
       <Card className="overflow-hidden">
         <CardHeader title="03 · Supporting document" />
         <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-          <FSel label="Document type" required value={f.docType} options={[...DOC_TYPES]} all="Select" onChange={(v) => set('docType', v)} error={err('docType')} />
+          <FSel label="Document type" required value={f.docType} options={docTypes} all="Select" onChange={(v) => set('docType', v)} error={err('docType')} />
           <FileField label="Upload" required value={f.doc} onChange={(v) => set('doc', v)} error={err('doc')} entity="PayoutBeneficiary" purpose="payout-beneficiary" accept=".pdf,.jpg,.jpeg,.png" maxMb={5} />
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">

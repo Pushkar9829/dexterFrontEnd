@@ -41,8 +41,10 @@ export type Field = {
   fixedRows?: boolean
   /** draw a select as a row of tab buttons (Sumit's WLA | Axis Indent | ICICI switcher) */
   tabs?: boolean
-  /** document types offered when uploading (stored as the file's purpose) */
+  /** document types offered when uploading (stored as the file's purpose) — offline fallback of the master list */
   docTypes?: readonly string[]
+  /** Masters: the 'financeDocTypes' list (meta.lists tag) this upload offers — admin-editable on Setup › Masters */
+  docList?: string
   /** IFSC field: on entry fetch the bank / branch into these data keys (UAT 07.12.2026 §6) */
   ifscFill?: { bank?: string; branch?: string }
   /** input length (e.g. 18 for an account number) and digits-only keyboard */
@@ -975,8 +977,8 @@ export const REGISTERS: Register[] = [
         title: 'Documents Upload',
         fields: [
           // Document types as on Sumit's form: WLA and Axis Indent / ICICI each have their own list; remarks on Axis / ICICI only.
-          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], showIf: isWla },
-          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy'], showIf: notWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card', 'Aadhaar Card', 'Manager Verification Letter'], docList: 'settlementWla', showIf: isWla },
+          { key: 'documentFileIds', label: 'Documents', type: 'files', docTypes: ['Cancelled Cheque Copy', 'Bank Statement Copy', 'PAN Card Copy'], docList: 'settlementAxisIcici', showIf: notWla },
         ],
       },
       {
@@ -1085,7 +1087,7 @@ export const REGISTERS: Register[] = [
       },
       {
         title: 'Documents',
-        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card Copy', 'Passbook Copy', 'Branch NOC Letter'] }],
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancelled Cheque', 'Bank Statement', 'PAN Card Copy', 'Passbook Copy', 'Branch NOC Letter'], docList: 'acChange' }],
       },
       {
         title: 'Note',
@@ -1165,7 +1167,7 @@ export const REGISTERS: Register[] = [
       },
       {
         title: 'Documents Upload',
-        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Application Form', 'KYC Documents', 'PAN Card', 'Aadhaar Card', 'Firm Registration', 'Cancelled Cheque', 'Other'] }],
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Application Form', 'KYC Documents', 'PAN Card', 'Aadhaar Card', 'Firm Registration', 'Cancelled Cheque', 'Other'], docList: 'accountOpening' }],
       },
     ],
   },
@@ -1287,7 +1289,7 @@ export const REGISTERS: Register[] = [
       },
       {
         title: 'Documents Upload',
-        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancel Cheque', 'Bank Statement', 'Passbook', 'PAN Card', 'Email Confirmation PDF'] }],
+        fields: [{ key: 'documentFileIds', label: 'Document', type: 'files', docTypes: ['Cancel Cheque', 'Bank Statement', 'Passbook', 'PAN Card', 'Email Confirmation PDF'], docList: 'payoutAccount' }],
       },
     ],
   },

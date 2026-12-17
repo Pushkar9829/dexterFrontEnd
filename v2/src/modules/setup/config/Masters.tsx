@@ -1,6 +1,7 @@
 // System Configuration › Masters: every dropdown list of the application, grouped by sidebar section and module.
 // Admin (catalogue key system.categories: View / Create / Edit, decided by the Super Admin) can add values, rename
-// labels, reorder, activate / deactivate and import / export CSV. Reserved values (lock) cannot be deactivated; fixed
+// labels, reorder, activate / deactivate, hide a value on forms (meta.hideOnForm: not offered for new entries, old
+// records keep it), tag the lists a value is offered on (shared masters, MasterDef.tags) and import / export CSV. Reserved values (lock) cannot be deactivated; fixed
 // lists (the system branches on every value) only allow renaming labels and reordering. Values are never deleted, so
 // old records keep theirs. The 15 Master Data category keys open their existing editor (vendor details, plan SD …).
 // Server: dd-be src/modules/masters; design: dd-be docs/masters-design.md.
@@ -10,7 +11,7 @@ import { downloadCsv } from '@/lib/export'
 import { useCategories, type CategoryKey } from '@/data/network'
 import { useApi } from '~/lib/useApi'
 import {
-  addMasterValue, canAddMasterValue, canEditMasters, editMasterValue, importMaster, loadMasterAll, loadMasterSummary, masterUsage, reorderMaster,
+  addMasterValue, canAddMasterValue, canEditMasters, editMasterValue, hiddenOnForm, importMaster, loadMasterAll, loadMasterSummary, masterUsage, reorderMaster,
   type MasterInfo, type MasterOption,
 } from '~/lib/masters'
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Loading, PageHeader, SearchInput, Select } from '~/ds/ui'
@@ -157,6 +158,13 @@ function ValuesEditor({ info, onChanged }: { info: MasterInfo; onChanged: () => 
   const [parent, setParent] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [edit, setEdit] = useState<{ code: string; label: string } | null>(null)
+  const [tagEdit, setTagEdit] = useState<{ code: string; tags: string[] } | null>(null)
+  const tagField = info.tags?.field
+  const tagsOf = (o: MasterOption): string[] | null => {
+    const t = tagField ? o.meta?.[tagField] : undefined
+    return Array.isArray(t) ? (t as string[]) : typeof t === 'string' ? [t] : null
+  }
+  const tagLabel = (v: string) => info.tags?.options.find((x) => x.value === v)?.label ?? v
   const [confirm, setConfirm] = useState<{ o: MasterOption; usage?: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const canAdd = canAddMasterValue() && !info.codesLocked
@@ -203,6 +211,17 @@ function ValuesEditor({ info, onChanged }: { info: MasterInfo; onChanged: () => 
     let usage: number | undefined
     if (info.hasUsage) usage = await masterUsage(info.key, o.code).then((u) => u.total).catch(() => undefined)
     setConfirm({ o, usage })
+  }
+  /** meta.hideOnForm: not offered for new entries; records that store the value keep it */
+  const toggleHidden = (o: MasterOption) => {
+    setBusy(o.code)
+    const hide = !hiddenOnForm(o)
+    void done(editMasterValue(info.key, o.code, { meta: { hideOnForm: hide } }), hide ? `"${o.label}" hidden on forms` : `"${o.label}" shown on forms`)
+  }
+  const saveTags = () => {
+    if (!tagEdit || !tagField) return
+    setBusy(tagEdit.code)
+    void done(editMasterValue(info.key, tagEdit.code, { meta: { [tagField]: tagEdit.tags } }), 'Lists saved').then(() => setTagEdit(null))
   }
   const saveLabel = () => {
     if (!edit || !edit.label.trim()) return
@@ -280,6 +299,7 @@ function ValuesEditor({ info, onChanged }: { info: MasterInfo; onChanged: () => 
               <th className="px-2 py-1.5">Label (shown)</th>
               <th className="px-2 py-1.5">Stored value</th>
               {info.parentKey ? <th className="px-2 py-1.5">Parent</th> : null}
+              {info.tags ? <th className="px-2 py-1.5">{info.tags.title}</th> : null}
               <th className="px-2 py-1.5">Status</th>
               {canEdit ? <th className="px-2 py-1.5 text-right">Actions</th> : null}
             </tr>
@@ -287,7 +307,7 @@ function ValuesEditor({ info, onChanged }: { info: MasterInfo; onChanged: () => 
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-2 py-6 text-center text-muted">No values match.</td>
+                <td colSpan={7} className="px-2 py-6 text-center text-muted">No values match.</td>
               </tr>
             ) : null}
             {rows.map((o) => {
@@ -320,10 +340,51 @@ function ValuesEditor({ info, onChanged }: { info: MasterInfo; onChanged: () => 
                   </td>
                   <td className="px-2 py-1 font-mono text-[12px] text-ink-soft">{o.value}</td>
                   {info.parentKey ? <td className="px-2 py-1">{o.parent ?? ''}</td> : null}
-                  <td className="px-2 py-1">{o.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}</td>
+                  {info.tags ? (
+                    <td className="px-2 py-1">
+                      {tagEdit?.code === o.code ? (
+                        <div className="flex flex-col gap-1">
+                          {info.tags.options.map((t) => (
+                            <label key={t.value} className="flex items-center gap-1.5 text-[12px]">
+                              <input
+                                type="checkbox"
+                                checked={tagEdit.tags.includes(t.value)}
+                                onChange={(e) => setTagEdit({ code: o.code, tags: e.target.checked ? [...tagEdit.tags, t.value] : tagEdit.tags.filter((x) => x !== t.value) })}
+                              />
+                              {t.label}
+                            </label>
+                          ))}
+                          <div className="flex gap-1">
+                            <Button size="sm" loading={busy === o.code} disabled={!tagEdit.tags.length} onClick={saveTags}>Save</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setTagEdit(null)}>Cancel</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="flex flex-wrap items-center gap-1">
+                          {tagsOf(o) ? tagsOf(o)!.map((t) => <Badge key={t} tone="neutral">{tagLabel(t)}</Badge>) : <span className="text-[12px] text-muted">All lists</span>}
+                          {canEdit ? (
+                            <button type="button" className="text-[12px] text-brand-700 hover:underline" onClick={() => setTagEdit({ code: o.code, tags: tagsOf(o) ?? info.tags!.options.map((t) => t.value) })}>
+                              Edit
+                            </button>
+                          ) : null}
+                        </span>
+                      )}
+                    </td>
+                  ) : null}
+                  <td className="px-2 py-1">
+                    <span className="flex flex-wrap gap-1">
+                      {o.active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Inactive</Badge>}
+                      {o.active && hiddenOnForm(o) ? <span title="Not offered for new entries; records that store it keep it"><Badge tone="warning">Hidden on forms</Badge></span> : null}
+                    </span>
+                  </td>
                   {canEdit ? (
                     <td className="px-2 py-1 text-right whitespace-nowrap">
                       <Button size="sm" variant="ghost" icon="edit" onClick={() => setEdit({ code: o.code, label: o.label })}>Rename</Button>
+                      {o.active ? (
+                        <Button size="sm" variant="ghost" loading={busy === o.code} onClick={() => toggleHidden(o)} title="Hide on forms: not offered for new entries, old records keep it">
+                          {hiddenOnForm(o) ? 'Show on forms' : 'Hide on forms'}
+                        </Button>
+                      ) : null}
                       {o.locked && o.active ? null : (
                         <Button size="sm" variant="ghost" loading={busy === o.code} onClick={() => void askToggle(o)}>{o.active ? 'Deactivate' : 'Activate'}</Button>
                       )}

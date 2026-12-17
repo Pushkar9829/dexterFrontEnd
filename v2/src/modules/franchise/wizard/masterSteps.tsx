@@ -61,7 +61,7 @@ export function MasterFranchiseTerritory({ c }: { c: Ctx }) {
         <SystemValue num={9} label={isSuper ? 'Super Master Franchise ID' : 'Master Franchise ID'} value={c.form.masterFranchiseId} empty="Assigned by the system when the application is approved" />
         <TextF c={c} k="partnerId" label="Partner ID" ph="e.g. PTN-2026-0891" hint="External legacy or corporate sponsor ID (Optional)" />
         <TextF c={c} k="franchiseName" num={10} label="Franchise Name" req ph="e.g. Shree Sai Financial Services" hint="Primary operating business / network display brand" />
-        <SelectF c={c} k="franchiseCategory" num={11} label="Franchise Category" req options={FRANCHISE_CATEGORIES} ph="Select Franchise Tier" />
+        <SelectF c={c} k="franchiseCategory" master="applicationCategories" masterFilter={{ field: 'forms', value: 'masterForm' }} num={11} label="Franchise Category" req options={FRANCHISE_CATEGORIES} ph="Select Franchise Tier" />
         <SelectF c={c} k="territoryType" master="territoryTypes" num={12} label="Territory Type" req options={TERRITORY_TYPES} ph="Select territory type" hint="Scope of network jurisdiction" />
         <ComboF c={c} k="state" num={13} label="State" req options={o.states} ph="Search or select state" onValue={(v) => c.set({ state: v, district: '' })} />
         <TextF c={c} k="regionZone" num={14} label="Region / Zone" ph="e.g. Western Maharashtra / North Zone" />

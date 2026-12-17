@@ -283,6 +283,7 @@ function VarianceBadge({ r }: { r: CashLoadingRow }) {
 const useSfStatuses = () => useMasterOptions('opsChecklistStatuses', { fallback: SF_STATUS_OPTIONS }).options
 
 function SfTab({ f }: { f: Filters }) {
+  const machines = useMasterOptions('rpMachineTypes', { fallback: SF_MACHINE_TYPES }).options // Masters: NCR / Perto / CRM (fixed codes, labels editable)
   const statuses = useSfStatuses()
   const toast = useToast()
   const rows = cashLoadingOverviewStore.use()
@@ -338,8 +339,8 @@ function SfTab({ f }: { f: Filters }) {
           <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, SPOC, franchisee…" aria-label="Search checklist" />
           <Select className="w-40!" value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine type">
             <option value="">All machines</option>
-            {SF_MACHINE_TYPES.map((t) => (
-              <option key={t} value={t}>{t}</option>
+            {machines.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
             ))}
           </Select>
           <Select className="w-60!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
@@ -411,6 +412,7 @@ function SfTab({ f }: { f: Filters }) {
 }
 
 function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => void }) {
+  const machines = useMasterOptions('rpMachineTypes', { fallback: SF_MACHINE_TYPES }).options // Masters: NCR / Perto / CRM (fixed codes, labels editable)
   const statuses = useSfStatuses()
   const toast = useToast()
   const [v, setV] = useState({ spoc: 'Harsh', machineType: 'NCR' as SfMachineType, atmId: '', franchiseeName: '', cbrDate: '02.11.2026', counterDate: '02.11.2026', status: '' })
@@ -445,8 +447,8 @@ function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => 
         </Field>
         <Field label="Machine type" required>
           <Select value={v.machineType} onChange={set('machineType')}>
-            {SF_MACHINE_TYPES.map((t) => (
-              <option key={t} value={t}>{t}</option>
+            {machines.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
             ))}
           </Select>
         </Field>

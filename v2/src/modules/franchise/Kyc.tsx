@@ -15,6 +15,7 @@ import { DocViewer } from './DocViewer'
 import { DocPreview } from './DocPreview'
 import { Icon } from '~/ds/icons'
 import { fromLocal, localCase, mockDecide, mockMode, mockUpdate, mockVerify } from './kycLocal'
+import { useMasterOptions } from '~/lib/masters'
 
 // One KYC queue (replaces KYC hub, Verification queue and the KYC tiles under Onboarding) and one KYC review,
 // used both on its own page and inside an application record. API: /onboarding/kyc.
@@ -838,12 +839,15 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
   )
 }
 
+/** offline fallback of the 'kycEntityTypes' master (review list) */
 const ENTITY_TYPES = ['Proprietorship', 'Individual', 'Partnership', 'Private Limited', 'LLP', 'Public Limited', 'HUF', 'Firm', 'Other']
 
 /** Edit the case details (current KYC workspace: PAN, entity, name, father's name, DOB, Aadhaar last 4, address). Saves only what changed. */
 function DetailsModal({ fields, onClose, onSave }: { fields: KycCase['fields']; onClose: () => void; onSave: (changes: Partial<KycCase['fields']>) => Promise<void> | void }) {
   const initial: KycCase['fields'] = { ...fields, pan: fields.pan ?? '', entityType: fields.entityType ?? '', nameOnPan: fields.nameOnPan ?? '', fatherName: fields.fatherName ?? '', dob: fields.dob ?? '', aadhaarLast4: fields.aadhaarLast4 ?? '', address: fields.address ?? '' }
   const [form, setForm] = useState<KycCase['fields']>(initial)
+  // Masters: 'kycEntityTypes' (review list); the case's stored entity type stays selectable
+  const entityTypes = useMasterOptions('kycEntityTypes', { current: initial.entityType || undefined, fallback: ENTITY_TYPES, filter: { field: 'lists', value: 'review' } }).options
   const [errors, setErrors] = useState<Partial<Record<keyof KycCase['fields'], string>>>({})
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
@@ -910,9 +914,10 @@ function DetailsModal({ fields, onClose, onSave }: { fields: KycCase['fields']; 
         </Field>
         <Field label="Entity type" error={errors.entityType}>
           <Select value={form.entityType} invalid={!!errors.entityType} onChange={set('entityType')}>
-            {[...new Set([form.entityType, ...ENTITY_TYPES])].filter(Boolean).map((t) => (
-              <option key={t} value={t}>
-                {t}
+            {!form.entityType ? <option value="">Select</option> : null}
+            {entityTypes.map((t) => (
+              <option key={t.value} value={t.value} disabled={t.inactive && t.value !== form.entityType}>
+                {t.label}
               </option>
             ))}
           </Select>

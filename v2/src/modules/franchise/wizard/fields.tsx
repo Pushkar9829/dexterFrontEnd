@@ -7,7 +7,7 @@ import type { Errors } from '@/pages/onboarding/wizard/validate'
 import { Alert, Badge, Button, Field, Input, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { useMasterOptions } from '~/lib/masters'
+import { useMasterOptions, type MasterFilter } from '~/lib/masters'
 import { Pills } from '../portability'
 import { message, openFile } from '../shared'
 
@@ -107,18 +107,18 @@ export function TextF({
  * Dropdown. With `master`, the options are that admin-editable master (System Configuration › Masters); `options` is
  * then only the offline fallback, and the form's stored value stays selectable when it was deactivated.
  */
-export function SelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master?: string; masterParent?: string }) {
+export function SelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master?: string; masterParent?: string; masterFilter?: MasterFilter }) {
   return props.master ? <MasterSelectF {...props} master={props.master} /> : <PlainSelectF {...props} />
 }
-function MasterSelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master: string; masterParent?: string }) {
-  const options = useMasterField(props.c, props.k, props.master, props.options, props.masterParent)
+function MasterSelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master: string; masterParent?: string; masterFilter?: MasterFilter }) {
+  const options = useMasterField(props.c, props.k, props.master, props.options, props.masterParent, props.masterFilter)
   return <PlainSelectF {...props} options={options} />
 }
-/** Options of a master for a wizard field (current form value kept, marked inactive when deactivated). */
-export function useMasterField(c: Ctx, k: Key, master: string, fallback: readonly ComboOpt[], parent?: string): ComboOpt[] {
+/** Options of a master for a wizard field (current form value kept, marked inactive when deactivated). `filter` = one list of a shared master (meta tag). */
+export function useMasterField(c: Ctx, k: Key, master: string, fallback: readonly ComboOpt[], parent?: string, filter?: MasterFilter): ComboOpt[] {
   const current = (c.form[k] as string) || undefined
   const fb = fallback.map((o) => ({ value: optValue(o), label: optLabel(o) }))
-  const options = useMasterOptions(master, { current, parent, fallback: fb }).options
+  const options = useMasterOptions(master, { current, parent, fallback: fb, filter }).options
   // a master with no active value yet (e.g. a location list never uploaded) keeps the built-in list
   return options.some((o) => !o.inactive) || parent !== undefined ? options : [...fb, ...options]
 }

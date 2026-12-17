@@ -9,7 +9,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useCanIn } from '@/lib/guard'
-import { useMasterOptions } from '~/lib/masters'
+import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 import { CALC, OVERRIDABLE } from './calc'
 import { downloadStored, errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
 import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, loadCategory, lookupIfsc, siteAccounts, useCategory, useEmployees, useHpyCodes } from './lookup'
@@ -335,6 +335,7 @@ type FileMeta = { fileId: string; originalName?: string; purpose?: string; creat
 /** Documents with their type (the file's purpose), name and upload time. */
 export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id: string) => void }) {
   const toast = useToast()
+  const docLabel = useMasterLabel('financeDocTypes') // renamed labels of the stored document types
   const meta = useApi(() => Promise.all(ids.map((id) => get<FileMeta>(`/files/${encodeURIComponent(id)}`).catch(() => ({ fileId: id }) as FileMeta))), [ids.join(',')])
   if (!ids.length) return null
   const rows = meta.data ?? ids.map((id) => ({ fileId: id }) as FileMeta)
@@ -346,7 +347,7 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
         minWidth={480}
         columns={[
           { key: 'sn', header: 'S No.', className: 'w-14 tabular-nums', cell: (m: FileMeta) => rows.indexOf(m) + 1 },
-          { key: 'type', header: 'Document Type', cell: (m: FileMeta) => m.purpose || '—' },
+          { key: 'type', header: 'Document Type', cell: (m: FileMeta) => docLabel(m.purpose) || '—' },
           {
             key: 'file',
             header: 'File Name',
@@ -375,11 +376,17 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
   )
 }
 
-function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value: string | string[] | undefined; multiple: boolean; onChange: (v: any) => void; refId?: string; docTypes?: readonly string[]; onBusy: (busy: boolean) => void }) {
+function Upload({ value, multiple, onChange, refId, docTypes: docFallback, docList, onBusy }: { value: string | string[] | undefined; multiple: boolean; onChange: (v: any) => void; refId?: string; docTypes?: readonly string[]; docList?: string; onBusy: (busy: boolean) => void }) {
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const [docType, setDocType] = useState(docTypes?.[0] ?? '')
+  // Masters: 'financeDocTypes' filtered to this register's list (meta.lists); the field's docTypes = offline fallback
+  const docOptions = useMasterOptions('financeDocTypes', { fallback: docFallback ?? [], filter: docList ? { field: 'lists', value: docList } : undefined }).options
+  const docTypes = docFallback ? docOptions : undefined
+  const [docType, setDocType] = useState(docFallback?.[0] ?? '')
+  useEffect(() => {
+    if (docTypes?.length && !docTypes.some((o) => o.value === docType)) setDocType(docTypes[0]!.value)
+  }, [docTypes, docType])
   const ids = (Array.isArray(value) ? value : value ? [value] : []) as string[]
   const pick = async (files: FileList | null) => {
     if (!files?.length) return
@@ -408,7 +415,7 @@ function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value:
             <span>Document Type <span className="text-danger-600">*</span></span>
             <Select aria-label="Document Type" value={docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDocType(e.target.value)}>
               {docTypes.map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t.value} value={t.value}>{t.label}</option>
               ))}
             </Select>
           </label>
@@ -446,8 +453,15 @@ function Upload({ value, multiple, onChange, refId, docTypes, onBusy }: { value:
 
 type Kyc = { person: string; vendorName: string; docType: string; docRefNo: string }
 const KYC_PERSONS = ['First Person', 'Second Person', 'Third Person']
+/** offline fallback of the 'financeDocTypes' vendorKyc list */
+const KYC_DOC_TYPES = ['PAN Card', 'Aadhaar No.', 'Voter ID', 'Passport']
 function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChange: (v: Kyc[]) => void; fixed?: boolean }) {
   const rows = value ?? []
+  // Masters: 'financeDocTypes' vendorKyc list; the rows' stored types stay selectable
+  const docOptions = useMasterOptions('financeDocTypes', { fallback: KYC_DOC_TYPES, filter: { field: 'lists', value: 'vendorKyc' }, current: rows.map((r) => r.docType).filter(Boolean) }).options
+  const docSelect = (o: { value: string; label: string; inactive?: boolean }, cur: string) => (
+    <option key={o.value} value={o.value} disabled={o.inactive && o.value !== cur}>{o.label}</option>
+  )
   const set = (i: number, k: keyof Kyc, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   if (fixed) {
     // Sumit's Vendor / KYC table: three persons × two documents, Person fixed
@@ -481,9 +495,7 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
                 ) : null}
                 <td className="px-3 py-1.5">
                   <Select aria-label={`${r.person} document type`} value={r.docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => put(i, 'docType', e.target.value)}>
-                    {['PAN Card', 'Aadhaar No.', 'Voter ID', 'Passport'].map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
+                    {docOptions.map((o) => docSelect(o, r.docType))}
                   </Select>
                 </td>
                 <td className="px-3 py-1.5"><Input aria-label={`${r.person} document reference no.`} placeholder="Enter Document Reference No." value={r.docRefNo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => put(i, 'docRefNo', e.target.value.toUpperCase())} /></td>
@@ -502,9 +514,7 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
           <Input aria-label="Person" placeholder="Person (e.g. first person)" value={r.person} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, 'person', e.target.value)} />
           <Input aria-label="Vendor name" placeholder="Vendor name" value={r.vendorName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, 'vendorName', e.target.value)} />
           <Select aria-label="Document type" value={r.docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(i, 'docType', e.target.value)}>
-            {['PAN Card', 'Aadhaar No.', 'Voter ID', 'Passport'].map((o) => (
-              <option key={o}>{o}</option>
-            ))}
+            {docOptions.map((o) => docSelect(o, r.docType))}
           </Select>
           <Input aria-label="Document number" placeholder="Document number" value={r.docRefNo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, 'docRefNo', e.target.value.toUpperCase())} />
           <Button size="icon-sm" variant="ghost" icon="trash" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))} />
@@ -829,7 +839,7 @@ export default function RecordForm({
       case 'file':
         return <Upload value={v} multiple={false} refId={refId} onBusy={busyChange} onChange={(x) => set(f, x)} />
       case 'files':
-        return <Upload value={v} multiple refId={refId} docTypes={f.docTypes} onBusy={busyChange} onChange={(x) => set(f, x)} />
+        return <Upload value={v} multiple refId={refId} docTypes={f.docTypes} docList={f.docList} onBusy={busyChange} onChange={(x) => set(f, x)} />
       case 'kyc':
         return <KycRows value={v} fixed={f.fixedRows} onChange={(x) => set(f, x)} />
       default:

@@ -1,6 +1,10 @@
 // Dynamic masters (admin-editable dropdown lists) — client side. Server: GET /masters (dd-be src/modules/masters).
 //
 //   const { options, loading } = useMasterOptions('closureReasons', { current: record.reason, fallback: CLOSURE_REASONS })
+//   useMasterOptions('financeDocTypes', { filter: { field: 'lists', value: 'vendorKyc' } })   // one list of a shared master
+//
+// Values flagged meta.hideOnForm (admin: Masters › "Hide on forms") are not offered for new entries; pass
+// includeHidden for list filters. A value filtered out or hidden but stored on the record (`current`) stays selectable.
 //
 // options = the ACTIVE values in the admin's order, plus `current` (the record's stored value) when it is no longer
 // active — marked inactive and labelled "(inactive)" so an old record still shows and saves its value.
@@ -17,7 +21,19 @@ export type MasterInfo = {
   key: string; title: string; section: string; module: string; description: string; codesLocked: boolean; lockedCodes: string[]
   allowInlineAdd: boolean; parentKey?: string; hasUsage: boolean; usage: { collection: string; field: string; label?: string }[]; fields: string[]
   counts?: { active: number; total: number }; options?: MasterOption[]
+  /** shared master: meta[field] = the form lists a value is offered on (admin edits them on the Masters screen) */
+  tags?: { field: string; title: string; options: { value: string; label: string }[] }
 }
+/** Per-list filter of a shared master: keeps values whose meta[field] is / contains `value`; untagged values apply to every list. */
+export type MasterFilter = { field: string; value: string }
+export function matchesMasterFilter(o: { meta?: Record<string, unknown> }, f?: MasterFilter): boolean {
+  if (!f) return true
+  const t = o.meta?.[f.field]
+  if (t === undefined || t === null) return true
+  return Array.isArray(t) ? t.includes(f.value) : t === f.value
+}
+/** meta.hideOnForm: not offered for new entries (a record that stores the value still shows it). */
+export const hiddenOnForm = (o: { meta?: Record<string, unknown> }) => o.meta?.hideOnForm === true
 /** What a dropdown renders. */
 export type SelectOption = { value: string; label: string; inactive?: boolean; meta?: Record<string, unknown> }
 
@@ -94,10 +110,17 @@ export function useMaster(key: string): { info?: MasterInfo; options: MasterOpti
 export type UseMasterOptions = {
   /** the record's stored value(s): kept in the list (marked inactive) when no longer active */
   current?: string | readonly string[] | null
-  /** used until the master loads / when the API is off / when the key is unknown to the server */
-  fallback?: readonly (string | { value: string; label: string })[]
+  /** used until the master loads / when the API is off / when the key is unknown to the server (objects may carry meta: hideOnForm / tags) */
+  fallback?: readonly (string | { value: string; label: string; meta?: Record<string, unknown> })[]
   /** dependent list: only options whose parent equals this (e.g. districts of a state) */
   parent?: string
+  /** shared master: only the values offered on this list (meta tag, e.g. { field: 'lists', value: 'vendorKyc' }) */
+  filter?: MasterFilter
+  /**
+   * Values flagged meta.hideOnForm are left out by default (forms: new entries). List filters and read-only views pass
+   * true to see every active value. The record's stored value (`current`) is always kept.
+   */
+  includeHidden?: boolean
 }
 
 /** Options for a dropdown bound to a master key. */
@@ -106,17 +129,21 @@ export function useMasterOptions(key: string, opts: UseMasterOptions = {}): { op
   const cur = opts.current == null ? [] : typeof opts.current === 'string' ? [opts.current] : [...opts.current]
   const fbKey = opts.fallback ? JSON.stringify(opts.fallback) : ''
   const curKey = cur.join('\u0001')
+  const fKey = opts.filter ? `${opts.filter.field}=${opts.filter.value}` : ''
   const out = useMemo(() => {
     const fromServer = !!info
+    const keep = (o: { meta?: Record<string, unknown> }) => matchesMasterFilter(o, opts.filter) && (!!opts.includeHidden || !hiddenOnForm(o))
     let list: SelectOption[] = fromServer
-      ? options.filter((o) => o.active && (opts.parent === undefined || (o.parent ?? '') === opts.parent)).map((o) => ({ value: o.value, label: o.label, meta: o.meta }))
-      : (opts.fallback ?? []).map((f) => (typeof f === 'string' ? { value: f, label: f } : f))
+      ? options.filter((o) => o.active && (opts.parent === undefined || (o.parent ?? '') === opts.parent) && keep(o)).map((o) => ({ value: o.value, label: o.label, meta: o.meta }))
+      : (opts.fallback ?? []).map((f) => (typeof f === 'string' ? { value: f, label: f } : f)).filter(keep)
     for (const v of cur) {
       if (!v || list.some((o) => o.value === v)) continue
-      list = [...list, { value: v, label: `${v} (inactive)`, inactive: true }]
+      // the record's value: still active but hidden / filtered out → shown with its label; deactivated → "(inactive)"
+      const live = fromServer ? options.find((o) => o.value === v && o.active) : (opts.fallback ?? []).map((f) => (typeof f === 'string' ? { value: f, label: f } : f)).find((o) => o.value === v)
+      list = [...list, live ? { value: v, label: live.label, meta: live.meta } : { value: v, label: `${v} (inactive)`, inactive: true }]
     }
     return list
-  }, [info, options, opts.parent, fbKey, curKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [info, options, opts.parent, fbKey, curKey, fKey, opts.includeHidden]) // eslint-disable-line react-hooks/exhaustive-deps
   return { options: out, loading: loading && !opts.fallback, info }
 }
 

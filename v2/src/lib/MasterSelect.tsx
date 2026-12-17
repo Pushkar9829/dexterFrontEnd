@@ -20,10 +20,10 @@ export type MasterSelectProps = UseMasterOptions & {
   className?: string
 }
 
-export function MasterSelect({ masterKey, value, onChange, placeholder = 'Select', allowAdd, current, fallback, parent, id, invalid, disabled, className }: MasterSelectProps) {
+export function MasterSelect({ masterKey, value, onChange, placeholder = 'Select', allowAdd, current, fallback, parent, filter, includeHidden, id, invalid, disabled, className }: MasterSelectProps) {
   const toast = useToast()
   // the value on screen is always kept selectable (it is the record's value until the user picks another one)
-  const { options, loading, info } = useMasterOptions(masterKey, { current: current ?? value, fallback, parent })
+  const { options, loading, info } = useMasterOptions(masterKey, { current: current ?? value, fallback, parent, filter, includeHidden })
   const [adding, setAdding] = useState(false)
   const [label, setLabel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -34,7 +34,8 @@ export function MasterSelect({ masterKey, value, onChange, placeholder = 'Select
     if (!l) return
     setBusy(true)
     try {
-      const o = await addMasterValue(masterKey, { label: l, parent })
+      // a value added from a filtered list is tagged for that list
+      const o = await addMasterValue(masterKey, { label: l, parent, meta: filter ? { [filter.field]: [filter.value] } : undefined })
       onChange(o.value)
       setAdding(false)
       setLabel('')

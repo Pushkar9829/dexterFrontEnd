@@ -5,7 +5,7 @@ import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, Pag
 import { useApi } from '~/lib/useApi'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions } from '~/lib/masters'
-import { OTHER_BASE, OTHER_CATEGORIES, OTHER_NEW_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
+import { OTHER_BASE, OTHER_NEW_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
 import { StatusSelectFields } from './OtherRecord'
 import { FilePicker, SitePicker, StatusPill, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type FileRef, type OtherRec, type SiteInfo } from './shared'
 
@@ -28,9 +28,10 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
   const a = useLegalAccess()
   const [site, setSite] = useState(rec?.atmId || rec?.siteId || '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
-  // admin-editable master 'legalOtherCategories'. Not offered here: 'Legal Notice' (recorded through the notice upload) and
-  // the older categories this form stopped offering (OTHER_CATEGORIES − OTHER_NEW_CATEGORIES); values the admin adds appear.
-  const categoryOptions = useMasterOptions('legalOtherCategories', { fallback: OTHER_NEW_CATEGORIES }).options.filter((o) => OTHER_NEW_CATEGORIES.includes(o.value) || !OTHER_CATEGORIES.includes(o.value))
+  // admin-editable master 'legalOtherCategories'. Not offered for new documents: the values flagged "Hide on forms"
+  // (meta.hideOnForm — seeded on 'Legal Notice', recorded through the notice upload, and on the older categories this
+  // form stopped offering); the admin toggles the flag on Setup › Masters. The record's stored category stays.
+  const categoryOptions = useMasterOptions('legalOtherCategories', { current: rec?.category || undefined, fallback: OTHER_NEW_CATEGORIES }).options
   const [f, setF] = useState({
     franchiseeName: rec?.franchiseeName ?? '',
     mobileNumber: rec?.mobileNumber ?? '',

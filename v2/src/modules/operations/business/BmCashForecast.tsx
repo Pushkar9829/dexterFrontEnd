@@ -14,6 +14,7 @@ import { Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagina
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
+import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 import { ForecastSwitch, OpsFrame, RupeeInput, StatusTag, TotalsBar, dmy, rs, selectColumn, tableNum, useCanReadPayout } from './common'
 
 /** client 14.12.2026 (4:33 pm): BM Cash Forecast and SF (self funding) Cash Forecast, one page with tabs. */
@@ -49,6 +50,9 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
   }
   const [dateErr, setDateErr] = useState('')
   const [entry, setEntry] = useState<Entry>(EMPTY_ENTRY)
+  // Masters: 'craAgencies' — stored short code (CMS / SIS …), full name as label; CRA = offline fallback
+  const craOptions = useMasterOptions('craAgencies', { current: entry.cra || undefined, fallback: CRA }).options
+  const craLabel = useMasterLabel('craAgencies')
   const [entryErr, setEntryErr] = useState<Record<string, string>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState('')
@@ -330,7 +334,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
             { key: 'city', header: 'City', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.city}</span> },
             { key: 'bank', header: 'Bank', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.bank}</span> },
             { key: 'nb', header: 'Nodal branch', cell: (r: ForecastRow) => <span className="block max-w-40 truncate" title={r.nodalBranch}>{r.nodalBranch}</span> },
-            { key: 'cra', header: 'CRA feasibility', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{r.craFeasibility}</span> },
+            { key: 'cra', header: 'CRA feasibility', cell: (r: ForecastRow) => <span className="whitespace-nowrap">{craLabel(r.craFeasibility)}</span> },
             { key: 'mb', header: 'Morning balance', align: 'right', cell: (r: ForecastRow) => tableNum(r.morningBalance) },
             { key: 'cd', header: 'Cash dispensed', align: 'right', cell: (r: ForecastRow) => tableNum(r.dispensed) },
             { key: 'ti', header: "Today's indent", align: 'right', cell: (r: ForecastRow) => tableNum(r.todaysIndent) },
@@ -399,7 +403,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
           </datalist>
           <Field label="CRA feasibility">
             <Select value={entry.cra} onChange={onSelect(setE('cra'))}>
-              {CRA.map((c) => <option key={c}>{c}</option>)}
+              {craOptions.map((c) => <option key={c.value} value={c.value} disabled={c.inactive && c.value !== entry.cra}>{c.label}</option>)}
             </Select>
           </Field>
           <div className="grid grid-cols-4 gap-2 text-[12px] sm:col-span-2">

@@ -18,7 +18,7 @@ import {
 } from '@/data/rpRolls'
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
-import { useMasterOptions } from '~/lib/masters'
+import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { resolveSite } from '~/lib/siteRef'
@@ -47,6 +47,7 @@ function DeliveryBadge({ status }: { status: string }) {
 }
 
 export default function RpRollsList() {
+  const machineLabel = useMasterLabel('rpMachineTypes')
   const navigate = useNavigate()
   const role = useRole()
   const toast = useToast()
@@ -253,7 +254,7 @@ export default function RpRollsList() {
                   {r.source === 'Franchise App' ? <Badge tone="info" title={`Requested by the franchise${r.requestedDate ? ` on ${r.requestedDate}` : ''}${r.rolls ? ` · ${r.rolls} roll(s)` : ''}${r.requestNote ? ` · ${r.requestNote}` : ''}`}>FR request</Badge> : null}
                 </span>
               ) },
-              { key: 'machine', header: head('Machine Type', 'machineType'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{machineOf(r) || '—'}</span> },
+              { key: 'machine', header: head('Machine Type', 'machineType'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{machineLabel(machineOf(r)) || '—'}</span> },
               { key: 'fr', header: head('Franchise Name', 'franchiseeName'), cell: (r: RpRollRecord) => <span className="block max-w-52 truncate font-medium" title={r.franchiseeName}>{r.franchiseeName}</span> },
               { key: 'mobile', header: head('Mobile', 'mobile'), cell: (r: RpRollRecord) => <span className="font-mono whitespace-nowrap">{mobileOf(r) || '—'}</span> },
               { key: 'addr', header: head('Delivery Address', 'frAddressWithPin'), cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
@@ -477,6 +478,7 @@ function MoreFiltersModal({ courier, pin, machine, onApply, onClose }: { courier
   const [c, setC] = useState(courier)
   const [p, setP] = useState(pin)
   const [m, setM] = useState(machine)
+  const machines = useMasterOptions('rpMachineTypes', { fallback: RP_MACHINE_TYPES }).options // Masters: fixed codes, admin-renamed labels
   const list = useCourierValues()
   const couriers = list.includes(courier) || !courier ? list : [...list, courier]
   return (
@@ -496,8 +498,8 @@ function MoreFiltersModal({ courier, pin, machine, onApply, onClose }: { courier
         <Field label="Machine Type">
           <Select value={m} onChange={onSelect(setM)}>
             <option value="">All machine types</option>
-            {RP_MACHINE_TYPES.map((x) => (
-              <option key={x}>{x}</option>
+            {machines.map((x) => (
+              <option key={x.value} value={x.value}>{x.label}</option>
             ))}
           </Select>
         </Field>
@@ -559,6 +561,7 @@ function DeleteModal({ record, onClose }: { record: RpRollRecord; onClose: () =>
 function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord; onClose: () => void; onSaved: () => void }) {
   const toast = useToast()
   const courierList = useCourierValues()
+  const machines = useMasterOptions('rpMachineTypes', { fallback: RP_MACHINE_TYPES }).options // Masters: fixed codes, admin-renamed labels
   const [f, setF] = useState({
     despatchChallanNo: record.despatchChallanNo || '',
     courierName: record.dispatchedViaCourierName || '',
@@ -614,7 +617,7 @@ function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord;
         <Field label="Machine Type">
           <Select value={f.machineType} onChange={set('machineType')}>
             <option value="">From the Site Master</option>
-            {RP_MACHINE_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
+            {machines.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </Select>
         </Field>
         <Field label="POD Number"><Input value={f.despatchChallanNo} onChange={set('despatchChallanNo')} /></Field>

@@ -30,7 +30,7 @@ export default function OtherList() {
   const toast = useToast()
   const a = useLegalAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
-  const categories = useMasterOptions('legalOtherCategories', { current: values.category || undefined, fallback: OTHER_CATEGORIES }).options
+  const categories = useMasterOptions('legalOtherCategories', { current: values.category || undefined, fallback: OTHER_CATEGORIES, includeHidden: true }).options // filter: every category
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [deleting, setDeleting] = useState<OtherRec | null>(null)
