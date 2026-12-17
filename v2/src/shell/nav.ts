@@ -164,10 +164,9 @@ export const NAV: NavGroup[] = [
     tile: 'bg-violet-500',
     links: [
       c('/governance/users-access', 'Users & access', 'userPlus', 'block unlock disable reset mfa force logout'),
-      c('/governance/roles', 'Roles & permissions', 'key', 'rights matrix'),
+      // 17.12.2026: Roles & permissions retired — Access control is the one rights screen (engine 'new').
       c('/governance/devices', 'Devices', 'monitor', 'device approval'),
-      c('/governance/live-sessions', 'Sessions', 'power', 'live sessions terminate'),
-      c('/governance/login-history', 'Login history', 'history', 'logins'),
+      c('/governance/live-sessions', 'Sessions & login history', 'power', 'live sessions terminate sign out login history logins failed sign-ins'),
       c('/governance/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
       // 17.12.2026: audit logs are off the menu until one module-wise audit log is built (recording continues;
       // /governance/security-audit, /master-data/audit, /governance/atm-audit-trail, /setup/workflow-audit still open by URL).

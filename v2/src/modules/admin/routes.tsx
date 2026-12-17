@@ -13,13 +13,11 @@ function KeyedBy({ param, children }: { param: string; children: ReactNode }) {
 
 const UsersList = lazy(() => import('./Users').then((m) => ({ default: m.UsersList })))
 const UserRecord = lazy(() => import('./Users').then((m) => ({ default: m.UserRecord })))
-const RolesPage = lazy(() => import('./Roles'))
 const AccessControlPage = lazy(() => import('./AccessControl'))
 const SecurityPolicy = lazy(() => import('./SecurityPolicy'))
 const BackupPage = lazy(() => import('./Backup'))
 const DevicesPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.DevicesPage })))
-const SessionsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.SessionsPage })))
-const LoginHistoryPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.LoginHistoryPage })))
+const SessionsAndLoginsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.SessionsAndLoginsPage })))
 const AlertsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.AlertsPage })))
 const AtmAuditTrail = lazy(() => import('./AtmAuditTrail'))
 const AuditPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.AuditPage })))
@@ -35,7 +33,7 @@ const ClassicOpsPermissions = lazy(() => import('@/pages/operations/intel/Permis
 function OpsPermissions() {
   const role = useRole()
   const me = useAccessMe()
-  return accessCan('identity.roles', 'View', role === 'Super Admin' || role === 'Admin', role) || me?.canManagePermissions ? <Navigate to="/governance/roles?tab=operations" replace /> : <ClassicOpsPermissions />
+  return accessCan('identity.roles', 'View', role === 'Super Admin' || role === 'Admin', role) || me?.canManagePermissions ? <Navigate to="/governance/access?tab=permissions" replace /> : <ClassicOpsPermissions />
 }
 
 export const routes = (
@@ -43,12 +41,14 @@ export const routes = (
     <Route path="/governance" element={<Navigate to="/governance/users-access" replace />} />
     <Route path="/governance/users-access" element={<UsersList />} />
     <Route path="/governance/users-access/:id" element={<KeyedBy param="id"><UserRecord /></KeyedBy>} />
-    <Route path="/governance/roles" element={<RolesPage />} />
+    {/* 17.12.2026: Roles & permissions retired — rights are set in Access control. */}
+    <Route path="/governance/roles" element={<Navigate to="/governance/access" replace />} />
     <Route path="/governance/access" element={<AccessControlPage />} />
     <Route path="/operations/permissions" element={<OpsPermissions />} />
     <Route path="/governance/devices" element={<DevicesPage />} />
-    <Route path="/governance/live-sessions" element={<SessionsPage />} />
-    <Route path="/governance/login-history" element={<LoginHistoryPage />} />
+    {/* 17.12.2026: Sessions and Login history are one page (switch at the top right). */}
+    <Route path="/governance/live-sessions" element={<SessionsAndLoginsPage />} />
+    <Route path="/governance/login-history" element={<Navigate to="/governance/live-sessions?view=history" replace />} />
     <Route path="/governance/alerts" element={<AlertsPage />} />
     <Route path="/governance/security-audit" element={<AuditPage />} />
     <Route path="/governance/atm-audit-trail" element={<AtmAuditTrail />} />
@@ -67,7 +67,6 @@ export const routes = (
 export const nav = [
   { path: '/governance/users-access', label: 'Users & access', icon: 'userPlus', group: 'Access control', keywords: 'users accounts block unlock disable reset password mfa force sign out devices sessions overrides' },
   { path: '/governance/access', label: 'Access control', icon: 'shield', group: 'Access control', keywords: 'super admin roles permissions grid hierarchy custom role user access overrides expiry view as history version rollback transfer engine catalogue' },
-  { path: '/governance/roles', label: 'Roles & permissions', icon: 'key', group: 'Access control', keywords: 'rights matrix module rights data scope master data operations permissions overrides legacy' },
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },

@@ -298,8 +298,8 @@ function RightsTab(p: { role: Role; perms: string[]; scope?: string; employeeId?
           description="Global action rights, data scope and Master Data access come from the role"
           icon="key"
           action={
-            <Link to="/governance/roles" className="text-[12px] font-medium text-brand-700 hover:underline">
-              Edit in Roles & permissions
+            <Link to="/governance/access?tab=users" className="text-[12px] font-medium text-brand-700 hover:underline">
+              Edit in Access control
             </Link>
           }
         />

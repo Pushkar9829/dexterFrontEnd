@@ -90,10 +90,8 @@ export const NAV_DESC: Record<string, string> = {
   '/tasks': 'Tasks for your team',
   // Access control
   '/governance/users-access': 'Block, unlock and reset users',
-  '/governance/roles': 'Rights for each role',
   '/governance/devices': 'Approve sign-in devices',
-  '/governance/live-sessions': 'Live sessions and sign-outs',
-  '/governance/login-history': 'Past sign-ins',
+  '/governance/live-sessions': 'Who is signed in now, sign-outs and past sign-ins',
   '/governance/alerts': 'Suspicious activity',
   '/governance/security-audit': 'Who changed what, and when',
   // Privacy

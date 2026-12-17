@@ -302,7 +302,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'sites', label: 'Fully mapped sites', icon: 'checkCircle', tone: 'success', to: '/master-data/overview', value: (d) => nf(d.accountMapped), hint: (d) => `${pct(d.accountMapped, d.total)} account-mapped` },
     ],
     bars: [
-      { from: 'users', title: 'Users by role', icon: 'key', to: '/governance/roles', items: (d) => bars(countBy(d.items, 'role'), 12) },
+      { from: 'users', title: 'Users by role', icon: 'key', to: '/governance/access', items: (d) => bars(countBy(d.items, 'role'), 12) },
       { from: 'users', title: 'Users by status', icon: 'users', to: '/governance/users-access', items: (d) => bars(countBy(d.items, 'status')) },
       { from: 'sites', title: 'Master-data setup steps done', icon: 'listChecks', to: '/master-data/overview', items: (d) => (d.steps ?? []).map((s: Data) => ({ label: s.label, value: s.completed, hint: s.dept ? `· ${s.dept}` : undefined })) },
     ],

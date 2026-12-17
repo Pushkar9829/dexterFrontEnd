@@ -1,9 +1,10 @@
 // Security logs as filterable lists: devices, live sessions, login history, alerts and the audit log.
 // Same data (useSecurity / GET /security/*, /audit) and actions as the current screens.
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAlert } from '@/data/security'
 import { Badge, Button } from '~/ds/ui'
+import { Tabs } from '~/ds/kit'
 import { ClientList, ReasonDialog, fmtDT, type Col } from './shared'
 import { ALERT_TONE, SEVERITY_TONE, runAlertAction, type AlertAction, type DeviceAction } from './securityActions'
 import { DeviceButtons, DeviceDialog, deviceColumns, deviceCsv, loginColumns, loginCsv, maskedImei, sessionColumns, sessionCsv, SessionDialog } from './Users'
@@ -87,6 +88,19 @@ export function DevicesPage() {
   )
 }
 
+// 17.12.2026: Sessions and Login history are one menu box; the switch sits in the page header (?view=history).
+const SESSION_VIEWS = [
+  { value: 'sessions', label: 'Live sessions' },
+  { value: 'history', label: 'Login history' },
+]
+function SessionsViewSwitch() {
+  return <Tabs inline param="view" tabs={SESSION_VIEWS} />
+}
+export function SessionsAndLoginsPage() {
+  const [params] = useSearchParams()
+  return params.get('view') === 'history' ? <LoginHistoryPage /> : <SessionsPage />
+}
+
 export function SessionsPage() {
   const sec = useSecurity()
   const load = useSecurityLoad()
@@ -119,6 +133,7 @@ export function SessionsPage() {
     <>
       <ClientList
         title="Sessions"
+        actions={<SessionsViewSwitch />}
         noun={['session', 'sessions']}
         rows={load.loading && !sec.sessions.length ? null : sec.sessions}
         loading={load.loading}
@@ -167,6 +182,7 @@ export function LoginHistoryPage() {
   return (
     <ClientList
       title="Login history"
+      actions={<SessionsViewSwitch />}
       noun={['sign-in', 'sign-ins']}
       rows={load.loading && !sec.logins.length ? null : sec.logins}
       loading={load.loading}
