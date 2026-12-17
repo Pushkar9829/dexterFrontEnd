@@ -14,6 +14,10 @@ export type ChainSignoffItem = {
   round: string
   signed: { stepId: string; label: string; name: string; at: string }[]
   waitingFor: { label: string; who: string[] } | null
+  /** The requesting user already signed this transition (older backends: absent). */
+  mySigned?: boolean
+  /** The requesting user may sign the step it is waiting for (role / permission + maker-checker on the signatures). */
+  canSignNext?: boolean
 }
 export type ChainSignoffsResponse = { chain: string; label: string; refId: string; items: ChainSignoffItem[] }
 
@@ -25,10 +29,48 @@ export function useChainSignoffs(chain: string, refId: string | null | undefined
   )
 }
 
-/** "Approval sign-offs" card: collected signatures + the step that must sign next. Hidden when nothing is pending. */
-export function ChainSignoffs({ chain, refId, reloadKey, className = '' }: { chain: string; refId: string | null | undefined; reloadKey?: unknown; className?: string }) {
+const waitingText = (x: ChainSignoffItem) => (x.waitingFor ? `"${x.waitingFor.label}"${x.waitingFor.who.length ? ` (${x.waitingFor.who.join(', ')})` : ''}` : 'the next approver')
+
+/**
+ * Should this user's approve action for `binding` be hidden on the record? Only when a sign-off is pending on it
+ * (an item with signatures and a step still waiting) and the user already signed it or may not sign the next step —
+ * the server would answer 403. No item (nothing pending, always in legacy / shadow mode) → { hide: false }: the
+ * screen's own button logic is unchanged.
+ */
+export function chainApproveState(data: ChainSignoffsResponse | null | undefined, binding = 'Approve'): { hide: boolean; reason: string | null } {
+  const x = data?.items.find((i) => i.binding === binding && i.signed.length && i.waitingFor)
+  if (!x) return { hide: false, reason: null }
+  if (x.mySigned) return { hide: true, reason: `You have signed — waiting for ${waitingText(x)}.` }
+  if (x.canSignNext === false) return { hide: true, reason: `Waiting for ${waitingText(x)} — you are not an approver for this step.` }
+  return { hide: false, reason: null }
+}
+
+/**
+ * Sign-offs of the record + the approve-button state (chainApproveState) in one read. Pass `signoffs` to
+ * <ChainSignoffs data={…}> on the same screen so the card does not read them again.
+ */
+export function useChainApproveState(chain: string, refId: string | null | undefined, binding = 'Approve', reloadKey: unknown = 0) {
   const r = useChainSignoffs(chain, refId, reloadKey)
-  const items = (r.data?.items ?? []).filter((x) => x.signed.length)
+  return { ...chainApproveState(r.data, binding), signoffs: r.data }
+}
+
+/** "Approval sign-offs" card: collected signatures + the step that must sign next. Hidden when nothing is pending. */
+export function ChainSignoffs({
+  chain,
+  refId,
+  reloadKey,
+  className = '',
+  data,
+}: {
+  chain: string
+  refId: string | null | undefined
+  reloadKey?: unknown
+  className?: string
+  /** Sign-offs already read by useChainApproveState (the card then does not read them itself). */
+  data?: ChainSignoffsResponse | null
+}) {
+  const r = useChainSignoffs(chain, data === undefined ? refId : null, reloadKey)
+  const items = ((data === undefined ? r.data : data)?.items ?? []).filter((x) => x.signed.length)
   if (!items.length) return null
   return (
     <Card className={className}>
@@ -61,6 +103,11 @@ export function ChainSignoffs({ chain, refId, reloadKey, className = '' }: { cha
                 </li>
               ) : null}
             </ul>
+            {x.waitingFor && x.mySigned ? (
+              <p className="mt-1 text-ink-soft">You have signed — waiting for {waitingText(x)}.</p>
+            ) : x.waitingFor && x.canSignNext === false ? (
+              <p className="mt-1 text-ink-soft">You are not an approver for "{x.waitingFor.label}".</p>
+            ) : null}
           </div>
         ))}
       </div>

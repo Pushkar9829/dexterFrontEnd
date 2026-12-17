@@ -18,7 +18,7 @@ import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, day, inr, onSelect, todayIso, when } from '../shared'
 import { SeparationModal } from '../cash/CashRegister'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 
 const TONE: Record<string, string> = { Draft: 'neutral', Submitted: 'warning', Verified: 'info', Approved: 'violet', Recovered: 'success', Closed: 'success', Rejected: 'danger' }
 const AlfStatus = ({ status }: { status: string }) => (
@@ -265,6 +265,8 @@ function AlfRecordPage({ id }: { id: string }) {
   const [signKey, setSignKey] = useState(0)
   const { canChain } = useAccess()
   const rec = list.find((r) => r.id === id)
+  // pending multi-sign approval: hide "Approve and record disbursement" for a user who already signed or may not sign next
+  const signoff = useChainApproveState('ops.alf.request', rec?.id, 'Approve', `${signKey}-${rec?.status}-${rec?.statusLog.length}`)
   const crumbs = [...CRUMBS, { label: 'ALF register', to: '/operations/alf' }, { label: id }]
   if (!rec && (load.loading || !load.loaded) && !load.error) return <Loading label={`Loading ${id}…`} />
   if (!rec)
@@ -284,7 +286,7 @@ function AlfRecordPage({ id }: { id: string }) {
   const approver = canApproveRole(role)
   // RBAC phase 6: chain-aware step buttons (legacy / shadow → today's role rule, unchanged)
   const chainVerify = canChain('ops.alf.request', 'Verify', checker)
-  const chainApprove = canChain('ops.alf.request', 'Approve', approver)
+  const chainApprove = canChain('ops.alf.request', 'Approve', approver) && !signoff.hide
   const chainReject = canChain('ops.alf.request', ['Verify', 'Approve'], checker || approver)
   const own = isOwnRecord(rec.trail)
   const tasks = wf.tasks.filter((t) => t.refId === rec.id)
@@ -368,7 +370,7 @@ function AlfRecordPage({ id }: { id: string }) {
           Raised on behalf of the franchise by {rec.onBehalfBy ?? rec.trail.createdBy}: {rec.onBehalfReason}
         </Alert>
       ) : null}
-      <ChainSignoffs chain="ops.alf.request" refId={rec.id} reloadKey={`${signKey}-${rec.status}-${rec.statusLog.length}`} />
+      <ChainSignoffs chain="ops.alf.request" refId={rec.id} data={signoff.signoffs} />
       {rec.status === 'Rejected' ? (
         <Alert tone="error">
           Rejected by {rec.trail.returnedBy}: {rec.rejectReason}

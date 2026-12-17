@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useAccess } from '@/lib/access'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 import { useSchedules, useWorkflow, type FundingModel } from '@/data/workflow'
 import {
   CB_OUTCOMES,
@@ -145,6 +145,8 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
   const [apprNote, setApprNote] = useState('')
   const [signKey, setSignKey] = useState(0)
   const { canChain } = useAccess()
+  // pending multi-sign approval: hide "Approve response" for a user who already signed or may not sign the next step
+  const signoff = useChainApproveState('ops.chargeback.case', apiEnabled && r.apiStatus === 'Pending Approval' ? r.id : null, 'Approve', `${signKey}-${r.apiStatus}`)
   const sources = useMemo(() => sourceRecordsFor(r.fundingModel, r.atmId, r.txnDate), [r])
   const planNow = Math.floor(now / 30_000) * 30_000 // re-plan every 30 s, not every tick
   const plan = useMemo(() => reminderPlan(r, schedules, planNow), [r, schedules, planNow])
@@ -347,7 +349,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     {r.report.submittedAt ? ` · approved by ${r.report.approvedBy} and submitted ${fmtDt(r.report.submittedAt)}` : ''}
                     {r.submission ? ` via ${r.submission.channel} (${r.submission.reference})` : ''}
                   </p>
-                  {apiEnabled && st === 'Pending Approval' ? <ChainSignoffs chain={CB} refId={r.id} reloadKey={`${signKey}-${st}`} /> : null}
+                  {apiEnabled && st === 'Pending Approval' ? <ChainSignoffs chain={CB} refId={r.id} data={signoff.signoffs} /> : null}
                   {apiEnabled && st === 'Pending Approval' ? (
                     cbApprove ? (
                       <div className="space-y-2">
@@ -356,9 +358,11 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                           <Input id="cb-appr-note" value={apprNote} onChange={(e: InputEv) => setApprNote(e.target.value)} />
                         </Field>
                         <div className="flex flex-wrap gap-2">
-                          <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveCbReportAsync(r.id, apprNote || undefined), 'Response approved, record locked', () => setApprNote(''))}>
-                            Approve response
-                          </Button>
+                          {signoff.hide ? null : (
+                            <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveCbReportAsync(r.id, apprNote || undefined), 'Response approved, record locked', () => setApprNote(''))}>
+                              Approve response
+                            </Button>
+                          )}
                           <Button size="sm" variant="secondary" icon="arrowLeft" disabled={busy} onClick={() => setSendBack(true)}>
                             Send back to Finance
                           </Button>

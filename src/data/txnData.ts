@@ -9,6 +9,7 @@ import { siteAt, franchiseNameOf } from '@/lib/siteRef'
 import { getFranchise } from '@/data/franchises'
 import { eodStore } from '@/data/eodStore'
 import { api, get, patch, post } from '@/lib/api'
+import { isFranchiseSession } from '@/lib/auth'
 import { apiCall, apiEnabled, createLoader, fetchAll, fromPaise, toPaise } from '@/data/opsApi'
 import { actorName, emitWorkflow, isOwnRecord, logAudit, newTrail, nowIso, type AuditTrail } from '@/data/workflow'
 
@@ -386,9 +387,12 @@ export function fromApiTxn(r: ApiTxn): TxnRecord {
 }
 const fromApiBatch = (b: ApiBatch): ImportBatch => ({ id: b.batchId, fileName: b.fileName, at: b.at, by: b.byName ?? b.by, total: b.total, accepted: b.accepted, rejected: b.rejected, errors: (b.rowErrors ?? []).map((e) => `Row ${e.line}: ${e.messages.join('; ')}`) })
 
-/** Loads every transaction record + import batches (batches need CRM / Admin; ignored when refused). */
+/** Loads every transaction record + import batches (batches need CRM / Admin; ignored when refused; never asked for a franchise user). */
 export const txnLoader = createLoader('transaction data', async () => {
-  const [recs, batches] = await Promise.all([fetchAll<ApiTxn>('/txn-data', { sort: '-txnDate' }), fetchAll<ApiBatch>('/txn-data/batches').catch(() => [] as ApiBatch[])])
+  const [recs, batches] = await Promise.all([
+    fetchAll<ApiTxn>('/txn-data', { sort: '-txnDate' }),
+    isFranchiseSession() ? Promise.resolve([] as ApiBatch[]) : fetchAll<ApiBatch>('/txn-data/batches').catch(() => [] as ApiBatch[]),
+  ])
   txnStore.set({ records: recs.map(fromApiTxn), batches: batches.map(fromApiBatch) })
 })
 

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { useAccess } from '@/lib/access'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 import { useHierarchy, useWorkflow } from '@/data/workflow'
 import {
   FTD_EDITABLE,
@@ -97,6 +97,8 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   const [ask, setAsk] = useState<Ask | null>(null)
   const [signKey, setSignKey] = useState(0)
   const { canChain } = useAccess()
+  // pending multi-sign approval: hide the approve action for a user who already signed or may not sign the next step
+  const signoff = useChainApproveState('ops.field-dispute.case', r.id, 'Approve', `${signKey}-${r.status}`)
   const [procNote, setProcNote] = useState('')
   const [respFrom, setRespFrom] = useState<ResponseFrom>('Bank')
   const [respText, setRespText] = useState('')
@@ -116,7 +118,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   const stageRule = r.status === 'Processed' || r.status === 'Pending Approval' ? admin : crm
   const cVerify = canChain(FTD, 'Verify', crm)
   const cProcess = canChain(FTD, 'Process', crm)
-  const cApprove = canChain(FTD, 'Approve', admin)
+  const cApprove = canChain(FTD, 'Approve', admin) && !signoff.hide
   const cReturn = canChain(FTD, ['Verify', 'Process', 'Approve'], stageRule)
   const cReject = canChain(FTD, ['Verify', 'Approve'], stageRule)
   const tasks = wf.tasks.filter((t) => t.refId === r.id)
@@ -424,7 +426,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             <CardHeader title="Next step" icon="listChecks" />
             <div className="p-4">{actions}</div>
           </Card>
-          <ChainSignoffs chain={FTD} refId={r.id} reloadKey={`${signKey}-${r.status}`} />
+          <ChainSignoffs chain={FTD} refId={r.id} data={signoff.signoffs} />
 
           <Card>
             <CardHeader title="Transaction and customer" icon="receipt" />

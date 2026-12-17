@@ -14,7 +14,7 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
 import { useApi } from '~/lib/useApi'
-import { ChainSignoffs, handlePendingApproval } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, handlePendingApproval, useChainApproveState } from '~/shell/ChainSignoffs'
 import { openFile, useRights } from '../franchise/shared'
 import { NoAccess, onSelect, todayIso } from '../operations/shared'
 import { BASE, ddmmyyyy, inr, STATUS_TONE, toPaise, type Closure, type Meta } from './lib'
@@ -54,6 +54,8 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
   const [modal, setModal] = useState<'' | 'return' | 'noCheques' | 'cancel' | 'request' | 'reject' | 'fnf' | 'payment'>('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  // pending multi-sign approval: hide "Approve & close site" for a user who already signed or may not sign next
+  const signoff = useChainApproveState('projects.site-closure.fnf', h.data?.closure.approval?.status === 'Pending' ? h.data.closure.closureId : null, 'Approve', signKey)
 
   if (h.error) return <ErrorState message={h.error} onRetry={h.reload} />
   if (!h.data) return <Loading />
@@ -116,7 +118,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
             {editable && (canProject || canFinance) ? <Button icon="shield" disabled={s.pending.length > 0} title={s.pending.join('; ')} onClick={() => setModal('request')}>Send for final approval</Button> : null}
             {awaiting && isApprover ? (
               <>
-                <Button icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>
+                {signoff.hide ? null : <Button icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>}
                 <Button variant="secondary" icon="x" onClick={() => setModal('reject')}>Reject</Button>
               </>
             ) : null}
@@ -132,7 +134,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
       ) : c.status === 'Cancelled' ? (
         <Alert tone="info" title="Closure cancelled">{c.cancelReason}</Alert>
       ) : null}
-      {awaiting ? <ChainSignoffs chain="projects.site-closure.fnf" refId={c.closureId} reloadKey={signKey} /> : null}
+      {awaiting ? <ChainSignoffs chain="projects.site-closure.fnf" refId={c.closureId} data={signoff.signoffs} /> : null}
       {c.approval?.status === 'Rejected' && open ? <Alert tone="error" title="Final Approval rejected">{c.approval.decidedByName}: {c.approval.remark}</Alert> : null}
 
       <div className="grid gap-3 lg:grid-cols-2">

@@ -16,7 +16,7 @@ import { MAX_DOC_BYTES, makeDoc } from './docs'
 import { timeLabelOf, useCashExtras } from './extras'
 import { CashDetailsTable } from './CashDetailsTable'
 import { WlaIndentRef } from '../wlaindent/WlaIndentRef'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 
 type Dialog = null | 'return' | 'reject' | 'correct'
 
@@ -34,6 +34,8 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const [signKey, setSignKey] = useState(0)
   const { canChain } = useAccess()
   const rec = list.find((r) => r.id === id)
+  // pending multi-sign approval: hide "Approve and lock" for a user who already signed or may not sign the next step
+  const signoff = useChainApproveState(rec?.kind === 'CBR' ? 'ops.cbr.record' : 'ops.cash-loading.record', rec?.id, 'Approve', `${signKey}-${rec?.status}-${rec?.statusLog.length}`)
   const crumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
 
   if (!rec && load.loading) return <Loading label={`Loading ${id}…`} />
@@ -53,7 +55,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const checker = canVerifyRole(role)
   const approver = canApproveRole(role)
   const canVerify = canChain(chain, 'Verify', checker)
-  const canApprove = canChain(chain, 'Approve', approver)
+  const canApprove = canChain(chain, 'Approve', approver) && !signoff.hide
   const pending = rec.status === 'Pending Verification' || rec.status === 'Pending Approval'
   const canDecide = rec.status === 'Pending Verification' ? checker : approver
   const canReturn = canChain(chain, ['Verify', 'Approve'], canDecide)
@@ -134,7 +136,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
           You ({actorName()}) created or submitted this record, so you cannot verify, approve, return or reject it.
         </Alert>
       ) : null}
-      <ChainSignoffs chain={chain} refId={rec.id} reloadKey={`${signKey}-${rec.status}-${rec.statusLog.length}`} />
+      <ChainSignoffs chain={chain} refId={rec.id} data={signoff.signoffs} />
       {rec.status === 'Returned for Correction' ? <Alert tone="warning" title={`Returned by ${rec.trail.returnedBy ?? '—'}`}>{rec.trail.returnReason}</Alert> : null}
       {rec.status === 'Rejected' ? <Alert tone="error" title={`Rejected by ${rec.trail.returnedBy ?? '—'}`}>{rec.rejectReason}</Alert> : null}
 

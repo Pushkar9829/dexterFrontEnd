@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { can, useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/lib/api'
 import { useAccess } from '@/lib/access'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 import { DEDUCTION_LABELS, ZERO_DED, toPaise, usePayout, type Deductions, type PayoutLine } from '@/data/payout'
 import {
   PRE_APPROVAL, actor, adjOf, approvalBlock, approvedLike, batchAdj, buildRecon, downloadOriginal, effNet, exportBatch, extStore,
@@ -54,6 +54,8 @@ function RunRecordView({ batchId }: { batchId: string }) {
   const [lineLimit, setLineLimit] = useState(25)
   const [signKey, setSignKey] = useState(0)
   const { canChain } = useAccess()
+  // pending multi-sign approval: disable "Approve" for a user who already signed or may not sign the next step
+  const signoff = useChainApproveState('finance.payouts.batch', batch && PRE_APPROVAL.includes(batch.status) ? batch.id : null, 'Approve', `${signKey}-${batch?.status}`)
   const unresolved = useMemo(() => (batch && batch.type === 'Auto Reconciliation' ? buildRecon(state, ext, batch).filter((r) => r.critical).length : 0), [state, ext, batch])
 
   if (!batch) {
@@ -247,7 +249,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 <Button variant="danger-soft" size="sm" icon="x" disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
-                <Button variant="success" size="sm" icon="check" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('approve')}>
+                <Button variant="success" size="sm" icon="check" disabled={!!(signoff.reason ?? block)} title={signoff.reason ?? block ?? undefined} onClick={() => setDialog('approve')}>
                   Approve
                 </Button>
               </>
@@ -275,7 +277,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         </Alert>
       ) : null}
 
-      {preApproval ? <ChainSignoffs className="mb-3" chain={PB} refId={batch.id} reloadKey={`${signKey}-${batch.status}`} /> : null}
+      {preApproval ? <ChainSignoffs className="mb-3" chain={PB} refId={batch.id} data={signoff.signoffs} /> : null}
       <Tabs value={tab} onChange={setTab} tabs={tabs} />
 
       {tab === 'summary' ? (

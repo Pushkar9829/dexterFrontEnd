@@ -54,6 +54,12 @@ export const DEMO_USER: Session = {
   email: 'parasdubey@gmail.com',
 }
 
+/**
+ * Franchise (own-franchise) user signed in — the franchise app. Staff-only endpoints (GET /live/stream, import
+ * batches …) refuse them with 403, so shared loaders skip those calls. Staff sessions → false (unchanged).
+ */
+export const isFranchiseSession = (s: Session | null = getSession()) => s?.role === 'Franchisee'
+
 export function getSession(): Session | null {
   try {
     const raw = localStorage.getItem(KEY)

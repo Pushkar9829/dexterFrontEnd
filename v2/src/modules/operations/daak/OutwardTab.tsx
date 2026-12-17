@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { addHrmsExpense } from '@/data/hrmsExpenses'
 import { apiEnabled } from '@/data/opsApi'
 import { useAccess } from '@/lib/access'
-import { ChainSignoffs } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 import { addressSnapshot, useAddresses, useHierarchy } from '@/data/workflow'
 import { useSites } from '@/data/network'
 import {
@@ -364,7 +364,9 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
   const [signKey, setSignKey] = useState(0)
   // RBAC phase 6: admin approval = chain ops.postal.outward · Approve (legacy / shadow → today's canApprove, unchanged)
   const { canChain } = useAccess()
-  const chainApp = canChain('ops.postal.outward', 'Approve', canApp)
+  // pending multi-sign approval: hide "Approve dispatch" for a user who already signed or may not sign the next step
+  const signoff = useChainApproveState('ops.postal.outward', rec.approval === 'Pending' ? rec.id : null, 'Approve', signKey)
+  const chainApp = canChain('ops.postal.outward', 'Approve', canApp) && !signoff.hide
   const exp = expenses.find((e) => e.ref === rec.expenseRef)
   const own = [rec.trail.createdBy, rec.trail.submittedBy].includes(me)
 
@@ -436,7 +438,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
           ) : null}
         </div>
       </div>
-      {rec.approval === 'Pending' ? <ChainSignoffs className="mb-3" chain="ops.postal.outward" refId={rec.id} reloadKey={signKey} /> : null}
+      {rec.approval === 'Pending' ? <ChainSignoffs className="mb-3" chain="ops.postal.outward" refId={rec.id} data={signoff.signoffs} /> : null}
       <Tabs
         value={tab}
         onChange={(v: string) => setTab(v as typeof tab)}
