@@ -18,6 +18,8 @@ export type Field = {
   options?: readonly (string | number)[]
   /** option list for `combo` */
   source?: OptionSource
+  /** admin-editable master (System Configuration › Masters) the options come from; `options` is only its fallback */
+  master?: string
   /** labels for select options (e.g. TDS rate 2 → "2%") */
   optionLabel?: (o: string | number) => string
   required?: boolean
@@ -67,6 +69,8 @@ export type Filter = {
   label: string
   type?: 'select' | 'text' | 'month' | 'dateRange'
   options?: readonly string[] | 'banks' | 'states' | 'clfBanks' | 'departments' | 'fy'
+  /** admin-editable master the options come from (`options` = fallback) */
+  master?: string
   server?: boolean
   /** data paths matched in the browser (default: the key); '@atmId' / '@siteId' for the record's site */
   paths?: string[]
@@ -309,7 +313,7 @@ export const REGISTERS: Register[] = [
     search: 'Record, ATM, TXN, receipt or franchisee',
     filters: [
       { key: 'paymentType', label: 'Payment type', options: SD_PAYMENT_TYPES, server: true },
-      { key: 'depositCategory', label: 'Category', options: DEPOSIT_CATEGORIES, server: true },
+      { key: 'depositCategory', label: 'Category', options: DEPOSIT_CATEGORIES, master: 'depositCategories', server: true },
       { key: 'sdStatus', label: 'Deposit status', options: SD_STATUSES, server: true },
       { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
       { key: 'franchiseeName', label: 'Franchise Name', type: 'text' },
@@ -411,7 +415,7 @@ export const REGISTERS: Register[] = [
           { key: 'paymentType', label: 'Payment Type', type: 'select', options: SD_PAYMENT_TYPES, required: true, half: true, hint: 'Cash above ₹2,00,000 is not accepted' },
           { key: 'txnNumber', label: 'TXN Number', type: 'upper', required: true, half: true, maxLength: 40 },
           { key: 'amount', label: 'Amount (₹)', type: 'money', required: true, half: true },
-          { key: 'depositCategory', label: 'Type', type: 'select', options: DEPOSIT_CATEGORIES, required: true, half: true },
+          { key: 'depositCategory', label: 'Type', type: 'select', options: DEPOSIT_CATEGORIES, master: 'depositCategories', required: true, half: true },
         ],
       },
       {
@@ -445,7 +449,7 @@ export const REGISTERS: Register[] = [
     search: 'Record, ATM, UTR, franchisee or HPY code',
     filters: [
       { key: 'clfStatus', label: 'CLF count', options: CLF_STATUS, server: true },
-      { key: 'paymentType', label: 'Payment type', options: CLF_PAYMENT_TYPES, server: true },
+      { key: 'paymentType', label: 'Payment type', options: CLF_PAYMENT_TYPES, master: 'paymentModes', server: true },
       { key: 'settlementBank', label: 'Settlement Bank Name', options: 'clfBanks' },
       { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
       { key: 'franchiseeName', label: 'Franchise Name', type: 'text' },
@@ -525,7 +529,7 @@ export const REGISTERS: Register[] = [
         fields: [
           { key: 'clfStatus', label: 'CLF count', type: 'select', options: CLF_STATUS, required: true, half: true },
           { key: 'clfAmount', label: 'CLF amount', type: 'money', required: true, half: true },
-          { key: 'paymentType', label: 'Payment type', type: 'select', options: CLF_PAYMENT_TYPES, required: true, half: true },
+          { key: 'paymentType', label: 'Payment type', type: 'select', options: CLF_PAYMENT_TYPES, master: 'paymentModes', required: true, half: true },
           { key: 'utr', label: 'UTR (NEFT / RTGS / IMPS)', type: 'upper', required: true, half: true, maxLength: 22 },
           { key: 'transferTime', label: 'Transfer time', type: 'time', half: true },
           { key: 'settlementBank', label: 'Settlement bank', type: 'combo', source: 'clfBanks', required: true, half: true },
@@ -815,7 +819,7 @@ export const REGISTERS: Register[] = [
           { key: 'stateCode', label: 'State Code', requiredIf: GST_ON, half: true, maxLength: 2, numeric: true, hint: '2 digits; the GSTIN starts with it', showIf: GST_ON },
           { key: 'placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true, showIf: GST_ON },
           { key: 'registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, requiredIf: GST_ON, half: true, showIf: GST_ON },
-          { key: 'filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, requiredIf: GST_ON, half: true, showIf: GST_ON },
+          { key: 'filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, master: 'gstFilingFrequencies', requiredIf: GST_ON, half: true, showIf: GST_ON },
           { key: 'cgstRatePct', label: 'CGST Rate (%)', type: 'select', options: SGST_RATES, half: true, hint: 'CGST + SGST (or IGST) is the rate the monthly GST run applies', showIf: GST_ON },
           { key: 'gstRatePct', label: 'GST rate', half: true, hideInput: () => true, showIf: GST_ON },
           { key: 'sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
@@ -835,7 +839,7 @@ export const REGISTERS: Register[] = [
           { key: 'recipient.stateCode', label: 'State Code', half: true, maxLength: 2, numeric: true, showIf: GST_ON },
           { key: 'recipient.placeOfSupply', label: 'Place Of Supply', type: 'combo', source: 'states', half: true, showIf: GST_ON },
           { key: 'recipient.registrationType', label: 'Registration Type', type: 'select', options: REGISTRATION_TYPES, half: true, showIf: GST_ON },
-          { key: 'recipient.filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, half: true, showIf: GST_ON },
+          { key: 'recipient.filingFrequency', label: 'GST Filing Frequency', type: 'select', options: FILING, master: 'gstFilingFrequencies', half: true, showIf: GST_ON },
           { key: 'recipient.cgstRatePct', label: 'CGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
           { key: 'recipient.sgstRatePct', label: 'SGST Rate (%)', type: 'select', options: SGST_RATES, half: true, showIf: GST_ON },
           { key: 'recipient.igstRatePct', label: 'IGST Rate (%)', type: 'select', options: GST_RATES, half: true, showIf: GST_ON },
@@ -1102,7 +1106,7 @@ export const REGISTERS: Register[] = [
     search: 'Record, franchisee, bank, account or CIF',
     filters: [
       { key: 'applicationId', label: 'Application ID', type: 'text', paths: ['@recordId'] },
-      { key: 'accountType', label: 'Current account type', options: OPENING_TYPES, server: true },
+      { key: 'accountType', label: 'Current account type', options: OPENING_TYPES, master: 'accountOpeningTypes', server: true },
       { key: 'accountStatus', label: 'Account status', options: ACC_STATUS, server: true },
       { key: 'siteId', label: 'Site ID', type: 'text', paths: ['@siteId'] },
       { key: 'bankName', label: 'Bank', options: 'banks' },
@@ -1135,7 +1139,7 @@ export const REGISTERS: Register[] = [
           { key: 'mobileNo', label: 'Mobile Number', half: true, maxLength: 10, numeric: true, noBlank: true },
           { key: 'emailId', label: 'Email ID', half: true, noBlank: true },
           { key: 'applicationDate', label: 'Application Date', computed: true, half: true },
-          { key: 'accountType', label: 'Current Account Type', type: 'select', options: OPENING_TYPES, required: true, half: true },
+          { key: 'accountType', label: 'Current Account Type', type: 'select', options: OPENING_TYPES, master: 'accountOpeningTypes', required: true, half: true },
           { key: 'accountOpeningName', label: 'Account Opening Name', required: true, half: true, placeholder: 'e.g. Mukesh Singh / M/s Vivswan Technology / M/s Dexter India' },
         ],
       },
@@ -1176,9 +1180,9 @@ export const REGISTERS: Register[] = [
     site: 'none',
     search: 'Bank, account, name or IFSC',
     filters: [
-      { key: 'accountType', label: 'Account type', options: BANK_ACCOUNT_TYPES, server: true },
+      { key: 'accountType', label: 'Account type', options: BANK_ACCOUNT_TYPES, master: 'settlementAccountTypes', server: true },
       { key: 'bankStatus', label: 'Bank status', options: BANK_STATUSES, server: true },
-      { key: 'settlementCycle', label: 'Cycle', options: CYCLES, server: true },
+      { key: 'settlementCycle', label: 'Cycle', options: CYCLES, master: 'settlementCycles', server: true },
     ],
     columns: [
       recordCell,
@@ -1203,9 +1207,9 @@ export const REGISTERS: Register[] = [
           { key: 'accountNo', label: 'Account number', required: true, half: true },
           { key: 'ifscCode', label: 'IFSC', type: 'upper', required: true, half: true },
           { key: 'branchLocation', label: 'Branch', required: true, half: true },
-          { key: 'accountType', label: 'Account type', type: 'select', options: BANK_ACCOUNT_TYPES, required: true, half: true },
+          { key: 'accountType', label: 'Account type', type: 'select', options: BANK_ACCOUNT_TYPES, master: 'settlementAccountTypes', required: true, half: true },
           { key: 'dailyLimit', label: 'Daily limit', type: 'money', required: true, half: true },
-          { key: 'settlementCycle', label: 'Settlement cycle', type: 'select', options: CYCLES, required: true, half: true },
+          { key: 'settlementCycle', label: 'Settlement cycle', type: 'select', options: CYCLES, master: 'settlementCycles', required: true, half: true },
           { key: 'bankStatus', label: 'Bank status', type: 'select', options: BANK_STATUSES, half: true },
           { key: 'registeredDate', label: 'Registered on', type: 'date', required: true, half: true },
         ],
@@ -1276,7 +1280,7 @@ export const REGISTERS: Register[] = [
           { key: 'accNo', label: 'Account Number', required: true, half: true, maxLength: 18, numeric: true, hint: '9–18 digits' },
           { key: 'confirmAccNo', label: 'Confirm Account Number', requiredIf: (x) => x.confirmAccNo !== undefined, half: true, maxLength: 18, numeric: true },
           { key: 'ifsc', label: 'IFSC Code', type: 'upper', required: true, half: true, maxLength: 11, ifscFill: { bank: 'bankName' } },
-          { key: 'accountType', label: 'Account Type', type: 'select', options: ['Savings', 'Current'], half: true },
+          { key: 'accountType', label: 'Account Type', type: 'select', options: ['Savings', 'Current'], master: 'bankAccountTypes', half: true },
           { key: 'panName', label: 'PAN Name', required: true, half: true },
           { key: 'panNo', label: 'PAN Number', type: 'upper', required: true, half: true, maxLength: 10 },
         ],
@@ -1299,7 +1303,7 @@ export const REGISTERS: Register[] = [
     search: 'Record, ATM, franchise, PAN or BSR code',
     filters: [
       { key: 'financialYear', label: 'Financial year', options: fy, server: true, initial: currentFy, allLabel: 'All years' },
-      { key: 'sectionCode', label: 'Section', options: SECTIONS, server: true },
+      { key: 'sectionCode', label: 'Section', options: SECTIONS, master: 'tdsSections', server: true },
       { key: 'franchiseName', label: 'Franchise Name', type: 'text' },
       { key: 'complianceStatus', label: 'Status', options: COMPLIANCE, server: true, allLabel: 'Any compliance status' },
       { key: 'form15GStatus', label: 'Form 15G/15H', options: FORM15G, server: true },
@@ -1331,7 +1335,7 @@ export const REGISTERS: Register[] = [
           { key: '@siteId', label: 'Site ID', half: true, lookup: 'site' },
           { key: 'franchiseName', label: 'Franchise', computed: true, half: true },
           { key: 'panNo', label: 'PAN', type: 'upper', required: true, half: true },
-          { key: 'sectionCode', label: 'Section', type: 'select', options: SECTIONS, required: true, half: true },
+          { key: 'sectionCode', label: 'Section', type: 'select', options: SECTIONS, master: 'tdsSections', required: true, half: true },
           { key: 'financialYear', label: 'Financial year', type: 'select', options: fy, required: true, half: true },
         ],
       },
@@ -1466,7 +1470,7 @@ export const REGISTERS: Register[] = [
     site: 'none',
     search: 'Claim, employee ID, name or bill no.',
     filters: [
-      { key: 'category', label: 'Category', options: EXPENSE_CATEGORIES, server: true },
+      { key: 'category', label: 'Category', options: EXPENSE_CATEGORIES, master: 'staffExpenseCategories', server: true },
       { key: 'paymentStatus', label: 'Payment', options: EXP_PAY, server: true },
       { key: 'department', label: 'Department', options: 'departments', server: true },
       { key: 'bankName', label: 'Bank', options: 'banks' },
@@ -1498,7 +1502,7 @@ export const REGISTERS: Register[] = [
           { key: 'empName', label: 'Employee name', computed: true, half: true },
           { key: 'designation', label: 'Designation', computed: true, half: true },
           { key: 'department', label: 'Department', computed: true, half: true },
-          { key: 'category', label: 'Expense Category', type: 'select', options: EXPENSE_CATEGORIES, required: true, half: true },
+          { key: 'category', label: 'Expense Category', type: 'select', options: EXPENSE_CATEGORIES, master: 'staffExpenseCategories', required: true, half: true },
           { key: 'billNumber', label: 'Bill / Receipt Number', required: true, half: true },
           { key: 'expenseDate', label: 'Expense date', type: 'date', required: true, half: true },
           { key: 'claimDate', label: 'Claim date', type: 'date', required: true, half: true },
@@ -1550,7 +1554,7 @@ export const REGISTERS: Register[] = [
     site: 'required',
     search: 'Record, ATM, transaction ID, sender, contact, account or UTR',
     filters: [
-      { key: 'paymentType', label: 'Payment type', options: OVERAGE_TYPES, server: true },
+      { key: 'paymentType', label: 'Payment type', options: OVERAGE_TYPES, master: 'overagePaymentTypes', server: true },
       { key: 'paymentMode', label: 'Payment mode', options: OVERAGE_MODES, server: true },
       { key: 'transactionDate', label: 'Transaction date', type: 'dateRange' },
       { key: 'paymentDate', label: 'Payment date', type: 'dateRange' },
@@ -1584,7 +1588,7 @@ export const REGISTERS: Register[] = [
         title: 'Transaction',
         fields: [
           { key: '@atmId', label: 'ATM ID', type: 'upper', required: true, half: true, lookup: 'site', hint: 'Details are filled from the Site Master' },
-          { key: 'paymentType', label: 'Payment Type', type: 'combo', options: OVERAGE_TYPES, required: true, half: true, hint: 'Pick one or choose Other to type a new type' },
+          { key: 'paymentType', label: 'Payment Type', type: 'combo', options: OVERAGE_TYPES, master: 'overagePaymentTypes', required: true, half: true, hint: 'Pick one or choose Other to type a new type' },
           { key: 'transactionDate', label: 'Transaction Date', type: 'date', required: true, half: true },
           { key: 'transactionId', label: 'Transaction ID', half: true },
           { key: 'amount', label: 'Amount (₹)', type: 'signedMoney', required: true, half: true, hint: 'Overage amount; may be negative or have paise' },

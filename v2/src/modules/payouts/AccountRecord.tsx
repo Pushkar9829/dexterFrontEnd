@@ -24,6 +24,7 @@ import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, Field, 
 import { Eligible, ReviewDialog } from './Accounts'
 import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad } from './shared'
 import { FIn, FSel, FileField } from './table'
+import { useMasterOptions } from '~/lib/masters'
 
 const BASE = '/finance/payouts/accounts'
 const CRUMBS = [{ label: 'Payout bank accounts', to: `${BASE}/beneficiaries` }]
@@ -43,7 +44,8 @@ type Form = {
   accountNo: string
   confirmAccountNo: string
   ifsc: string
-  accountType: '' | 'Current' | 'Savings'
+  /** Masters: 'bankAccountTypes' (admin-editable) */
+  accountType: string
   docType: string
   doc: FileValue
   effectiveFrom: string
@@ -209,6 +211,7 @@ function History({ items }: { items: { at: string; by: string; action: string; d
 
 function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: BeneficiaryAccount }) {
   const navigate = useNavigate()
+  const accountTypes = useMasterOptions('bankAccountTypes', { current: rec?.accountType ?? source?.accountType, fallback: ['Current', 'Savings'] }).options
   const role = useRole()
   useFranchises()
   const allSites = useSites()
@@ -419,7 +422,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
             <Input type="password" inputMode="numeric" autoComplete="off" maxLength={18} value={f.confirmAccountNo} invalid={Boolean(err('confirmAccountNo'))} aria-label="Confirm account number" onPaste={(e: React.ClipboardEvent) => e.preventDefault()} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('confirmAccountNo', e.target.value.replace(/\D/g, ''))} />
           </Field>
           <FIn label="IFSC code" required maxLength={11} value={f.ifsc} onChange={(v) => set('ifsc', v.toUpperCase().replace(/[^A-Z0-9]/g, ''))} error={err('ifsc')} />
-          <FSel label="Account type" required value={f.accountType} options={['Current', 'Savings']} all="Select" onChange={(v) => set('accountType', v as Form['accountType'])} error={err('accountType')} />
+          <FSel label="Account type" required value={f.accountType} options={accountTypes.map((o) => ({ value: o.value, label: o.label }))} all="Select" onChange={(v) => set('accountType', v)} error={err('accountType')} />
           <FIn label="Effective from" required type="date" value={f.effectiveFrom} onChange={(v) => set('effectiveFrom', v)} error={err('effectiveFrom')} hint="Payments on/after this date use this account" />
           <FIn label="Status" value={rec?.status ?? 'Draft (new)'} onChange={() => undefined} disabled hint="Draft → Pending → Active / Rejected" />
         </div>

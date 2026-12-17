@@ -10,6 +10,7 @@ import { MoneyInput, Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { useStageRights } from './approvals'
 import { FIN_STATUSES, STATUS, errText, isTwoStage, sentence, statusLabel, statusesOf, fetchAllPages, fyOptions, getPath, inr, isDeletable, isMaker, sameFy, todayIso, type FinPage, type FinRec, type FinStatus } from './lib'
@@ -18,6 +19,23 @@ import { printGstInvoice } from './print'
 import { GROUPS, GROUP_TITLE, type Filter, type Kpi, type Register } from './registers'
 import { useSwitchItems } from '~/shell/PageSwitch'
 import { BulkImportModal, serverExport } from './BulkImport'
+
+/** List filter whose options are an admin-editable master's active values (the filter's `options` = fallback). */
+function MasterFilterSelect({ filter: f, value, onChange }: { filter: Filter; value: string; onChange: (v: string) => void }) {
+  const { options } = useMasterOptions(f.master!, { fallback: Array.isArray(f.options) ? (f.options as readonly string[]) : [] })
+  const all = f.allLabel ?? `Any ${f.label.toLowerCase()}`
+  return (
+    <Select value={value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)} aria-label={f.label}>
+      {f.initial ? <option value="all">{all}</option> : <option value="">{all}</option>}
+      {value && value !== 'all' && !options.some((o) => o.value === value) ? <option value={value}>{value}</option> : null}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  )
+}
 
 /** Group switch (GST, Bank & settlement, HR payments): one place per job instead of hub tiles. */
 /** A register's related Finance overview tab (SD ledger, CLF limits, GST approvals) — a link, not a new menu box. */
@@ -104,8 +122,11 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     if (raw === 'all') return ''
     return raw || (rawParams.has(f.key) ? '' : (f.initial?.() ?? ''))
   }
+  // CLF settlement bank: the settlement channels (admin-editable master 'settlementChannels') then the bank names
+  const channels = useMasterOptions('settlementChannels', { fallback: CLF_BANKS.slice(0, 3) }).options.map((o) => o.value)
+  const clfBanks = [...channels, ...CLF_BANKS.slice(3).filter((b) => !channels.includes(b))]
   const optionsOf = (f: Filter): readonly string[] =>
-    f.options === 'banks' ? BANK_NAMES : f.options === 'states' ? STATES : f.options === 'clfBanks' ? CLF_BANKS : f.options === 'departments' ? departments : f.options === 'fy' ? fyOptions() : (f.options ?? [])
+    f.options === 'banks' ? BANK_NAMES : f.options === 'states' ? STATES : f.options === 'clfBanks' ? clfBanks : f.options === 'departments' ? departments : f.options === 'fy' ? fyOptions() : (f.options ?? [])
 
   // server part of the query: status, search, exact filters, sort
   const serverQuery: Record<string, string | number | undefined> = { q: values.q || undefined, sort: values.sort || cfg.defaultSort }
@@ -331,6 +352,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
           onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && update({ [f.key]: (e.target as HTMLInputElement).value.trim() })}
         />
       )
+    if (f.master) return <MasterFilterSelect key={f.key} filter={f} value={values[f.key] === 'all' ? 'all' : eff(f)} onChange={(x) => update({ [f.key]: x === '' && f.initial ? 'all' : x })} />
     const opts = optionsOf(f)
     const v = eff(f)
     return (

@@ -13,6 +13,7 @@ import {
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { Status } from './shared'
+import { useMasterOptions } from '~/lib/masters'
 
 export type StepProps = { plan: PlanX; set: (patch: Partial<PlanX>) => void; show: boolean; onEditing: (busy: boolean) => void }
 type Ev = { target: { value: string } }
@@ -258,6 +259,8 @@ export function EditableGrid<T>({
 // ── Step 1: Plan details + investment ─────────────────────────────────────
 export function StepDetails({ plan, set, show, errors, codeLocked }: Omit<StepProps, 'onEditing'> & { errors: Errors; codeLocked: boolean }) {
   const business = useBusiness()
+  // Masters: plan types are an admin-editable list (PLAN_TYPES = fallback); the plan's own value stays selectable
+  const planTypes = useMasterOptions('payoutPlanTypes', { current: plan.planType, fallback: PLAN_TYPES }).options
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const err = (k: string) => (show || touched[k] ? errors[k] : undefined)
   const touch = (k: string) => () => setTouched((t) => (t[k] ? t : { ...t, [k]: true }))
@@ -281,7 +284,7 @@ export function StepDetails({ plan, set, show, errors, codeLocked }: Omit<StepPr
           </Field>
           <Field label="Plan type" required error={err('planType')}>
             <Select value={plan.planType} onBlur={touch('planType')} onChange={(e: Ev) => set({ planType: e.target.value as PlanX['planType'] })}>
-              {PLAN_TYPES.map((o) => <option key={o}>{o}</option>)}
+              {planTypes.map((o) => <option key={o.value} value={o.value} disabled={o.inactive && o.value !== plan.planType}>{o.label}</option>)}
             </Select>
           </Field>
           <Field label="Plan code" required error={err('code')} hint={codeLocked ? `Version ${plan.version} of an existing plan` : 'Auto-generated, unique'}>
@@ -465,6 +468,9 @@ export function StepSlabs({ plan, set, show, onEditing }: StepProps) {
 // ── Step 3: Incentives + rental / MG ──────────────────────────────────────
 export function StepIncentives({ plan, set, show, onEditing }: StepProps) {
   const rv = validateRental(plan)
+  // Masters: calculation bases and transaction types are admin-editable lists; values already on the plan stay listed
+  const bases = useMasterOptions('incentiveBases', { current: plan.incentives.map((i) => i.basis), fallback: INCENTIVE_BASIS }).options.map((o) => o.value)
+  const txnTypes = useMasterOptions('incentiveTxnTypes', { current: plan.incentives.map((i) => i.txnType), fallback: TXN_TYPES }).options.map((o) => o.value)
   const [busy, setBusy] = useState({ inc: false, rent: false })
   const mark = (k: 'inc' | 'rent') => (b: boolean) => {
     const next = { ...busy, [k]: b }
@@ -484,8 +490,8 @@ export function StepIncentives({ plan, set, show, onEditing }: StepProps) {
       edit: (d, s) => <CellSelect label="Incentive type" value={d.type} options={INCENTIVE_TYPES} onChange={(v) => { const type = v as Incentive['type']; s({ ...d, type, threshold: type === 'Threshold-Based' ? d.threshold : null, frequency: type === 'One-Time' ? 'One-Time' : d.frequency === 'One-Time' ? 'Monthly' : d.frequency }) }} />,
     },
     { key: 'to', head: 'Applicable to', view: (r) => r.applicableTo, edit: (d, s) => <CellSelect label="Applicable to" value={d.applicableTo} options={bm ? ['MF'] : INCENTIVE_TO} onChange={(v) => s({ ...d, applicableTo: v as Incentive['applicableTo'] })} /> },
-    { key: 'basis', head: 'Calculation basis', view: (r) => r.basis, edit: (d, s) => <CellSelect label="Calculation basis" value={d.basis} options={INCENTIVE_BASIS} onChange={(v) => s({ ...d, basis: v })} /> },
-    { key: 'txn', head: 'Transaction type', view: (r) => r.txnType, edit: (d, s) => <CellSelect label="Transaction type" value={d.txnType} options={TXN_TYPES} onChange={(v) => s({ ...d, txnType: v as Incentive['txnType'] })} /> },
+    { key: 'basis', head: 'Calculation basis', view: (r) => r.basis, edit: (d, s) => <CellSelect label="Calculation basis" value={d.basis} options={bases} onChange={(v) => s({ ...d, basis: v })} /> },
+    { key: 'txn', head: 'Transaction type', view: (r) => r.txnType, edit: (d, s) => <CellSelect label="Transaction type" value={d.txnType} options={txnTypes} onChange={(v) => s({ ...d, txnType: v as Incentive['txnType'] })} /> },
     { key: 'th', head: 'Threshold', view: (r) => r.threshold ?? '—', edit: (d, s) => <NumInput className={cellInput} integer allowEmpty ariaLabel="Threshold" placeholder="—" disabled={d.type !== 'Threshold-Based'} value={d.threshold} onChange={(n) => s({ ...d, threshold: n })} /> },
     { key: 'amt', head: 'Rate / amount (₹)', view: (r) => rs(r.amount, r.type === 'Per Transaction' ? 2 : 0), edit: (d, s) => <RupeeInput className={cellInput} ariaLabel="Rate or amount" value={d.amount} onChange={(p) => s({ ...d, amount: p })} /> },
     { key: 'freq', head: 'Payment frequency', view: (r) => r.frequency, edit: (d, s) => <CellSelect label="Payment frequency" value={d.frequency} options={d.type === 'One-Time' ? ['One-Time'] : FREQUENCIES.filter((f) => f !== 'One-Time')} onChange={(v) => s({ ...d, frequency: v as Incentive['frequency'] })} /> },

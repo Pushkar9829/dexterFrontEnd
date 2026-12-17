@@ -17,6 +17,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkB
 import { BmFrame } from './bm'
 import { Status, dateTime, useFirstLoad } from './shared'
 import { FIn, FSel, FileField } from './table'
+import { useMasterOptions } from '~/lib/masters'
 
 type Level = 'MF' | 'SMF' | 'Franchisee'
 type Form = { atmId: string; siteId: string; city: string; state: string; category: string; level: Level; mfId: string; smfId: string; franchiseeId: string; businessModel: string; effectiveFrom: string; effectiveTo: string; agreement: FileValue; status: 'Active' | 'Inactive' }
@@ -71,7 +72,9 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
   const mfSel = ents.mfs.find((m) => m.id === f.mfId)
   const derivedSmf = f.level === 'MF' ? (mfSel?.parentSmf ?? '') : (ents.smfs.find((s) => s.id === f.smfId)?.name ?? '')
   const activeCats = b.bmCategories.filter((c) => c.status === 'Active' || c.code === f.category)
-  const models = useMemo(() => [...new Set(['Owned & Operated', 'Partner Operated', ...b.bmCategories.map((c) => c.businessModel)])], [b.bmCategories])
+  // Masters: 'bmBusinessModels' (admin-editable) plus the models the BM categories use
+  const masterModels = useMasterOptions('bmBusinessModels', { current: existing?.businessModel, fallback: ['Owned & Operated', 'Partner Operated'] }).options
+  const models = useMemo(() => [...new Set([...masterModels.map((m) => m.value), ...b.bmCategories.map((c) => c.businessModel)])], [masterModels, b.bmCategories])
   const siteState = useSites()
   const suggestions = useMemo(() => {
     const mapped = new Set(b.bmSites.filter((s) => s.approval !== 'Rejected').map((s) => s.atmId))

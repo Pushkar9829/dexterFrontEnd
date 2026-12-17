@@ -15,6 +15,7 @@ import { BmFrame } from './bm'
 import { dateOnly, type SelectEvent, FILTER_ROW, NoteLine } from './shared'
 import { Tabs } from '~/ds/kit'
 import { FIn, FSel } from './table'
+import { useMasterOptions } from '~/lib/masters'
 
 const SHARE_RULES = ['None', 'As per agreement', 'Fixed amount per month', 'Percentage of gross payout', 'Percentage of post-rent payout', 'Percentage of post-expense profit']
 type Form = BmCategory
@@ -171,6 +172,9 @@ export default function BmCategories() {
 
 function CategoryModal({ initial, isNew, existing, franchise, onClose }: { initial: Form; isNew: boolean; existing: BmCategory[]; franchise: FranchiseCategory[]; onClose: () => void }) {
   const [f, setF] = useState<Form>(initial)
+  // Masters (System Configuration › Masters): business models and partner share rules are admin-editable lists
+  const models = useMasterOptions('bmBusinessModels', { fallback: ['Owned & Operated', 'Partner Operated'] }).options
+  const shareRules = useMasterOptions('bmShareRules', { current: initial.partnerShareRule || undefined, fallback: SHARE_RULES }).options
   const [e, setE] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }))
@@ -231,11 +235,12 @@ function CategoryModal({ initial, isNew, existing, franchise, onClose }: { initi
           <Input value={f.businessModel} invalid={Boolean(e.businessModel)} list="bm-models" placeholder="e.g. Owned & Operated" onChange={(x: React.ChangeEvent<HTMLInputElement>) => set('businessModel', x.target.value)} />
         </Field>
         <datalist id="bm-models">
-          <option value="Owned & Operated" />
-          <option value="Partner Operated" />
+          {models.map((m) => (
+            <option key={m.value} value={m.value} />
+          ))}
         </datalist>
         <FSel label="Applicable payout" required value={f.applicablePayout ? 'Yes' : 'No'} onChange={(v) => set('applicablePayout', v !== 'No')} options={['Yes', 'No']} all={null} />
-        <FSel label="Partner share rule" required value={f.partnerShareRule} error={e.partnerShareRule} onChange={(v) => set('partnerShareRule', v)} options={SHARE_RULES.includes(f.partnerShareRule) || !f.partnerShareRule ? SHARE_RULES : [f.partnerShareRule, ...SHARE_RULES]} all="Select" />
+        <FSel label="Partner share rule" required value={f.partnerShareRule} error={e.partnerShareRule} onChange={(v) => set('partnerShareRule', v)} options={shareRules.map((o) => ({ value: o.value, label: o.label }))} all="Select" />
         <FIn label="Effective date" required type="date" value={f.effectiveFrom} error={e.effectiveFrom} onChange={(v) => set('effectiveFrom', v)} />
         <FSel label="Status" required value={f.status} onChange={(v) => set('status', (v || 'Active') as Form['status'])} options={['Active', 'Inactive']} all={null} />
         <Field label="Description" className="sm:col-span-2">

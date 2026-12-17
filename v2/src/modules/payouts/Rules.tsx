@@ -28,7 +28,8 @@ const KIND: Record<Key, Kind> = {
   partnerShareBasis: { t: 'enum', options: ['Gross payout', 'Post-rent payout', 'Post-expense profit'] },
   staffExpenseMode: { t: 'enum', options: ['Direct site entry', 'Allocation across sites'] },
   expenseAccounting: { t: 'enum', options: ['Accrual', 'Cash', 'Both'] },
-  negativeProfitTreatment: { t: 'text' },
+  // the API accepts only these (payout/rules: fixed list 'payoutRuleNegativeProfitTreatments'); it was free text here
+  negativeProfitTreatment: { t: 'enum', options: ['Carry forward', 'Recover next month', 'Write off', 'Hold'] },
   expenseApprovalLimit: { t: 'money' },
   varianceTolerance: { t: 'money' },
   tdsRates: { t: 'list' },

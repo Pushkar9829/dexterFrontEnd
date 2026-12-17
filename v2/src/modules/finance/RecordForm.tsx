@@ -9,6 +9,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useCanIn } from '@/lib/guard'
+import { useMasterOptions } from '~/lib/masters'
 import { CALC, OVERRIDABLE } from './calc'
 import { downloadStored, errText, fetchAllPages, fyShort, getPath, inr, openFile, sameFy, setPath, type FinRec } from './lib'
 import { BANK_NAMES, CLF_BANKS, STATES, approvedGstMapping, atmForHpy, findFranchise, findSite, lastRecordFor, loadCategory, lookupIfsc, siteAccounts, useCategory, useEmployees, useHpyCodes } from './lookup'
@@ -253,6 +254,31 @@ function SignedMoneyInput({ id, value, invalid, onChange }: { id: string; value:
       />
     </div>
   )
+}
+
+/**
+ * A select whose options come from an admin-editable master (System Configuration › Masters); the field's `options`
+ * are only the fallback (mock mode / before the list loads). The value on screen stays selectable when the admin has
+ * deactivated it, so an old record still shows and saves its value.
+ */
+function MasterFieldSelect({ id, master, fallback, value, invalid, onChange }: { id: string; master: string; fallback: readonly (string | number)[]; value: string; invalid?: boolean; onChange: (v: string | undefined) => void }) {
+  const { options } = useMasterOptions(master, { current: value || undefined, fallback: fallback.map(String) })
+  return (
+    <Select id={id} invalid={invalid} value={value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value === '' ? undefined : e.target.value)}>
+      <option value="">Select</option>
+      {options.map((o) => (
+        <option key={o.value} value={o.value} disabled={o.inactive && o.value !== value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+/** ComboSelect (list + "Other" to type a value) over a master's active values. */
+function MasterCombo({ master, fallback, ...rest }: { id: string; master: string; fallback: readonly (string | number)[]; value: string; invalid?: boolean; onChange: (v: string) => void; onCommit?: (v: string) => void }) {
+  const { options } = useMasterOptions(master, { fallback: fallback.map(String) })
+  return <ComboSelect {...rest} options={options.map((o) => o.value)} />
 }
 
 function ComboSelect({ id, value, options, invalid, onChange, onCommit }: { id: string; value: string; options: readonly string[]; invalid?: boolean; onChange: (v: string) => void; onCommit?: (v: string) => void }) {
@@ -575,8 +601,11 @@ export default function RecordForm({
     else next[key] = v
     onChange({ ...cur, overrides: next })
   }
+  // CLF settlement bank: the settlement channels (admin-editable master 'settlementChannels') then the bank names
+  const channels = useMasterOptions('settlementChannels', { fallback: CLF_BANKS.slice(0, 3) }).options.map((o) => o.value)
+  const clfBanks = [...channels, ...CLF_BANKS.slice(3).filter((b) => !channels.includes(b))]
   const optionsOf = (src?: OptionSource): readonly string[] =>
-    src === 'banks' ? BANK_NAMES : src === 'states' ? STATES : src === 'clfBanks' ? CLF_BANKS : src === 'hpy' ? hpyCodes : src === 'plans' ? plans.map((p) => p.name) : src === 'payeeCategories' ? payeeCategories : src === 'payeeAccounts' ? payeeAccounts(value.data.payeeCategory) : []
+    src === 'banks' ? BANK_NAMES : src === 'states' ? STATES : src === 'clfBanks' ? clfBanks : src === 'hpy' ? hpyCodes : src === 'plans' ? plans.map((p) => p.name) : src === 'payeeCategories' ? payeeCategories : src === 'payeeAccounts' ? payeeAccounts(value.data.payeeCategory) : []
 
   const emit = (next: FormValue) => onChange(cfg.onChange ? { ...next, data: cfg.onChange(latest.current.data, next.data) } : next)
   const set = (f: FieldDef, v: unknown) => {
@@ -733,6 +762,7 @@ export default function RecordForm({
       case 'month':
         return <Input id={id} type={f.type} invalid={invalid} value={v ?? ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(f, e.target.value || undefined)} />
       case 'combo':
+        if (f.master) return <MasterCombo id={id} invalid={invalid} master={f.master} fallback={f.options ?? []} value={v ?? ''} onChange={(x) => set(f, x)} onCommit={f.lookup ? (x) => lookup(f, x) : undefined} />
         return <ComboSelect id={id} invalid={invalid} value={v ?? ''} options={f.source ? optionsOf(f.source) : (f.options ?? []).map(String)} onChange={(x) => set(f, x)} onCommit={f.lookup ? (x) => lookup(f, x) : undefined} />
       case 'select': {
         if (f.tabs)
@@ -752,6 +782,7 @@ export default function RecordForm({
               ))}
             </div>
           )
+        if (f.master) return <MasterFieldSelect id={id} invalid={invalid} master={f.master} fallback={f.options ?? []} value={v ?? ''} onChange={(x) => set(f, x)} />
         const numeric = typeof f.options![0] === 'number'
         const has = f.options!.some((o) => String(o) === String(v ?? ''))
         return (
