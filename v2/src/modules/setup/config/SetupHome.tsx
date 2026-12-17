@@ -7,12 +7,12 @@ import { Icon } from '~/ds/icons'
 
 type Tile = { title: string; sub: string; to: string; icon: string; tag: string; action: string }
 
+// 17.12.2026: Masters (dropdown lists) has its own System Configuration box; Business settings › Organization unit is
+// read by no other module. Both tiles are off this hub (their pages still open at their own address).
 const SETUP_TILES: Tile[] = [
   { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/setup/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
   { title: 'Escalation contacts', sub: 'Incident escalation tiers and the contact for each level (L1–L5).', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Incident flow · Routing', action: 'Edit contacts' },
   { title: 'Complaint Type Master', sub: 'Complaint categories and types, FLM required, routing department and engineer type.', to: '/setup/complaint-types', icon: 'listChecks', tag: 'Complaints · Client master', action: 'Manage types' },
-  { title: 'Masters (dropdown lists)', sub: 'Every dropdown of the application: add values, rename labels, reorder, activate / deactivate, CSV import / export.', to: '/setup/masters', icon: 'list', tag: 'Dropdowns · Master lists', action: 'Manage lists' },
-  { title: 'Business settings', sub: 'Manage corporate parameters, organization units and operational controls.', to: '/setup/business-settings', icon: 'settings', tag: 'Organization · System params', action: 'Open settings' },
 ]
 
 const WF_ICONS: Record<string, string> = {
@@ -28,8 +28,8 @@ const WF_ICONS: Record<string, string> = {
 const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 // Tile names match the titles of the pages they open.
 const WF_TITLES: Record<string, string> = { '/setup/hierarchy': 'Hierarchy & escalation matrix', '/setup/checklists': 'Installation checklist setup' }
-// Shown in Communications (Workflow tasks), not here.
-const ELSEWHERE = new Set(['/work-management/workflow-tasks'])
+// Shown in Communications (Workflow tasks, Email templates), not here.
+const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates'])
 
 function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }) {
   return (
