@@ -192,6 +192,8 @@ export const NAV: NavGroup[] = [
     links: [
       c('/setup', 'Setup', 'settings', 'setup sla rules escalation contacts business settings org unit hierarchy email templates email log notifications address checklists workflow audit categories complaint type master flm'),
       c('/setup/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
+      // 17.12.2026: out of Setup into its own box (view only; Postal & courier edits addresses)
+      c('/setup/address-master', 'Address master', 'mapPin', 'address master saved dispatch addresses courier dak'),
       // 17.12.2026: Operations master data (read-only summary of masters kept elsewhere) and Backup & recovery
       // (browser-only demo, no server backup service) are off the menu; their pages still open at their own address.
       c('/governance/security-admin', 'Security policy', 'shield', 'password otp mfa lockout watermark'),

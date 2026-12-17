@@ -67,7 +67,7 @@ export default function SetupHome() {
   return (
     <div className="space-y-4">
       <PageHeader title="Setup" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Configure SLA rules, complaint types, notifications and saved addresses.</p>
+      <p className="-mt-2 text-[13px] text-muted">SLA rules and complaint types (view only) and notifications.</p>
       <TileGrid tiles={tiles} />
     </div>
   )

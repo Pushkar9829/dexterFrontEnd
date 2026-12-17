@@ -4,12 +4,11 @@
 // the page only (SampleDataNote).
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { useRole } from '@/lib/rbac'
 import { WF_MODULES } from '@/data/workflow'
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
-import { apiEnabled, errMsg, isConfigAdmin, slaApi, type ApiSlaRule, type SlaBody } from './api'
+import { apiEnabled, errMsg, slaApi, type ApiSlaRule, type SlaBody } from './api'
 import { useComplaintMeta } from '~/modules/service/lib'
 import { INITIAL_RULES, type SlaCategory, type SlaRule, type SlaSeverity } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, fmtHours, today, useServerRows, useUrlFilters } from './shared'
@@ -29,8 +28,8 @@ const warningText = (r: SlaRule) => (r.warningHours ? `${fmtHours(r.warningHours
 
 export default function SlaRules() {
   const toast = useToast()
-  const role = useRole()
-  const canWrite = !apiEnabled || isConfigAdmin(role)
+  // client 17.12.2026: final — view only (no add / edit / delete)
+  const canWrite = false
   const server = useServerRows(slaApi.list, fromApi)
   const [local, setLocal] = useState<SlaRule[]>(INITIAL_RULES)
   const rules = server.rows ?? (apiEnabled ? [] : local)
@@ -255,7 +254,7 @@ export default function SlaRules() {
       <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
         Define service level agreements, turnaround targets, warning thresholds and penalty triggers.
         {apiEnabled ? ' A rule linked to a workflow module sets the due time of that module’s new workflow tasks; overdue tasks are escalated by the escalation matrix.' : null}
-        {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change SLA rules.' : null}
+        {' These SLA rules are final and view only.'}
       </p>
       {apiEnabled ? null : <SampleDataNote what="SLA rule configuration" />}
 

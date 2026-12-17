@@ -5,12 +5,11 @@
 // Required = NO skips the FLM question in the franchise app. Without a backend: the client's sheet, kept in the page.
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { useRole } from '@/lib/rbac'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
 import { useComplaintMeta } from '~/modules/service/lib'
-import { apiEnabled, errMsg, isConfigAdmin } from './api'
+import { apiEnabled, errMsg } from './api'
 import { CLIENT_COMPLAINT_TYPES, CT_DEPARTMENTS, CT_PRIORITIES, ENGINEER_TYPES, complaintTypeApi, defaultDepartment, defaultEngineerType, defaultPriority, type ComplaintTypeBody, type ComplaintTypeRow, type CtPriority, type EngineerType } from './complaintTypeData'
 import { FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
 
@@ -20,8 +19,8 @@ const yesNo = (b: boolean) => (b ? 'Yes' : 'NO')
 /** Filters + table + add / edit dialog. Used by Setup (/setup/complaint-types) and by Operations › Complaint master. */
 export function ComplaintTypePanel() {
   const toast = useToast()
-  const role = useRole()
-  const canWrite = !apiEnabled || isConfigAdmin(role)
+  // client 17.12.2026: final — view only (no add / edit / delete)
+  const canWrite = false
   const server = useServerRows(complaintTypeApi.list, (r: ComplaintTypeRow) => r)
   const [local, setLocal] = useState<ComplaintTypeRow[]>(CLIENT_COMPLAINT_TYPES)
   const rows = server.rows ?? (apiEnabled ? [] : local)
@@ -228,7 +227,7 @@ export function ComplaintTypePanel() {
       </Card>
       <p className="mt-2 shrink-0 text-[12px] text-muted">
         Inactive types are not offered for new complaints. Existing complaints keep the category and type they were raised with (nothing is deleted or rewritten).
-        {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change the master.' : ''}
+        {' This master is final and view only.'}
       </p>
 
       <Modal

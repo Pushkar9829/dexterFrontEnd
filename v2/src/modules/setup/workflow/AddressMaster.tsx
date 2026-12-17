@@ -4,7 +4,6 @@
 // rather than deleted. Without a backend: the current app's local store (addressStore in @/data/workflow).
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { can, useRole } from '@/lib/rbac'
 import { actorName, addressSnapshot, addressStore, logAudit, nowIso, useAddresses, type Address } from '@/data/workflow'
 import { Alert, Badge, Button, DataTable, ErrorState, Field, Input, Modal, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
@@ -31,9 +30,9 @@ const fromApi = (a: ApiAddress): Row => {
 }
 
 export default function AddressMaster() {
-  const role = useRole()
-  const canCreate = can('Create', role)
-  const canEdit = can('Edit', role)
+  // client 17.12.2026: view only here — addresses are added / edited in Operations › Postal & courier › Addresses
+  const canCreate = false
+  const canEdit = false
   const localList = useAddresses()
   const server = useServerRows(addressApi.list, fromApi)
   const list: Row[] = server.rows ?? (apiEnabled ? [] : localList.map((a) => ({ ...a, active: true })))
@@ -93,7 +92,7 @@ export default function AddressMaster() {
         actions={canCreate ? <Button icon="plus" onClick={() => setEdit('new')}>Add address</Button> : null}
       />
       <p className="-mt-2 shrink-0 text-xs text-muted">
-        Saved addresses for outgoing dak / courier and letters: search and reuse instead of typing again. Editing keeps the previous version; dispatch records keep their own snapshot.
+        Saved addresses for outgoing dak / courier and letters: search and reuse instead of typing again. View only: add or edit addresses in Postal & courier. Dispatch records keep their own snapshot.
         {apiEnabled ? ' These are the Dak desk’s saved addresses (also used by Outward Dak). Addresses are deactivated, not deleted.' : ' Stored in this browser only (no server in this demo).'}
       </p>
       <FilterBar
