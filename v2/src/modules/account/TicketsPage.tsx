@@ -17,6 +17,7 @@ import { useApi } from '~/lib/useApi'
 import { dueIn, fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { AttachmentPicker, CATEGORIES, enc, exportTickets, message, PRIORITIES, PRIORITY_TONE, SLA_LABEL, STATUS_TONE, STATUSES, ToneBadge, useMeta, type Ticket, type TicketPage, type TicketPriority, type Uploaded } from './ticketsShared'
+import { useMasterOptions } from '~/lib/masters'
 
 const LegacyTickets = lazy(() => import('@/pages/user/SupportTickets'))
 
@@ -40,6 +41,8 @@ export default function TicketsPage() {
 }
 
 function Tickets() {
+  // Masters: ticket types are the admin-editable 'ticketCategories' list (CATEGORIES = fallback)
+  const categories = useMasterOptions('ticketCategories', { fallback: CATEGORIES }).options
   const navigate = useNavigate()
   const toast = useToast()
   const meta = useMeta()
@@ -54,7 +57,7 @@ function Tickets() {
     status,
     q: values.q,
     priority: (PRIORITIES as readonly string[]).includes(values.priority) ? values.priority : '',
-    category: (CATEGORIES as readonly string[]).includes(values.category) ? values.category : '',
+    category: values.category && categories.some((c) => c.value === values.category) ? values.category : '',
     assigned: desk ? values.assigned : '',
     mine: values.mine === '1' ? 'true' : '',
     from: values.from,
@@ -138,9 +141,9 @@ function Tickets() {
           </Select>
           <Select className="w-44" value={query.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Ticket type">
             <option value="">All ticket types</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
+            {categories.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </Select>
@@ -285,6 +288,7 @@ function Tickets() {
 }
 
 function NewTicketDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (t: Ticket) => void }) {
+  const categories = useMasterOptions('ticketCategories', { fallback: CATEGORIES }).options
   const toast = useToast()
   const me = getSession()
   const [form, setForm] = useState({ contactName: me?.name ?? '', employeeCode: me?.employeeId ?? me?.franchiseId ?? '', category: 'Operations & CBR', priority: 'Medium' as TicketPriority, subject: '', description: '' })
@@ -352,9 +356,9 @@ function NewTicketDialog({ onClose, onCreated }: { onClose: () => void; onCreate
           </Field>
           <Field label="Ticket type" htmlFor="t-type">
             <Select id="t-type" value={form.category} onChange={set('category')}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </Select>

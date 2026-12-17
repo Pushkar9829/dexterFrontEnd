@@ -16,6 +16,7 @@ import { usePageSize } from '~/lib/listState'
 import { apiEnabled, contactApi, errMsg, isConfigAdmin, type ApiContact, type ContactBody } from './api'
 import { INITIAL_HIERARCHY, type EscalationLevel, type EscalationNode } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
+import { useMasterOptions } from '~/lib/masters'
 
 const LEVELS: EscalationLevel[] = ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5']
 const LEVEL_TONE: Record<EscalationLevel, string> = { 'Level 1': 'info', 'Level 2': 'violet', 'Level 3': 'warning', 'Level 4': 'danger', 'Level 5': 'brand' }
@@ -36,7 +37,7 @@ const LEVEL_TREE: Record<EscalationLevel, string> = {
 }
 const CATEGORIES = ['Cash Exhaustion & CBR', 'Terminal Hardware (FLM/SLM)', 'Customer Dispute / Failed TXN', 'Franchisee Settlement & Payout', 'Critical Network & Security Breach']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-type Form = { level: EscalationLevel; category: string; role: string; contact: string; email: string; phone: string; trigger: string; backup: string; modules: string[]; status: EscalationNode['status'] }
+type Form = { level: EscalationLevel; category: string; role: string; contact: string; email: string; phone: string; trigger: string; backup: string; modules: string[]; channels: string[]; status: EscalationNode['status'] }
 
 const levelNo = (l: EscalationLevel) => Number(l.slice(6))
 const fromApi = (c: ApiContact): EscalationNode => {
@@ -62,6 +63,10 @@ export default function EscalationHierarchy() {
   const [editing, setEditing] = useState<EscalationNode | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
+  // Masters (System Configuration › Masters): incident categories and channels are admin-editable lists; the edited
+  // contact's own values stay selectable when they were deactivated
+  const categories = useMasterOptions('escalationCategories', { current: editing?.category, fallback: CATEGORIES }).options
+  const channelOpts = useMasterOptions('escalationChannels', { current: editing?.channels, fallback: ['Email', 'SMS', 'In-App', 'WhatsApp', 'Phone Alert', 'Direct Call', 'Priority Email', 'Formal Docket', 'Phone Direct'] }).options
   const [del, setDel] = useState<EscalationNode | null>(null)
 
   const search = f.get('q')
@@ -84,13 +89,13 @@ export default function EscalationHierarchy() {
     setEditing(null)
     setErrors({})
     setFormError(null)
-    setForm({ level: 'Level 1', category: 'Cash Exhaustion & CBR', role: '', contact: '', email: '', phone: '', trigger: 'Immediate upon breach', backup: '', modules: [], status: 'Active' })
+    setForm({ level: 'Level 1', category: categories.find((c) => !c.inactive)?.value ?? 'Cash Exhaustion & CBR', role: '', contact: '', email: '', phone: '', trigger: 'Immediate upon breach', backup: '', modules: [], channels: ['Email', 'SMS'], status: 'Active' })
   }
   const openEdit = (n: EscalationNode) => {
     setEditing(n)
     setErrors({})
     setFormError(null)
-    setForm({ level: n.level, category: n.category, role: n.role, contact: n.contactName, email: n.email, phone: n.phone, trigger: n.triggerTime, backup: n.backupContact || '', modules: n.modules ?? [], status: n.status })
+    setForm({ level: n.level, category: n.category, role: n.role, contact: n.contactName, email: n.email, phone: n.phone, trigger: n.triggerTime, backup: n.backupContact || '', modules: n.modules ?? [], channels: n.channels?.length ? n.channels : ['Email'], status: n.status })
   }
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((x) => (x ? { ...x, [k]: v } : x))
@@ -111,7 +116,7 @@ export default function EscalationHierarchy() {
     if (apiEnabled) {
       const body: ContactBody = {
         level: levelNo(form.level), category: form.category, role: form.role.trim(), contactName: form.contact.trim(), email: form.email.trim(), phone: form.phone.trim(),
-        triggerTime: form.trigger.trim(), backupContact: form.backup.trim(), modules: form.modules, status: form.status, channels: editing?.channels.length ? editing.channels : ['Email', 'SMS'],
+        triggerTime: form.trigger.trim(), backupContact: form.backup.trim(), modules: form.modules, status: form.status, channels: form.channels.length ? form.channels : ['Email'],
       }
       setBusy(true)
       try {
@@ -143,7 +148,7 @@ export default function EscalationHierarchy() {
     } else {
       setLocal((prev) => [
         ...prev,
-        { id: `esc-${Date.now()}`, level: form.level, levelTitle, category: form.category, role: form.role, contactName: form.contact, email: form.email, phone: form.phone, triggerTime: form.trigger, channels: ['Email', 'SMS'], status: 'Active', backupContact: form.backup },
+        { id: `esc-${Date.now()}`, level: form.level, levelTitle, category: form.category, role: form.role, contactName: form.contact, email: form.email, phone: form.phone, triggerTime: form.trigger, channels: form.channels.length ? form.channels : ['Email'], status: 'Active', backupContact: form.backup },
       ])
       toast.success(`Added ${form.contact} to ${form.level}`)
     }
@@ -258,7 +263,7 @@ export default function EscalationHierarchy() {
           </Select>
           <Select className="w-full sm:w-64" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Incident category">
             <option value="">All incident categories</option>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
           {f.active ? <Button variant="ghost" size="sm" icon="x" onClick={f.clear}>Clear</Button> : null}
         </div>
@@ -369,7 +374,7 @@ export default function EscalationHierarchy() {
             </Field>
             <Field label="Incident category" htmlFor="esc-cat">
               <Select id="esc-cat" value={form.category} onChange={ev((v) => set('category', v))}>
-                {[...new Set([...CATEGORIES, form.category])].map((c) => <option key={c}>{c}</option>)}
+                {[...categories, ...(categories.some((c) => c.value === form.category) ? [] : [{ value: form.category, label: form.category, inactive: true }])].map((c) => <option key={c.value} value={c.value} disabled={c.inactive && c.value !== form.category}>{c.label}</option>)}
               </Select>
             </Field>
             <Field label="Role / designation" required error={errors.role} htmlFor="esc-role">
@@ -396,6 +401,22 @@ export default function EscalationHierarchy() {
                 <option>Under Review</option>
               </Select>
             </Field>
+            <fieldset className="sm:col-span-2">
+              <legend className="mb-1 text-xs font-medium text-ink-soft">Channels</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-lg border border-line p-2.5">
+                {channelOpts.map((c) => (
+                  <label key={c.value} className="flex items-center gap-1.5 text-[12px]">
+                    <input
+                      type="checkbox"
+                      checked={form.channels.includes(c.value)}
+                      disabled={c.inactive && !form.channels.includes(c.value)}
+                      onChange={(e) => set('channels', e.target.checked ? [...form.channels, c.value] : form.channels.filter((x) => x !== c.value))}
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             {apiEnabled ? (
               <fieldset className="sm:col-span-2">
                 <legend className="mb-1 text-xs font-medium text-ink-soft">Workflow modules (escalation e-mail at this level)</legend>

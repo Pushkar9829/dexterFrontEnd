@@ -13,6 +13,7 @@ import { apiEnabled, errMsg, isConfigAdmin, slaApi, type ApiSlaRule, type SlaBod
 import { useComplaintMeta } from '~/modules/service/lib'
 import { INITIAL_RULES, type SlaCategory, type SlaRule, type SlaSeverity } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, fmtHours, today, useServerRows, useUrlFilters } from './shared'
+import { useMasterOptions } from '~/lib/masters'
 
 /** Active rules of this category drive the complaint resolution SLA on the server (one per severity = complaint priority). */
 const COMPLAINT_CATEGORY: SlaCategory = 'Complaint Resolution'
@@ -39,6 +40,9 @@ export default function SlaRules() {
   const [editing, setEditing] = useState<SlaRule | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
+  // Masters (System Configuration › Masters): SLA categories are admin-editable ('Complaint Resolution' reserved);
+  // the edited rule's own category stays selectable when it was deactivated
+  const categories = useMasterOptions('slaCategories', { current: editing?.category, fallback: CATEGORIES }).options
   const [formError, setFormError] = useState<string | null>(null)
   const [del, setDel] = useState<SlaRule | null>(null)
   const [busy, setBusy] = useState(false)
@@ -260,7 +264,7 @@ export default function SlaRules() {
           <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search rule code, name, action…" />
           <Select className="w-full sm:w-56" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
             <option value="">All categories</option>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
           <Select className="w-full sm:w-40" value={f.get('severity')} onChange={ev((v) => f.set('severity', v))} aria-label="Severity">
             <option value="">All severities</option>
@@ -350,7 +354,7 @@ export default function SlaRules() {
               hint={form.category === COMPLAINT_CATEGORY ? 'An active rule sets the resolution SLA of new complaints whose priority equals this severity (built-in defaults: Critical 24 h, High 48 h, Medium 72 h, Low 120 h).' : undefined}
             >
               <Select id="sla-cat" value={form.category} onChange={ev((v) => set('category', v as SlaCategory))}>
-                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                {categories.map((c) => <option key={c.value} value={c.value} disabled={c.inactive && c.value !== form.category}>{c.label}</option>)}
               </Select>
             </Field>
             <Field label="Severity level" htmlFor="sla-sev">

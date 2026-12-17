@@ -11,6 +11,7 @@ import { usePageSize } from '~/lib/listState'
 import { ORG_ROOT, apiEnabled, errMsg, isConfigAdmin, unitApi, type ApiUnit, type UnitBody } from './api'
 import { INITIAL_UNITS, type OrgUnit, type OrgUnitType } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
+import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 
 const TYPES: OrgUnitType[] = ['Corporate Headquarters', 'Zonal Office', 'Regional Division', 'Functional Department']
 const TYPE_TONE: Record<OrgUnitType, string> = { 'Corporate Headquarters': 'violet', 'Zonal Office': 'info', 'Regional Division': 'success', 'Functional Department': 'warning' }
@@ -35,6 +36,10 @@ export default function OrgUnitList() {
   const [editing, setEditing] = useState<OrgUnit | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
+  // Masters (System Configuration › Masters): unit types are an admin-editable list; the edited unit's own type stays
+  // selectable when it was deactivated. A type added by the admin gets the neutral badge tone.
+  const unitTypes = useMasterOptions('orgUnitTypes', { current: editing?.type, fallback: TYPES }).options
+  const typeLabel = useMasterLabel('orgUnitTypes')
   const [del, setDel] = useState<OrgUnit | null>(null)
 
   const search = f.get('q')
@@ -160,7 +165,7 @@ export default function OrgUnitList() {
     { key: 'n', header: '#', cell: (u: OrgUnit) => <span className="text-muted tabular-nums">{index.get(u.id)}</span> },
     { key: 'code', header: 'Unit code', cell: (u: OrgUnit) => <span className="font-mono text-xs font-semibold whitespace-nowrap text-brand-700">{u.code}</span> },
     { key: 'name', header: 'Unit name', cell: (u: OrgUnit) => <span className="font-medium whitespace-nowrap text-ink">{u.name}</span> },
-    { key: 'type', header: 'Unit type', cell: (u: OrgUnit) => <Badge tone={TYPE_TONE[u.type]}>{u.type}</Badge> },
+    { key: 'type', header: 'Unit type', cell: (u: OrgUnit) => <Badge tone={TYPE_TONE[u.type] ?? 'neutral'}>{typeLabel(u.type)}</Badge> },
     { key: 'parent', header: 'Parent unit', cell: (u: OrgUnit) => <span className="whitespace-nowrap">{u.parentUnit}</span> },
     { key: 'head', header: 'Head of unit / lead', cell: (u: OrgUnit) => <span className="block max-w-[220px] truncate" title={u.headOfUnit}>{u.headOfUnit}</span> },
     { key: 'loc', header: 'Location / city', cell: (u: OrgUnit) => <span className="whitespace-nowrap">{u.location}</span> },
@@ -203,7 +208,7 @@ export default function OrgUnitList() {
           <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search code, name, lead, city…" />
           <Select className="w-full sm:w-56" value={f.get('type')} onChange={ev((v) => f.set('type', v))} aria-label="Unit type">
             <option value="">All unit types</option>
-            {TYPES.map((t) => <option key={t}>{t}</option>)}
+            {unitTypes.filter((t) => !t.inactive).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </Select>
           <Select className="w-full sm:w-36" value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Status">
             <option value="">All statuses</option>
@@ -279,7 +284,7 @@ export default function OrgUnitList() {
             </Field>
             <Field label="Unit type" htmlFor="org-type">
               <Select id="org-type" value={form.type} onChange={ev((v) => set('type', v as OrgUnitType))}>
-                {TYPES.map((t) => <option key={t}>{t}</option>)}
+                {unitTypes.map((t) => <option key={t.value} value={t.value} disabled={t.inactive && t.value !== form.type}>{t.label}</option>)}
               </Select>
             </Field>
             <Field label="Parent organization unit" error={errors.parent} htmlFor="org-parent">
