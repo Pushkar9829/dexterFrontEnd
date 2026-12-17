@@ -3,6 +3,7 @@
 // Each tab: search, filters, export. "Initiate closure" (ATM / Site ID search → site + franchise details auto) opens the
 // closure; a row opens its one-page Closure History (cheques, dak, SD, deductions, FNF, approval, timeline).
 // Rights: Franchise Edit initiates / returns cheques, Finance Edit does the FNF, Admin / Super Admin approve (server-enforced).
+import { MasterSelect } from '~/lib/MasterSelect'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
@@ -252,10 +253,8 @@ function InitiateModal({ reasons, onClose, onDone }: { reasons: string[]; onClos
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Closure reason" required>
-            <Select value={form.reason} onChange={onSelect((reason) => setForm((f) => ({ ...f, reason })))}>
-              <option value="">Select…</option>
-              {reasons.map((r) => <option key={r}>{r}</option>)}
-            </Select>
+            {/* 'closureReasons' master (labels as the admin named them); /site-closures/meta reasons are the fallback */}
+            <MasterSelect masterKey="closureReasons" value={form.reason} onChange={(reason) => setForm((f) => ({ ...f, reason }))} fallback={reasons} placeholder="Select…" />
           </Field>
           <Field label="Closure date" required>
             <Input type="date" value={form.closureDate} onChange={onSelect((closureDate) => setForm((f) => ({ ...f, closureDate })))} />

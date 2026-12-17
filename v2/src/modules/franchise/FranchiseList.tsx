@@ -12,6 +12,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { useFranchiseImport } from './ImportFranchises'
 import { usePendingApplications, type PendingApp } from './PendingApplications'
 import { CellBadge, LifecycleStatus, type LifecycleRow } from '../sites/Lifecycle'
@@ -104,6 +105,9 @@ export default function FranchiseList() {
   const allowOnb = useRights('Onboarding')
   const allowFr = useRights('Franchise')
   const { values, page, update, clear } = useUrlFilters(FILTERS)
+  // state filter = the 'states' master (the built-in list while it has no active value / offline)
+  const stateMaster = useMasterOptions('states', { fallback: STATES }).options
+  const stateList = stateMaster.some((o) => !o.inactive) ? stateMaster.map((o) => o.value) : STATES
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [wizard, setWizard] = useState(false)
@@ -270,7 +274,7 @@ export default function FranchiseList() {
           </Select>
           <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
             <option value="">All states</option>
-            {STATES.map((s) => (
+            {stateList.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>

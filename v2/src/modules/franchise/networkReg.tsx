@@ -44,6 +44,7 @@ import {
 } from '@/pages/franchise/network/model'
 import { Alert, Card, CardHeader, Field, Input, Select, Textarea } from '~/ds/ui'
 import { FileField, Pills } from './portability'
+import { useMasterOptions, type SelectOption } from '~/lib/masters'
 import { myName } from './shared'
 
 export const actor = () => myName() || CURRENT_ACTOR
@@ -213,6 +214,8 @@ function Opts({ options, placeholder = 'Select', value }: { options: { value: st
   )
 }
 const plain = (xs: string[]) => xs.map((x) => ({ value: x, label: x }))
+/** Active options of an admin-editable master; the built-in list while the master has no active value (or offline). */
+const orBuiltIn = (opts: SelectOption[], builtIn: string[]) => (opts.some((o) => !o.inactive) ? opts : plain(builtIn))
 
 /** Registration sections — shared by the registration form and the network profile's Profile tab. */
 export function RegSections({
@@ -248,6 +251,10 @@ export function RegSections({
   const net = useNetwork()
   const frs = useFranchises()
   const short = TIER_SHORT[tier]
+  // admin-editable masters (System Configuration › Masters); the old constants are the fallback
+  const teamOpts = orBuiltIn(useMasterOptions('crmTeams', { fallback: TEAMS }).options, TEAMS)
+  const bankOpts = orBuiltIn(useMasterOptions('banks', { fallback: BANK_NAMES }).options, BANK_NAMES)
+  const stateOpts = orBuiltIn(useMasterOptions('states', { fallback: STATES }).options, STATES)
   const show = (k: SectionKey) => !hide.includes(k)
   const docs = requiredDocs(form.entity)
   const parentOpts = parentOptions(form.parentKind, net.nodes, frs, frId)
@@ -339,7 +346,7 @@ export function RegSections({
             </Field>
             <Field label="State" required error={errors.state}>
               <Select name="state" value={form.state} disabled={disabled} invalid={!!errors.state} onChange={(e: Change<HTMLSelectElement>) => set({ state: e.target.value, district: '' })}>
-                <Opts options={plain(STATES)} value={form.state} />
+                <Opts options={stateOpts} value={form.state} />
               </Select>
             </Field>
             <Field label="District" required error={errors.district}>
@@ -358,7 +365,7 @@ export function RegSections({
           <div className={grid}>
             <Field label="Bank name" required error={errors.bankName}>
               <Select name="bankName" value={form.bankName} disabled={disabled} invalid={!!errors.bankName} onChange={(e: Change<HTMLSelectElement>) => set({ bankName: e.target.value })}>
-                <Opts options={plain(BANK_NAMES)} value={form.bankName} />
+                <Opts options={bankOpts} value={form.bankName} />
               </Select>
             </Field>
             {text('accountNo', 'Account number', { required: true, digits: true, max: 18 })}
@@ -418,7 +425,7 @@ export function RegSections({
             </Field>
             <Field label="Assigned team" required error={errors.assignedTeam}>
               <Select name="assignedTeam" value={form.assignedTeam} disabled={disabled} invalid={!!errors.assignedTeam} onChange={(e: Change<HTMLSelectElement>) => set({ assignedTeam: e.target.value })}>
-                <Opts options={plain(TEAMS)} value={form.assignedTeam} />
+                <Opts options={teamOpts} value={form.assignedTeam} />
               </Select>
             </Field>
             <div className="hidden lg:block" />

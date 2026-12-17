@@ -2,6 +2,7 @@
 // earlier, which were returned, who sent the dak and when, consignment no., when the FR received it, SD to return,
 // deductions, FNF paid (date + UTR) and whether every formality is complete — plus the actions of each stage:
 // formalities, cheque return (creates ONE linked outward dak in Postal), FNF calculation, payment, Final Approval.
+import { useMasterOptions, type SelectOption } from '~/lib/masters'
 import { accessCan, useAccess } from '@/lib/access'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -345,16 +346,19 @@ function FnfModal({ closureId, meta, current, busy, onClose, onSubmit }: { closu
   const [out, setOut] = useState<Line[]>(fromSaved('outstanding'))
   const [ded, setDed] = useState<Line[]>(fromSaved('deductions'))
   const [remark, setRemark] = useState(current.fnf?.remark ?? '')
+  // heads = admin-editable masters; heads already on the saved calculation stay selectable when deactivated
+  const outHeads = useMasterOptions('fnfOutstandingHeads', { current: fromSaved('outstanding').map((l) => l.head), fallback: meta?.outstandingHeads ?? [] }).options
+  const dedHeads = useMasterOptions('fnfDeductionHeads', { current: fromSaved('deductions').map((l) => l.head), fallback: meta?.deductionHeads ?? [] }).options
   const sum = (ls: Line[]) => ls.reduce((a, l) => a + (Number.isFinite(toPaise(l.amount)) ? toPaise(l.amount) : 0), 0)
   const sysOut = (pv.data?.outstanding ?? []).reduce((a, l) => a + l.amountPaise, 0)
   const net = (pv.data?.sd.netPaise ?? 0) - sysOut - sum(out) - sum(ded)
   const valid = useMemo(() => [...out, ...ded].every((l) => l.head && toPaise(l.amount) > 0) && ded.every((l) => l.remark.trim()), [out, ded])
-  const editor = (label: string, heads: string[], ls: Line[], set: (f: (x: Line[]) => Line[]) => void, needReason: boolean) => (
+  const editor = (label: string, heads: SelectOption[], ls: Line[], set: (f: (x: Line[]) => Line[]) => void, needReason: boolean) => (
     <div className="grid gap-2">
-      <div className="flex items-center justify-between"><span className="text-xs font-semibold text-ink-soft">{label}</span><Button size="sm" variant="secondary" icon="plus" onClick={() => set((x) => [...x, { head: heads[0] ?? '', amount: '', ref: '', remark: '' }])}>Add line</Button></div>
+      <div className="flex items-center justify-between"><span className="text-xs font-semibold text-ink-soft">{label}</span><Button size="sm" variant="secondary" icon="plus" onClick={() => set((x) => [...x, { head: heads.find((h) => !h.inactive)?.value ?? '', amount: '', ref: '', remark: '' }])}>Add line</Button></div>
       {ls.map((l, i) => (
         <div key={i} className="grid grid-cols-[1.2fr_0.8fr_0.8fr_1.4fr_auto] gap-1.5">
-          <Select value={l.head} onChange={onSelect((head) => set((x) => x.map((y, j) => (j === i ? { ...y, head } : y))))} aria-label="Head">{heads.map((hd) => <option key={hd}>{hd}</option>)}</Select>
+          <Select value={l.head} onChange={onSelect((head) => set((x) => x.map((y, j) => (j === i ? { ...y, head } : y))))} aria-label="Head">{heads.map((hd) => <option key={hd.value} value={hd.value} disabled={hd.inactive && hd.value !== l.head}>{hd.label}</option>)}</Select>
           <Input inputMode="decimal" placeholder="₹" value={l.amount} onChange={onSelect((amount) => set((x) => x.map((y, j) => (j === i ? { ...y, amount } : y))))} aria-label="Amount" />
           <Input placeholder="Ref" value={l.ref} maxLength={60} onChange={onSelect((ref) => set((x) => x.map((y, j) => (j === i ? { ...y, ref } : y))))} aria-label="Reference" />
           <Input placeholder={needReason ? 'Reason (required)' : 'Remark'} value={l.remark} maxLength={300} onChange={onSelect((rm) => set((x) => x.map((y, j) => (j === i ? { ...y, remark: rm } : y))))} aria-label="Remark" />
@@ -377,8 +381,8 @@ function FnfModal({ closureId, meta, current, busy, onClose, onSubmit }: { closu
             <div className="flex justify-between"><span>Security deposit held ({pv.data.sd.records.join(', ') || 'no approved deposit'})</span><b>{inr(pv.data.sd.netPaise)}</b></div>
             {pv.data.outstanding.map((l) => <div key={l.ref} className="flex justify-between text-muted"><span>{l.head} ({l.ref}) · auto</span><span>−{inr(l.amountPaise)}</span></div>)}
           </div>
-          {editor('Other outstanding (CLF / indent / payout recovery…)', meta?.outstandingHeads ?? [], out, setOut, false)}
-          {editor('Deductions (penalties, damages…)', meta?.deductionHeads ?? [], ded, setDed, true)}
+          {editor('Other outstanding (CLF / indent / payout recovery…)', outHeads, out, setOut, false)}
+          {editor('Deductions (penalties, damages…)', dedHeads, ded, setDed, true)}
           <Field label="Remark"><Input value={remark} maxLength={500} onChange={onSelect(setRemark)} /></Field>
           <div className={`rounded-lg p-3 text-[14px] font-bold ${net < 0 ? 'bg-danger-50 text-danger-700' : 'bg-success-50 text-success-700'}`}>
             {net > 0 ? 'Payable to FR' : net < 0 ? 'Recoverable from FR' : 'Nil'}: {inr(Math.abs(net))}

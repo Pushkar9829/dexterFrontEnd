@@ -62,14 +62,14 @@ export function MasterFranchiseTerritory({ c }: { c: Ctx }) {
         <TextF c={c} k="partnerId" label="Partner ID" ph="e.g. PTN-2026-0891" hint="External legacy or corporate sponsor ID (Optional)" />
         <TextF c={c} k="franchiseName" num={10} label="Franchise Name" req ph="e.g. Shree Sai Financial Services" hint="Primary operating business / network display brand" />
         <SelectF c={c} k="franchiseCategory" num={11} label="Franchise Category" req options={FRANCHISE_CATEGORIES} ph="Select Franchise Tier" />
-        <SelectF c={c} k="territoryType" num={12} label="Territory Type" req options={TERRITORY_TYPES} ph="Select territory type" hint="Scope of network jurisdiction" />
+        <SelectF c={c} k="territoryType" master="territoryTypes" num={12} label="Territory Type" req options={TERRITORY_TYPES} ph="Select territory type" hint="Scope of network jurisdiction" />
         <ComboF c={c} k="state" num={13} label="State" req options={o.states} ph="Search or select state" onValue={(v) => c.set({ state: v, district: '' })} />
         <TextF c={c} k="regionZone" num={14} label="Region / Zone" ph="e.g. Western Maharashtra / North Zone" />
         <ComboF c={c} k="district" num={15} label="District" req options={o.districts} disabled={!c.form.state} ph={c.form.state ? 'Search or select district' : 'Select state first'} />
         <TextF c={c} k="tehsilBlock" num={16} label="Tehsil / Block" ph="e.g. Haveli / Baramati" />
         <TextF c={c} k="proposedOperationalTerritory" num={17} label="Proposed Operational Territory" req className="sm:col-span-2" ph="e.g. Pune District & Pimpri-Chinchwad Metro Area" hint="Exact commercial territories covered under this franchise agreement" />
-        <SelectF c={c} k="territoryExclusivity" num={18} label="Territory Exclusivity" req options={TERRITORY_EXCLUSIVITIES} ph="Select exclusivity model" />
-        <SelectF c={c} k="applicationSource" num={19} label="Application Source" req options={APPLICATION_SOURCES} ph="Select source channel" onValue={(v) => c.set({ applicationSource: v as ApplicationForm['applicationSource'], referredBy: '', referredByCode: '' })} />
+        <SelectF c={c} k="territoryExclusivity" master="territoryExclusivity" num={18} label="Territory Exclusivity" req options={TERRITORY_EXCLUSIVITIES} ph="Select exclusivity model" />
+        <SelectF c={c} k="applicationSource" master="applicationSources" num={19} label="Application Source" req options={APPLICATION_SOURCES} ph="Select source channel" onValue={(v) => c.set({ applicationSource: v as ApplicationForm['applicationSource'], referredBy: '', referredByCode: '' })} />
         {src === 'Employee' || src === 'Vendor' ? (
           <SourcePicker c={c} num={20} label="Referred By" fixedType={src} nameKey="referredBy" codeKey="referredByCode" req hint={src === 'Employee' ? 'Search by employee name or code' : 'Only registered vendors are listed'} />
         ) : (
@@ -87,10 +87,10 @@ export function MasterBusinessEntity({ c }: { c: Ctx }) {
     <div>
       <StepIntro num="02" title="Business & Legal Entity" sub="Entity constitution, registration numbers, tax compliance, and corporate credentials." info="Provide authentic entity details matching your MCA and GST registration." />
       <div className={grid2}>
-        <SelectF c={c} k="applicantType" num={22} label="Applicant Type" req options={APPLICANT_TYPES_OPTIONS} ph="Select Applicant Entity Type" />
+        <SelectF c={c} k="applicantType" master="applicantTypes" num={22} label="Applicant Type" req options={APPLICANT_TYPES_OPTIONS} ph="Select Applicant Entity Type" />
         <TextF c={c} k="legalBusinessName" num={23} label="Legal Business Name" req ph="e.g. Shree Sai Finserve Pvt. Ltd." hint="As appearing in Certificate of Incorporation / Partnership Deed" />
         <TextF c={c} k="tradeNameDba" num={24} label="Trade Name / DBA" ph="e.g. Sai Money Points" hint="Trade or commercial brand name if different from legal name" />
-        <SelectF c={c} k="businessTypeNature" num={25} label="Business Type / Nature of Business" req options={BUSINESS_NATURES} ph="Select Nature of Business" />
+        <SelectF c={c} k="businessTypeNature" master="businessNatures" num={25} label="Business Type / Nature of Business" req options={BUSINESS_NATURES} ph="Select Nature of Business" />
         <TextF c={c} k="dateOfIncorporation" num={26} label="Date of Incorporation / Commencement" type="date" />
         <TextF c={c} k="pan" num={27} label="PAN (Permanent Account Number)" req upper maxLength={10} ph="e.g. ABCDE1234F" hint="10-digit PAN of entity or applicant" />
         <TextF c={c} k="gstin" num={28} label="GSTIN" upper maxLength={15} ph="e.g. 27ABCDE1234F1Z5" hint="15-character Goods and Services Tax Identification Number" />
@@ -115,11 +115,11 @@ export function MasterAuthorizedPerson({ c }: { c: Ctx }) {
         <TextF c={c} k="fatherSpouseName" num={36} label="Father's / Spouse's Name" ph="e.g. Narayan Tukaram Patil" />
         <TextF c={c} k="designation" num={37} label="Designation" req ph="e.g. Managing Director / Partner / Proprietor" />
         <TextF c={c} k="dob" num={38} label="Date of Birth" req type="date" />
-        <SelectF c={c} k="gender" num={39} label="Gender" options={GENDER_OPTIONS} ph="Select gender" />
-        <SelectF c={c} k="maritalStatus" num={40} label="Marital Status" options={MARITAL_STATUS_OPTIONS} ph="Select marital status" />
+        <SelectF c={c} k="gender" master="genders" num={39} label="Gender" options={GENDER_OPTIONS} ph="Select gender" />
+        <SelectF c={c} k="maritalStatus" master="maritalStatuses" num={40} label="Marital Status" options={MARITAL_STATUS_OPTIONS} ph="Select marital status" />
         <TextF c={c} k="personalMobile" num={41} label="Personal Mobile Number" req maxLength={10} inputMode="tel" ph="e.g. 9823012345" />
         <TextF c={c} k="personalEmail" num={42} label="Personal Email ID" type="email" ph="e.g. rajesh.patil@example.com" />
-        <SelectF c={c} k="educationalQualification" num={43} label="Educational Qualification" options={QUALIFICATIONS} ph="Select qualification" />
+        <SelectF c={c} k="educationalQualification" master="qualifications" num={43} label="Educational Qualification" options={QUALIFICATIONS} ph="Select qualification" />
         <ChoiceF c={c} k="computerLiteracy" num={44} label="Computer Literacy" />
         <TextF c={c} k="computerQualificationSkills" num={45} label="Computer Qualification / Skills" ph="e.g. MS Office, Tally Prime, Basic Networking, Banking Software" />
         <Field label={lbl(46, 'Languages Known')} hint="Comma-separated languages known for customer communication" htmlFor="wz-languagesKnown">
@@ -176,12 +176,12 @@ export function MasterOfficeInfrastructure({ c }: { c: Ctx }) {
       <StepIntro num="05" title="Office Infrastructure & Investment" sub="Commercial premises, hardware assets, power backups, and capital solvency." info="Master franchises must have adequate space and power backup for regional operations." />
       <Group>
         <div className={grid2}>
-          <SelectF c={c} k="officeOwnership" num={62} label="Office Ownership" req options={OFFICE_OWNERSHIPS} ph="Select ownership" />
+          <SelectF c={c} k="officeOwnership" master="premisesOwnership" num={62} label="Office Ownership" req options={OFFICE_OWNERSHIPS} ph="Select ownership" />
           <TextF c={c} k="officeAddress" num={63} label="Office Address" req ph="e.g. Ground Floor, Commercial Center, FC Road, Pune" />
           <TextF c={c} k="officeSpaceDetails" num={64} label="Office Space / Availability Details" className="sm:col-span-2" ph="e.g. 650 sq.ft commercial showroom with 4 desk cabins & reception" />
-          <SelectF c={c} k="investmentCapacity" num={71} label="Investment Capacity" req options={INVESTMENT_RANGES} ph="Select approved range" />
+          <SelectF c={c} k="investmentCapacity" master="investmentRanges" num={71} label="Investment Capacity" req options={INVESTMENT_RANGES} ph="Select approved range" />
           <TextF c={c} k="existingBusinessOccupation" num={72} label="Existing Business / Current Occupation" req ph="e.g. Retail Financial Services & IT Distribution" />
-          <SelectF c={c} k="estimatedMonthlyBusinessIncome" num={73} label="Estimated Monthly Business Income" className="sm:col-span-2" options={INCOME_RANGES} ph="Select income bracket" />
+          <SelectF c={c} k="estimatedMonthlyBusinessIncome" master="incomeRanges" num={73} label="Estimated Monthly Business Income" className="sm:col-span-2" options={INCOME_RANGES} ph="Select income bracket" />
         </div>
       </Group>
       <Group title="Hardware & office IT readiness" aside="S. No. 65 – 70">
@@ -213,7 +213,7 @@ export function MasterDocumentsKYC({ c }: { c: Ctx }) {
         <FileF c={c} k="authorizedSignatoryProofDoc" num={80} label="Authorized Signatory / Board Resolution Proof" hint="Max 5 MB · PDF/JPG/PNG" />
         <FileF c={c} k="officeAddressProofDoc" num={81} label="Office Address Proof / Lease Agreement" hint="Max 5 MB · PDF/JPG/PNG" />
         <FileF c={c} k="applicantSignatureDoc" num={82} label="Specimen Signature of Applicant / Signatory" hint="Max 5 MB · PDF/JPG/PNG" />
-        <SelectF c={c} k="kycVerificationStatus" num={85} label="KYC Verification Status (Internal Assessment)" options={KYC_VERIFICATION_STATUSES} ph="Select verification status" />
+        <SelectF c={c} k="kycVerificationStatus" master="verificationStatuses" num={85} label="KYC Verification Status (Internal Assessment)" options={KYC_VERIFICATION_STATUSES} ph="Select verification status" />
         <TextF c={c} k="kycVerificationRemarks" label="KYC Verification Remarks" ph="e.g. Scanned PAN & Aadhaar verified against NSDL/UIDAI" />
       </div>
     </div>
@@ -230,14 +230,14 @@ export function MasterBankPayment({ c }: { c: Ctx }) {
         <ComboF c={c} k="bankName" num={86} label="Bank Name" req options={o.banks} ph="Search or select bank" onValue={(v) => c.set({ bankName: v, branchName: '' })} />
         <ComboF c={c} k="branchName" num={87} label="Branch Name" req options={o.branchesOf(c.form.bankName)} allowCustom disabled={!c.form.bankName} ph={c.form.bankName ? 'Search, select or type branch' : 'Select bank first'} />
         <TextF c={c} k="beneficiaryName" num={88} label="Account Holder / Beneficiary Name" req ph="e.g. Shree Sai Finserve Pvt. Ltd." hint="Must match legal entity or authorized person name" />
-        <SelectF c={c} k="accountType" num={92} label="Account Type" req options={BANK_ACCOUNT_TYPES} ph="Select Account Type" />
+        <SelectF c={c} k="accountType" master="bankAccountTypes" num={92} label="Account Type" req options={BANK_ACCOUNT_TYPES} ph="Select Account Type" />
         <TextF c={c} k="bankAccountNumber" num={89} label="Account Number" req inputMode="numeric" ph="e.g. 50200012345678" />
         <TextF c={c} k="confirmBankAccountNumber" num={90} label="Confirm Account Number" req inputMode="numeric" ph="Re-enter bank account number" />
         <TextF c={c} k="ifscCode" num={91} label="IFSC Code" req upper maxLength={11} ph="e.g. HDFC0001234" />
-        <SelectF c={c} k="chequeFacility" num={93} label="Cheque Facility Available" options={CHEQUE_FACILITY_OPTIONS} ph="Select" />
+        <SelectF c={c} k="chequeFacility" master="chequeFacility" num={93} label="Cheque Facility Available" options={CHEQUE_FACILITY_OPTIONS} ph="Select" />
         <FileF c={c} k="bankStatementDoc" num={94} label="Bank Statement Proof (Last 3 - 6 Months)" req hint="Max 5 MB · PDF/JPG/PNG" />
         <FileF c={c} k="cancelledChequeDoc" num={95} label="Cancelled Cheque Leaf" req hint="Max 5 MB · PDF/JPG/PNG" />
-        <SelectF c={c} k="bankAccountVerificationStatus" num={96} label="Bank Account Verification Status" className="sm:col-span-2" options={['Pending Verification', 'Verified via Penny Drop', 'Document Verified', 'Rejected']} ph="Select verification status" />
+        <SelectF c={c} k="bankAccountVerificationStatus" master="verificationStatuses" num={96} label="Bank Account Verification Status" className="sm:col-span-2" options={['Pending Verification', 'Verified via Penny Drop', 'Document Verified', 'Rejected']} ph="Select verification status" />
       </div>
     </div>
   )
@@ -273,7 +273,7 @@ export function MasterReferencesPolice({ c }: { c: Ctx }) {
       <Group title="Police & background verification" aside="S. No. 111 – 116">
         <div className={grid2}>
           <ChoiceF c={c} k="policeVerificationRequired" num={111} label="Police Verification Required" />
-          <SelectF c={c} k="backgroundVerificationStatus" num={113} label="Police / Background Verification Status" options={['Pending Verification', 'Clear / No Adverse Record', 'Under Process', 'Adverse Finding', 'Not Required']} ph="Select status" />
+          <SelectF c={c} k="backgroundVerificationStatus" master="verificationStatuses" num={113} label="Police / Background Verification Status" options={['Pending Verification', 'Clear / No Adverse Record', 'Under Process', 'Adverse Finding', 'Not Required']} ph="Select status" />
         </div>
       </Group>
     </div>
@@ -335,14 +335,14 @@ export function MasterFeePayment({ c }: { c: Ctx }) {
       <StepIntro num="10" title="Application Fee / Payment" sub="Territory fee payment record, UTR references, and accounts reconciliation." info="Record the payment details for territory allocation fee or security deposit." />
       <div className={grid2}>
         <ChoiceF c={c} k="paymentRequired" num={126} label="Application Fee / Territory Security Deposit Applicable?" />
-        <SelectF c={c} k="paymentPurpose" num={128} label="Payment Purpose" options={PAYMENT_PURPOSES} ph="Select Purpose" />
-        <SelectF c={c} k="paymentMode" num={129} label="Payment Mode" options={PAYMENT_MODES} ph="Select Mode" />
+        <SelectF c={c} k="paymentPurpose" master="feePaymentPurposes" num={128} label="Payment Purpose" options={PAYMENT_PURPOSES} ph="Select Purpose" />
+        <SelectF c={c} k="paymentMode" master="paymentModes" num={129} label="Payment Mode" options={PAYMENT_MODES} ph="Select Mode" />
         <TextF c={c} k="paymentAmount" num={127} label="Payment Amount (in INR)" ph="e.g. 5,00,000" />
         <TextF c={c} k="paymentRefNumber" num={131} label="Transaction / UTR / Reference Number" ph="e.g. UTR202611039821" />
         <TextF c={c} k="paymentBankName" num={130} label="Remitting Bank Name" ph="e.g. HDFC Bank" />
         <TextF c={c} k="paymentDate" num={132} label="Payment Date" type="date" />
         <FileF c={c} k="paymentProofDoc" num={133} label="Payment Proof Receipt / Bank Counterfoil" hint="Max 5 MB · PDF/JPG/PNG" />
-        <SelectF c={c} k="paymentVerificationStatus" num={135} label="Dexter Accounts Reconciliation Status" className="sm:col-span-2" options={['Pending Reconciliation', 'Reconciled & Credited', 'Payment Failed', 'Waived by Management']} ph="Select status" />
+        <SelectF c={c} k="paymentVerificationStatus" master="applicationReconciliationStatuses" num={135} label="Dexter Accounts Reconciliation Status" className="sm:col-span-2" options={['Pending Reconciliation', 'Reconciled & Credited', 'Payment Failed', 'Waived by Management']} ph="Select status" />
       </div>
     </div>
   )
@@ -361,16 +361,16 @@ export function MasterInternalApproval({ c }: { c: Ctx }) {
           <TextF c={c} k="kycCheckedBy" num={139} label="KYC & Compliance Verification Desk" ph="e.g. Priya Nair (Compliance Specialist)" />
           <TextF c={c} k="businessApprovalBy" num={140} label="Business Development Approval" ph="e.g. Cleared by Head - Franchise Network" />
           <TextF c={c} k="financeApprovalBy" num={141} label="Finance & Accounts Approval" ph="e.g. Cleared by Treasury Desk" />
-          <SelectF c={c} k="finalDecision" num={143} label="Final Committee Decision" options={INTERNAL_DECISION_OPTIONS} ph="Select Final Decision" hint="Form record only — the application's real decision is taken on the application record (Approve / Reject)." />
+          <SelectF c={c} k="finalDecision" master="applicationFinalDecisions" num={143} label="Final Committee Decision" options={INTERNAL_DECISION_OPTIONS} ph="Select Final Decision" hint="Form record only — the application's real decision is taken on the application record (Approve / Reject)." />
           <TextF c={c} k="salesRemarks" num={145} label="Internal Remarks / Approval Conditions" ph="e.g. Subject to quarterly review of network expansion" />
         </div>
       </Group>
       <Group title="Dexter ERP identity & territory mapping" aside="S. No. 146 – 154">
         <div className={grid2}>
           <SystemValue num={146} label="Dexter ERP User ID" value={c.form.dexterErpUserId} empty="Not provisioned yet" />
-          <SelectF c={c} k="franchiseLoginStatus" num={148} label="Franchise Portal Login Status" options={FRANCHISE_LOGIN_STATUSES} ph="Select Status" />
+          <SelectF c={c} k="franchiseLoginStatus" master="portalLoginStatuses" num={148} label="Franchise Portal Login Status" options={FRANCHISE_LOGIN_STATUSES} ph="Select Status" />
           <TextF c={c} k="franchiseActivationDate" num={150} label="Account Activation Date" type="date" />
-          <SelectF c={c} k="territoryMappingStatus" num={152} label="Territory Mapping Status" options={TERRITORY_MAPPING_STATUSES} ph="Select mapping status" />
+          <SelectF c={c} k="territoryMappingStatus" master="territoryMappingStatuses" num={152} label="Territory Mapping Status" options={TERRITORY_MAPPING_STATUSES} ph="Select mapping status" />
         </div>
       </Group>
     </div>
@@ -413,7 +413,7 @@ export function MasterReviewChecklist({ c }: { c: Ctx }) {
         </div>
       </Group>
       <div className={grid2}>
-        <SelectF c={c} k="submissionStatus" num={165} label="Application Submission Status" options={SUBMISSION_STATUS_OPTIONS} ph="Select Status" />
+        <SelectF c={c} k="submissionStatus" master="applicationSubmissionStatuses" num={165} label="Application Submission Status" options={SUBMISSION_STATUS_OPTIONS} ph="Select Status" />
         <Alert tone="info">
           {apiEnabled
             ? 'Submitting sends this application for review. The franchise is added to the Dexter network when the application is approved and its network records are created.'

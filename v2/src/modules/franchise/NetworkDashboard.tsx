@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Loading,
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { csvDate, NETWORK_TONE, ToneBadge } from './shared'
 import { useNetworkData } from './networkData'
 
@@ -80,6 +81,9 @@ function DashboardView({ tier }: { tier: Tier }) {
   const port = usePortability()
   const frs = useFranchises()
   const { values, page, update } = useUrlFilters(FILTERS)
+  // state filter = the 'states' master (the built-in list while it has no active value / offline)
+  const stateMaster = useMasterOptions('states', { fallback: STATES }).options
+  const stateList = stateMaster.some((o) => !o.inactive) ? stateMaster.map((o) => o.value) : STATES
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const short = TIER_SHORT[tier]
@@ -268,7 +272,7 @@ function DashboardView({ tier }: { tier: Tier }) {
               </Select>
               <Select className="w-40" value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
                 <option value="">All states</option>
-                {STATES.map((s) => (
+                {stateList.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>

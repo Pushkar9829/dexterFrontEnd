@@ -7,6 +7,7 @@ import type { Errors } from '@/pages/onboarding/wizard/validate'
 import { Alert, Badge, Button, Field, Input, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { Pills } from '../portability'
 import { message, openFile } from '../shared'
 
@@ -102,10 +103,30 @@ export function TextF({
   )
 }
 
-export function SelectF({ c, k, label, num, req, hint, className, disabled, onValue, options, ph = 'Select' }: Common & { options: readonly string[]; ph?: string }) {
+/**
+ * Dropdown. With `master`, the options are that admin-editable master (System Configuration › Masters); `options` is
+ * then only the offline fallback, and the form's stored value stays selectable when it was deactivated.
+ */
+export function SelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master?: string; masterParent?: string }) {
+  return props.master ? <MasterSelectF {...props} master={props.master} /> : <PlainSelectF {...props} />
+}
+function MasterSelectF(props: Common & { options: readonly ComboOpt[]; ph?: string; master: string; masterParent?: string }) {
+  const options = useMasterField(props.c, props.k, props.master, props.options, props.masterParent)
+  return <PlainSelectF {...props} options={options} />
+}
+/** Options of a master for a wizard field (current form value kept, marked inactive when deactivated). */
+export function useMasterField(c: Ctx, k: Key, master: string, fallback: readonly ComboOpt[], parent?: string): ComboOpt[] {
+  const current = (c.form[k] as string) || undefined
+  const fb = fallback.map((o) => ({ value: optValue(o), label: optLabel(o) }))
+  const options = useMasterOptions(master, { current, parent, fallback: fb }).options
+  // a master with no active value yet (e.g. a location list never uploaded) keeps the built-in list
+  return options.some((o) => !o.inactive) || parent !== undefined ? options : [...fb, ...options]
+}
+function PlainSelectF({ c, k, label, num, req, hint, className, disabled, onValue, options, ph = 'Select' }: Common & { options: readonly ComboOpt[]; ph?: string }) {
   const id = `wz-${String(k)}`
   const err = c.errors[k as string]
   const value = (c.form[k] as string) ?? ''
+  const values = options.map(optValue)
   return (
     <Field label={lbl(num, label)} required={req} hint={hint} error={err} htmlFor={id} className={className}>
       <Select
@@ -117,10 +138,10 @@ export function SelectF({ c, k, label, num, req, hint, className, disabled, onVa
       >
         <option value="">{ph}</option>
         {/* Keep a stored value that is no longer in the list visible. */}
-        {value && !options.includes(value) ? <option value={value}>{value}</option> : null}
+        {value && !values.includes(value) ? <option value={value}>{value}</option> : null}
         {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
+          <option key={optValue(o)} value={optValue(o)}>
+            {optLabel(o)}
           </option>
         ))}
       </Select>
@@ -261,7 +282,15 @@ export function ComboBox({
 }
 
 /** Form field wrapper around ComboBox. */
-export function ComboF({
+/** Searchable dropdown; `master` = read the options from that admin-editable master (`options` = offline fallback). */
+export function ComboF(props: Common & { options: readonly ComboOpt[]; ph?: string; allowCustom?: boolean; emptyText?: string; footer?: (close: () => void, query: string) => ReactNode; master?: string; masterParent?: string }) {
+  return props.master ? <MasterComboF {...props} master={props.master} /> : <PlainComboF {...props} />
+}
+function MasterComboF(props: Common & { options: readonly ComboOpt[]; ph?: string; allowCustom?: boolean; emptyText?: string; footer?: (close: () => void, query: string) => ReactNode; master: string; masterParent?: string }) {
+  const options = useMasterField(props.c, props.k, props.master, props.options, props.masterParent)
+  return <PlainComboF {...props} options={options} />
+}
+function PlainComboF({
   c,
   k,
   label,
@@ -298,7 +327,14 @@ export function ComboF({
 }
 
 /** Yes / No (or other short choices) as pills. */
-export function ChoiceF({ c, k, label, num, options = ['Yes', 'No'], onValue, className }: { c: Ctx; k: Key; label: string; num?: number | string; options?: readonly string[]; onValue?: (v: string) => void; className?: string }) {
+export function ChoiceF(props: { c: Ctx; k: Key; label: string; num?: number | string; options?: readonly string[]; onValue?: (v: string) => void; className?: string; master?: string }) {
+  return props.master ? <MasterChoiceF {...props} master={props.master} /> : <PlainChoiceF {...props} />
+}
+function MasterChoiceF(props: { c: Ctx; k: Key; label: string; num?: number | string; options?: readonly string[]; onValue?: (v: string) => void; className?: string; master: string }) {
+  const options = useMasterField(props.c, props.k, props.master, props.options ?? []).map(optValue)
+  return <PlainChoiceF {...props} options={options} />
+}
+function PlainChoiceF({ c, k, label, num, options = ['Yes', 'No'], onValue, className }: { c: Ctx; k: Key; label: string; num?: number | string; options?: readonly string[]; onValue?: (v: string) => void; className?: string }) {
   return (
     <div className={className}>
       <Pills

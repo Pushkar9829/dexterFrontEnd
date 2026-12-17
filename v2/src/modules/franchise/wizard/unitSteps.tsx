@@ -19,6 +19,7 @@ import { stepStatus } from '@/pages/onboarding/wizard/validate'
 import { Alert, Badge, Button, Card, CardHeader, Input, Select } from '~/ds/ui'
 import { Stat } from '~/ds/kit'
 import { Pills } from '../portability'
+import { useMasterOptions } from '~/lib/masters'
 import { useOnboardingOptions } from '@/data/onboardingMasters'
 import { ChoiceF, ComboF, FileBox, FileF, fmtSize, grid2, grid3, Group, SelectF, StepIntro, TextF, type Ctx, type WizFile } from './fields'
 import { SourcePicker } from './SourceBy'
@@ -38,17 +39,17 @@ export function SiteDetails({ c }: { c: Ctx }) {
         <ComboF c={c} k="state" label="State" req options={o.states} ph="Search or select state" onValue={(v) => c.set({ state: v, city: '', circle: '', district: '' })} />
         <ComboF c={c} k="district" label="District" req options={o.districts} disabled={!c.form.state} ph={c.form.state ? 'Search or select district' : 'Select state first'} emptyText="No district for this state" onValue={(v) => c.set({ district: v, city: '' })} />
         <ComboF c={c} k="city" label="City" req options={cities} allowCustom disabled={!c.form.district} ph={c.form.district ? 'Search, select or type city' : 'Select district first'} />
-        <ComboF c={c} k="circle" label="Circle / Zone" req options={loc?.circles ?? []} allowCustom disabled={!c.form.state} ph="Search, select or type circle / zone" />
+        <ComboF c={c} k="circle" label="Circle / Zone" req options={loc?.circles ?? []} master="circles" masterParent={c.form.state} allowCustom disabled={!c.form.state} ph="Search, select or type circle / zone" />
         <TextF c={c} k="pinCode" label="Pin Code" req inputMode="numeric" maxLength={6} ph="e.g. 411001" />
         <TextF c={c} k="landmark" label="Landmark" req ph="e.g. Near City Mall, Opp. Petrol Pump" />
-        <SelectF c={c} k="rbiCategory" label="RBI Category" req options={RBI_CATEGORIES} ph="Select RBI category" />
+        <SelectF c={c} k="rbiCategory" label="RBI Category" req options={RBI_CATEGORIES} master="rbiCategories" ph="Select RBI category" />
         <TextF c={c} k="siteAddress" label="Site Complete Address" req className="sm:col-span-2" ph="Shop no., building, street, area, city, district, state, pincode" />
         <TextF c={c} k="latitude" label="Site Latitude" req inputMode="decimal" ph="e.g. 18.5204" />
         <TextF c={c} k="longitude" label="Site Longitude" req inputMode="decimal" ph="e.g. 73.8567" />
-        <SelectF c={c} k="siteType" label="Site Type" req options={SITE_TYPES} ph="Select site type" />
-        <SelectF c={c} k="tisType" label="TIS Type" req options={TIS_TYPES} ph="Select TIS type" />
-        <SelectF c={c} k="projectType" label="Project Type" req options={PROJECT_TYPES} ph="Select project type" />
-        <SelectF c={c} k="businessType" label="Business Type" req options={BUSINESS_TYPES} ph="Select business type" />
+        <SelectF c={c} k="siteType" label="Site Type" req options={SITE_TYPES} master="shopFormats" ph="Select site type" />
+        <SelectF c={c} k="tisType" label="TIS Type" req options={TIS_TYPES} master="tisTypes" ph="Select TIS type" />
+        <SelectF c={c} k="projectType" label="Project Type" req options={PROJECT_TYPES} master="projectTypes" ph="Select project type" />
+        <SelectF c={c} k="businessType" label="Business Type" req options={BUSINESS_TYPES} master="franchiseEntityTypes" ph="Select business type" />
         <ComboF c={c} k="plan" label="Strategy / Plan / Model Name" req options={o.plans} ph="Search or select plan" emptyText="No plan — add it in Master Data › Category masters › Plan Type" />
         <TextF c={c} k="existingAtmId" label="Existing ATM ID" ph="Enter existing ATM ID (if applicable)" />
         <FileF c={c} k="applicantPhoto" label="Latest Color Photograph of Applicant" req large accept="image/png,image/jpeg" maxMb={5} hint="JPG or PNG up to 5 MB" className="sm:col-span-2" />
@@ -134,12 +135,12 @@ export function ShopDimensions({ c }: { c: Ctx }) {
       <Group title="Power infrastructure & site facilities">
         <div className={grid2}>
           <ChoiceF c={c} k="powerAvailable" num={35} label="Power Availability" />
-          <ChoiceF c={c} k="meterType" label="Meter Type" options={['Permanent', 'Temporary']} />
+          <ChoiceF c={c} k="meterType" label="Meter Type" options={['Permanent', 'Temporary']} master="meterTypes" />
           <TextF c={c} k="meterDetail" label="Meter Reading" ph="Enter meter number and current reading" />
           <TextF c={c} k="powerHours" num={36} label="Power Available (in Hours)" inputMode="numeric" ph="0–24 hours" />
           <TextF c={c} k="signageWidth" num={37} label="Signage Dimension — Width" ph="e.g. 10 ft" />
           <TextF c={c} k="signageHeight" label="Signage Dimension — Height" ph="e.g. 3 ft" />
-          <ChoiceF c={c} k="shopStatus" num={38} label="Shop Status" options={['Rented', 'Owned']} />
+          <ChoiceF c={c} k="shopStatus" num={38} label="Shop Status" options={['Rented', 'Owned']} master="premisesOwnership" />
           <ChoiceF c={c} k="shutter" num={39} label="Shutter Available" />
         </div>
       </Group>
@@ -150,6 +151,8 @@ export function ShopDimensions({ c }: { c: Ctx }) {
 // ── Step 4 · CRA & ATMs ──
 export function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; onChange: (rows: AtmRow[]) => void; readOnly: boolean; label: string }) {
   const upd = (i: number, k: keyof AtmRow, v: string) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
+  // site type = the admin-editable 'atmLocationTypes' master; the rows' stored values stay selectable
+  const siteTypes = useMasterOptions('atmLocationTypes', { current: rows.map((r) => r.siteType).filter(Boolean), fallback: ['Onsite', 'Offsite'] }).options
   const cell = (i: number, k: Exclude<keyof AtmRow, 'siteType'>, ph: string, inputMode?: 'decimal' | 'numeric') => (
     <Input aria-label={`${label} row ${String.fromCharCode(65 + i)} ${ph}`} value={rows[i][k]} placeholder={readOnly ? undefined : ph} inputMode={inputMode} disabled={readOnly} onChange={(e: React.ChangeEvent<HTMLInputElement>) => upd(i, k, e.target.value)} />
   )
@@ -176,8 +179,11 @@ export function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; 
               <td className="px-1 py-1.5">
                 <Select aria-label={`${label} row ${String.fromCharCode(65 + i)} site type`} value={r.siteType} disabled={readOnly} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => upd(i, 'siteType', e.target.value)}>
                   <option value="">Select type</option>
-                  <option value="Onsite">Onsite</option>
-                  <option value="Offsite">Offsite</option>
+                  {siteTypes.map((o) => (
+                    <option key={o.value} value={o.value} disabled={o.inactive && o.value !== r.siteType}>
+                      {o.label}
+                    </option>
+                  ))}
                 </Select>
               </td>
               <td className="px-1 py-1.5">{cell(i, 'distance', 'km', 'decimal')}</td>
@@ -298,7 +304,7 @@ export function Documents({ c }: { c: Ctx }) {
       </Card>
       <Group title="GST / MSME information" aside="GST certificate and MSME certificate are stored separately on the application">
         <div className={grid2}>
-          <SelectF c={c} k="gstMsmeType" label="Registration available" options={['GST', 'MSME', 'Both', 'Not available']} ph="Select GST / MSME" />
+          <SelectF c={c} k="gstMsmeType" label="Registration available" options={['GST', 'MSME', 'Both', 'Not available']} master="gstMsmeRegistration" ph="Select GST / MSME" />
           {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? <TextF c={c} k="gstin" label="GSTIN" upper maxLength={15} ph="15-character GSTIN" /> : <div className="hidden sm:block" />}
           {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? (
             <div>

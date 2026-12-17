@@ -4,6 +4,7 @@ import { APPLICANT_TYPES_OPTIONS, BUSINESS_TYPES, DOCUMENTS, IMAGE_SLOTS, images
 import { RBI_LABEL } from '@/data/franchises'
 import { Badge, Button, Card, CardHeader, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { Pills } from './portability'
 import { maskTail, message, openFile, type ApiFranchise } from './shared'
 import { FileBox, fmtSize, type WizFile } from './wizard/fields'
@@ -58,6 +59,10 @@ type Def = {
   options?: readonly string[]
   /** options that depend on other fields (City / Circle by State) */
   optionsOf?: (form: Form) => readonly string[]
+  /** admin-editable master the options come from (System Configuration › Masters); options / optionsOf = offline fallback */
+  master?: string
+  /** dependent master: parent value (e.g. circles of the site state) */
+  masterParentOf?: (form: Form) => string
   /** label that depends on other fields ("Permanent meter detail") */
   labelOf?: (v: (k: FKey) => string | undefined) => string
   inputMode?: 'numeric' | 'decimal' | 'tel' | 'email'
@@ -78,13 +83,13 @@ const UNIT_GROUPS: Group[] = [
     description: 'Location, applicant photograph and geographic coordinates',
     fields: [
       { k: 'siteName', label: '1. Proposed Site Location Name', required: true },
-      { k: 'siteState', label: 'State', kind: 'select', options: STATES },
+      { k: 'siteState', label: 'State', kind: 'select', options: STATES, master: 'states' },
       { k: 'siteCity', label: 'City', kind: 'select', optionsOf: (f) => LOCATIONS[f.siteState]?.cities ?? [] },
-      { k: 'circle', label: 'Circle / Zone', kind: 'select', optionsOf: (f) => LOCATIONS[f.siteState]?.circles ?? [] },
+      { k: 'circle', label: 'Circle / Zone', kind: 'select', optionsOf: (f) => LOCATIONS[f.siteState]?.circles ?? [], master: 'circles', masterParentOf: (f) => f.siteState },
       { k: 'district', label: 'District', required: true },
       { k: 'pinCode', label: '2. Pin Code', inputMode: 'numeric', required: true },
       { k: 'landmark', label: '3. Landmark', required: true },
-      { k: 'rbiCategory', label: '4. RBI Category', kind: 'select', options: RBI_OPTIONS, required: true },
+      { k: 'rbiCategory', label: '4. RBI Category', kind: 'select', options: RBI_OPTIONS, required: true, master: 'rbiCategories' },
       { k: 'siteAddress', label: '5. Site Complete Address', required: true, wide: true },
       { k: 'latitude', label: '6. Site Latitude', inputMode: 'decimal', required: true },
       { k: 'longitude', label: '7. Site Longitude', inputMode: 'decimal', required: true },
@@ -95,11 +100,11 @@ const UNIT_GROUPS: Group[] = [
     title: 'Site configuration',
     description: 'Operating format and WLA franchise model selection',
     fields: [
-      { k: 'siteType', label: '8. Site Type', kind: 'radio', options: SITE_TYPES, required: true },
-      { k: 'tisType', label: '9. TIS Type', kind: 'radio', options: TIS_TYPES, required: true },
-      { k: 'projectType', label: '10. Project Type', kind: 'select', options: PROJECT_TYPES, required: true },
-      { k: 'businessType', label: '11. Business Type', kind: 'select', options: BUSINESS_TYPES, required: true },
-      { k: 'plan', label: '12. Strategy / Plan / Model Name', kind: 'radio', options: PLANS, required: true },
+      { k: 'siteType', label: '8. Site Type', kind: 'radio', options: SITE_TYPES, required: true, master: 'shopFormats' },
+      { k: 'tisType', label: '9. TIS Type', kind: 'radio', options: TIS_TYPES, required: true, master: 'tisTypes' },
+      { k: 'projectType', label: '10. Project Type', kind: 'select', options: PROJECT_TYPES, required: true, master: 'projectTypes' },
+      { k: 'businessType', label: '11. Business Type', kind: 'select', options: BUSINESS_TYPES, required: true, master: 'franchiseEntityTypes' },
+      { k: 'plan', label: '12. Strategy / Plan / Model Name', kind: 'radio', options: PLANS, required: true, master: 'plans' },
       { k: 'existingAtmId', label: '13. Existing ATM ID' },
     ],
   },
@@ -121,7 +126,7 @@ const UNIT_GROUPS: Group[] = [
       { k: 'corrAddress', label: 'Correspondence Address', wide: true },
       { k: 'corrLandmark', label: 'Landmark' },
       { k: 'corrDistrict', label: 'District' },
-      { k: 'corrState', label: 'State', kind: 'select', options: STATES },
+      { k: 'corrState', label: 'State', kind: 'select', options: STATES, master: 'states' },
       { k: 'corrPin', label: 'Pin', inputMode: 'numeric' },
     ],
   },
@@ -141,7 +146,7 @@ const UNIT_GROUPS: Group[] = [
     fields: [
       { k: 'shopOwnerName', label: 'Shop Owner Name' },
       { k: 'shopOwnerNumber', label: 'Shop Owner Number', inputMode: 'tel' },
-      { k: 'shopStatus', label: '38. Shop Status', kind: 'radio', options: ['Rented', 'Owned'] },
+      { k: 'shopStatus', label: '38. Shop Status', kind: 'radio', options: ['Rented', 'Owned'], master: 'premisesOwnership' },
       { k: 'totalArea', label: '24. Total Shop Area (Sq.ft.)', inputMode: 'numeric' },
       { k: 'offeredArea', label: '25. Shop Area Offered (Sq.ft.)', inputMode: 'numeric' },
       { k: 'carpetArea', label: '26. Carpet Area (Sq.ft.)', inputMode: 'numeric' },
@@ -169,7 +174,7 @@ const UNIT_GROUPS: Group[] = [
     description: '35. Power Availability (confirm permanent meter and rating)',
     fields: [
       { k: 'powerAvailable', label: '35. Power Availability', kind: 'radio', options: YN },
-      { k: 'meterType', label: 'Meter type', kind: 'radio', options: ['Permanent', 'Temporary'] },
+      { k: 'meterType', label: 'Meter type', kind: 'radio', options: ['Permanent', 'Temporary'], master: 'meterTypes' },
       { k: 'powerHours', label: '36. Power Available (in Hours)', inputMode: 'numeric' },
       { k: 'permanentMeter', label: 'Permanent meter detail', labelOf: (v) => `${v('meterType') || 'Permanent'} meter detail` },
       { k: 'meterDetail', label: 'Meter / rating detail' },
@@ -209,7 +214,7 @@ const MASTER_GROUPS: Group[] = [
     description: 'From the master franchise form',
     fields: [
       { k: 'proposedOperationalTerritory', label: 'Proposed Operational Territory', required: true, wide: true },
-      { k: 'applicantType', label: 'Applicant Type', kind: 'select', options: APPLICANT_TYPES_OPTIONS, required: true },
+      { k: 'applicantType', label: 'Applicant Type', kind: 'select', options: APPLICANT_TYPES_OPTIONS, required: true, master: 'applicantTypes' },
     ],
   },
 ]
@@ -587,6 +592,36 @@ function validate(form: Form, master: boolean): Partial<Record<FKey, string>> {
   return e
 }
 
+/** A select / radio dossier field whose options come from an admin-editable master (the stored value stays selectable). */
+function MasterControl({ x, id, form, stored, put, invalid }: { x: Def; id: string; form: Form; stored?: string; put: (k: FKey, v: string) => void; invalid: boolean }) {
+  const parent = x.masterParentOf?.(form)
+  const fallback = x.optionsOf?.(form) ?? x.options ?? []
+  const got = useMasterOptions(x.master!, { current: [stored, form[x.k]].filter((v): v is string => !!v), parent, fallback }).options
+  // a master with no active value yet (e.g. a location list never uploaded) keeps the built-in list
+  const opts = got.some((o) => !o.inactive) || parent !== undefined ? got : [...fallback.map((v) => ({ value: v, label: v, inactive: false })), ...got]
+  if (x.kind === 'radio')
+    return (
+      <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
+        {opts.map((o) => (
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+            <input type="radio" name={id} checked={form[x.k] === o.value} onChange={() => put(x.k, o.value)} className="h-4 w-4 accent-brand-600" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    )
+  return (
+    <Select id={id} value={form[x.k]} onChange={(ev: React.ChangeEvent<HTMLSelectElement>) => put(x.k, ev.target.value)} invalid={invalid}>
+      <option value="">Select</option>
+      {opts.map((o) => (
+        <option key={o.value} value={o.value} disabled={o.inactive && o.value !== form[x.k]}>
+          {x.k === 'rbiCategory' && RBI_LABEL[o.value] ? `${o.label} · ${RBI_LABEL[o.value]}` : o.label}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
 function Radios({ name, value, options, onChange }: { name: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
   return (
     <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
@@ -670,6 +705,7 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
           <Input aria-label="Height (ft.)" placeholder="Height (ft.)" value={form.signageHeight} onChange={(ev: React.ChangeEvent<HTMLInputElement>) => put('signageHeight', ev.target.value)} maxLength={20} />
         </div>
       )
+    if (x.master) return <MasterControl x={x} id={id} form={form} stored={(f.dossier as Record<string, unknown> | undefined)?.[x.k] as string | undefined} put={put} invalid={!!errors[x.k]} />
     if (x.kind === 'radio') return <Radios name={id} value={form[x.k]} options={x.options ?? []} onChange={(v) => put(x.k, v)} />
     if (x.kind === 'select')
       return (
