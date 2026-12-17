@@ -120,6 +120,7 @@ export const NAV_DESC: Record<string, string> = {
   '/operations/masters': 'The 15 operational masters and the complaint master',
   '/setup/sla-rules': 'SLA and escalation matrix',
   '/setup/complaint-types': 'Complaint categories, types and FLM required',
+  '/setup/email-log': 'Every e-mail the system sent: to whom, template and delivery status',
   '/setup/email-templates': 'Email templates',
   '/governance/security-admin': 'Password, OTP and lockout rules',
   '/governance/backup': 'Backups and restore',

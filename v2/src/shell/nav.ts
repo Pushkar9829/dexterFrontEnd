@@ -29,6 +29,8 @@ export const NAV: NavGroup[] = [
       c('/work-management/broadcast', 'Announcements', 'megaphone', 'broadcast notices'),
       c('/governance/push-notifications', 'Push notifications', 'bell', 'push'),
       c('/setup/email-templates', 'Email templates', 'fileText', 'email template mail format'),
+      // 17.12.2026: moved here from System Configuration › Setup
+      c('/setup/email-log', 'Email log', 'inbox', 'email log sent delivery failed recipient template'),
       c('/tasks/command-center', 'All tasks', 'listChecks', 'task command center team'),
       c('/work-management/workflow-tasks', 'Workflow tasks', 'listChecks', 'workflow tasks escalation reassign module tasks'),
       c('/mobile', 'Mobile app (demo)', 'smartphone', 'franchise app simulator'),
