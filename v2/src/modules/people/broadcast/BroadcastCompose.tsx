@@ -5,6 +5,8 @@ import { useCanIn } from '@/lib/guard'
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Loading, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
+import { MasterSelect } from '~/lib/MasterSelect'
+import { useMasterOptions } from '~/lib/masters'
 import { errMsg, localInputToIso, toLocalInput, type InputEv, type SelectEv, type TextEv } from '../lib'
 import { isOwnBroadcast } from './BroadcastList'
 import {
@@ -80,6 +82,16 @@ function ComposeForm({ id }: { id?: string }) {
   const [busy, setBusy] = useState<'draft' | 'submit' | 'upload' | null>(null)
   const [frText, setFrText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  // the record as loaded: its stored values stay selectable when the admin has since deactivated them
+  const [orig, setOrig] = useState<Broadcast | null>(null)
+  // admin-editable lists (System Configuration › Masters); the old constants are only the offline fallback
+  const deptOpts = useMasterOptions('departments', { current: orig?.audience?.departments, fallback: B_DEPARTMENTS }).options
+  const stateOpts = useMasterOptions('states', { current: orig?.audience?.states, fallback: STATES }).options
+  const levelOpts = useMasterOptions('broadcastApprovalLevels', { current: orig?.approvalLevel, fallback: APPROVAL_LEVELS }).options
+  // default approval level 'HOD': fall back to the first active level when the admin retired it
+  useEffect(() => {
+    if (!id && levelOpts.length && !levelOpts.some((o) => o.value === f.approvalLevel)) setF((x) => ({ ...x, approvalLevel: levelOpts[0]!.value }))
+  }, [id, levelOpts, f.approvalLevel])
 
   useEffect(() => {
     if (!id) return
@@ -103,6 +115,7 @@ function ComposeForm({ id }: { id?: string }) {
           attachment: b.attachment,
         })
         setFrText((b.audience?.franchiseIds ?? []).join(', '))
+        setOrig(b)
         setLoaded(true)
       })
       .catch((e) => setLoadError(errMsg(e)))
@@ -233,25 +246,14 @@ function ComposeForm({ id }: { id?: string }) {
               </Field>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Type" htmlFor="bc-type">
-                  <Select id="bc-type" value={f.type} onChange={(e: SelectEv) => set('type', e.target.value)}>
-                    {(B_TYPES.includes(f.type) ? B_TYPES : [f.type, ...B_TYPES]).map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </Select>
+                  <MasterSelect id="bc-type" masterKey="broadcastTypes" value={f.type} onChange={(v) => set('type', v)} current={orig?.type} fallback={B_TYPES} />
                 </Field>
                 <Field label="Priority" htmlFor="bc-pri">
-                  <Select id="bc-pri" value={f.priority} onChange={(e: SelectEv) => set('priority', e.target.value as BPriority)}>
-                    {B_PRIORITIES.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </Select>
+                  {/* fixed codes (the service branches on Critical); only the labels come from the master */}
+                  <MasterSelect id="bc-pri" masterKey="broadcastPriorities" value={f.priority} onChange={(v) => set('priority', v as BPriority)} fallback={B_PRIORITIES} />
                 </Field>
                 <Field label="Language" htmlFor="bc-lang">
-                  <Select id="bc-lang" value={f.language} onChange={(e: SelectEv) => set('language', e.target.value)}>
-                    {(LANGUAGES.includes(f.language) ? LANGUAGES : [f.language, ...LANGUAGES]).map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </Select>
+                  <MasterSelect id="bc-lang" masterKey="broadcastLanguages" value={f.language} onChange={(v) => set('language', v)} current={orig?.language} fallback={LANGUAGES} />
                 </Field>
               </div>
               <Field label="Message" required htmlFor="bc-msg" error={errors.message}>
@@ -299,7 +301,7 @@ function ComposeForm({ id }: { id?: string }) {
                   </fieldset>
                   <fieldset>
                     <legend className="mb-1.5 text-xs font-medium text-ink-soft">Departments</legend>
-                    <div className="grid gap-1.5 sm:grid-cols-4">{B_DEPARTMENTS.map((d) => check(d, f.audience.departments.includes(d), () => setAud({ departments: toggle(f.audience.departments, d) })))}</div>
+                    <div className="grid gap-1.5 sm:grid-cols-4">{deptOpts.map((o) => check(o.label, f.audience.departments.includes(o.value), () => setAud({ departments: toggle(f.audience.departments, o.value) })))}</div>
                   </fieldset>
                 </>
               ) : null}
@@ -308,9 +310,9 @@ function ComposeForm({ id }: { id?: string }) {
                   <Field label="Franchisees in states" htmlFor="bc-state" hint={f.audience.states.length ? f.audience.states.join(', ') : 'None'}>
                     <Select id="bc-state" value="" onChange={(e: SelectEv) => e.target.value && setAud({ states: toggle(f.audience.states, e.target.value) })}>
                       <option value="">Add or remove a state…</option>
-                      {STATES.map((s) => (
-                        <option key={s} value={s}>
-                          {f.audience.states.includes(s) ? `✓ ${s}` : s}
+                      {stateOpts.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {f.audience.states.includes(s.value) ? `✓ ${s.label}` : s.label}
                         </option>
                       ))}
                     </Select>
@@ -353,11 +355,7 @@ function ComposeForm({ id }: { id?: string }) {
                   </Field>
                 ) : null}
                 <Field label="Approval level" htmlFor="bc-lvl">
-                  <Select id="bc-lvl" value={f.approvalLevel} onChange={(e: SelectEv) => set('approvalLevel', e.target.value)}>
-                    {(APPROVAL_LEVELS.includes(f.approvalLevel) ? APPROVAL_LEVELS : [f.approvalLevel, ...APPROVAL_LEVELS]).map((l) => (
-                      <option key={l}>{l}</option>
-                    ))}
-                  </Select>
+                  <MasterSelect id="bc-lvl" masterKey="broadcastApprovalLevels" value={f.approvalLevel} onChange={(v) => set('approvalLevel', v)} current={orig?.approvalLevel} fallback={APPROVAL_LEVELS} />
                 </Field>
               </div>
               <label className="flex items-center gap-2 text-[13px] text-ink">

@@ -8,6 +8,7 @@ import { DAK_TAGS } from '@/data/daakData'
 import { PERSONAS, actAs, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import type { PickedFile } from '@/pages/operations/recon2/util'
 import { Button, Field, Input, Select } from '~/ds/ui'
+import { useMasterOptions } from '~/lib/masters'
 import { Icon } from '~/ds/icons'
 import { MiniTable, when } from '../shared'
 
@@ -159,7 +160,10 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
 /** Preset tags + current tags as toggles, plus a custom tag box (Enter adds). */
 export function TagPicker({ value, onChange, disabled }: { value: string[]; onChange: (t: string[]) => void; disabled?: boolean }) {
   const [custom, setCustom] = useState('')
-  const all = [...new Set([...DAK_TAGS, ...value])]
+  // tags = the admin-editable 'dakTags' master (custom tags typed here still work); DAK_TAGS is the offline fallback
+  const { options } = useMasterOptions('dakTags', { fallback: DAK_TAGS })
+  const label = new Map(options.map((o) => [o.value, o.label.replace(/ \(inactive\)$/, '')]))
+  const all = [...new Set([...options.map((o) => o.value), ...value])]
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {all.map((t) => {
@@ -173,7 +177,7 @@ export function TagPicker({ value, onChange, disabled }: { value: string[]; onCh
             onClick={() => onChange(on ? value.filter((x) => x !== t) : [...value, t])}
             className={`rounded-full border px-2.5 py-0.5 text-[12px] transition ${on ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700' : 'border-line bg-paper text-ink-soft hover:border-brand-200'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
           >
-            {t}
+            {label.get(t) ?? t}
           </button>
         )
       })}
@@ -228,14 +232,18 @@ export const Tags = ({ tags }: { tags: string[] }) => (
 )
 
 /** Labelled select with a blank "Select" option first (v1 SelectField). */
-export function SelectF({ label, required, options, value, onChange, disabled, className = '' }: { label: string; required?: boolean; options: readonly string[]; value: string; onChange: (v: string) => void; disabled?: boolean; className?: string }) {
+/** An option: a plain string, or a master option ({ value, label }; `inactive` = a deactivated value kept for the record). */
+export type OptF = string | { value: string; label: string; inactive?: boolean }
+export function SelectF({ label, required, options, value, onChange, disabled, className = '' }: { label: string; required?: boolean; options: readonly OptF[]; value: string; onChange: (v: string) => void; disabled?: boolean; className?: string }) {
+  const seen = new Set<string>()
+  const opts = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o)).filter((o) => !seen.has(o.value) && !!seen.add(o.value))
   return (
     <Field label={label} required={required} className={className}>
       <Select value={value} disabled={disabled} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}>
         <option value="">Select</option>
-        {[...new Set(options)].map((o) => (
-          <option key={o} value={o}>
-            {o}
+        {opts.map((o) => (
+          <option key={o.value} value={o.value} disabled={'inactive' in o && o.inactive && o.value !== value}>
+            {o.label}
           </option>
         ))}
       </Select>

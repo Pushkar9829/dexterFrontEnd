@@ -16,6 +16,7 @@ import {
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { errMsg, istToday, type InputEv, type SelectEv, type TextEv } from '../lib'
 
 // Push notifications (/governance/push-notifications, alias /push-notifications): campaigns shown on users' dashboards
@@ -33,6 +34,7 @@ export default function PushNotifications() {
   const rows = usePushNotifications()
   const load = pushLoader.use()
   const { values, page, update } = useUrlFilters(FILTERS)
+  const audienceOpts = useMasterOptions('pushAudiences', { fallback: AUDIENCE_OPTIONS }).options
   const [limit, setLimit] = usePageSize(25)
   const [creating, setCreating] = useState(false)
   const [viewing, setViewing] = useState<PushNotification | null>(null)
@@ -185,9 +187,9 @@ export default function PushNotifications() {
           <SearchInput className="min-w-44 flex-1" value={values.q} onChange={(q: string) => update({ q }, { replace: true })} placeholder="Search campaign, title, keywords" />
           <Select className="w-60! shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Target Audience">
             <option value="">All Audiences</option>
-            {AUDIENCE_OPTIONS.map((a) => (
-              <option key={a} value={a}>
-                {a}
+            {audienceOpts.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
               </option>
             ))}
           </Select>
@@ -292,6 +294,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
   const append = (s: string) => setF((x) => ({ ...x, description: `${x.description}${s}` }))
   const [link, setLink] = useState('')
+  // admin-editable masters ('All …' entries are the "everyone" sentinels, offered as the empty option)
+  const real = (o: { value: string }) => !o.value.startsWith('All ')
+  const deptOpts = useMasterOptions('departments', { fallback: DEPARTMENTS_LIST }).options.filter(real)
+  const desigOpts = useMasterOptions('designations', { fallback: DESIGNATIONS_LIST }).options.filter(real)
+  const audOpts = useMasterOptions('pushAudiences', { fallback: AUDIENCE_OPTIONS }).options.filter(real)
 
   const submit = async () => {
     if (!f.campaignName.trim()) return setError('Campaign name is required')
@@ -390,9 +397,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <Field label="Department(s)" htmlFor="pn-dept">
           <Select id="pn-dept" value={f.department} onChange={(e: SelectEv) => set('department', e.target.value)}>
             <option value="">All departments</option>
-            {DEPARTMENTS_LIST.filter((u) => !u.startsWith('All ')).map((d) => (
-              <option key={d} value={d}>
-                {d}
+            {deptOpts.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
               </option>
             ))}
           </Select>
@@ -400,9 +407,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <Field label="Designation(s)" htmlFor="pn-desig">
           <Select id="pn-desig" value={f.designation} onChange={(e: SelectEv) => set('designation', e.target.value)}>
             <option value="">All designations</option>
-            {DESIGNATIONS_LIST.filter((u) => !u.startsWith('All ')).map((d) => (
-              <option key={d} value={d}>
-                {d}
+            {desigOpts.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
               </option>
             ))}
           </Select>
@@ -410,9 +417,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <Field label="Audience" htmlFor="pn-aud">
           <Select id="pn-aud" value={f.audience} onChange={(e: SelectEv) => set('audience', e.target.value)}>
             <option value="">All active users (system-wide)</option>
-            {AUDIENCE_OPTIONS.filter((a) => !a.startsWith('All ')).map((a) => (
-              <option key={a} value={a}>
-                {a}
+            {audOpts.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
               </option>
             ))}
           </Select>

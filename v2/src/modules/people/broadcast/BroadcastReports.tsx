@@ -8,6 +8,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { downloadServerCsv, errMsg, istToday, type SelectEv } from '../lib'
 import { B_DEPARTMENTS, B_PRIORITY_TONE, B_STATUS_LABEL, B_STATUS_TONE, CHANNELS, type Broadcast } from './broadcastTypes'
 
@@ -54,6 +55,8 @@ function Reports() {
   const toast = useToast()
   const allow = useCanIn('Broadcast')
   const { values, update } = useUrlFilters(FILTERS)
+  // departments = the admin-editable 'departments' master (B_DEPARTMENTS is the offline fallback)
+  const deptOpts = useMasterOptions('departments', { fallback: B_DEPARTMENTS }).options
   const range = values.range || '30'
   const dept = values.dept
   const [exporting, setExporting] = useState(false)
@@ -80,7 +83,7 @@ function Reports() {
     const on = published.filter((b) => b.channels.includes(c) || b.channels.includes('All Channels'))
     return { label: c, value: on.length, hint: `· ${on.reduce((s, b) => s + (b.recipientsCount || 0), 0).toLocaleString('en-IN')} recipients` }
   })
-  const matrix = [...B_DEPARTMENTS.map((d) => ({ key: d, label: d })), { key: 'franchisees', label: 'Franchisees' }].map(({ key, label }) => {
+  const matrix = [...deptOpts.map((d) => ({ key: d.value, label: d.label })), { key: 'franchisees', label: 'Franchisees' }].map(({ key, label }) => {
     const on = inRange.filter((b) => b.status === 'Published' && reaches(b, key))
     const rec = on.reduce((s, b) => s + (b.recipientsCount || 0), 0)
     const ackList = on.filter((b) => b.ackRequired)
@@ -137,9 +140,9 @@ function Reports() {
             </Select>
             <Select className="w-44!" value={dept} onChange={(e: SelectEv) => update({ dept: e.target.value })} aria-label="Department">
               <option value="">All departments</option>
-              {B_DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
+              {deptOpts.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.label}
                 </option>
               ))}
               <option value="franchisees">Franchisees</option>

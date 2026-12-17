@@ -5,6 +5,7 @@ import { useCanIn } from '@/lib/guard'
 import { Alert, Button, Field, Input, Loading, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
+import { useMasterOptions } from '~/lib/masters'
 import { errMsg, localInputToIso, me, toLocalInput, type InputEv, type SelectEv, type TextEv } from '../lib'
 import { fixGrammar, improveTone, nameFromEmail, shorten } from './assistant'
 import { mailLocal, mailLocalMode } from './mailLocal'
@@ -36,6 +37,9 @@ export default function ComposeDialog() {
 
   const [f, setF] = useState<Form | null>(null)
   const [orig, setOrig] = useState<Mail | null>(null)
+  // admin-editable lists; the draft's own department stays selectable when it was deactivated
+  const deptOpts = useMasterOptions('departments', { current: f?.department, fallback: MAIL_DEPTS }).options
+  const priorityOpts = useMasterOptions('mailPriorities', { fallback: MAIL_PRIORITIES }).options
   const [draftId, setDraftId] = useState<string | null>(draftParam)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -246,16 +250,20 @@ export default function ComposeDialog() {
           </div>
           <Field label="Priority" htmlFor="cm-pr">
             <Select id="cm-pr" value={f.priority} onChange={(e: SelectEv) => set({ priority: e.target.value as MailPriority })}>
-              {MAIL_PRIORITIES.map((p) => (
-                <option key={p}>{p}</option>
+              {priorityOpts.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
               ))}
             </Select>
           </Field>
           <Field label="Department" htmlFor="cm-dept" hint="Empty: your own department">
             <Select id="cm-dept" value={f.department} onChange={(e: SelectEv) => set({ department: e.target.value })}>
               <option value="">My department</option>
-              {[...new Set([...MAIL_DEPTS, ...(f.department ? [f.department] : [])])].map((d) => (
-                <option key={d}>{d}</option>
+              {deptOpts.map((d) => (
+                <option key={d.value} value={d.value} disabled={d.inactive && d.value !== f.department}>
+                  {d.label}
+                </option>
               ))}
             </Select>
           </Field>

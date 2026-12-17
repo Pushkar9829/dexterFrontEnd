@@ -23,6 +23,7 @@ import { MoneyInput, Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { onSelect } from '../shared'
 import { AddressEditor } from './AddressTab'
 import { AuditPanel, BASE, ComboAdd, FileChip, FilePick, Info, SelectF, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
@@ -62,6 +63,9 @@ function YesNo({ label, value, onChange }: { label: string; value: boolean; onCh
 function ChequeRows({ rows, onChange }: { rows: OutwardCheque[]; onChange: (rows: OutwardCheque[]) => void }) {
   const set = (i: number, patch: Partial<OutwardCheque>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const renumber = (list: OutwardCheque[]) => list.map((r, j) => ({ ...r, seq: j + 1 }))
+  // bank-name suggestions: the 'banks' master (CHEQUE_BANKS offline / when empty); free text still allowed
+  const bankMaster = useMasterOptions('banks', { fallback: CHEQUE_BANKS }).options
+  const banks = bankMaster.length ? bankMaster.map((o) => o.value) : CHEQUE_BANKS
   const cols = 'lg:grid-cols-[2.25rem_7rem_9.5rem_minmax(0,1fr)_8rem_minmax(0,1fr)_minmax(0,1fr)_2rem]'
   return (
     <div className="space-y-2">
@@ -91,7 +95,7 @@ function ChequeRows({ rows, onChange }: { rows: OutwardCheque[]; onChange: (rows
         </div>
       ))}
       <datalist id="dak-cheque-banks">
-        {CHEQUE_BANKS.map((b) => (
+        {banks.map((b) => (
           <option key={b} value={b} />
         ))}
       </datalist>
@@ -158,6 +162,10 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
   const addresses = useAddresses()
   const courierOptions = useDakMasterOptions('courier')
   const documentOptions = useDakMasterOptions('documentType')
+  // admin-editable masters: dispatching branches are the 'dakBranches' options flagged meta.dispatch
+  const branchMaster = useMasterOptions('dakBranches', { fallback: DISPATCH_BRANCHES })
+  const dispatchOpts = branchMaster.info ? branchMaster.options.filter((o) => o.meta?.dispatch) : branchMaster.options
+  const deptOpts = useMasterOptions('dakDepartments', { fallback: DAK_DEPARTMENTS }).options
   const people = useMemo(() => staff.map((p) => p.name), [staff])
   const codeOf = (name?: string) => staff.find((p) => p.name === name)?.id ?? ''
   const [d, setD] = useState<Draft>(() => ({
@@ -214,7 +222,7 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
           <h3 id="dak-out-s1" className="border-b border-line pb-1 text-[12px] font-semibold text-ink">1. Destination & Recipient Information</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextF label="Dispatch date" required type="date" value={d.dispatchDate} onChange={(v) => setD((x) => ({ ...x, dispatchDate: v }))} />
-            <SelectF label="Dispatching Branch / Hub" required options={DISPATCH_BRANCHES} value={d.branch ?? ''} onChange={(v) => setD((x) => ({ ...x, branch: v }))} />
+            <SelectF label="Dispatching Branch / Hub" required options={dispatchOpts} value={d.branch ?? ''} onChange={(v) => setD((x) => ({ ...x, branch: v }))} />
             <TextF label="Recipient Name / Entity" required className="sm:col-span-2" placeholder="Franchisee / Bank Manager / Vendor" value={d.recipientName} onChange={(v) => setD((x) => ({ ...x, recipientName: v }))} />
             <TextF label="Recipient Phone" placeholder="+91 98250 XXXXX" value={d.recipientPhone ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientPhone: v }))} />
             <TextF label="Recipient Email" type="email" placeholder="recipient@domain.com" value={d.recipientEmail ?? ''} onChange={(v) => setD((x) => ({ ...x, recipientEmail: v }))} />
@@ -231,7 +239,7 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
               placeholder="Search or add a courier…"
             />
             <TextF label="Docket / AWB Tracking Number" required={!BY_HAND.includes(d.courierCompany)} placeholder="e.g. BD-994102911" value={d.awb} onChange={(v) => setD((x) => ({ ...x, awb: v }))} />
-            <SelectF label="Dispatching Department" options={DAK_DEPARTMENTS} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
+            <SelectF label="Dispatching Department" options={deptOpts} value={d.department} onChange={(v) => setD((x) => ({ ...x, department: v }))} />
             <Field
               label="Handled By Staff"
               hint={handledCode ? <>Employee code: <b className="font-semibold text-ink">{handledCode}</b> (auto)</> : 'Employee code fills in automatically'}
@@ -600,7 +608,8 @@ export default function OutwardTab() {
         (!t || [r.id, r.recipientName, r.addressSnapshot, r.awb, r.courierCompany, r.document.name, r.document.reference, outX(r).document.particulars ?? '', outX(r).branch ?? '', outX(r).remarks ?? '', r.expenseRef ?? '', r.addressId].join(' ').toLowerCase().includes(t)),
     )
   }, [outward, values.q, status, values.branch, values.courier])
-  const branches = useMemo(() => [...new Set([...DAK_BRANCHES, ...outward.map((r) => outX(r).branch ?? '').filter(Boolean)])], [outward])
+  const branchMaster = useMasterOptions('dakBranches', { fallback: DAK_BRANCHES }).options
+  const branches = useMemo(() => [...new Set([...branchMaster.map((o) => o.value), ...outward.map((r) => outX(r).branch ?? '').filter(Boolean)])], [outward, branchMaster])
   const hasFilter = Boolean(values.q || status || values.branch || values.courier)
 
   const exportCsv = () =>

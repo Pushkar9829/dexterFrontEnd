@@ -7,6 +7,7 @@ import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { downloadServerCsv, errMsg, istToday, type SelectEv } from '../lib'
 import { DecisionDialog, SelectionBar, selectColumn } from '../ui'
 import { B_DEPARTMENTS, B_PRIORITIES, B_PRIORITY_TONE, B_STATUS_LABEL, B_STATUS_TONE, B_TYPES, EDITABLE, isOwnBroadcast, type BStatus, type Broadcast } from './broadcastTypes'
@@ -39,6 +40,10 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
   const toast = useToast()
   const allow = useCanIn('Broadcast')
   const { values, page, update } = useUrlFilters(FILTERS)
+  // filters read the same admin-editable masters as the compose form
+  const priorityOpts = useMasterOptions('broadcastPriorities', { fallback: B_PRIORITIES }).options
+  const typeOpts = useMasterOptions('broadcastTypes', { fallback: B_TYPES }).options
+  const deptOpts = useMasterOptions('departments', { fallback: B_DEPARTMENTS }).options
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const status = values.status || preset
@@ -244,23 +249,27 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
           <SearchInput className="w-64 shrink-0" value={search.draft} onChange={search.onChange} placeholder="Title, ID, audience or author" aria-label="Search announcements" />
           <Select className="w-36 shrink-0" value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
             <option value="">Any priority</option>
-            {B_PRIORITIES.map((p) => (
-              <option key={p}>{p}</option>
+            {priorityOpts.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
             ))}
           </Select>
           <Select className="w-40 shrink-0" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Type">
             <option value="">Any type</option>
-            {B_TYPES.map((p) => (
-              <option key={p}>{p}</option>
+            {typeOpts.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
             ))}
           </Select>
           <Select className="w-48 shrink-0" value={values.audience} onChange={(e: SelectEv) => update({ audience: e.target.value })} aria-label="Audience">
             <option value="">Any audience</option>
             <option value="staff">All staff</option>
             <option value="franchisees">Franchisees</option>
-            {B_DEPARTMENTS.map((d) => (
-              <option key={d} value={`dept:${d}`}>
-                {d} department
+            {deptOpts.map((d) => (
+              <option key={d.value} value={`dept:${d.value}`}>
+                {d.label} department
               </option>
             ))}
           </Select>

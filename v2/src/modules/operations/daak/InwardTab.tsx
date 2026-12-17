@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useHierarchy } from '@/data/workflow'
 import {
-  DAK_MODES, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
+  DAK_MODES, DAK_TAGS, ENVELOPE_TYPES, INWARD_STATUSES, RACKS,
   addInwardScansAsync, createInwardAsync, searchInward, setInwardStatusAsync, setInwardTagsAsync, transferCustodyAsync, updateInwardAsync, useDaakState,
   type DakMode, type InwardDak, type InwardInput, type InwardStatus,
 } from '@/data/daakData'
@@ -18,9 +18,10 @@ import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { MiniTable, onSelect } from '../shared'
 import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone, rupees } from './ui'
-import { BY_HAND, CHEQUE_BANKS, CHEQUE_LINK_TYPES, COURIER_OPTIONS, DAK_BRANCHES, DAK_DEPARTMENTS, DOCUMENT_CATEGORIES, EMAIL_RE, inX, withCurrent, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
+import { BY_HAND, CHEQUE_BANKS, CHEQUE_LINK_TYPES, COURIER_OPTIONS, DAK_BRANCHES, DAK_DEPARTMENTS, DOCUMENT_CATEGORIES, EMAIL_RE, inX, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
 
 const localNow = () => {
   const d = new Date()
@@ -59,18 +60,26 @@ function Group({ title, children, cols = 'sm:grid-cols-3' }: { title: string; ch
   )
 }
 
-/** Every inward field — used for both create and edit. */
+/** Every inward field — used for both create and edit. Lists = admin-editable masters (System Configuration › Masters);
+ *  the value on the draft stays selectable when it was deactivated (old records). The constants are the offline fallback. */
 function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Draft) => void; people: string[] }) {
+  const branchOpts = useMasterOptions('dakBranches', { current: d.branch, fallback: DAK_BRANCHES }).options
+  const courierOpts = useMasterOptions('couriers', { current: d.courierCompany, fallback: COURIER_OPTIONS }).options
+  const deptOpts = useMasterOptions('dakDepartments', { current: d.department, fallback: DAK_DEPARTMENTS }).options
+  const envOpts = useMasterOptions('dakEnvelopeTypes', { current: d.envelope.type, fallback: ENVELOPE_TYPES }).options
+  const docOpts = useMasterOptions('dakDocumentCategories', { current: d.documentType, fallback: DOCUMENT_CATEGORIES }).options
+  const rackOpts = useMasterOptions('dakRacks', { current: d.rack, fallback: RACKS }).options
+  const modeOpts = useMasterOptions('dakModes', { fallback: DAK_MODES }).options
   return (
     <div className="space-y-4">
       <Group title="Receipt & sender">
         <TextF label="Received date & time" required type="datetime-local" value={d.receivedAt} onChange={(v) => set((x) => ({ ...x, receivedAt: v }))} />
-        <SelectF label="Receiving Branch / Hub" required options={[...DAK_BRANCHES, ...(d.branch && !DAK_BRANCHES.includes(d.branch) ? [d.branch] : [])]} value={d.branch ?? ''} onChange={(v) => set((x) => ({ ...x, branch: v }))} />
-        <SelectF label="Courier / postal mode" required options={DAK_MODES} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'Hand Delivery' : v === 'Speed Post' ? 'Speed Post' : x.courierCompany }))} />
+        <SelectF label="Receiving Branch / Hub" required options={branchOpts} value={d.branch ?? ''} onChange={(v) => set((x) => ({ ...x, branch: v }))} />
+        <SelectF label="Courier / postal mode" required options={modeOpts} value={d.mode} onChange={(v) => set((x) => ({ ...x, mode: v as DakMode, courierCompany: v === 'Hand Delivery' ? 'Hand Delivery' : v === 'Speed Post' ? 'Speed Post' : x.courierCompany }))} />
         <SelectF
           label="Courier Service Provider"
           required
-          options={withCurrent(COURIER_OPTIONS, d.courierCompany)}
+          options={courierOpts}
           value={d.courierCompany}
           // Sumit's provider list carries Speed Post / Hand Delivery: keep the v2 mode in step
           onChange={(v) => set((x) => ({ ...x, courierCompany: v, mode: v === 'Speed Post' || v === 'Hand Delivery' ? v : BY_HAND.includes(x.courierCompany) || x.courierCompany === 'Speed Post' ? 'Courier' : x.mode }))}
@@ -80,16 +89,16 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
         <TextF label="Sender Mobile / Phone" placeholder="+91 98250 XXXXX" value={d.sender.phone} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, phone: v } }))} />
         <TextF label="Sender Email ID" type="email" placeholder="sender@domain.com" value={d.sender.email ?? ''} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, email: v } }))} />
         <SelectF label="Handled By Staff" required options={people} value={d.receivedBy} onChange={(v) => set((x) => ({ ...x, receivedBy: v }))} />
-        <SelectF label="Internal Recipient Department" options={withCurrent(DAK_DEPARTMENTS, d.department)} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
+        <SelectF label="Internal Recipient Department" options={deptOpts} value={d.department} onChange={(v) => set((x) => ({ ...x, department: v }))} />
         <TextF label="Sender Full Address" className="sm:col-span-2" placeholder="Origin city, street and pincode" value={d.sender.address} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, address: v } }))} />
         <TextF label="Organisation" value={d.sender.organization} onChange={(v) => set((x) => ({ ...x, sender: { ...x.sender, organization: v } }))} />
         <TextF label="Register reference" placeholder="Inward Register Vol-7 / Pg 49" value={d.register} onChange={(v) => set((x) => ({ ...x, register: v }))} />
       </Group>
       <Group title="Envelope & document">
         <TextF label="Envelope number" value={d.envelope.number} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, number: v } }))} />
-        <SelectF label="Envelope type" options={ENVELOPE_TYPES} value={d.envelope.type} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, type: v } }))} />
+        <SelectF label="Envelope type" options={envOpts} value={d.envelope.type} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, type: v } }))} />
         <TextF label="Identification marks" value={d.envelope.identification} onChange={(v) => set((x) => ({ ...x, envelope: { ...x.envelope, identification: v } }))} />
-        <SelectF label="Document Category" options={withCurrent(DOCUMENT_CATEGORIES, d.documentType)} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
+        <SelectF label="Document Category" options={docOpts} value={d.documentType} onChange={(v) => set((x) => ({ ...x, documentType: v }))} />
         <Field label="Description / Details" required className="sm:col-span-2">
           <Textarea rows={2} placeholder="e.g. HDFC Cheque #482019" value={d.description} onChange={onSelect((v) => set((x) => ({ ...x, description: v })))} />
         </Field>
@@ -108,7 +117,7 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
       </Group>
       <Group title="Ownership & storage" cols="sm:grid-cols-2">
         <SelectF label="Owner (responsible person)" options={people} value={d.owner} onChange={(v) => set((x) => ({ ...x, owner: v }))} />
-        <SelectF label="Rack / storage location" options={RACKS} value={d.rack} onChange={(v) => set((x) => ({ ...x, rack: v }))} />
+        <SelectF label="Rack / storage location" options={rackOpts} value={d.rack} onChange={(v) => set((x) => ({ ...x, rack: v }))} />
       </Group>
       <Group title="Legal / site / franchise mapping" cols="sm:grid-cols-4">
         <TextF label="Legal ref." value={d.mapping.legalRef} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, legalRef: v } }))} />
@@ -181,6 +190,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
   const [reason, setReason] = useState('')
   const [to, setTo] = useState('')
   const [loc, setLoc] = useState('')
+  const rackOpts = useMasterOptions('dakRacks', { fallback: RACKS }).options
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState('')
   const nextStatus = INWARD_STATUSES[INWARD_STATUSES.indexOf(rec.status) + 1]
@@ -386,7 +396,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             {canEdit ? (
               <div className="space-y-2.5">
                 <SelectF label="Hand over to" options={people.filter((p) => p !== rec.custodian)} value={to} onChange={setTo} />
-                <SelectF label="New storage location (optional)" options={RACKS} value={loc} onChange={setLoc} />
+                <SelectF label="New storage location (optional)" options={rackOpts} value={loc} onChange={setLoc} />
                 <TextF label="Note" value={note} onChange={setNote} />
                 <Button size="sm" className="w-full" loading={busy === 'transfer'} disabled={!to} onClick={() => void doTransfer()}>
                   Transfer custody
@@ -416,6 +426,9 @@ function ChequeLinkModal({ rec, onClose }: { rec: InwardDak; onClose: () => void
     chequeNumber: '', bankName: CHEQUE_BANKS[0], branchName: '', amount: 0, partyName: rec.sender.name, franchiseeId: rec.mapping.franchise, atmId: rec.mapping.atmId,
     linkType: 'CONTAINS', custodian: rec.custodian, vaultLocation: rec.rack, notes: '',
   }))
+  // drawn-on bank: the 'banks' master (CHEQUE_BANKS when it is empty / offline)
+  const bankMaster = useMasterOptions('banks', { current: c.bankName, fallback: CHEQUE_BANKS }).options
+  const bankOpts = bankMaster.some((o) => !o.inactive) ? bankMaster : CHEQUE_BANKS
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (p: Partial<ChequeLinkInput>) => setC((x) => ({ ...x, ...p }))
@@ -444,7 +457,7 @@ function ChequeLinkModal({ rec, onClose }: { rec: InwardDak; onClose: () => void
       <div className="mb-2 text-[12px] font-semibold text-ink">Enter Physical Cheque Instrument Details</div>
       <div className="grid gap-3 sm:grid-cols-3">
         <TextF label="Cheque Number (6 Digits)" required placeholder="e.g. 482019" value={c.chequeNumber} onChange={(v) => set({ chequeNumber: v.replace(/\D/g, '').slice(0, 6) })} />
-        <SelectF label="Drawn On Bank" required options={CHEQUE_BANKS} value={c.bankName} onChange={(v) => set({ bankName: v })} />
+        <SelectF label="Drawn On Bank" required options={bankOpts} value={c.bankName} onChange={(v) => set({ bankName: v })} />
         <TextF label="Bank Branch" value={c.branchName} onChange={(v) => set({ branchName: v })} />
         <TextF label="Cheque Amount (₹)" required type="number" min={0} value={c.amount ? String(c.amount) : ''} onChange={(v) => set({ amount: Math.max(0, Number(v) || 0) })} />
         <TextF label="Party / Account Name" required value={c.partyName} onChange={(v) => set({ partyName: v })} />
@@ -488,8 +501,12 @@ export default function InwardTab() {
       ),
     [inward, values.q, status, values.tag, values.branch, values.courier],
   )
-  const tags = useMemo(() => [...new Set(inward.flatMap((r) => r.tags))].sort(), [inward])
-  const branches = useMemo(() => [...new Set([...DAK_BRANCHES, ...inward.map((r) => inX(r).branch ?? '').filter(Boolean)])], [inward])
+  // filters: the masters' active values plus values found on the records
+  const tagMaster = useMasterOptions('dakTags', { fallback: DAK_TAGS }).options
+  const branchMaster = useMasterOptions('dakBranches', { fallback: DAK_BRANCHES }).options
+  const courierFilter = useMasterOptions('couriers', { fallback: COURIER_OPTIONS }).options
+  const tags = useMemo(() => [...new Set([...tagMaster.map((o) => o.value), ...inward.flatMap((r) => r.tags)])], [inward, tagMaster])
+  const branches = useMemo(() => [...new Set([...branchMaster.map((o) => o.value), ...inward.map((r) => inX(r).branch ?? '').filter(Boolean)])], [inward, branchMaster])
   const chequeCount = (id: string) => cheques.filter((c) => c.originatingDakId === id).length
   const hasFilter = Boolean(values.q || status || values.tag || values.branch || values.courier)
 
@@ -522,8 +539,10 @@ export default function InwardTab() {
           </Select>
           <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
             <option value="">All Couriers</option>
-            {COURIER_OPTIONS.map((c) => (
-              <option key={c}>{c}</option>
+            {courierFilter.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
             ))}
           </Select>
           <Select className="w-36! shrink-0" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">

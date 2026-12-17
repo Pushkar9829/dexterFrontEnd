@@ -8,6 +8,7 @@ import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { errMsg, istToday, type SelectEv } from '../lib'
 import { ViewOnlyNote } from '../hrms/ViewOnlyNote'
 import ComposeDialog from './ComposeDialog'
@@ -63,6 +64,10 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
   const allow = useCanIn('Email')
   const [, setParams] = useSearchParams()
   const { values, page, update } = useUrlFilters(FILTERS)
+  // filters read the same masters as the compose form / mail record (status + priority are fixed codes, labels only)
+  const statusOpts = useMasterOptions('mailStatuses', { fallback: MAIL_STATUSES }).options
+  const priorityOpts = useMasterOptions('mailPriorities', { fallback: MAIL_PRIORITIES }).options
+  const deptOpts = useMasterOptions('departments', { fallback: MAIL_DEPTS }).options
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const folder = (FOLDERS.some((f) => f.value === values.folder) ? values.folder : routeFolder) as Folder
@@ -304,24 +309,30 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                     <OptionRow label="Status">
                       <Select value={values.status} onChange={(e: SelectEv) => update({ status: e.target.value })} aria-label="Status">
                         <option value="">Any status</option>
-                        {MAIL_STATUSES.map((s) => (
-                          <option key={s}>{s}</option>
+                        {statusOpts.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
                         ))}
                       </Select>
                     </OptionRow>
                     <OptionRow label="Priority">
                       <Select value={values.priority} onChange={(e: SelectEv) => update({ priority: e.target.value })} aria-label="Priority">
                         <option value="">All priorities</option>
-                        {MAIL_PRIORITIES.map((s) => (
-                          <option key={s}>{s}</option>
+                        {priorityOpts.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
                         ))}
                       </Select>
                     </OptionRow>
                     <OptionRow label="Department">
                       <Select value={values.department} onChange={(e: SelectEv) => update({ department: e.target.value })} aria-label="Department">
                         <option value="">All departments</option>
-                        {MAIL_DEPTS.map((s) => (
-                          <option key={s}>{s}</option>
+                        {deptOpts.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
                         ))}
                       </Select>
                     </OptionRow>

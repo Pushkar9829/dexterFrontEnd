@@ -10,6 +10,7 @@ import { Button, Card, EmptyState, Field, Input, Modal, SearchInput, Textarea } 
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { onSelect } from '../shared'
 import { fmtDt } from './ui'
 
@@ -23,6 +24,8 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // State suggestions from the 'states' master (free text still allowed: the address master stores any string)
+  const stateOpts = useMasterOptions('states').options
   const save = async () => {
     if (initial && !reason.trim()) return setErr('Reason for the address change is mandatory')
     if (busy) return
@@ -34,9 +37,9 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
     onSaved?.(res.id)
     onClose()
   }
-  const f = (k: keyof AddrDraft, label: string, req?: boolean, cls?: string) => (
+  const f = (k: keyof AddrDraft, label: string, req?: boolean, cls?: string, list?: string) => (
     <Field label={label} required={req} className={cls}>
-      <Input value={d[k] ?? ''} onChange={onSelect((v) => setD((x) => ({ ...x, [k]: v })))} />
+      <Input list={list} value={d[k] ?? ''} onChange={onSelect((v) => setD((x) => ({ ...x, [k]: v })))} />
     </Field>
   )
   return (
@@ -58,7 +61,14 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
         {f('organization', 'Organisation', true)}
         {f('line1', 'Address line', true, 'sm:col-span-2')}
         {f('city', 'City', true)}
-        {f('state', 'State')}
+        {f('state', 'State', false, undefined, 'dak-addr-states')}
+        <datalist id="dak-addr-states">
+          {stateOpts.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </datalist>
         {f('pin', 'PIN code', true)}
         {f('phone', 'Phone')}
         {f('tags', 'Tags (comma separated)', false, 'sm:col-span-2')}
