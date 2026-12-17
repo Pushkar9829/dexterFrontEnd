@@ -94,6 +94,8 @@ export type OpsModule =
   | 'CBR' | 'Cash Loading' | 'ALF' | 'Routine EOD' | 'Cash Audit EOD' | 'Monthly EOD' | 'WLA Statement' | 'TDS Letter'
   | 'Transaction Data' | 'Postal / Courier' | 'Field Transaction Dispute' | 'Chargeback Dispute' | 'Forecasting' | 'Complaint' | 'MIS & Reports' | 'AI Overview' | 'Calling' | 'DMS' | 'Penalty' | 'WLA Indent'
 export const OPS_MODULES: OpsModule[] = ['CBR', 'Cash Loading', 'ALF', 'Routine EOD', 'Cash Audit EOD', 'Monthly EOD', 'WLA Statement', 'TDS Letter', 'Transaction Data', 'Postal / Courier', 'Field Transaction Dispute', 'Chargeback Dispute', 'Forecasting', 'Complaint', 'MIS & Reports', 'AI Overview', 'Calling', 'DMS', 'Penalty', 'WLA Indent']
+/** Display name of a matrix module (the key stays): 'WLA Indent' is shown as Axis Indent since the client's 17.12.2026 rename. */
+export const opsModuleLabel = (m: OpsModule | string): string => (m === 'WLA Indent' ? 'Axis Indent' : m)
 export type OpsAction = 'View Own' | 'View' | 'Create' | 'Submit' | 'Upload' | 'Request' | 'Raise' | 'Respond' | 'Verify' | 'Assign' | 'Process' | 'Review' | 'Reconcile' | 'Analyze' | 'Approve' | 'Close' | 'Export' | 'Download' | 'Control'
 export const OPS_ACTIONS: OpsAction[] = ['View Own', 'View', 'Create', 'Submit', 'Upload', 'Request', 'Raise', 'Respond', 'Verify', 'Assign', 'Process', 'Review', 'Reconcile', 'Analyze', 'Approve', 'Close', 'Export', 'Download', 'Control']
 /** Spec wording per cell (§17) — shown next to the editable actions. */

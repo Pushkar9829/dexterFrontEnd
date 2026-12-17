@@ -16,7 +16,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/cbr/consolidated', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
       { to: '/cbr/replenishment', label: 'CBR', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
       // client spec 14.11.2026
-      { to: '/operations/wla-indent', label: 'WLA Indent', icon: 'send', sub: 'Cash indents to the WLA with denominations: save, submit, approve, issue and withdraw.' },
+      { to: '/operations/wla-indent', label: 'Axis Indent', icon: 'send', sub: 'Axis cash indents with denominations: save, submit, approve, issue and withdraw.' },
       { to: '/operations/eod/overview', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
       { to: '/operations/eod/monthly', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
       { to: '/operations/eod/crm', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },

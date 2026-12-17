@@ -29,7 +29,7 @@ export function WlaIndentRef({ atmId, date }: { atmId?: string; date?: string })
   if (!items?.length) return null
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
-      <span className="font-semibold text-ink-soft">WLA indent:</span>
+      <span className="font-semibold text-ink-soft">Axis indent:</span>
       {items.map((x) => (
         <a key={x.indentId} href={`/operations/wla-indent?id=${encodeURIComponent(x.indentId)}`} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
           {x.indentId} · {x.status} · indent {rs(x.indentAmountPaise)}

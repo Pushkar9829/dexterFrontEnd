@@ -243,7 +243,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
               { label: 'Daily indent', value: inr(rec.dailyIndent) },
               { label: 'Cash withdrawal', value: inr(rec.cashWithdrawal) },
               { label: 'Withdrawal Indent', value: x?.withdrawalIndent || null },
-              { label: 'WLA Indent', value: <WlaIndentRef atmId={rec.atmId} date={rec.date} /> },
+              { label: 'Axis Indent', value: <WlaIndentRef atmId={rec.atmId} date={rec.date} /> },
               rec.kind === 'Cash Loading' ? { label: 'Opening balance', value: inr(rec.openingBalance) } : null,
               rec.kind === 'Cash Loading' ? { label: 'Balance (provisional)', value: <span title="Opening + loading − withdrawal; formula to be frozen with Finance and Operations">{inr(clBalance(rec))}</span> } : null,
               { label: 'Remarks', value: rec.remarks || null },

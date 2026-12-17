@@ -75,7 +75,7 @@ export const NAV: NavGroup[] = [
       { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
       c('/cbr/replenishment', 'CBR', 'refresh', 'cbr cash replenishment management register indent cash loading schedule'),
       // client spec 14.11.2026: WLA Indent (Operations matrix module WLA Indent, gated in opsGates)
-      c('/operations/wla-indent', 'WLA Indent', 'send', 'wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
+      c('/operations/wla-indent', 'Axis Indent', 'send', 'axis indent wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
       { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
       c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
       c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),

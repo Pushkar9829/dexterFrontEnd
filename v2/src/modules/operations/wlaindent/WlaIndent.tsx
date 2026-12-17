@@ -1,13 +1,15 @@
-// WLA Indent (`/operations/wla-indent`, client spec "Final Draft for Web CRM – 14.11.2026": dedicated page & database).
-// Cash indent requests to the WLA per ATM and Indent Date with ₹100 / ₹200 / ₹500 note counts. Flow like the other
-// pages: Save (Draft) → View → Submit (Raised) → Finance review / Admin approval → Operations issue → withdrawal.
-// Tiles, search / date / status / WLA filters, Excel / CSV export and the row history (who / when / what) come from
-// /wla-indents. Rights: Operations matrix module "WLA Indent" (View · Create · Process = issue / withdraw · Review · Approve).
+// Axis Indent (`/operations/wla-indent`, client spec "Final Draft for Web CRM – 14.11.2026": dedicated page & database).
+// Renamed from "WLA Indent" (UAT WhatsApp 17.12.2026) — user-facing text only: the route, API /wla-indents and the
+// Operations matrix module key 'WLA Indent' stay. Cash indents per ATM and Indent Date with ₹100 / ₹200 / ₹500 note
+// counts. Flow: Save (Draft) → View → Submit (Raised) → Finance review / Admin approval → Operations issue → withdrawal.
+// 17.12.2026 table (= Excel / CSV export): S.N. | Indent Date | ATM ID | FR Name | Mobile | Indent Amount | Revised Requested
+// Amount | Revised Issued Amount | Indent Withdrawn Amount | Status | Branch | Sol ID; ATM ID search box; "Edit by ATM ID".
+// Rights: Operations matrix module "WLA Indent" (View · Create · Process = issue / withdraw · Review · Approve).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiEnabled, get, patch, post, uploadFile } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
 import { useAccess } from '@/lib/access'
-import { ChainSignoffs, handlePendingApproval } from '~/shell/ChainSignoffs'
+import { ChainSignoffs, handlePendingApproval, useChainApproveState } from '~/shell/ChainSignoffs'
 import { downloadAuthed } from '@/data/docsApi'
 import { useSites, type Site } from '@/data/network'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
@@ -32,8 +34,12 @@ export type WlaIndentRow = {
   siteId: string
   frId: string
   franchiseeName: string
+  frMobile?: string
+  branch?: string
+  solId?: string
   wla: string
   indentAmountPaise: number
+  revisedRequestedAmountPaise?: number
   denominations: Denoms
   requestedBy: string
   status: Status
@@ -53,6 +59,10 @@ export type WlaIndentRow = {
 }
 type Tiles = { total: number; counts: Record<Status, number>; indentPaise: number; issuedPaise: number; withdrawnPaise: number }
 type ListRes = { items: WlaIndentRow[]; total: number; tiles: Tiles }
+type OpenIndent = { indentId: string; indentDate: string; status: Status; indentAmountPaise: number }
+type Lookup = { franchiseeName: string; frMobile: string; branch: string; solId: string; wla: string; openIndent: OpenIndent | null }
+/** User-facing module name (17.12.2026); internal keys keep "WLA Indent". */
+export const INDENT_LABEL = 'Axis Indent'
 
 const TONE: Record<Status, string> = { Draft: 'neutral', Raised: 'warning', Approved: 'info', Issued: 'brand', Withdrawn: 'success', Rejected: 'danger' }
 const rs = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
@@ -66,10 +76,13 @@ export default function WlaIndentPage() {
   opsMeIntelLoader.use()
   const canView = opsCan('WLA Indent', 'View')
   const canCreate = opsCan('WLA Indent', 'Create')
-  const { values, page, update } = useUrlFilters(['from', 'to', 'status', 'wla', 'q', 'sort', 'id'] as const)
+  const { values, page, update } = useUrlFilters(['from', 'to', 'status', 'wla', 'atm', 'q', 'sort', 'id'] as const)
   const [limit, setLimit] = usePageSize(25)
   const [draft, setDraft] = useState(values.q)
   useEffect(() => setDraft(values.q), [values.q])
+  const [atmDraft, setAtmDraft] = useState(values.atm)
+  useEffect(() => setAtmDraft(values.atm), [values.atm])
+  const [byAtm, setByAtm] = useState(false)
   const [data, setData] = useState<ListRes | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -78,7 +91,7 @@ export default function WlaIndentPage() {
   const [tick, setTick] = useState(0)
   const reload = useCallback(() => setTick((n) => n + 1), [])
 
-  const query = useMemo(() => ({ from: values.from, to: values.to, status: values.status, wla: values.wla, q: values.q, sort: values.sort, page, limit }), [values.from, values.to, values.status, values.wla, values.q, values.sort, page, limit])
+  const query = useMemo(() => ({ from: values.from, to: values.to, status: values.status, wla: values.wla, atmId: values.atm, q: values.q, sort: values.sort, page, limit }), [values.from, values.to, values.status, values.wla, values.atm, values.q, values.sort, page, limit])
   useEffect(() => {
     if (!apiEnabled || !canView) return
     let live = true
@@ -96,13 +109,13 @@ export default function WlaIndentPage() {
     get<{ wlas: string[] }>('/wla-indents/options').then((r) => setWlas(r.wlas)).catch(() => undefined)
   }, [canView, tick])
 
-  if (!canView) return <NoAccess what="WLA Indent" />
+  if (!canView) return <NoAccess what={INDENT_LABEL} />
 
   const exportAs = async (format: 'csv' | 'xlsx') => {
     const qs = new URLSearchParams(Object.entries({ ...query, format, page: '', limit: '' }).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
     try {
-      await downloadAuthed(`/wla-indents/export?${qs}`, `wla-indents.${format}`)
-      toast.success(`Exported the WLA indents (${format === 'xlsx' ? 'Excel' : 'CSV'})`)
+      await downloadAuthed(`/wla-indents/export?${qs}`, `axis-indents.${format}`)
+      toast.success(`Exported the Axis indents (${format === 'xlsx' ? 'Excel' : 'CSV'})`)
     } catch (e) {
       toast.error((e as Error).message)
     }
@@ -111,30 +124,37 @@ export default function WlaIndentPage() {
   const toggleSort = (k: string) => update({ sort: sortKey === k && !values.sort.startsWith('-') ? `-${k}` : k })
   const t = data?.tiles
   const items = data?.items ?? []
-  const filtersOn = !!(values.q || values.status || values.wla || values.from || values.to)
+  const filtersOn = !!(values.q || values.status || values.wla || values.atm || values.from || values.to)
+  // client list 17.12.2026, exactly in this order (the Excel / CSV export uses the same columns)
   const cols: { key: string; label: string; sort?: string }[] = [
-    { key: 'sn', label: 'S.N.' }, { key: 'id', label: 'Indent No.' }, { key: 'date', label: 'Indent Date', sort: 'indentDate' }, { key: 'atm', label: 'ATM ID', sort: 'atmId' }, { key: 'site', label: 'Site ID' },
-    { key: 'fr', label: 'FR Name', sort: 'franchiseeName' }, { key: 'wla', label: 'WLA', sort: 'wla' }, { key: 'amt', label: 'Indent Amount', sort: 'indentAmountPaise' }, { key: 'notes', label: '100 / 200 / 500' },
-    { key: 'by', label: 'Requested By' }, { key: 'status', label: 'Status', sort: 'status' }, { key: 'issued', label: 'Issued', sort: 'issuedDate' }, { key: 'wd', label: 'Withdrawn' }, { key: 'ref', label: 'Reference No.' },
+    { key: 'sn', label: 'S.N.' }, { key: 'date', label: 'Indent Date', sort: 'indentDate' }, { key: 'atm', label: 'ATM ID', sort: 'atmId' }, { key: 'fr', label: 'FR Name', sort: 'franchiseeName' },
+    { key: 'mobile', label: 'Mobile' }, { key: 'amt', label: 'Indent Amount', sort: 'indentAmountPaise' }, { key: 'rreq', label: 'Revised Requested Amount', sort: 'revisedRequestedAmountPaise' },
+    { key: 'riss', label: 'Revised Issued Amount', sort: 'issuedAmountPaise' }, { key: 'wd', label: 'Indent Withdrawn Amount', sort: 'withdrawnAmountPaise' }, { key: 'status', label: 'Status', sort: 'status' },
+    { key: 'branch', label: 'Branch', sort: 'branch' }, { key: 'sol', label: 'Sol ID', sort: 'solId' },
   ]
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
       <PageHeader
-        title="WLA Indent"
+        title={INDENT_LABEL}
         singleLine
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA Indent' }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: INDENT_LABEL }]}
         actions={
           canCreate && apiEnabled ? (
-            <Button icon="plus" onClick={() => setEditing('new')}>
-              New indent
-            </Button>
+            <span className="flex gap-2">
+              <Button variant="secondary" icon="edit" onClick={() => setByAtm(true)}>
+                Edit by ATM ID
+              </Button>
+              <Button icon="plus" onClick={() => setEditing('new')}>
+                New indent
+              </Button>
+            </span>
           ) : null
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">Cash indents to the WLA per ATM: save, view, submit; Finance reviews, Admin approves, Operations records the issue and the withdrawal.</p>
+      <p className="-mt-3 text-[13px] text-muted">Axis cash indents per ATM: save, view, submit; Finance reviews, Admin approves, Operations records the issue and the withdrawal.</p>
       {!apiEnabled ? (
-        <Alert tone="info">WLA indents are kept on the server. Connect the backend (VITE_API_URL) to use this page.</Alert>
+        <Alert tone="info">Axis indents are kept on the server. Connect the backend (VITE_API_URL) to use this page.</Alert>
       ) : (
         <>
           <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -150,10 +170,11 @@ export default function WlaIndentPage() {
               className="flex flex-wrap items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
-                update({ q: draft.trim() })
+                update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
               }}
             >
-              <SearchInput className="min-w-56 flex-1" value={draft} onChange={setDraft} placeholder="Indent no., ATM, site, FR name, reference, remarks…" aria-label="Search" />
+              <Input className="w-40 font-mono uppercase" value={atmDraft} onChange={onSelect(setAtmDraft)} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (starts with)" />
+              <SearchInput className="min-w-56 flex-1" value={draft} onChange={setDraft} placeholder="Indent no., ATM, FR name, mobile, branch, Sol ID, reference…" aria-label="Search" />
               <Input type="date" className="w-36" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Indent date from" title="Indent date from" />
               <Input type="date" className="w-36" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Indent date to" title="Indent date to" />
               <Select className="w-36" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
@@ -179,10 +200,11 @@ export default function WlaIndentPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={!filtersOn && !draft}
+                disabled={!filtersOn && !draft && !atmDraft}
                 onClick={() => {
                   setDraft('')
-                  update({ q: '', status: '', wla: '', from: '', to: '' })
+                  setAtmDraft('')
+                  update({ q: '', status: '', wla: '', atm: '', from: '', to: '' })
                 }}
               >
                 Reset
@@ -195,7 +217,7 @@ export default function WlaIndentPage() {
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
                 <Icon name="send" size={16} />
               </span>
-              <h2 className="text-[16px] font-bold tracking-tight text-ink">WLA Indent Database</h2>
+              <h2 className="text-[16px] font-bold tracking-tight text-ink">Axis Indent Database</h2>
               {loading ? <Spinner size={14} /> : null}
               <span className="ml-auto flex gap-2">
                 <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
@@ -210,7 +232,7 @@ export default function WlaIndentPage() {
               <ErrorState message={error} onRetry={reload} />
             ) : (
               <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
-                <table className="w-full min-w-[1300px] border-collapse text-[13px]">
+                <table className="w-full min-w-[1400px] border-collapse text-[13px]">
                   <thead className="sticky top-0 z-10">
                     <tr className="bg-navy-900 text-white">
                       {cols.map((c) => (
@@ -238,33 +260,29 @@ export default function WlaIndentPage() {
                       <tr>
                         <td colSpan={cols.length} className="py-12 text-center">
                           <Icon name="send" size={28} className="mx-auto mb-2 text-subtle" />
-                          <p className="font-medium text-ink-soft">{filtersOn ? 'No matching indents' : 'No WLA indents yet'}</p>
+                          <p className="font-medium text-ink-soft">{filtersOn ? 'No matching indents' : 'No Axis indents yet'}</p>
                           <p className="mt-0.5 text-[12px] text-muted">{canCreate && !filtersOn ? 'Use “New indent” to raise one.' : 'Try other filters.'}</p>
                         </td>
                       </tr>
                     ) : (
                       items.map((r) => (
                         <tr key={r.indentId} className="cursor-pointer transition-colors hover:bg-brand-50/50" onClick={() => update({ id: r.indentId }, { replace: true })}>
-                          <td className={`${TD} tabular-nums text-ink-soft`}>{r.sn}</td>
-                          <td className={`${TD} font-mono font-semibold text-brand-700`}>{r.indentId}</td>
+                          <td className={`${TD} tabular-nums text-ink-soft`} title={r.indentId}>{r.sn}</td>
                           <td className={`${TD} whitespace-nowrap tabular-nums`}>{ddmmyyyy(r.indentDate)}</td>
-                          <td className={`${TD} font-mono font-semibold text-ink`}>{r.atmId}</td>
-                          <td className={`${TD} text-ink-soft`}>{r.siteId}</td>
+                          <td className={`${TD} font-mono font-semibold text-brand-700`} title={`${r.indentId} · Site ${r.siteId}`}>{r.atmId}</td>
                           <td className={`${TD} text-left font-medium text-ink`}>{r.franchiseeName}</td>
-                          <td className={TD}>{r.wla}</td>
+                          <td className={`${TD} tabular-nums text-ink-soft`}>{r.frMobile || '—'}</td>
                           <td className={`${TD} text-right tabular-nums font-semibold`}>{rs(r.indentAmountPaise)}</td>
-                          <td className={`${TD} tabular-nums text-ink-soft`}>
-                            {r.denominations ? `${r.denominations.d100} / ${r.denominations.d200} / ${r.denominations.d500}` : '—'}
-                          </td>
-                          <td className={`${TD} text-ink-soft`}>{r.requestedBy || '—'}</td>
+                          <td className={`${TD} text-right tabular-nums`}>{rs(r.revisedRequestedAmountPaise)}</td>
+                          <td className={`${TD} text-right tabular-nums`} title={r.issuedDate ? `Issued on ${ddmmyyyy(r.issuedDate)}` : undefined}>{rs(r.issuedAmountPaise)}</td>
+                          <td className={`${TD} text-right tabular-nums`} title={r.withdrawnDate ? `Withdrawn on ${ddmmyyyy(r.withdrawnDate)}` : undefined}>{rs(r.withdrawnAmountPaise)}</td>
                           <td className={TD}>
                             <Badge tone={TONE[r.status]} dot>
                               {r.status}
                             </Badge>
                           </td>
-                          <td className={`${TD} whitespace-nowrap tabular-nums`}>{r.issuedAmountPaise != null ? `${rs(r.issuedAmountPaise)} · ${ddmmyyyy(r.issuedDate)}` : '—'}</td>
-                          <td className={`${TD} whitespace-nowrap tabular-nums`}>{r.withdrawnAmountPaise != null ? rs(r.withdrawnAmountPaise) : '—'}</td>
-                          <td className={`${TD} text-ink-soft`}>{r.referenceNo || '—'}</td>
+                          <td className={`${TD} text-ink-soft`}>{r.branch || '—'}</td>
+                          <td className={`${TD} tabular-nums text-ink-soft`}>{r.solId || '—'}</td>
                         </tr>
                       ))
                     )}
@@ -276,10 +294,25 @@ export default function WlaIndentPage() {
           </Card>
         </>
       )}
+      {byAtm ? (
+        <EditByAtm
+          onClose={() => setByAtm(false)}
+          onOpen={(r) => {
+            setByAtm(false)
+            if (r.status === 'Draft' || r.status === 'Rejected') setEditing(r)
+            else update({ id: r.indentId }, { replace: true })
+          }}
+        />
+      ) : null}
       {editing ? (
         <IndentForm
           row={editing === 'new' ? null : editing}
           wlas={wlas}
+          onSwitch={(r) => {
+            if (r.status === 'Draft' || r.status === 'Rejected') return setEditing(r)
+            setEditing(null)
+            update({ id: r.indentId }, { replace: true })
+          }}
           onClose={() => setEditing(null)}
           onSaved={(r) => {
             setEditing(null)
@@ -300,13 +333,66 @@ export default function WlaIndentPage() {
   )
 }
 
+/**
+ * "Edit by ATM ID" (17.12.2026): type / pick the ATM ID → its open indent (Draft / Rejected = edit form; Raised = view,
+ * where the requested amount can be revised). The FR name, mobile, branch and Sol ID come from the masters.
+ */
+function EditByAtm({ onClose, onOpen }: { onClose: () => void; onOpen: (r: WlaIndentRow) => void }) {
+  const toast = useToast()
+  const { sites } = useSites()
+  const [atm, setAtm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [none, setNone] = useState<string | null>(null)
+  const go = async (v = atm) => {
+    const a = v.trim().toUpperCase()
+    if (!a) return toast.error('Enter the ATM ID')
+    setBusy(true)
+    setNone(null)
+    try {
+      onOpen(await get<WlaIndentRow>(`/wla-indents/open/${encodeURIComponent(a)}`))
+    } catch (e) {
+      const msg = (e as Error).message
+      if (/open axis indent/i.test(msg)) setNone(`${a} has no open indent (Draft, Rejected or Raised). Use “New indent” to raise one.`)
+      else toast.error(msg)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open
+      title="Edit by ATM ID"
+      description="Opens the ATM’s open indent: Draft / Rejected indents are edited, a Raised one can have its requested amount revised."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={() => void go()}>
+            Open indent
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <AtmSearch sites={sites} value={atm} onChange={setAtm} onPick={(s) => (setAtm(s.atmId), void go(s.atmId))} />
+        {none ? <Alert tone="info">{none}</Alert> : null}
+      </div>
+    </Modal>
+  )
+}
+
 /** Save (Draft): ATM from the Site Master, note counts (amount = their total) or the amount alone. */
-function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null; wlas: string[]; onClose: () => void; onSaved: (r: WlaIndentRow) => void }) {
+function IndentForm({ row, wlas, onClose, onSaved, onSwitch }: { row: WlaIndentRow | null; wlas: string[]; onClose: () => void; onSaved: (r: WlaIndentRow) => void; onSwitch: (r: WlaIndentRow) => void }) {
   const toast = useToast()
   const { sites } = useSites()
   const [atm, setAtm] = useState(row?.atmId ?? '')
   const [site, setSite] = useState<Site | undefined>()
   const [fr, setFr] = useState(row?.franchiseeName ?? '')
+  const [info, setInfo] = useState({ frMobile: row?.frMobile ?? '', branch: row?.branch ?? '', solId: row?.solId ?? '' })
+  const [openIndent, setOpenIndent] = useState<OpenIndent | null>(null)
+  const [revised, setRevised] = useState(row?.revisedRequestedAmountPaise ? String(row.revisedRequestedAmountPaise / 100) : '')
   const [date, setDate] = useState(row?.indentDate ?? todayIso())
   const [wla, setWla] = useState(row?.wla ?? 'HPY')
   const [den, setDen] = useState<Denoms>(row?.denominations ?? { d100: 0, d200: 0, d500: 0 })
@@ -322,25 +408,41 @@ function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null;
     setSite(s)
     setAtm(s ? s.atmId : typed)
     setFr('')
+    setInfo({ frMobile: '', branch: '', solId: '' })
+    setOpenIndent(null)
     if (!s) return
-    get<{ franchiseeName: string; wla: string }>(`/wla-indents/lookup/${encodeURIComponent(s.atmId)}`)
+    get<Lookup>(`/wla-indents/lookup/${encodeURIComponent(s.atmId)}`)
       .then((r) => {
         setFr(r.franchiseeName)
+        setInfo({ frMobile: r.frMobile, branch: r.branch, solId: r.solId })
         if (!row) setWla(r.wla)
+        // edit by ATM ID: the ATM already has an open indent (other than the one being edited)
+        if (r.openIndent && r.openIndent.indentId !== row?.indentId) setOpenIndent(r.openIndent)
       })
       .catch((e: Error) => toast.error(e.message))
+  }
+  const switchTo = async (id: string) => {
+    try {
+      onSwitch(await apiCall(() => get<WlaIndentRow>(`/wla-indents/${encodeURIComponent(id)}`), 'Could not open the indent'))
+    } catch {
+      /* toast shown */
+    }
   }
   const save = async (submit: boolean) => {
     const s = site ?? resolveSite(atm)
     if (!s && !row) return toast.error(atm.trim() ? `ATM "${atm.trim()}" was not found in the Site Master` : 'Pick the ATM ID')
     const typed = amount.trim() ? Math.round(Number(amount) * 100) : undefined
     if (!byNotes && (!typed || Number.isNaN(typed) || typed <= 0)) return toast.error('Enter the note counts or the indent amount')
+    const rev = revised.trim() ? Math.round(Number(revised) * 100) : undefined
+    if (rev !== undefined && (Number.isNaN(rev) || rev <= 0)) return toast.error('Enter a valid revised requested amount')
     const body = {
       atmOrSite: s?.atmId ?? row?.atmId,
       indentDate: date,
       wla: wla.trim() || undefined,
       denominations: den,
       indentAmountPaise: byNotes ? undefined : typed,
+      // blank on an edit clears a revised amount set before (create: omitted)
+      revisedRequestedAmountPaise: rev ?? (row?.revisedRequestedAmountPaise ? null : undefined),
       requestedBy: requestedBy.trim() || undefined,
       referenceNo: referenceNo.trim(),
       remarks: remarks.trim(),
@@ -374,8 +476,8 @@ function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null;
     <Modal
       open
       size="xl"
-      title={row ? `Edit ${row.indentId}` : 'New WLA indent'}
-      description="FR name comes from the Site Master. With note counts the indent amount is their total."
+      title={row ? `Edit ${row.indentId}` : 'New Axis indent'}
+      description="FR name, mobile, branch and Sol ID come from the Site Master / Axis account mapping. With note counts the indent amount is their total."
       onClose={onClose}
       footer={
         <>
@@ -398,6 +500,22 @@ function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null;
         <Field label="FR Name">
           <Input value={fr} readOnly placeholder="Filled after picking the ATM" />
         </Field>
+        {openIndent ? (
+          <Alert tone="warning" className="sm:col-span-2">
+            <span className="flex flex-wrap items-center gap-2">
+              {atm} already has an open indent {openIndent.indentId} ({openIndent.status}, {ddmmyyyy(openIndent.indentDate)}, {rs(openIndent.indentAmountPaise)}).
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => void switchTo(openIndent.indentId)}>
+                {openIndent.status === 'Raised' ? 'Open it' : 'Edit it instead'}
+              </Button>
+            </span>
+          </Alert>
+        ) : null}
+        <Field label="Mobile">
+          <Input value={info.frMobile} readOnly placeholder="FR mobile" />
+        </Field>
+        <Field label="Branch / Sol ID" hint="Axis Indent account mapping">
+          <Input value={[info.branch, info.solId].filter(Boolean).join(' · ')} readOnly placeholder="From the account mapping" />
+        </Field>
         <Field label="Indent Date" required>
           <Input type="date" value={date} onChange={onSelect(setDate)} />
         </Field>
@@ -410,6 +528,9 @@ function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null;
         {count('d500')}
         <Field label="Indent Amount (₹)" required hint={byNotes ? 'Total of the notes' : 'Or enter the note counts'}>
           <Input inputMode="decimal" value={byNotes ? String(byNotes / 100) : amount} readOnly={!!byNotes} onChange={onSelect((v) => setAmount(v.replace(/[^\d.]/g, '')))} />
+        </Field>
+        <Field label="Revised Requested Amount (₹)" hint="Optional — caps the issued amount">
+          <Input inputMode="decimal" value={revised} onChange={onSelect((v) => setRevised(v.replace(/[^\d.]/g, '')))} />
         </Field>
         <Field label="Requested By" hint="Blank = you">
           <Input value={requestedBy} onChange={onSelect(setRequestedBy)} />
@@ -433,7 +554,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
   const toast = useToast()
   const [r, setR] = useState<WlaIndentRow | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [act, setAct] = useState<'review' | 'approve' | 'reject' | 'issue' | 'withdraw' | null>(null)
+  const [act, setAct] = useState<'review' | 'approve' | 'reject' | 'issue' | 'withdraw' | 'revise' | null>(null)
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayIso())
   const [text, setText] = useState('')
@@ -455,7 +576,9 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
   // RBAC phase 6: chain ops.wla-indent.indent step buttons (legacy / shadow → today's opsCan rule, unchanged)
   const WLA = 'ops.wla-indent.indent'
   const chainReview = canChain(WLA, 'Review', can.review)
-  const chainApprove = canChain(WLA, 'Approve', can.approve)
+  // hide Approve for a user who already signed this round or may not sign the next step (the server would refuse)
+  const signoff = useChainApproveState(WLA, r?.status === 'Raised' ? r.indentId : null, 'Approve', signKey)
+  const chainApprove = canChain(WLA, 'Approve', can.approve) && !signoff.hide
   const chainReject = canChain(WLA, ['Approve', 'Review'], can.review || can.approve)
   const done = () => {
     setAct(null)
@@ -482,7 +605,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
     setAct(a)
     setText('')
     setDate(todayIso())
-    setAmount(r ? String(((a === 'withdraw' ? r.issuedAmountPaise : r.indentAmountPaise) ?? 0) / 100) : '')
+    setAmount(r ? String(((a === 'withdraw' ? r.issuedAmountPaise : r.revisedRequestedAmountPaise ?? r.indentAmountPaise) ?? 0) / 100) : '')
   }
   const paise = Math.round(Number(amount) * 100)
   const confirm = () => {
@@ -490,12 +613,13 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
     if (act === 'approve') return run('approve', { note: text.trim() || undefined }, 'Indent approved')
     if (act === 'reject') return text.trim().length < 3 ? toast.error('Give the reason') : run('reject', { reason: text.trim() }, 'Indent rejected')
     if (!paise || Number.isNaN(paise) || paise <= 0) return toast.error('Enter the amount')
+    if (act === 'revise') return run('revise', { revisedRequestedAmountPaise: paise }, 'Requested amount revised')
     if (act === 'issue') return run('issue', { issuedAmountPaise: paise, issuedDate: date, referenceNo: text.trim() || undefined }, 'Issue recorded')
     if (act === 'withdraw') return run('withdraw', { withdrawnAmountPaise: paise, withdrawnDate: date }, 'Withdrawal recorded')
   }
   const s = r?.status
   return (
-    <Modal open size="xl" title={r ? `${r.indentId} · ${r.atmId}` : 'WLA indent'} description={r ? `${r.franchiseeName} · ${ddmmyyyy(r.indentDate)}` : undefined} onClose={onClose}
+    <Modal open size="xl" title={r ? `${r.indentId} · ${r.atmId}` : 'Axis indent'} description={r ? `${r.franchiseeName} · ${ddmmyyyy(r.indentDate)}` : undefined} onClose={onClose}
       footer={
         r ? (
           <>
@@ -512,6 +636,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
                 Submit
               </Button>
             ) : null}
+            {s === 'Raised' && can.create ? <Button variant="secondary" onClick={() => open('revise')}>Revise amount</Button> : null}
             {s === 'Raised' && chainReview ? <Button variant="secondary" onClick={() => open('review')}>Review</Button> : null}
             {s === 'Raised' && chainReject ? <Button variant="danger" onClick={() => open('reject')}>Reject</Button> : null}
             {s === 'Raised' && chainApprove ? <Button onClick={() => open('approve')}>Approve</Button> : null}
@@ -535,19 +660,23 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             </Badge>
             {r.rejectReason && r.status === 'Rejected' ? <span className="text-[12px] text-rose-700">Rejected: {r.rejectReason}</span> : null}
           </div>
-          {r.status === 'Raised' ? <ChainSignoffs chain={WLA} refId={r.indentId} reloadKey={signKey} /> : null}
+          {r.status === 'Raised' ? <ChainSignoffs chain={WLA} refId={r.indentId} data={signoff.signoffs} /> : null}
+          {r.status === 'Raised' && signoff.reason ? <p className="text-[12px] text-muted">{signoff.reason}</p> : null}
           <Card>
             <DetailList
               items={[
                 { label: 'ATM / Site', value: `${r.atmId} · ${r.siteId}` },
                 { label: 'FR Name', value: r.franchiseeName },
+                { label: 'Mobile', value: r.frMobile || null },
+                { label: 'Branch / Sol ID', value: [r.branch, r.solId].filter(Boolean).join(' · ') || null },
                 { label: 'WLA', value: r.wla },
                 { label: 'Indent Date', value: ddmmyyyy(r.indentDate) },
                 { label: 'Indent Amount', value: rs(r.indentAmountPaise) },
+                { label: 'Revised Requested Amount', value: r.revisedRequestedAmountPaise != null ? rs(r.revisedRequestedAmountPaise) : null },
                 { label: 'Notes (100 / 200 / 500)', value: `${r.denominations?.d100 ?? 0} / ${r.denominations?.d200 ?? 0} / ${r.denominations?.d500 ?? 0}` },
                 { label: 'Requested By', value: r.requestedBy },
-                { label: 'Issued', value: r.issuedAmountPaise != null ? `${rs(r.issuedAmountPaise)} on ${ddmmyyyy(r.issuedDate)}` : null },
-                { label: 'Withdrawn', value: r.withdrawnAmountPaise != null ? `${rs(r.withdrawnAmountPaise)} on ${ddmmyyyy(r.withdrawnDate)}` : null },
+                { label: 'Revised Issued Amount', value: r.issuedAmountPaise != null ? `${rs(r.issuedAmountPaise)} on ${ddmmyyyy(r.issuedDate)}` : null },
+                { label: 'Indent Withdrawn Amount', value: r.withdrawnAmountPaise != null ? `${rs(r.withdrawnAmountPaise)} on ${ddmmyyyy(r.withdrawnDate)}` : null },
                 { label: 'Reference No.', value: r.referenceNo || null },
                 { label: 'Finance review', value: r.reviewedByName ? `${r.reviewedByName}${r.reviewNote ? ` — ${r.reviewNote}` : ''}` : null },
                 { label: 'Approved by', value: r.approvedByName ?? null },
@@ -558,10 +687,14 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
           </Card>
           {act ? (
             <Card className="space-y-2 p-3">
-              <p className="text-[13px] font-semibold text-ink">{{ review: 'Finance review', approve: 'Approve indent', reject: 'Reject indent', issue: 'Record issue', withdraw: 'Record withdrawal' }[act]}</p>
-              {act === 'issue' || act === 'withdraw' ? (
+              <p className="text-[13px] font-semibold text-ink">{{ review: 'Finance review', approve: 'Approve indent', reject: 'Reject indent', issue: 'Record issue', withdraw: 'Record withdrawal', revise: 'Revise the requested amount' }[act]}</p>
+              {act === 'revise' ? (
+                <Field label="Revised requested amount (₹)" required hint="The issued amount cannot exceed it">
+                  <Input inputMode="decimal" value={amount} onChange={onSelect((v) => setAmount(v.replace(/[^\d.]/g, '')))} />
+                </Field>
+              ) : act === 'issue' || act === 'withdraw' ? (
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <Field label={act === 'issue' ? 'Issued amount (₹)' : 'Withdrawn amount (₹)'} required>
+                  <Field label={act === 'issue' ? 'Revised issued amount (₹)' : 'Withdrawn amount (₹)'} required>
                     <Input inputMode="decimal" value={amount} onChange={onSelect((v) => setAmount(v.replace(/[^\d.]/g, '')))} />
                   </Field>
                   <Field label={act === 'issue' ? 'Issued date' : 'Withdrawn date'}>

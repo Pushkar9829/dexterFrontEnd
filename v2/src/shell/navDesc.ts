@@ -9,7 +9,7 @@ export const NAV_DESC: Record<string, string> = {
   '/operations/mis': 'MIS reports, AI insights and escalation rules',
   '/operations/hamp-report': 'HAMP compliance by site and month',
   '/operations/calling': 'Franchisee / site calls, status and follow-ups',
-  '/operations/wla-indent': 'Cash indents to the WLA: raise, approve, issue and withdraw',
+  '/operations/wla-indent': 'Axis cash indents: raise, approve, issue and withdraw',
   '/operations/non-txn': 'Zero-transaction ATM days, complaint dockets and monthly penalties',
   '/operations/dms': 'Daily DMS figures per ATM and the Franchisee ATM Report',
   '/operations/ai-overview': 'Insights, rules and escalations',

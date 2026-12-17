@@ -8,6 +8,7 @@ import { actorName, loadHierarchy, nowIso, useHierarchy, wid } from '@/data/work
 import {
   OPS_ACTIONS,
   OPS_MODULES,
+  opsModuleLabel,
   OPS_ROLES,
   RBAC_TO_OPS,
   SPEC_TEXT,
@@ -162,7 +163,7 @@ export function OverrideDialog({ ops, open, employeeId, onClose }: { ops: Ops; o
         <Field label="Module" required>
           <Select value={ov.module} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => change({ module: e.target.value as OpsModule })}>
             {OPS_MODULES.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{opsModuleLabel(m)}</option>
             ))}
           </Select>
         </Field>
@@ -230,7 +231,7 @@ export function OverridesTable({ ops, employeeId }: { ops: Ops; employeeId?: str
       <ReasonDialog
         open={!!removing}
         title="Remove override?"
-        description={removing ? `${ops.empName(removing.employeeId)} · ${removing.effect} ${removing.module} › ${removing.action}` : undefined}
+        description={removing ? `${ops.empName(removing.employeeId)} · ${removing.effect} ${opsModuleLabel(removing.module)} › ${removing.action}` : undefined}
         confirmLabel="Remove override"
         danger
         reasonLabel="Reason"
@@ -274,7 +275,7 @@ export function EmployeeOpsRights({ employeeId }: { employeeId: string }) {
           rowKey={(m: OpsModule) => m}
           minWidth={640}
           columns={[
-            { key: 'm', header: 'Module', cell: (m: OpsModule) => <span className="font-medium text-ink">{m}</span> },
+            { key: 'm', header: 'Module', cell: (m: OpsModule) => <span className="font-medium text-ink">{opsModuleLabel(m)}</span> },
             {
               key: 'e',
               header: 'Allowed actions',
@@ -370,7 +371,7 @@ export function OpsPermissionsPanel() {
             <span className="flex items-center gap-2">
               <Select className="w-48" value={mod} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMod(e.target.value as OpsModule)} aria-label="Operations module">
                 {OPS_MODULES.map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>{opsModuleLabel(m)}</option>
                 ))}
               </Select>
               {ops.canEdit ? (
@@ -412,7 +413,7 @@ export function OpsPermissionsPanel() {
           rowKey={(m: OpsModule) => m}
           minWidth={1000}
           columns={[
-            { key: 'm', header: 'Module', cell: (m: OpsModule) => <span className="font-medium text-ink">{m}</span> },
+            { key: 'm', header: 'Module', cell: (m: OpsModule) => <span className="font-medium text-ink">{opsModuleLabel(m)}</span> },
             ...OPS_ROLES.map((r) => ({
               key: r,
               header: r,
@@ -483,7 +484,7 @@ export function OpsPermissionsPanel() {
           </Select>
           <Select className="w-48" value={chk.module} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setChk({ ...chk, module: e.target.value as OpsModule })} aria-label="Module">
             {OPS_MODULES.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{opsModuleLabel(m)}</option>
             ))}
           </Select>
           <Select className="w-40" value={chk.action} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setChk({ ...chk, action: e.target.value as OpsAction })} aria-label="Action">
@@ -494,7 +495,7 @@ export function OpsPermissionsPanel() {
         </div>
         <div className="px-4 py-3">
           <Alert tone={allowed ? 'success' : 'error'} title={allowed ? 'Allowed' : 'Access denied'}>
-            {ops.empName(chkEmp)} · {chk.module} › {chk.action}. Roles: {chkRoles.length ? chkRoles.join(', ') : 'none mapped'}. Effective actions: {effectiveActions(s, chkRoles, chk.module, chkEmp).join(', ') || 'none'}
+            {ops.empName(chkEmp)} · {opsModuleLabel(chk.module)} › {chk.action}. Roles: {chkRoles.length ? chkRoles.join(', ') : 'none mapped'}. Effective actions: {effectiveActions(s, chkRoles, chk.module, chkEmp).join(', ') || 'none'}
             {chkOverrides.length ? `. Override: ${chkOverrides.map((o) => o.effect).join(', ')}` : ''}
           </Alert>
         </div>
