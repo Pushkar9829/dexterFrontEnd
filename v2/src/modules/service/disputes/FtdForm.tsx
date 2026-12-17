@@ -10,6 +10,7 @@ import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { Icon } from '~/ds/icons'
 import { openStored } from '~/modules/legal/shared'
 import { useSites } from '@/data/network'
@@ -341,11 +342,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
             </Select>
           </Field>
           <Field label="TXN Type" required htmlFor="ftd-type">
-            <Select id="ftd-type" value={f.txnType} onChange={(e: SelectEv) => set('txnType', e.target.value)}>
-              {FTD_TXN_TYPES.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </Select>
+            <MasterSelect id="ftd-type" masterKey="ftdTxnTypes" value={f.txnType} onChange={(v) => set('txnType', v)} current={existing?.txnType} fallback={FTD_TXN_TYPES} />
           </Field>
         </div>
         {/* client 14.12.2026: the ATM's details as boxes, as on the other operations forms */}

@@ -7,6 +7,7 @@ import { fmtDt, fmtLeft, rupees } from '@/pages/operations/recon2/util'
 import { MActionBar, MBanner, MButton, MConfirm, MFacts, MField, MInput, MScreen, MSelect, MTextarea, cx } from '../../ui'
 import { MBlock } from '../complaints/parts'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
+import { useMasterOptions } from '~/lib/masters'
 
 type Picked = { key: string; name: string; size: number; kind: EvidenceKind; file?: File }
 const KIND_ICON: Record<EvidenceKind, typeof FileText> = { 'Transaction confirmation': Receipt, 'EOD details': FileText, 'Video evidence': Film, Document: FileText }
@@ -34,7 +35,10 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
   const [remarks, setRemarks] = useState('')
   const ffm = r.fundingModel === 'Full Funding'
   // v1 extras: Nature of Incident (FFM only), Adjusted Amt (₹) and "Communication & Remarks"
-  const [nature, setNature] = useState(r.natureOfIncident && NATURES_OF_INCIDENT.includes(r.natureOfIncident) ? r.natureOfIncident : '')
+  const [nature, setNature] = useState(r.natureOfIncident && r.natureOfIncident !== SF_NATURE_OF_INCIDENT ? r.natureOfIncident : '')
+  // admin-editable masters (cbNatureOfIncident without the SF-only value, cbTxnConfirmations); consts = offline fallback
+  const natures = useMasterOptions('cbNatureOfIncident', { current: nature || undefined, fallback: NATURES_OF_INCIDENT }).options.filter((o) => o.value !== SF_NATURE_OF_INCIDENT)
+  const txnConfirmations = useMasterOptions('cbTxnConfirmations', { fallback: TXN_CONFIRMATIONS }).options
   const [adjusted, setAdjusted] = useState(r.adjustedAmount !== undefined ? String(r.adjustedAmount) : '0')
   const [hitachiEmailDate, setHitachiEmailDate] = useState(r.hitachiEmailDate ?? '')
   const [emailResponseDate, setEmailResponseDate] = useState(r.emailResponseDate ?? '')
@@ -130,8 +134,10 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
             <MField label="Nature of Incident" required htmlFor="cb-nature">
               <MSelect id="cb-nature" value={nature} onChange={(e) => setNature(e.target.value)}>
                 <option value="">Select</option>
-                {NATURES_OF_INCIDENT.map((n) => (
-                  <option key={n}>{n}</option>
+                {natures.map((n) => (
+                  <option key={n.value} value={n.value}>
+                    {n.label}
+                  </option>
                 ))}
               </MSelect>
             </MField>
@@ -142,8 +148,10 @@ export function EvidenceForm({ r, now, onDone }: { r: ChargeBackDisputeRecord; n
           <MField label="Transaction confirmation" required htmlFor="cb-confirm">
             <MSelect id="cb-confirm" value={confirmTxn} onChange={(e) => setConfirmTxn(e.target.value)}>
               <option value="">Select</option>
-              {TXN_CONFIRMATIONS.map((t) => (
-                <option key={t}>{t}</option>
+              {txnConfirmations.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
               ))}
             </MSelect>
           </MField>

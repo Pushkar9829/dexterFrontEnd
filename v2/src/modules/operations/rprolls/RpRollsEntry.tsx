@@ -16,6 +16,7 @@ import {
 } from '@/data/rpRolls'
 import { Alert, Button, Field, Input, Loading, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { DropZone, Section, fmtSize, onSelect } from '../shared'
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -60,6 +61,9 @@ export default function RpRollsEntry() {
   const editId = params.get('id') || ''
   const [init] = useState(() => (editId ? { form: EMPTY, sample: false } : initial()))
   const [f, setF] = useState<FormState>(init.form)
+  // admin-editable masters: hub locations ('hubLocations') and logistics companies (dak 'couriers'); consts = offline fallback
+  const hubs = useMasterOptions('hubLocations', { current: f.hubLocations || undefined, fallback: HUB_LOCATIONS_LIST }).options
+  const couriers = useMasterOptions('couriers', { fallback: COURIER_LIST }).options
   const [editing, setEditing] = useState<RpRollRecord | null>(null)
   const [editError, setEditError] = useState('')
   useEffect(() => {
@@ -285,8 +289,10 @@ export default function RpRollsEntry() {
         <div className="grid gap-3 p-4 md:grid-cols-12">
           <Field label="Hub Locations" className="md:col-span-3">
             <Select value={f.hubLocations} onChange={set('hubLocations')}>
-              {(HUB_LOCATIONS_LIST.includes(f.hubLocations) || !f.hubLocations ? HUB_LOCATIONS_LIST : [f.hubLocations, ...HUB_LOCATIONS_LIST]).map((h) => (
-                <option key={h}>{h}</option>
+              {hubs.map((h) => (
+                <option key={h.value} value={h.value}>
+                  {h.label}
+                </option>
               ))}
             </Select>
           </Field>
@@ -315,8 +321,8 @@ export default function RpRollsEntry() {
           <Field label="Logistics Company" required error={req(f.dispatchedViaCourierName)} hint="Search the list or type a new name">
             <Input list="rp-couriers" value={f.dispatchedViaCourierName} onChange={set('dispatchedViaCourierName')} placeholder="Search e.g. DTDC, Blue Dart…" autoComplete="off" />
             <datalist id="rp-couriers">
-              {COURIER_LIST.map((c) => (
-                <option key={c} value={c} />
+              {couriers.map((c) => (
+                <option key={c.value} value={c.value} />
               ))}
             </datalist>
           </Field>

@@ -16,6 +16,7 @@ import { MoneyInput } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { siteAccounts } from '~/modules/finance/lookup'
 import { openFile } from '~/modules/finance/lib'
 import { AckBlock, MiniTable, NoAccess, Section, StatusPill, day, inr, onSelect, signedInr, when } from '../shared'
@@ -450,6 +451,11 @@ function CorrectDialog({ r, onClose }: { r: EodRecord; onClose: () => void }) {
     cashAmountPaise: r.cash ? inr(r.cash.amount) : '—', cashRemarks: r.cash?.remarks ?? '—', category: r.category ?? '—', auditReason: r.auditReason ?? '—', auditReasonOther: r.auditReasonOther ?? '—',
   }
   const fields = EOD_CORRECTABLE_FIELDS.filter((f) => (r.type === 'Cash Audit' || !f.key.startsWith('audit')) && (r.cash || !f.key.startsWith('cash')))
+  // admin-editable masters; the record's stored value stays listed (marked inactive) when it was deactivated
+  const masterOpts = {
+    category: useMasterOptions('eodCategories', { current: r.category, fallback: EOD_CATEGORIES }).options,
+    auditReason: useMasterOptions('eodAuditReasons', { current: r.auditReason, fallback: AUDIT_REASONS }).options,
+  }
   const set = (k: EodCorrectableKey) => (v: string) => (setVals((p) => ({ ...p, [k]: v })), setErr(''))
   const save = async () => {
     setBusy(true)
@@ -481,8 +487,10 @@ function CorrectDialog({ r, onClose }: { r: EodRecord; onClose: () => void }) {
               {f.key === 'category' || f.key === 'auditReason' ? (
                 <Select value={vals[f.key] ?? ''} onChange={onSelect(set(f.key))}>
                   <option value="">No change</option>
-                  {(f.key === 'category' ? EOD_CATEGORIES : AUDIT_REASONS).map((o) => (
-                    <option key={o}>{o}</option>
+                  {masterOpts[f.key].map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
                   ))}
                 </Select>
               ) : (

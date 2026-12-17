@@ -6,6 +6,7 @@ import { AUDIT_REASONS, CBR_DENOMS, COUNTER_SLIP_RULE, EOD_CATEGORIES, EOD_PURPO
 import { todayIso } from '@/pages/operations/eod2/fmt'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { MActionBar, MBanner, MButton, MCard, MEmpty, MField, MFilePick, MInput, MScreen, MSelect, MSheet, inr, MTextarea } from '../../ui'
 import { AckBox, Steps, SumRow, signed, type Lang } from '../ops/parts'
 import { useStep } from '../ops/data'
@@ -41,6 +42,9 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
     setF((p) => ({ ...p, auditReason: m === 'Random' ? RANDOM_REASON : p.auditReason === RANDOM_REASON ? '' : p.auditReason, auditReasonOther: m === 'Random' ? '' : p.auditReasonOther }))
   }
   const [f, setF] = useState({ siteId: mySites[0]?.siteId ?? '', eodDate: todayIso(), category: '', auditReason: '', auditReasonOther: '', slipNo: '', slipDate: todayIso(), slipAmount: '', declaredCash: '' })
+  // admin-editable masters (eodCategories / eodAuditReasons); the store consts are the offline fallback
+  const categories = useMasterOptions('eodCategories', { fallback: EOD_CATEGORIES }).options
+  const auditReasons = useMasterOptions('eodAuditReasons', { fallback: AUDIT_REASONS }).options
   const [file, setFile] = useState<{ name: string; size: number } | null>(null)
   const [rawSlip, setRawSlip] = useState<File | null>(null)
   const [lang, setLang] = useState<Lang>('Hindi')
@@ -142,8 +146,10 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
           <MField label="EOD category" required={!!site && categoryRequired(site)} hint={site && categoryRequired(site) ? undefined : 'Optional for self-funding sites.'} error={err('category')}>
             <MSelect value={f.category} onChange={(e) => set('category')(e.target.value)} invalid={!!err('category')}>
               <option value="">{site && categoryRequired(site) ? 'Select' : 'Optional (SF)'}</option>
-              {EOD_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
               ))}
             </MSelect>
           </MField>
@@ -152,8 +158,10 @@ export function NewEod({ frId, onNcr }: { frId: string; onNcr: () => void }) {
               <MField label="Why the cash audit?" required error={err('auditReason')}>
                 <MSelect value={f.auditReason} onChange={(e) => set('auditReason')(e.target.value)} invalid={!!err('auditReason')}>
                   <option value="">Select</option>
-                  {AUDIT_REASONS.map((c) => (
-                    <option key={c}>{c}</option>
+                  {auditReasons.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
                   ))}
                 </MSelect>
               </MField>

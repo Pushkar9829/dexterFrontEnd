@@ -17,6 +17,7 @@ import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorSta
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { useDebouncedSearch, useUrlFilters } from '~/lib/listState'
 import { inr, onSelect } from '../shared'
 
@@ -278,7 +279,11 @@ function VarianceBadge({ r }: { r: CashLoadingRow }) {
 
 /* ---------- SF checklist (browser-only demo store) ---------- */
 
+/** SF checklist statuses: admin-editable master 'opsChecklistStatuses' (shared with HAMP); SF_STATUS_OPTIONS = offline fallback. */
+const useSfStatuses = () => useMasterOptions('opsChecklistStatuses', { fallback: SF_STATUS_OPTIONS }).options
+
 function SfTab({ f }: { f: Filters }) {
+  const statuses = useSfStatuses()
   const toast = useToast()
   const rows = cashLoadingOverviewStore.use()
   const { values, update } = f
@@ -340,8 +345,8 @@ function SfTab({ f }: { f: Filters }) {
           <Select className="w-60!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
             <option value="">All statuses</option>
             <option value="EMPTY">Pending / not selected</option>
-            {SF_STATUS_OPTIONS.map((o) => (
-              <option key={o} value={o}>{o}</option>
+            {statuses.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
           {hasFilter ? (
@@ -390,8 +395,8 @@ function SfTab({ f }: { f: Filters }) {
                     aria-label={`Status for ${r.atmId}`}
                   >
                     <option value="">Select status</option>
-                    {SF_STATUS_OPTIONS.map((o) => (
-                      <option key={o} value={o}>{o}</option>
+                    {statuses.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </Select>
                 </span>
@@ -406,6 +411,7 @@ function SfTab({ f }: { f: Filters }) {
 }
 
 function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => void }) {
+  const statuses = useSfStatuses()
   const toast = useToast()
   const [v, setV] = useState({ spoc: 'Harsh', machineType: 'NCR' as SfMachineType, atmId: '', franchiseeName: '', cbrDate: '02.11.2026', counterDate: '02.11.2026', status: '' })
   const set = (k: keyof typeof v) => onSelect((x) => setV((p) => ({ ...p, [k]: x })))
@@ -468,8 +474,8 @@ function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => 
         <Field label="Status" className="sm:col-span-2">
           <Select value={v.status} onChange={set('status')}>
             <option value="">Select status</option>
-            {SF_STATUS_OPTIONS.map((o) => (
-              <option key={o} value={o}>{o}</option>
+            {statuses.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
         </Field>

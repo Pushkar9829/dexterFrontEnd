@@ -18,6 +18,7 @@ import {
 } from '@/data/rpRolls'
 import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { resolveSite } from '~/lib/siteRef'
@@ -26,7 +27,8 @@ import { DropZone, fmtSize, onSelect } from '../shared'
 type SortField = 'sn' | 'atmId' | 'machineType' | 'franchiseeName' | 'mobile' | 'frAddressWithPin' | 'dispatchedViaCourierName' | 'docketNo' | 'dispatchDate' | 'deliveryStatusDate' | 'status'
 const SORTABLE: SortField[] = ['sn', 'atmId', 'machineType', 'franchiseeName', 'mobile', 'frAddressWithPin', 'dispatchedViaCourierName', 'docketNo', 'dispatchDate', 'deliveryStatusDate', 'status']
 // "More filters" courier list: the entry form's logistics companies
-const FILTER_COURIERS = COURIER_LIST
+/** Logistics companies: the dak 'couriers' master (admin-editable); COURIER_LIST = offline fallback. */
+const useCourierValues = () => useMasterOptions('couriers', { fallback: COURIER_LIST }).options.map((o) => o.value)
 
 /** Current status: the delivery status (older sheet rows kept it in Remarks). */
 const statusOf = (r: RpRollRecord) => r.status || r.remarks || ''
@@ -475,7 +477,8 @@ function MoreFiltersModal({ courier, pin, machine, onApply, onClose }: { courier
   const [c, setC] = useState(courier)
   const [p, setP] = useState(pin)
   const [m, setM] = useState(machine)
-  const couriers = FILTER_COURIERS.includes(courier) || !courier ? FILTER_COURIERS : [...FILTER_COURIERS, courier]
+  const list = useCourierValues()
+  const couriers = list.includes(courier) || !courier ? list : [...list, courier]
   return (
     <Modal
       open
@@ -555,6 +558,7 @@ function DeleteModal({ record, onClose }: { record: RpRollRecord; onClose: () =>
 /** client UAT 15.12.2026: the dak desk fills the dispatch of a franchise app request (or corrects a dispatch). */
 function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord; onClose: () => void; onSaved: () => void }) {
   const toast = useToast()
+  const courierList = useCourierValues()
   const [f, setF] = useState({
     despatchChallanNo: record.despatchChallanNo || '',
     courierName: record.dispatchedViaCourierName || '',
@@ -599,7 +603,7 @@ function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord;
         <Field label="Docket Number" required><Input value={f.docketNo} onChange={set('docketNo')} /></Field>
         <Field label="Logistics Company" required hint="Search the list or type a new name">
           <Input list="rp-fill-couriers" value={f.courierName} onChange={set('courierName')} autoComplete="off" />
-          <datalist id="rp-fill-couriers">{COURIER_LIST.map((c) => <option key={c} value={c} />)}</datalist>
+          <datalist id="rp-fill-couriers">{courierList.map((c) => <option key={c} value={c} />)}</datalist>
         </Field>
         <Field label="Delivery Date"><Input type="date" value={f.deliveryStatusDate} onChange={set('deliveryStatusDate')} /></Field>
         <Field label="Status">

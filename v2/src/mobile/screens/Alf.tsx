@@ -9,6 +9,7 @@ import { errMsg } from '@/data/opsApi'
 import { fmtDate, useMyScope } from '@/pages/mobile/data/mobileSession'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { MBanner, MButton, MEmpty, MField, MHero, MInput, MList, MPill, MRow, MScreen, MSection, MSegment, MSelect, MSkeleton, MTextarea, inr } from '../ui'
 import { FranchiseBar } from './ops/parts'
 import { useActionAccess } from '../nav'
@@ -16,6 +17,7 @@ import { useActionAccess } from '../nav'
 /** Daily indent / withdrawal (/my/cash-submissions): the server takes View Own / Create on either cash register. */
 const CASH_KEYS = ['ops.cbr', 'ops.cash-loading']
 
+/** fallback of the admin-editable 'alfPurposes' master (mock mode / offline) */
 const PURPOSES = ['High weekend / festival demand', 'Delayed settlement credit', 'Cash-out risk (low cassette balance)', 'Salary-day demand', 'Bank holiday buffer', 'Other'] as const
 type AlfRow = { alfId: string; atmId: string; requestDate: string; requestedAmountPaise: number; approvedAmountPaise?: number; purpose: string; status: string }
 type SubRow = { submissionId: string; atmId: string; date: string; dailyIndentPaise: number; cashWithdrawalPaise: number; usedBy?: string }
@@ -56,7 +58,9 @@ function AlfTab() {
   const canRequest = useActionAccess()('ops.alf', 'Request', true) // POST /my/alf/records: ALF · Request
   const [atmId, setAtm] = useState('')
   const [amount, setAmount] = useState('')
-  const [purpose, setPurpose] = useState<string>(PURPOSES[0])
+  const purposes = useMasterOptions('alfPurposes', { fallback: PURPOSES }).options
+  const [picked, setPurpose] = useState('')
+  const purpose = picked || purposes[0]?.value || ''
   const [remarks, setRemarks] = useState('')
   const [busy, setBusy] = useState(false)
   const atm = atmId || sfSites[0]?.atmId || ''
@@ -95,8 +99,10 @@ function AlfTab() {
             </MField>
             <MField label="Purpose" required>
               <MSelect value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-                {PURPOSES.map((p) => (
-                  <option key={p}>{p}</option>
+                {purposes.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
                 ))}
               </MSelect>
             </MField>

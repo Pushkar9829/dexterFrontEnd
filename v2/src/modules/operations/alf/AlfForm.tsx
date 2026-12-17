@@ -11,6 +11,7 @@ import { canCreateRole, checkSiteFor } from '@/data/cbr'
 import { ALF_PURPOSES, alfLoader, alfStore, saveAlf, useAlf } from '@/pages/operations/alf/alfData'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { onSelect, todayIso } from '../shared'
 
 const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading' }, { label: 'ALF register', to: '/operations/alf' }]
@@ -180,12 +181,7 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
             <Input type="number" min={0} value={amount} onChange={onSelect(setAmount)} />
           </Field>
           <Field label="Purpose / reason" required>
-            <Select value={purpose} onChange={onSelect(setPurpose)}>
-              <option value="">Select</option>
-              {ALF_PURPOSES.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </Select>
+            <MasterSelect masterKey="alfPurposes" value={purpose} onChange={setPurpose} current={existing?.purpose} fallback={ALF_PURPOSES} />
           </Field>
           <Field label="Remarks" className="sm:col-span-2">
             <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} />

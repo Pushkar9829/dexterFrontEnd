@@ -16,6 +16,7 @@ import { Alert, Badge, Button, Card, DetailList, ErrorState, Field, Input, Modal
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { NoAccess, onSelect, todayIso } from '../shared'
 import { AtmSearch } from '../sumitForm'
 
@@ -401,12 +402,8 @@ function IndentForm({ row, wlas, onClose, onSaved }: { row: WlaIndentRow | null;
           <Input type="date" value={date} onChange={onSelect(setDate)} />
         </Field>
         <Field label="WLA" hint="Operator the cash is indented from">
-          <Input value={wla} list="wla-options" onChange={onSelect(setWla)} />
-          <datalist id="wla-options">
-            {wlas.map((w) => (
-              <option key={w} value={w} />
-            ))}
-          </datalist>
+          {/* admin-editable master 'wlaOperators' (HPY locked: the default); the indent's stored operator stays selectable */}
+          <MasterSelect masterKey="wlaOperators" value={wla} onChange={setWla} current={row?.wla} fallback={wlas} />
         </Field>
         {count('d100')}
         {count('d200')}

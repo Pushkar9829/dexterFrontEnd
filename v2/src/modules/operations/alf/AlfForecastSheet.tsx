@@ -14,6 +14,7 @@ import { errMsg } from '@/data/opsApi'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { inr, onSelect, todayIso } from '../shared'
 import { RupeeInput, dmy } from '../business/common'
@@ -279,7 +280,7 @@ function AlfForm({ rec, header, onSaved, onCancel }: { rec?: AlfFc; header: Head
     if (!atm) x.atmId = 'ATM ID is required'
     else if (lookup === 'missing' || (!site && lookup !== 'busy')) x.atmId = `${atm} not found in the Site Master`
     if (!e.type) x.type = 'Select the ALF type'
-    if (!e.requestedTo) x.requestedTo = 'Select HPY or Bank'
+    if (!e.requestedTo) x.requestedTo = 'Select who the ALF is requested to'
     const amt = toPaise(e.amount)
     if (!Number.isFinite(amt) || amt <= 0) x.amount = 'Enter the requested amount'
     if (!e.start) x.start = 'Funding date is required'
@@ -337,12 +338,7 @@ function AlfForm({ rec, header, onSaved, onCancel }: { rec?: AlfFc; header: Head
             </Select>
           </Field>
           <Field label="Requested To" required error={err.requestedTo}>
-            <Select value={e.requestedTo} invalid={!!err.requestedTo} onChange={onSelect(set('requestedTo'))}>
-              <option value="">Select</option>
-              {REQUESTED_TO.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </Select>
+            <MasterSelect masterKey="alfRequestedTo" value={e.requestedTo} invalid={!!err.requestedTo} onChange={set('requestedTo')} current={rec?.requestedTo} fallback={REQUESTED_TO} />
           </Field>
           <Field label="Requested Amount" required error={err.amount}>
             <RupeeInput value={e.amount} invalid={!!err.amount} placeholder="0" onChange={set('amount')} aria-label="Requested amount" />

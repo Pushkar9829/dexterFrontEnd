@@ -18,6 +18,7 @@ import { Alert, Badge, Button, Card, CardHeader, DetailList, Field, Input, Modal
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { resolveSite } from '~/lib/siteRef'
 import { siteAccounts } from '~/modules/finance/lookup'
 import { NoAccess, fmtSize, inr, onSelect, todayIso } from '../shared'
@@ -230,12 +231,7 @@ function EodRequestForm() {
             {type === 'Cash Audit' ? (
               <>
                 <Field label="Cash audit reason" required error={errors.auditReason}>
-                  <Select value={f.auditReason ?? ''} onChange={onSelect(set('auditReason'))} invalid={!!errors.auditReason}>
-                    <option value="">Select</option>
-                    {AUDIT_REASONS.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </Select>
+                  <MasterSelect masterKey="eodAuditReasons" value={f.auditReason ?? ''} onChange={set('auditReason')} invalid={!!errors.auditReason} fallback={AUDIT_REASONS} />
                 </Field>
                 {f.auditReason?.startsWith('Other') ? (
                   <Field label="Describe the requirement or dispute" required error={errors.auditReasonOther}>

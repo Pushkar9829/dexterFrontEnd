@@ -6,6 +6,7 @@ import { rupees } from '@/pages/operations/recon2/util'
 import { fmtDate } from '@/pages/mobile/data/mobileSession'
 import { MBanner, MFacts, MField, MFilePick, MInput, MSelect, MTextarea } from '../../ui'
 import { MBlock } from '../complaints/parts'
+import { useMasterOptions } from '~/lib/masters'
 
 type P = { f: FtdInput; set: <K extends keyof FtdInput>(k: K, v: FtdInput[K]) => void; errors: Record<string, string> }
 
@@ -17,6 +18,8 @@ export const STEP_KEYS = { txn: ['atmId', 'txnDate', 'rrn', 'amount'], customer:
 
 export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
   const info = atmInfo(f.atmId)
+  // admin-editable master 'ftdTxnTypes' (FTD_TXN_TYPES = offline fallback); the draft's stored type stays listed
+  const txnTypes = useMasterOptions('ftdTxnTypes', { current: f.txnType || undefined, fallback: FTD_TXN_TYPES }).options
   return (
     <>
       <MField label="ATM ID" required htmlFor="ftd-atm" error={errors.atmId} hint={`Site ${info.siteId} · ${info.funding}${info.funding !== 'Self Funding' ? ' (failed txn disputes are mainly for Self Funding sites)' : ''}`}>
@@ -37,8 +40,10 @@ export function TxnStep({ f, set, errors, atms }: P & { atms: string[] }) {
       </div>
       <MField label="TXN Type" htmlFor="ftd-type">
         <MSelect id="ftd-type" value={f.txnType} onChange={(e) => set('txnType', e.target.value)}>
-          {FTD_TXN_TYPES.map((t) => (
-            <option key={t}>{t}</option>
+          {txnTypes.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
           ))}
         </MSelect>
       </MField>

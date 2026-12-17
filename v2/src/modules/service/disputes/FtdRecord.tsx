@@ -36,6 +36,7 @@ import { sourceLabel, sourceRecordsFor } from '@/pages/operations/recon2/atmDire
 import { uploadPicked } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { AuditPanel, FTD_BASE, FilePick, Info, ReasonDialog, SignedInAs, SiteLink, SourceBox, Stepper, Timeline, errText, fmtDt, ftdEmailStatus, must, rupees, useFreshRecord, useNow, useRep, type PickedFile } from './shared'
 
 type InputEv = React.ChangeEvent<HTMLInputElement>
@@ -302,11 +303,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           <div className="space-y-2 rounded-lg border border-line p-3">
             <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">Bank / recipient response</p>
             <Field label="From" htmlFor="ftd-resp-from">
-              <Select id="ftd-resp-from" value={respFrom} onChange={(e: SelectEv) => setRespFrom(e.target.value as ResponseFrom)}>
-                {RESPONSE_FROM.map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
-              </Select>
+              <MasterSelect id="ftd-resp-from" masterKey="ftdResponseFrom" value={respFrom} onChange={(v) => v && setRespFrom(v as ResponseFrom)} fallback={RESPONSE_FROM} />
             </Field>
             <Field label="Response" htmlFor="ftd-resp-text">
               <Textarea id="ftd-resp-text" rows={3} value={respText} onChange={(e: TextEv) => setRespText(e.target.value)} />
@@ -361,12 +358,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             <p className="text-[13px] font-semibold text-ink">Resolution</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <Field label="Outcome" htmlFor="ftd-outcome">
-                <Select id="ftd-outcome" value={outcome} onChange={(e: SelectEv) => setOutcome(e.target.value)}>
-                  <option value="">Select</option>
-                  {FTD_OUTCOMES.map((o) => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </Select>
+                <MasterSelect id="ftd-outcome" masterKey="ftdOutcomes" value={outcome} onChange={setOutcome} fallback={FTD_OUTCOMES} />
               </Field>
               <Field label="Note / reference" htmlFor="ftd-res-note">
                 <Input id="ftd-res-note" value={resNote} onChange={(e: InputEv) => setResNote(e.target.value)} />

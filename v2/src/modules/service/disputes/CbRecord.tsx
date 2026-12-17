@@ -43,6 +43,7 @@ import { sourceLabel, sourceRecordsFor } from '@/pages/operations/recon2/atmDire
 import { uploadPicked, useReminderProcessor } from '@/pages/operations/recon2/util'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { MasterSelect } from '~/lib/MasterSelect'
 import {
   AuditPanel,
   CB_BASE,
@@ -91,6 +92,9 @@ const editableOf = (r: ChargeBackDisputeRecord): CbEditable => ({
   fundingModel: r.fundingModel,
 })
 const statusTone = (s: string) => (s === 'Overdue' || s === 'Escalated' ? 'danger' : s === 'Closed' ? 'success' : /Pending|Draft|Awaiting/.test(s) ? 'warning' : 'info')
+
+/** Fallback of the admin-editable 'cbBankStatuses' master (offline / mock mode). */
+const CB_BANK_STATUSES = ['Under review', 'Clarification sought', 'Pre-arbitration', 'Decision received']
 
 export default function CbRecord() {
   const { id = '' } = useParams()
@@ -449,11 +453,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                   <div className="grid gap-3 md:grid-cols-2">
                     <div className="space-y-2 rounded-lg border border-line p-3">
                       <Field label="Bank / NPCI status" htmlFor="cb-fu-status">
-                        <Select id="cb-fu-status" value={fuStatus} onChange={(e: SelectEv) => setFuStatus(e.target.value)}>
-                          {['Under review', 'Clarification sought', 'Pre-arbitration', 'Decision received'].map((o) => (
-                            <option key={o}>{o}</option>
-                          ))}
-                        </Select>
+                        <MasterSelect id="cb-fu-status" masterKey="cbBankStatuses" value={fuStatus} onChange={setFuStatus} fallback={CB_BANK_STATUSES} />
                       </Field>
                       <Field label="Follow-up note" htmlFor="cb-fu-note">
                         <Input id="cb-fu-note" value={fuNote} onChange={(e: InputEv) => setFuNote(e.target.value)} />
@@ -464,12 +464,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     </div>
                     <div className="space-y-2 rounded-lg border border-line p-3">
                       <Field label="Final outcome" htmlFor="cb-outcome">
-                        <Select id="cb-outcome" value={outcome} onChange={(e: SelectEv) => setOutcome(e.target.value)}>
-                          <option value="">Select</option>
-                          {CB_OUTCOMES.map((o) => (
-                            <option key={o}>{o}</option>
-                          ))}
-                        </Select>
+                        <MasterSelect id="cb-outcome" masterKey="cbOutcomes" value={outcome} onChange={setOutcome} fallback={CB_OUTCOMES} />
                       </Field>
                       <Field label="Closure note" htmlFor="cb-close-note">
                         <Input id="cb-close-note" value={closeNote} onChange={(e: InputEv) => setCloseNote(e.target.value)} />
@@ -735,11 +730,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
       <p className="text-xs font-semibold text-ink">Evidence on behalf of {r.franchiseName}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Transaction confirmation" required htmlFor="cb-ob-txn">
-          <Select id="cb-ob-txn" value={txn} onChange={(e: SelectEv) => e.target.value && setTxn(e.target.value)}>
-            {TXN_CONFIRMATIONS.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </Select>
+          <MasterSelect id="cb-ob-txn" masterKey="cbTxnConfirmations" value={txn} onChange={(v) => v && setTxn(v)} fallback={TXN_CONFIRMATIONS} />
         </Field>
         <Field label="Remarks" htmlFor="cb-ob-remarks">
           <Input id="cb-ob-remarks" value={remarks} onChange={(e: InputEv) => setRemarks(e.target.value)} />

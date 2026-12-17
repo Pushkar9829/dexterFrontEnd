@@ -18,10 +18,12 @@ import { Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagin
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterLabel, useMasterOptions } from '~/lib/masters'
+import { MasterSelect } from '~/lib/MasterSelect'
 import { NoAccess, onSelect, todayIso } from '../shared'
 import { AtmSearch } from '../sumitForm'
 
-/** Purpose / Topic options in the client's order (server: calling/model CALL_PURPOSES). */
+/** Purpose / Topic: admin-editable master 'callPurposes'; this list (client's order) is its seed and the offline fallback. */
 export const CALL_PURPOSES = [
   'Monthly EOD', 'Counter Slip', 'EOD Reconciliation', 'Pending Documentation', 'Cash Loading (WLA)', 'Settlement / Payout', 'CBR Data Update', 'HAMP Status',
   'Security Deposit', 'Account Mapping', 'KYC / PVC Status', 'Agreement / LOI', 'TDS / GST Compliance', 'Payout Update', 'CBR / Cash Replenishment',
@@ -68,6 +70,8 @@ export default function CallingModule() {
   // DOC range (from / to) optional; "Due follow-ups" lists rows whose Next Calling Date is `date` (default today).
   const { values, page, update } = useUrlFilters(['from', 'to', 'date', 'view', 'q', 'spoc', 'status', 'purpose', 'siteType', 'sort'] as const)
   const [limit, setLimit] = usePageSize(10)
+  const purposeOptions = useMasterOptions('callPurposes', { fallback: CALL_PURPOSES, current: values.purpose || undefined }).options
+  const purposeLabel = useMasterLabel('callPurposes')
   const [draft, setDraft] = useState(values.q)
   useEffect(() => setDraft(values.q), [values.q])
   const due = values.view === 'due'
@@ -234,9 +238,9 @@ export default function CallingModule() {
                 </Select>
                 <Select value={values.purpose} onChange={onSelect((purpose) => update({ purpose }))} aria-label="Purpose / Topic" className="w-52">
                   <option value="">All purposes</option>
-                  {CALL_PURPOSES.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
+                  {purposeOptions.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
                     </option>
                   ))}
                 </Select>
@@ -332,7 +336,7 @@ export default function CallingModule() {
                             </select>
                           </td>
                           <td className={`${TD} font-mono text-[12.5px] whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
-                          <td className={`${TD} text-ink-soft`}>{r.purpose}</td>
+                          <td className={`${TD} text-ink-soft`}>{purposeLabel(r.purpose)}</td>
                           <td className={TD}>
                             <select
                               value={r.callStatus || ''}
@@ -496,14 +500,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       <div className="grid gap-3 sm:grid-cols-2">
         <AtmSearch sites={sites} value={atm} pickedSiteId={site?.siteId} onChange={(v) => pick(resolveSite(v), v)} onPick={(s) => pick(s, s.atmId)} />
         <Field label="Purpose / Topic" required>
-          <Select value={purpose} onChange={onSelect(setPurpose)}>
-            <option value="">Select purpose</option>
-            {CALL_PURPOSES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </Select>
+          <MasterSelect masterKey="callPurposes" value={purpose} onChange={setPurpose} placeholder="Select purpose" fallback={CALL_PURPOSES} />
         </Field>
         <Field label="Date of Calling (DOC)" required>
           <Input type="date" value={date} max={todayIso()} onChange={onSelect(setDate)} />

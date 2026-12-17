@@ -18,6 +18,7 @@ import { Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagin
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { useMasterOptions } from '~/lib/masters'
 import { onSelect } from '../shared'
 import { AtmSearch, FetchedBoxes, useAtmDetails } from '../sumitForm'
 
@@ -30,15 +31,8 @@ const STATUS_CLASS: Record<string, string> = {
   'Discussion Pending at FR End': 'border-blue-200 bg-blue-50/70 text-blue-800',
   'Manually can add by setup': 'border-purple-200 bg-purple-50/70 text-purple-800',
 }
-const STATUS_FILTERS: [string, string][] = [
-  ['Hamp Updated', 'Hamp Updated'],
-  ['HAMP Not Open', 'HAMP Not Open'],
-  ['FR Wrong Feeding', 'FR Wrong Feeding'],
-  ['Counter Not Received', 'Counter Not Received'],
-  ['Discussion Pending at FR End', 'Discussion Pending'],
-  ['Manually can add by setup', 'Manual Setup'],
-  ['EMPTY', 'Unselected'],
-]
+/** Statuses: admin-editable master 'opsChecklistStatuses' ('Hamp Updated' locked: the KPI counts it); HAMP_STATUS_OPTIONS = offline fallback. */
+const useHampStatuses = () => useMasterOptions('opsChecklistStatuses', { fallback: HAMP_STATUS_OPTIONS }).options
 /** dd.mm.yyyy ↔ yyyy-mm-dd (the register stores dates as written in the sheet: dd.mm.yyyy). */
 const toIso = (v: string) => (/^\d{2}\.\d{2}\.\d{4}$/.test(v) ? `${v.slice(6, 10)}-${v.slice(3, 5)}-${v.slice(0, 2)}` : '')
 const fromIso = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(8, 10)}.${v.slice(5, 7)}.${v.slice(0, 4)}` : v)
@@ -88,6 +82,8 @@ export default function HampReport() {
   const [limit, setLimit] = usePageSize(50)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [adding, setAdding] = useState(false)
+  const statusOptions = useHampStatuses()
+  const statusFilters: [string, string][] = [...statusOptions.map((o): [string, string] => [o.value, o.label]), ['EMPTY', 'Unselected']]
   const [editing, setEditing] = useState<{ id: string; field: 'cbrDate' | 'counterDate' } | null>(null)
   const tab: HampViewType = values.tab === 'crm' ? 'CRM' : 'ATM'
   const date = values.date || DEFAULT_DATE
@@ -183,7 +179,7 @@ export default function HampReport() {
             <span className="font-medium text-muted">Status:</span>
             <select value={values.status} onChange={onSelect((status) => update({ status }))} className="bg-transparent text-[12px] font-semibold text-ink focus:outline-none" aria-label="Status">
               <option value="">All ({tabRows.length})</option>
-              {STATUS_FILTERS.map(([v, l]) => (
+              {statusFilters.map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
                   {v === 'Hamp Updated' ? ` (${updated})` : ''}
@@ -280,12 +276,12 @@ export default function HampReport() {
                           className={`w-full max-w-[230px] cursor-pointer rounded-lg border px-2 py-1 text-[12px] font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[r.status] ?? 'border-line bg-paper text-ink-soft'}`}
                         >
                           <option value="">Select</option>
-                          {HAMP_STATUS_OPTIONS.map((o) => (
-                            <option key={o} value={o}>
-                              {o}
+                          {statusOptions.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
                             </option>
                           ))}
-                          {r.status && !(HAMP_STATUS_OPTIONS as readonly string[]).includes(r.status) ? <option value={r.status}>{r.status}</option> : null}
+                          {r.status && !statusOptions.some((o) => o.value === r.status) ? <option value={r.status}>{r.status}</option> : null}
                         </select>
                       </td>
                       <td className={TD}>{dateCell(r, 'counterDate')}</td>
@@ -315,6 +311,7 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
   const { sites } = useSites()
   const prev = dayBefore(date)
   const [f, setF] = useState({ spoc: '', atmId: '', franchiseeName: '', cbrDate: prev, counterDate: prev, status: '' })
+  const statusOptions = useHampStatuses()
   const [site, setSite] = useState<Site | undefined>()
   const [busy, setBusy] = useState(false)
   const details = useAtmDetails(site)
@@ -394,9 +391,9 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
         <Field label={labelsOf(tab === 'ATM', date).status} className="sm:col-span-2">
           <select value={f.status} onChange={set('status')} className={`h-9 w-full rounded-lg border px-2.5 text-[13px] font-medium focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[f.status] ?? 'border-line bg-paper text-ink'}`}>
             <option value="">Select (Select Status)</option>
-            {HAMP_STATUS_OPTIONS.map((o) => (
-              <option key={o} value={o}>
-                {o}
+            {statusOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </select>

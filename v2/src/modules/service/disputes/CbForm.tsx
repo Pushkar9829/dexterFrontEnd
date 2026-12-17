@@ -12,10 +12,13 @@ import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { Alert, Button, Input, Modal, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions, type SelectOption } from '~/lib/masters'
 import { CB_BASE, useRep } from './shared'
 
 type Tab = 'FFM' | 'SF'
 type Ev = React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+// natures of incident / error descriptions: admin-editable masters 'cbNatureOfIncident' / 'cbErrorDescriptions' (these
+// lists are their seeds and the offline fallback); "Add Option" still adds a one-off value for this form only
 const NATURE_DEFAULT = [...NATURES_OF_INCIDENT, SF_NATURE_OF_INCIDENT, 'Representment Filed', 'Arbitration Accepted']
 const ERROR_DEFAULT = ['POWER INTERRUPTION D TRXN STATUS JAM', 'TRXN STATUS JAM', 'SHUTTER OPEN TIMEOUT', 'PARTIAL CASH DISPENSED', 'NETWORK TIMEOUT / COMM FAIL', 'CARD RETRACTED / PURGE ERROR']
 const SEND_STATUS = ['Send', 'DONE', 'Pending']
@@ -59,8 +62,13 @@ export default function CbForm() {
   const { sites } = useSites()
   const [tab, setTab] = useState<Tab>('FFM')
   const [f, setF] = useState(EMPTY)
-  const [natures, setNatures] = useState(NATURE_DEFAULT)
-  const [errorsList, setErrorsList] = useState(ERROR_DEFAULT)
+  const natureMaster = useMasterOptions('cbNatureOfIncident', { fallback: NATURE_DEFAULT }).options
+  const errorMaster = useMasterOptions('cbErrorDescriptions', { fallback: ERROR_DEFAULT }).options
+  const [extraNatures, setNatures] = useState<string[]>([])
+  const [extraErrors, setErrorsList] = useState<string[]>([])
+  const withExtra = (base: SelectOption[], extra: string[]) => [...base, ...extra.filter((v) => !base.some((o) => o.value === v)).map((v) => ({ value: v, label: v }))]
+  const natures = withExtra(natureMaster, extraNatures)
+  const errorsList = withExtra(errorMaster, extraErrors)
   const [adding, setAdding] = useState<null | 'nature' | 'error'>(null)
   const [newOption, setNewOption] = useState('')
   const [files, setFiles] = useState<File[]>([])
@@ -78,7 +86,7 @@ export default function CbForm() {
   const switchTab = (t: Tab) => {
     if (t === tab) return
     setTab(t)
-    setF((p) => ({ ...p, atmId: '', nature: t === 'SF' ? SF_NATURE_OF_INCIDENT : NATURE_DEFAULT[0]! }))
+    setF((p) => ({ ...p, atmId: '', nature: t === 'SF' ? SF_NATURE_OF_INCIDENT : (natures[0]?.value ?? NATURE_DEFAULT[0]!) }))
     setErrors({})
   }
 
@@ -203,7 +211,9 @@ export default function CbForm() {
     <Row label="Nature of Incident" required icon="fileText" error={fe('nature')}>
       <select className={`${ctl} cursor-pointer`} value={f.nature} onChange={set('nature')}>
         {natures.map((n) => (
-          <option key={n}>{n}</option>
+          <option key={n.value} value={n.value}>
+            {n.label}
+          </option>
         ))}
       </select>
       <AddOption onClick={() => (setAdding('nature'), setNewOption(''))} />
@@ -213,7 +223,9 @@ export default function CbForm() {
     <Row label="Error Description" required icon="fileText" error={fe('error')}>
       <select className={`${ctl} cursor-pointer`} value={f.error} onChange={set('error')}>
         {errorsList.map((n) => (
-          <option key={n}>{n}</option>
+          <option key={n.value} value={n.value}>
+            {n.label}
+          </option>
         ))}
       </select>
       <AddOption label={label} onClick={() => (setAdding('error'), setNewOption(''))} />
