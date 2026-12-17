@@ -167,8 +167,8 @@ export const NAV: NavGroup[] = [
       c('/governance/live-sessions', 'Sessions', 'power', 'live sessions terminate'),
       c('/governance/login-history', 'Login history', 'history', 'logins'),
       c('/governance/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
-      c('/governance/security-audit', 'Audit log', 'inbox', 'audit trail'),
-      c('/master-data/audit', 'Master data audit log', 'history', 'master data audit log old new value changes'),
+      // 17.12.2026: audit logs are off the menu until one module-wise audit log is built (recording continues;
+      // /governance/security-audit, /master-data/audit, /governance/atm-audit-trail, /setup/workflow-audit still open by URL).
     ],
   },
   {

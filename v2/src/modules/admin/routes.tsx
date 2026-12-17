@@ -71,6 +71,5 @@ export const nav = [
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },
-  { path: '/governance/atm-audit-trail', label: 'Audit trail', icon: 'history', group: 'Sites & franchises', keywords: 'atm audit trail pdf download esign activity ip device history' },
   { path: '/reports', label: 'Reports', icon: 'chart', group: 'Reports', keywords: 'mis export schedules saved views data reports' },
 ]

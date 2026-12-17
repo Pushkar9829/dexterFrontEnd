@@ -28,7 +28,6 @@ const TILES = [
   { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/master-data/staff', icon: 'users', tag: '§8.6' },
   { title: 'Masters (dropdown lists)', sub: 'Project type, plan, site type, settlement, machine, engineer, TIS and every other dropdown list.', to: '/setup/masters', icon: 'layers', tag: '§8' },
   { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/master-data/tis', icon: 'fileText', tag: '§16' },
-  { title: 'Audit log', sub: 'Who changed what and when — old and new value for every master change.', to: '/master-data/audit', icon: 'history', tag: '§25' },
 ]
 
 const DEPTS: Department[] = ['Project', 'Legal', 'Finance', 'Operations', 'Technical']

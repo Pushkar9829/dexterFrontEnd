@@ -29,7 +29,8 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 // Tile names match the titles of the pages they open.
 const WF_TITLES: Record<string, string> = { '/setup/hierarchy': 'Hierarchy & escalation matrix', '/setup/checklists': 'Installation checklist setup' }
 // Shown in Communications (Workflow tasks, Email templates), not here.
-const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates'])
+// Installation checklists are final (17.12.2026). Workflow audit: off until the module-wise audit log is built (17.12.2026).
+const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates', '/setup/workflow-audit', '/setup/checklists'])
 
 function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }) {
   return (

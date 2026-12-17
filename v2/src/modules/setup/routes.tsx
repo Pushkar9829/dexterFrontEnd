@@ -20,7 +20,6 @@ const Hierarchy = lazy(() => import('./workflow/Hierarchy'))
 const EmailLog = lazy(() => import('./workflow/EmailLog'))
 const Notifications = lazy(() => import('./workflow/Notifications'))
 const AddressMaster = lazy(() => import('./workflow/AddressMaster'))
-const Checklists = lazy(() => import('./workflow/Checklists'))
 const WorkflowAudit = lazy(() => import('./workflow/WorkflowAudit'))
 
 export const routes = (
@@ -42,7 +41,8 @@ export const routes = (
     <Route path="/setup/email-log" element={<EmailLog />} />
     <Route path="/setup/notifications" element={<Notifications />} />
     <Route path="/setup/address-master" element={<AddressMaster />} />
-    <Route path="/setup/checklists" element={<Checklists />} />
+    {/* Installation checklists are final (17.12.2026): no edit screen. */}
+    <Route path="/setup/checklists" element={<Navigate to="/setup" replace />} />
     <Route path="/setup/workflow-audit" element={<WorkflowAudit />} />
   </>
 )
