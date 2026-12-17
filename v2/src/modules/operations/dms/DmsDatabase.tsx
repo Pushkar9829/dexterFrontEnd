@@ -25,11 +25,12 @@ const MONEY = ['dispensePaise', 'icdPaise', 'reconSwitchPaise', 'disputePaise', 
 type MoneyKey = (typeof MONEY)[number]
 const SIGNED: MoneyKey[] = ['disputePaise', 'reconSwitchPaise']
 type Hist = { at: string; by: string; text: string; diff?: { field: string; from: unknown; to: unknown }[] }
-type DmsRow = { dmsId: string; atmId: string; siteId?: string; frId?: string; transDate: string; reportMonth: string; indentIssuedDate: string; source?: string; updatedByName?: string; createdByName?: string; history?: Hist[] } & Record<MoneyKey, number>
-type Totals = Partial<Record<MoneyKey, number>> & { atms?: number; rows?: number; days?: number }
-type ListRes = { items: DmsRow[]; total: number; totals: Totals }
+/** CRM rows come with the excluded (Deposit TXN) amounts as null (17.12.2026). */
+type DmsRow = { dmsId: string; atmId: string; siteId?: string; frId?: string; machine?: Machine; transDate: string; reportMonth: string; indentIssuedDate: string; source?: string; updatedByName?: string; createdByName?: string; history?: Hist[] } & Record<MoneyKey, number>
+type Totals = Partial<Record<MoneyKey, number | null>> & { atms?: number; rows?: number; days?: number }
+type ListRes = { items: DmsRow[]; total: number; totals: Totals; byType?: Record<string, Partial<Record<Machine, number>>> }
 type MailItem = { atmId: string; frId: string; franchiseName: string; siteType: string; email: string; rows: number; status: string; sentAt: string | null; sentByName: string; attempts: number; error: string }
-type Summary = { atmId: string; siteId: string; frId: string; franchiseName: string; siteType: string; month: string; monthLabel: string; rows: DmsRow[]; totals: Totals; subject: string; mail: (Omit<MailItem, 'rows'> & { rows: number }) | null }
+type Summary = { atmId: string; siteId: string; frId: string; franchiseName: string; siteType: string; machine?: Machine; month: string; monthLabel: string; rows: DmsRow[]; totals: Totals; subject: string; mail: (Omit<MailItem, 'rows'> & { rows: number }) | null }
 
 /** Columns in the client's order (key → label); money keys are paise. */
 const COLS: { key: 'atmId' | 'transDate' | 'indentIssuedDate' | MoneyKey; label: string }[] = [
@@ -38,6 +39,20 @@ const COLS: { key: 'atmId' | 'transDate' | 'indentIssuedDate' | MoneyKey; label:
   { key: 'indentIssuedPaise', label: 'Indent Issued' }, { key: 'indentWithdrawnPaise', label: 'Indent Withdrawn' }, { key: 'cashBalancePaise', label: 'Cash Balance as On 11:00 PM' },
 ]
 const LABEL: Record<string, string> = Object.fromEntries(COLS.map((c) => [c.key, c.label]))
+// WhatsApp UAT 17.12.2026: DMS has two types — FFM (Field Force Management) and SF (Support Function) — each with CRM and
+// ATM machines; for CRM the Deposit TXN data (Customer Deposit (ICD)) is excluded: not shown, not counted in totals.
+// Type = Site Master funding model (siteType FFM / SF), machine = Site Master machine type (CRM, else ATM).
+type Machine = 'CRM' | 'ATM'
+const DMS_TYPES = [
+  { key: 'FFM', label: 'Field Force Management' },
+  { key: 'SF', label: 'Support Function' },
+] as const
+const MACHINES: Machine[] = ['CRM', 'ATM']
+/** Money columns left out per machine. */
+const EXCLUDED: Record<Machine, MoneyKey[]> = { CRM: ['icdPaise'], ATM: [] }
+const shown = (machine?: string) => (k: MoneyKey) => !(machine === 'CRM' && EXCLUDED.CRM.includes(k))
+const colsOf = (machine?: string) => COLS.filter((c) => !isMoney(c.key) || shown(machine)(c.key))
+const EXCLUDED_HINT = 'Deposit TXN is excluded for CRM machines'
 const isMoney = (k: string): k is MoneyKey => (MONEY as readonly string[]).includes(k)
 const rupee = (p: number | null | undefined) => {
   if (p == null) return '—'
@@ -62,7 +77,7 @@ export default function DmsDatabase() {
   const canView = role !== 'Franchisee' && opsCan('DMS', 'View')
   const canExport = opsCan('DMS', 'Export')
   const canEdit = accessCan('ops.dms-admin', 'Edit', role === 'Super Admin' || role === 'Admin', role) // server: DMS_ADMIN_ONLY (catalogue ops.dms-admin)
-  const { values, page, update } = useUrlFilters(['view', 'q', 'atm', 'month', 'from', 'to', 'funding', 'sort'] as const)
+  const { values, page, update } = useUrlFilters(['view', 'q', 'atm', 'month', 'from', 'to', 'funding', 'machine', 'sort'] as const)
   const view = values.view === 'summary' || values.view === 'mail' ? values.view : 'list'
   const [months, setMonths] = useState<string[]>([])
   const [tick, setTick] = useState(0)
@@ -152,7 +167,7 @@ export default function DmsDatabase() {
   )
 }
 
-type Vals = Record<'view' | 'q' | 'atm' | 'month' | 'from' | 'to' | 'funding' | 'sort', string>
+type Vals = Record<'view' | 'q' | 'atm' | 'month' | 'from' | 'to' | 'funding' | 'machine' | 'sort', string>
 type Upd = (next: Partial<Record<keyof Vals | 'page', string | number>>, opts?: { replace?: boolean }) => void
 
 function ListView({ values, page, update, months, tick, reload, canEdit, canExport, onEdit }: { values: Vals; page: number; update: Upd; months: string[]; tick: number; reload: () => void; canEdit: boolean; canExport: boolean; onEdit: (r: DmsRow) => void }) {
@@ -168,8 +183,8 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
   const [deleting, setDeleting] = useState<DmsRow | null>(null)
   const [history, setHistory] = useState<string | null>(null)
   const query = useMemo(
-    () => ({ q: values.q, atmId: values.atm, month: values.month, from: values.from, to: values.to, funding: values.funding, sort: values.sort, page, limit }),
-    [values.q, values.atm, values.month, values.from, values.to, values.funding, values.sort, page, limit],
+    () => ({ q: values.q, atmId: values.atm, month: values.month, from: values.from, to: values.to, funding: values.funding, machine: values.machine, sort: values.sort, page, limit }),
+    [values.q, values.atm, values.month, values.from, values.to, values.funding, values.machine, values.sort, page, limit],
   )
   useEffect(() => {
     let live = true
@@ -193,18 +208,58 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
       toast.error((e as Error).message)
     }
   }
-  const filtersOn = !!(values.q || values.atm || values.month || values.from || values.to || values.funding)
+  const filtersOn = !!(values.q || values.atm || values.month || values.from || values.to || values.funding || values.machine)
   const items = data?.items ?? []
   const t = data?.totals
-  const cols = COLS.length + (canEdit ? 1 : 0) + 1
+  const crmOnly = values.machine === 'CRM'
+  const LIST_COLS = colsOf(values.machine)
+  const show = shown(values.machine)
+  const cols = LIST_COLS.length + (canEdit ? 1 : 0) + 1
+  const count = (ty: string, m?: Machine) => {
+    const x = data?.byType?.[ty]
+    return x ? (m ? x[m] ?? 0 : (x.CRM ?? 0) + (x.ATM ?? 0)) : 0
+  }
+  const seg = (funding: string, machine: string, label: string, n?: number) => {
+    const on = values.funding === funding && values.machine === machine
+    return (
+      <button
+        key={`${funding}-${machine}`}
+        type="button"
+        aria-pressed={on}
+        onClick={() => update({ funding, machine })}
+        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${on ? 'bg-navy-900 text-white' : 'text-ink-soft hover:bg-sunken'}`}
+      >
+        {label}
+        {n !== undefined && data?.byType && !(values.funding || values.machine) ? <span className={`rounded-md px-1.5 text-[11px] ${on ? 'bg-white/20' : 'bg-sunken text-muted'}`}>{n}</span> : null}
+      </button>
+    )
+  }
 
   return (
     <>
       <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Rows" value={data?.total} icon="database" tone="brand" loading={!data} hint={t ? `${t.atms ?? 0} ATM(s)` : undefined} />
         <StatCard label="Actual ATM Dispense" value={t ? rupee(t.dispensePaise) : undefined} icon="trendingUp" tone="info" loading={!data} />
-        <StatCard label="Customer Deposit (ICD)" value={t ? rupee(t.icdPaise) : undefined} icon="wallet" tone="success" loading={!data} />
+        <StatCard
+          label="Customer Deposit (ICD)"
+          value={crmOnly ? 'Excluded' : t ? rupee(t.icdPaise) : undefined}
+          icon="wallet"
+          tone="success"
+          loading={!data && !crmOnly}
+          hint={crmOnly ? EXCLUDED_HINT : values.machine === 'ATM' ? undefined : 'CRM rows not counted'}
+        />
         <StatCard label="Indent Issued / Withdrawn" value={t ? `${rupee(t.indentIssuedPaise)} / ${rupee(t.indentWithdrawnPaise)}` : undefined} icon="arrowLeftRight" tone="warning" loading={!data} />
+      </div>
+      {/* DMS structure (17.12.2026): type FFM / SF × machine CRM / ATM */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1 rounded-xl border border-line bg-paper p-1" role="group" aria-label="DMS type and machine">
+        {seg('', '', 'All')}
+        {DMS_TYPES.map((ty) => (
+          <span key={ty.key} className="flex items-center gap-1 border-l border-line pl-1" title={`${ty.key} — ${ty.label}`}>
+            {seg(ty.key, '', ty.key, count(ty.key))}
+            {MACHINES.map((m) => seg(ty.key, m, `${ty.key} · ${m}`, count(ty.key, m)))}
+          </span>
+        ))}
+        {crmOnly ? <span className="ml-auto px-2 text-[12px] text-muted">{EXCLUDED_HINT}.</span> : null}
       </div>
       <Card className="shrink-0 p-3">
         <form
@@ -225,10 +280,21 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
           </Select>
           <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Trans Date from" title="Trans Date from" className="w-36" />
           <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Trans Date to" title="Trans Date to" className="w-36" />
-          <Select value={values.funding} onChange={onSelect((funding) => update({ funding }))} aria-label="Funding model" className="w-40">
-            <option value="">All funding</option>
-            <option value="FFM">Full Funding (FFM)</option>
-            <option value="SF">Self Funding (SF)</option>
+          <Select value={values.funding} onChange={onSelect((funding) => update({ funding }))} aria-label="DMS type" className="w-52">
+            <option value="">All types</option>
+            {DMS_TYPES.map((ty) => (
+              <option key={ty.key} value={ty.key}>
+                {ty.key} — {ty.label}
+              </option>
+            ))}
+          </Select>
+          <Select value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine" className="w-32">
+            <option value="">CRM + ATM</option>
+            {MACHINES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
           </Select>
           <SearchInput className="min-w-48 flex-1" value={draft} onChange={setDraft} placeholder="Search ATM, site, franchise, date…" aria-label="Search" />
           <Button type="submit" size="sm">
@@ -241,7 +307,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             onClick={() => {
               setDraft('')
               setAtmDraft('')
-              update({ q: '', atm: '', month: '', from: '', to: '', funding: '' })
+              update({ q: '', atm: '', month: '', from: '', to: '', funding: '', machine: '' })
             }}
           >
             Reset
@@ -275,7 +341,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             <table className="w-full min-w-[1250px] border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-navy-900 text-white">
-                  {COLS.map((c) => (
+                  {LIST_COLS.map((c) => (
                     <th key={c.key} className={TH} aria-sort={sortKey === c.key ? (values.sort.startsWith('-') ? 'descending' : 'ascending') : undefined}>
                       <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-brand-200">
                         {c.label}
@@ -311,11 +377,13 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
                         </button>
                       </td>
                       <td className={`${TD} text-center whitespace-nowrap`}>{ddmmyyyy(r.transDate)}</td>
-                      {MONEY.slice(0, 5).map((k) => (
-                        <td key={k} className={`${TD} ${r[k] < 0 ? 'text-danger-700' : ''}`}>
-                          {rupee(r[k])}
-                        </td>
-                      ))}
+                      {MONEY.slice(0, 5)
+                        .filter(show)
+                        .map((k) => (
+                          <td key={k} className={`${TD} ${r[k] < 0 ? 'text-danger-700' : ''} ${r[k] === null ? 'text-subtle' : ''}`} title={r[k] === null ? EXCLUDED_HINT : undefined}>
+                            {r[k] === null ? 'n/a' : rupee(r[k])}
+                          </td>
+                        ))}
                       <td className={`${TD} text-center whitespace-nowrap`}>{ddmmyyyy(r.indentIssuedDate) || '—'}</td>
                       {MONEY.slice(5).map((k) => (
                         <td key={k} className={TD}>
@@ -439,14 +507,16 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
       ) : (
         <>
           <p className="mb-2 text-[13px] text-ink-soft">
-            <b className="font-mono text-ink">{data.atmId}</b> · {data.franchiseName} ({data.frId}) · {data.siteType} · report month <b>{monthLabel(data.month)}</b>
+            <b className="font-mono text-ink">{data.atmId}</b> · {data.franchiseName} ({data.frId}) · {data.siteType}
+            {data.machine ? ` · ${data.machine}` : ''} · report month <b>{monthLabel(data.month)}</b>
+            {data.machine === 'CRM' ? <span className="ml-2 text-[12px] text-muted">({EXCLUDED_HINT})</span> : null}
             <span className="ml-2 text-[12px] text-muted">E-mail subject: {data.subject}</span>
           </p>
           <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
             <table className="w-full min-w-[1150px] border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-navy-900 text-white">
-                  {COLS.map((c) => (
+                  {colsOf(data.machine).map((c) => (
                     <th key={c.key} className={TH}>
                       {c.label}
                     </th>
@@ -459,7 +529,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
                     <tr key={r.dmsId}>
                       <td className={`${TD} text-center font-mono`}>{r.atmId}</td>
                       <td className={`${TD} text-center`}>{ddmmyyyy(r.transDate)}</td>
-                      {MONEY.slice(0, 5).map((k) => (
+                      {MONEY.slice(0, 5).filter(shown(data.machine)).map((k) => (
                         <td key={k} className={`${TD} ${r[k] < 0 ? 'text-danger-700' : ''}`}>
                           {rupee(r[k])}
                         </td>
@@ -474,7 +544,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={COLS.length} className="py-10 text-center text-muted">
+                    <td colSpan={colsOf(data.machine).length} className="py-10 text-center text-muted">
                       No DMS rows for {data.atmId} in {monthLabel(data.month)}.
                     </td>
                   </tr>
@@ -486,7 +556,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
                     <td className={`${TD} text-center`} colSpan={2}>
                       Total ({t.days} day{t.days === 1 ? '' : 's'})
                     </td>
-                    {MONEY.slice(0, 5).map((k) => (
+                    {MONEY.slice(0, 5).filter(shown(data.machine)).map((k) => (
                       <td key={k} className={TD}>
                         {rupee(t[k])}
                       </td>
@@ -621,14 +691,15 @@ function RowModal({ row, onClose, onSaved }: { row?: DmsRow; onClose: () => void
   const [atm, setAtm] = useState(row?.atmId ?? '')
   const [date, setDate] = useState(row?.transDate ?? '')
   const [issued, setIssued] = useState(row?.indentIssuedDate ?? '')
-  const [f, setF] = useState<Record<MoneyKey, string>>(() => Object.fromEntries(MONEY.map((k) => [k, row ? String(row[k] / 100) : ''])) as Record<MoneyKey, string>)
+  const [f, setF] = useState<Record<MoneyKey, string>>(() => Object.fromEntries(MONEY.map((k) => [k, row && row[k] !== null ? String(row[k] / 100) : ''])) as Record<MoneyKey, string>)
   const [busy, setBusy] = useState(false)
   const bad = MONEY.filter((k) => f[k].trim() !== '' && (Number.isNaN(Number(f[k])) || (!SIGNED.includes(k) && Number(f[k]) < 0)))
   const submit = async () => {
     if (!row && !atm.trim()) return toast.error('Enter the ATM ID')
     if (!row && !date) return toast.error('Pick the Trans Date')
     if (bad.length) return toast.error(`Check ${bad.map((k) => LABEL[k]).join(', ')}`)
-    const money = Object.fromEntries(MONEY.map((k) => [k, Math.round(Number(f[k] || 0) * 100)]))
+    // a CRM row's excluded (Deposit TXN) amount is not shown, so it is not sent either (the stored value stays)
+    const money = Object.fromEntries(MONEY.filter((k) => !(row && row[k] === null)).map((k) => [k, Math.round(Number(f[k] || 0) * 100)]))
     setBusy(true)
     try {
       if (row) await apiCall(() => patch(`/dms/${encodeURIComponent(row.dmsId)}`, { ...money, indentIssuedDate: issued }), 'Could not save the row')
@@ -667,8 +738,8 @@ function RowModal({ row, onClose, onSaved }: { row?: DmsRow; onClose: () => void
         <Field label="Indent Issued Date">
           <Input type="date" value={issued} onChange={onSelect(setIssued)} />
         </Field>
-        {MONEY.map((k) => (
-          <Field key={k} label={`${LABEL[k]} (₹)`} hint={SIGNED.includes(k) ? 'May be negative' : undefined} error={bad.includes(k) ? (SIGNED.includes(k) ? 'Enter an amount' : 'Enter an amount ≥ 0') : undefined}>
+        {MONEY.filter((k) => !(row && row[k] === null)).map((k) => (
+          <Field key={k} label={`${LABEL[k]} (₹)`} hint={SIGNED.includes(k) ? 'May be negative' : EXCLUDED.CRM.includes(k) ? 'Not used for CRM machines' : undefined} error={bad.includes(k) ? (SIGNED.includes(k) ? 'Enter an amount' : 'Enter an amount ≥ 0') : undefined}>
             <Input type="number" step="0.01" value={f[k]} placeholder="0" onChange={onSelect((v) => setF((p) => ({ ...p, [k]: v })))} />
           </Field>
         ))}

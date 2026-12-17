@@ -11,15 +11,16 @@ import { MBanner, MCard, MEmpty, MField, MHero, MScreen, MSection, MSelect, MSke
 import { FranchiseBar } from './ops/parts'
 
 type Money = 'dispensePaise' | 'icdPaise' | 'reconSwitchPaise' | 'disputePaise' | 'refundPaise' | 'indentIssuedPaise' | 'indentWithdrawnPaise' | 'cashBalancePaise'
-type Row = { atmId: string; transDate: string; indentIssuedDate: string } & Record<Money, number>
-type Totals = Record<Money, number> & { days: number }
-type Res = { month: string; monthLabel: string; atms: { atmId: string; siteId: string; siteType: string; location: string; rows: Row[]; totals: Totals }[]; totals: Totals; months: string[] }
+// 17.12.2026: CRM machines have no Deposit TXN (ICD) figures — the server sends them as null and they are not shown
+type Row = { atmId: string; transDate: string; indentIssuedDate: string } & Record<Money, number | null>
+type Totals = Record<Money, number | null> & { days: number }
+type Res = { month: string; monthLabel: string; atms: { atmId: string; siteId: string; siteType: string; machine?: 'CRM' | 'ATM'; location: string; rows: Row[]; totals: Totals }[]; totals: Totals; months: string[] }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const label = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ''} ${m.slice(0, 4)}`
 const istMonth = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 7)
 const shift = (m: string, d: number) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + d, 1)).toISOString().slice(0, 7)
-const rs = (p?: number) => {
+const rs = (p?: number | null) => {
   const n = (p ?? 0) / 100
   return `${n < 0 ? '−' : ''}₹${Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 }
@@ -75,10 +76,10 @@ export default function DmsReport() {
                       {r.indentIssuedDate ? <span className="text-[11.5px] text-slate-500">Indent issued {fmtDate(r.indentIssuedDate)}</span> : null}
                     </div>
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
-                      {FIELDS.map((f) => (
+                      {FIELDS.filter((f) => r[f.k] !== null).map((f) => (
                         <div key={f.k} className="flex justify-between gap-2">
                           <dt className="text-slate-500">{f.label}</dt>
-                          <dd className={`font-semibold tabular-nums ${r[f.k] < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{rs(r[f.k])}</dd>
+                          <dd className={`font-semibold tabular-nums ${(r[f.k] ?? 0) < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{rs(r[f.k])}</dd>
                         </div>
                       ))}
                     </dl>
@@ -103,10 +104,10 @@ function Totals({ t }: { t: Totals }) {
         Totals · {t.days} day{t.days === 1 ? '' : 's'}
       </p>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
-        {FIELDS.map((f) => (
+        {FIELDS.filter((f) => t[f.k] !== null).map((f) => (
           <div key={f.k} className="flex justify-between gap-2">
             <dt className="text-slate-500">{f.k === 'cashBalancePaise' ? 'Closing cash balance' : f.label}</dt>
-            <dd className={`font-semibold tabular-nums ${t[f.k] < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{rs(t[f.k])}</dd>
+            <dd className={`font-semibold tabular-nums ${(t[f.k] ?? 0) < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{rs(t[f.k])}</dd>
           </div>
         ))}
       </dl>
