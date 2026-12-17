@@ -116,7 +116,7 @@ export const NAV_DESC: Record<string, string> = {
   '/master-data/audit': 'Old and new value of every master-data change',
   '/setup/masters': 'Every dropdown list: add, rename, reorder, activate / deactivate',
   '/work-management/workflow-tasks': 'Central task list for all modules with escalation and reassignment',
-  '/setup': 'SLA rules, escalation, complaint types, notifications, e-mail log and checklists',
+  '/setup': 'SLA rules, complaint types, notifications and saved addresses',
   '/operations/masters': 'The 15 operational masters and the complaint master',
   '/setup/sla-rules': 'SLA and escalation matrix',
   '/setup/complaint-types': 'Complaint categories, types and FLM required',

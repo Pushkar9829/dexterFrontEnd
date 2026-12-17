@@ -9,9 +9,10 @@ type Tile = { title: string; sub: string; to: string; icon: string; tag: string;
 
 // 17.12.2026: Masters (dropdown lists) has its own System Configuration box; Business settings › Organization unit is
 // read by no other module. Both tiles are off this hub (their pages still open at their own address).
+// 17.12.2026: Escalation contacts and Hierarchy & escalation matrix are off Setup (client); the saved levels,
+// contacts and module owners keep driving escalation. Pages still open at their own address.
 const SETUP_TILES: Tile[] = [
   { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/setup/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
-  { title: 'Escalation contacts', sub: 'Incident escalation tiers and the contact for each level (L1–L5).', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Incident flow · Routing', action: 'Edit contacts' },
   { title: 'Complaint Type Master', sub: 'Complaint categories and types, FLM required, routing department and engineer type.', to: '/setup/complaint-types', icon: 'listChecks', tag: 'Complaints · Client master', action: 'Manage types' },
 ]
 
@@ -30,7 +31,7 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 const WF_TITLES: Record<string, string> = { '/setup/hierarchy': 'Hierarchy & escalation matrix', '/setup/checklists': 'Installation checklist setup' }
 // Shown in Communications (Workflow tasks, Email templates, Email log), not here.
 // Installation checklists are final (17.12.2026). Workflow audit: off until the module-wise audit log is built (17.12.2026).
-const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates', '/setup/workflow-audit', '/setup/checklists', '/setup/email-log'])
+const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates', '/setup/workflow-audit', '/setup/checklists', '/setup/email-log', '/setup/hierarchy', '/setup/address-master'])
 
 function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }) {
   return (
@@ -66,7 +67,7 @@ export default function SetupHome() {
   return (
     <div className="space-y-4">
       <PageHeader title="Setup" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Configure SLA rules, escalation hierarchies, business organization units and the workflow engine.</p>
+      <p className="-mt-2 text-[13px] text-muted">Configure SLA rules, complaint types, notifications and saved addresses.</p>
       <TileGrid tiles={tiles} />
     </div>
   )
