@@ -4,7 +4,8 @@ import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useApi } from '~/lib/useApi'
 import { useToast } from '~/ds/useToast'
-import { OTHER_BASE, OTHER_NEW_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
+import { useMasterOptions } from '~/lib/masters'
+import { OTHER_BASE, OTHER_CATEGORIES, OTHER_NEW_CATEGORIES, OTHER_REASON_STATUSES, OTHER_STATUSES, otherStatusLabel } from './OtherList'
 import { StatusSelectFields } from './OtherRecord'
 import { FilePicker, SitePicker, StatusPill, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type FileRef, type OtherRec, type SiteInfo } from './shared'
 
@@ -27,6 +28,9 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
   const a = useLegalAccess()
   const [site, setSite] = useState(rec?.atmId || rec?.siteId || '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
+  // admin-editable master 'legalOtherCategories'. Not offered here: 'Legal Notice' (recorded through the notice upload) and
+  // the older categories this form stopped offering (OTHER_CATEGORIES − OTHER_NEW_CATEGORIES); values the admin adds appear.
+  const categoryOptions = useMasterOptions('legalOtherCategories', { fallback: OTHER_NEW_CATEGORIES }).options.filter((o) => OTHER_NEW_CATEGORIES.includes(o.value) || !OTHER_CATEGORIES.includes(o.value))
   const [f, setF] = useState({
     franchiseeName: rec?.franchiseeName ?? '',
     mobileNumber: rec?.mobileNumber ?? '',
@@ -161,8 +165,10 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             <Field label="Document Category" required htmlFor="od-cat" error={err.category}>
               <Select id="od-cat" disabled={!canFields} value={f.category} invalid={!!err.category} onChange={set('category')}>
                 <option value="">Choose category</option>
-                {(f.category && !OTHER_NEW_CATEGORIES.includes(f.category) ? [f.category, ...OTHER_NEW_CATEGORIES] : OTHER_NEW_CATEGORIES).map((c) => (
-                  <option key={c}>{c}</option>
+                {(f.category && !categoryOptions.some((o) => o.value === f.category) ? [{ value: f.category, label: f.category }, ...categoryOptions] : categoryOptions).map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
               </Select>
             </Field>

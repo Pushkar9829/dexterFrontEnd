@@ -4,6 +4,7 @@ import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
+import { useMasterOptions } from '~/lib/masters'
 import { useEmployees } from '~/modules/finance/lookup'
 import { CHEQUE_ACK, CHEQUE_BASE, CHEQUE_DISPATCH_TO, CHEQUE_NEW_TYPES } from './ChequeList'
 import { FilePicker, SitePicker, ViewOnlyNote, enc, errText, uploadLegal, useLegalAccess, type ChequeRec, type FileRef, type SiteInfo } from './shared'
@@ -33,6 +34,11 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
   const [params] = useSearchParams()
   const [site, setSite] = useState(rec?.siteId ?? params.get('site') ?? '')
   const [resolved, setResolved] = useState<SiteInfo | null>(null)
+  // admin-editable masters (the record's stored values stay listed, marked inactive); consts = offline fallback
+  const typeOptions = useMasterOptions('chequePartyTypes', { current: rec?.type, fallback: CHEQUE_NEW_TYPES }).options
+  const dispatchOptions = useMasterOptions('chequeDispatchTo', { current: rec?.dispatchedTo || undefined, fallback: CHEQUE_DISPATCH_TO }).options
+  const docTypeOptions = useMasterOptions('chequeDocTypes', { current: rec?.documentType, fallback: ['Cheque Scan PDF', 'Email Acknowledgment'] }).options
+  const bankOptions = useMasterOptions('banks').options
   const [f, setF] = useState({
     franchiseeName: rec?.franchiseeName ?? '',
     mobileNumber: rec?.mobileNumber ?? '',
@@ -164,8 +170,10 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             <Field label="Type" required htmlFor="chq-type" error={err.type}>
               <Select id="chq-type" value={f.type} invalid={!!err.type} onChange={set('type')}>
                 <option value="">Select type</option>
-                {(f.type && !CHEQUE_NEW_TYPES.includes(f.type) ? [f.type, ...CHEQUE_NEW_TYPES] : CHEQUE_NEW_TYPES).map((t) => (
-                  <option key={t}>{t}</option>
+                {typeOptions.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
                 ))}
               </Select>
             </Field>
@@ -228,8 +236,10 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             <Field label="Dispatched To" htmlFor="chq-dto">
               <Select id="chq-dto" value={f.dispatchedTo} onChange={set('dispatchedTo')}>
                 <option value="">Select</option>
-                {CHEQUE_DISPATCH_TO.map((o) => (
-                  <option key={o}>{o}</option>
+                {dispatchOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
                 ))}
               </Select>
             </Field>
@@ -269,7 +279,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
                   <tr key={i}>
                     <td className="border-b border-line px-3 py-1.5 text-muted tabular-nums">{i + 1}</td>
                     <td className="border-b border-line px-3 py-1.5">
-                      <Input aria-label={`Bank name, row ${i + 1}`} maxLength={100} value={en.bankName} invalid={!!err[`e${i}bank`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'bankName', v(e))} />
+                      <Input aria-label={`Bank name, row ${i + 1}`} list="chq-banks" autoComplete="off" maxLength={100} value={en.bankName} invalid={!!err[`e${i}bank`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'bankName', v(e))} />
                     </td>
                     <td className="border-b border-line px-3 py-1.5">
                       <Input aria-label={`Account number, row ${i + 1}`} inputMode="numeric" maxLength={18} value={en.accountNumber} invalid={!!err[`e${i}acc`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'accountNumber', v(e))} />
@@ -299,12 +309,20 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <Field label="Documents Type" required htmlFor="chq-dt">
               <Select id="chq-dt" value={f.documentType} onChange={set('documentType')}>
-                <option>Cheque Scan PDF</option>
-                <option>Email Acknowledgment</option>
+                {docTypeOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </Select>
             </Field>
             <Field label="Handover · Staff Name" required htmlFor="chq-hs" error={err.handoverStaff}>
               <Input id="chq-hs" list="chq-staff" maxLength={100} value={f.handoverStaff} invalid={!!err.handoverStaff} onChange={set('handoverStaff')} />
+              <datalist id="chq-banks">
+                {bankOptions.map((b) => (
+                  <option key={b.value} value={b.value} />
+                ))}
+              </datalist>
               <datalist id="chq-staff">
                 {(staff.data ?? []).map((s) => (
                   <option key={s.employeeId} value={s.name}>

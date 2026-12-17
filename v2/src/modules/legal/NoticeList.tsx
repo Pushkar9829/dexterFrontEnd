@@ -6,12 +6,14 @@ import { useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Select } from '~/ds/ui'
+import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { OTHER_BASE, OTHER_STATUSES } from './OtherList'
 import { registerPath } from './data'
 import { FileButton, StatusPill, day, enc, istDay, useLegalAccess, type OtherRec } from './shared'
 
+/** Fallback of the admin-editable 'noticeTypes' master. */
 const NOTICE_TYPES = ['Legal Notice', 'Demand Notice', 'Show Cause Notice', 'Termination Notice', 'Other']
 const FILTERS = ['nstatus', 'ntype', 'q', 'due'] as const
 type DirSite = { siteId: string; location?: string; district?: string; city?: string; state?: string }
@@ -22,6 +24,7 @@ export default function NoticeList() {
   const navigate = useNavigate()
   const a = useLegalAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
+  const noticeTypes = useMasterOptions('noticeTypes', { current: values.ntype || undefined, fallback: NOTICE_TYPES }).options
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const list = useApi(() => fetchAll<OtherRec>(registerPath(a.franchisee, 'other-docs'), { sort: '-createdAt' }).then((x) => x.filter((r) => r.category === 'Legal Notice')), [a.franchisee])
@@ -62,8 +65,10 @@ export default function NoticeList() {
         </Select>
         <Select value={values.ntype} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ ntype: e.target.value })} aria-label="Notice type">
           <option value="">Any notice type</option>
-          {NOTICE_TYPES.map((t) => (
-            <option key={t}>{t}</option>
+          {noticeTypes.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
           ))}
         </Select>
         <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, notice or reference number" aria-label="Search notices" />

@@ -4,6 +4,7 @@ import { del, get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { CertUploadDialog, ComplianceBadge, LEVEL_TONE, MODIFICATION_REASONS, NOTE_TYPE, PVC_API, PvcPill, daysLabel, reasonLabel, usePvcPolicy, usePvcRoles, type Cert, type PersonDetail, type Reminder } from './pvc'
 import { EventsCard, FileButton, day, enc, errText, istDay, when } from './shared'
@@ -327,6 +328,8 @@ const ACT_META: Record<NonNullable<Act>['kind'], { title: string; button: string
 function ActionDialog({ act, person, maxOverrideDays, onClose, onDone }: { act: Act; person: PersonDetail; maxOverrideDays: number; onClose: () => void; onDone: (msg: string) => void }) {
   const [text, setText] = useState('')
   const [code, setCode] = useState<string>('INCORRECT_DETAILS')
+  // admin-editable master 'pvcModificationReasons' (stored codes; 'OTHER' locked); fallback = the code list with derived labels
+  const reasonOptions = useMasterOptions('pvcModificationReasons', { fallback: MODIFICATION_REASONS.map((r) => ({ value: r, label: reasonLabel(r) })) }).options
   const [kind, setKind] = useState<'Override' | 'Waiver'>('Override')
   const [endDate, setEndDate] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -397,9 +400,9 @@ function ActionDialog({ act, person, maxOverrideDays, onClose, onDone }: { act: 
         {act.kind === 'modify' ? (
           <Field label="Reason code" required htmlFor="pa-code">
             <Select id="pa-code" value={code} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setCode(e.target.value)}>
-              {MODIFICATION_REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {reasonLabel(r)}
+              {reasonOptions.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
                 </option>
               ))}
             </Select>

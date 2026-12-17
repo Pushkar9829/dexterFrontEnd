@@ -6,6 +6,7 @@ import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { DateFilter } from './PvcList'
@@ -13,6 +14,7 @@ import { registerPath } from './data'
 import { DeleteDialog, StatusPill, ViewOnlyNote, day, enc, useLegalAccess, type ChequeRec } from './shared'
 
 /** List filter: every stored type. New records use CHEQUE_NEW_TYPES (client 13.12.2026). */
+/** Fallbacks of the admin-editable masters 'chequePartyTypes' / 'chequeDispatchTo' (mock mode / offline). */
 export const CHEQUE_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor', 'Party Vendor']
 export const CHEQUE_NEW_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor']
 export const CHEQUE_DISPATCH_TO = ['Hitachi', 'BOI', 'BOB']
@@ -28,6 +30,7 @@ export default function ChequeList() {
   const toast = useToast()
   const a = useLegalAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
+  const typeOptions = useMasterOptions('chequePartyTypes', { current: values.type || undefined, fallback: CHEQUE_TYPES }).options
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [deleting, setDeleting] = useState<ChequeRec | null>(null)
@@ -115,8 +118,10 @@ export default function ChequeList() {
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
           <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
             <option value="">Any type</option>
-            {CHEQUE_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+            {typeOptions.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
             ))}
           </Select>
           <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">

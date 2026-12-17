@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import {
   COURIER_DIRECTIONS, COURIER_STATUSES, DOC_KINDS, DOC_META, FilePicker, SiteDetailsPanel, SitePicker, day, enc, errText, istDay, pendingUpload, uploadLegal,
   type CourierEntry, type DocKind, type LegalDoc, type SiteInfo,
@@ -11,6 +12,7 @@ import {
 import { PVC_API, type Person } from './pvc'
 
 /** client 13.12.2026: agreement e-sign link status. */
+/** Fallback of the admin-editable 'legalLinkStatuses' master (stored only in the upload note; keep labels ≤ 40 chars). */
 const LINK_STATUS = ['Link Pending at WLAO End', 'Link Shared', 'E-Sign Pending at FR End', 'E-Sign Pending at WLAO End', 'Both E-Signs Completed – Upload Pending', 'Completed Done']
 const val = (e: { target: { value: string } }) => e.target.value
 /** Drop one field's error (and the form-level one) once the user changes that field. */
@@ -26,6 +28,7 @@ const dropErr = (k: string) => (e: Record<string, string>) => {
 export type UploadChoice = DocKind | 'CHQ' | 'NOT' | 'OTH'
 const AGREEMENTS: UploadChoice[] = ['AGR', 'MFA', 'SMFA']
 /** client 14.12.2026: notice fields. */
+/** Fallback of the admin-editable 'noticeTypes' master. */
 const NOTICE_TYPES = ['Legal Notice', 'Demand Notice', 'Show Cause Notice', 'Termination Notice', 'Other']
 /** client 14.12.2026: PVC "Type" — Franchise uses the site; the others are picked from the PVC person register. */
 const PVC_TYPES: { key: string; label: string }[] = [
@@ -97,6 +100,8 @@ function AffidavitCaution() {
 export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, siteRef: fixedSite, initialKind }: { open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void; kind?: DocKind; siteRef?: string; initialKind?: UploadChoice }) {
   const toast = useToast()
   const navigate = useNavigate()
+  const linkOptions = useMasterOptions('legalLinkStatuses', { fallback: LINK_STATUS }).options
+  const noticeOptions = useMasterOptions('noticeTypes', { fallback: NOTICE_TYPES }).options
   const start = (initialKind === 'OTH' || initialKind === 'BNK' || initialKind === 'KYC' ? 'LOI' : initialKind) ?? 'LOI'
   const [choice, setChoice] = useState<UploadChoice>(fixedKind ?? start)
   const [site, setSite] = useState(fixedSite ?? '')
@@ -334,8 +339,10 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
         {AGREEMENTS.includes(choice) ? (
           <Field label="Link status" required htmlFor="up-link" error={err.link}>
             <Select id="up-link" value={linkStatus} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setLinkStatus(val(e))}>
-              {LINK_STATUS.map((s) => (
-                <option key={s}>{s}</option>
+              {linkOptions.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
               ))}
             </Select>
           </Field>
@@ -364,8 +371,10 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
             <Field label="Notice type" required htmlFor="up-not-type" error={err.noticeType}>
               <Select id="up-not-type" value={other.noticeType} onChange={setO('noticeType')}>
                 <option value="">Choose</option>
-                {NOTICE_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
+                {noticeOptions.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
                 ))}
               </Select>
             </Field>
@@ -480,11 +489,15 @@ export function ShareOriginalModal({ open, onClose, onDone, siteRef: fixedSite, 
   )
 }
 
+/** 'Signed upload rejected' is locked in the 'legalRevisionReasons' master: pre-selected when the upload was rejected. */
+const REJECTED_REASON = 'Signed upload rejected'
+/** Fallback of the admin-editable 'legalRevisionReasons' master. */
 const REVISION_REASONS = ['Signed upload rejected', 'Commercial terms revised', 'Clause correction requested by legal', 'Signatory details changed', 'Original corrected during review']
 
 /** Share a revised original (POST /legal/docs/:id/revision): supersedes the current version, unlocks, Action Required. */
 export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalDoc; open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void }) {
   const toast = useToast()
+  const reasonOptions = useMasterOptions('legalRevisionReasons', { fallback: REVISION_REASONS }).options
   const m = DOC_META[doc.kind]
   const next = `v${(Number(doc.version.replace(/^v/, '')) || 1) + 1}.0`
   const rejected = doc.uploads.some((u) => u.version === doc.version && u.decision === 'Rejected')
@@ -500,7 +513,7 @@ export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalD
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!open) return
-    setReason(rejected ? REVISION_REASONS[0] : '')
+    setReason(rejected ? REJECTED_REASON : '')
     setInstructions(`Download ${next}, sign every page and upload all ${m.pages} pages as one clear PDF.`)
     setDue(istDay(5))
     setFiles([])
@@ -557,8 +570,10 @@ export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalD
         <Field label="Reason for revision" required htmlFor="rv-reason" error={err.reason}>
           <Select id="rv-reason" value={reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (setReason(val(e)), setErr(dropErr('reason')))}>
             <option value="">Choose a reason</option>
-            {REVISION_REASONS.map((r) => (
-              <option key={r}>{r}</option>
+            {reasonOptions.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
             ))}
           </Select>
         </Field>
@@ -660,6 +675,9 @@ export function ReviewModal({ doc, decision, onClose, onDone, signatory }: { doc
 /** Record an originals courier dispatch (POST /legal/docs/:id/couriers). */
 export function CourierAddModal({ doc, open, onClose, onDone }: { doc: LegalDoc; open: boolean; onClose: () => void; onDone: (d: LegalDoc) => void }) {
   const toast = useToast()
+  // admin-editable masters: directions ('legalCourierDirections'; To / From Franchise locked) and courier companies (dak 'couriers', suggestions)
+  const directions = useMasterOptions('legalCourierDirections', { fallback: COURIER_DIRECTIONS }).options
+  const couriers = useMasterOptions('couriers').options
   const [direction, setDirection] = useState<string>(COURIER_DIRECTIONS[0])
   const [courier, setCourier] = useState('')
   const [awb, setAwb] = useState('')
@@ -715,14 +733,21 @@ export function CourierAddModal({ doc, open, onClose, onDone }: { doc: LegalDoc;
         {err.form ? <Alert>{err.form}</Alert> : null}
         <Field label="Direction" required htmlFor="cr-dir">
           <Select id="cr-dir" value={direction} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDirection(val(e))}>
-            {COURIER_DIRECTIONS.map((d) => (
-              <option key={d}>{d}</option>
+            {directions.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
             ))}
           </Select>
         </Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Courier company" required htmlFor="cr-co" error={err.courier}>
-            <Input id="cr-co" maxLength={60} value={courier} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setCourier(val(e)), setErr(dropErr('courier')))} />
+            <Input id="cr-co" maxLength={60} list="cr-co-list" autoComplete="off" value={courier} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setCourier(val(e)), setErr(dropErr('courier')))} />
+            <datalist id="cr-co-list">
+              {couriers.map((c) => (
+                <option key={c.value} value={c.value} />
+              ))}
+            </datalist>
           </Field>
           <Field label="AWB number" required htmlFor="cr-awb" error={err.awb}>
             <Input id="cr-awb" maxLength={40} value={awb} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setAwb(val(e)), setErr(dropErr('awb')))} />

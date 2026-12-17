@@ -5,6 +5,7 @@ import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { DateFilter } from './PvcList'
@@ -29,6 +30,7 @@ export default function OtherList() {
   const toast = useToast()
   const a = useLegalAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
+  const categories = useMasterOptions('legalOtherCategories', { current: values.category || undefined, fallback: OTHER_CATEGORIES }).options
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const [deleting, setDeleting] = useState<OtherRec | null>(null)
@@ -118,8 +120,10 @@ export default function OtherList() {
           </Select>
           <Select value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
             <option value="">Any category</option>
-            {OTHER_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {categories.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
             ))}
           </Select>
           <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee Name">
