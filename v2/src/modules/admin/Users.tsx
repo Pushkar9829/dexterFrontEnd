@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get } from '@/lib/api'
-import { MASTER_ACCESS, usePerms, type Role } from '@/lib/rbac'
+import { MASTER_ACCESS, usePerms, useRole, type Role } from '@/lib/rbac'
 import { maskAccount, maskEmail, maskMobile } from '@/lib/mask'
 import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAccount } from '@/data/security'
 import { scopeStore } from '@/pages/governance/security/ops'
@@ -15,6 +15,7 @@ import { useApi } from '~/lib/useApi'
 import { ClientList, LocalList, ReasonDialog, fmtDT, type Col } from './shared'
 import { ACCOUNT_ACTION, ACCOUNT_TONE, DEVICE_TONE, LOGIN_TONE, SESSION_TONE, accountActions, endSessions, runAccountAction, runDeviceAction, type AccountAction, type DeviceAction } from './securityActions'
 import { EmployeeOpsRights } from './opsPermissions'
+import { AddUserButton } from './AddUser'
 
 const BASE = '/governance/users-access'
 const BUTTON: Record<AccountAction, string> = { unlock: 'Unlock', block: 'Block', unblock: 'Unblock', disable: 'Disable', enable: 'Enable', password: 'Set default password', mfa: 'Reset MFA', logout: 'Force sign-out' }
@@ -24,6 +25,7 @@ export function UsersList() {
   const sec = useSecurity()
   const load = useSecurityLoad()
   const navigate = useNavigate()
+  const role = useRole()
   const live = (id: string) => sec.sessions.filter((s) => s.accountId === id && s.status !== 'Terminated').length
   const columns: Col<SecurityAccount>[] = [
     { key: 'user', header: 'User', cell: (a) => <PersonCell name={a.name} secondary={`${a.id} · ${maskEmail(a.email)} · ${maskMobile(a.mobile)}`} />, csv: (a) => `${a.name} (${a.id})` },
@@ -48,6 +50,7 @@ export function UsersList() {
   return (
     <ClientList
       title="Users & access"
+      actions={apiEnabled && (role === 'Super Admin' || role === 'Admin') ? <AddUserButton /> : undefined}
       noun={['user', 'users']}
       rows={load.loading && !sec.accounts.length ? null : sec.accounts}
       loading={load.loading}
