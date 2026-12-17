@@ -11,6 +11,7 @@ const SETUP_TILES: Tile[] = [
   { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/setup/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
   { title: 'Escalation contacts', sub: 'Incident escalation tiers and the contact for each level (L1–L5).', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Incident flow · Routing', action: 'Edit contacts' },
   { title: 'Complaint Type Master', sub: 'Complaint categories and types, FLM required, routing department and engineer type.', to: '/setup/complaint-types', icon: 'listChecks', tag: 'Complaints · Client master', action: 'Manage types' },
+  { title: 'Masters (dropdown lists)', sub: 'Every dropdown of the application: add values, rename labels, reorder, activate / deactivate, CSV import / export.', to: '/setup/masters', icon: 'list', tag: 'Dropdowns · Master lists', action: 'Manage lists' },
   { title: 'Business settings', sub: 'Manage corporate parameters, organization units and operational controls.', to: '/setup/business-settings', icon: 'settings', tag: 'Organization · System params', action: 'Open settings' },
 ]
 

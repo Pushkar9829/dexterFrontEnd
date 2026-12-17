@@ -26,7 +26,7 @@ const TILES = [
   { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/master-data/engineers', icon: 'wrench', tag: '§12' },
   { title: 'Manager / RM mapping', sub: 'Manager and Relationship Manager mapped to each site.', to: '/master-data/managers', icon: 'user', tag: '§8.7' },
   { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/master-data/staff', icon: 'users', tag: '§8.6' },
-  { title: 'Category masters', sub: 'Project type, plan, site type, settlement, machine, engineer and TIS masters.', to: '/master-data/categories', icon: 'layers', tag: '§8' },
+  { title: 'Masters (dropdown lists)', sub: 'Project type, plan, site type, settlement, machine, engineer, TIS and every other dropdown list.', to: '/setup/masters', icon: 'layers', tag: '§8' },
   { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/master-data/tis', icon: 'fileText', tag: '§16' },
   { title: 'Audit log', sub: 'Who changed what and when — old and new value for every master change.', to: '/master-data/audit', icon: 'history', tag: '§25' },
 ]

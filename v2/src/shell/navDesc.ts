@@ -109,6 +109,7 @@ export const NAV_DESC: Record<string, string> = {
   // Settings
   '/master-data/overview': 'Engineer, manager and staff mapping, category masters, TIS register and audit log',
   '/master-data/categories': 'Master lists and categories',
+  '/setup/masters': 'Every dropdown list: add, rename, reorder, activate / deactivate',
   '/work-management/workflow-tasks': 'Central task list for all modules with escalation and reassignment',
   '/setup': 'SLA rules, escalation, business settings, email templates, notifications and checklists',
   '/operations/masters': 'The 15 operational masters and the complaint master',

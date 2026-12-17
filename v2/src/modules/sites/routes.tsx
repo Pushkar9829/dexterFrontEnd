@@ -13,7 +13,6 @@ const MasterOverview = lazy(() => import('./hub/MasterOverview'))
 const EngineerMapping = lazy(() => import('./hub/EngineerMapping'))
 const ManagerMapping = lazy(() => import('./hub/ManagerMapping'))
 const StaffMapping = lazy(() => import('./hub/StaffMapping'))
-const Categories = lazy(() => import('./hub/Categories'))
 const LegalTracking = lazy(() => import('./hub/LegalTracking'))
 const TisRegister = lazy(() => import('./hub/TisRegister'))
 const AccountMapping = lazy(() => import('./hub/AccountMapping'))
@@ -30,7 +29,8 @@ export const routes = (
     <Route path="/master-data/engineers" element={<EngineerMapping />} />
     <Route path="/master-data/managers" element={<ManagerMapping />} />
     <Route path="/master-data/staff" element={<StaffMapping />} />
-    <Route path="/master-data/categories" element={<Categories />} />
+    {/* Category masters moved into System Configuration › Masters (all dropdown lists, grouped by section). */}
+    <Route path="/master-data/categories" element={<Navigate to="/setup/masters" replace />} />
     <Route path="/master-data/legal-tracking" element={<LegalTracking />} />
     <Route path="/master-data/tis" element={<TisRegister />} />
     <Route path="/master-data/accounts" element={<AccountMapping />} />

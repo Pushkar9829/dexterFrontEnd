@@ -12,6 +12,7 @@ const SlaRules = lazy(() => import('./config/SlaRules'))
 const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
 const OrgUnitList = lazy(() => import('./config/OrgUnitList'))
 const ComplaintTypes = lazy(() => import('./config/ComplaintTypes'))
+const Masters = lazy(() => import('./config/Masters'))
 
 const EmailTemplates = lazy(() => import('./workflow/EmailTemplates'))
 const EmailTemplateForm = lazy(() => import('./workflow/EmailTemplateForm'))
@@ -31,6 +32,8 @@ export const routes = (
     <Route path="/setup/business-settings" element={<BusinessSettingsHub />} />
     <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />
     <Route path="/setup/complaint-types" element={<ComplaintTypes />} />
+    {/* Masters: every dropdown list (generalises Master Data › Categories, which now redirects here). */}
+    <Route path="/setup/masters" element={<Masters />} />
 
     <Route path="/setup/email-templates" element={<EmailTemplates />} />
     <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />

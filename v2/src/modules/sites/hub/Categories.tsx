@@ -40,7 +40,7 @@ function CategoryTabs() {
   )
 }
 
-function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: CategoryItem[] }) {
+export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: CategoryItem[] }) {
   const toast = useToast()
   const { admin } = useHubRights()
   const meta = CATEGORY_META[catKey]
