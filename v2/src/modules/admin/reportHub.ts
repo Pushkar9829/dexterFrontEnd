@@ -40,7 +40,7 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
       ['Cash replenishment (CBR)', '/cbr/replenishment?source=report', 'Physical cash replenishment and vault balances'],
       ['EOD summary', '/cbr/eod-summary?source=report', 'End of day summary and cash positions'],
       ['CBR HAMP', '/cbr/consolidated?source=report', 'HAMP compliance cash reports'],
-      ['Additional cash loading fund', '/finance/clf?source=report', 'Overage deposits and auxiliary funds'],
+      ['Additional cash loading fund', '/operations/alf-forecast?section=register&source=report', 'Overage deposits and auxiliary funds'],
     ],
   },
   {
