@@ -4,6 +4,7 @@ import { get } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { TasksViewSwitch } from './TasksViewSwitch'
 import { useApi } from '~/lib/useApi'
 import { useUrlFilters } from '~/lib/listState'
 import { toggleIn, type SelectEv } from '../lib'
@@ -106,12 +107,10 @@ export default function CommandCenter() {
       <PageHeader
         title="Task command centre"
         singleLine
-        breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
+        breadcrumbs={[{ label: 'Team tasks', to: '/tasks' }]}
         actions={
           <>
-            <LinkButton to="/tasks" variant="secondary" size="sm" icon="list">
-              All tasks
-            </LinkButton>
+            <TasksViewSwitch />
             {allow('Assign') ? (
               <Button variant="secondary" size="sm" icon="users" onClick={() => setRebalance(true)}>
                 Reassign tasks

@@ -5,6 +5,7 @@ import { useCanIn } from '@/lib/guard'
 import { fetchAll } from '@/data/bizApi'
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { TasksViewSwitch } from './TasksViewSwitch'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -196,9 +197,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
         singleLine
         actions={
           <>
-            <LinkButton to="/tasks/command-center" variant="secondary" size="sm" icon="chart">
-              Command centre
-            </LinkButton>
+            <TasksViewSwitch />
             {/* v1 showed Export to every role that can open tasks, but GET /tasks/export.csv requires Tasks › Export (403 otherwise), so v2 follows the server */}
             {allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} title="Exports every task in the current tab and filters">

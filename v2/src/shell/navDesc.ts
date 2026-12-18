@@ -13,7 +13,6 @@ export const NAV_DESC: Record<string, string> = {
   '/operations/non-txn': 'Zero-transaction ATM days, complaint dockets and monthly penalties',
   '/operations/dms': 'Daily DMS figures per ATM and the Franchisee ATM Report',
   '/operations/ai-overview': 'Insights, rules and escalations',
-  '/mobile': 'Try the franchise app in the browser',
   '/user/help-support': 'Guides, FAQs and support tickets',
   // Sites & franchises
   '/master-data/sites': 'ATM sites, IDs and mappings',
@@ -86,8 +85,7 @@ export const NAV_DESC: Record<string, string> = {
   '/email/inbox': 'Company mailbox',
   '/work-management/broadcast': 'Notices to staff and franchises',
   '/governance/push-notifications': 'Push messages to the app',
-  '/tasks/command-center': 'All team tasks in one place',
-  '/tasks': 'Tasks for your team',
+  '/tasks': 'Team tasks: list and command centre (SLA, workload, reassign)',
   // Access control
   '/governance/users-access': 'Block, unlock and reset users',
   '/governance/devices': 'Approve sign-in devices',
