@@ -5,7 +5,9 @@
 
 // `also`   other path prefixes whose screens belong to this page (its sub-pages and tabs that live at their own address).
 export type NavLink = { to: string; label: string; icon: string; classic?: string; keywords?: string; end?: boolean; badge?: number; also?: string[]; desc?: string }
-export type NavGroup = { title: string; icon: string; tile: string; links: NavLink[]; key?: string }
+/** homes: address prefixes that belong to this section but have no box of their own (old or hidden pages);
+ *  the breadcrumb and sidebar show this section for them. A box link always wins over a home. */
+export type NavGroup = { title: string; icon: string; tile: string; links: NavLink[]; key?: string; homes?: string[] }
 
 const c = (classic: string, label: string, icon: string, keywords?: string): NavLink => ({ to: classic, classic, label, icon, keywords })
 
@@ -49,6 +51,8 @@ export const NAV: NavGroup[] = [
     title: 'Sites & franchises',
     icon: 'atm',
     tile: 'bg-brand-500',
+    // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
+    homes: ['/projects', '/master-data'],
     links: [
       c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
       // 17.12.2026: the System Configuration › Master data box is gone; its pages sit next to the data they map
@@ -76,6 +80,8 @@ export const NAV: NavGroup[] = [
     title: 'Cash & ATM operations',
     icon: 'banknote',
     tile: 'bg-emerald-500',
+    // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
+    homes: ['/operations'],
     links: [
       // client 14.12.2026 (4:34 / 4:43 pm): no box opens more boxes — every sub-box sits on Operations, kept together in sequence.
       { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
@@ -161,6 +167,8 @@ export const NAV: NavGroup[] = [
     title: 'Access control',
     icon: 'shield',
     tile: 'bg-violet-500',
+    // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
+    homes: ['/governance'],
     links: [
       c('/governance/users-access', 'Users & access', 'userPlus', 'block unlock disable reset mfa force logout'),
       // 17.12.2026: Roles & permissions retired — Access control is the one rights screen (engine 'new').
@@ -187,6 +195,8 @@ export const NAV: NavGroup[] = [
     title: 'Settings',
     icon: 'settings',
     tile: 'bg-slate-500',
+    // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
+    homes: ['/setup'],
     links: [
       // 17.12.2026: Setup removed (client) — its settings are final; pages open read-only at their own address.
       c('/setup/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),

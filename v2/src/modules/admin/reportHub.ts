@@ -25,7 +25,7 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
       ['Cash loading funds (CLF)', '/finance/clf?source=report', 'CLF instalments and loading fund ledger'],
       // client 14.12.2026: view-only report pages (view + download, no editing)
       ['GST invoice data', '/finance/gst/invoice-report', 'GST invoices with tax breakup, vendor bank details, UTR and processed date'],
-      ['Payout report', '/finance/payout?source=report', 'Franchise settlement payout records'],
+      ['Payout report', '/finance/payouts?source=report', 'Franchise settlement payout records'],
       ['Settlement account mapping', '/finance/settlement-bank/account-mapping?source=report', 'WLA, Axis indent and ICICI nodal sweep mappings'],
       ['A/C change request', '/finance/settlement-bank/ac-change-request?source=report', 'Settlement and payout account change requests'],
       ['Account opening pipeline', '/finance/settlement-bank/account-opening?source=report', 'Bank account opening status and KYC compliance'],

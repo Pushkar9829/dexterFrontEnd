@@ -153,7 +153,8 @@ function groupForPath(groups, pathname, previous) {
   // A page listed in two groups (TDS) stays in the group it was opened from.
   if (previous && groups.includes(previous) && matchLink([previous], pathname)) return previous;
   // A screen no menu entry owns (a deeper page opened from inside a group) stays in the group it was opened from.
-  return groups.find((group) => pathname === hubPath(group) || (hubPath(group) !== "/" && pathname.startsWith(`${hubPath(group)}/`))) || matchLink(groups, pathname)?.group || (previous && groups.includes(previous) ? previous : null);
+  const inHome = (group) => (group.homes ?? []).some((home) => pathname === home || pathname.startsWith(`${home}/`));
+  return groups.find((group) => pathname === hubPath(group) || (hubPath(group) !== "/" && pathname.startsWith(`${hubPath(group)}/`))) || matchLink(groups, pathname)?.group || groups.find(inHome) || (previous && groups.includes(previous) ? previous : null);
 }
 
 export function DeskFrame({ label, groups: sections, children }) {
