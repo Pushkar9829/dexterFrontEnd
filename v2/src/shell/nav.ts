@@ -107,7 +107,7 @@ export const NAV: NavGroup[] = [
       // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
       c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
       // client 14.12.2026 (4:11 / 4:19 pm): the two Reconciliation boxes sit directly on Operations (no Reconciliation box).
-      c('/operations/reconciliation/failed-txns', 'Failed txns dispute', 'alertTriangle', 'failed transactions disputes atm reversals reconciliation'),
+      { ...c('/operations/reconciliation/failed-txns', 'Failed txns dispute', 'alertTriangle', 'failed transactions disputes atm reversals reconciliation'), also: ['/operations/reconciliation'] },
       c('/operations/reconciliation/charge-back', 'Charge back dispute', 'refresh', 'chargeback charge-backs disputes issuing bank reconciliation settlement'),
       c('/operations/daak', 'Postal & courier', 'send', 'daak mail dispatch'),
     ],

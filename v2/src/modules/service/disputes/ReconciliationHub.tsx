@@ -1,12 +1,10 @@
 // Client 13.12.2026 ("ye dono UI same to same"): Sumit's Reconciliation page, two boxes (frontend-main pages/operations/ReconciliationHub.tsx).
-import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
-  ChevronRight,
-  Home,
   RotateCcw,
   Scale,
 } from 'lucide-react'
+import { SectionTrail } from '~/ds/SectionTrail'
 import { HubTile, type HubTileTheme } from '@/components/ui/HubTile'
 
 interface ReconciliationTileConfig {
@@ -49,18 +47,8 @@ const RECONCILIATION_TILES: ReconciliationTileConfig[] = [
 export default function ReconciliationHub() {
   return (
     <div className="mx-auto max-w-[1440px] min-w-0 pb-12 font-sans">
-      {/* Breadcrumb: Workspace > Operations > Reconciliation */}
-      <div className="mb-3 flex items-center gap-1.5 text-[12px] text-slate-500">
-        <Home size={14} className="shrink-0 text-slate-400" />
-        <Link to="/dashboard" className="transition-colors hover:text-[#0066FF]">
-          Workspace
-        </Link>
-        <ChevronRight size={12} className="text-slate-400" />
-        <Link to="/operations" className="transition-colors hover:text-[#0066FF]">
-          Operations
-        </Link>
-        <ChevronRight size={12} className="text-slate-400" />
-        <span className="font-semibold text-slate-800">Reconciliation</span>
+      <div className="mb-3">
+        <SectionTrail />
       </div>
 
       {/* Page Header */}
