@@ -132,7 +132,7 @@ export function SessionsPage() {
   return (
     <>
       <ClientList
-        title="Sessions"
+        title="Sessions & login history"
         actions={<SessionsViewSwitch />}
         noun={['session', 'sessions']}
         rows={load.loading && !sec.sessions.length ? null : sec.sessions}
@@ -181,7 +181,7 @@ export function LoginHistoryPage() {
 
   return (
     <ClientList
-      title="Login history"
+      title="Sessions & login history"
       actions={<SessionsViewSwitch />}
       noun={['sign-in', 'sign-ins']}
       rows={load.loading && !sec.logins.length ? null : sec.logins}

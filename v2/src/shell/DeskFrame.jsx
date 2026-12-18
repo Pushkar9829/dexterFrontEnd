@@ -230,7 +230,21 @@ export function DeskFrame({ label, groups: sections, children }) {
   // A register opened from MIS & Reports (?source=report …) stays in MIS & Reports: sidebar, header path and the way back.
   const fromReports = isReportView(location.search);
   const reportsGroup = fromReports ? sections.find((group) => group.key === "Reports") : null;
-  const activeGroup = reportsGroup || groupForPath(sections, location.pathname, lastGroup.current);
+  // 18.12.2026: a box opened from a group's own page (Finance landing, MIS & Reports catalogue) stays in that group —
+  // sidebar and header path — even when the page itself belongs to another group; deeper pages and redirects keep it.
+  const hubOrigin = useRef(null);
+  const prevPath = useRef(location.pathname);
+  if (prevPath.current !== location.pathname) {
+    const from = prevPath.current;
+    const fromHub = sections.find((group) => hubPath(group) !== "/" && from === hubPath(group));
+    const inside = (o) => o && (location.pathname === o.path || location.pathname.startsWith(`${o.path}/`));
+    if (fromHub && !matchLink([fromHub], location.pathname)) hubOrigin.current = { group: fromHub, path: location.pathname };
+    else if (hubOrigin.current && navType === "REPLACE" && from === hubOrigin.current.path) hubOrigin.current = { ...hubOrigin.current, path: location.pathname };
+    else if (!inside(hubOrigin.current)) hubOrigin.current = null;
+    prevPath.current = location.pathname;
+  }
+  const originGroup = hubOrigin.current && (location.pathname === hubOrigin.current.path || location.pathname.startsWith(`${hubOrigin.current.path}/`)) ? hubOrigin.current.group : null;
+  const activeGroup = reportsGroup || originGroup || groupForPath(sections, location.pathname, lastGroup.current);
   lastGroup.current = activeGroup;
   const searching = Boolean(query.trim());
   // Pages inside a group show the group first in their header path ("Money › GST"); the group's own page and the Dashboard don't.

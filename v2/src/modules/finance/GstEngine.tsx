@@ -145,7 +145,7 @@ export function GstMonthlyRun() {
   }
   const s = sum.data
   return (
-    <Shell tabKey="gst-monthly" title="GST · Monthly run" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
+    <Shell tabKey="gst-monthly" title="Monthly run" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
       {/* the month's figures: one slim strip */}
       <Strip>
         <StripItem label="GST invoices" value={s ? String(s.total) : sum.loading ? '…' : '—'} />
@@ -282,7 +282,7 @@ export function GstExceptions() {
   }
   const c = list.data?.counts
   return (
-    <Shell tabKey="gst-exceptions" title="GST · Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+    <Shell tabKey="gst-exceptions" title="Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select className="!max-w-64" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
@@ -411,7 +411,7 @@ export function GstPayments() {
   return (
     <Shell
       tabKey="gst-payments"
-      title="GST · Payments"
+      title="Payments"
       exportQuery={{ month, paymentStatus: status }}
       meta={
         t ? (
@@ -544,7 +544,7 @@ export function GstDispatchLog() {
     }
   }
   return (
-    <Shell tabKey="gst-dispatch" title="GST · Dispatch log" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+    <Shell tabKey="gst-dispatch" title="Dispatch log" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           <Select className="!max-w-56" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">

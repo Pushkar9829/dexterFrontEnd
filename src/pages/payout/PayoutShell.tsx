@@ -1,7 +1,8 @@
-import { cloneElement, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useContext, type ReactElement, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { ChevronRight, Home } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { PageTrailContext } from '@/lib/pageTrail'
 import { apiEnabled, usePayoutData } from '@/data/payoutApi'
 
 /** API mode: hydrates every payout store from the backend while any payout screen is open (no-op in mock mode). */
@@ -59,8 +60,23 @@ export function PayoutTabs() {
 
 /** Page frame for every Payout Management screen: breadcrumb, title row, the fixed tab bar. */
 export function PayoutPage({ title, sub, crumbs, actions, children, tabs = true }: { title: string; sub?: string; crumbs: string[]; actions?: ReactNode; children: ReactNode; tabs?: boolean }) {
+  // 18.12.2026: inside v2 the path reads like every other page:  Finance & Accounts › Payouts › …
+  const section = useContext(PageTrailContext)
   return (
     <div className="max-w-[1500px] space-y-4 pb-12">
+      {section ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
+          <Link to={section.to} className="hover:text-[#0066FF]">{section.label}</Link>
+          <ChevronRight size={12} className="text-slate-400" />
+          <Link to="/finance/payouts" className="hover:text-[#0066FF]">Payouts</Link>
+          {crumbs.map((c, i) => (
+            <span key={c + i} className="flex items-center gap-1.5">
+              <ChevronRight size={12} className="text-slate-400" />
+              <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-800' : ''}>{c}</span>
+            </span>
+          ))}
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500">
         <Home size={14} className="shrink-0 text-slate-400" />
         <Link to="/dashboard" className="hover:text-[#0066FF]">Workspace</Link>
@@ -75,6 +91,7 @@ export function PayoutPage({ title, sub, crumbs, actions, children, tabs = true 
           </span>
         ))}
       </div>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>

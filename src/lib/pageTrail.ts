@@ -24,5 +24,13 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
     .filter((c): c is { label: string; to: string } => !!c && c.label !== title)
   // A page opened from another page of the group (a register opened from Reports) shows that page as its parent.
   if (section.parent && section.parent.label !== title) return [{ label: section.label, to: section.to }, section.parent]
+  // 18.12.2026: a deeper page in a flow (create / record / detail) that names no parent shows the group page it sits under.
+  if (!keep.length && here) {
+    let best: { label: string; to: string; len: number } | null = null
+    for (const l of links)
+      for (const to of [l.to, ...(l.also ?? [])])
+        if (to !== '/' && here.startsWith(`${to.split('?')[0]}/`) && (!best || to.length > best.len)) best = { label: l.label, to: l.to, len: to.length }
+    if (best && best.label !== title) keep.push({ label: best.label, to: best.to })
+  }
   return [{ label: section.label, to: section.to }, ...keep.slice(-1)]
 }

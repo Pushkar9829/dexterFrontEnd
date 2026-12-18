@@ -1,12 +1,10 @@
 // Client 13.12.2026 (match Sumit's flow): Sumit's CBR page, two boxes (frontend-main pages/cbr/CbrHub.tsx).
-import { Link } from 'react-router-dom'
 import {
   Banknote,
-  ChevronRight,
-  Home,
   Landmark,
   type LucideIcon,
 } from 'lucide-react'
+import { SectionTrail } from '~/ds/SectionTrail'
 import { HubTile, type HubTileTheme } from '@/components/ui/HubTile'
 
 interface CbrTileConfig {
@@ -49,19 +47,7 @@ const CBR_TILES: CbrTileConfig[] = [
 export default function CbrHub() {
   return (
     <div className="space-y-4 pb-12 max-w-[1080px]">
-      {/* Breadcrumb: Workspace > Operations > CBR */}
-      <div className="flex items-center gap-1.5 text-[12px] text-slate-500">
-        <Home size={14} className="text-slate-400 shrink-0" />
-        <Link to="/dashboard" className="hover:text-[#0066FF] transition-colors">
-          Workspace
-        </Link>
-        <ChevronRight size={12} className="text-slate-400" />
-        <Link to="/operations" className="hover:text-[#0066FF] transition-colors">
-          Operations
-        </Link>
-        <ChevronRight size={12} className="text-slate-400" />
-        <span className="font-semibold text-slate-800">CBR</span>
-      </div>
+      <SectionTrail />
 
       <div className="mb-5 sm:mb-6 pt-1">
         <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">CBR Module</h1>

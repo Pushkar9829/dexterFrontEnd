@@ -1,5 +1,6 @@
 // Client 13.12.2026 (match Sumit's flow): Sumit's EOD page, three boxes (frontend-main pages/operations/EodHub.tsx).
 import { CalendarDays, FileSpreadsheet, Smartphone } from 'lucide-react'
+import { SectionTrail } from '~/ds/SectionTrail'
 import { HubTile, type HubTileTheme } from '@/components/ui/HubTile'
 
 interface EodTileConfig {
@@ -49,7 +50,8 @@ const EOD_TILES: EodTileConfig[] = [
 export default function EodHub() {
   return (
     <div className="max-w-[1020px]">
-      <div className="mb-5 sm:mb-6">
+      <SectionTrail />
+      <div className="mb-5 sm:mb-6 pt-1">
         <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">EOD Module</h1>
         <p className="mt-1 text-[13px] text-muted">
           Manage consolidated cash balance reports, monthly EOD submissions, and CRM recycler requests in one place.

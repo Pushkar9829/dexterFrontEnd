@@ -25,9 +25,9 @@ export const NAV: NavGroup[] = [
       { to: '/my-work', label: 'My work', icon: 'listChecks', classic: '/tasks', keywords: 'tasks approvals inbox pending overdue' },
       { to: '/notifications', label: 'Notifications', icon: 'bell', classic: '/notices', keywords: 'alerts notices bell unread' },
       // UAT 05.12.2026 (web §6): Workspace, Communications and Tasks & Workflow are one module.
-      c('/email/inbox', 'Email', 'mail', 'mailbox inbox'),
+      { ...c('/email/inbox', 'Email', 'mail', 'mailbox inbox sent drafts'), also: ['/email'] },
       c('/work-management/broadcast', 'Announcements', 'megaphone', 'broadcast notices'),
-      c('/governance/push-notifications', 'Push notifications', 'bell', 'push'),
+      { ...c('/governance/push-notifications', 'Push notifications', 'bell', 'push'), also: ['/push-notifications'] },
       c('/setup/email-templates', 'Email templates', 'fileText', 'email template mail format'),
       // 17.12.2026: moved here from System Configuration › Setup
       c('/setup/email-log', 'Email log', 'inbox', 'email log sent delivery failed recipient template'),
@@ -55,7 +55,7 @@ export const NAV: NavGroup[] = [
       c('/master-data/engineers', 'Engineer mapping', 'wrench', 'engineer mapping atm id site master data'),
       c('/master-data/managers', 'Manager / RM mapping', 'user', 'manager rm relationship manager mapping site master data'),
       c('/master-data/tis', 'TIS register', 'fileText', 'tis register photos verification remarks master data'),
-      c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'),
+      { ...c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'), also: ['/projects/site-readiness'] },
       // client 10.12.2026: Apna App registration moves back to the Project department (out of Franchise Network)
       c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app project'),
     ],
@@ -84,7 +84,7 @@ export const NAV: NavGroup[] = [
       c('/operations/wla-indent', 'Axis Indent', 'send', 'axis indent wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
       { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
       c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
-      c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),
+      { ...c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'), also: ['/operations/crm-eod'] },
       { ...c('/operations/cash-loading/overview', 'Cash loading overview', 'truck', 'cash loading self funding sf overview'), also: ['/operations/cash-loading'] },
       c('/operations/cash-loading/register', 'Cash loading register', 'wallet', 'cash loading register cra'),
       // client 14.12.2026 (4:33 pm): BM Cash Forecast + SF Cash Forecast (one page, BM / SF / FFM / ALF tabs)
@@ -92,12 +92,12 @@ export const NAV: NavGroup[] = [
       // client UAT 16.12.2026: SF cash forecast renamed ALF Forecast and merged with the ALF register (one module)
       { ...c('/operations/alf-forecast', 'ALF Forecast', 'trendingUp', 'alf additional loading fund self funding sf forecast indent register disburse recovery mapping'), also: ['/operations/alf', '/operations/sf-cash-forecast'] },
       c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
-      c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'),
+      { ...c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'), also: ['/operations/bank-statement'] },
       // client 14.12.2026: TDS letters box in Operations, as in Sumit's OperationsHub (WLA statement → TDS letters → TXN data)
       c('/operations/tds', 'TDS letters', 'file', 'tds letters certificates 194n form 16a'),
       c('/operations/rp-rolls', 'RP rolls', 'printer', 'receipt paper'),
       // client 14.12.2026: HAMP report as an Operations box (Sumit's OperationsHub); moved from Reports
-      c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
+      { ...c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'), also: ['/operations/hamp'] },
       // client UAT 16.12.2026: Calling Module (Operations matrix module Calling, gated in opsGates)
       c('/operations/calling', 'Calling Module', 'phone', 'calling calls call status follow up next calling date spoc franchisee site summary'),
       // client spec 14.11.2026: Non-TXN Sites & Penalty (Operations matrix module Penalty, gated in opsGates)
