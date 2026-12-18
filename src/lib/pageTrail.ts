@@ -5,7 +5,8 @@ import { createContext } from 'react'
  * Set only by the v2 shell; null in the current app. Page headers show it first, then only those of the page's own crumbs
  * that are pages of the same group: every header reads  Group › [parent page in the group] › Page.
  */
-export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[]; parent?: { label: string; to: string } }
+/** box: when this page is what a section box opens, that box's name and what it does (shown as the page's title and line). */
+export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[]; parent?: { label: string; to: string }; box?: { label: string; desc?: string } | null }
 export const PageTrailContext = createContext<PageTrail | null>(null)
 
 /** The crumbs a header shows inside v2 for a page whose own path is `own` (old-app crumbs into other groups are dropped). */
@@ -32,5 +33,14 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
         if (to !== '/' && here.startsWith(`${to.split('?')[0]}/`) && (!best || to.length > best.len)) best = { label: l.label, to: l.to, len: to.length }
     if (best && best.label !== title) keep.push({ label: best.label, to: best.to })
   }
-  return [{ label: section.label, to: section.to }, ...keep.slice(-1)]
+  const last = keep.slice(-1)
+  // 18.12.2026: a parent that is a sub-page of a box (BM sites under Business Model) shows the box first.
+  if (last.length && !links.some((l) => l.to === last[0].to)) {
+    let box: { label: string; to: string; len: number } | null = null
+    for (const l of links)
+      for (const to of [l.to, ...(l.also ?? [])])
+        if (to !== '/' && last[0].to.startsWith(`${to.split('?')[0]}/`) && (!box || to.length > box.len)) box = { label: l.label, to: l.to, len: to.length }
+    if (box && box.label !== last[0].label && box.label !== title) return [{ label: section.label, to: section.to }, { label: box.label, to: box.to }, last[0]]
+  }
+  return [{ label: section.label, to: section.to }, ...last]
 }

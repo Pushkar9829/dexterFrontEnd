@@ -323,18 +323,24 @@ export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = fal
   const section = useContext(PageTrailContext);
   const own = (breadcrumbs || []).filter((crumb) => crumb.to);
   const { pathname } = useLocation();
-  const trail = section ? trailFor(section, own, title, pathname) : own;
+  // 18.12.2026: a page a section box opens is headed with that box's name, and the box's line on what it does.
+  const box = section?.box || null;
+  const shown = box ? box.label : title;
+  const trail = section ? trailFor(section, own, shown, pathname) : own;
   return (
     <header className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
-        {trail.map((crumb) => (
-          <span key={crumb.label} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
-            <Link to={crumb.to} className="hover:text-brand-700">{crumb.label}</Link>
-            <Icon name="chevronRight" size={12} className="text-subtle" />
-          </span>
-        ))}
-        <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
-        {meta ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-brand-50 [&_[data-tone=neutral]]:text-brand-700 [&_[data-tone=neutral]]:ring-brand-600/20">{meta}</div> : null}
+      <div className="max-w-full min-w-0">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
+          {trail.map((crumb) => (
+            <span key={crumb.label} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
+              <Link to={crumb.to} className="hover:text-brand-700">{crumb.label}</Link>
+              <Icon name="chevronRight" size={12} className="text-subtle" />
+            </span>
+          ))}
+          <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{shown}</h1>
+          {meta ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-brand-50 [&_[data-tone=neutral]]:text-brand-700 [&_[data-tone=neutral]]:ring-brand-600/20">{meta}</div> : null}
+        </div>
+        {box?.desc ? <p className="mt-0.5 truncate text-xs text-muted">{box.desc}</p> : null}
       </div>
       {actions ? <div className={cx(HEADER_GHOST_PILLS, "flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap")}>{actions}</div> : null}
     </header>

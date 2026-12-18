@@ -62,6 +62,12 @@ export function PayoutTabs() {
 export function PayoutPage({ title, sub, crumbs, actions, children, tabs = true }: { title: string; sub?: string; crumbs: string[]; actions?: ReactNode; children: ReactNode; tabs?: boolean }) {
   // 18.12.2026: inside v2 the path reads like every other page:  Finance & Accounts › Payouts › …
   const section = useContext(PageTrailContext)
+  // 18.12.2026: opened from a section box, the page carries that box's name and its line on what it does.
+  if (section?.box) {
+    title = section.box.label
+    sub = section.box.desc || sub
+    crumbs = [...crumbs.slice(0, -1), section.box.label]
+  }
   return (
     <div className="max-w-[1500px] space-y-4 pb-12">
       {section ? (

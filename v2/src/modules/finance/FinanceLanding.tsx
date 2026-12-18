@@ -79,6 +79,9 @@ const SECTIONS: Section[] = [
   },
 ]
 
+/** Every box on this page (name, address, what it does), so page headers and breadcrumbs use the same names. */
+export const FINANCE_BOXES: { to: string; label: string; desc: string }[] = [...TOP, ...SECTIONS.flatMap((sec) => sec.boxes)].map(({ to, label, desc }) => ({ to, label, desc }))
+
 function FinBox({ box, big }: { box: Box; big?: boolean }) {
   const t = TONE[box.tone]
   return (

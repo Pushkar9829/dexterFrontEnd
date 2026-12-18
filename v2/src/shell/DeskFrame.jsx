@@ -8,6 +8,7 @@ import { Avatar } from "../ds/ui";
 import { PageTrailContext } from "../ds/pageTrail";
 import { useAccount } from "./account";
 import { hubPath, matchLink } from "./nav";
+import { boxAt, boxesFor } from "./boxes";
 
 function UserMenu({ compact = false }) {
   const { user, logout } = useAccount();
@@ -239,7 +240,8 @@ export function DeskFrame({ label, groups: sections, children }) {
     const from = prevPath.current;
     const fromHub = sections.find((group) => hubPath(group) !== "/" && from === hubPath(group));
     const inside = (o) => o && (location.pathname === o.path || location.pathname.startsWith(`${o.path}/`));
-    if (fromHub && !matchLink([fromHub], location.pathname)) hubOrigin.current = { group: fromHub, path: location.pathname };
+    // Only a box of that section page counts (a sidebar click to another section's page does not).
+    if (fromHub && !matchLink([fromHub], location.pathname) && boxAt(boxesFor(fromHub), location.pathname, location.search)) hubOrigin.current = { group: fromHub, path: location.pathname };
     else if (hubOrigin.current && navType === "REPLACE" && from === hubOrigin.current.path) hubOrigin.current = { ...hubOrigin.current, path: location.pathname };
     else if (!inside(hubOrigin.current)) hubOrigin.current = null;
     prevPath.current = location.pathname;
@@ -249,7 +251,17 @@ export function DeskFrame({ label, groups: sections, children }) {
   lastGroup.current = activeGroup;
   const searching = Boolean(query.trim());
   // Pages inside a group show the group first in their header path ("Money › GST"); the group's own page and the Dashboard don't.
-  const trail = activeGroup && location.pathname !== hubPath(activeGroup) ? { label: activeGroup.title, to: hubPath(activeGroup), links: activeGroup.links.map((link) => ({ to: link.to, label: link.label, also: link.also })), parent: reportsGroup && location.pathname !== "/reports" ? { label: "Reports", to: "/reports" } : undefined } : null;
+  // Breadcrumbs and the page title use the names the section page's boxes show (see shell/boxes).
+  const hubBoxes = activeGroup ? boxesFor(activeGroup) : [];
+  const boxName = (to) => hubBoxes.find((box) => box.to === to)?.label;
+  const trailLinks = activeGroup
+    ? [
+        ...activeGroup.links.map((link) => ({ to: link.to, label: boxName(link.to) ?? link.label, also: link.also })),
+        // Finance & Accounts boxes that are not sidebar links still name the pages under them.
+        ...(activeGroup.key === "Money" ? hubBoxes.filter((box) => !activeGroup.links.some((link) => link.to === box.to)).map((box) => ({ to: box.to, label: box.label })) : []),
+      ]
+    : [];
+  const trail = activeGroup && location.pathname !== hubPath(activeGroup) ? { label: activeGroup.title, to: hubPath(activeGroup), links: trailLinks, parent: reportsGroup && location.pathname !== "/reports" ? { label: "Reports", to: "/reports" } : undefined, box: boxAt(hubBoxes, location.pathname, location.search) } : null;
 
   // On navigation: close the mobile drawer and clear the menu search.
   if (lastPath !== location.pathname) {
