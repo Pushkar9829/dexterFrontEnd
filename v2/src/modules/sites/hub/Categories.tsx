@@ -7,7 +7,7 @@ import { CATEGORY_META, bulkAddCategoryItems, useCategories, type CategoryItem, 
 import { addCategory, toggleCategory, updateCategory } from '../actions'
 import { useHubRights } from '@/pages/masterdata/hub/hooks'
 import { clearDraft, getDraft, saveDraft, useDraftRestore } from '../siteMeta'
-import { Badge, Button } from '~/ds/ui'
+import { PIN_ACTIONS, Badge, Button, Segmented } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { DataTable, FilterSelect, FormActions, HubLoad, PageShell, Panel, ReadOnlyNote, TableBar, Tabs, TextField, type Col } from './kit'
 
@@ -40,7 +40,12 @@ function CategoryTabs() {
   )
 }
 
-export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: CategoryItem[] }) {
+/**
+ * 18.12.2026: `adding` / `onCloseAdd` given (System Configuration › Masters) = the add form and Upload CSV open from the
+ * page's "+ Add" button, above the table; Back closes it. Without them the form stays below the table, as before.
+ */
+export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: CategoryKey; items: CategoryItem[]; adding?: boolean; onCloseAdd?: () => void }) {
+  const controlled = adding !== undefined
   const toast = useToast()
   const { admin } = useHubRights()
   const meta = CATEGORY_META[catKey]
@@ -109,6 +114,7 @@ export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: C
     void clearDraft(draftKey)
     setF(EMPTY)
     toast.success(`${meta.title} "${name}" added`)
+    onCloseAdd?.()
   }
 
   /** CSV upload: one row per item, columns as in `meta.upload` (header row optional). */
@@ -195,9 +201,10 @@ export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: C
     {
       key: 'x',
       header: 'Action',
+      ...PIN_ACTIONS,
       render: (i) =>
         admin ? (
-          <Button size="sm" variant={i.active ? 'danger-soft' : 'secondary'} icon="power" loading={busy === i.code} disabled={!!busy} onClick={() => toggle(i)}>
+          <Button size="sm" variant={i.active ? 'danger-outline' : 'secondary'} icon="power" loading={busy === i.code} disabled={!!busy} onClick={() => toggle(i)}>
             {i.active ? 'Deactivate' : 'Activate'}
           </Button>
         ) : (
@@ -206,32 +213,17 @@ export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: C
     },
   ]
 
-  return (
-    <div className="space-y-4">
-      <DataTable
-        rows={rows}
-        cols={cols}
-        rowKey={(i) => i.code}
-        toolbar={
-          <TableBar
-            search={q}
-            onSearch={setQ}
-            placeholder={`Search ${meta.title.toLowerCase()}…`}
-            onDownload={() => downloadCsv(`category-${catKey}`, [isPlan ? 'Plan ID' : 'Code', 'Name', ...(meta.withCategory ? ['Category'] : []), 'Description', 'Status'], rows.map((i) => [i.code, i.name, ...(meta.withCategory ? [i.category ?? ''] : []), i.description ?? '', i.active ? 'Active' : 'Inactive']))}
-          >
-            <FilterSelect label="Status" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
-            {admin && meta.upload ? (
-              <>
-                <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-                <Button size="sm" variant="secondary" icon="file" loading={busy === 'upload'} disabled={!!busy} onClick={() => fileRef.current?.click()} title={`CSV columns: ${meta.upload}`}>
-                  Upload CSV
-                </Button>
-              </>
-            ) : null}
-          </TableBar>
-        }
-      />
-      <Panel title={`Add ${meta.title}`} sub={meta.sub}>
+  const uploadBtn =
+    admin && meta.upload ? (
+      <>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+        <Button size="sm" variant="secondary" icon="file" loading={busy === 'upload'} disabled={!!busy} onClick={() => fileRef.current?.click()} title={`CSV columns: ${meta.upload}`}>
+          Upload CSV
+        </Button>
+      </>
+    ) : null
+  const addPanel = (
+      <Panel title={`Add ${meta.title}`} sub={meta.sub} action={controlled ? uploadBtn : undefined} className={controlled ? 'ring-2 ring-brand-600/15' : ''}>
         {!admin ? (
           <ReadOnlyNote text="Read-only: only Super Admin / Admin can add or change category items." />
         ) : (
@@ -271,6 +263,7 @@ export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: C
                   else toast.error('Draft not saved', res.error)
                 }}
                 onSubmit={submit}
+                onBack={onCloseAdd}
                 disabled={!!busy}
                 submitLabel="Add item"
               />
@@ -278,6 +271,44 @@ export function CategoryPanel({ catKey, items }: { catKey: CategoryKey; items: C
           </>
         )}
       </Panel>
+  )
+
+  return (
+    <div className="space-y-4">
+      {controlled && adding ? addPanel : null}
+      <DataTable
+        rows={rows}
+        cols={cols}
+        rowKey={(i) => i.code}
+        toolbar={
+          <TableBar
+            downloadLabel="Export CSV"
+            count={<><span className="font-semibold text-ink tabular-nums">{rows.length === items.length ? rows.length : `${rows.length} of ${items.length}`}</span> {items.length === 1 ? 'value' : 'values'}</>}
+            search={q}
+            onSearch={setQ}
+            placeholder={`Search ${meta.title.toLowerCase()}`}
+            onDownload={() => downloadCsv(`category-${catKey}`, [isPlan ? 'Plan ID' : 'Code', 'Name', ...(meta.withCategory ? ['Category'] : []), 'Description', 'Status'], rows.map((i) => [i.code, i.name, ...(meta.withCategory ? [i.category ?? ''] : []), i.description ?? '', i.active ? 'Active' : 'Inactive']))}
+          >
+            {controlled ? (
+              <Segmented
+                neutral
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: 'all', label: 'All', count: items.length },
+                  { value: 'active', label: 'Active', count: items.filter((i) => i.active).length },
+                  { value: 'inactive', label: 'Inactive', count: items.filter((i) => !i.active).length },
+                ]}
+              />
+            ) : (
+              <FilterSelect label="Status" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+            )}
+            {controlled ? null : uploadBtn}
+          </TableBar>
+        }
+      />
+      {controlled ? null : addPanel}
     </div>
   )
 }

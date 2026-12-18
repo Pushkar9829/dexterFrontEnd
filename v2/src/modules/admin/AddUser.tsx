@@ -102,14 +102,16 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
     <Modal
       title="Add user"
       description="Creates a sign-in account. A temporary password is shown after saving."
+      icon="userPlus"
+      size="lg"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={save} loading={busy} disabled={busy}>
-            Create user
+          <Button icon="userPlus" onClick={save} loading={busy} disabled={busy}>
+            Add user
           </Button>
         </>
       }

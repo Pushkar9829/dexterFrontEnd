@@ -457,7 +457,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
               ) : (
                 <span className="flex flex-wrap items-center gap-2 text-[13px] text-warning-700">
                   No company account is set up.
-                  <LinkButton to="/finance/company-settings" size="sm" variant="secondary">
+                  <LinkButton to="/system-configuration/company-settings" size="sm" variant="secondary">
                     Company settings
                   </LinkButton>
                 </span>

@@ -9,7 +9,7 @@ import { ClientList, ReasonDialog, fmtDT, type Col } from './shared'
 import { ALERT_TONE, SEVERITY_TONE, runAlertAction, type AlertAction, type DeviceAction } from './securityActions'
 import { DeviceButtons, DeviceDialog, deviceColumns, deviceCsv, loginColumns, loginCsv, maskedImei, sessionColumns, sessionCsv, SessionDialog } from './Users'
 
-const USER = (id: string) => `/governance/users-access/${encodeURIComponent(id)}`
+const USER = (id: string) => `/identity-and-access/users-access/${encodeURIComponent(id)}`
 const asCols = <T,>(cols: { key: string; header: React.ReactNode; cell: (r: T) => React.ReactNode; align?: 'right' }[], csv: Record<string, (r: T) => string> = {}): Col<T>[] =>
   cols.map((c) => ({ ...c, csv: csv[c.key] }))
 
@@ -81,7 +81,7 @@ export function DevicesPage() {
         emptyTitle="No devices registered"
         emptyText="Mobile app accounts work only from their registered device. Devices show up here when they first sign in."
         minWidth={1100}
-        oneLine
+        crisp={{ columnsKey: 'governance-devices' }}
       />
       <DeviceDialog act={act} userName={act ? nameOf(act.d.accountId) : ''} onClose={() => setAct(null)} />
     </>
@@ -94,7 +94,7 @@ const SESSION_VIEWS = [
   { value: 'history', label: 'Login history' },
 ]
 function SessionsViewSwitch() {
-  return <Tabs inline param="view" tabs={SESSION_VIEWS} />
+  return <Tabs chips className="!mb-0" param="view" tabs={SESSION_VIEWS} />
 }
 export function SessionsAndLoginsPage() {
   const [params] = useSearchParams()
@@ -119,10 +119,10 @@ export function SessionsPage() {
           <span className="text-[11px] whitespace-nowrap text-muted">Ended</span>
         ) : (
           <span className="flex justify-end gap-1 whitespace-nowrap">
-            <Button size="sm" variant="secondary" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
+            <Button size="sm" variant="danger-outline" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
               End
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTarget({ kind: 'all', s })}>
+            <Button size="sm" variant="danger-outline" icon="users" onClick={() => setTarget({ kind: 'all', s })}>
               All of user
             </Button>
           </span>
@@ -165,7 +165,7 @@ export function SessionsPage() {
         emptyTitle="No sessions"
         emptyText="One active session per user. All browser tabs on the same system share it."
         minWidth={1100}
-        oneLine
+        crisp={{ columnsKey: 'governance-sessions' }}
       />
       <SessionDialog target={target} onClose={() => setTarget(null)} />
     </>
@@ -208,7 +208,7 @@ export function LoginHistoryPage() {
       emptyTitle="No sign-ins recorded"
       emptyText="Every sign-in attempt on the web portal and the mobile app shows up here."
       minWidth={1100}
-      oneLine
+      crisp={{ columnsKey: 'governance-logins' }}
     />
   )
 }
@@ -265,7 +265,7 @@ export function AlertsPage() {
             </Button>
           ) : null}
           {accountStatus(a.accountId) !== 'Blocked' ? (
-            <Button size="sm" variant="ghost" icon="ban" onClick={() => setAct({ kind: 'block', a })}>
+            <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setAct({ kind: 'block', a })}>
               Block user
             </Button>
           ) : null}
@@ -303,7 +303,7 @@ export function AlertsPage() {
         emptyTitle="No alerts"
         emptyText="New devices, unusual IPs or locations, repeated failures and suspicious sessions raise alerts here."
         minWidth={1200}
-        oneLine
+        crisp={{ columnsKey: 'governance-alerts' }}
       />
       <ReasonDialog
         open={!!act}

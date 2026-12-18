@@ -1,22 +1,12 @@
 // Finance & Accounts landing (client mockup 12.12.2026): one page with every finance box, grouped under
 // Account Management, Payout, GST, Plan Mapping & Site Expenses and HR Payment, with Overview / SD / CLF on top.
 // Boxes the role cannot open are left out (same rules as the sidebar); a section with no box left is hidden.
-import { Link } from 'react-router-dom'
-import { useRole } from '@/lib/rbac'
+import type { Role } from '@/lib/rbac'
 import { routeGate } from '~/shell/access'
-import { Icon } from '~/ds/icons'
-import { cx } from '~/ds/cx'
 
 type Tone = 'blue' | 'purple' | 'emerald' | 'amber'
 type Box = { to: string; label: string; desc: string; icon: string; tone: Tone }
-type Section = { title: string; sub: string; boxes: Box[]; cols: string }
-
-const TONE: Record<Tone, { bar: string; icon: string; tint: string }> = {
-  blue: { bar: 'border-t-blue-500', icon: 'bg-gradient-to-br from-blue-500 to-blue-700 shadow-blue-500/30', tint: 'from-blue-50/80' },
-  purple: { bar: 'border-t-fuchsia-500', icon: 'bg-gradient-to-br from-fuchsia-500 to-purple-700 shadow-purple-500/30', tint: 'from-fuchsia-50/80' },
-  emerald: { bar: 'border-t-emerald-500', icon: 'bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-emerald-500/30', tint: 'from-emerald-50/80' },
-  amber: { bar: 'border-t-orange-400', icon: 'bg-gradient-to-br from-amber-400 to-orange-600 shadow-orange-500/30', tint: 'from-orange-50/80' },
-}
+type Section = { title: string; sub: string; boxes: Box[]; cols: string } // sub, cols: not shown since 18.12.2026
 
 const MAP = '/finance/settlement-bank/account-mapping'
 const TOP: Box[] = [
@@ -80,67 +70,14 @@ const SECTIONS: Section[] = [
 ]
 
 /** Every box on this page (name, address, what it does), so page headers and breadcrumbs use the same names. */
-export const FINANCE_BOXES: { to: string; label: string; desc: string }[] = [...TOP, ...SECTIONS.flatMap((sec) => sec.boxes)].map(({ to, label, desc }) => ({ to, label, desc }))
+export const FINANCE_BOXES: { to: string; label: string; desc: string; icon: string }[] = [...TOP, ...SECTIONS.flatMap((sec) => sec.boxes)].map(({ to, label, desc, icon }) => ({ to, label, desc, icon }))
 
-function FinBox({ box, big }: { box: Box; big?: boolean }) {
-  const t = TONE[box.tone]
-  return (
-    <Link
-      to={box.to}
-      className={cx(
-        'group flex h-full items-center gap-2.5 rounded-xl border border-t-[3px] border-line bg-gradient-to-br to-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md',
-        t.bar,
-        t.tint,
-        big ? 'px-5 py-4' : 'px-2.5 py-2.5',
-      )}
-    >
-      <span className={cx('grid shrink-0 place-items-center rounded-xl text-white shadow-md', t.icon, big ? 'size-12' : 'size-9')}>
-        <Icon name={box.icon} size={big ? 24 : 18} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cx('block font-semibold leading-tight text-ink', big ? 'text-[16px]' : 'text-[13px]')}>{box.label}</span>
-        <span className={cx('mt-0.5 block leading-snug text-ink-soft', big ? 'text-[13px]' : 'text-[11px]')}>{box.desc}</span>
-      </span>
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-ink shadow-sm ring-1 ring-line transition group-hover:bg-brand-600 group-hover:text-white group-hover:ring-brand-600">
-        <Icon name="arrowRight" size={12} />
-      </span>
-    </Link>
-  )
-}
-
-export function FinanceLanding() {
-  const role = useRole()
+/**
+ * The Finance & Accounts page's boxes for this role, in the client's order: Overview / SD / CLF first, then each
+ * heading. Boxes the role cannot open are left out (same rules as the sidebar); a heading with no box left is hidden.
+ * 18.12.2026: drawn by the shared section page (pages/GroupHub) in the same box format as every other section.
+ */
+export function financeSections(role: Role): { title?: string; boxes: Box[] }[] {
   const ok = (b: Box) => !routeGate(b.to.split('?')[0], role)
-  const top = TOP.filter(ok)
-  const sections = SECTIONS.map((s) => ({ ...s, boxes: s.boxes.filter(ok) })).filter((s) => s.boxes.length)
-  return (
-    <div className="space-y-6 pb-6">
-      <div>
-        <h1 className="text-[22px] font-bold text-ink">Account Management</h1>
-        <p className="mt-0.5 text-[13px] text-ink-soft">Manage all finance, payout, GST, franchise and HR payment related activities in one place.</p>
-      </div>
-      {top.length ? (
-        <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {top.map((b) => (
-            <li key={b.to}>
-              <FinBox box={b} big />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {sections.map((s) => (
-        <section key={s.title}>
-          <h2 className="text-[17px] font-bold text-ink">{s.title}</h2>
-          <p className="mb-2.5 text-[12.5px] text-ink-soft">{s.sub}</p>
-          <ul className={cx('grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3', s.cols)}>
-            {s.boxes.map((b) => (
-              <li key={`${s.title}-${b.label}`}>
-                <FinBox box={b} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  )
+  return [{ boxes: TOP.filter(ok) }, ...SECTIONS.map((s) => ({ title: s.title, boxes: s.boxes.filter(ok) }))].filter((s) => s.boxes.length)
 }

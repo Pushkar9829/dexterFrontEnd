@@ -69,7 +69,7 @@ export const NAV_DESC: Record<string, string> = {
   '/finance/icici-sr': 'SR requests of ICICI-mapped ATMs and their credit',
   '/finance/payout-account': 'New payout account mapping or change request',
   '/finance/hr-payments': 'Employee payments, allowances and deductions',
-  '/finance/company-settings': 'Company, GSTIN and bank details',
+  '/system-configuration/company-settings': 'Company, GSTIN and bank details',
   // Legal
   '/legal': 'LOI, affidavits and agreements',
   '/legal/data': 'Legal status by site',
@@ -87,10 +87,10 @@ export const NAV_DESC: Record<string, string> = {
   '/governance/push-notifications': 'Push messages to the app',
   '/tasks': 'Team tasks: list and command centre (SLA, workload, reassign)',
   // Access control
-  '/governance/users-access': 'Block, unlock and reset users',
-  '/governance/devices': 'Approve sign-in devices',
-  '/governance/live-sessions': 'Who is signed in now, sign-outs and past sign-ins',
-  '/governance/alerts': 'Suspicious activity',
+  '/identity-and-access/users-access': 'Block, unlock and reset users',
+  '/identity-and-access/devices': 'Approve sign-in devices',
+  '/identity-and-access/sessions': 'Who is signed in now, sign-outs and past sign-ins',
+  '/identity-and-access/alerts': 'Suspicious activity',
   '/governance/security-audit': 'Who changed what, and when',
   // Privacy
   '/governance/compliance': 'Consents, retention and vendors',
@@ -110,17 +110,17 @@ export const NAV_DESC: Record<string, string> = {
   '/master-data/staff': 'SMF / MF / Team Leader / Direct Company parent mapping',
   '/master-data/tis': 'Who created each TIS, photos, status and remarks',
   '/master-data/audit': 'Old and new value of every master-data change',
-  '/setup/masters': 'Every dropdown list: add, rename, reorder, activate / deactivate',
+  '/system-configuration/masters': 'Every dropdown list: add, rename, reorder, activate / deactivate',
   '/work-management/workflow-tasks': 'Central task list for all modules with escalation and reassignment',
   '/setup': 'SLA rules, complaint types and notifications',
-  '/setup/address-master': 'Saved dispatch addresses (view only; edit in Postal & courier)',
+  '/system-configuration/address-master': 'Saved dispatch addresses (view only; edit in Postal & courier)',
   '/operations/masters': 'The 15 operational masters and the complaint master',
   '/setup/sla-rules': 'SLA and escalation matrix',
   '/setup/complaint-types': 'Complaint categories, types and FLM required',
   '/setup/email-log': 'Every e-mail the system sent: to whom, template and delivery status',
   '/setup/email-templates': 'Email templates',
-  '/governance/security-admin': 'Password, OTP and lockout rules',
-  '/governance/backup': 'Backups and restore',
+  '/system-configuration/security-policy': 'Password, OTP and lockout rules',
+  '/system-configuration/backup': 'Backups and restore',
 }
 
 /** The box's one-line description: the written one, else the first few search keywords. */

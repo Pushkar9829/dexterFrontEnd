@@ -164,7 +164,7 @@ export default function PvcPolicy() {
           <CardHeader title="Who verifies, approves and overrides" icon="key" description="Submitter, verifier and approver must be three different people" />
           {rolesManaged ? (
             <Alert tone="info" className="mx-4 mb-1 text-[12px]">
-              Managed in <Link className="font-medium text-brand-700 underline" to="/governance/access?tab=chains&chain=legal.pvc.policy">Access control › Approval chains</Link>: with the new access engine the Super Admin sets the verifier, approver and override roles there (chain “PVC certificate — PVC policy roles”). The lists below are the stored legacy lists (read-only).
+              Managed in <Link className="font-medium text-brand-700 underline" to="/identity-and-access/access-control?tab=chains&chain=legal.pvc.policy">Access control › Approval chains</Link>: with the new access engine the Super Admin sets the verifier, approver and override roles there (chain “PVC certificate — PVC policy roles”). The lists below are the stored legacy lists (read-only).
             </Alert>
           ) : null}
           <div className="divide-y divide-line px-4 pb-2">

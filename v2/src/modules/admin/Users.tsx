@@ -8,8 +8,9 @@ import { MASTER_ACCESS, usePerms, useRole, type Role } from '@/lib/rbac'
 import { maskAccount, maskEmail, maskMobile } from '@/lib/mask'
 import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAccount } from '@/data/security'
 import { scopeStore } from '@/pages/governance/security/ops'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader, PersonCell } from '~/ds/ui'
+import { CRISP_SCOPE, LinkButton, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader, PersonCell } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
+import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { ClientList, LocalList, ReasonDialog, fmtDT, type Col } from './shared'
@@ -17,7 +18,8 @@ import { ACCOUNT_ACTION, ACCOUNT_TONE, DEVICE_TONE, LOGIN_TONE, SESSION_TONE, ac
 import { EmployeeOpsRights } from './opsPermissions'
 import { AddUserButton } from './AddUser'
 
-const BASE = '/governance/users-access'
+const BASE = '/identity-and-access/users-access'
+const ACTION_ICON: Record<AccountAction, string> = { block: 'ban', unblock: 'checkCircle', disable: 'power', enable: 'power', unlock: 'lock', password: 'key', mfa: 'shield', logout: 'logOut' }
 const BUTTON: Record<AccountAction, string> = { unlock: 'Unlock', block: 'Block', unblock: 'Unblock', disable: 'Disable', enable: 'Enable', password: 'Set default password', mfa: 'Reset MFA', logout: 'Force sign-out' }
 const ROLE_OPTIONS = ['Super Admin', 'Admin', 'Sub-Admin', 'Project Head', 'Project Team', 'Finance Team', 'Legal Team', 'Operations Team', 'MIS Team', 'Field Officer / Team Leader', 'Engineer', 'Franchisee']
 
@@ -75,7 +77,7 @@ export function UsersList() {
       onRowClick={(a) => navigate(`${BASE}/${encodeURIComponent(a.id)}`)}
       emptyTitle="No user accounts"
       emptyText="Accounts appear here once people are given a sign-in."
-      oneLine
+      crisp={{ columnsKey: 'users-access' }}
     />
   )
 }
@@ -124,7 +126,7 @@ export function UserRecord() {
   const meta = pending ? ACCOUNT_ACTION[pending] : null
 
   return (
-    <>
+    <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={acc.name}
         breadcrumbs={[{ label: 'Users & access', to: BASE }]}
@@ -136,11 +138,32 @@ export function UserRecord() {
             <Badge>{String(acc.role)}</Badge>
           </>
         }
-        actions={accountActions(acc).map((k) => (
-          <Button key={k} size="sm" variant={k === 'unlock' ? 'primary' : 'secondary'} onClick={() => setPending(k)}>
-            {BUTTON[k]}
-          </Button>
-        ))}
+        // 18.12.2026 (option 1): routine fixes first (neutral), a divider, then the account-state actions; Block and
+        // Disable in red outline. Same actions, labels and confirm dialogs — only grouping, icons and colour.
+        actions={(() => {
+          const list = accountActions(acc)
+          const routine: AccountAction[] = list.filter((k) => k === 'password' || k === 'mfa' || k === 'logout')
+          const state = list.filter((k) => !routine.includes(k))
+          const btn = (k: AccountAction) => (
+            <Button
+              key={k}
+              size="sm"
+              icon={ACTION_ICON[k]}
+              variant={k === 'unlock' ? 'primary' : 'secondary'}
+              className={k === 'block' || k === 'disable' ? '!border-danger-600/35 !text-danger-700 hover:!bg-danger-50' : undefined}
+              onClick={() => setPending(k)}
+            >
+              {BUTTON[k]}
+            </Button>
+          )
+          return (
+            <div className="flex flex-wrap items-center gap-2">
+              {routine.map(btn)}
+              {routine.length && state.length ? <span aria-hidden className="mx-1 h-5 w-px bg-line-strong" /> : null}
+              {state.map(btn)}
+            </div>
+          )
+        })()}
       />
       {acc.lockReason ? (
         <Alert tone="warning" className="mb-3">
@@ -149,6 +172,7 @@ export function UserRecord() {
       ) : null}
       <Tabs
         param="tab"
+        chips
         tabs={[
           { value: 'overview', label: 'Overview' },
           { value: 'rights', label: 'Rights' },
@@ -158,21 +182,33 @@ export function UserRecord() {
           { value: 'events', label: 'Security events', count: events.length },
         ]}
       />
-      <RecordBody
-        tab={tab}
-        acc={acc}
-        role={role}
-        employeeId={employeeId}
-        extra={extra.data}
-        perms={perms[role] ?? []}
-        scope={scopes[role]}
-        devices={devices}
-        sessions={sessions}
-        logins={logins}
-        events={events}
-        liveCount={liveCount}
-        nameOf={(uid) => sec.accounts.find((a) => a.id === uid)?.name ?? uid}
-      />
+      {/* 18.12.2026 (UI cleanup): one clean look for every tab — crisp cards, white card headers, grey table
+          headers like the list pages, no horizontal scrollbar. Content, columns and actions are unchanged. */}
+      <div
+        data-crisp-page
+        className={cx(
+          'min-h-0 flex-1',
+          ['devices', 'sessions', 'logins', 'events'].includes(tab) ? 'flex flex-col [&>section]:min-h-0 [&>section]:flex-1 [&>section]:flex [&>section]:flex-col' : 'scrollbar-thin overflow-y-auto pb-1',
+          CRISP_SCOPE,
+          'space-y-4',
+        )}
+      >
+        <RecordBody
+          tab={tab}
+          acc={acc}
+          role={role}
+          employeeId={employeeId}
+          extra={extra.data}
+          perms={perms[role] ?? []}
+          scope={scopes[role]}
+          devices={devices}
+          sessions={sessions}
+          logins={logins}
+          events={events}
+          liveCount={liveCount}
+          nameOf={(uid) => sec.accounts.find((a) => a.id === uid)?.name ?? uid}
+        />
+      </div>
 
       <ReasonDialog
         open={!!pending}
@@ -216,7 +252,7 @@ export function UserRecord() {
           <Alert tone="warning">Share it over a verified channel. The account must change it at the next sign-in, and its sessions were ended.</Alert>
         </div>
       </Modal>
-    </>
+    </div>
   )
 }
 
@@ -301,9 +337,9 @@ function RightsTab(p: { role: Role; perms: string[]; scope?: string; employeeId?
           description="Global action rights, data scope and Master Data access come from the role"
           icon="key"
           action={
-            <Link to="/governance/access?tab=users" className="text-[12px] font-medium text-brand-700 hover:underline">
+            <LinkButton to={`/identity-and-access/access-control?tab=users&user=${encodeURIComponent(p.acc.id)}`} size="sm" variant="secondary" icon="externalLink">
               Edit in Access control
-            </Link>
+            </LinkButton>
           }
         />
         <DetailList
@@ -347,7 +383,15 @@ function DevicesTab({ devices, userName }: { devices: Device[]; userName: string
     ...deviceColumns(nameOf)
       .filter((c) => c.key !== 'user')
       .map((c) => ({ ...c, csv: csv[c.key] })),
-    { key: 'act', header: '', align: 'right', cell: (d) => <DeviceButtons d={d} blockRooted={policy.blockRootedDevices} onAct={(kind) => setAct({ kind, d })} /> },
+    // 18.12.2026: the action buttons stay pinned at the right edge, so they are never cut off.
+    {
+      key: 'act',
+      header: '',
+      align: 'right',
+      className: 'sticky right-0 z-[5] bg-white shadow-[inset_1px_0_0_#dfe5ee] group-hover/row:bg-brand-50',
+      headerClassName: 'right-0 z-30 shadow-[inset_1px_0_0_#dfe5ee]',
+      cell: (d) => <DeviceButtons d={d} blockRooted={policy.blockRootedDevices} onAct={(kind) => setAct({ kind, d })} />,
+    },
   ]
   return (
     <>
@@ -359,6 +403,7 @@ function DevicesTab({ devices, userName }: { devices: Device[]; userName: string
         searchPlaceholder="Model, ID or identifier"
         filters={[{ key: 'status', label: 'Status', options: ['Registered', 'Pending Approval', 'Deactivated', 'Rejected'], get: (d) => d.status, width: 'w-44' }]}
         exportName={`devices-${userName.replace(/\W+/g, '-').toLowerCase()}`}
+        crisp={{ columnsKey: 'user-devices' }}
         noun={['device', 'devices']}
         minWidth={900}
         emptyIcon="smartphone"
@@ -417,7 +462,8 @@ export function deviceColumns(nameOf: (id: string) => string) {
         </span>
       ),
     },
-    { key: 'user', header: 'User', cell: (d: Device) => <span className="whitespace-nowrap">{nameOf(d.accountId)}</span> },
+    // 19.12.2026: opens the user's record, as on Sessions, Login history and Alerts
+    { key: 'user', header: 'User', cell: (d: Device) => <Link to={`/identity-and-access/users-access/${encodeURIComponent(d.accountId)}`} className="whitespace-nowrap text-ink hover:text-brand-700">{nameOf(d.accountId)}</Link> },
     { key: 'pf', header: 'Platform', cell: (d: Device) => d.platform },
     { key: 'imei', header: 'IMEI', cell: (d: Device) => <span className="font-mono text-[11px] whitespace-nowrap">{maskedImei(d)}</span> },
     { key: 'sid', header: 'Secure identifier', cell: (d: Device) => <span className="block max-w-[12rem] truncate font-mono text-[11px]" title={d.deviceIdentifier}>{d.deviceIdentifier}</span> },
@@ -444,14 +490,14 @@ export function DeviceButtons({ d, blockRooted, onAct }: { d: Device; blockRoote
         <Button size="sm" icon="check" disabled={d.rooted && blockRooted} title={d.rooted ? 'Rooted device: blocked by policy' : undefined} onClick={() => onAct('approve')}>
           Approve
         </Button>
-        <Button size="sm" variant="secondary" icon="x" onClick={() => onAct('reject')}>
+        <Button size="sm" variant="danger-outline" icon="x" onClick={() => onAct('reject')}>
           Reject
         </Button>
       </span>
     )
   if (d.status === 'Registered')
     return (
-      <Button size="sm" variant="secondary" onClick={() => onAct('deactivate')}>
+      <Button size="sm" variant="danger-outline" icon="power" onClick={() => onAct('deactivate')}>
         Deactivate
       </Button>
     )
@@ -487,7 +533,7 @@ function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
       align: 'right',
       cell: (s) =>
         s.status === 'Terminated' ? null : (
-          <Button size="sm" variant="secondary" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
+          <Button size="sm" variant="danger-outline" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
             End session
           </Button>
         ),
@@ -503,6 +549,7 @@ function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
         searchPlaceholder="Session ID, IP or device"
         filters={[{ key: 'status', label: 'Status', options: [...new Set(sessions.map((s) => String(s.status)))].sort(), get: (s) => String(s.status), width: 'w-36' }]}
         exportName="user-sessions"
+        crisp={{ columnsKey: 'user-sessions' }}
         noun={['session', 'sessions']}
         minWidth={860}
         emptyIcon="power"
@@ -587,6 +634,7 @@ function LoginsTab({ logins, accountId }: { logins: LoginEvent[]; accountId: str
       searchPlaceholder="IP, location, device or session"
       filters={[{ key: 'status', label: 'Status', options: statuses, get: (l) => String(l.status), width: 'w-36' }]}
       exportName={`login-history-${accountId}`}
+      crisp={{ columnsKey: 'user-logins' }}
       noun={['sign-in', 'sign-ins']}
       minWidth={820}
       emptyIcon="history"

@@ -1,4 +1,5 @@
 // Module 10 · Access control, privacy, settings and reports (key `admin`). See modules/10-admin.md.
+import { Moved } from '~/shell/pathMoves'
 import { accessCan } from '@/lib/access'
 import { Fragment, lazy, type ReactNode } from 'react'
 import { Navigate, Route, useParams } from 'react-router-dom'
@@ -39,23 +40,31 @@ function OpsPermissions() {
 export const routes = (
   <>
     <Route path="/governance" element={<Navigate to="/governance/users-access" replace />} />
-    <Route path="/governance/users-access" element={<UsersList />} />
-    <Route path="/governance/users-access/:id" element={<KeyedBy param="id"><UserRecord /></KeyedBy>} />
+    <Route path="/identity-and-access/users-access" element={<UsersList />} />
+    <Route path="/governance/users-access" element={<Moved />} />
+    <Route path="/identity-and-access/users-access/:id" element={<KeyedBy param="id"><UserRecord /></KeyedBy>} />
+    <Route path="/governance/users-access/:id" element={<Moved />} />
     {/* 17.12.2026: Roles & permissions retired — rights are set in Access control. */}
-    <Route path="/governance/roles" element={<Navigate to="/governance/access" replace />} />
-    <Route path="/governance/access" element={<AccessControlPage />} />
+    <Route path="/governance/roles" element={<Navigate to="/identity-and-access/access-control" replace />} />
+    <Route path="/identity-and-access/access-control" element={<AccessControlPage />} />
+    <Route path="/governance/access" element={<Moved />} />
     <Route path="/operations/permissions" element={<OpsPermissions />} />
-    <Route path="/governance/devices" element={<DevicesPage />} />
+    <Route path="/identity-and-access/devices" element={<DevicesPage />} />
+    <Route path="/governance/devices" element={<Moved />} />
     {/* 17.12.2026: Sessions and Login history are one page (switch at the top right). */}
-    <Route path="/governance/live-sessions" element={<SessionsAndLoginsPage />} />
-    <Route path="/governance/login-history" element={<Navigate to="/governance/live-sessions?view=history" replace />} />
-    <Route path="/governance/alerts" element={<AlertsPage />} />
+    <Route path="/identity-and-access/sessions" element={<SessionsAndLoginsPage />} />
+    <Route path="/governance/live-sessions" element={<Moved />} />
+    <Route path="/governance/login-history" element={<Navigate to="/identity-and-access/sessions?view=history" replace />} />
+    <Route path="/identity-and-access/alerts" element={<AlertsPage />} />
+    <Route path="/governance/alerts" element={<Moved />} />
     <Route path="/governance/security-audit" element={<AuditPage />} />
     <Route path="/governance/atm-audit-trail" element={<AtmAuditTrail />} />
-    <Route path="/governance/security-admin" element={<SecurityPolicy />} />
+    <Route path="/system-configuration/security-policy" element={<SecurityPolicy />} />
+    <Route path="/governance/security-admin" element={<Moved />} />
     {/* The old "Security policies" view showed hard-coded demo data; the real policy page replaces it. */}
-    <Route path="/governance/security" element={<Navigate to="/governance/security-admin" replace />} />
-    <Route path="/governance/backup" element={<BackupPage />} />
+    <Route path="/governance/security" element={<Navigate to="/system-configuration/security-policy" replace />} />
+    <Route path="/system-configuration/backup" element={<BackupPage />} />
+    <Route path="/governance/backup" element={<Moved />} />
     <Route path="/governance/privacy/grievances" element={<GrievancesPage />} />
     <Route path="/governance/privacy/breaches" element={<BreachesPage />} />
     <Route path="/governance/privacy/rights" element={<RightsPage />} />
@@ -65,8 +74,8 @@ export const routes = (
 )
 
 export const nav = [
-  { path: '/governance/users-access', label: 'Users & access', icon: 'userPlus', group: 'Access control', keywords: 'users accounts block unlock disable reset password mfa force sign out devices sessions overrides' },
-  { path: '/governance/access', label: 'Access control', icon: 'shield', group: 'Access control', keywords: 'super admin roles permissions grid hierarchy custom role user access overrides expiry view as history version rollback transfer engine catalogue' },
+  { path: '/identity-and-access/users-access', label: 'Users & access', icon: 'userPlus', group: 'Access control', keywords: 'users accounts block unlock disable reset password mfa force sign out devices sessions overrides' },
+  { path: '/identity-and-access/access-control', label: 'Access control', icon: 'shield', group: 'Access control', keywords: 'super admin roles permissions grid hierarchy custom role user access overrides expiry view as history version rollback transfer engine catalogue' },
   { path: '/governance/privacy/grievances', label: 'Privacy grievances', icon: 'message', group: 'Privacy', keywords: 'dpdp complaints grievance sla escalation' },
   { path: '/governance/privacy/breaches', label: 'Data breaches', icon: 'alertTriangle', group: 'Privacy', keywords: 'dpdp breach incident board report 72 hours' },
   { path: '/governance/privacy/rights', label: 'Rights requests', icon: 'listChecks', group: 'Privacy', keywords: 'dpdp access correction erasure nomination withdraw consent' },

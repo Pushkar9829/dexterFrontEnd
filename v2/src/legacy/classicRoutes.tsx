@@ -124,8 +124,8 @@ export const classicRoutes = (
           {securityAdminRoutes}
           {privacyRoutes}
           {/* The old mock Sessions / Security pages are replaced by the live security administration pages. */}
-          <Route path="/governance/sessions" element={<Navigate to="/governance/live-sessions" replace />} />
-          <Route path="/governance/security" element={<Navigate to="/governance/security-admin" replace />} />
+          <Route path="/governance/sessions" element={<Navigate to="/identity-and-access/sessions" replace />} />
+          <Route path="/governance/security" element={<Navigate to="/system-configuration/security-policy" replace />} />
           {governanceRoutes}
           {workManagementRoutes}
           {hrmsRoutes}

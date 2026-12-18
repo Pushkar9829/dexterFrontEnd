@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { Card, EmptyState, Skeleton } from '~/ds/ui'
+import { Button, Card, EmptyState, PageHeader, Skeleton } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { cx } from '~/ds/cx'
 import { NAV, hubPath, slugOf } from '~/shell/nav'
@@ -104,15 +104,22 @@ export default function GroupOverview() {
 
   return (
     <div className="space-y-6">
-      <Hero
-        title={group.title}
-        icon={group.icon}
-        tile={group.tile}
-        back={hubPath(group)}
-        pages={group.links.length}
-        updatedAt={updatedAt}
-        loading={loading}
-        onRefresh={() => setStamp((n) => n + 1)}
+      {/* 19.12.2026: the standard page header (Section › Overview) — the old hero's "All pages" button went to the same place as the breadcrumb */}
+      <PageHeader
+        title="Overview"
+        breadcrumbs={[{ label: group.title, to: hubPath(group) }, { label: 'Overview' }]}
+        info={<>Live figures from all {group.links.length} pages in this area, in one place.</>}
+        actions={
+          <>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-[11.5px] text-ink-soft">
+              <span className={cx('h-1.5 w-1.5 rounded-full', loading ? 'animate-pulse bg-amber-500' : 'bg-emerald-500')} />
+              {loading ? 'Updating…' : updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Live'}
+            </span>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={() => setStamp((n) => n + 1)} disabled={loading}>
+              Refresh
+            </Button>
+          </>
+        }
       />
 
       {nothing ? (
@@ -193,58 +200,6 @@ export default function GroupOverview() {
 }
 
 /* ---------------------------------------------------------------- pieces */
-
-function Hero(props: { title: string; icon: string; tile: string; back: string; pages: number; updatedAt: Date | null; loading: boolean; onRefresh: () => void }) {
-  const { title, icon, tile, back, pages, updatedAt, loading, onRefresh } = props
-  return (
-    <section className="relative overflow-hidden rounded-xl border border-line bg-paper shadow-card">
-      {/* soft wash in the group's colour */}
-      <div aria-hidden className={cx('pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full opacity-[0.12] blur-3xl', tile)} />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,23,42,0.06)_1px,transparent_0)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_60%)]" />
-      <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ring-4 ring-white', tile)}>
-            <Icon name={icon} size={22} />
-          </span>
-          <div className="min-w-0">
-            {/* Same path format as every page header: Group › Overview */}
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
-                <Link to={back} className="hover:text-brand-700">
-                  {title}
-                </Link>
-                <Icon name="chevronRight" size={12} className="text-subtle" />
-              </span>
-              <h1 className="min-w-0 truncate text-[20px] leading-7 font-semibold tracking-tight text-ink">Overview</h1>
-            </div>
-            <p className="mt-0.5 text-[13px] text-muted">Live figures from all {pages} pages in this area, in one place.</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-[11.5px] text-ink-soft">
-            <span className={cx('h-1.5 w-1.5 rounded-full', loading ? 'animate-pulse bg-amber-500' : 'bg-emerald-500')} />
-            {loading ? 'Updating…' : updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Live'}
-          </span>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12.5px] font-medium text-ink-soft shadow-sm transition hover:bg-sunken disabled:opacity-60"
-          >
-            <Icon name="history" size={14} /> Refresh
-          </button>
-          <Link
-            to={back}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-[12.5px] font-medium shadow-sm transition hover:bg-slate-800"
-            style={{ color: '#fff' }}
-          >
-            <Icon name="layers" size={14} /> All pages
-          </Link>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (

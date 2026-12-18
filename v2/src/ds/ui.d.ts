@@ -13,6 +13,8 @@ export const Badge: any
 export const Avatar: any
 export const Card: any
 export const CardHeader: any
+export const CrispSection: any
+export const CRISP_CARD: string
 export const PageHeader: any
 export const StatCard: any
 export const ErrorState: any
@@ -25,3 +27,8 @@ export const DataTable: any
 export const Pagination: any
 export const PersonCell: any
 export const Loading: any
+export const Segmented: any
+export const PageInfo: any
+
+export const PIN_ACTIONS: { className: string; headerClassName: string }
+export const CRISP_SCOPE: string

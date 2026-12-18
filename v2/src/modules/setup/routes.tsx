@@ -3,6 +3,7 @@
 // engine screens (email templates, email log, hierarchy & escalation, notifications, address master, installation
 // checklists, workflow audit). Same paths as the current app, so links, bookmarks and lib/rbac routeBlock still apply.
 // Not here: /work-management/workflow-tasks (Work management area).
+import { Moved } from '~/shell/pathMoves'
 import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
 
@@ -32,7 +33,8 @@ export const routes = (
     <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />
     <Route path="/setup/complaint-types" element={<ComplaintTypes />} />
     {/* Masters: every dropdown list (generalises Master Data › Categories, which now redirects here). */}
-    <Route path="/setup/masters" element={<Masters />} />
+    <Route path="/system-configuration/masters" element={<Masters />} />
+    <Route path="/setup/masters" element={<Moved />} />
 
     <Route path="/setup/email-templates" element={<EmailTemplates />} />
     <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />
@@ -40,7 +42,8 @@ export const routes = (
     <Route path="/setup/hierarchy" element={<Hierarchy />} />
     <Route path="/setup/email-log" element={<EmailLog />} />
     <Route path="/setup/notifications" element={<Notifications />} />
-    <Route path="/setup/address-master" element={<AddressMaster />} />
+    <Route path="/system-configuration/address-master" element={<AddressMaster />} />
+    <Route path="/setup/address-master" element={<Moved />} />
     {/* Installation checklists are final (17.12.2026): no edit screen. */}
     <Route path="/setup/checklists" element={<Navigate to="/setup" replace />} />
     <Route path="/setup/workflow-audit" element={<WorkflowAudit />} />

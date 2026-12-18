@@ -5,12 +5,11 @@
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { actorName, addressSnapshot, addressStore, logAudit, nowIso, useAddresses, type Address } from '@/data/workflow'
-import { Alert, Badge, Button, DataTable, ErrorState, Field, Input, Modal, PageHeader } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
+import { Alert, Badge, Button, DataTable, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Segmented, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { addressApi, apiEnabled, errMsg, type ApiAddress } from '../config/api'
 import { useServerRows } from '../config/shared'
-import { Empty, FilterBar, FilterSelect, ListCard, crumbs, fmtD, fmtDT, usePaged, val } from './shared'
+import { ColumnsButton, Empty, FilterField, FiltersButton, ListCard, useShownColumns, crumbs, fmtD, fmtDT, usePaged, val } from './shared'
 
 const CSV_COLS = ['Address ID', 'Name / Attention', 'Organization', 'Address', 'City', 'State', 'PIN', 'Phone', 'Tags', 'Status', 'Updated']
 type Form = { name: string; organization: string; line1: string; city: string; state: string; pin: string; phone: string; tags: string }
@@ -54,8 +53,9 @@ export default function AddressMaster() {
   }, [list, q, tag, state, status])
   const pg = usePaged(rows, `${q}|${tag}|${state}|${status}`)
 
-  const columns = [
-    { key: 'id', header: 'Address ID', cell: (a: Row) => <span className="font-semibold">{a.id}</span> },
+  const cols = useShownColumns('address-master')
+  const allColumns = [
+    { key: 'id', header: 'Address ID', sticky: true, width: 112, cell: (a: Row) => <span className="font-semibold">{a.id}</span> },
     { key: 'name', header: 'Name / attention', cell: (a: Row) => a.name },
     { key: 'org', header: 'Organization', cell: (a: Row) => a.organization },
     { key: 'line', header: 'Address', cell: (a: Row) => <span className="block max-w-56 truncate" title={a.line1}>{a.line1}</span> },
@@ -69,49 +69,94 @@ export default function AddressMaster() {
     {
       key: 'act',
       header: 'Actions',
+      // 18.12.2026 (design 5): kept in view at the right edge while the middle columns scroll sideways
+      className: 'sticky right-0 z-[5] bg-white shadow-[inset_1px_0_0_#dfe5ee] group-hover/row:bg-brand-50',
+      headerClassName: 'right-0 z-30 shadow-[inset_1px_0_0_#dfe5ee]',
       cell: (a: Row) => (
-        <div className="flex gap-3 font-medium text-brand-700">
+        <div className="flex gap-1">
           {canEdit ? (
-            <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => setEdit(a)}>
-              <Icon name="edit" size={13} /> Edit
-            </button>
+            <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(a)}>
+              Edit
+            </Button>
           ) : null}
-          <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => setHist(a)}>
-            <Icon name="history" size={13} /> History
-          </button>
+          <Button size="sm" variant="secondary" icon="history" onClick={() => setHist(a)}>
+            History
+          </Button>
         </div>
       ),
     },
   ]
 
+  const columns = allColumns.filter((c) => !cols.hidden.includes(c.key) || c.key === 'id' || c.key === 'act')
+
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col gap-4">
+      {/* 18.12.2026: the page note opens from the "i" after the page name */}
       <PageHeader
         title="Address master"
         breadcrumbs={crumbs()}
-        actions={canCreate ? <Button icon="plus" onClick={() => setEdit('new')}>Add address</Button> : null}
+        actions={
+          <>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={server.reload}>Refresh</Button>
+            {canCreate ? <Button size="sm" icon="plus" onClick={() => setEdit('new')}>Add address</Button> : null}
+          </>
+        }
+        info={
+          <>
+            Saved addresses for outgoing dak / courier and letters: search and reuse instead of typing again. View only: add or edit addresses in Postal & courier. Dispatch records keep their own snapshot.
+            {apiEnabled ? ' These are the Dak desk’s saved addresses (also used by Outward Dak). Addresses are deactivated, not deleted.' : ' Stored in this browser only (no server in this demo).'}
+          </>
+        }
       />
-      <p className="-mt-2 shrink-0 text-xs text-muted">
-        Saved addresses for outgoing dak / courier and letters: search and reuse instead of typing again. View only: add or edit addresses in Postal & courier. Dispatch records keep their own snapshot.
-        {apiEnabled ? ' These are the Dak desk’s saved addresses (also used by Outward Dak). Addresses are deactivated, not deleted.' : ' Stored in this browser only (no server in this demo).'}
-      </p>
-      <FilterBar
-        search={q}
-        onSearch={setQ}
-        placeholder="Name, organisation, city, PIN…"
-        onReset={() => {
-          setQ('')
-          setTag('all')
-          setState('all')
-          setStatus('all')
-        }}
-        onDownload={() => downloadCsv('address-master', CSV_COLS, rows.map((a) => [a.id, a.name, a.organization, a.line1, a.city, a.state, a.pin, a.phone, a.tags.join('; '), a.active ? 'Active' : 'Inactive', a.updatedAt]))}
+      {/* 18.12.2026 (design 5): one card — title and total, search, a "Filters" button (Tag, State, Status) and Download */}
+      <ListCard
+        title="Saved addresses"
+        total={rows.length}
+        description={`${rows.length.toLocaleString('en-IN')} ${rows.length === 1 ? 'address' : 'addresses'}`}
+        pg={pg}
+        className="rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]! [&_thead_th]:border-[#dfe5ee] [&_thead_th]:bg-[#f4f6fa] [&_thead_th]:text-[11px] [&_thead_th]:font-bold [&_thead_th]:tracking-wider [&_thead_th]:text-ink-soft [&_thead_th]:uppercase [&_.scrollbar-thin]:no-hscrollbar"
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchInput className="w-60" value={q} onChange={setQ} placeholder="Search name, organisation, city, PIN" aria-label="Search" />
+            <FiltersButton
+              count={[tag, state, status].filter((v) => v !== 'all').length}
+              onReset={() => {
+                setQ('')
+                setTag('all')
+                setState('all')
+                setStatus('all')
+              }}
+            >
+              <FilterField label="Tag">
+                <Select value={tag} onChange={(e: { target: { value: string } }) => setTag(e.target.value)} aria-label="Tag">
+                  <option value="all">All tags</option>
+                  {tags.map((o) => <option key={o} value={o}>{o}</option>)}
+                </Select>
+              </FilterField>
+              <FilterField label="State">
+                <Select value={state} onChange={(e: { target: { value: string } }) => setState(e.target.value)} aria-label="State">
+                  <option value="all">All states</option>
+                  {states.map((o) => <option key={o} value={o}>{o}</option>)}
+                </Select>
+              </FilterField>
+              {apiEnabled ? (
+                <FilterField label="Status">
+                  <Segmented label="Status" value={status} onChange={setStatus} options={[{ value: 'all', label: 'All statuses' }, { value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]} />
+                </FilterField>
+              ) : null}
+            </FiltersButton>
+            <ColumnsButton columns={allColumns} hidden={cols.hidden} onChange={cols.setHidden} fixed={['id', 'act']} />
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() => downloadCsv('address-master', CSV_COLS, rows.map((a) => [a.id, a.name, a.organization, a.line1, a.city, a.state, a.pin, a.phone, a.tags.join('; '), a.active ? 'Active' : 'Inactive', a.updatedAt]))}
+            >
+              Export CSV
+            </Button>
+          </div>
+        }
       >
-        <FilterSelect label="Tag" value={tag} onChange={setTag} options={tags} all="All tags" />
-        <FilterSelect label="State" value={state} onChange={setState} options={states} all="All states" />
-        {apiEnabled ? <FilterSelect label="Status" value={status} onChange={setStatus} options={['Active', 'Inactive']} all="All statuses" /> : null}
-      </FilterBar>
-      <ListCard title="Saved addresses" total={rows.length} pg={pg}>
         {server.error ? (
           <ErrorState message={server.error} onRetry={server.reload} />
         ) : (

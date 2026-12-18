@@ -21,7 +21,7 @@ const WF_ICONS: Record<string, string> = {
   '/setup/hierarchy': 'users',
   '/setup/email-log': 'inbox',
   '/setup/notifications': 'bell',
-  '/setup/address-master': 'mapPin',
+  '/system-configuration/address-master': 'mapPin',
   '/setup/checklists': 'listChecks',
   '/work-management/workflow-tasks': 'list',
   '/setup/workflow-audit': 'history',
@@ -31,7 +31,7 @@ const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 const WF_TITLES: Record<string, string> = { '/setup/hierarchy': 'Hierarchy & escalation matrix', '/setup/checklists': 'Installation checklist setup' }
 // Shown in Communications (Workflow tasks, Email templates, Email log), not here.
 // Installation checklists are final (17.12.2026). Workflow audit: off until the module-wise audit log is built (17.12.2026).
-const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates', '/setup/workflow-audit', '/setup/checklists', '/setup/email-log', '/setup/hierarchy', '/setup/address-master'])
+const ELSEWHERE = new Set(['/work-management/workflow-tasks', '/setup/email-templates', '/setup/workflow-audit', '/setup/checklists', '/setup/email-log', '/setup/hierarchy', '/system-configuration/address-master'])
 
 function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }) {
   return (

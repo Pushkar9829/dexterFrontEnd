@@ -54,7 +54,7 @@ export default function FinanceOverview() {
             <Button variant="ghost" size="sm" icon="refresh" onClick={sum.reload}>
               Refresh
             </Button>
-            <LinkButton variant="ghost" size="sm" icon="settings" to="/finance/company-settings">
+            <LinkButton variant="ghost" size="sm" icon="settings" to="/system-configuration/company-settings">
               Company settings
             </LinkButton>
             <LinkButton variant="secondary" size="sm" icon="wallet" to="/finance/payouts">

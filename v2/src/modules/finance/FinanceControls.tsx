@@ -76,7 +76,7 @@ export function ApprovalChainCard({ id }: { id: string }) {
       <CardHeader title="Finance approval chain" description="Two-stage approval: Finance verifies (pending at Finance), then Admin gives the final approval (pending at Admin). Maker, verifier and approver must be different people." />
       {managed ? (
         <Alert tone="info" className="mx-4 mt-3">
-          Managed in <Link className="font-medium text-brand-700 underline" to="/governance/access?tab=chains&chain=finance.approval.security-deposits">Access control › Approval chains</Link>: with the new access engine the Super Admin sets who verifies and approves there (chains “Finance approval chain” per register). The lists below are the stored legacy lists (read-only).
+          Managed in <Link className="font-medium text-brand-700 underline" to="/identity-and-access/access-control?tab=chains&chain=finance.approval.security-deposits">Access control › Approval chains</Link>: with the new access engine the Super Admin sets who verifies and approves there (chains “Finance approval chain” per register). The lists below are the stored legacy lists (read-only).
         </Alert>
       ) : null}
       {!items ? (

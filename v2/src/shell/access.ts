@@ -5,6 +5,7 @@
 // View or View Own on that module. Paths no catalogue module covers (profile, settings, support, …) keep the legacy rule.
 // The same function filters the real menu (AppShell) and the "View as this user" preview (Access control), so the
 // preview equals the menu that user gets.
+import { oldPath } from './pathMoves'
 import { routeBlock, type Role } from '@/lib/rbac'
 import { allows, engineActive, getAccessCatalog, modulesForPath, type AccessCatalogModule, type AccessEffective } from '@/lib/access'
 import type { NavGroup, NavLink } from './nav'
@@ -16,7 +17,8 @@ export type AccessSubject = Pick<AccessEffective, 'role' | 'superAdmin' | 'keys'
 
 const VIEW = ['View', 'View Own']
 const under = (p: string, prefix: string) => p === prefix || p.startsWith(`${prefix}/`)
-const clean = (p: string) => p.split(/[?#]/)[0]
+// 18.12.2026: rules are written against the old addresses; a moved page is checked under its old address.
+const clean = (p: string) => oldPath(p.split(/[?#]/)[0])
 const MANAGED_BY = 'Permissions are set by the Super Admin in Identity & Access › Access control.'
 /** Franchise users work in the mobile app; on the web portal they keep only these (panel rule, not a permission). */
 const FRANCHISEE_WEB = ['/user', '/dashboard', '/governance/privacy/my']
@@ -48,24 +50,27 @@ function mine(path: string, role: Role): string | null | undefined {
 
 /** Replaces `routeBlock(path, role)` in hub tiles / tab lists: same answer in legacy mode. */
 export function routeGate(path: string, role: Role): string | null {
+  path = oldPath(path)
   const e = mine(path, role)
   return e !== undefined ? e : routeBlock(path, role)
 }
 
 /** Page guard (AppShell): `routeBlock || serverBlock` in legacy mode, the Super Admin's permissions in 'new' mode. */
 export function pageGate(path: string, role: Role): string | null {
+  path = oldPath(path)
   const e = mine(path, role)
   return e !== undefined ? e : routeBlock(path, role) || serverBlock(path, role)
 }
 
 /** Replaces `!routeBlock(to) && !serverBlock(to) && opsAllows(to)` (sub-page switchers). */
 export function linkGate(path: string, role: Role): boolean {
+  path = oldPath(path)
   const e = mine(path, role)
   return e !== undefined ? e === null : !routeBlock(path, role) && !serverBlock(path, role) && opsAllows(path, role)
 }
 
 /** Legacy menu rule (unchanged from AppShell before phase 4). */
-const legacyLink = (l: NavLink, role: Role) => (!l.classic || !(routeBlock(l.classic, role) || serverBlock(l.classic, role))) && opsAllows(l.to, role)
+const legacyLink = (l: NavLink, role: Role) => (!l.classic || !(routeBlock(oldPath(l.classic), role) || serverBlock(oldPath(l.classic), role))) && opsAllows(oldPath(l.to), role)
 
 /** Engine rule for a menu link: open when its page (or one of its `also` sub-pages) is open; undefined = not governed. */
 function engineLink(l: NavLink, s: AccessSubject, mods: AccessCatalogModule[] | null): boolean | undefined {

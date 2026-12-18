@@ -71,15 +71,22 @@ export function DateFilter({ label, value, onChange }: { label: string; value: s
   )
 }
 
-export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode }) {
+export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right, downloadLabel = 'Download', count }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode; downloadLabel?: string; count?: ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
-      <SearchInput className="min-w-44 flex-1" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
+    <div className={`flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 ${count != null ? 'min-w-0' : 'overflow-x-auto'}`}>
+      {/* 19.12.2026: with a count, the standard toolbar (count left, 240px search right) */}
+      {count != null ? (
+        <>
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">{count}</p>
+          <span className="min-w-0 flex-1" />
+        </>
+      ) : null}
+      <SearchInput className={count != null ? 'w-60 min-w-36 shrink' : 'min-w-44 flex-1'} value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
       {children}
       <div className="flex shrink-0 items-center gap-2">
         {right}
         <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
-          Download
+          {downloadLabel}
         </Button>
       </div>
     </div>
@@ -87,7 +94,7 @@ export function TableBar({ search, onSearch, placeholder = 'Search…', children
 }
 
 // ── Table with built-in pagination ──────────────────────────────────────────
-export type Col<T> = { key: string; header: string; render: (row: T) => ReactNode; className?: string; align?: 'right' }
+export type Col<T> = { key: string; header: string; render: (row: T) => ReactNode; className?: string; headerClassName?: string; align?: 'right' }
 export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the filters.', pageSize: initial = 10, toolbar, onRowClick }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: string; noun?: string; pageSize?: number; toolbar?: ReactNode; onRowClick?: (r: T) => void }) {
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(initial)
@@ -98,7 +105,7 @@ export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the
     <Card className="flex max-h-[calc(100vh-13rem)] min-h-72 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap">
       {toolbar}
       <DsTable
-        columns={cols.map((c) => ({ key: c.key, header: c.header, cell: c.render, className: c.className, align: c.align }))}
+        columns={cols.map((c) => ({ key: c.key, header: c.header, cell: c.render, className: c.className, headerClassName: c.headerClassName, align: c.align }))}
         rows={visible}
         rowKey={rowKey}
         onRowClick={onRowClick}

@@ -168,13 +168,13 @@ export const NAV: NavGroup[] = [
     icon: 'shield',
     tile: 'bg-violet-500',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
-    homes: ['/governance'],
+    homes: ['/governance', '/identity-and-access'],
     links: [
-      c('/governance/users-access', 'Users & access', 'userPlus', 'block unlock disable reset mfa force logout'),
+      c('/identity-and-access/users-access', 'Users & access', 'userPlus', 'block unlock disable reset mfa force logout'),
       // 17.12.2026: Roles & permissions retired — Access control is the one rights screen (engine 'new').
-      c('/governance/devices', 'Devices', 'monitor', 'device approval'),
-      c('/governance/live-sessions', 'Sessions & login history', 'power', 'live sessions terminate sign out login history logins failed sign-ins'),
-      c('/governance/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
+      c('/identity-and-access/devices', 'Devices', 'monitor', 'device approval'),
+      c('/identity-and-access/sessions', 'Sessions & login history', 'power', 'live sessions terminate sign out login history logins failed sign-ins'),
+      c('/identity-and-access/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
       // 17.12.2026: audit logs are off the menu until one module-wise audit log is built (recording continues;
       // /governance/security-audit, /master-data/audit, /governance/atm-audit-trail, /setup/workflow-audit still open by URL).
     ],
@@ -196,15 +196,15 @@ export const NAV: NavGroup[] = [
     icon: 'settings',
     tile: 'bg-slate-500',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
-    homes: ['/setup'],
+    homes: ['/setup', '/system-configuration'],
     links: [
       // 17.12.2026: Setup removed (client) — its settings are final; pages open read-only at their own address.
-      c('/setup/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
+      c('/system-configuration/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
       // 17.12.2026: out of Setup into its own box (view only; Postal & courier edits addresses)
-      c('/setup/address-master', 'Address master', 'mapPin', 'address master saved dispatch addresses courier dak'),
+      c('/system-configuration/address-master', 'Address master', 'mapPin', 'address master saved dispatch addresses courier dak'),
       // 17.12.2026: Operations master data (read-only summary of masters kept elsewhere) and Backup & recovery
       // (browser-only demo, no server backup service) are off the menu; their pages still open at their own address.
-      c('/governance/security-admin', 'Security policy', 'shield', 'password otp mfa lockout watermark'),
+      c('/system-configuration/security-policy', 'Security policy', 'shield', 'password otp mfa lockout watermark'),
     ],
   },
 ]

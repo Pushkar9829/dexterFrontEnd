@@ -3,8 +3,11 @@
 // but the filters, tab, page and rows-per-page live in the URL like every v2 list.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Badge, Button, CRISP_CARD, Card, PIN_ACTIONS, DataTable, Segmented, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
+import { cx } from '~/ds/cx'
+import { PageTrailContext } from '~/ds/pageTrail'
+import { ColumnsButton, FilterField, FiltersButton, useShownColumns } from '../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 
@@ -24,7 +27,19 @@ export function useNow(intervalMs = 30_000) {
   return now
 }
 
-export type Col<T> = { key: string; header: ReactNode; cell: (r: T) => ReactNode; csv?: (r: T) => string; align?: 'right'; className?: string }
+/** 18.12.2026: the actions column ('act') is pinned at the right edge and headed "Actions", on every list. */
+function pinAct<T>(c: Col<T>) {
+  const act = c.key === 'act'
+  return {
+    key: c.key,
+    header: act && c.header === '' ? 'Actions' : c.header,
+    cell: c.cell,
+    align: c.align,
+    className: act ? `${c.className ?? ''} ${PIN_ACTIONS.className}` : c.className,
+    headerClassName: act ? `${c.headerClassName ?? ''} ${PIN_ACTIONS.headerClassName}` : c.headerClassName,
+  }
+}
+export type Col<T> = { key: string; header: ReactNode; cell: (r: T) => ReactNode; csv?: (r: T) => string; align?: 'right'; className?: string; headerClassName?: string }
 export type ListFilter<T> = { key: string; label: string; options: string[]; get: (r: T) => string; width?: string }
 export type ListTab<T> = { value: string; label: string; match: (r: T) => boolean }
 
@@ -54,6 +69,8 @@ type ListProps<T> = {
   embedded?: boolean
   /** One filter line: tabs become a dropdown (with counts), search moves into the row, everything shrinks to fit. */
   oneLine?: boolean
+  /** 18.12.2026 crisp list (as Address master): view chips, search, Filters, Columns and Export inside the card; set a key to remember hidden columns. */
+  crisp?: { columnsKey: string; fixed?: string[] }
 }
 
 /** MealJi list page: header with count + search + actions, one card with tabs and filters, sticky table, pagination. */
@@ -65,6 +82,9 @@ export function ClientList<T>(p: ListProps<T>) {
   const [limit, setLimit] = usePageSize(25)
   const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
   const all = p.rows ?? []
+    const shown = useShownColumns(p.crisp?.columnsKey ?? '')
+  const crispFixed = p.crisp?.fixed ?? [p.columns[0]?.key ?? '']
+  const visibleColumns = p.crisp ? p.columns.filter((c) => crispFixed.includes(c.key) || !shown.hidden.includes(c.key)) : p.columns
   const tab = p.tabs?.find((t) => t.value === values.tab) ?? p.tabs?.[0]
 
   const rows = useMemo(() => {
@@ -105,13 +125,13 @@ export function ClientList<T>(p: ListProps<T>) {
       singleLine
       actions={
         <>
-          {p.oneLine ? null : <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />}
+          {p.oneLine || p.crisp ? null : <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />}
           {p.onRetry ? (
-            <Button variant="ghost" size="sm" icon="refresh" onClick={p.onRetry}>
+            <Button variant={p.crisp ? 'secondary' : 'ghost'} size="sm" icon="refresh" onClick={p.onRetry}>
               Refresh
             </Button>
           ) : null}
-          {p.exportName ? (
+          {p.exportName && !p.crisp ? (
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
               Export CSV
             </Button>
@@ -123,8 +143,55 @@ export function ClientList<T>(p: ListProps<T>) {
   )
 
   const card = (
-    <Card className={p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'}>
-      {p.oneLine ? (
+    <Card className={cx(p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden', p.crisp && `${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar [&_thead_th]:bg-[#f4f6fa]`)}>
+      {p.crisp ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          {p.tabs ? (
+            // View chips keep the neutral look (white selected chip on grey); no section context = no module tint.
+            <PageTrailContext.Provider value={null}>
+              <Segmented
+                label="View"
+                value={tab?.value}
+                onChange={(v: string) => update({ tab: v === p.tabs![0].value ? '' : v })}
+                options={p.tabs.map((t) => ({ value: t.value, label: t.label, count: all.filter(t.match).length }))}
+              />
+            </PageTrailContext.Provider>
+          ) : null}
+          <span className="flex-1" />
+          <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
+          {p.filters?.length || p.dateOf ? (
+            <FiltersButton count={filterKeys.filter((k) => values[k]).length + (values.from || values.to ? 1 : 0)} onReset={clearAll}>
+              {(p.filters ?? []).map((f) => (
+                <FilterField key={f.key} label={f.label}>
+                  <Select value={values[f.key]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [f.key]: e.target.value })} aria-label={f.label}>
+                    <option value="">Any {f.label.toLowerCase()}</option>
+                    {f.options.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              ))}
+              {p.dateOf ? (
+                <FilterField label="Date">
+                  <span className="flex items-center gap-1 text-[12px] text-muted">
+                    <Input type="date" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
+                    to
+                    <Input type="date" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
+                  </span>
+                </FilterField>
+              ) : null}
+            </FiltersButton>
+          ) : null}
+          <ColumnsButton columns={p.columns.filter((c) => c.key !== 'act').map((c) => ({ key: c.key, header: typeof c.header === 'string' ? c.header : c.key }))} hidden={shown.hidden} onChange={shown.setHidden} fixed={crispFixed} />
+          {p.exportName ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
+            </Button>
+          ) : null}
+        </div>
+      ) : p.oneLine ? (
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
           {p.tabs ? (
             <Select className="!min-w-40" value={tab?.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === p.tabs![0].value ? '' : e.target.value })} aria-label="View">
@@ -222,7 +289,7 @@ export function ClientList<T>(p: ListProps<T>) {
               }
             />
           }
-          columns={p.columns.map((c) => ({ key: c.key, header: c.header, cell: c.cell, align: c.align, className: c.className }))}
+          columns={visibleColumns.map((c) => (pinAct(c)))}
         />
       )}
       {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(n: number) => update({ page: n })} onLimit={setLimit} /> : null}
@@ -231,7 +298,7 @@ export function ClientList<T>(p: ListProps<T>) {
 
   if (p.embedded) return card
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page={p.crisp ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       {header}
       {p.error && p.rows?.length ? <p className="mb-2 text-[12px] text-danger-700">Some data could not be loaded: {p.error}</p> : null}
       {p.banner}
@@ -258,8 +325,14 @@ export function LocalList<T>(p: {
   emptyIcon?: string
   emptyTitle: string
   emptyText: string
+  /** 18.12.2026: same table format as Users & access / Address master — count on the left; search, Filters,
+      Columns and Export CSV on the right. Set a key to remember hidden columns. */
+  crisp?: { columnsKey: string; fixed?: string[] }
 }) {
   const toast = useToast()
+  const shown = useShownColumns(p.crisp?.columnsKey ?? '')
+  const crispFixed = p.crisp?.fixed ?? [p.columns[0]?.key ?? '', 'act']
+  const visibleColumns = p.crisp ? p.columns.filter((c) => crispFixed.includes(c.key) || !shown.hidden.includes(c.key)) : p.columns
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<Record<string, string>>({})
   const [page, setPage] = useState(1)
@@ -288,7 +361,52 @@ export function LocalList<T>(p: {
   }
   return (
     <Card className="overflow-hidden">
-      {/* one filter line (clean pattern): search grows, selects keep their width, scrolls sideways on narrow screens */}
+      {p.crisp ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="text-[13px] text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered ? `${rows.length} of ${p.rows.length}` : p.rows.length}</span> {p.rows.length === 1 ? p.noun[0] : p.noun[1]}
+          </p>
+          <span className="flex-1" />
+          <SearchInput
+            className="w-full sm:w-60"
+            value={q}
+            onChange={(v: string) => {
+              setQ(v)
+              setPage(1)
+            }}
+            placeholder={p.searchPlaceholder}
+            aria-label={p.searchPlaceholder}
+          />
+          {p.filters?.length ? (
+            <FiltersButton count={Object.values(sel).filter(Boolean).length} onReset={clearAll}>
+              {p.filters.map((f) => (
+                <FilterField key={f.key} label={f.label}>
+                  <Select
+                    value={sel[f.key] ?? ''}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                      setSel({ ...sel, [f.key]: e.target.value })
+                      setPage(1)
+                    }}
+                    aria-label={f.label}
+                  >
+                    <option value="">Any {f.label.toLowerCase()}</option>
+                    {f.options.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              ))}
+            </FiltersButton>
+          ) : null}
+          <ColumnsButton columns={p.columns.filter((c) => c.key !== 'act').map((c) => ({ key: c.key, header: typeof c.header === 'string' ? c.header : c.key }))} hidden={shown.hidden} onChange={shown.setHidden} fixed={crispFixed} />
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            Export CSV
+          </Button>
+        </div>
+      ) : (
+      /* one filter line (clean pattern): search grows, selects keep their width, scrolls sideways on narrow screens */
       <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
         <SearchInput
           className="min-w-44 flex-1"
@@ -328,6 +446,7 @@ export function LocalList<T>(p: {
           Export CSV
         </Button>
       </div>
+      )}
       <DataTable
         rows={pageRows}
         rowKey={p.rowKey}
@@ -346,7 +465,7 @@ export function LocalList<T>(p: {
             }
           />
         }
-        columns={p.columns.map((c) => ({ key: c.key, header: c.header, cell: c.cell, align: c.align, className: c.className }))}
+        columns={visibleColumns.map((c) => (pinAct(c)))}
       />
       {rows.length > 0 ? (
         <Pagination

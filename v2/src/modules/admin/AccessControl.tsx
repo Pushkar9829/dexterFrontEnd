@@ -6,13 +6,15 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { CardHeader, CrispSection, Alert, Badge, Button, CRISP_SCOPE, PIN_ACTIONS, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
+import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
 import { NAV } from '~/shell/nav'
 import { filterNav } from '~/shell/access'
 import type { Role } from '@/lib/rbac'
 import { ReasonDialog, fmtDT } from './shared'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import * as A from './access/api'
 import { ChainsTab } from './access/ChainsTab'
 
@@ -58,7 +60,7 @@ export default function AccessControlPage() {
   const mode = isSA ? 'Super Admin' : canEdit ? 'Permission manager' : 'Read only'
 
   return (
-    <div className="flex flex-col">
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Access control"
         meta={
@@ -73,8 +75,10 @@ export default function AccessControlPage() {
       {error ? <Alert tone="error" className="mb-3">{error}</Alert> : null}
       {!canEdit && me ? <Alert tone="info" className="mb-3">You can view the access configuration. Only the Super Admin (or a user granted “Manage permissions”) can change it.</Alert> : null}
       <div className="shrink-0">
-        <Tabs param="tab" tabs={TABS} />
+        <Tabs chips param="tab" tabs={TABS} />
       </div>
+      {/* 18.12.2026: crisp cards and grey table headers on every tab; one-table tabs fill the page so only rows scroll */}
+      <div className={cx('scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto pb-1 [&>section:only-child]:min-h-0 [&>section:only-child]:flex-1', CRISP_SCOPE)}>
       {!data ? (
         <p className="py-6 text-[13px] text-muted">{error ? '' : 'Loading the access configuration…'}</p>
       ) : tab === 'roles' ? (
@@ -90,6 +94,7 @@ export default function AccessControlPage() {
       ) : (
         <SuperAdminTab isSA={isSA} loginRoles={data.meta.loginRoles} />
       )}
+      </div>
     </div>
   )
 }
@@ -118,17 +123,26 @@ function RolesTab({ data, canEdit, onChanged }: { data: Data; canEdit: boolean; 
 
   return (
     <Card className="flex min-h-72 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="min-w-44 flex-1" value={q} onChange={setQ} placeholder="Search role, key or department" aria-label="Search role" />
-        <Select className="w-44" value={kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setKind(e.target.value)} aria-label="Role type">
-          <option value="">All role types</option>
-          {Object.entries(KIND_LABEL).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </Select>
-        <Tabs inline value={view} onChange={(v: 'list' | 'tree') => setView(v)} tabs={[{ value: 'list', label: 'List' }, { value: 'tree', label: 'Hierarchy' }]} />
+      {/* 18.12.2026: same toolbar as the other lists — count on the left; search, Filters, view and New role on the right */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="text-[13px] text-muted">
+          <span className="font-semibold text-ink tabular-nums">{rows.length === data.roles.length ? rows.length : `${rows.length} of ${data.roles.length}`}</span> {data.roles.length === 1 ? 'role' : 'roles'}
+        </p>
+        <span className="flex-1" />
+        <SearchInput className="w-full sm:w-60" value={q} onChange={setQ} placeholder="Search role, key or department" aria-label="Search role" />
+        <FiltersButton count={kind ? 1 : 0} onReset={() => setKind('')}>
+          <FilterField label="Role type">
+            <Select value={kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setKind(e.target.value)} aria-label="Role type">
+              <option value="">All role types</option>
+              {Object.entries(KIND_LABEL).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+        </FiltersButton>
+        <Tabs chips className="!mb-0" value={view} onChange={(v: 'list' | 'tree') => setView(v)} tabs={[{ value: 'list', label: 'List' }, { value: 'tree', label: 'Hierarchy' }]} />
         {canEdit ? (
           <Button size="sm" icon="plus" onClick={() => setEdit('new')}>
             New role
@@ -159,26 +173,29 @@ function RolesTab({ data, canEdit, onChanged }: { data: Data; canEdit: boolean; 
             { key: 'panels', header: 'Panels', cell: (r: A.AccessRole) => r.panels.map((p) => PANEL_LABEL[p] ?? p).join(', ') },
             { key: 'scope', header: 'Data scope', cell: (r: A.AccessRole) => r.dataScope },
             { key: 'users', header: 'Users', cell: (r: A.AccessRole) => r.users ?? 0 },
-            {
-              key: 'act',
-              header: '',
-              cell: (r: A.AccessRole) =>
-                canEdit && r.key !== 'Super Admin' ? (
-                  <span className="flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => setEdit(r)}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setCopyOf(r)}>
-                      Copy
-                    </Button>
-                    {!r.system ? (
-                      <Button size="sm" variant="ghost" onClick={() => setToggle(r)}>
-                        {r.active ? 'Deactivate' : 'Activate'}
+            ...(canEdit ? [
+              {
+                key: 'act',
+                header: 'Actions',
+                ...PIN_ACTIONS,
+                cell: (r: A.AccessRole) =>
+                  canEdit && r.key !== 'Super Admin' ? (
+                    <span className="flex justify-end gap-1">
+                      <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(r)}>
+                        Edit
                       </Button>
-                    ) : null}
-                  </span>
-                ) : null,
-            },
+                      <Button size="sm" variant="secondary" icon="copy" onClick={() => setCopyOf(r)}>
+                        Copy
+                      </Button>
+                      {!r.system ? (
+                        <Button size="sm" variant={r.active ? 'danger-outline' : 'secondary'} icon="power" onClick={() => setToggle(r)}>
+                          {r.active ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      ) : null}
+                    </span>
+                  ) : null,
+              },
+            ] : []),
           ]}
         />
       ) : (
@@ -410,7 +427,8 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
 
   return (
     <Card className="flex min-h-72 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="text-[13px] text-muted"><span className="font-semibold text-ink tabular-nums">{visible.length}</span> {visible.length === 1 ? 'module' : 'modules'}</p>
         <Select className="w-64" value={roleKey} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRole(e.target.value)} aria-label="Role">
           {data.roles.map((r) => (
             <option key={r.key} value={r.key}>
@@ -427,7 +445,7 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
             </option>
           ))}
         </Select>
-        <SearchInput className="min-w-44 flex-1" value={q} onChange={setQ} placeholder="Search module" aria-label="Search module" />
+        <SearchInput className="w-60" value={q} onChange={setQ} placeholder="Search module" aria-label="Search module" />
         {!locked ? (
           <>
             <Select className="w-52" value={copyFrom} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setCopyFrom(e.target.value)} aria-label="Copy from role">
@@ -545,9 +563,11 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
 // ── User access ────────────────────────────────────────────────────────
 function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean; isSA: boolean; myId: string | null }) {
   const toast = useToast()
+  const [urlParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [list, setList] = useState<{ userId: string; name: string; email: string; role: string; status: string }[]>([])
-  const [sel, setSel] = useState<string | null>(null)
+  // 18.12.2026: ?user=<id> from a user record opens that user straight away.
+  const [sel, setSel] = useState<string | null>(urlParams.get('user'))
   const [ua, setUa] = useState<A.UserAccess | null>(null)
   const [extra, setExtra] = useState<string[]>([])
   const [rolesConfirm, setRolesConfirm] = useState(false)
@@ -610,15 +630,16 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
   const label = (k: string) => modules.find((m) => m.key === k)?.label ?? k
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[18rem_1fr]">
-      <Card className="flex max-h-[70vh] flex-col overflow-hidden">
-        <div className="border-b border-line p-2">
+    // 18.12.2026: split view like Masters — the list and the details fill the page and scroll on their own
+    <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_1fr]">
+      <Card className="flex max-h-[60vh] flex-col overflow-hidden lg:max-h-none lg:min-h-0">
+        <div className="shrink-0 border-b border-[#e5e9f0] p-2.5">
           <SearchInput value={q} onChange={setQ} placeholder="Search user" aria-label="Search user" />
         </div>
-        <ul className="min-h-0 flex-1 overflow-auto text-[13px]">
+        <ul className="scrollbar-thin min-h-0 flex-1 overflow-auto text-[13px]">
           {list.map((u) => (
             <li key={u.userId}>
-              <button type="button" onClick={() => setSel(u.userId)} className={`block w-full px-3 py-2 text-left hover:bg-sunken ${sel === u.userId ? 'bg-sunken' : ''}`}>
+              <button type="button" onClick={() => setSel(u.userId)} className={`block w-full border-b border-line-soft px-3 py-2.5 text-left transition-colors ${sel === u.userId ? 'bg-brand-50 text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'hover:bg-[#f8fafd]'}`}>
                 <span className="font-medium text-ink">{u.name}</span>
                 <span className="block text-[11px] text-muted">
                   {u.userId} · {u.role}
@@ -630,119 +651,158 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
         </ul>
       </Card>
       {!ua ? (
-        <EmptyState icon="user" title="Pick a user" description="See their roles, overrides and exactly what they can open." />
+        <Card className="grid place-items-center lg:min-h-0">
+          <EmptyState icon="user" title="Pick a user" description="See their roles, overrides and exactly what they can open." />
+        </Card>
       ) : (
-        <div className="space-y-3">
-          <Card className="p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-[15px] font-semibold text-ink">{ua.user.name}</h3>
-              <Badge>{ua.user.userId}</Badge>
-              <Badge tone="info">Login role: {ua.user.role}</Badge>
-              {ua.user.superAdminConflict ? <Badge tone="danger">Duplicate Super Admin (conflict)</Badge> : null}
-              {!ua.access.stored ? <Badge tone="neutral">Derived from legacy mappings</Badge> : null}
-            </div>
-            {ua.user.role === 'Super Admin' ? <p className="mt-2 text-[13px] text-muted">The Super Admin always has every permission. Roles and overrides do not apply.</p> : null}
-            {ua.user.userId === myId ? <p className="mt-2 text-[13px] text-muted">You cannot change your own access.</p> : null}
-            <h4 className="mt-4 text-[13px] font-semibold text-ink">Additional roles</h4>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-              {assignable.map((r) => (
-                <label key={r.key} className="flex items-center gap-1.5">
-                  <input type="checkbox" disabled={!editable} checked={extra.includes(r.key)} onChange={(e) => setExtra((x) => (e.target.checked ? [...x, r.key] : x.filter((k) => k !== r.key)))} />
-                  {r.name}
-                </label>
-              ))}
-            </div>
-            {ua.access.replaceLoginRole.includes('ops') ? <p className="mt-1 text-[12px] text-muted">An Operations role is mapped: it replaces the login role’s Operations permissions (explicit mapping wins).</p> : null}
-            {editable ? (
-              <div className="mt-2 flex justify-end">
-                <Button size="sm" disabled={[...extra].sort().join() === [...ua.access.roles].sort().join()} onClick={() => setRolesConfirm(true)}>
-                  Save roles
-                </Button>
-              </div>
-            ) : null}
-          </Card>
-
-          <Card className="overflow-hidden">
-            <div className="border-b border-line px-4 py-2 text-[13px] font-semibold text-ink">Overrides (applied in order, after the roles)</div>
-            <DataTable
-              rows={ua.access.overrides}
-              rowKey={(o: A.Override) => o.id}
-              minWidth={800}
-              empty={<p className="px-4 py-3 text-[13px] text-muted">No overrides.</p>}
-              columns={[
-                { key: 'effect', header: 'Effect', cell: (o: A.Override) => <Badge tone={o.effect === 'Grant' ? 'success' : 'danger'}>{o.effect}</Badge> },
-                { key: 'key', header: 'Module · action', cell: (o: A.Override) => `${label(o.key)} · ${o.action}` },
-                { key: 'reason', header: 'Reason', cell: (o: A.Override) => o.reason },
-                { key: 'by', header: 'By / when', cell: (o: A.Override) => `${o.by} · ${fmtDT(o.at)}` },
-                { key: 'exp', header: 'Expires', cell: (o: A.Override) => (o.expiresAt ? <span className={new Date(o.expiresAt).getTime() < Date.now() ? 'text-muted line-through' : ''}>{fmtDT(o.expiresAt)}</span> : 'Never') },
-                { key: 'x', header: '', cell: (o: A.Override) => (editable && (isSA || o.key !== 'identity.manage-permissions') ? <Button size="sm" variant="ghost" onClick={() => setRemoveId(o.id)}>Remove</Button> : null) },
-              ]}
-            />
-            {editable ? (
-              <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-6">
-                <Select className="sm:col-span-2" value={ovr.key} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, key: e.target.value, action: '' }))} aria-label="Module">
-                  <option value="">Module…</option>
-                  {modules.filter((m) => isSA || m.key !== 'identity.manage-permissions').map((m) => (
-                    <option key={m.key} value={m.key}>
-                      {m.section} › {m.label}
-                    </option>
-                  ))}
-                </Select>
-                <Select value={ovr.action} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, action: e.target.value }))} aria-label="Action">
-                  <option value="">Action…</option>
-                  {(mod?.actions ?? []).map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </Select>
-                <Select value={ovr.effect} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, effect: e.target.value as 'Grant' | 'Revoke' }))} aria-label="Effect">
-                  <option>Grant</option>
-                  <option>Revoke</option>
-                </Select>
-                <Input type="date" value={ovr.expiresAt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOvr((x) => ({ ...x, expiresAt: e.target.value }))} aria-label="Expires on (optional)" title="Expires on (optional)" />
-                <Input placeholder="Reason" value={ovr.reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOvr((x) => ({ ...x, reason: e.target.value }))} aria-label="Reason" />
-                <div className="flex justify-end sm:col-span-6">
-                  <Button size="sm" loading={busy} onClick={addOvr}>
-                    Add override
-                  </Button>
+        <div className="scrollbar-thin space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          {/* 18.12.2026 (UI cleanup): person header, then one card per part with an icon header; same fields and actions */}
+          <Card className="px-4 py-3.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-[13px] font-bold text-brand-700">
+                {ua.user.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[16px] font-bold text-ink">{ua.user.name}</h3>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <Badge>{ua.user.userId}</Badge>
+                  <Badge tone="info">Login role: {ua.user.role}</Badge>
+                  {ua.user.superAdminConflict ? <Badge tone="danger">Duplicate Super Admin (conflict)</Badge> : null}
+                  {!ua.access.stored ? <Badge tone="neutral">Derived from legacy mappings</Badge> : null}
                 </div>
               </div>
+            </div>
+            {ua.user.role === 'Super Admin' || ua.user.userId === myId ? (
+              <div className="mt-3 rounded-lg border border-[#e5e9f0] bg-[#f6f8fb] px-3 py-2 text-[12.5px] text-ink-soft">
+                {ua.user.role === 'Super Admin' ? <p>The Super Admin always has every permission. Roles and overrides do not apply.</p> : null}
+                {ua.user.userId === myId ? <p>You cannot change your own access.</p> : null}
+              </div>
             ) : null}
           </Card>
 
-          <Card className="p-4">
-            <h4 className="text-[13px] font-semibold text-ink">View as {ua.user.name}</h4>
-            <p className="text-[12px] text-muted">
-              Roles in effect: {ua.effective.roles.join(', ') || '—'} · engine mode {ua.effective.engine}
-            </p>
-            <div className="mt-3 grid gap-4 lg:grid-cols-2">
-              <div>
-                <h5 className="mb-1 text-[12px] font-semibold text-muted uppercase">Menu they would see</h5>
-                {menu.length ? (
-                  menu.map((g) => (
-                    <div key={g.title} className="mb-2 text-[13px]">
-                      <span className="font-medium text-ink">{g.title}</span>
-                      <span className="block text-muted">{g.links.map((l) => l.label).join(' · ')}</span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-[13px] text-muted">No pages.</p>
-                )}
+          <CrispSection tone="#7c3aed" icon="layers">
+            <Card>
+              <CardHeader
+                title="Additional roles"
+                description={ua.access.replaceLoginRole.includes('ops') ? 'An Operations role is mapped: it replaces the login role’s Operations permissions (explicit mapping wins).' : undefined}
+              />
+              <div className="flex flex-wrap gap-2 px-4 py-3.5">
+                {assignable.map((r) => {
+                  const on = extra.includes(r.key)
+                  return (
+                    <label
+                      key={r.key}
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[13px] transition-colors ${on ? 'border-brand-300 bg-brand-50 font-medium text-brand-800' : 'border-line bg-paper text-ink'} ${editable ? 'cursor-pointer hover:border-brand-300' : 'opacity-80'}`}
+                    >
+                      <input type="checkbox" className="accent-brand-600" disabled={!editable} checked={on} onChange={(e) => setExtra((x) => (e.target.checked ? [...x, r.key] : x.filter((k) => k !== r.key)))} />
+                      {r.name}
+                    </label>
+                  )
+                })}
               </div>
-              <div className="max-h-96 overflow-auto">
-                <h5 className="mb-1 text-[12px] font-semibold text-muted uppercase">Effective permissions</h5>
-                <table className="w-full text-[12px]">
-                  <tbody>
-                    {Object.entries(ua.effective.keys).map(([k, acts]) => (
-                      <tr key={k} className="border-b border-line">
-                        <td className="py-1 pr-2 text-ink">{label(k)}</td>
-                        <td className="py-1 text-muted">{acts.join(', ')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {editable ? (
+                <div className="flex justify-end border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-2.5">
+                  <Button size="sm" icon="check" disabled={[...extra].sort().join() === [...ua.access.roles].sort().join()} onClick={() => setRolesConfirm(true)}>
+                    Save roles
+                  </Button>
+                </div>
+              ) : null}
+            </Card>
+          </CrispSection>
+
+          <CrispSection tone="#d97706" icon="shield">
+            <Card className="overflow-hidden">
+              <CardHeader title="Overrides" description="Applied in order, after the roles." />
+              <DataTable
+                rows={ua.access.overrides}
+                rowKey={(o: A.Override) => o.id}
+                minWidth={800}
+                empty={<p className="px-4 py-4 text-[13px] text-muted">No overrides.</p>}
+                columns={[
+                  { key: 'effect', header: 'Effect', cell: (o: A.Override) => <Badge tone={o.effect === 'Grant' ? 'success' : 'danger'}>{o.effect}</Badge> },
+                  { key: 'key', header: 'Module · action', cell: (o: A.Override) => `${label(o.key)} · ${o.action}` },
+                  { key: 'reason', header: 'Reason', cell: (o: A.Override) => o.reason },
+                  { key: 'by', header: 'By / when', cell: (o: A.Override) => `${o.by} · ${fmtDT(o.at)}` },
+                  { key: 'exp', header: 'Expires', cell: (o: A.Override) => (o.expiresAt ? <span className={new Date(o.expiresAt).getTime() < Date.now() ? 'text-muted line-through' : ''}>{fmtDT(o.expiresAt)}</span> : 'Never') },
+                  ...(editable ? [{ key: 'x', header: 'Actions', ...PIN_ACTIONS, cell: (o: A.Override) => (editable && (isSA || o.key !== 'identity.manage-permissions') ? <Button size="sm" variant="danger-outline" icon="trash" onClick={() => setRemoveId(o.id)}>Remove</Button> : null) }] : []),
+                ]}
+              />
+              {editable ? (
+                <div className="border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-3">
+                  <p className="mb-2 text-[11px] font-bold tracking-wider text-ink-soft uppercase">Add an override</p>
+                  <div className="grid items-end gap-2.5 sm:grid-cols-2 xl:grid-cols-[2fr_1.2fr_1fr_1.2fr_1.6fr_auto]">
+                    <Field label="Module">
+                      <Select value={ovr.key} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, key: e.target.value, action: '' }))} aria-label="Module">
+                        <option value="">Module…</option>
+                        {modules.filter((m) => isSA || m.key !== 'identity.manage-permissions').map((m) => (
+                          <option key={m.key} value={m.key}>
+                            {m.section} › {m.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Action">
+                      <Select value={ovr.action} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, action: e.target.value }))} aria-label="Action">
+                        <option value="">Action…</option>
+                        {(mod?.actions ?? []).map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Effect">
+                      <Select value={ovr.effect} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOvr((x) => ({ ...x, effect: e.target.value as 'Grant' | 'Revoke' }))} aria-label="Effect">
+                        <option>Grant</option>
+                        <option>Revoke</option>
+                      </Select>
+                    </Field>
+                    <Field label="Expires on (optional)">
+                      <Input type="date" value={ovr.expiresAt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOvr((x) => ({ ...x, expiresAt: e.target.value }))} aria-label="Expires on (optional)" title="Expires on (optional)" />
+                    </Field>
+                    <Field label="Reason">
+                      <Input placeholder="Reason" value={ovr.reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOvr((x) => ({ ...x, reason: e.target.value }))} aria-label="Reason" />
+                    </Field>
+                    <Button className="h-9" size="sm" icon="plus" loading={busy} onClick={addOvr}>
+                      Add override
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+          </CrispSection>
+
+          <CrispSection tone="#0d9488" icon="eye">
+            <Card>
+              <CardHeader title={`View as ${ua.user.name}`} description={`Roles in effect: ${ua.effective.roles.join(', ') || '—'} · engine mode ${ua.effective.engine}`} />
+              <div className="grid gap-4 px-4 py-3.5 lg:grid-cols-2">
+                <div className="min-w-0 overflow-hidden rounded-lg border border-[#e5e9f0]">
+                  <h5 className="border-b border-[#e5e9f0] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider text-ink-soft uppercase">Menu they would see</h5>
+                  {menu.length ? (
+                    menu.map((g) => (
+                      <div key={g.title} className="border-b border-line-soft px-3 py-2 text-[13px] last:border-b-0">
+                        <span className="font-semibold text-ink">{g.title}</span>
+                        <span className="block text-[12px] text-muted">{g.links.map((l) => l.label).join(' · ')}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="px-3 py-3 text-[13px] text-muted">No pages.</p>
+                  )}
+                </div>
+                <div className="min-w-0 overflow-hidden rounded-lg border border-[#e5e9f0]">
+                  <h5 className="border-b border-[#e5e9f0] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider text-ink-soft uppercase">Effective permissions</h5>
+                  <table className="w-full text-[12.5px]">
+                    <tbody>
+                      {Object.entries(ua.effective.keys).map(([k, acts]) => (
+                        <tr key={k} className="border-b border-line-soft last:border-b-0">
+                          <td className="px-3 py-1.5 text-ink">{label(k)}</td>
+                          <td className="px-3 py-1.5 text-muted">{acts.join(', ')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </CrispSection>
         </div>
       )}
       <ReasonDialog open={rolesConfirm} title="Save additional roles?" confirmLabel="Save" reasonLabel="Reason" minReason={3} busy={busy} onClose={() => setRolesConfirm(false)} onConfirm={saveRoles} />
@@ -777,6 +837,9 @@ function HistoryTab({ isSA, onChanged }: { isSA: boolean; onChanged: () => void 
   if (!items) return <p className="py-6 text-[13px] text-muted">Loading the history…</p>
   return (
     <Card className="overflow-hidden">
+      <div className="flex shrink-0 items-center border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="text-[13px] text-muted"><span className="font-semibold text-ink tabular-nums">{items.length}</span> {items.length === 1 ? 'version' : 'versions'}</p>
+      </div>
       <DataTable
         rows={items}
         rowKey={(v: A.Version) => String(v.version)}
@@ -792,12 +855,12 @@ function HistoryTab({ isSA, onChanged }: { isSA: boolean; onChanged: () => void 
             key: 'n',
             header: 'Changes',
             cell: (v: A.Version) => (
-              <Button size="sm" variant="ghost" onClick={() => setOpen(open === v.version ? null : v.version)}>
-                {v.changeCount} {open === v.version ? '▲' : '▼'}
+              <Button size="sm" variant="secondary" iconRight={open === v.version ? 'x' : 'chevronDown'} onClick={() => setOpen(open === v.version ? null : v.version)}>
+                {v.changeCount}
               </Button>
             ),
           },
-          { key: 'rb', header: '', cell: (v: A.Version) => (isSA && v.version !== items[0]?.version ? <Button size="sm" variant="ghost" onClick={() => setRb(v.version)}>Roll back to this</Button> : null) },
+          ...(isSA && items.length > 1 ? [{ key: 'rb', header: 'Actions', ...PIN_ACTIONS, cell: (v: A.Version) => (isSA && v.version !== items[0]?.version ? <Button size="sm" variant="secondary" icon="history" onClick={() => setRb(v.version)}>Roll back to this</Button> : null) }] : []),
         ]}
       />
       {open != null ? (
@@ -945,7 +1008,7 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
       </Card>
 
       <Card className="p-4">
-        <h3 className="text-[15px] font-semibold text-ink">Transfer the Super Admin role</h3>
+        <h3 className="text-[15px] font-bold text-ink">Transfer the Super Admin role</h3>
         {!isSA ? (
           <p className="mt-2 text-[13px] text-muted">Only the Super Admin can transfer the role.</p>
         ) : pending ? (
@@ -988,7 +1051,7 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
       </Card>
 
       <Card className="p-4 lg:col-span-2">
-        <h3 className="text-[15px] font-semibold text-ink">Access engine</h3>
+        <h3 className="text-[15px] font-bold text-ink">Access engine</h3>
         <p className="mt-1 text-[12px] text-muted">
           legacy = today’s checks decide (default) · shadow = today’s checks decide and every disagreement with the new engine is logged · new = the new engine decides. Ceiling keeps the baseline action rights as a cap on Operations and Installation modules (today’s behaviour).
         </p>

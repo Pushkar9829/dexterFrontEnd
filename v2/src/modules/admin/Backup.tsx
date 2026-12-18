@@ -60,7 +60,7 @@ export default function BackupPage() {
       align: 'right',
       cell: (b) =>
         b.status === 'Completed' ? (
-          <Button size="sm" variant="secondary" icon="refresh" onClick={() => setRestore(b)}>
+          <Button size="sm" variant="danger-outline" icon="refresh" onClick={() => setRestore(b)}>
             Restore
           </Button>
         ) : null,
@@ -76,7 +76,7 @@ export default function BackupPage() {
         rowKey={(b) => b.id}
         columns={columns}
         search={(b) => `${b.id} ${b.scope} ${b.kind}`}
-        searchPlaceholder="Backup ID or scope"
+        searchPlaceholder="Search backup ID or scope"
         filters={[
           { key: 'scope', label: 'Scope', options: SCOPES, get: (b) => b.scope, width: 'w-40' },
           { key: 'status', label: 'Status', options: ['Completed', 'Failed', 'Running'], get: (b) => b.status, width: 'w-36' },
@@ -84,6 +84,16 @@ export default function BackupPage() {
         ]}
         dateOf={(b) => b.at}
         exportName="backup-runs"
+        crisp={{ columnsKey: 'backup-runs' }}
+        // the runs are kept in this browser: Refresh re-reads them (e.g. after a run in another tab)
+        onRetry={() => {
+          try {
+            const raw = localStorage.getItem('dexter.security.v2')
+            if (raw) securityStore.set(JSON.parse(raw))
+          } catch {
+            /* keep what is shown */
+          }
+        }}
         actions={
           <Button size="sm" icon="play" onClick={() => setRunOpen(true)}>
             Run backup now
@@ -105,7 +115,7 @@ export default function BackupPage() {
               ]}
             />
             <p className="mt-2 text-[12px] text-muted">
-              Schedule and RPO / RTO are set in <Link to="/governance/security-admin" className="font-medium text-brand-700 hover:underline">Security policy › Audit retention &amp; backup schedule</Link>.
+              Schedule and RPO / RTO are set in <Link to="/system-configuration/security-policy" className="font-medium text-brand-700 hover:underline">Security policy › Audit retention &amp; backup schedule</Link>.
             </p>
           </>
         }

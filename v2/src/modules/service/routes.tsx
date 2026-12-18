@@ -2,7 +2,7 @@ import { lazy } from 'react'
 import { Route } from 'react-router-dom'
 
 // Service: complaints, disputes & charge-backs, franchise uploads, postal & courier.
-// Every screen at these paths is a v2 screen. Address master (/setup/address-master) is owned by the setup module;
+// Every screen at these paths is a v2 screen. Address master (/system-configuration/address-master) is owned by the setup module;
 // the Daak register (/operations/daak, incl. its Address Master tab) is a v2 screen owned by the operations module.
 const ComplaintsPage = lazy(() => import('./complaints/ComplaintsPage'))
 const ComplaintRecord = lazy(() => import('./complaints/ComplaintRecord'))

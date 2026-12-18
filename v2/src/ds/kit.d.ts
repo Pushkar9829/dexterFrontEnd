@@ -1,4 +1,5 @@
 export const GroupedMenu: any
+export const SectionMenu: any
 export const MenuDetailLayout: any
 export const Tabs: any
 export const MoneyInput: any

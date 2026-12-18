@@ -1,32 +1,42 @@
-// /finance/company-settings: the company's own particulars (invoice bill-to block, SAC/HSN, payout debit accounts,
+// /system-configuration/company-settings: the company's own particulars (invoice bill-to block, SAC/HSN, payout debit accounts,
 // payout bank list, financial years). Everyone in Finance can read them; Super Admin / Admin save (the server checks
 // it too, and audits every save with before / after).
 import { accessCan } from '@/lib/access'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, ErrorState, Field, Input, Loading, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
-import { GroupedMenu, MenuDetailLayout } from '~/ds/kit'
+import { PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, CRISP_CARD, ConfirmDialog, CrispSection, DataTable, ErrorState, Field, Input, Loading, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
+import { Icon } from '~/ds/icons'
+import { MenuDetailLayout, SectionMenu } from '~/ds/kit'
+import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
 import { ACCOUNT_PURPOSES, GSTIN_RE, IFSC_RE, PAN_RE, loadCompanySettings, maskAccountNo, saveCompanySettings, type CompanyAccount, type CompanySettings } from './company'
 import { STATES } from './lookup'
 import { errText } from './lib'
 import { ApprovalChainCard, PeriodsCard, ScopesCard } from './FinanceControls'
+import { createStore } from '@/lib/store'
+import { actor } from '@/pages/governance/security/util'
+
+// 18.12.2026: Save draft, same as Security policy — unapplied edits kept in this browser until applied or discarded.
+type CsDraft = { form: CompanySettings; savedAt: string; savedBy: string } | null
+const draftStore = createStore<CsDraft>('dexter.companySettingsDraft.v1', () => null)
 
 type Errors = Record<string, string>
 
 /** Side-menu sections (same pattern as Security policy: a click opens that section, the menu follows the scroll). */
+// 18.12.2026 crisp cards: each section's colour and icon (menu + card header).
 const SECTIONS = [
-  { key: 'company', label: 'Company (invoice bill-to)' },
-  { key: 'sac', label: 'Invoice service code' },
-  { key: 'accounts', label: 'Company bank accounts' },
-  { key: 'banks', label: 'Bank names' },
-  { key: 'fy', label: 'Financial years' },
-  { key: 'chain', label: 'Finance approval chain' },
-  { key: 'periods', label: 'Closed periods' },
-  { key: 'scopes', label: 'Finance data scope', admin: true },
+  { key: 'company', label: 'Company (invoice bill-to)', icon: 'building', tone: '#2563eb' },
+  { key: 'sac', label: 'Invoice service code', icon: 'receipt', tone: '#0891b2' },
+  { key: 'accounts', label: 'Company bank accounts', icon: 'landmark', tone: '#059669' },
+  { key: 'banks', label: 'Bank names', icon: 'list', tone: '#7c3aed' },
+  { key: 'fy', label: 'Financial years', icon: 'calendar', tone: '#ea580c' },
+  { key: 'chain', label: 'Finance approval chain', icon: 'listChecks', tone: '#4f46e5' },
+  { key: 'periods', label: 'Closed periods', icon: 'lock', tone: '#db2777' },
+  { key: 'scopes', label: 'Finance data scope', icon: 'eye', tone: '#dc2626', admin: true },
 ]
+const TONE = Object.fromEntries(SECTIONS.map((x) => [x.key, x])) as Record<string, (typeof SECTIONS)[number]>
 type Ev = React.ChangeEvent<HTMLInputElement>
 
 /** GST state codes by state (first two digits of a GSTIN). */
@@ -99,8 +109,8 @@ function ListEditor({ id, items, onChange, disabled, placeholder, upper }: { id:
           <span key={`${b}-${i}`} className="inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-2 py-0.5 text-xs">
             {b}
             {disabled ? null : (
-              <button type="button" aria-label={`Remove ${b}`} className="text-muted hover:text-danger-700" onClick={() => onChange(items.filter((_, j) => j !== i))}>
-                ×
+              <button type="button" aria-label={`Remove ${b}`} title="Remove" className="-mr-1 grid h-4 w-4 place-items-center rounded text-muted hover:bg-danger-50 hover:text-danger-700" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+                <Icon name="x" size={11} />
               </button>
             )}
           </span>
@@ -131,6 +141,7 @@ export default function CompanySettingsPage() {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [current, setCurrent] = useState(SECTIONS[0]!.key)
+  const draft = draftStore.use()
   const detailRef = useRef<HTMLDivElement>(null)
   // While a menu click scrolls, the scroll spy waits so the highlight does not run through every section on the way.
   const jumping = useRef<string | null>(null)
@@ -172,7 +183,7 @@ export default function CompanySettingsPage() {
   const load = (force = false) => {
     setLoadError(null)
     loadCompanySettings(force).then(
-      (s) => (setSaved(s), setForm(structuredClone(s))),
+      (s) => (setSaved(s), setForm(structuredClone(draftStore.get()?.form ?? s))),
       (e: unknown) => setLoadError(errText(e)),
     )
   }
@@ -198,6 +209,7 @@ export default function CompanySettingsPage() {
       const out = await saveCompanySettings(form)
       setSaved(out)
       setForm(structuredClone(out))
+      draftStore.set(null)
       setErrors({})
       setConfirm(false)
       toast.success('Company settings saved')
@@ -209,6 +221,15 @@ export default function CompanySettingsPage() {
       setBusy(false)
     }
   }
+  const saveDraft = () => {
+    draftStore.set({ form: structuredClone(form), savedAt: new Date().toISOString(), savedBy: actor() })
+    toast.info('Draft saved', 'Not applied yet. Apply changes to put the company settings into effect.')
+  }
+  const discard = () => {
+    draftStore.set(null)
+    setForm(structuredClone(saved))
+    setErrors({})
+  }
   const text = (k: 'legalName' | 'gstin' | 'pan' | 'email' | 'phone' | 'stateCode' | 'sacCode', label: string, opts: { upper?: boolean; hint?: string; half?: boolean; required?: boolean; max?: number } = {}) => (
     <Field label={label} required={opts.required} hint={opts.hint} error={errors[k]} htmlFor={`cs-${k}`} className={opts.half === false ? 'sm:col-span-2' : ''}>
       <Input id={`cs-${k}`} disabled={ro} invalid={!!errors[k]} maxLength={opts.max} value={form[k]} onChange={(e: Ev) => set(k, opts.upper ? e.target.value.toUpperCase().trim() : e.target.value)} />
@@ -216,27 +237,20 @@ export default function CompanySettingsPage() {
   )
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Company settings"
         meta={saved.updatedAt ? <span className="text-xs text-muted">Last saved {fmtDateTime(saved.updatedAt)}{saved.updatedByName ? ` by ${saved.updatedByName}` : ''}</span> : null}
-        actions={
-          canEdit ? (
-            <>
-              <Button variant="ghost" size="sm" icon="refresh" disabled={!dirty || busy} onClick={() => (setForm(structuredClone(saved)), setErrors({}))}>
-                Discard changes
-              </Button>
-              <Button size="sm" icon="check" disabled={!dirty} loading={busy} onClick={ask}>
-                Save
-              </Button>
-            </>
-          ) : null
-        }
       />
       <div className="mb-3 flex flex-col gap-2 empty:hidden">
         {!saved.hsnConfirmed ? (
           <Alert tone="warning" title="HSN/SAC not confirmed">
             Invoices print SAC {saved.sacCode} for ATM operating services. Finance has not confirmed this code yet{canEdit ? ': check it, then switch on “Confirmed” and save.' : '; a Super Admin or Admin confirms it here.'}
+          </Alert>
+        ) : null}
+        {draft && canEdit ? (
+          <Alert tone="warning">
+            An unapplied draft saved by {draft.savedBy} on {fmtDateTime(draft.savedAt)} is loaded in this form.
           </Alert>
         ) : null}
         {ro ? (
@@ -253,7 +267,8 @@ export default function CompanySettingsPage() {
         ) : null}
       </div>
 
-      <MenuDetailLayout detailRef={detailRef} menu={<GroupedMenu label="Company settings sections" current={current} onSelect={go} groups={[{ title: 'Company settings', icon: 'building', items: sections.map(({ key, label }) => ({ key, label })) }]} />}>
+      <MenuDetailLayout detailRef={detailRef} menu={<SectionMenu label="Company settings sections" current={current} onSelect={go} items={sections} />}>
+        <CrispSection tone={TONE.company.tone} icon={TONE.company.icon}>
         <Card id="cs-sec-company" className="shrink-0">
           <CardHeader title="Company (invoice bill-to)" description="Printed as the invoice recipient on franchise GST invoices; the GSTIN is the e-invoice buyer." />
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
@@ -283,7 +298,9 @@ export default function CompanySettingsPage() {
             {text('phone', 'Contact phone', { max: 16 })}
           </div>
         </Card>
+        </CrispSection>
 
+        <CrispSection tone={TONE.sac.tone} icon={TONE.sac.icon}>
         <Card id="cs-sec-sac" className="shrink-0">
           <CardHeader title="Invoice service code" description="SAC / HSN printed on the invoice line for ATM operating services." />
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
@@ -296,7 +313,9 @@ export default function CompanySettingsPage() {
             </Field>
           </div>
         </Card>
+        </CrispSection>
 
+        <CrispSection tone={TONE.accounts.tone} icon={TONE.accounts.icon}>
         <Card id="cs-sec-accounts" className="shrink-0 overflow-hidden">
           <CardHeader
             title="Company bank accounts"
@@ -364,15 +383,18 @@ export default function CompanySettingsPage() {
                 : [
                     {
                       key: 'rm',
-                      header: '',
+                      header: 'Actions',
+                      ...PIN_ACTIONS,
                       align: 'right' as const,
-                      cell: ({ i }: { i: number }) => <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Remove account ${i + 1}`} onClick={() => set('bankAccounts', form.bankAccounts.filter((_, j) => j !== i))} />,
+                      cell: ({ i }: { i: number }) => <Button size="icon-sm" variant="danger-outline" icon="trash" aria-label={`Remove account ${i + 1}`} onClick={() => set('bankAccounts', form.bankAccounts.filter((_, j) => j !== i))} />,
                     },
                   ]),
             ]}
           />
         </Card>
+        </CrispSection>
 
+          <CrispSection tone={TONE.banks.tone} icon={TONE.banks.icon}>
           <Card id="cs-sec-banks" className="shrink-0">
             <CardHeader title="Bank names" description="Choices for beneficiary bank fields in payouts." />
             <div className="p-4">
@@ -381,6 +403,8 @@ export default function CompanySettingsPage() {
               </Field>
             </div>
           </Card>
+          </CrispSection>
+          <CrispSection tone={TONE.fy.tone} icon={TONE.fy.icon}>
           <Card id="cs-sec-fy" className="shrink-0">
             <CardHeader title="Financial years" description="Financial-year choices on payout screens." />
             <div className="p-4">
@@ -389,11 +413,39 @@ export default function CompanySettingsPage() {
               </Field>
             </div>
           </Card>
+          </CrispSection>
+        <CrispSection tone={TONE.chain.tone} icon={TONE.chain.icon}>
         <ApprovalChainCard id="cs-sec-chain" />
+        </CrispSection>
+        <CrispSection tone={TONE.periods.tone} icon={TONE.periods.icon}>
         <PeriodsCard id="cs-sec-periods" />
-        {canEdit ? <ScopesCard id="cs-sec-scopes" /> : null}
+        </CrispSection>
+        {canEdit ? (
+          <CrispSection tone={TONE.scopes.tone} icon={TONE.scopes.icon}>
+            <ScopesCard id="cs-sec-scopes" />
+          </CrispSection>
+        ) : null}
         {/* Room after the last section so every section can scroll to the top (the side menu follows the top section). */}
         <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
+        {/* 18.12.2026: Discard / Save moved from the header to a bar pinned at the bottom, as on Security policy. */}
+        {canEdit ? (
+          <Card className={cx('sticky bottom-0 z-10 shrink-0', CRISP_CARD)}>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <p className="min-w-0 flex-1 text-[12px] text-muted">{dirty ? 'You have unapplied changes.' : 'No unapplied changes.'}</p>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button variant="secondary" icon="x" disabled={(!dirty && !draft) || busy} onClick={discard}>
+                  Discard changes
+                </Button>
+                <Button variant="secondary" icon="fileText" disabled={!dirty || busy} onClick={saveDraft}>
+                  Save draft
+                </Button>
+                <Button icon="check" disabled={!dirty} loading={busy} onClick={ask}>
+                  Apply changes
+                </Button>
+              </div>
+            </div>
+          </Card>
+        ) : null}
       </MenuDetailLayout>
 
       <ConfirmDialog

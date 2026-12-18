@@ -1,4 +1,5 @@
 import { lazy } from 'react'
+import { Moved } from '~/shell/pathMoves'
 import { Navigate, Route, useLocation, useParams } from 'react-router-dom'
 import { reg, type Register } from './registers'
 
@@ -51,7 +52,8 @@ const tds = reg('tds-compliance')
 export const routes = (
   <>
     <Route path="/finance" element={<Overview />} />
-    <Route path="/finance/company-settings" element={<CompanySettings />} />
+    <Route path="/system-configuration/company-settings" element={<CompanySettings />} />
+    <Route path="/finance/company-settings" element={<Moved />} />
     {/* Settlement account / Payout account: New account mapping || Change request (client 07.12.2026) */}
     <Route path="/finance/settlement-account" element={<SettlementAccountHub />} />
     {/* GST engine tabs (beside Invoices and GST mapping) */}
@@ -95,5 +97,5 @@ export const routes = (
 
 export const nav = [
   { path: '/finance/tds-compliance', label: 'TDS', icon: 'fileText', group: 'Money', keywords: 'tds letters certificate form 16a upload compliance 194n 194c form 15g challan bsr' },
-  { path: '/finance/company-settings', label: 'Company settings', icon: 'settings', group: 'Settings', keywords: 'company gstin pan bill to invoice sac hsn bank accounts debit payout source financial year banks' },
+  { path: '/system-configuration/company-settings', label: 'Company settings', icon: 'settings', group: 'Settings', keywords: 'company gstin pan bill to invoice sac hsn bank accounts debit payout source financial year banks' },
 ]

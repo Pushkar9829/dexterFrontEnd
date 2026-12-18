@@ -1,10 +1,11 @@
-import { cloneElement, isValidElement, useContext, useEffect, useId, useRef } from "react";
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { cx } from "./cx";
 import { COUNTRY_CODE } from "./format";
 import { Icon } from "./icons";
 import { PageTrailContext, trailFor } from "./pageTrail";
+import { toneOf } from "../shell/sectionTone";
 
 /* ---------- Form controls ---------- */
 
@@ -119,6 +120,8 @@ const buttonVariants = {
   secondary: "border border-line bg-paper text-ink shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:border-line-strong hover:bg-sunken",
   danger: "border border-danger-700/20 bg-danger-600 text-white shadow-sm hover:bg-danger-700",
   "danger-soft": "border border-danger-600/20 bg-danger-50 text-danger-700 hover:bg-danger-600/15",
+  // 18.12.2026 button standard: risky actions (Deactivate, Reject, Block) — white with a red outline.
+  "danger-outline": "border border-danger-600/35 bg-paper text-danger-700 shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:bg-danger-50",
   success: "border border-success-700/20 bg-success-600 text-white shadow-sm hover:bg-success-700",
   ghost: "border border-transparent text-ink-soft hover:bg-sunken hover:text-ink",
 };
@@ -289,7 +292,43 @@ function toneFor(title) {
   return autoTones[hash % autoTones.length];
 }
 
+/* 18.12.2026 "crisp cards" (settings pages): wrap a section's Card in <CrispSection tone icon> to get the crisp card
+   (coloured 3px top edge, soft shadow) and a large icon header. Nothing else about the card or its header changes. */
+/** 18.12.2026: an Actions column kept in view at the right edge (same as Address master). Spread into a DataTable column. */
+export const PIN_ACTIONS = { className: "sticky right-0 z-[5] bg-white shadow-[inset_1px_0_0_#dfe5ee] group-hover/row:bg-brand-50", headerClassName: "right-0 z-30 shadow-[inset_1px_0_0_#dfe5ee]" };
+/** 18.12.2026: crisp look for everything inside a page area — cards, white card headers, grey table headers, no horizontal scrollbar. */
+export const CRISP_SCOPE = "[&_section]:!rounded-[14px] [&_section]:!border-[#cdd5e1] [&_section]:!shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] [&_section>div:first-child]:!bg-white [&_section>div:first-child]:!border-[#e5e9f0] [&_section>div:first-child]:rounded-t-[14px] [&_thead_th]:!border-[#dfe5ee] [&_thead_th]:!bg-[#f4f6fa] [&_thead_th]:!text-[11px] [&_thead_th]:!font-bold [&_thead_th]:!tracking-wider [&_thead_th]:!text-ink-soft [&_thead_th]:!uppercase [&_.scrollbar-thin]:no-hscrollbar";
+export const CRISP_CARD = "rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]!";
+const CrispSectionContext = createContext(null);
+export function CrispSection({ tone, icon, badge, children }) {
+  return (
+    <CrispSectionContext.Provider value={{ tone, icon, badge }}>
+      <div
+        className="contents [&>section]:shrink-0 [&>section]:rounded-[14px] [&>section]:border-t-[3px] [&>section]:border-[#cdd5e1] [&>section]:border-t-[var(--c)] [&>section]:shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]"
+        style={{ "--c": tone }}
+      >
+        {children}
+      </div>
+    </CrispSectionContext.Provider>
+  );
+}
+
 export function CardHeader({ title, description, action, icon, tone, className = "" }) {
+  const crisp = useContext(CrispSectionContext);
+  if (crisp)
+    return (
+      <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-1 sm:px-5", className)}>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white shadow-sm" style={{ background: crisp.tone }}>
+          <Icon name={crisp.icon || icon || "layers"} size={17} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-bold break-words text-ink">{title}</h2>
+          {description ? <p className="text-[12px] text-muted">{description}</p> : null}
+        </div>
+        {crisp.badge || null}
+        {action ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 [&>div]:flex-wrap [&>span]:flex-wrap">{action}</div> : null}
+      </div>
+    );
   const accent = headerTones[tone || toneFor(title)] || headerTones.neutral;
   return (
     <div className={cx("flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-t-[7px] border-b px-4 py-2.5", accent.bar, className)}>
@@ -300,7 +339,7 @@ export function CardHeader({ title, description, action, icon, tone, className =
           </span>
         ) : null}
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="min-w-0 text-[13px] font-semibold break-words text-ink sm:shrink-0">{title}</h2>
+          <h2 data-card-title className="min-w-0 text-[13px] font-semibold break-words text-ink sm:shrink-0">{title}</h2>
           {description ? <p className="truncate text-xs text-muted">{description}</p> : null}
         </div>
       </div>
@@ -317,8 +356,12 @@ const HEADER_GHOST_PILLS =
 
 // `singleLine` is accepted but no longer forces one line: actions that do not fit next to the title wrap below it
 // instead of sliding under the title's badges.
+/**
+ * 18.12.2026 header: one arrow-step trail ending in the page name (the page heading); the "i" after it opens what the
+ * page is for (the box's line, plus any `info` the page passes).
+ */
 // eslint-disable-next-line no-unused-vars
-export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = false }) {
+export function PageHeader({ title, breadcrumbs, actions, meta, info, singleLine = false, solid = false }) {
   // One format everywhere: Group › [parent page of the same group] › Page (see ds/pageTrail).
   const section = useContext(PageTrailContext);
   const own = (breadcrumbs || []).filter((crumb) => crumb.to);
@@ -327,23 +370,144 @@ export function PageHeader({ title, breadcrumbs, actions, meta, singleLine = fal
   const box = section?.box || null;
   const shown = box ? box.label : title;
   const trail = section ? trailFor(section, own, shown, pathname) : own;
+  // 18.12.2026: a section page (`solid`) takes its colour from its own title and shows it as the solid first step.
+  const tone = toneOf(section?.label || trail[0]?.label || (solid ? shown : "") || "");
+  const details = box?.desc || info ? (
+    <>
+      {box?.desc ? <p className="font-medium text-ink">{box.desc}</p> : null}
+      {info ? <div className={cx("text-ink-soft", box?.desc && "mt-1.5")}>{info}</div> : null}
+    </>
+  ) : null;
   return (
-    <header className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+    <header className="mb-4 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
       <div className="max-w-full min-w-0">
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
-          {trail.map((crumb) => (
-            <span key={crumb.label} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
-              <Link to={crumb.to} className="hover:text-brand-700">{crumb.label}</Link>
-              <Icon name="chevronRight" size={12} className="text-subtle" />
-            </span>
+        {/* 18.12.2026 (client pick, arrow steps): the section in its solid colour, each level an arrow step, then the
+            page itself (the page heading) tinted, its "i" and any status badges right after it. */}
+        <nav aria-label="Breadcrumb" style={{ "--c": tone }} className="flex max-w-full min-w-0 flex-wrap items-center gap-y-1.5 text-[12.5px] font-semibold">
+          {trail.map((crumb, i) => (
+            <Link
+              key={crumb.label}
+              to={crumb.to}
+              className={cx(
+                "-mr-1 inline-flex h-8 shrink-0 items-center whitespace-nowrap transition",
+                i === 0
+                  ? "rounded-l-lg bg-[var(--c)] pr-5 pl-3.5 text-white [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%)] hover:brightness-110"
+                  : "bg-paper pr-5 pl-6 text-ink-soft [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)] hover:bg-sunken hover:text-ink",
+              )}
+            >
+              {crumb.label}
+            </Link>
           ))}
-          <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{shown}</h1>
-          {meta ? <div className="flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-brand-50 [&_[data-tone=neutral]]:text-brand-700 [&_[data-tone=neutral]]:ring-brand-600/20">{meta}</div> : null}
-        </div>
-        {box?.desc ? <p className="mt-0.5 truncate text-xs text-muted">{box.desc}</p> : null}
+          <h1
+            aria-current="page"
+            className={cx(
+              "inline-flex h-8 max-w-[32rem] min-w-0 items-center bg-[color-mix(in_srgb,var(--c)_14%,white)] pr-5 text-[12.5px] font-semibold text-[color-mix(in_srgb,var(--c)_80%,black)] [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)]",
+              trail.length ? "pl-6" : "rounded-l-lg pl-3.5 [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%)]",
+              solid && !trail.length && "!bg-[var(--c)] !text-white",
+            )}
+          >
+            <span className="truncate">{shown}</span>
+          </h1>
+          {/* 18.12.2026: the "i" and the count pill take the section colour, like the breadcrumb. */}
+          {details ? (
+            <span className="ml-1.5 [&>span>button]:border-[color-mix(in_srgb,var(--c)_35%,white)] [&>span>button]:text-[var(--c)] [&>span>button:hover]:bg-[color-mix(in_srgb,var(--c)_10%,white)] [&>span>button[aria-expanded=true]]:!border-[var(--c)] [&>span>button[aria-expanded=true]]:!bg-[var(--c)] [&>span>button[aria-expanded=true]]:!text-white">
+              <PageInfo title={shown}>{details}</PageInfo>
+            </span>
+          ) : null}
+          {meta ? <div className="ml-2 flex shrink-0 flex-wrap items-center gap-1.5 [&_[data-tone=neutral]]:bg-[color-mix(in_srgb,var(--c)_12%,white)] [&_[data-tone=neutral]]:text-[color-mix(in_srgb,var(--c)_80%,black)] [&_[data-tone=neutral]]:ring-[color-mix(in_srgb,var(--c)_25%,white)]">{meta}</div> : null}
+        </nav>
       </div>
       {actions ? <div className={cx(HEADER_GHOST_PILLS, "flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end [&>div]:flex-wrap [&>span]:flex-wrap")}>{actions}</div> : null}
     </header>
+  );
+}
+
+/**
+ * 18.12.2026 (crisp cards): a few mutually exclusive filter buttons on a visible track; the chosen one is a white,
+ * raised pill in brand colour. options: [{ value, label, count? }].
+ */
+// 18.12.2026: the selected chip takes the page's section colour (the same colour as the first breadcrumb tab).
+export function Segmented({ value, onChange, options, label, className = "", neutral = false }) {
+  const section = useContext(PageTrailContext);
+  // neutral: same chip style as the list pages (white chip, blue text), whatever the section colour.
+  const tone = !neutral && section?.label ? toneOf(section.label) : null;
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      style={tone ? { "--c": tone } : undefined}
+      className={cx(
+        "inline-flex shrink-0 gap-0.5 self-start rounded-[10px] border p-[3px] text-[12.5px] font-semibold",
+        tone ? "border-[color-mix(in_srgb,var(--c)_22%,white)] bg-[color-mix(in_srgb,var(--c)_8%,white)]" : "border-line bg-[#e6ebf2]",
+        className,
+      )}
+    >
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cx(
+            "rounded-[7px] px-2.5 py-1 whitespace-nowrap transition",
+            value === o.value
+              ? tone
+                ? "bg-[var(--c)] text-white shadow-[0_1px_3px_rgb(15_23_42/0.22)]"
+                : "bg-paper text-brand-700 shadow-[0_1px_3px_rgb(15_23_42/0.18)]"
+              : tone
+                ? "text-[color-mix(in_srgb,var(--c)_55%,#334155)] hover:bg-[color-mix(in_srgb,var(--c)_12%,white)]"
+                : "text-ink-soft hover:text-ink",
+          )}
+        >
+          {o.label}
+          {o.count !== undefined ? <span className="ml-1 tabular-nums opacity-75">{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The "i" after a page name: click (or Enter) opens the page's details; click outside or Esc closes them. */
+// 18.12.2026: also used on section boxes (heading "About this box", popover opening to the left near the right edge).
+export function PageInfo({ title, children, heading = "About this page", align = "left", className = "" }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <span ref={ref} className={cx("relative shrink-0", className)}>
+      <button
+        type="button"
+        aria-label={`About ${title}`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className={cx(
+          "grid h-6 w-6 place-items-center rounded-full border transition",
+          open ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-paper text-muted hover:border-brand-600/40 hover:text-brand-700",
+        )}
+      >
+        <Icon name="info" size={13} strokeWidth={2.2} />
+      </button>
+      {open ? (
+        <div id={id} role="dialog" aria-label={`About ${title}`} className={cx("absolute top-full z-30 mt-2 w-[min(420px,80vw)] rounded-xl border border-line bg-paper p-3.5 text-left text-[13px] leading-relaxed font-normal text-ink shadow-pop", align === "right" ? "right-0" : "left-0")}>
+          <div className="mb-1.5 flex items-center gap-2 text-[11px] font-bold tracking-wider text-muted uppercase">
+            <Icon name="info" size={12} /> {heading}
+          </div>
+          {children}
+        </div>
+      ) : null}
+    </span>
   );
 }
 
@@ -420,7 +584,8 @@ export function DetailList({ items, className = "" }) {
 
 /* ---------- Overlays ---------- */
 
-export function Modal({ open = true, title, description, onClose, children, footer, size = "md", dismissible = true }) {
+// 18.12.2026 (Add user, design 1): pass `icon` for the crisp header — slate top edge, soft grey band, icon tile.
+export function Modal({ open = true, title, description, onClose, children, footer, size = "md", dismissible = true, icon }) {
   const titleId = useId();
   const panelRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -477,12 +642,19 @@ export function Modal({ open = true, title, description, onClose, children, foot
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cx("relative flex max-h-[calc(100dvh-2rem)] w-full animate-pop-in flex-col rounded-2xl border border-line bg-paper shadow-pop outline-none", width)}
+        className={cx("relative flex max-h-[calc(100dvh-2rem)] w-full animate-pop-in flex-col rounded-2xl border border-line bg-paper shadow-pop outline-none", icon && "overflow-hidden border-t-4 border-t-[#475569]", width)}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold break-words text-ink">{title}</h2>
-            {description ? <p className="mt-1 text-sm leading-6 text-muted">{description}</p> : null}
+        <div className={cx("flex shrink-0 items-start justify-between gap-4 px-6", icon ? "bg-[linear-gradient(180deg,#f1f4f8,#ffffff)] pt-5 pb-4" : "pt-5")}>
+          <div className="flex min-w-0 items-start gap-3.5">
+            {icon ? (
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[linear-gradient(160deg,#64748b,#334155)] text-white shadow-[0_8px_16px_-8px_rgb(51_65_85/0.8)]">
+                <Icon name={icon} size={21} />
+              </span>
+            ) : null}
+            <div className="min-w-0">
+              <h2 id={titleId} className={cx("font-semibold break-words text-ink", icon ? "text-[19px] font-bold" : "text-base")}>{title}</h2>
+              {description ? <p className={cx("text-muted", icon ? "mt-0.5 text-[13px] leading-5" : "mt-1 text-sm leading-6")}>{description}</p> : null}
+            </div>
           </div>
           {dismissible ? (
             <button type="button" data-close className="-mt-1 -mr-2 rounded-lg p-1.5 text-muted hover:bg-sunken hover:text-ink" onClick={onClose} aria-label="Close">
@@ -491,8 +663,8 @@ export function Modal({ open = true, title, description, onClose, children, foot
           ) : null}
         </div>
         {/* Tall content scrolls inside the dialog; the title and the buttons stay on screen. */}
-        {children ? <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-1 text-sm text-ink-soft">{children}</div> : null}
-        {footer ? <div className="mt-5 flex shrink-0 flex-col-reverse gap-2 rounded-b-2xl border-t border-line bg-sunken/60 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div> : <div className="h-6 shrink-0" />}
+        {children ? <div className={cx("scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pb-1 text-sm text-ink-soft", icon ? "pt-2" : "pt-4")}>{children}</div> : null}
+        {footer ? <div className={cx("mt-5 flex shrink-0 flex-col-reverse gap-2 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:justify-end", icon ? "border-[#e5e9f0] bg-[#f6f8fb]" : "border-line bg-sunken/60")}>{footer}</div> : <div className="h-6 shrink-0" />}
       </div>
     </div>,
     document.body,

@@ -4,7 +4,7 @@ import { uploadFile } from "./uploadShim";
 import { cx } from "./cx";
 import { fromPaise, rupees, statusOf, toPaise } from "./format";
 import { Icon } from "./icons";
-import { Badge, Button, Input, Spinner } from "./ui";
+import { Badge, Button, CRISP_CARD, Input, Spinner } from "./ui";
 
 /* Shared pieces for the Phase 1–5 screens. Pages import from here and ui.jsx. */
 
@@ -54,6 +54,47 @@ export function GroupedMenu({ groups, current, onSelect, label, className = "" }
 }
 
 /**
+ * 18.12.2026 crisp section menu (settings pages): one coloured icon per section, the current one tinted with an inset bar.
+ * items: [{ key, label, icon, tone, count? }]. count > 0 shows an amber number, count === 0 a green tick, undefined nothing.
+ */
+export function SectionMenu({ items, current, onSelect, label, title = "Sections", countHint }) {
+  return (
+    <nav aria-label={label} className={cx("scrollbar-thin self-start border bg-paper p-2.5 lg:max-h-full lg:overflow-y-auto", CRISP_CARD)}>
+      <p className="px-2.5 pt-1 pb-2 text-[11px] font-bold tracking-wider text-muted uppercase">{title}</p>
+      <ul className="space-y-0.5">
+        {items.map((x) => {
+          const on = x.key === current;
+          return (
+            <li key={x.key}>
+              <button
+                type="button"
+                onClick={() => onSelect(x.key)}
+                aria-current={on ? "page" : undefined}
+                style={{ "--c": x.tone }}
+                className={cx(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition",
+                  on ? "bg-[color-mix(in_srgb,var(--c)_12%,white)] font-semibold text-[color-mix(in_srgb,var(--c)_80%,black)] shadow-[inset_3px_0_0_var(--c)]" : "text-ink-soft hover:bg-sunken hover:text-ink",
+                )}
+              >
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[color-mix(in_srgb,var(--c)_15%,white)] text-[var(--c)]">
+                  <Icon name={x.icon} size={13} />
+                </span>
+                <span className="min-w-0 flex-1">{x.label}</span>
+                {x.count > 0 ? (
+                  <span title={countHint ? countHint(x.count) : undefined} className="rounded-full bg-warning-50 px-1.5 text-[11px] font-bold text-warning-700 tabular-nums">{x.count}</span>
+                ) : x.count === 0 ? (
+                  <span title="All final" className="text-success-700"><Icon name="check" size={13} /></span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/**
  * Page body with a side menu that stays put and a detail column that scrolls (on large screens).
  * Put it inside a page root marked `data-fill` with "flex min-h-0 flex-1 flex-col".
  */
@@ -70,7 +111,8 @@ export function MenuDetailLayout({ menu, children, detailRef }) {
  * Underlined tabs. Pass `param` to keep the active tab in the URL (?tab=…).
  * `inline` renders a compact segmented control that sits in a PageHeader's actions.
  */
-export function Tabs({ tabs, value, onChange, param, inline = false, className = "" }) {
+// 18.12.2026: `chips` = the grey chip bar the tables use for their views (white selected chip, counts in grey).
+export function Tabs({ tabs, value, onChange, param, inline = false, chips = false, className = "" }) {
   const [params, setParams] = useSearchParams();
   const current = param ? params.get(param) || tabs[0]?.value : value;
   const select = (next) => {
@@ -82,6 +124,29 @@ export function Tabs({ tabs, value, onChange, param, inline = false, className =
     }
     onChange?.(next);
   };
+  if (chips) {
+    return (
+      <div role="tablist" className={cx("mb-3 inline-flex max-w-full shrink-0 gap-0.5 self-start overflow-x-auto rounded-[10px] border border-line bg-[#e6ebf2] p-[3px] text-[13px] font-semibold", className)}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={current === tab.value}
+            onClick={() => select(tab.value)}
+            className={cx(
+              "flex shrink-0 items-center gap-1.5 rounded-[7px] px-3 py-1.5 whitespace-nowrap transition",
+              current === tab.value ? "bg-paper text-brand-700 shadow-[0_1px_3px_rgb(15_23_42/0.18)]" : "text-ink-soft hover:text-ink",
+            )}
+          >
+            {tab.icon ? <Icon name={tab.icon} size={14} /> : null}
+            {tab.label}
+            {tab.count != null ? <span className="tabular-nums opacity-70">{tab.count}</span> : null}
+          </button>
+        ))}
+      </div>
+    );
+  }
   if (inline) {
     return (
       <div role="tablist" className={cx("flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-md bg-sunken p-0.5", className)}>

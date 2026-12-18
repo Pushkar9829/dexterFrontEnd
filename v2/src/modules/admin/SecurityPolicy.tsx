@@ -8,8 +8,9 @@ import { createStore } from '@/lib/store'
 import { ROLES } from '@/lib/rbac'
 import { DEFAULT_POLICY, PENDING_DECISIONS, loadPolicy, logSecurity, policyStore, securityApi, usePolicy, type SecurityPolicy } from '@/data/security'
 import { actor, isEmail } from '@/pages/governance/security/util'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
-import { GroupedMenu, MenuDetailLayout } from '~/ds/kit'
+import { Alert, Badge, Button, CRISP_CARD, Card, CardHeader, CrispSection, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
+import { MenuDetailLayout, SectionMenu } from '~/ds/kit'
+import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
 import { ReasonDialog, fmtDT } from './shared'
 
@@ -105,16 +106,19 @@ function validate(p: SecurityPolicy) {
   return e
 }
 
-const SECTIONS = [
-  { key: 'password', label: 'Password' },
-  { key: 'lockout', label: 'Sign-in attempts and lockout' },
-  { key: 'mfa', label: 'Codes and MFA' },
-  { key: 'sessions', label: 'Sessions and tokens' },
-  { key: 'devices', label: 'Devices' },
-  { key: 'monitoring', label: 'Monitoring and watermark' },
-  { key: 'retention', label: 'Audit retention & backup schedule' },
-  { key: 'alerts', label: 'Alert recipients' },
+// 18.12.2026 (design 1, crisp cards): each section's colour, icon and the settings it holds (for the open-decision counts).
+const SECTIONS: { key: string; label: string; icon: string; tone: string; fields: K[] }[] = [
+  { key: 'password', label: 'Password', icon: 'key', tone: '#2563eb', fields: ['minPasswordLength', 'passwordExpiryDays', 'passwordHistory', 'requireUpper', 'requireLower', 'requireNumber', 'requireSpecial'] },
+  { key: 'lockout', label: 'Sign-in attempts and lockout', icon: 'lock', tone: '#7c3aed', fields: ['maxFailedAttempts', 'lockoutMinutes', 'captchaAfterAttempts'] },
+  { key: 'mfa', label: 'Codes and MFA', icon: 'shield', tone: '#059669', fields: ['otpValidityMinutes', 'otpResendLimit', 'otpVerifyAttempts', 'emailOtpEnabled', 'smsOtpEnabled', 'totpEnabled', 'passkeyEnabled'] },
+  { key: 'sessions', label: 'Sessions and tokens', icon: 'clock', tone: '#0891b2', fields: ['sessionIdleMinutes', 'accessTokenMinutes', 'refreshTokenDays', 'secondSystem'] },
+  { key: 'devices', label: 'Devices', icon: 'smartphone', tone: '#ea580c', fields: ['deviceBinding', 'deviceChangeNeedsApproval', 'blockRootedDevices', 'newDeviceVerification'] },
+  { key: 'monitoring', label: 'Monitoring and watermark', icon: 'eye', tone: '#db2777', fields: ['ipRiskMonitoring', 'watermarkEnabled'] },
+  { key: 'retention', label: 'Audit retention & backup schedule', icon: 'database', tone: '#4f46e5', fields: ['auditRetentionDays', 'backupFrequency', 'rpoHours', 'rtoHours'] },
+  { key: 'alerts', label: 'Alert recipients', icon: 'bell', tone: '#dc2626', fields: ['alertRecipients'] },
 ]
+const decisionsIn = (key: string) => (SECTIONS.find((x) => x.key === key)?.fields ?? []).filter((f) => PENDING_DECISIONS.includes(f)).length
+
 
 const Decision = () => <Badge tone="warning">Needs management decision</Badge>
 
@@ -184,12 +188,18 @@ export default function SecurityPolicyPage() {
       <Switch checked={!!form[k]} onChange={(v: boolean) => set(k, v as never)} label={LABELS[k]} />
     </div>
   )
-  const section = (key: string, title: string, description: ReactNode, body: ReactNode) => (
-    <Card id={`pol-sec-${key}`}>
-      <CardHeader title={title} description={description} icon="shield" />
-      <div className="px-4 py-3">{body}</div>
-    </Card>
-  )
+  const section = (key: string, title: string, description: ReactNode, body: ReactNode) => {
+    const meta = SECTIONS.find((x) => x.key === key)
+    const open = decisionsIn(key)
+    return (
+      <CrispSection tone={meta?.tone} icon={meta?.icon} badge={open ? <Badge tone="warning">{open} to decide</Badge> : null}>
+        <Card id={`pol-sec-${key}`}>
+          <CardHeader title={title} description={description} />
+          <div className="px-4 pt-3 pb-4 sm:px-5">{body}</div>
+        </Card>
+      </CrispSection>
+    )
+  }
 
   const saveDraft = () => {
     draftStore.set({ policy: withRecipients(), savedAt: new Date().toISOString(), savedBy: actor() })
@@ -290,13 +300,18 @@ export default function SecurityPolicyPage() {
   const mfaRoles = [...new Set([...ROLES, ...Object.keys(form.mfaRequired)])]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Security policy"
+        info={
+          <>
+            One policy for the web portal and the mobile app. Only Super Admin and Admin can change it; every change is recorded in the audit log. Fields marked <Decision /> still need final values from Dexter management; the current values are proposals.
+          </>
+        }
         meta={<Badge>Applied {fmtDT(live.updatedAt)} by {live.updatedBy}</Badge>}
         singleLine
         actions={
-          <Button variant="ghost" size="sm" icon="refresh" disabled={apiEnabled && loadState.loading} onClick={() => setConfirmReset(true)}>
+          <Button variant="secondary" size="sm" icon="refresh" disabled={apiEnabled && loadState.loading} onClick={() => setConfirmReset(true)}>
             Reset to defaults
           </Button>
         }
@@ -318,11 +333,16 @@ export default function SecurityPolicyPage() {
       ) : null}
       <MenuDetailLayout
         detailRef={detailRef}
-        menu={<GroupedMenu label="Policy sections" current={current} onSelect={go} groups={[{ title: 'Security policy', icon: 'shield', items: SECTIONS }]} />}
+        menu={
+          <SectionMenu
+            label="Policy sections"
+            current={current}
+            onSelect={go}
+            items={SECTIONS.map((x) => ({ ...x, count: decisionsIn(x.key) }))}
+            countHint={(n: number) => `${n} setting${n === 1 ? '' : 's'} need a management decision`}
+          />
+        }
       >
-        <p className="text-[12px] text-muted">
-          One policy for the web portal and the mobile app. Only Super Admin and Admin can change it; every change is recorded in the audit log. Fields marked <Decision /> still need final values from Dexter management; the current values are proposals.
-        </p>
         <fieldset disabled={notLoaded} aria-busy={apiEnabled && loadState.loading} className="contents">
         {section(
           'password',
@@ -421,7 +441,7 @@ export default function SecurityPolicyPage() {
         {section(
           'retention',
           'Audit retention & backup schedule',
-          <>How long the audit log is kept and how often backups run. Backup runs and restores are in <Link to="/governance/backup" className="font-medium text-brand-700 hover:underline">Backup &amp; recovery</Link>.</>,
+          <>How long the audit log is kept and how often backups run. Backup runs and restores are in <Link to="/system-configuration/backup" className="font-medium text-brand-700 hover:underline">Backup &amp; recovery</Link>.</>,
           <div className="grid gap-4 sm:grid-cols-2">
             {num('auditRetentionDays')}
             <Field label={label('backupFrequency')} htmlFor="pol-backupFrequency">
@@ -446,7 +466,7 @@ export default function SecurityPolicyPage() {
         </fieldset>
         {/* Room after the last section so every section can scroll to the top (the side menu follows the top section). */}
         <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
-        <Card className="sticky bottom-0 z-10">
+        <Card className={cx('sticky bottom-0 z-10 shrink-0', CRISP_CARD)}>
           <div className="flex flex-wrap items-start gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 text-[12px] text-muted">
               {pending.length === 0 ? 'No unapplied changes.' : `${pending.length} unapplied change${pending.length === 1 ? '' : 's'}:`}
@@ -459,13 +479,13 @@ export default function SecurityPolicyPage() {
               ) : null}
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button variant="ghost" onClick={discard} disabled={!pending.length && !draft}>
-                Discard
+              <Button variant="secondary" icon="x" onClick={discard} disabled={!pending.length && !draft}>
+                Discard changes
               </Button>
-              <Button variant="secondary" onClick={saveDraft} disabled={notLoaded}>
+              <Button variant="secondary" icon="fileText" onClick={saveDraft} disabled={notLoaded}>
                 Save draft
               </Button>
-              <Button loading={busy} disabled={notLoaded} title={notLoaded ? (loadState.loading ? 'Loading from the server…' : 'Load the policy from the server first') : undefined} onClick={submit}>
+              <Button icon="check" loading={busy} disabled={notLoaded} title={notLoaded ? (loadState.loading ? 'Loading from the server…' : 'Load the policy from the server first') : undefined} onClick={submit}>
                 Apply changes
               </Button>
             </div>

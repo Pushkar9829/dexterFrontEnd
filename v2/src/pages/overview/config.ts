@@ -263,17 +263,17 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       logins: all('/security/login-events'), auditFail: total('/audit', { outcome: 'failure' }),
     },
     stats: [
-      { from: 'alerts', label: 'Open security alerts', icon: 'alertCircle', tone: 'warning', to: '/governance/alerts', value: (d) => nf(countBy(d.items, 'status').Open ?? 0), hint: (d) => `${nf(d.total)} in total` },
-      { from: 'devices', label: 'Devices', icon: 'monitor', to: '/governance/devices', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Pending ?? 0)} awaiting approval` },
-      { from: 'sessions', label: 'Live sessions', icon: 'power', tone: 'success', to: '/governance/live-sessions', value: (d) => nf(d) },
-      { from: 'logins', label: 'Failed sign-ins', icon: 'lock', tone: 'warning', to: '/governance/login-history', value: (d) => nf((d.items ?? []).filter((e: Data) => e.status !== 'Success').length), hint: (d) => `of the last ${nf((d.items ?? []).length)} sign-ins` },
+      { from: 'alerts', label: 'Open security alerts', icon: 'alertCircle', tone: 'warning', to: '/identity-and-access/alerts', value: (d) => nf(countBy(d.items, 'status').Open ?? 0), hint: (d) => `${nf(d.total)} in total` },
+      { from: 'devices', label: 'Devices', icon: 'monitor', to: '/identity-and-access/devices', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Pending ?? 0)} awaiting approval` },
+      { from: 'sessions', label: 'Live sessions', icon: 'power', tone: 'success', to: '/identity-and-access/sessions', value: (d) => nf(d) },
+      { from: 'logins', label: 'Failed sign-ins', icon: 'lock', tone: 'warning', to: '/identity-and-access/sessions?view=history', value: (d) => nf((d.items ?? []).filter((e: Data) => e.status !== 'Success').length), hint: (d) => `of the last ${nf((d.items ?? []).length)} sign-ins` },
       { from: 'auditFail', label: 'Failed actions (audit)', icon: 'inbox', to: '/governance/security-audit', value: (d) => nf(d) },
     ],
     bars: [
-      { from: 'alerts', title: 'Alerts by severity', icon: 'alertCircle', to: '/governance/alerts', items: (d) => bars(countBy(d.items, 'severity')) },
-      { from: 'alerts', title: 'Alerts by status', icon: 'alertCircle', to: '/governance/alerts', items: (d) => bars(countBy(d.items, 'status')) },
-      { from: 'devices', title: 'Devices by status', icon: 'monitor', to: '/governance/devices', items: (d) => bars(countBy(d.items, 'status')) },
-      { from: 'logins', title: 'Recent sign-ins by result', icon: 'history', to: '/governance/login-history', items: (d) => bars(countBy(d.items, 'status')) },
+      { from: 'alerts', title: 'Alerts by severity', icon: 'alertCircle', to: '/identity-and-access/alerts', items: (d) => bars(countBy(d.items, 'severity')) },
+      { from: 'alerts', title: 'Alerts by status', icon: 'alertCircle', to: '/identity-and-access/alerts', items: (d) => bars(countBy(d.items, 'status')) },
+      { from: 'devices', title: 'Devices by status', icon: 'monitor', to: '/identity-and-access/devices', items: (d) => bars(countBy(d.items, 'status')) },
+      { from: 'logins', title: 'Recent sign-ins by result', icon: 'history', to: '/identity-and-access/sessions?view=history', items: (d) => bars(countBy(d.items, 'status')) },
     ],
   },
 
@@ -297,13 +297,13 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
   Settings: {
     sources: { sites: q('/sites/overview'), users: all('/users') },
     stats: [
-      { from: 'users', label: 'Users', icon: 'users', tone: 'teal', to: '/governance/users-access', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Active ?? 0)} active` },
+      { from: 'users', label: 'Users', icon: 'users', tone: 'teal', to: '/identity-and-access/users-access', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Active ?? 0)} active` },
       { from: 'sites', label: 'Sites in master data', icon: 'database', to: '/master-data/overview', value: (d) => nf(d.total) },
       { from: 'sites', label: 'Fully mapped sites', icon: 'checkCircle', tone: 'success', to: '/master-data/overview', value: (d) => nf(d.accountMapped), hint: (d) => `${pct(d.accountMapped, d.total)} account-mapped` },
     ],
     bars: [
-      { from: 'users', title: 'Users by role', icon: 'key', to: '/governance/access', items: (d) => bars(countBy(d.items, 'role'), 12) },
-      { from: 'users', title: 'Users by status', icon: 'users', to: '/governance/users-access', items: (d) => bars(countBy(d.items, 'status')) },
+      { from: 'users', title: 'Users by role', icon: 'key', to: '/identity-and-access/access-control', items: (d) => bars(countBy(d.items, 'role'), 12) },
+      { from: 'users', title: 'Users by status', icon: 'users', to: '/identity-and-access/users-access', items: (d) => bars(countBy(d.items, 'status')) },
       { from: 'sites', title: 'Master-data setup steps done', icon: 'listChecks', to: '/master-data/overview', items: (d) => (d.steps ?? []).map((s: Data) => ({ label: s.label, value: s.completed, hint: s.dept ? `· ${s.dept}` : undefined })) },
     ],
   },
