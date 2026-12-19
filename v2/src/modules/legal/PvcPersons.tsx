@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
@@ -14,6 +15,7 @@ const FILTERS = ['q', 'personType', 'compliance', 'reason', 'status', 'frId'] as
 
 /** PVC master (spec §33 PVC compliance master report): one row per applicable person with the evaluated compliance. */
 export default function PvcPersons() {
+  const pick = useColumnPick('legal-pvc-persons')
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Legal')
@@ -48,14 +50,13 @@ export default function PvcPersons() {
   const rec = (r: PersonRow) => `/legal/pvc/persons/${enc(r.personId)}`
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
         title="Police Verification Report (PVC) register"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'person' : 'persons'}</Badge>
               {nonCompliant ? <Badge tone="danger">{nonCompliant} non-compliant</Badge> : null}
               {ackPending ? <Badge tone="warning">{ackPending} reminders not acknowledged</Badge> : null}
             </span>
@@ -64,11 +65,9 @@ export default function PvcPersons() {
         singleLine
         actions={
           <>
-            {allow('Export') ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
             {allow('Create') ? (
               <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
                 New PVC record
@@ -78,9 +77,18 @@ export default function PvcPersons() {
         }
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/persons" />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'person' : 'persons'}
+          </p>
+          {values.frId ? (
+            <span className="!min-w-0 !flex-none whitespace-nowrap">
+              <Badge tone="brand">Franchise {values.frId}</Badge>
+            </span>
+          ) : null}
+          <span className="flex-1" />
+          <Select className="w-44! shrink-0" value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
             <option value="">Any compliance</option>
             {Object.entries(COMPLIANCE_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -88,36 +96,40 @@ export default function PvcPersons() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee, franchise or ID" aria-label="Search persons" />
-          <Select value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
-            <option value="">Any reason</option>
-            {Object.entries(REASON_TEXT).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
-            <option value="">Any person type</option>
-            {PERSON_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {PERSON_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
-            <option value="">Active and exited</option>
-            <option value="Active">Active</option>
-            <option value="Exited">Exited</option>
-          </Select>
-          {values.frId ? (
-            <span className="!min-w-0 !flex-none whitespace-nowrap">
-              <Badge tone="brand">Franchise {values.frId}</Badge>
-            </span>
-          ) : null}
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee, franchise or ID" aria-label="Search persons" />
+          <FiltersButton count={[values.reason, values.personType, values.status].filter(Boolean).length} onReset={() => update({ reason: '', personType: '', status: '' })}>
+            <FilterField label="Reason">
+              <Select value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
+                <option value="">Any reason</option>
+                {Object.entries(REASON_TEXT).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Person type">
+              <Select value={values.personType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ personType: e.target.value })} aria-label="Person type">
+                <option value="">Any person type</option>
+                {PERSON_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {PERSON_TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Person status">
+              <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Person status">
+                <option value="">Active and exited</option>
+                <option value="Active">Active</option>
+                <option value="Exited">Exited</option>
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -131,7 +143,7 @@ export default function PvcPersons() {
             onRowClick={(r: PersonRow) => navigate(rec(r))}
             minWidth={1180}
             empty={<EmptyState icon={filtered ? 'search' : 'shield'} title={filtered ? 'No matching persons' : 'No PVC records yet'} description={filtered ? 'Try another search or filter.' : 'Add employees, field staff and franchise persons who need a valid PVC.'} />}
-            columns={[
+            columns={pickColumns(pick, [
               {
                 key: 'p',
                 header: 'Person',
@@ -170,7 +182,7 @@ export default function PvcPersons() {
               { key: 'v', header: 'Verified / approved', cell: (r: PersonRow) => { const c = r.pending ?? r.current; return c ? <span className="text-xs whitespace-nowrap">{c.verificationStatus} / {c.approvalStatus}</span> : <span className="text-subtle">—</span> } },
               { key: 'l', header: 'Block level', cell: (r: PersonRow) => (r.compliance.level === 'None' ? <span className="text-subtle">—</span> : <Badge tone={r.compliance.level === 'Warning' ? 'warning' : 'danger'}>{r.compliance.level}</Badge>) },
               { key: 'a', header: 'Reminders', align: 'right', cell: (r: PersonRow) => (r.ackPending ? <span className="whitespace-nowrap"><Badge tone="warning">{r.ackPending} not acknowledged</Badge></span> : <span className="text-subtle">—</span>) },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

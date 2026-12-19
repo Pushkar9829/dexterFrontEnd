@@ -501,7 +501,7 @@ export function DeskFrame({ label, groups: sections, children }) {
             <img src="/dexter-logo.png" alt="Dexter India" className="h-8 w-auto object-contain" />
           </div>
         </header>
-        <main ref={mainRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+        <main ref={mainRef} className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex min-h-full w-full max-w-7xl min-w-0 flex-col px-4 py-4 sm:px-5 lg:px-6 lg:py-5 has-[[data-fill]]:h-full">
             {/* Pages marked data-fill size to the viewport so only their table scrolls. */}
             <PageTrailContext.Provider value={trail}>{children}</PageTrailContext.Provider>

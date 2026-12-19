@@ -5,7 +5,7 @@ import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { useAccess } from '@/lib/access'
 import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Segmented, Select, Switch } from '~/ds/ui'
-import { FilterField, FiltersButton } from '../../setup/workflow/shared'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -50,9 +50,12 @@ export const isOwnClaim = (c: Pick<Claim, 'claimantUserId' | 'createdBy' | 'empN
 }
 
 export default function Expenses() {
+  const pick = useColumnPick('hr-expenses')
   const nav = useNavigate()
   const toast = useToast()
   const allow = useCanIn('HRMS')
+  const canEditHeads = allow('Edit')
+  const [addHead, setAddHead] = useState(0)
   const approver = allow('Approve')
   // RBAC phase 6: a row's decision runs the claim's current stage of chain hr.expenses.claim (legacy / shadow → approver)
   const { canChain } = useAccess()
@@ -131,6 +134,11 @@ export default function Expenses() {
                 Only mine
               </label>
             ) : null}
+            {view === 'master' && canEditHeads ? (
+              <Button variant="secondary" size="sm" icon="plus" onClick={() => setAddHead((n) => n + 1)}>
+                Add head
+              </Button>
+            ) : null}
             {allow('Create') ? (
               <LinkButton to="/hrms/expenses/new" size="sm" icon="plus">
                 New claim
@@ -157,12 +165,12 @@ export default function Expenses() {
       ) : view === 'summary' ? (
         <Summary values={values} update={update} canExport={allow('Export')} />
       ) : view === 'master' ? (
-        <ExpenseMaster />
+        <ExpenseMaster addSignal={addHead} />
       ) : (
         <>
           {mine || !approver ? <MyTotals month={values.month} active={values.segment} onPick={(segment) => update({ segment: values.segment === segment ? '' : segment, status: 'all' })} /> : null}
           <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
-            <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+            <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
               <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
                 <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {list.data?.total === 1 ? 'claim' : 'claims'}
               </p>
@@ -180,7 +188,7 @@ export default function Expenses() {
                   { value: 'all', label: 'All' },
                 ]}
               />
-              <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search claim, employee or reference" aria-label="Search claims" />
+              <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search claim, employee or reference" aria-label="Search claims" />
               <FiltersButton count={[values.segment, values.stage, values.source, values.month].filter(Boolean).length} onReset={() => update({ segment: '', stage: '', source: '', month: '' })}>
                 <FilterField label="Type">
               <Select value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Claim type">
@@ -212,6 +220,7 @@ export default function Expenses() {
                   <Input type="month" value={values.month} onChange={(e: InputEv) => update({ month: e.target.value })} aria-label="Month" title="Month" />
                 </FilterField>
               </FiltersButton>
+              <ColumnsPick pick={pick} />
               {allow('Export') ? (
                 <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
                   Export CSV
@@ -245,7 +254,7 @@ export default function Expenses() {
                     }
                   />
                 }
-                columns={[
+                columns={pickColumns(pick, [
                   {
                     key: 'no',
                     header: 'Claim',
@@ -288,7 +297,7 @@ export default function Expenses() {
                   },
                       ]
                     : []),
-                ]}
+                ])}
               />
             )}
             {list.data && list.data.total > 0 ? <Pagination page={page} limit={list.data.limit || limit} total={list.data.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -381,7 +390,7 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
   const filtered = Boolean(values.from || values.to || values.department || values.segment || values.head || values.sstatus)
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
-      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
           <span className="font-semibold text-ink tabular-nums">{heads.length}</span> {heads.length === 1 ? 'expense head' : 'expense heads'}
         </p>

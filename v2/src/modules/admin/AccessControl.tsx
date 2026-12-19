@@ -124,7 +124,7 @@ function RolesTab({ data, canEdit, onChanged }: { data: Data; canEdit: boolean; 
   return (
     <Card className="flex min-h-72 flex-col overflow-hidden">
       {/* 18.12.2026: same toolbar as the other lists — count on the left; search, Filters, view and New role on the right */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="text-[13px] text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length === data.roles.length ? rows.length : `${rows.length} of ${data.roles.length}`}</span> {data.roles.length === 1 ? 'role' : 'roles'}
         </p>
@@ -427,7 +427,7 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
 
   return (
     <Card className="flex min-h-72 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="text-[13px] text-muted"><span className="font-semibold text-ink tabular-nums">{visible.length}</span> {visible.length === 1 ? 'module' : 'modules'}</p>
         <Select className="w-64" value={roleKey} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRole(e.target.value)} aria-label="Role">
           {data.roles.map((r) => (

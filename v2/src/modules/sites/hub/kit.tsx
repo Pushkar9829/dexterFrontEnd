@@ -1,7 +1,7 @@
 // Building blocks for the Master Data hub pages (v2). Same shapes as the current app's hub kit
 // (pages/masterdata/hub/ui.tsx) so each page keeps its toolbars, filters, tables, forms and downloads, drawn with the
 // MealJi components. Data, rights and drafts come from the current app's hub store and hooks.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled, uploadFile } from '@/lib/api'
 import { useMasterLoad } from '@/data/network'
@@ -71,9 +71,12 @@ export function DateFilter({ label, value, onChange }: { label: string; value: s
   )
 }
 
+/** TableBar with a count: the first child (the status chips) goes before the search, the rest after it. */
+const childrenFirst = (c: ReactNode) => Children.toArray(c).slice(0, 1)
+const childrenRest = (c: ReactNode) => Children.toArray(c).slice(1)
 export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right, downloadLabel = 'Download', count }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode; downloadLabel?: string; count?: ReactNode }) {
   return (
-    <div className={`flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 ${count != null ? 'min-w-0' : 'overflow-x-auto'}`}>
+    <div className={`flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 ${count != null ? 'min-w-0 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar' : 'overflow-x-auto'}`}>
       {/* 19.12.2026: with a count, the standard toolbar (count left, 240px search right) */}
       {count != null ? (
         <>
@@ -81,8 +84,10 @@ export function TableBar({ search, onSearch, placeholder = 'Search…', children
           <span className="min-w-0 flex-1" />
         </>
       ) : null}
-      <SearchInput className={count != null ? 'w-60 min-w-36 shrink' : 'min-w-44 flex-1'} value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
-      {children}
+      {/* 19.12.2026: standard order — count, status, search, then the rest */}
+      {count != null ? childrenFirst(children) : null}
+      <SearchInput className={count != null ? 'w-60 min-w-40 shrink' : 'min-w-44 flex-1'} value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
+      {count != null ? childrenRest(children) : children}
       <div className="flex shrink-0 items-center gap-2">
         {right}
         <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>

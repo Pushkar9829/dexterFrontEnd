@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
-import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useMasterOptions } from '~/lib/masters'
@@ -137,7 +137,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+    <form onSubmit={submit} data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
@@ -147,10 +147,10 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
         title={rec ? 'Edit cheque record' : 'New cheque record'}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy}>
+            <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy}>
               Cancel
             </Button>
-            <Button type="submit" icon="check" loading={busy} disabled={!allowed}>
+            <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
               {rec ? 'Save changes' : 'Create record'}
             </Button>
           </>
@@ -162,7 +162,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
         {/* client 13.12.2026: 1 Sender details (site, ATM, franchise, mobile, model + Type) › 2 Cheque collection & dispatch
             details › 3 Dispatched to Hitachi / BOI / BOB › 4 Cheque details › 5 Upload documents › 6 Remark */}
         <Card>
-          <CardHeader title="1 · Sender details" icon="atm" />
+          <CardHeader title="1. Sender details" icon="atm" />
           <div className="grid gap-3 p-4 sm:grid-cols-4">
             <div className="sm:col-span-3">
               <SitePicker id="chq-site" label="Site ID" value={site} onChange={setSite} onResolved={setResolved} error={err.site} disabled={!!rec} />
@@ -192,7 +192,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           </div>
         </Card>
         <Card>
-          <CardHeader title="2 · Cheque collection & dispatch details" icon="truck" />
+          <CardHeader title="2. Cheque collection & dispatch details" icon="truck" />
           <div className="grid gap-4 p-4 lg:grid-cols-2">
             <div className="rounded-lg border border-line p-3">
               <p className="mb-2 text-[13px] font-semibold text-ink">Collection details</p>
@@ -231,7 +231,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           </div>
         </Card>
         <Card>
-          <CardHeader title="3 · Dispatched to: Hitachi / BOI / BOB" icon="send" />
+          <CardHeader title="3. Dispatched to: Hitachi / BOI / BOB" icon="send" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <Field label="Dispatched To" htmlFor="chq-dto">
               <Select id="chq-dto" value={f.dispatchedTo} onChange={set('dispatchedTo')}>
@@ -254,7 +254,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
         </Card>
         <Card>
           <CardHeader
-            title="4 · Cheque details — minimum 05 entries"
+            title="4. Cheque details — minimum 05 entries"
             icon="banknote"
             description={`At least ${MIN_ENTRIES}. FR bank and the Hitachi / Dexter cheque numbers come from these rows.`}
             action={
@@ -267,8 +267,8 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[13px]">
               <thead>
                 <tr>
-                  {['S.N.', 'FR Bank Name', 'Account Number', 'Cheque Number', 'Allotted to', ''].map((h) => (
-                    <th key={h} className="border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-800">
+                  {['S.N.', 'FR Bank Name', 'Account Number', 'Cheque Number', 'Allotted to', 'Actions'].map((h) => (
+                    <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider text-ink-soft uppercase">
                       {h}
                     </th>
                   ))}
@@ -288,14 +288,16 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
                       <Input aria-label={`Cheque number, row ${i + 1}`} inputMode="numeric" maxLength={6} value={en.chequeNumber} invalid={!!err[`e${i}chq`]} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEntry(i, 'chequeNumber', v(e))} />
                     </td>
                     <td className="border-b border-line px-3 py-1.5">
-                      <Select aria-label={`Allotted to, row ${i + 1}`} value={en.allottedTo} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEntry(i, 'allottedTo', v(e))}>
+                      <Select className="min-w-32" aria-label={`Allotted to, row ${i + 1}`} value={en.allottedTo} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEntry(i, 'allottedTo', v(e))}>
                         {ALLOTTED.map((o) => (
                           <option key={o}>{o}</option>
                         ))}
                       </Select>
                     </td>
-                    <td className="border-b border-line px-3 py-1.5 text-right">
-                      <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Remove row ${i + 1}`} disabled={entries.length <= MIN_ENTRIES} onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))} />
+                    <td className="border-b border-line px-3 py-1.5">
+                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Remove row ${i + 1}`} disabled={entries.length <= MIN_ENTRIES} onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))}>
+                        Remove
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -305,7 +307,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           {err.entries ? <p className="px-4 py-2 text-xs text-danger-700">{err.entries}: bank name, account number (6–18 digits) and cheque number (6 digits) on every row.</p> : null}
         </Card>
         <Card>
-          <CardHeader title="5 · Upload documents" icon="file" />
+          <CardHeader title="5. Upload documents" icon="file" />
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             <Field label="Documents Type" required htmlFor="chq-dt">
               <Select id="chq-dt" value={f.documentType} onChange={set('documentType')}>
@@ -337,7 +339,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           </div>
         </Card>
         <Card>
-          <CardHeader title="6 · Remark" icon="file" />
+          <CardHeader title="6. Remark" icon="file" />
           <div className="p-4">
             <Field label="Remark" htmlFor="chq-rm">
               <Textarea id="chq-rm" rows={3} maxLength={500} value={f.remark} onChange={set('remark')} />

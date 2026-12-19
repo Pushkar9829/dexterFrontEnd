@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Segmented, Select, Switch, Textarea } from '~/ds/ui'
-import { FilterField, FiltersButton } from '../../setup/workflow/shared'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -44,6 +44,7 @@ function leaveDays(from: string, to: string, halfDay: boolean) {
 type Decide = { kind: 'leave' | 'reg'; id: string; decision: 'Approved' | 'Rejected' }
 
 export default function Leave() {
+  const pick = useColumnPick('hr-leave')
   const toast = useToast()
   const allow = useCanIn('HRMS')
   const approver = allow('Approve')
@@ -261,13 +262,13 @@ export default function Leave() {
       </div>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
-        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
           <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {view === 'leave' ? (list.data?.total === 1 ? 'leave request' : 'leave requests') : list.data?.total === 1 ? 'regularisation' : 'regularisations'}
           </p>
           <span className="flex-1" />
           <Segmented neutral label="Status" value={status} onChange={(v: string) => update({ status: v === 'Pending' ? '' : v })} options={STATUS_TABS} />
-          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search requests" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search requests" />
           {view === 'leave' ? (
             <FiltersButton count={values.type ? 1 : 0} onReset={() => update({ type: '' })}>
               <FilterField label="Leave type">
@@ -280,6 +281,7 @@ export default function Leave() {
               </FilterField>
             </FiltersButton>
           ) : null}
+          <ColumnsPick pick={pick} />
         </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -304,7 +306,7 @@ export default function Leave() {
                 }
               />
             }
-            columns={(view === 'leave' ? leaveCols : regCols) as never}
+            columns={pickColumns(pick, (view === 'leave' ? leaveCols : regCols) as never)}
           />
         )}
         {list.data && list.data.total > 0 ? <Pagination page={page} limit={list.data.limit || limit} total={list.data.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

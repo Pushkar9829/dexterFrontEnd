@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, LinkButton, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
@@ -126,7 +126,7 @@ export default function DocumentRecord() {
   const steps = workflowSteps(doc, signatory)
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: rq('/legal', a.report) },
@@ -208,6 +208,7 @@ export default function DocumentRecord() {
       ) : null}
 
       <Tabs
+        chips
         param="tab"
         tabs={[
           { value: 'overview', label: 'Overview' },
@@ -263,7 +264,7 @@ export default function DocumentRecord() {
                             <span className="text-xs text-muted">
                               Request {doc.esign.requestId} · {doc.esign.requestedBy} · {when(doc.esign.requestedAt)}
                             </span>
-                            <Button size="sm" variant="ghost" icon="refresh" loading={busy === 'esign'} onClick={() => esign(true)}>
+                            <Button size="sm" variant="secondary" icon="refresh" loading={busy === 'esign'} onClick={() => esign(true)}>
                               Refresh
                             </Button>
                           </span>
@@ -411,17 +412,16 @@ function FilesTab({ doc, onView, canDownload, params, showHistory }: { doc: Lega
             },
             {
               key: 'a',
-              header: '',
-              align: 'right',
+              header: 'Actions',
               cell: (v: DocVersion) => (
-                <span className="flex justify-end gap-1">
-                  <Button size="sm" variant="ghost" icon="eye" onClick={() => onView(v)}>
+                <span className="flex gap-1 whitespace-nowrap">
+                  <Button size="sm" variant="secondary" icon="eye" onClick={() => onView(v)}>
                     View
                   </Button>
                   {showHistory ? (
-                    <Link to={historyLink(v.version)} className="inline-flex h-7 items-center rounded-md px-2 text-xs text-brand-700 hover:bg-sunken">
+                    <LinkButton to={historyLink(v.version)} size="sm" variant="secondary" icon="history">
                       History
-                    </Link>
+                    </LinkButton>
                   ) : null}
                 </span>
               ),
@@ -464,7 +464,7 @@ function FilesTab({ doc, onView, canDownload, params, showHistory }: { doc: Lega
                   </Badge>
                 ),
             },
-            { key: 'a', header: '', align: 'right', cell: (u: SignedUpload) => (canDownload ? <FileButton file={{ fileId: u.fileId, name: u.file }} /> : null) },
+            { key: 'a', header: 'Actions', cell: (u: SignedUpload) => (canDownload ? <FileButton file={{ fileId: u.fileId, name: u.file }} /> : null) },
           ]}
         />
       </Card>
@@ -482,7 +482,7 @@ function CourierTab({ doc, canEdit, onAdd, onUpdate }: { doc: LegalDoc; canEdit:
         description="Physical originals sent to or received from the franchise and the bank."
         action={
           canEdit ? (
-            <Button size="sm" icon="plus" onClick={onAdd}>
+            <Button size="sm" variant="secondary" icon="plus" onClick={onAdd}>
               Record dispatch
             </Button>
           ) : null
@@ -502,11 +502,10 @@ function CourierTab({ doc, canEdit, onAdd, onUpdate }: { doc: LegalDoc; canEdit:
           { key: 'r', header: 'Remark', cell: (c: CourierEntry) => <span className="block max-w-[14rem] truncate text-muted" title={c.remark}>{c.remark || '—'}</span> },
           {
             key: 'a',
-            header: '',
-            align: 'right',
+            header: 'Actions',
             cell: (c: CourierEntry) =>
               canEdit ? (
-                <Button size="sm" variant="secondary" onClick={() => onUpdate(c)}>
+                <Button size="sm" variant="secondary" icon="edit" onClick={() => onUpdate(c)}>
                   Update status
                 </Button>
               ) : null,

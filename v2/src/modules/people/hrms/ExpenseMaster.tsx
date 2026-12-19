@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCanIn } from '@/lib/guard'
 import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
-import { FilterField, FiltersButton } from '../../setup/workflow/shared'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { errMsg, inr, type InputEv, type SelectEv, type TextEv } from '../lib'
@@ -11,7 +11,9 @@ import { useMasterOptions } from '~/lib/masters'
 // Current "Expense master" tab: add / edit / activate / delete heads. Server master (/hrms/expense-heads) in API mode,
 // this browser in mock mode (see expenseHeads.ts).
 
-export default function ExpenseMaster() {
+/** 19.12.2026: "Add head" sits in the page header (Expenses passes a counter that opens the form). */
+export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number }) {
+  const pick = useColumnPick('hr-expense-heads')
   const toast = useToast()
   const canEdit = useCanIn('HRMS')('Edit')
   const master = useExpenseMasterState()
@@ -35,6 +37,11 @@ export default function ExpenseMaster() {
   const [cat, setCat] = useState('')
   const [editing, setEditing] = useState<MasterHead | 'new' | null>(null)
   const [deleting, setDeleting] = useState<MasterHead | null>(null)
+  const seenAdd = useRef(addSignal)
+  useEffect(() => {
+    if (addSignal !== seenAdd.current && canEdit) setEditing('new')
+    seenAdd.current = addSignal
+  }, [addSignal, canEdit])
   const rows = heads.filter((h) => (!q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())) && (!cat || h.category === cat))
 
   return (
@@ -53,7 +60,7 @@ export default function ExpenseMaster() {
           : 'Stored in this browser only — these heads guide the claim form on this device.'}
       </p>
       {/* 19.12.2026 (design system): count left; search, Filters and actions right */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="text-[13px] text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length === heads.length ? rows.length : `${rows.length} of ${heads.length}`}</span> {heads.length === 1 ? 'expense head' : 'expense heads'} · {heads.filter((h) => h.active).length} active
         </p>
@@ -71,6 +78,7 @@ export default function ExpenseMaster() {
         </Select>
           </FilterField>
         </FiltersButton>
+        <ColumnsPick pick={pick} />
         {canEdit ? (
           <>
             <Button
@@ -83,9 +91,6 @@ export default function ExpenseMaster() {
               onClick={() => void run('reset', expenseMaster.reset, masterOnServer ? 'Standard heads restored' : 'Expense master reset to the standard heads')}
             >
               {masterOnServer ? 'Restore standard heads' : 'Reset to standard heads'}
-            </Button>
-            <Button size="sm" variant="secondary" icon="plus" onClick={() => setEditing('new')}>
-              Add head
             </Button>
           </>
         ) : null}
@@ -100,7 +105,7 @@ export default function ExpenseMaster() {
           onRowClick={canEdit ? (h: MasterHead) => setEditing(h) : undefined}
           minWidth={900}
           empty={<EmptyState icon="search" title="No matching heads" description="Try another search or category." />}
-          columns={[
+          columns={pickColumns(pick, [
             { key: 'name', header: 'Expense head', cell: (h: MasterHead) => <span className="font-medium text-ink">{h.name}</span> },
             { key: 'cat', header: 'Category', cell: (h: MasterHead) => h.category },
             { key: 'lim', header: 'Per-line limit', align: 'right', cell: (h: MasterHead) => <span className="tabular-nums">{h.singleLimitPaise ? inr(h.singleLimitPaise) : 'No limit'}</span> },
@@ -140,7 +145,7 @@ export default function ExpenseMaster() {
                   </Button>
                 ) : null,
             },
-          ]}
+          ])}
         />
       )}
       {editing ? <HeadDialog head={editing === 'new' ? null : editing} heads={heads} onClose={() => setEditing(null)} /> : null}

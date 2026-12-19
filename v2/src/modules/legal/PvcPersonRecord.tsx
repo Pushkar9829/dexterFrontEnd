@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
@@ -65,14 +65,14 @@ export default function PvcPersonRecord() {
       b.push(<Button key="ra" size="sm" variant="danger-soft" icon="x" onClick={() => setAct({ kind: 'reject-approve', cert })}>Reject</Button>)
     }
     if (['Approved', 'Expired', 'Verified'].includes(cert.status) && can.modify && allow('Approve')) b.push(<Button key="m" size="sm" variant="secondary" icon="edit" onClick={() => setAct({ kind: 'modify', cert })}>Request modification</Button>)
-    if (['Draft', 'Submitted'].includes(cert.status) && (allow('Edit') || allow('Delete'))) b.push(<Button key="d" size="sm" variant="ghost" icon="trash" onClick={() => setAct({ kind: 'delete', cert })}>Delete</Button>)
+    if (['Draft', 'Submitted'].includes(cert.status) && (allow('Edit') || allow('Delete'))) b.push(<Button key="d" size="sm" variant="danger-outline" icon="trash" onClick={() => setAct({ kind: 'delete', cert })}>Delete</Button>)
     return b.length ? <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">{b}</div> : null
   }
   const inFlight = p.certificates.some((x) => ['Draft', 'Submitted', 'Under verification', 'Verified'].includes(x.status))
   const lockedEarly = !!current && current.status === 'Approved' && !!pol.data?.reuploadAfterApprovalRestricted && !p.reuploadAllowed && (current.daysRemaining ?? 0) > (pol.data?.expiringSoonDays ?? 30)
   const canUpload = allow('Create') && !exited && !inFlight && !lockedEarly
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
@@ -103,12 +103,12 @@ export default function PvcPersonRecord() {
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button size="sm" variant="ghost" icon="edit" onClick={() => setEditing(true)}>
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>
                 Edit person
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button size="sm" variant="ghost" icon={exited ? 'refresh' : 'logOut'} onClick={() => setAct({ kind: exited ? 'reactivate' : 'exit' })}>
+              <Button size="sm" variant="secondary" icon={exited ? 'refresh' : 'logOut'} onClick={() => setAct({ kind: exited ? 'reactivate' : 'exit' })}>
                 {exited ? 'Re-activate' : 'Mark exited'}
               </Button>
             ) : null}
@@ -159,7 +159,7 @@ export default function PvcPersonRecord() {
                 { key: 'd', header: 'Valid', cell: (x: Cert) => <span className="text-xs whitespace-nowrap">{day(x.issueDate)} → {day(x.expiryDate)}</span> },
                 { key: 's', header: 'Status', cell: (x: Cert) => <PvcPill status={x.displayStatus} /> },
                 { key: 'b', header: 'Submitted / verified / approved', cell: (x: Cert) => <span className="text-xs text-muted">{[x.submitted?.name, x.verified?.name, x.approved?.name].map((n) => n ?? '—').join(' / ')}</span> },
-                { key: 'f', header: '', align: 'right', cell: (x: Cert) => (x.fileName && allow('Download') ? <FileButton file={{ fileId: x.fileId, name: x.fileName }} size="icon-sm" label="" /> : null) },
+                { key: 'f', header: 'Actions', cell: (x: Cert) => (x.fileName && allow('Download') ? <FileButton file={{ fileId: x.fileId, name: x.fileName }} size="icon-sm" label="" /> : null) },
               ]}
             />
           </Card>

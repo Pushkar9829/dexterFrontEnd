@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { get, post } from '@/lib/api'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { CertUploadDialog, ComplianceBadge, NOTE_TYPE, PvcPill, ackMine, daysLabel, type Cert, type Compliance, type Reminder } from './pvc'
@@ -38,7 +38,7 @@ export default function MyPvc() {
   }
   const open = notifications.filter((n) => !['Acknowledged', 'Cancelled'].includes(n.status))
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="My Police Verification Report (PVC)"
         meta={c ? <ComplianceBadge c={c} /> : null}

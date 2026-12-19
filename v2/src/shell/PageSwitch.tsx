@@ -36,7 +36,8 @@ export function PageSwitch({ items, active, className = '' }: { items: SwitchIte
   if (shown.length < 2) return null
   return (
     <div className={`mb-3 ${className}`}>
-      <Tabs inline value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={shown.map((i) => ({ value: i.to, label: i.label }))} />
+      {/* 19.12.2026 (design system): page switches use the grey chip tabs */}
+      <Tabs chips className="!mb-0" value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={shown.map((i) => ({ value: i.to, label: i.label }))} />
     </div>
   )
 }

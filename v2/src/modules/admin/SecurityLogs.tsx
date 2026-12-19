@@ -57,7 +57,7 @@ export function DevicesPage() {
         rowKey={(d) => d.id}
         columns={columns}
         search={(d) => `${d.model} ${d.id} ${nameOf(d.accountId)} ${d.deviceIdentifier} ${maskedImei(d)}`}
-        searchPlaceholder="Model, user or identifier"
+        searchPlaceholder="Search model, user or identifier"
         tabs={[
           { value: 'all', label: 'Device registry', match: () => true },
           { value: 'pending', label: 'Waiting for approval', match: (d) => d.status === 'Pending Approval' },
@@ -142,7 +142,7 @@ export function SessionsPage() {
         rowKey={(s) => s.id}
         columns={columns}
         search={(s) => `${s.id} ${s.name} ${s.accountId} ${s.ip} ${s.location} ${s.device}`}
-        searchPlaceholder="User, session ID or IP"
+        searchPlaceholder="Search user, session ID or IP"
         tabs={[
           { value: 'live', label: 'Live', match: (s) => s.status !== 'Terminated' },
           { value: 'idle', label: 'Idle', match: (s) => s.status === 'Idle' },
@@ -191,7 +191,7 @@ export function LoginHistoryPage() {
       rowKey={(l) => l.id}
       columns={columns}
       search={(l) => `${l.name} ${l.accountId} ${l.ip} ${l.location} ${l.sessionId} ${l.device}`}
-      searchPlaceholder="User, IP, location or session"
+      searchPlaceholder="Search user, IP, location or session"
       tabs={[
         { value: 'all', label: 'All', match: () => true },
         { value: 'ok', label: 'Successful', match: (l) => l.status === 'Success' },
@@ -286,7 +286,7 @@ export function AlertsPage() {
         rowKey={(a) => a.id}
         columns={columns}
         search={(a) => `${a.id} ${a.kind} ${a.name} ${a.detail}`}
-        searchPlaceholder="Alert, user or detail"
+        searchPlaceholder="Search alert, user or detail"
         tabs={[
           { value: 'open', label: 'Open', match: (a) => a.status === 'Open' },
           { value: 'ack', label: 'Acknowledged', match: (a) => a.status === 'Acknowledged' },
@@ -359,7 +359,7 @@ export function AuditPage() {
       rowKey={(r) => r.id}
       columns={columns}
       search={(r) => `${r.actor} ${r.action} ${r.target} ${r.detail} ${r.ip} ${r.id}`}
-      searchPlaceholder="User, action, target or detail"
+      searchPlaceholder="Search user, action, target or detail"
       filters={[
         { key: 'action', label: 'Action', options: actions, get: (r) => r.action, width: 'w-48' },
         { key: 'actor', label: 'User', options: actors, get: (r) => r.actor, width: 'w-44' },

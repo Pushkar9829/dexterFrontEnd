@@ -9,6 +9,7 @@ import { downloadCsv } from '@/lib/export'
 import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
 
 // ───────────────────────── Types (backend shapes) ─────────────────────────
@@ -357,7 +358,7 @@ export function FileButton({ file, label = 'View', size = 'sm' }: { file: { file
   return (
     <Button
       size={size}
-      variant="ghost"
+      variant="secondary"
       icon="eye"
       loading={busy}
       onClick={() => {
@@ -525,14 +526,18 @@ export function FilePicker({ id, files, onFiles, stored = [], onRemoveStored, mu
               <li key={`s-${i}`} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-ink">{f.name}</span>
                 <span className="text-xs text-muted">{sizeLabel(f.sizeKb)} · saved</span>
-                {onRemoveStored ? <Button size="icon-sm" variant="ghost" aria-label={`Remove ${f.name}`} icon="x" onClick={() => onRemoveStored(i)} /> : null}
+                {onRemoveStored ? <Button size="sm" variant="danger-outline" aria-label={`Remove ${f.name}`} icon="x" onClick={() => onRemoveStored(i)}>
+                    Remove
+                  </Button> : null}
               </li>
             ))}
             {files.map((f, i) => (
               <li key={`n-${i}`} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-ink">{f.name}</span>
                 <span className="text-xs text-muted">{sizeLabel(Math.max(1, Math.round(f.size / 1024)))} · new</span>
-                <Button size="icon-sm" variant="ghost" aria-label={`Remove ${f.name}`} icon="x" onClick={() => onFiles(files.filter((_, j) => j !== i))} />
+                <Button size="sm" variant="danger-outline" aria-label={`Remove ${f.name}`} icon="x" onClick={() => onFiles(files.filter((_, j) => j !== i))}>
+                  Remove
+                </Button>
               </li>
             ))}
           </ul>
@@ -706,40 +711,52 @@ export function EventsCard({ events, exportName, showVersions = true, initialVer
         }
       />
       {docLabel ? <SignedDecision events={events} docLabel={docLabel} /> : null}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-56" value={text} onChange={(v: string) => set(() => setText(v))} placeholder="Actor or event" aria-label="Search by actor or event" />
-        <Select className="w-40" value={type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setType(e.target.value))} aria-label="Event">
-          <option value="">All events</option>
-          {types.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </Select>
-        {showVersions ? (
-          <Select className="w-32" value={version} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setVersion(e.target.value))} aria-label="Version">
-            <option value="">All versions</option>
-            {versions.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </Select>
-        ) : null}
-        {EVENT_FILTERS.map(([k, all]) =>
-          colOptions[k].length > 1 || cols[k] ? (
-            <Select key={k} className="w-36" value={cols[k]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setCols((c) => ({ ...c, [k]: e.target.value })))} aria-label={all.replace('All ', '')}>
-              <option value="">{all}</option>
-              {colOptions[k].map((v) => (
-                <option key={v}>{v}</option>
+      {/* 19.12.2026 (design system): search on the bar, the rest in Filters (same fields, same reset) */}
+      <div className="flex min-w-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+        <span className="flex-1" />
+        <SearchInput className="w-60 min-w-40 shrink" value={text} onChange={(v: string) => set(() => setText(v))} placeholder="Search actor or event" aria-label="Search by actor or event" />
+        <FiltersButton
+          count={[type, version, from, to, ...Object.values(cols)].filter(Boolean).length}
+          onReset={() => set(() => (setType(''), setVersion(''), setFrom(''), setTo(''), setCols({ actor: '', role: '', outcome: '', source: '' })))}
+        >
+          <FilterField label="Event">
+            <Select value={type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setType(e.target.value))} aria-label="Event">
+              <option value="">All events</option>
+              {types.map((t) => (
+                <option key={t}>{t}</option>
               ))}
             </Select>
-          ) : null,
-        )}
-        <Input type="date" className="w-36!" value={from} max={to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(() => setFrom(e.target.value))} aria-label="From date" />
-        <span className="text-muted">–</span>
-        <Input type="date" className="w-36!" value={to} min={from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(() => setTo(e.target.value))} aria-label="To date" />
-        {filtered ? (
-          <Button size="sm" variant="ghost" icon="x" onClick={() => set(() => (setText(''), setType(''), setVersion(''), setFrom(''), setTo(''), setCols({ actor: '', role: '', outcome: '', source: '' })))}>
-            Clear
-          </Button>
-        ) : null}
+          </FilterField>
+          {showVersions ? (
+            <FilterField label="Version">
+              <Select value={version} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setVersion(e.target.value))} aria-label="Version">
+                <option value="">All versions</option>
+                {versions.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </Select>
+            </FilterField>
+          ) : null}
+          {EVENT_FILTERS.map(([k, all]) =>
+            colOptions[k].length > 1 || cols[k] ? (
+              <FilterField key={k} label={all.replace('All ', '').replace(/^./, (c) => c.toUpperCase())}>
+                <Select value={cols[k]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set(() => setCols((c) => ({ ...c, [k]: e.target.value })))} aria-label={all.replace('All ', '')}>
+                  <option value="">{all}</option>
+                  {colOptions[k].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </Select>
+              </FilterField>
+            ) : null,
+          )}
+          <FilterField label="Date">
+            <span className="flex items-center gap-1">
+              <Input type="date" className="min-w-0 flex-1" value={from} max={to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(() => setFrom(e.target.value))} aria-label="From date" />
+              <span className="text-muted">–</span>
+              <Input type="date" className="min-w-0 flex-1" value={to} min={from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(() => setTo(e.target.value))} aria-label="To date" />
+            </span>
+          </FilterField>
+        </FiltersButton>
       </div>
       <DataTable
         loading={loading}

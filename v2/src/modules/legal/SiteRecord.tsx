@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, put } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -84,7 +84,7 @@ export default function SiteRecord() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: link('/legal') },
@@ -114,6 +114,7 @@ export default function SiteRecord() {
       />
       <ViewOnlyNote />
       <Tabs
+        chips
         param="tab"
         tabs={[
           { value: 'summary', label: 'Legal summary' },
@@ -153,13 +154,17 @@ export default function SiteRecord() {
                     <div className="mt-1.5">{d ? <StatusPill status={d.status} /> : <Badge>Not started</Badge>}</div>
                     <p className="mt-2 flex-1 text-xs text-ink-soft">{d ? cardNote(d) : 'No original shared or signed copy uploaded yet.'}</p>
                     {d ? (
-                      <Link to={link(docPath(d))} className="mt-2 border-t border-line pt-2 text-xs font-medium text-brand-700 hover:underline">
-                        Open document
-                      </Link>
+                      <span className="mt-2 border-t border-line pt-2">
+                        <LinkButton to={link(docPath(d))} size="sm" variant="secondary" icon="eye">
+                          Open document
+                        </LinkButton>
+                      </span>
                     ) : a.create ? (
-                      <button type="button" className="mt-2 border-t border-line pt-2 text-left text-xs font-medium text-brand-700 hover:underline" onClick={() => setDialog({ mode: 'share', kind: k })}>
-                        Share original
-                      </button>
+                      <span className="mt-2 border-t border-line pt-2">
+                        <Button size="sm" variant="secondary" icon="send" onClick={() => setDialog({ mode: 'share', kind: k })}>
+                          Share original
+                        </Button>
+                      </span>
                     ) : null}
                   </Card>
                 )
@@ -418,9 +423,9 @@ function SignatoryValue({ site, canEdit, onEdit }: { site: SiteInfo; canEdit: bo
         <span className="text-subtle">Not recorded</span>
       )}
       {canEdit ? (
-        <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={onEdit}>
+        <Button size="sm" variant="secondary" icon={d ? 'edit' : 'plus'} onClick={onEdit}>
           {d ? 'Edit' : 'Record signatory'}
-        </button>
+        </Button>
       ) : null}
     </span>
   )

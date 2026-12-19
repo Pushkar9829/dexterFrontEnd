@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { del, get, post } from '@/lib/api'
-import { Alert, Badge, Button, Card, CardHeader, DetailList, ErrorState, Field, LinkButton, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DetailList, ErrorState, Field, LinkButton, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { registerPath, rq } from './data'
@@ -26,7 +26,7 @@ export default function PvcRecord() {
   const locked = isPvcLocked(r.status)
   const extra = r as PvcRec & { personId?: string; modificationReason?: string }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: rq('/legal', a.report) },

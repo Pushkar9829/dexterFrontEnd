@@ -5,8 +5,9 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
-import { Button, Card, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Button, Card, DataTable, EmptyState, ErrorState, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useMasterOptions } from '~/lib/masters'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { OTHER_BASE, OTHER_STATUSES } from './OtherList'
@@ -21,6 +22,7 @@ const CLOSED = ['Verified', 'Archived']
 const overdue = (r: OtherRec) => !!r.replyDueDate && r.replyDueDate < istDay() && !CLOSED.includes(r.status)
 
 export default function NoticeList() {
+  const pick = useColumnPick('legal-notices')
   const navigate = useNavigate()
   const a = useLegalAccess()
   const { values, page, update } = useUrlFilters(FILTERS)
@@ -53,9 +55,14 @@ export default function NoticeList() {
   const place = (r: OtherRec) => sites.get(r.siteId)
 
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-        <Select value={values.nstatus} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ nstatus: e.target.value })} aria-label="Status">
+    // 19.12.2026 (design system): crisp card; one-line toolbar (count, status, search, Filters)
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} ${CRISP_SCOPE}`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'notice' : 'notices'}
+        </p>
+        <span className="flex-1" />
+        <Select className="w-44! shrink-0" value={values.nstatus} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ nstatus: e.target.value })} aria-label="Status">
           <option value="">Any status ({all.length})</option>
           {OTHER_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -63,24 +70,26 @@ export default function NoticeList() {
             </option>
           ))}
         </Select>
-        <Select value={values.ntype} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ ntype: e.target.value })} aria-label="Notice type">
-          <option value="">Any notice type</option>
-          {noticeTypes.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </Select>
-        <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, notice or reference number" aria-label="Search notices" />
-        <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Reply due date">
-          <option value="">Any due date</option>
-          <option value="overdue">Reply overdue ({all.filter(overdue).length})</option>
-        </Select>
-        {filtered ? (
-          <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-            Clear
-          </Button>
-        ) : null}
+        <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, franchise, notice or reference number" aria-label="Search notices" />
+        <FiltersButton count={[values.ntype, values.due].filter(Boolean).length} onReset={() => update({ ntype: '', due: '' })}>
+          <FilterField label="Notice type">
+            <Select value={values.ntype} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ ntype: e.target.value })} aria-label="Notice type">
+              <option value="">Any notice type</option>
+              {noticeTypes.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </FilterField>
+          <FilterField label="Reply due date">
+            <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Reply due date">
+              <option value="">Any due date</option>
+              <option value="overdue">Reply overdue ({all.filter(overdue).length})</option>
+            </Select>
+          </FilterField>
+        </FiltersButton>
+        <ColumnsPick pick={pick} />
       </div>
       {list.error && !list.data ? (
         <ErrorState message={list.error} onRetry={list.reload} />
@@ -92,7 +101,7 @@ export default function NoticeList() {
           onRowClick={(r: OtherRec) => navigate(open(r))}
           minWidth={1180}
           empty={<EmptyState icon={filtered ? 'search' : 'fileText'} title={filtered ? 'No matching notices' : 'No notices yet'} description={filtered ? 'Try another search or filter.' : 'Notices uploaded with "+ Notice" show up here.'} />}
-          columns={[
+          columns={pickColumns(pick, [
             { key: 'sn', header: 'S.N.', cell: (r: OtherRec) => <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
             {
               key: 'site',
@@ -145,7 +154,7 @@ export default function NoticeList() {
                 )
               },
             },
-          ]}
+          ])}
         />
       )}
       {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

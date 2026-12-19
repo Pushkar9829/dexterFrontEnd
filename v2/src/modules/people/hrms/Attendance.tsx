@@ -4,7 +4,7 @@ import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { fetchAll } from '@/data/bizApi'
 import { CRISP_CARD, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
-import { FilterField, FiltersButton } from '../../setup/workflow/shared'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -37,6 +37,7 @@ const workText = (r: ApiRow) => {
 }
 
 export default function Attendance() {
+  const pick = useColumnPick('hr-attendance')
   const toast = useToast()
   const allow = useCanIn('HRMS')
   const { values, page, update } = useUrlFilters(FILTERS)
@@ -148,13 +149,13 @@ export default function Attendance() {
       />
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
-        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
           <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length}</span> {rows.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
           <Input type="date" className="w-36! shrink-0" value={date} onChange={(e: InputEv) => update({ date: e.target.value === istToday() ? '' : e.target.value })} aria-label="Date" />
-          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search Employee" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search Employee" />
           <FiltersButton count={(values.status ? 1 : 0) + (values.shift ? 1 : 0)} onReset={() => update({ status: '', shift: '' })}>
             <FilterField label="Status">
           <Select value={values.status || 'all'} onChange={(e: SelectEv) => update({ status: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
@@ -178,6 +179,7 @@ export default function Attendance() {
           </Select>
             </FilterField>
           </FiltersButton>
+          <ColumnsPick pick={pick} />
           <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
             Export CSV
           </Button>
@@ -205,7 +207,7 @@ export default function Attendance() {
                 }
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               { key: 'emp', header: 'Employee', cell: (r: ApiRow) => <PersonCell name={r.empName} secondary={r.employeeId} /> },
               {
                 key: 'dept',
@@ -222,7 +224,7 @@ export default function Attendance() {
               { key: 'out', header: 'Punch out', cell: (r: ApiRow) => <span className="whitespace-nowrap tabular-nums">{fmtTime(r.punchOut)}</span> },
               { key: 'work', header: 'Work hours', cell: (r: ApiRow) => <span className="whitespace-nowrap text-ink-soft tabular-nums">{workText(r)}</span> },
               { key: 'status', header: 'Status', cell: (r: ApiRow) => <span className="whitespace-nowrap"><Badge tone={ATT_TONE[r.status] ?? 'neutral'} dot>{r.status}</Badge></span> },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

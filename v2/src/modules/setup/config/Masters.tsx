@@ -20,6 +20,7 @@ import { cx } from '~/ds/cx'
 import { toneOf } from '~/shell/sectionTone'
 import { useToast } from '~/ds/useToast'
 import { CategoryPanel } from '~/modules/sites/hub/Categories'
+import { ColumnsButton, useShownColumns } from '../workflow/shared'
 import { HubLoad } from '~/modules/sites/hub/kit'
 import { useHubRights } from '@/pages/masterdata/hub/hooks'
 
@@ -244,6 +245,8 @@ function LegacyCategory({ catKey, adding, onCloseAdd }: { catKey: CategoryKey; a
 }
 
 function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInfo; onChanged: () => void; adding: boolean; onCloseAdd: () => void }) {
+  const shownCols = useShownColumns(`masters-v-${info.key}`)
+  const show = (k: string) => !shownCols.hidden.includes(k)
   const toast = useToast()
   const { data, loading, error, reload } = useApi(() => loadMasterAll(info.key), [info.key], { live: false })
   const [q, setQ] = useState('')
@@ -409,16 +412,22 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
           </div>
         </div>
       ) : null}
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="shrink-0 text-[13px] whitespace-nowrap text-muted"><span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? rows.length : `${rows.length} of ${all.length}`}</span> {all.length === 1 ? 'value' : 'values'}</p>
         <span className="min-w-0 flex-1" />
-        <SearchInput value={q} onChange={(v: string) => setQ(v)} placeholder="Search values" className="w-60 min-w-36 shrink" />
         <Segmented
-            neutral
+          neutral
           label="Status"
           value={status}
           onChange={setStatus}
           options={[{ value: 'all', label: 'All', count: all.length }, { value: 'active', label: 'Active', count: nActive }, { value: 'inactive', label: 'Inactive', count: all.length - nActive }]}
+        />
+        <SearchInput value={q} onChange={(v: string) => setQ(v)} placeholder="Search values" className="w-60 min-w-40 shrink" />
+        <ColumnsButton
+          columns={[{ key: 'label', header: 'Label (shown)' }, { key: 'value', header: 'Stored value' }, ...(info.parentKey ? [{ key: 'parent', header: 'Parent' }] : []), ...(info.tags ? [{ key: 'tags', header: info.tags.title }] : []), { key: 'status', header: 'Status' }]}
+          hidden={shownCols.hidden}
+          onChange={shownCols.setHidden}
+          fixed={['label']}
         />
         <div className="flex gap-2">
           <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>Export CSV</Button>
@@ -431,10 +440,10 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
             <tr>
               {canEdit ? <th className="w-24 px-3 py-2.5">Order</th> : null}
               <th className="px-3 py-2.5">Label (shown)</th>
-              <th className="px-3 py-2.5">Stored value</th>
-              {info.parentKey ? <th className="px-3 py-2.5">Parent</th> : null}
-              {info.tags ? <th className="px-3 py-2.5">{info.tags.title}</th> : null}
-              <th className="px-3 py-2.5">Status</th>
+              {show('value') ? <th className="px-3 py-2.5">Stored value</th> : null}
+              {info.parentKey && show('parent') ? <th className="px-3 py-2.5">Parent</th> : null}
+              {info.tags && show('tags') ? <th className="px-3 py-2.5">{info.tags.title}</th> : null}
+              {show('status') ? <th className="px-3 py-2.5">Status</th> : null}
               {canEdit ? <th className="px-3 py-2.5 text-right">Actions</th> : null}
             </tr>
           </thead>
@@ -502,9 +511,9 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-1.5 font-mono text-[12px] break-all text-muted">{o.value}</td>
-                  {info.parentKey ? <td className="px-3 py-1.5">{o.parent ?? ''}</td> : null}
-                  {info.tags ? (
+                  {show('value') ? <td className="px-3 py-1.5 font-mono text-[12px] break-all text-muted">{o.value}</td> : null}
+                  {info.parentKey && show('parent') ? <td className="px-3 py-1.5">{o.parent ?? ''}</td> : null}
+                  {info.tags && show('tags') ? (
                     <td className="px-3 py-1.5">
                       {tagEdit?.code === o.code ? (
                         <div className="flex flex-col gap-1">
@@ -535,12 +544,14 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                       )}
                     </td>
                   ) : null}
+                  {show('status') ? (
                   <td className="px-3 py-1.5">
                     <span className="flex flex-wrap gap-1">
                       {o.active ? (hiddenOnForm(o) ? null : <Badge tone="success" dot>Active</Badge>) : <Badge tone="neutral" dot>Inactive</Badge>}
                       {o.active && hiddenOnForm(o) ? <span title="Not offered for new entries; records that store it keep it"><Badge tone="warning" dot>Hidden on forms</Badge></span> : null}
                     </span>
                   </td>
+                  ) : null}
                   {canEdit ? (
                     <td className="px-2 py-1 text-right whitespace-nowrap">
                       <IconBtn icon="edit" label="Rename" onClick={() => setEdit({ code: o.code, label: o.label })} />

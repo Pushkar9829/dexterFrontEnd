@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { del, get } from '@/lib/api'
-import { Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { CHEQUE_BASE } from './ChequeList'
@@ -24,7 +24,7 @@ export default function ChequeRecord() {
   if (!r) return <Loading />
   const back = a.report ? `${CHEQUE_BASE}?source=report` : CHEQUE_BASE
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: rq('/legal', a.report) },
@@ -109,7 +109,7 @@ export default function ChequeRecord() {
             columns={[
               { key: 'n', header: 'File', cell: (d: FileRef) => <span className="block max-w-[24rem] truncate text-ink" title={d.name}>{d.name}</span> },
               { key: 's', header: 'Size', align: 'right', cell: (d: FileRef) => <span className="tabular-nums">{sizeLabel(d.sizeKb)}</span> },
-              { key: 'a', header: '', align: 'right', cell: (d: FileRef) => (a.download ? <FileButton file={d} /> : null) },
+              { key: 'a', header: 'Actions', cell: (d: FileRef) => (a.download ? <FileButton file={d} /> : null) },
             ]}
           />
         </Card>

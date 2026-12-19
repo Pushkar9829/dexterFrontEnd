@@ -61,7 +61,7 @@ export function UsersList() {
       rowKey={(a) => a.id}
       columns={columns}
       search={(a) => `${a.name} ${a.id} ${a.role} ${maskEmail(a.email)} ${maskMobile(a.mobile)} ${a.status} ${a.mfaMethod}`}
-      searchPlaceholder="Name, user ID or role"
+      searchPlaceholder="Search name, user ID or role"
       tabs={[
         { value: 'all', label: 'All', match: () => true },
         { value: 'locked', label: 'Locked', match: (a) => a.status === 'Locked' },
@@ -400,7 +400,7 @@ function DevicesTab({ devices, userName }: { devices: Device[]; userName: string
         rowKey={(d) => d.id}
         columns={columns}
         search={(d) => `${d.model} ${d.id} ${d.platform} ${d.deviceIdentifier} ${maskedImei(d)} ${d.status}`}
-        searchPlaceholder="Model, ID or identifier"
+        searchPlaceholder="Search model, ID or identifier"
         filters={[{ key: 'status', label: 'Status', options: ['Registered', 'Pending Approval', 'Deactivated', 'Rejected'], get: (d) => d.status, width: 'w-44' }]}
         exportName={`devices-${userName.replace(/\W+/g, '-').toLowerCase()}`}
         crisp={{ columnsKey: 'user-devices' }}
@@ -546,7 +546,7 @@ function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
         rowKey={(s) => s.id}
         columns={columns}
         search={(s) => `${s.id} ${s.ip} ${s.location} ${s.device} ${s.browser} ${s.status}`}
-        searchPlaceholder="Session ID, IP or device"
+        searchPlaceholder="Search session ID, IP or device"
         filters={[{ key: 'status', label: 'Status', options: [...new Set(sessions.map((s) => String(s.status)))].sort(), get: (s) => String(s.status), width: 'w-36' }]}
         exportName="user-sessions"
         crisp={{ columnsKey: 'user-sessions' }}
@@ -631,7 +631,7 @@ function LoginsTab({ logins, accountId }: { logins: LoginEvent[]; accountId: str
       rowKey={(l) => l.id}
       columns={loginColumns(false).map((c) => ({ ...c, csv: loginCsv[c.key] }))}
       search={(l) => `${l.ip} ${l.location} ${l.device} ${l.sessionId} ${l.status} ${l.reason ?? ''}`}
-      searchPlaceholder="IP, location, device or session"
+      searchPlaceholder="Search IP, location, device or session"
       filters={[{ key: 'status', label: 'Status', options: statuses, get: (l) => String(l.status), width: 'w-36' }]}
       exportName={`login-history-${accountId}`}
       crisp={{ columnsKey: 'user-logins' }}

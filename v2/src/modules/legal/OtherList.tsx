@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Segmented, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -26,6 +27,7 @@ const FILTERS = ['q', 'status', 'site', 'category', 'franchise', 'from', 'to'] a
 
 /** Other legal documents register: bank mandates, POA, NOC, deeds… (GET /legal/other-docs). */
 export default function OtherList() {
+  const pick = useColumnPick('legal-other')
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -70,14 +72,14 @@ export default function OtherList() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters, Export); pinned Actions
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title="Other legal documents"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'document' : 'documents'}</Badge>
               {count('Pending Review') ? <Badge tone="warning">{count('Pending Review')} pending review</Badge> : null}
               {count('Action Required') ? <Badge tone="warning">{count('Action Required')} returned</Badge> : null}
               {count('Expired') ? <Badge tone="danger">{count('Expired')} expired</Badge> : null}
@@ -87,11 +89,9 @@ export default function OtherList() {
         singleLine
         actions={
           <>
-            {a.exportCsv ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
             {a.create ? (
               <LinkButton to={`${OTHER_BASE}/new`} size="sm" icon="plus">
                 New document
@@ -101,41 +101,49 @@ export default function OtherList() {
         }
       />
       <ViewOnlyNote />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All ({all.length})</option>
-            {OTHER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {otherStatusLabel(s)} ({count(s)})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, title, reference or authority" aria-label="Search documents" />
-          <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
-            <option value="">Site ID: all</option>
-            {siteIds.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
-            <option value="">Any category</option>
-            {categories.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee Name">
-            <option value="">Any franchise</option>
-            {franchises.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          <DateFilter fields={[{ key: 'iss', label: 'Issued', from: values.from, to: values.to }]} onChange={(_k, f, t) => update({ from: f, to: t })} />
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'document' : 'documents'}
+          </p>
+          <span className="flex-1" />
+          <Segmented neutral label="Status" value={values.status || 'all'} onChange={(v: string) => update({ status: v === 'all' ? '' : v })} options={[{ value: 'all', label: 'All', count: all.length }, ...OTHER_STATUSES.map((s) => ({ value: s, label: otherStatusLabel(s), count: count(s) }))]} />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, title, reference or authority" aria-label="Search documents" />
+          <FiltersButton count={[values.site, values.category, values.franchise, values.from, values.to].filter(Boolean).length} onReset={() => update({ site: '', category: '', franchise: '', from: '', to: '' })}>
+            <FilterField label="Site ID">
+              <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
+                <option value="">Site ID: all</option>
+                {siteIds.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Category">
+              <Select value={values.category} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ category: e.target.value })} aria-label="Category">
+                <option value="">Any category</option>
+                {categories.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Franchisee Name">
+              <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee Name">
+                <option value="">Any franchise</option>
+                {franchises.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Date">
+              <DateFilter fields={[{ key: 'iss', label: 'Issued', from: values.from, to: values.to }]} onChange={(_k, f, t) => update({ from: f, to: t })} />
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {a.exportCsv ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -156,7 +164,7 @@ export default function OtherList() {
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${OTHER_BASE}/new`} size="sm" icon="plus">New document</LinkButton> : null}
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               { key: 'sn', header: 'S.N.', cell: (r: OtherRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
               {
                 key: 'doc',
@@ -197,21 +205,29 @@ export default function OtherList() {
               { key: 'vb', header: 'Verified By Staff', cell: (r: OtherRec) => <span className="whitespace-nowrap text-muted">{r.verifiedBy || '—'}</span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: OtherRec) => (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                     {r.status === 'Pending Review' && a.approve ? (
-                      <LinkButton to={rec(r)} size="sm" variant="secondary">
+                      <LinkButton to={rec(r)} size="sm" variant="secondary" icon="checkCircle">
                         Verify
                       </LinkButton>
                     ) : null}
-                    {a.edit && r.status !== 'Verified' ? <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.otherId}`} /> : null}
-                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.otherId}`} onClick={() => setDeleting(r)} /> : null}
+                    {a.edit && r.status !== 'Verified' ? (
+                      <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.otherId}`}>
+                        Edit
+                      </LinkButton>
+                    ) : null}
+                    {a.remove ? (
+                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.otherId}`} onClick={() => setDeleting(r)}>
+                        Delete
+                      </Button>
+                    ) : null}
                   </span>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

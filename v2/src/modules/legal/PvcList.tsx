@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, SearchInput, Segmented, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { registerPath } from './data'
@@ -23,6 +24,7 @@ type DirSite = { siteId: string; location?: string; district?: string; state?: s
 /** Police verification certificates register (GET /legal/pvc). `embedded`: shown as the PVC tab of Legal documents
  * (client 13.12.2026), without its own page header. */
 export default function PvcList({ embedded = false }: { embedded?: boolean }) {
+  const pick = useColumnPick('legal-pvc')
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -76,7 +78,8 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
   const rec = (r: PvcRec) => `/legal/pvc/${enc(r.pvcId)}${a.report ? '?source=report' : ''}`
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters, Export); pinned Actions
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       {embedded ? null : (
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
@@ -84,7 +87,6 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'record' : 'records'}</Badge>
               {expiringSoon ? <Badge tone="warning">{expiringSoon} expiring in 30 days</Badge> : null}
               {expiredCount ? <Badge tone="danger">{expiredCount} expired</Badge> : null}
             </span>
@@ -93,11 +95,9 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
         singleLine
         actions={
           <>
-            {a.exportCsv ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
             {a.create ? (
               <LinkButton to="/legal/pvc/new" size="sm" icon="plus">
                 New PVC
@@ -109,50 +109,60 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
       )}
       {/* client 14.12.2026: no Compliance / Person register / Reminders / Overrides / Policy tabs, only the main table. */}
       {embedded ? null : <ViewOnlyNote />}
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All ({all.length})</option>
-            {[...PVC_STATUSES, 'Expired'].map((s) => (
-              <option key={s} value={s}>
-                {sentence(s)} ({all.filter((r) => r.status === s).length})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, mobile or record" aria-label="Search PVC records" />
-          <Select value={values.expiring} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ expiring: e.target.value })} aria-label="Expiry">
-            <option value="">Any expiry</option>
-            <option value="30">Expiring in 30 days ({expiringSoon})</option>
-            <option value="expired">Expired ({expiredCount})</option>
-          </Select>
-          <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
-            <option value="">Site ID: all</option>
-            {siteIds.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise Name">
-            <option value="">Any franchise</option>
-            {franchises.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          <Select value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
-            <option value="">Any model</option>
-            {models.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
-          <DateFilter
-            fields={[
-              { key: 'pvc', label: 'Issued', from: values.pvcFrom, to: values.pvcTo },
-              { key: 'exp', label: 'Expires', from: values.expFrom, to: values.expTo },
-            ]}
-            onChange={(k, f, t) => update(k === 'pvc' ? { pvcFrom: f, pvcTo: t } : { expFrom: f, expTo: t })}
-          />
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Segmented neutral label="Status" value={values.status || 'all'} onChange={(v: string) => update({ status: v === 'all' ? '' : v })} options={[{ value: 'all', label: 'All', count: all.length }, ...[...PVC_STATUSES, 'Expired'].map((s) => ({ value: s, label: sentence(s), count: all.filter((r) => r.status === s).length }))]} />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, franchise, mobile or record" aria-label="Search PVC records" />
+          <FiltersButton count={[values.expiring, values.site, values.franchise, values.model, values.pvcFrom, values.pvcTo, values.expFrom, values.expTo].filter(Boolean).length} onReset={() => update({ expiring: '', site: '', franchise: '', model: '', pvcFrom: '', pvcTo: '', expFrom: '', expTo: '' })}>
+            <FilterField label="Expiry">
+              <Select value={values.expiring} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ expiring: e.target.value })} aria-label="Expiry">
+                <option value="">Any expiry</option>
+                <option value="30">Expiring in 30 days ({expiringSoon})</option>
+                <option value="expired">Expired ({expiredCount})</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Site ID">
+              <Select value={values.site} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ site: e.target.value })} aria-label="Site ID">
+                <option value="">Site ID: all</option>
+                {siteIds.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Franchise Name">
+              <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise Name">
+                <option value="">Any franchise</option>
+                {franchises.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Model">
+              <Select value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
+                <option value="">Any model</option>
+                {models.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Date">
+              <DateFilter
+                fields={[
+                  { key: 'pvc', label: 'Issued', from: values.pvcFrom, to: values.pvcTo },
+                  { key: 'exp', label: 'Expires', from: values.expFrom, to: values.expTo },
+                ]}
+                onChange={(k, f, t) => update(k === 'pvc' ? { pvcFrom: f, pvcTo: t } : { expFrom: f, expTo: t })}
+              />
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {a.exportCsv ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -173,7 +183,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to="/legal/pvc/new" size="sm" icon="plus">New PVC</LinkButton> : null}
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               // client 13.12.2026 (PVC data table): S.N. | ATM ID & Site ID | FR Name & Location | Type & Model | PVC Issuance date |
               // Expiry Date | Status | PVC (View) | Remark (View) | Action
               { key: 'sn', header: 'S.N.', cell: (r: PvcRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
@@ -245,7 +255,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 header: 'Remark',
                 cell: (r: PvcRec) =>
                   r.remark ? (
-                    <Button size="sm" variant="ghost" icon="eye" title={r.remark} onClick={(e: React.MouseEvent) => { e.stopPropagation(); toast.info('Remark', r.remark) }}>
+                    <Button size="sm" variant="secondary" icon="eye" title={r.remark} onClick={(e: React.MouseEvent) => { e.stopPropagation(); toast.info('Remark', r.remark) }}>
                       View
                     </Button>
                   ) : (
@@ -254,19 +264,27 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
               },
               {
                 key: 'act',
-                header: 'Action',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: PvcRec) => (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                     {isPvcLocked(r.status) ? (
                       <Badge title="Approved records are locked. Open the record to request a modification.">Locked</Badge>
                     ) : null}
-                    {a.edit && !isPvcLocked(r.status) ? <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.pvcId}`} /> : null}
-                    {a.remove && !isPvcLocked(r.status) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} /> : null}
+                    {a.edit && !isPvcLocked(r.status) ? (
+                      <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.pvcId}`}>
+                        Edit
+                      </LinkButton>
+                    ) : null}
+                    {a.remove && !isPvcLocked(r.status) ? (
+                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }}>
+                        Delete
+                      </Button>
+                    ) : null}
                   </span>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -295,9 +313,10 @@ export function DateFilter({ fields, onChange }: { fields: { key: string; label:
   const [pick, setPick] = useState(() => (fields.find((x) => x.from || x.to) ?? fields[0]).key)
   const f = fields.find((x) => x.key === pick) ?? fields[0]
   return (
-    <span className="!min-w-0 !flex-none flex items-center gap-1 text-[12px] text-muted">
+    // 19.12.2026: sits inside the Filters panel, so it wraps to the panel width
+    <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
       {fields.length > 1 ? (
-        <Select className="w-[6.5rem] shrink-0" value={f.key} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPick(e.target.value)} aria-label="Date to filter by" title="Date to filter by">
+        <Select className="w-full" value={f.key} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPick(e.target.value)} aria-label="Date to filter by" title="Date to filter by">
           {fields.map((x) => (
             <option key={x.key} value={x.key}>
               {x.label}
@@ -306,9 +325,9 @@ export function DateFilter({ fields, onChange }: { fields: { key: string; label:
           ))}
         </Select>
       ) : null}
-      <Input type="date" className="w-[8.5rem]!" value={f.from} max={f.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(f.key, e.target.value, f.to)} aria-label={`${f.label} from`} title={`${f.label} from`} />
+      <Input type="date" className="min-w-0 flex-1" value={f.from} max={f.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(f.key, e.target.value, f.to)} aria-label={`${f.label} from`} title={`${f.label} from`} />
       –
-      <Input type="date" className="w-[8.5rem]!" value={f.to} min={f.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(f.key, f.from, e.target.value)} aria-label={`${f.label} to`} title={`${f.label} to`} />
+      <Input type="date" className="min-w-0 flex-1" value={f.to} min={f.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(f.key, f.from, e.target.value)} aria-label={`${f.label} to`} title={`${f.label} to`} />
     </span>
   )
 }

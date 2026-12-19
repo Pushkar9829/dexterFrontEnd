@@ -121,7 +121,7 @@ export function ClientList<T>(p: ListProps<T>) {
     <PageHeader
       title={p.title}
       breadcrumbs={p.breadcrumbs}
-      meta={p.rows ? <Badge>{rows.length === all.length ? all.length : `${rows.length} of ${all.length}`} {all.length === 1 ? p.noun[0] : p.noun[1]}</Badge> : null}
+      meta={p.rows && !p.crisp ? <Badge>{rows.length === all.length ? all.length : `${rows.length} of ${all.length}`} {all.length === 1 ? p.noun[0] : p.noun[1]}</Badge> : null}
       singleLine
       actions={
         <>
@@ -145,7 +145,14 @@ export function ClientList<T>(p: ListProps<T>) {
   const card = (
     <Card className={cx(p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden', p.crisp && `${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar [&_thead_th]:bg-[#f4f6fa]`)}>
       {p.crisp ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          {/* 19.12.2026 (design system): the count leads the toolbar, as on every other list */}
+          {p.rows ? (
+            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+              <span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? all.length.toLocaleString('en-IN') : `${rows.length.toLocaleString('en-IN')} of ${all.length.toLocaleString('en-IN')}`}</span> {all.length === 1 ? p.noun[0] : p.noun[1]}
+            </p>
+          ) : null}
+          <span className="flex-1" />
           {p.tabs ? (
             // View chips keep the neutral look (white selected chip on grey); no section context = no module tint.
             <PageTrailContext.Provider value={null}>
@@ -157,8 +164,7 @@ export function ClientList<T>(p: ListProps<T>) {
               />
             </PageTrailContext.Provider>
           ) : null}
-          <span className="flex-1" />
-          <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder={p.searchPlaceholder} aria-label={p.searchPlaceholder} />
           {p.filters?.length || p.dateOf ? (
             <FiltersButton count={filterKeys.filter((k) => values[k]).length + (values.from || values.to ? 1 : 0)} onReset={clearAll}>
               {(p.filters ?? []).map((f) => (
@@ -362,7 +368,7 @@ export function LocalList<T>(p: {
   return (
     <Card className="overflow-hidden">
       {p.crisp ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
           <p className="text-[13px] text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered ? `${rows.length} of ${p.rows.length}` : p.rows.length}</span> {p.rows.length === 1 ? p.noun[0] : p.noun[1]}
           </p>

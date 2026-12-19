@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { fetchAll } from '@/data/bizApi'
 import { get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { SortHeader, myDocs, myFranchise, mySites, parseSort, rq, siteFromMine, siteInfos, sortBy, sortParam, useNetworkIndex, type FrInfo, type Sort } from './data'
@@ -116,6 +117,7 @@ const colValue = (r: Row & { mf: string }, key: string): string | number => {
 }
 
 export default function SiteRegister() {
+  const pick = useColumnPick('legal-sites')
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -198,14 +200,13 @@ export default function SiteRegister() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: rq('/legal', a.report) }]}
         title="Legal sites"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'site' : 'sites'}</Badge>
               {pendingCount ? <Badge tone="warning">{pendingCount} compliance pending</Badge> : null}
             </span>
           ) : null
@@ -213,67 +214,84 @@ export default function SiteRegister() {
         singleLine
         actions={
           <>
-            {a.exportCsv ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={() => exportRows(rows, 'legal-data-register')} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
           </>
         }
       />
       <ViewOnlyNote />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Sites">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'site' : 'sites'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-44! shrink-0" value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Sites">
             <option value="">All sites{list.data ? ` (${all.length})` : ''}</option>
             <option value="pending">Compliance pending{list.data ? ` (${pendingCount})` : ''}</option>
             <option value="cleared">Legally cleared{list.data ? ` (${clearedCount})` : ''}</option>
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, location or franchisee" aria-label="Search sites" />
-          <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
-            <option value="">All states</option>
-            {states.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.city} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ city: e.target.value })} aria-label="City">
-            <option value="">All cities</option>
-            {cities.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee">
-            <option value="">All franchisees</option>
-            {franchiseOpts.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          <Select value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
-            <option value="">All models</option>
-            {modelOpts.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </Select>
-          {net ? (
-            <Select value={values.mf} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ mf: e.target.value })} aria-label="MF">
-              <option value="">All MFs</option>
-              <option value="-">Not under an MF</option>
-              {mfOpts.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </Select>
-          ) : null}
-          <Select value={values.agreement} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ agreement: e.target.value })} aria-label="Agreement status">
-            <option value="">Any agreement status</option>
-            {[...LEGAL_STATUSES, 'Not started'].map((s) => (
-              <option key={s} value={s}>
-                Agreement: {sentence(s)}
-              </option>
-            ))}
-          </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, location or franchisee" aria-label="Search sites" />
+          <FiltersButton count={[values.state, values.city, values.franchise, values.model, values.mf, values.agreement].filter(Boolean).length} onReset={() => update({ state: '', city: '', franchise: '', model: '', mf: '', agreement: '' })}>
+            <FilterField label="State">
+              <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
+                <option value="">All states</option>
+                {states.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="City">
+              <Select value={values.city} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ city: e.target.value })} aria-label="City">
+                <option value="">All cities</option>
+                {cities.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Franchisee">
+              <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchisee">
+                <option value="">All franchisees</option>
+                {franchiseOpts.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Model">
+              <Select value={values.model} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ model: e.target.value })} aria-label="Model">
+                <option value="">All models</option>
+                {modelOpts.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </Select>
+            </FilterField>
+              {net ? (
+              <FilterField label="MF">
+                <Select value={values.mf} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ mf: e.target.value })} aria-label="MF">
+                  <option value="">All MFs</option>
+                  <option value="-">Not under an MF</option>
+                  {mfOpts.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </Select>
+              </FilterField>
+              ) : null}
+            <FilterField label="Agreement status">
+              <Select value={values.agreement} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ agreement: e.target.value })} aria-label="Agreement status">
+                <option value="">Any agreement status</option>
+                {[...LEGAL_STATUSES, 'Not started'].map((s) => (
+                  <option key={s} value={s}>
+                    Agreement: {sentence(s)}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {a.exportCsv ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={() => exportRows(rows, 'legal-data-register')} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -290,7 +308,7 @@ export default function SiteRegister() {
                 Send reminders
               </Button>
             ) : null}
-            <Button size="sm" variant="ghost" icon="x" onClick={() => setSelected([])}>
+            <Button size="sm" variant="secondary" icon="x" onClick={() => setSelected([])}>
               Clear selection
             </Button>
           </div>
@@ -312,7 +330,7 @@ export default function SiteRegister() {
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               {
                 key: 'sel',
                 header: (
@@ -394,7 +412,7 @@ export default function SiteRegister() {
                 header: sh('Pending', 'pend'),
                 cell: (r: R) => (r.pending.length ? <span className="whitespace-nowrap text-warning-700">{r.pending.map((d) => DOC_META[d.kind].short).join(', ')}</span> : <span className="text-subtle">—</span>),
               },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

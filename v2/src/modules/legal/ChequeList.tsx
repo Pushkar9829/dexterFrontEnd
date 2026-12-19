@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { del } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Segmented, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useMasterOptions } from '~/lib/masters'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -26,6 +27,7 @@ const FILTERS = ['q', 'ack', 'type', 'franchise', 'bank', 'frFrom', 'frTo', 'ban
 type DirSite = { siteId: string; location?: string; district?: string; state?: string }
 
 export default function ChequeList() {
+  const pick = useColumnPick('legal-cheques')
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -75,14 +77,14 @@ export default function ChequeList() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters, Export); pinned Actions
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title={a.report ? 'FM cheques report' : 'Cheques (FM checks)'}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'record' : 'records'}</Badge>
               {count('Pending') ? <Badge tone="warning">{count('Pending')} pending</Badge> : null}
               {count('Rejected') ? <Badge tone="danger">{count('Rejected')} rejected</Badge> : null}
             </span>
@@ -91,11 +93,9 @@ export default function ChequeList() {
         singleLine
         actions={
           <>
-            {a.exportCsv ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
             {a.create ? (
               <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">
                 New cheque record
@@ -105,47 +105,55 @@ export default function ChequeList() {
         }
       />
       <ViewOnlyNote />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.ack} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ ack: e.target.value })} aria-label="Acknowledgement">
-            <option value="">All ({all.length})</option>
-            {CHEQUE_ACK.map((s) => (
-              <option key={s} value={s}>
-                {s} ({count(s)})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
-          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
-            <option value="">Any type</option>
-            {typeOptions.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
-            <option value="">Any franchise</option>
-            {franchises.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          <Select value={values.bank} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ bank: e.target.value })} aria-label="FR bank">
-            <option value="">Any FR bank</option>
-            {banks.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </Select>
-          <DateFilter
-            fields={[
-              { key: 'fr', label: 'FR POD', from: values.frFrom, to: values.frTo },
-              { key: 'bank', label: 'Bank POD', from: values.bankFrom, to: values.bankTo },
-            ]}
-            onChange={(k, f, t) => update(k === 'fr' ? { frFrom: f, frTo: t } : { bankFrom: f, bankTo: t })}
-          />
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Segmented neutral label="Acknowledgement" value={values.ack || 'all'} onChange={(v: string) => update({ ack: v === 'all' ? '' : v })} options={[{ value: 'all', label: 'All', count: all.length }, ...CHEQUE_ACK.map((s) => ({ value: s, label: s, count: count(s) }))]} />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, franchise, cheque or POD number" aria-label="Search cheque records" />
+          <FiltersButton count={[values.type, values.franchise, values.bank, values.frFrom, values.frTo, values.bankFrom, values.bankTo].filter(Boolean).length} onReset={() => update({ type: '', franchise: '', bank: '', frFrom: '', frTo: '', bankFrom: '', bankTo: '' })}>
+            <FilterField label="Collection type">
+              <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Collection type">
+                <option value="">Any type</option>
+                {typeOptions.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Franchise">
+              <Select value={values.franchise} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ franchise: e.target.value })} aria-label="Franchise">
+                <option value="">Any franchise</option>
+                {franchises.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="FR bank">
+              <Select value={values.bank} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ bank: e.target.value })} aria-label="FR bank">
+                <option value="">Any FR bank</option>
+                {banks.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Date">
+              <DateFilter
+                fields={[
+                  { key: 'fr', label: 'FR POD', from: values.frFrom, to: values.frTo },
+                  { key: 'bank', label: 'Bank POD', from: values.bankFrom, to: values.bankTo },
+                ]}
+                onChange={(k, f, t) => update(k === 'fr' ? { frFrom: f, frTo: t } : { bankFrom: f, bankTo: t })}
+              />
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {a.exportCsv ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -166,7 +174,7 @@ export default function ChequeList() {
                 action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">New cheque record</LinkButton> : null}
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               // client 13.12.2026 (cheques data table): S.N. | Site ID & ATM ID | FR Name & Location | Mobile Number | Type & Model |
               // FR POD | POD Date | POD to WLAO | WLAO POD Date | Acknowledgement | Remark | Action
               { key: 'sn', header: 'S.N.', cell: (r: ChequeRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
@@ -211,16 +219,24 @@ export default function ChequeList() {
               { key: 'rm', header: 'Remark', cell: (r: ChequeRec) => <span className="block max-w-[10rem] truncate text-muted" title={r.remark}>{r.remark || '—'}</span> },
               {
                 key: 'act',
-                header: 'Action',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: ChequeRec) => (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
-                    {a.edit ? <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="icon-sm" variant="ghost" icon="edit" aria-label={`Edit ${r.chequeId}`} /> : null}
-                    {a.remove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} /> : null}
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                    {a.edit ? (
+                      <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.chequeId}`}>
+                        Edit
+                      </LinkButton>
+                    ) : null}
+                    {a.remove ? (
+                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }}>
+                        Delete
+                      </Button>
+                    ) : null}
                   </span>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

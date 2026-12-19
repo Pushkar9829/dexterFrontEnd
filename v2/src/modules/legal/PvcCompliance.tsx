@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { get, post } from '@/lib/api'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { PageSwitch } from '~/shell/PageSwitch'
@@ -76,7 +76,7 @@ export default function PvcCompliance() {
   ]
   const toneText = { success: 'text-success-700', warning: 'text-warning-700', danger: 'text-danger-700' }
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
         title="Police Verification Report (PVC) compliance"

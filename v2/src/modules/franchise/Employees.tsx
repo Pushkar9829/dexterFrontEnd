@@ -4,8 +4,8 @@ import { deleteEmployee, employeeLoader, useEmployees } from '@/data/employeeSto
 import { DEPARTMENTS, DESIGNATIONS, ORG_UNITS, type Employee } from '@/data/employees'
 import { downloadCsv } from '@/lib/export'
 import { apiEnabled } from '@/lib/api'
-import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { FilterField, FiltersButton } from '../setup/workflow/shared'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Segmented, Select } from '~/ds/ui'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -28,6 +28,7 @@ const FILTERS = ['tab', 'q', 'dept', 'job', 'unit', 'desig'] as const
 const opts = (base: string[], live: string[]) => [...new Set([...base, ...live.filter(Boolean)])].sort((a, b) => a.localeCompare(b))
 
 export default function Employees() {
+  const pick = useColumnPick('franchise-employees')
   const navigate = useNavigate()
   const toast = useToast()
   const employees = useEmployees()
@@ -99,19 +100,13 @@ export default function Employees() {
       />
       <ViewOnlyNote module="Users" />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
-        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
           <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'employee' : 'employees'}
           </p>
           <span className="flex-1" />
-          <Select className="w-48! shrink-0" value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
-            {TABS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label} ({(counts[t.value] ?? 0).toLocaleString('en-IN')})
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, code, phone or email" aria-label="Search employees" />
+          <Segmented neutral label="Status" value={tab} onChange={(v: string) => update({ tab: v === 'all' ? '' : v })} options={TABS.map((t) => ({ value: t.value, label: t.label, count: (counts[t.value] ?? 0).toLocaleString('en-IN') }))} />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, code, phone or email" aria-label="Search employees" />
           <FiltersButton count={[values.dept, values.job, values.unit, values.desig].filter(Boolean).length} onReset={() => update({ dept: '', job: '', unit: '', desig: '' })}>
             <FilterField label="Department">
               <Select value={values.dept} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ dept: e.target.value })} aria-label="Department">
@@ -151,6 +146,7 @@ export default function Employees() {
               </Select>
             </FilterField>
           </FiltersButton>
+          <ColumnsPick pick={pick} />
           {allow('Export') ? (
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
               Export CSV
@@ -184,7 +180,7 @@ export default function Employees() {
                 }
               />
             }
-            columns={[
+            columns={pickColumns(pick, [
               {
                 key: 'code',
                 header: 'Employee Code',
@@ -260,7 +256,7 @@ export default function Employees() {
                   </span>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

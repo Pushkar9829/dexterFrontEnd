@@ -163,6 +163,30 @@ export function useShownColumns(storeKey: string) {
   return { hidden, setHidden: update }
 }
 
+/**
+ * 19.12.2026 (design system): the Columns button for any list. `const pick = useColumnPick('key')` at the top,
+ * `columns={pickColumns(pick, [...])}` on the table and `<ColumnsPick pick={pick} />` in the toolbar.
+ * The first column, the Actions column and columns without a text header always stay.
+ */
+type PickCol = { key: string; header?: unknown }
+export type ColumnPick = { hidden: string[]; setHidden: (h: string[]) => void; all: { current: PickCol[] } }
+export function useColumnPick(storeKey: string): ColumnPick {
+  const s = useShownColumns(storeKey)
+  const all = useRef<PickCol[]>([])
+  return { hidden: s.hidden, setHidden: s.setHidden, all }
+}
+const lockedCol = (c: PickCol, i: number) => i === 0 || c.key === 'act' || typeof c.header !== 'string' || !c.header || /^actions?$/i.test(c.header)
+export function pickColumns<C extends PickCol>(pick: ColumnPick, columns: C[]): C[] {
+  pick.all.current = columns
+  return columns.filter((c, i) => lockedCol(c, i) || !pick.hidden.includes(c.key))
+}
+export function ColumnsPick({ pick }: { pick: ColumnPick }) {
+  const list = pick.all.current
+  const cols = list.filter((c, i) => i === 0 || !lockedCol(c, i)).map((c) => ({ key: c.key, header: typeof c.header === 'string' && c.header ? c.header : c.key }))
+  if (cols.length < 2) return null
+  return <ColumnsButton columns={cols} hidden={pick.hidden} onChange={pick.setHidden} fixed={[list[0].key]} />
+}
+
 /** "Columns" button: a tick box per column (fixed ones locked on), Show all to reset. */
 export function ColumnsButton({ columns, hidden, onChange, fixed = [] }: { columns: { key: string; header: string }[]; hidden: string[]; onChange: (hidden: string[]) => void; fixed?: string[] }) {
   const [open, setOpen] = useState(false)

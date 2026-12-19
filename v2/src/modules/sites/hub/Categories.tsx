@@ -6,6 +6,7 @@ import { downloadCsv } from '@/lib/export'
 import { CATEGORY_META, bulkAddCategoryItems, useCategories, type CategoryItem, type CategoryKey } from '@/data/network'
 import { addCategory, toggleCategory, updateCategory } from '../actions'
 import { useHubRights } from '@/pages/masterdata/hub/hooks'
+import { ColumnsPick, pickColumns, useColumnPick } from '~/modules/setup/workflow/shared'
 import { clearDraft, getDraft, saveDraft, useDraftRestore } from '../siteMeta'
 import { PIN_ACTIONS, Badge, Button, Segmented } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
@@ -45,6 +46,7 @@ function CategoryTabs() {
  * page's "+ Add" button, above the table; Back closes it. Without them the form stays below the table, as before.
  */
 export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: CategoryKey; items: CategoryItem[]; adding?: boolean; onCloseAdd?: () => void }) {
+  const pick = useColumnPick(`masters-${catKey}`)
   const controlled = adding !== undefined
   const toast = useToast()
   const { admin } = useHubRights()
@@ -200,7 +202,7 @@ export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: C
     { key: 's', header: 'Status', render: (i) => <Badge tone={i.active ? 'success' : 'neutral'}>{i.active ? 'Active' : 'Inactive'}</Badge> },
     {
       key: 'x',
-      header: 'Action',
+      header: 'Actions',
       ...PIN_ACTIONS,
       render: (i) =>
         admin ? (
@@ -278,7 +280,7 @@ export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: C
       {controlled && adding ? addPanel : null}
       <DataTable
         rows={rows}
-        cols={cols}
+        cols={controlled ? pickColumns(pick, cols) : cols}
         rowKey={(i) => i.code}
         toolbar={
           <TableBar
@@ -304,7 +306,7 @@ export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: C
             ) : (
               <FilterSelect label="Status" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
             )}
-            {controlled ? null : uploadBtn}
+            {controlled ? <ColumnsPick pick={pick} /> : uploadBtn}
           </TableBar>
         }
       />

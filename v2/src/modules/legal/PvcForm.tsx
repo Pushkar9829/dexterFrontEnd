@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
-import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { PVC_STATUSES, isPvcLocked } from './PvcList'
@@ -93,7 +93,7 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+    <form onSubmit={submit} data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
@@ -103,10 +103,10 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
         title={rec ? (rec.status === 'Not Generated' ? 'Generate PVC' : 'Edit PVC') : 'New PVC'}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate(rec ? `/legal/pvc/${enc(rec.pvcId)}` : '/legal/pvc')} disabled={busy}>
+            <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(rec ? `/legal/pvc/${enc(rec.pvcId)}` : '/legal/pvc')} disabled={busy}>
               Cancel
             </Button>
-            <Button type="submit" icon="check" loading={busy} disabled={!allowed}>
+            <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
               {rec ? 'Save changes' : 'Create PVC'}
             </Button>
           </>

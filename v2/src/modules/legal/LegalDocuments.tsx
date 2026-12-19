@@ -5,9 +5,10 @@ import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
+import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useApi, type Page } from '~/lib/useApi'
 import { dueIn, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -54,6 +55,7 @@ const myDirectory = () =>
     .catch(() => new Map<string, DirSite>())
 
 export default function LegalDocuments() {
+  const pick = useColumnPick('legal-documents')
   const navigate = useNavigate()
   const toast = useToast()
   const a = useLegalAccess()
@@ -221,10 +223,10 @@ export default function LegalDocuments() {
     },
     {
       key: 'act',
-      header: 'Action',
-      align: 'right' as const,
+      header: 'Actions',
+      ...PIN_ACTIONS,
       cell: (d: LegalDoc) => (
-        <LinkButton to={open(d)} size="sm" variant="secondary" iconRight="arrowRight">
+        <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'primary' : 'secondary'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
           {d.status === 'Under Review' && a.approve ? 'Review' : 'Open'}
         </LinkButton>
       ),
@@ -232,13 +234,13 @@ export default function LegalDocuments() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; type tabs as grey chips; one-line toolbar; pinned Actions
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={a.report ? 'Legal documents report' : fr ? 'My legal documents' : 'Legal documents'}
         meta={
           loaded && !register ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{total} {total === 1 ? 'document' : 'documents'}</Badge>
               {counts.ready && counts.byStatus['Under Review'] ? <Badge tone="info">{counts.byStatus['Under Review']} under review</Badge> : null}
               {counts.ready && needsCount ? (
                 <span title={`incl. ${counts.byStatus['Resubmission Required'] ?? 0} resubmission`}>
@@ -252,16 +254,14 @@ export default function LegalDocuments() {
         singleLine
         actions={
           <>
-            <LinkButton to={rq('/legal/data', a.report)} variant="ghost" size="sm" icon="building">
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+              Refresh
+            </Button>
+            <LinkButton to={rq('/legal/data', a.report)} variant="secondary" size="sm" icon="building">
               Sites
             </LinkButton>
-            {a.exportCsv && !register ? (
-              <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!total}>
-                Export CSV
-              </Button>
-            ) : null}
             {kind === 'PVC' && !fr ? (
-              <LinkButton to="/legal/pvc/persons" variant="ghost" size="sm" icon="shield">
+              <LinkButton to="/legal/pvc/persons" variant="secondary" size="sm" icon="shield">
                 Persons & compliance
               </LinkButton>
             ) : null}
@@ -288,7 +288,7 @@ export default function LegalDocuments() {
       <ViewOnlyNote />
       {/* client 13.12.2026: one tab per document type; the table follows the tab */}
       <Tabs
-        className="shrink-0"
+        chips
         value={register ?? kind}
         onChange={(v: string) => (search.reset(), update({ kind: v, status: '', q: '', due: '' }))}
         tabs={[
@@ -304,9 +304,13 @@ export default function LegalDocuments() {
       {register ? (
         <Suspense fallback={<Card className="min-h-72 flex-1" />}>{register === 'PVC' ? <PvcList embedded /> : <NoticeList />}</Suspense>
       ) : (
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'document' : 'documents'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">Any status{n(kindTotal)}</option>
             <option value={NEEDS}>Needs action{n(needsCount)}</option>
             {LEGAL_STATUSES.map((s) => (
@@ -316,14 +320,19 @@ export default function LegalDocuments() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.8]" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, franchise, city, signatory or ID" aria-label="Search documents" />
-          <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Due date">
-            <option value="">Any due date</option>
-            <option value="overdue">Overdue{n(counts.overdue)}</option>
-          </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, franchise, city, signatory or ID" aria-label="Search documents" />
+          <FiltersButton count={values.due ? 1 : 0} onReset={() => update({ due: '' })}>
+            <FilterField label="Due date">
+              <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Due date">
+                <option value="">Any due date</option>
+                <option value="overdue">Overdue{n(counts.overdue)}</option>
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <ColumnsPick pick={pick} />
+          {a.exportCsv ? (
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!total}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -350,7 +359,7 @@ export default function LegalDocuments() {
                 }
               />
             }
-            columns={SUMIT_KINDS.includes(kind) ? sumitColumns : [
+            columns={pickColumns(pick, SUMIT_KINDS.includes(kind) ? sumitColumns : [
               {
                 key: 'doc',
                 header: 'Document',
@@ -417,15 +426,15 @@ export default function LegalDocuments() {
               { key: 'upd', header: 'Updated', cell: (d: LegalDoc) => <span className="whitespace-nowrap text-muted">{d.updatedAt ? timeAgo(d.updatedAt) : '—'}</span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (d: LegalDoc) => (
-                  <LinkButton to={open(d)} size="sm" variant="secondary" iconRight="arrowRight">
+                  <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'primary' : 'secondary'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
                     {d.status === 'Under Review' && a.approve ? 'Review' : 'Open'}
                   </LinkButton>
                 ),
               },
-            ]}
+            ])}
           />
         )}
         {total > 0 ? <Pagination page={page} limit={clientMode ? limit : list.data?.limit || limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
