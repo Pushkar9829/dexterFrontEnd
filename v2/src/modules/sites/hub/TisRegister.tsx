@@ -18,7 +18,7 @@ const siteLink = (id: string) => `/master-data/sites/${encodeURIComponent(id)}`
 
 export default function TisRegister() {
   return (
-    <PageShell title="TIS register" sub="TIS creation record for every site (§16): who created it, responsible person, photos and close date.">
+    <PageShell refresh={['sites', 'categories']} title="TIS register" sub="TIS creation record for every site (§16): who created it, responsible person, photos and close date.">
       <HubLoad which={['sites', 'categories']}>
         <Register />
       </HubLoad>

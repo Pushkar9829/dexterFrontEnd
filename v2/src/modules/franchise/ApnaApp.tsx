@@ -4,12 +4,13 @@ import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
 import { api, ApiError, apiEnabled, del, get, patch, post } from '@/lib/api'
 import { createEmptyApnaAppRegistration, deleteApnaAppRegistration, getApnaAppRegistration, nextSn, saveApnaAppRegistration, useApnaAppRegistrations, type ApnaAppRegistration } from '@/data/apnaAppStore'
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { useApi } from '~/lib/useApi'
 import { openStored } from '~/modules/legal/shared'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { csvDate, message, useRights } from './shared'
 
 // Apna app registrations (/franchise/apna-app, /franchise/apna-app/new, /franchise/apna-app/:id), also opened from
@@ -156,7 +157,7 @@ export function ApnaAppList() {
       header: 'Upload',
       cell: (r: Rec) =>
         r.pvcFileId ? (
-          <Button size="sm" variant="ghost" icon="eye" title={r.pvcFileName} onClick={(e: React.MouseEvent) => (e.stopPropagation(), void openStored(r.pvcFileId).catch((x) => toast.error('Could not open the PVC', message(x))))}>
+          <Button size="sm" variant="secondary" icon="eye" title={r.pvcFileName} onClick={(e: React.MouseEvent) => (e.stopPropagation(), void openStored(r.pvcFileId).catch((x) => toast.error('Could not open the PVC', message(x))))}>
             PVC
           </Button>
         ) : (
@@ -189,7 +190,7 @@ export function ApnaAppList() {
   }
 
   const sel = (key: (typeof FILTERS)[number], label: string, list: string[], w = 'w-44') => (
-    <Select className={w} value={values[key]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [key]: e.target.value })} aria-label={label}>
+    <Select className={w === 'panel' ? '' : w} value={values[key]} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ [key]: e.target.value })} aria-label={label}>
       <option value="">{label}: all</option>
       {list.map((o) => (
         <option key={o} value={o}>
@@ -200,16 +201,15 @@ export function ApnaAppList() {
   )
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={isReport ? 'Apna app registration report' : 'Franchise registrations'}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : undefined}
-        meta={!apiEnabled || server.data ? <Badge>{apiEnabled ? total : local.length}</Badge> : null}
         singleLine
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={() => void exportCsv()}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => (apiEnabled ? server.reload() : undefined)}>
+              Refresh
             </Button>
             {!isReport && can('Create') ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/franchise/apna-app/new')}>
@@ -224,24 +224,29 @@ export function ApnaAppList() {
       </p>
       <LocalOnlyNote />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          {sel('site', 'Site ID', opts.site)}
-          {sel('atm', 'ATM ID', opts.atm, 'w-40')}
-          {sel('location', 'Location', opts.location)}
-          {sel('franchise', 'Franchise Name', opts.franchise)}
-          {sel('master', 'Master Franchise', opts.master)}
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            Created
-            <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
-            –
-            <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
-          </span>
-          {filteredOn ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clear}>
-              Clear
-            </Button>
-          ) : null}
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'registration' : 'registrations'}
+          </p>
+          <span className="flex-1" />
+          <FiltersButton count={FILTERS.filter((k) => values[k]).length} onReset={clear}>
+            <FilterField label="Site ID">{sel('site', 'Site ID', opts.site, 'panel')}</FilterField>
+            <FilterField label="ATM ID">{sel('atm', 'ATM ID', opts.atm, 'panel')}</FilterField>
+            <FilterField label="Location">{sel('location', 'Location', opts.location, 'panel')}</FilterField>
+            <FilterField label="Franchise Name">{sel('franchise', 'Franchise Name', opts.franchise, 'panel')}</FilterField>
+            <FilterField label="Master Franchise">{sel('master', 'Master Franchise', opts.master, 'panel')}</FilterField>
+            <FilterField label="Created">
+              <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
+                <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
+                –
+                <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
+              </span>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={() => void exportCsv()}>
+            Export CSV
+          </Button>
         </div>
         {apiEnabled && server.error && !server.data ? (
           <ErrorState message={server.error} onRetry={server.reload} />
@@ -290,18 +295,24 @@ export function ApnaAppList() {
               { key: 'at', header: 'Created', cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.createdAt ? fmtDate(r.createdAt) : '—'}</span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: Rec) => (
-                  <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {isReport ? (
-                      <Button size="sm" variant="ghost" icon="eye" onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}?source=report`)}>
+                      <Button size="sm" variant="secondary" icon="eye" onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}?source=report`)}>
                         View
                       </Button>
                     ) : (
                       <>
-                        <Button size="sm" variant="ghost" icon={can('Edit') ? 'edit' : 'eye'} title={can('Edit') ? 'Edit registration' : 'View registration'} onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}`)} />
-                        {can('Delete') ? <Button size="sm" variant="ghost" icon="trash" title="Delete registration" onClick={() => setDel(r)} /> : null}
+                        <Button size="sm" variant="secondary" icon={can('Edit') ? 'edit' : 'eye'} title={can('Edit') ? 'Edit registration' : 'View registration'} onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}`)}>
+                          {can('Edit') ? 'Edit' : 'View'}
+                        </Button>
+                        {can('Delete') ? (
+                          <Button size="sm" variant="danger-outline" icon="trash" title="Delete registration" onClick={() => setDel(r)}>
+                            Delete
+                          </Button>
+                        ) : null}
                       </>
                     )}
                   </span>
@@ -351,7 +362,7 @@ export function ApnaAppRecord() {
 
 function NotFound({ local }: { local?: boolean }) {
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
       <EmptyState icon="search" title="No Apna app registration with this ID" description={local ? 'It may have been deleted, or it was saved in another browser (these entries are stored locally).' : 'It may have been deleted.'} action={<Link to="/franchise/apna-app" className="text-[13px] text-brand-700 hover:underline">Back to Apna app registrations</Link>} />
     </div>
@@ -363,7 +374,7 @@ function ServerApnaRecord({ id, isNew }: { id: string; isNew: boolean }) {
   if (rec.error && !rec.data) {
     if (/not found/i.test(rec.error)) return <NotFound />
     return (
-      <div>
+      <div data-crisp-page className={CRISP_SCOPE}>
         <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
         <ErrorState message={rec.error} onRetry={rec.reload} />
       </div>
@@ -464,7 +475,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
   const pwHint = apiEnabled && !isNew ? (initial.hasPassword ? `A password is set${initial.passwordSetAt ? ` (${fmtDate(initial.passwordSetAt)})` : ''}; it is never shown. Leave blank to keep it.` : 'Leave blank to keep the current password.') : undefined
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={isReport ? 'Apna app user details' : isNew ? 'New Apna app registration' : `Apna app registration · S.N. ${initial.sn}`}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Master data', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
@@ -521,7 +532,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
             <Field label="Password" required={!pwOptional} error={errors.password} hint={pwHint}>
               <span className="flex gap-1.5">
                 <Input type={show ? 'text' : 'password'} value={form.password} readOnly={ro} placeholder={pwOptional && !ro ? 'Unchanged' : pwOptional ? '••••••••' : undefined} invalid={!!errors.password} autoComplete="new-password" onChange={set('password')} />
-                <Button variant="ghost" size="sm" icon="eye" title={show ? 'Hide password' : 'Show password'} onClick={() => setShow((s) => !s)} />
+                <Button variant="secondary" size="sm" icon="eye" title={show ? 'Hide password' : 'Show password'} onClick={() => setShow((s) => !s)} />
               </span>
             </Field>
             <Field label="Shared status">

@@ -11,7 +11,7 @@ import { can, currentRole, masterAccess, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
 import { canEditTab, visibleTabs } from '@/pages/masterdata/sites/siteData'
 import { useSiteMasterData } from '@/pages/projects/metrics'
-import { Badge, Button, Card, EmptyState, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, EmptyState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { Facts, Progress, Status, Val, enc, useSitesReady, withReport } from './lib'
@@ -151,7 +151,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   const status = projectStatusOf(site)
 
   return (
-    <div className="pb-6">
+    <div data-crisp-page className={`pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title={site.siteId}
         breadcrumbs={crumbs}
@@ -172,7 +172,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="history" onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}>
+            <Button variant="secondary" size="sm" icon="history" onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}>
               History
             </Button>
             {row.install ? (
@@ -211,7 +211,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         </>
       )}
 
-      <Tabs tabs={tabs} value={tab} onChange={(v: string) => setParam({ tab: v === fallback ? null : v, view: null, edit: null })} />
+      <Tabs chips tabs={tabs} value={tab} onChange={(v: string) => setParam({ tab: v === fallback ? null : v, view: null, edit: null })} />
 
       <div role="tabpanel">
         {tab === 'details' && readOnly ? (

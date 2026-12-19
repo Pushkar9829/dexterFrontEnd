@@ -59,7 +59,7 @@ const toHub = (r: SrvReq): StaffMapRequest => ({
 
 export default function StaffMapping() {
   return (
-    <PageShell title="Staff / team mapping" sub="Every franchise is mapped under an SMF, an MF, a Team Leader or directly under the company (§8.6). Changes go through a request and approval; old mappings stay in history.">
+    <PageShell refresh={['network', 'sites']} title="Staff / team mapping" sub="Every franchise is mapped under an SMF, an MF, a Team Leader or directly under the company (§8.6). Changes go through a request and approval; old mappings stay in history.">
       <HubLoad which={['network', 'sites']}>
         <Body />
       </HubLoad>

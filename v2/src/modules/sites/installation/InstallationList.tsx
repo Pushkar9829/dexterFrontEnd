@@ -7,17 +7,18 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { can, usePerms, useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { STAGES, INSTALL_STATUSES, currentStage, exportInstallations, franchiseContactOf, installCompletion, canInstall, useInstallAccess, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
+import { installLoader, STAGES, INSTALL_STATUSES, currentStage, exportInstallations, franchiseContactOf, installCompletion, canInstall, useInstallAccess, isDone, isNA, isRunning, stageState, type InstallRecord, type StageKey } from '@/data/siteInstallation'
 import { useChecklists } from '@/data/workflow'
 import type { SiteMasterRow } from '@/data/projects'
 import { Bars, Donut } from '@/pages/projects/bands'
 import { AGING, agingOf, fmtD, isOpenTask, pctTxt, todayIso, type AgingBucket } from '@/pages/projects/format'
 import { approvalSplit, computeKpis, equipmentStatus, pendingReviewCount, rejectedPhotoCount, stageProgress, useSiteMasterData } from '@/pages/projects/metrics'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, CardHeader, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Strip, StripItem } from '~/modules/finance/strip'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { FilterChip, Progress, toneOf, withReport } from '../lib'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 
 type Item = { r: InstallRecord; row?: SiteMasterRow; running: boolean }
 const KEYS = ['q', 'fr', 'status', 'stage', 'st', 'approval', 'exec', 'history', 'item', 'aging', 'contact', 'elec', 'tis', 'atm', 'vsat', 'ups'] as const
@@ -136,7 +137,6 @@ export default function InstallationList() {
   const cur = Math.min(page, pages)
   const pageRows = filtered.slice((cur - 1) * size, cur * size)
   const active = KEYS.filter((k) => f(k) && k !== 'history')
-  const [moreOpen, setMoreOpen] = useState(false)
   const [showCharts, setShowCharts] = useState(() => localStorage.getItem('install:charts') === '1')
   const toggleCharts = () =>
     setShowCharts((v) => {
@@ -167,7 +167,7 @@ export default function InstallationList() {
   const itemOpts = (x: (typeof ITEM_FILTERS)[number]) => [...new Set([...(cfg[x.stage].find((i) => i.key === x.item)?.statuses ?? []), 'Pending'])]
 
   return (
-    <div data-fill={showCharts ? undefined : true} className={showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'}>
+    <div data-fill={showCharts ? undefined : true} data-crisp-page className={`${showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'} ${CRISP_SCOPE}`}>
       <PageHeader
         title="Site installation"
         breadcrumbs={[{ label: 'Site master', to: link('/master-data/sites') }, { label: 'Site installation' }]}
@@ -184,25 +184,15 @@ export default function InstallationList() {
         }
         actions={
           <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void installLoader.reload()}>
+              Refresh
+            </Button>
             <Button variant="secondary" size="sm" icon="chart" onClick={() => toggleCharts()} aria-pressed={showCharts}>
               {showCharts ? 'Hide charts' : 'Charts'}
             </Button>
-            <LinkButton to={link('/projects/ai-overview')} variant="ghost" size="sm" icon="sparkles">
+            <LinkButton to={link('/projects/ai-overview')} variant="secondary" size="sm" icon="sparkles">
               Insights
             </LinkButton>
-            {can('Export') ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="download"
-                onClick={() => {
-                  exportInstallations(filtered.map(({ r, row }) => ({ r, franchise: row?.frName ?? r.frId, location: row?.location ?? '', model: row?.model ?? '' })), `site-installation-${todayIso()}`)
-                  toast.success(`${filtered.length} installation record(s) exported`)
-                }}
-              >
-                Download
-              </Button>
-            ) : null}
             {canStart ? (
               <LinkButton to="/projects/installation/new" size="sm" icon="plus">
                 New site installation
@@ -259,36 +249,53 @@ export default function InstallationList() {
       </div>
       ) : null}
 
-      <Card className={showCharts ? 'flex h-[70vh] flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'}>
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select className="!min-w-44 !flex-[1.2]" value={history} onChange={(e: Ev) => setF('history', e.target.value)} aria-label="Records">
+      <Card className={`${showCharts ? 'flex h-[70vh] flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'} ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={history} onChange={(e: Ev) => setF('history', e.target.value)} aria-label="Records">
             <option value="">Running ({items.filter((x) => x.running).length.toLocaleString('en-IN')})</option>
             <option value="1">History (approved / closed / archived)</option>
             <option value="all">All (running + history)</option>
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Site, LOI or installation ID" aria-label="Site, LOI or installation ID" />
-          {select('Franchise Name', 'fr', opts.fr, 'All franchises')}
-          {select('Workflow status', 'status', INSTALL_STATUSES, 'All statuses')}
-          {select('Current stage', 'stage', STAGES.filter((s) => s.key !== 'tis').map((s) => s.key), 'All stages', st ? '' : stage)}
-          <Button variant="secondary" size="sm" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
-            More{extra ? ` (${extra})` : ''}
-          </Button>
-          <span className="!min-w-0 !flex-none whitespace-nowrap text-xs text-muted">{filtered.length.toLocaleString('en-IN')} record(s)</span>
+          <SearchInput className="w-60 min-w-40 shrink" value={f('q')} onChange={(v: string) => setF('q', v)} placeholder="Search site, LOI or installation ID" aria-label="Site, LOI or installation ID" />
+          <FiltersButton count={active.filter((k) => k !== 'q').length} onReset={() => drill({ history })}>
+            <FilterField label="Franchise Name">{select('Franchise Name', 'fr', opts.fr, 'All franchises')}</FilterField>
+            <FilterField label="Workflow status">{select('Workflow status', 'status', INSTALL_STATUSES, 'All statuses')}</FilterField>
+            <FilterField label="Current stage">{select('Current stage', 'stage', STAGES.filter((s) => s.key !== 'tis').map((s) => s.key), 'All stages', st ? '' : stage)}</FilterField>
+            <FilterField label="Admin approval">{select('Admin approval', 'approval', ['Not Submitted', 'Pending', 'Approved', 'Rejected'], 'Any admin approval')}</FilterField>
+            <FilterField label="Executive / CRM">{select('Executive / CRM', 'exec', opts.exec, 'Any executive / CRM')}</FilterField>
+            <FilterField label="FR Contact Number">
+              <SearchInput value={f('contact')} onChange={(v: string) => setF('contact', v)} placeholder="FR Contact Number" aria-label="FR Contact Number" />
+            </FilterField>
+            {ITEM_FILTERS.map((x) => (
+              <FilterField key={x.key} label={LABEL[x.key]}>
+                {select(LABEL[x.key], x.key, itemOpts(x), `${LABEL[x.key]}: all`)}
+              </FilterField>
+            ))}
+          </FiltersButton>
+          {can('Export') ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() => {
+                exportInstallations(filtered.map(({ r, row }) => ({ r, franchise: row?.frName ?? r.frId, location: row?.location ?? '', model: row?.model ?? '' })), `site-installation-${todayIso()}`)
+                toast.success(`${filtered.length} installation record(s) exported`)
+              }}
+            >
+              Export CSV
+            </Button>
+          ) : null}
         </div>
-        {moreOpen ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/50 px-3 py-2 [&>*]:w-56">
-            {select('Admin approval', 'approval', ['Not Submitted', 'Pending', 'Approved', 'Rejected'], 'Any admin approval')}
-            {select('Executive / CRM', 'exec', opts.exec, 'Any executive / CRM')}
-            <SearchInput value={f('contact')} onChange={(v: string) => setF('contact', v)} placeholder="FR Contact Number" aria-label="FR Contact Number" />
-            {ITEM_FILTERS.map((x) => <span key={x.key} className="contents">{select(LABEL[x.key], x.key, itemOpts(x), `${LABEL[x.key]}: all`)}</span>)}
-          </div>
-        ) : null}
         {active.length ? (
           <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line px-3 py-1.5">
             {active.map((k) => (
               <FilterChip key={k} label={`${LABEL[k]}: ${f(k)}`} onClear={() => setF(k, '')} />
             ))}
-            <Button size="sm" variant="ghost" icon="refresh" className="shrink-0" onClick={() => drill({ history })}>
+            <Button size="sm" variant="secondary" icon="x" className="shrink-0" onClick={() => drill({ history })}>
               Clear
             </Button>
           </div>
@@ -348,11 +355,12 @@ export default function InstallationList() {
             { key: 'upd', header: 'Updated', cell: ({ r }: Item) => <span className="whitespace-nowrap text-muted">{fmtD(r.updatedAt)}</span> },
             {
               key: 'open',
-              header: '',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: ({ r }: Item) => (
-                <Link to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} className="whitespace-nowrap text-[12px] font-medium text-brand-700 hover:underline">
+                <LinkButton to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} size="sm" variant="secondary" icon="eye">
                   Open
-                </Link>
+                </LinkButton>
               ),
             },
           ]}

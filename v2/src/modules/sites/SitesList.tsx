@@ -3,12 +3,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFranchises, type Franchise } from '@/data/franchises'
-import { ENGINEERS, MANAGERS, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
+import { ENGINEERS, MANAGERS, loadSites, useCategories, useMasterLoad, useNetwork, useSites } from '@/data/network'
 import { can, masterAccess, useRole, type MasterAccess } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { accessCan } from '@/lib/access'
 import { COMPLETION_BUCKETS, bucketOf, buildRows, isAdmin, useSiteMaster, type SiteRow } from '@/pages/masterdata/sites/siteData'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { FilterChip, Progress, Status, Val, dDate, enc, selectChange, uniq } from './lib'
@@ -240,30 +240,25 @@ export default function SitesList() {
   const counts = (v: string) => base.filter((r) => tabValue(r) === v).length
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Site master"
-        meta={<><Badge>{rows.length.toLocaleString('en-IN')}</Badge><Badge tone="info">View only</Badge></>}
+        meta={<Badge tone="info">View only</Badge>}
         singleLine
         actions={
-          <>
-            {admin ? (
-              <Button variant="ghost" size="sm" icon="layers" onClick={() => setColsOpen(true)}>
-                Columns
-              </Button>
-            ) : null}
-            {mayExport ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-                Export CSV
-              </Button>
-            ) : null}
-          </>
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void loadSites(true)}>
+            Refresh
+          </Button>
         }
       />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
-          <Select className="w-44 shrink-0" aria-label="Status" value={values.status || ''} onChange={(e: { target: { value: string } }) => update({ status: e.target.value })}>
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'site' : 'sites'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" aria-label="Status" value={values.status || ''} onChange={(e: { target: { value: string } }) => update({ status: e.target.value })}>
             <option value="">All sites ({base.length.toLocaleString('en-IN')})</option>
             {tabSet.values.map((v) => (
               <option key={v} value={v}>
@@ -271,7 +266,7 @@ export default function SitesList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site, ATM, project, location" aria-label="Search sites" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, project, location" aria-label="Search sites" />
           <Button variant="secondary" size="sm" icon="filter" className="shrink-0" onClick={() => setFiltersOpen(true)}>
             Filters{active.length ? ` (${active.length})` : ''}
           </Button>
@@ -279,11 +274,20 @@ export default function SitesList() {
             <FilterChip key={k} label={`${FILTER_LABEL[k]}: ${values[k]}`} onClear={() => update({ [k]: '' })} />
           ))}
           {anyFilter ? (
-            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
+            <Button variant="secondary" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted">{filtered.length.toLocaleString('en-IN')} shown</span>
+          {admin ? (
+            <Button variant="secondary" size="sm" icon="listChecks" className="shrink-0" onClick={() => setColsOpen(true)}>
+              Columns
+            </Button>
+          ) : null}
+          {mayExport ? (
+            <Button variant="secondary" size="sm" icon="download" className="shrink-0" onClick={exportCsv}>
+              Export CSV
+            </Button>
+          ) : null}
         </div>
 
         {load.error && !rows.length ? (

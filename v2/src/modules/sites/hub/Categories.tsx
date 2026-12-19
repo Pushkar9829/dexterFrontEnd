@@ -22,7 +22,7 @@ const titleCase = (v: string) => v.trim().replace(/\s+/g, ' ').replace(/(^|[\s(/
 
 export default function Categories() {
   return (
-    <PageShell title="Category masters" sub="Classification masters used across Master Data (§8). Only Super Admin / Admin can add or activate / deactivate items.">
+    <PageShell refresh={['categories']} title="Category masters" sub="Classification masters used across Master Data (§8). Only Super Admin / Admin can add or activate / deactivate items.">
       <HubLoad which={['categories']}>
         <CategoryTabs />
       </HubLoad>

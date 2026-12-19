@@ -26,7 +26,7 @@ import {
 } from '../actions'
 import { fmtD, fmtDT, isoDaysFromNow, todayIso } from '@/pages/projects/format'
 import { useSiteMasterData } from '@/pages/projects/metrics'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { JsonBlock } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -72,7 +72,7 @@ function NewInstallation() {
   }
 
   return (
-    <div className="space-y-4">
+    <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
       <PageHeader title="New site installation" breadcrumbs={[{ label: 'Site master', to: '/master-data/sites' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
       <p className="-mt-2 text-[13px] text-muted">Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
 
@@ -338,7 +338,7 @@ function InstallationRecord({ id }: { id: string }) {
   const pendingAdmin = r.status === 'Pending Admin Approval'
 
   return (
-    <div className="space-y-4">
+    <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.siteId}
         breadcrumbs={[{ label: 'Site master', to: link('/master-data/sites') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
@@ -512,7 +512,7 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
   )
 }
 
-const TH = 'px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 
 // Sumit 8d8afe2 SiteInstallationForm — "1. Site Readiness" and "2. ATM / Equipment Status": same labels, numbering and order.
 // Items stay keyed on the configurable checklist (Setup); "3. DB Box" keeps its data in the readiness stage of the record.
@@ -558,7 +558,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
     >
       <div className="-m-4 overflow-x-auto">
         <table className={`w-full ${stage === 'equipment' ? 'min-w-[1400px]' : 'min-w-[980px]'} text-[13px]`}>
-          <thead className="bg-brand-50 text-left">
+          <thead className="text-left">
             <tr>
               {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', ...(stage === 'equipment' ? ['Vendor', 'Delivery date', 'Installation date'] : []), 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
                 <th key={h} className={TH}>{h}</th>
@@ -740,7 +740,7 @@ function DocStage({ r }: { r: InstallRecord }) {
     <Section title="Stage 6 · Documentation & account status" sub="View only: LOI / Affidavit / Agreement (Legal), WLA / payout (Finance), GST (Onboarding) and Apna App update here from their own module">
       <div className="-m-4 overflow-x-auto">
         <table className="w-full min-w-[720px] text-[13px]">
-          <thead className="bg-brand-50 text-left">
+          <thead className="text-left">
             <tr>
               {['Field', 'Status', 'Handled in', 'Documents'].map((h) => (
                 <th key={h} className={TH}>{h}</th>

@@ -21,7 +21,7 @@ const siteLink = (id: string) => `/master-data/sites/${encodeURIComponent(id)}`
 
 export default function EngineerMapping() {
   return (
-    <PageShell title="Engineer mapping" sub="Engineers are mapped by ATM ID (§12). Changing the engineer keeps the previous one in the site's history.">
+    <PageShell refresh={['sites', 'categories']} title="Engineer mapping" sub="Engineers are mapped by ATM ID (§12). Changing the engineer keeps the previous one in the site's history.">
       <HubLoad which={['sites', 'categories']}>
         <Body />
       </HubLoad>

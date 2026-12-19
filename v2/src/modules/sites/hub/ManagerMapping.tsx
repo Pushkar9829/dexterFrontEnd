@@ -19,7 +19,7 @@ type Ev = { target: { value: string } }
 
 export default function ManagerMapping() {
   return (
-    <PageShell title="Manager / RM mapping" sub="Each site is mapped to its Manager or Relationship Manager (§8.7). On change, the old mapping stays in history.">
+    <PageShell refresh={['sites']} title="Manager / RM mapping" sub="Each site is mapped to its Manager or Relationship Manager (§8.7). On change, the old mapping stays in history.">
       <HubLoad which={['sites']}>
         <Body />
       </HubLoad>

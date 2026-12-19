@@ -104,7 +104,7 @@ function Tracking() {
   ]
 
   return (
-    <PageShell
+    <PageShell refresh={['sites']}
       title="Legal tracking"
       sub="LOI → Affidavit → Agreement → KYC → PVC for every site (§18). Each stage has its own upload, verification and final status."
       actions={<Button variant="secondary" icon="download" onClick={() => downloadCsv('department-wise-legal-report', reportItems.map((i) => i.label), [reportItems.map((i) => String(i.value))])}>Download legal report</Button>}

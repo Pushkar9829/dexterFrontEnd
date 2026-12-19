@@ -22,7 +22,7 @@ type Ev = { target: { value: string } }
 
 export default function AccountMapping() {
   return (
-    <PageShell title="Account mapping" sub="Settlement account (WLA / Axis Indent / ICICI) and payout mapping for every site (§8.4, §17). An account change never deletes the old record — it moves to history.">
+    <PageShell refresh={['sites', 'categories']} title="Account mapping" sub="Settlement account (WLA / Axis Indent / ICICI) and payout mapping for every site (§8.4, §17). An account change never deletes the old record — it moves to history.">
       <HubLoad which={['sites', 'categories']}>
         <Body />
       </HubLoad>

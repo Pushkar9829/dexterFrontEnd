@@ -4,7 +4,7 @@
 import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled, uploadFile } from '@/lib/api'
-import { useMasterLoad } from '@/data/network'
+import { loadCategories, loadMasterAudit, loadNetwork, loadSites, useMasterLoad } from '@/data/network'
 import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Button, Card, CardHeader, DataTable as DsTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Segmented, Select, StatCard, Textarea } from '~/ds/ui'
 import { Tabs as DsTabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
@@ -13,11 +13,25 @@ import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 type Ev = { target: { value: string } }
 
 // ── Page shell: breadcrumb (Master Data) + title + description ─────────────
-export function PageShell({ title, sub, actions, children, back = true }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean }) {
+type Slice = 'sites' | 'categories' | 'network' | 'audit'
+/** Re-reads the given master-data slices from the server (API mode). */
+export const refreshSlices = (which: Slice[]) =>
+  Promise.all(which.map((w) => (w === 'sites' ? loadSites(true) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(true) : loadMasterAudit()))).catch(() => undefined)
+export function PageShell({ title, sub, actions, children, back = true, refresh }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean; refresh?: Slice[] }) {
+  const head = refresh ? (
+    <>
+      <Button variant="secondary" size="sm" icon="refresh" onClick={() => void refreshSlices(refresh)}>
+        Refresh
+      </Button>
+      {actions}
+    </>
+  ) : (
+    actions
+  )
   return (
     <div data-crisp-page className={`space-y-4 pb-8 ${CRISP_SCOPE}`}>
       <div>
-        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={actions} />
+        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={head} />
         {sub ? <p className="-mt-2 max-w-4xl text-[13px] text-muted">{sub}</p> : null}
       </div>
       {children}
