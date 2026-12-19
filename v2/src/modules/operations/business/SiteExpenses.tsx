@@ -16,7 +16,7 @@ import { EXPENSE_HEADS, businessStore, fromPaise, logPayout, monthLabel, pid, su
 import {
   SEED_MAKER, actor, bmLocal, checkerBlock, clearDraft, effectiveStatus, fyOf, getDraft, parseRupees, rollupStatus, rupeesInput, saveDraft, today, useBmLocal, type ExpenseSubmission, type FileRef,
 } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useUrlFilters } from '~/lib/listState'
 import { MiniTable, fmtSize, onSelect } from '../shared'
@@ -105,17 +105,19 @@ export default function SiteExpenses() {
 
   return (
     <OpsFrame title="Site expenses" crumb="Site expenses" meta={<Badge tone="info">Business Model</Badge>}>
-      <Card>
+      <Card className={CRISP_CARD}>
         <CardHeader title="Site / ATM details" />
         <div className="grid items-start gap-4 p-3 lg:grid-cols-[minmax(280px,1fr)_2.5fr]">
           <Field label="ATM ID" required error={siteErr && !site ? siteErr : undefined} hint={siteErr && site ? siteErr : undefined}>
             <div className="flex gap-2">
               <SearchInput className="flex-1" value={atmQuery} onChange={setAtmQuery} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && search()} placeholder="e.g. ATM008763" aria-label="ATM ID" />
-              <Button icon="search" onClick={search}>
+              <Button variant="secondary" icon="search" onClick={search}>
                 Search
               </Button>
               {values.atm || atmQuery ? (
-                <Button variant="ghost" icon="x" aria-label="Clear site" onClick={clearSite} />
+                <Button variant="secondary" icon="x" aria-label="Clear site" onClick={clearSite}>
+                  Clear
+                </Button>
               ) : null}
             </div>
           </Field>
@@ -140,7 +142,7 @@ export default function SiteExpenses() {
 
       <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} />
 
-      <Card className="flex flex-col overflow-hidden">
+      <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader
           title="Site expense history"
           description={site ? `ATM ${site.atmId}` : 'All Business Model sites: search an ATM to narrow'}
@@ -151,7 +153,7 @@ export default function SiteExpenses() {
                 {histMonths.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
               </Select>
               <Button size="sm" variant="secondary" icon="download" onClick={exportHistory}>
-                Export
+                Export CSV
               </Button>
             </div>
           }
@@ -190,11 +192,16 @@ export default function SiteExpenses() {
             { key: 'ao', header: 'Approved on', cell: (h: Hist) => <span className="whitespace-nowrap">{h.approvedOn ? dmyTime(h.approvedOn) : '—'}</span> },
             {
               key: 'act',
-              header: 'Action',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (h: Hist) => (
-                <span className="flex gap-1">
-                  <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${h.atmId} ${h.month}`} onClick={() => update({ open: h.key, atm: values.atm, month: values.month })} />
-                  <Button size="sm" variant="ghost" icon="download" aria-label={`Download ${h.atmId} ${h.month}`} onClick={() => downloadGroup(h.atmId, h.month)} />
+                <span className="flex gap-1 whitespace-nowrap">
+                  <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${h.atmId} ${h.month}`} onClick={() => update({ open: h.key, atm: values.atm, month: values.month })}>
+                    View
+                  </Button>
+                  <Button size="sm" variant="secondary" icon="download" aria-label={`Download ${h.atmId} ${h.month}`} onClick={() => downloadGroup(h.atmId, h.month)}>
+                    Download
+                  </Button>
                 </span>
               ),
             },
@@ -330,7 +337,7 @@ function ExpenseEntry({ site }: { site: Site | null }) {
   const off = !site
 
   return (
-    <Card>
+    <Card className={CRISP_CARD}>
       <CardHeader
         title="Expense entry"
         icon="fileText"
@@ -427,10 +434,12 @@ function ExpenseEntry({ site }: { site: Site | null }) {
                 </label>
               ),
               <span key="x" className="flex gap-1">
-                <Button size="sm" variant="ghost" icon="edit" aria-label="Edit" onClick={() => editRow(r)} />
+                <Button size="sm" variant="secondary" icon="edit" aria-label="Edit" onClick={() => editRow(r)}>
+                  Edit
+                </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="danger-outline"
                   icon="trash"
                   aria-label="Delete"
                   onClick={() => {
@@ -440,7 +449,9 @@ function ExpenseEntry({ site }: { site: Site | null }) {
                       setEntry(EMPTY_ENTRY)
                     }
                   }}
-                />
+                >
+                  Delete
+                </Button>
               </span>,
             ])}
           />
@@ -688,7 +699,7 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
                       Pay
                     </Button>
                     {st === 'Approved' ? (
-                      <Button size="sm" variant="ghost" onClick={() => markDue(e)}>
+                      <Button size="sm" variant="secondary" onClick={() => markDue(e)}>
                         Due
                       </Button>
                     ) : null}

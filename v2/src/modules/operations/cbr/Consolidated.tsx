@@ -10,7 +10,7 @@ import { dmy } from '@/data/cbrSites'
 import { KIND_META, type CashKind } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
 import { isoAddDays, masterOf, parseKind, toRow, type CashRow } from '@/pages/cbr/cashRows'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { day, inr, onSelect } from '../shared'
 import { GridTools, Popover, SortHead, reportLink, useGrid, type Col } from './gridTools'
@@ -112,7 +112,7 @@ export default function Consolidated() {
   const hasFilter = Boolean(q || from || to || g.activeFilters)
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={`Datewise ${kind === 'CBR' ? 'CBR' : 'cash loading'}`}
         singleLine
@@ -123,12 +123,20 @@ export default function Consolidated() {
             {isReport ? <Badge tone="info">View-only report</Badge> : null}
           </>
         }
+        actions={
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void master.loader.reload()}>
+            Refresh
+          </Button>
+        }
       />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-72" value={q} onChange={(v: string) => update({ q: v }, { replace: true })} placeholder="Search date, ATM / site ID, record, status" aria-label="Search" />
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'row' : 'rows'}
+          </p>
+          <span className="flex-1" />
           {/* client 13.12.2026: only the site filter is kept from the old summary box */}
-          <Select className="w-64!" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Change site" title="Change site">
+          <Select className="w-56! shrink-0" value={siteSel?.siteId ?? ''} onChange={onSelect((site) => update({ site }))} aria-label="Change site" title="Change site">
             <option value="">All sites · {siteOptions.length}</option>
             {siteOptions.map((s) => (
               <option key={s.siteId} value={s.siteId}>
@@ -136,15 +144,16 @@ export default function Consolidated() {
               </option>
             ))}
           </Select>
-          <div className="relative">
-            <Button variant="secondary" size="sm" icon="calendar" onClick={() => setRangeOpen((o) => !o)}>
+          <SearchInput className="w-60 min-w-40 shrink" value={q} onChange={(v: string) => update({ q: v }, { replace: true })} placeholder="Search date, ATM / site ID, record, status" aria-label="Search" />
+          <div className="relative shrink-0">
+            <Button variant="secondary" size="sm" icon="calendar" className="whitespace-nowrap" onClick={() => setRangeOpen((o) => !o)}>
               Date range · {rangeLabel}
             </Button>
             <Popover
               open={rangeOpen}
               onClose={() => setRangeOpen(false)}
               footer={
-                <Button size="sm" variant="ghost" onClick={() => update({ from: '', to: '' })}>
+                <Button size="sm" variant="secondary" onClick={() => update({ from: '', to: '' })}>
                   Clear
                 </Button>
               }
@@ -169,9 +178,10 @@ export default function Consolidated() {
           </div>
           {hasFilter ? (
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               icon="x"
+              className="shrink-0"
               onClick={() => {
                 g.setFilters({})
                 update({ q: '', from: '', to: '' })
@@ -180,8 +190,7 @@ export default function Consolidated() {
               Clear
             </Button>
           ) : null}
-          <span className="text-[12px] text-muted">{rows.length} rows</span>
-          <div className="ml-auto">
+          <div className="shrink-0">
             <GridTools cols={cols} g={g} />
           </div>
         </div>

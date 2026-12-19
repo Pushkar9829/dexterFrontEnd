@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { inrP } from '@/data/payout'
 import { forecastLoader } from '@/data/payoutApi'
 import { useRole } from '@/lib/rbac'
-import { Badge, Input, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Input, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { LoadNotice, PayoutDataNotice } from '~/modules/payouts/shared'
 import { PAYOUT_HIDDEN_NOTE, canReadPayout } from '~/shell/serverGates'
@@ -82,6 +82,8 @@ export function ForecastSwitch({ value, onChange }: { value: 'BM' | 'SF' | 'FFM'
   return (
     <Tabs
       inline
+      chips
+      className="!mb-0"
       value={value}
       onChange={(v: 'BM' | 'SF' | 'FFM' | 'ALF') => {
         if (v === value) return
@@ -104,7 +106,7 @@ export function ForecastSwitch({ value, onChange }: { value: 'BM' | 'SF' | 'FFM'
 export function OpsFrame({ title, crumb, meta, actions, sub, fill = false, children }: { title: ReactNode; crumb: string; meta?: ReactNode; actions?: ReactNode; sub?: ReactNode; fill?: boolean; children: ReactNode }) {
   const payout = useCanReadPayout()
   return (
-    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
+    <div {...(fill ? { 'data-fill': true } : {})} data-crisp-page className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'} ${CRISP_SCOPE}`}>
       {payout ? <PayoutDataNotice /> : <ForecastOnlyNotice />}
       <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} meta={meta} actions={actions} singleLine={fill} />
       {sub ? (

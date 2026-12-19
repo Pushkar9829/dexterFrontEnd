@@ -98,7 +98,7 @@ export default function TxnWeekly({ records }: { records: TxnRecord[] }) {
             </Select>
           </label>
         ))}
-        <Button size="sm" variant="ghost" icon="x" className="!flex-none" onClick={reset}>
+        <Button size="sm" variant="secondary" icon="x" className="!flex-none" onClick={reset}>
           Reset
         </Button>
       </div>

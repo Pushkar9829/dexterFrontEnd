@@ -3,18 +3,18 @@
 // checks, reason when the revised indent differs, bulk Submit / Approve / Reject with maker-checker, CSV export.
 // Filters are applied with Search (as before) and kept in the URL with the search box, page and rows per page.
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { apiEnabled, apiForecastStatus, apiSaveForecast } from '@/data/payoutApi'
+import { apiEnabled, apiForecastStatus, apiSaveForecast, forecastLoader } from '@/data/payoutApi'
 import { downloadCsv } from '@/lib/export'
 import { useAccess } from '@/lib/access'
 import { useSites } from '@/data/network'
 import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type ForecastRow, nowIso } from '@/data/payout'
 import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, DataTable, LinkButton, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { onSelect } from '../shared'
 import { useMasterLabel, useMasterOptions } from '~/lib/masters'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 import { ForecastSwitch, OpsFrame, RupeeInput, StatusTag, TotalsBar, dmy, rs, selectColumn, tableNum, useCanReadPayout } from './common'
 
 /** client 14.12.2026 (4:33 pm): BM Cash Forecast and SF (self funding) Cash Forecast, one page with tabs. */
@@ -240,7 +240,6 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
       fill
       meta={
         <span className="flex items-center gap-1.5 whitespace-nowrap">
-          <Badge>{kpi.siteCount} {kind} sites</Badge>
           <span title={`Forecast date ${dmy(applied.date)}`}>
             <Badge tone="brand">{dmy(applied.date)}</Badge>
           </span>
@@ -252,12 +251,12 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
       actions={
         <>
           {/* the ALF register holds the additional loading fund requests raised from these forecasts */}
-          <Link to="/operations/alf" className="text-[13px] font-medium whitespace-nowrap text-brand-700 hover:underline">
+          <LinkButton to="/operations/alf" size="sm" variant="secondary" icon="listChecks">
             ALF register
-          </Link>
+          </LinkButton>
           <ForecastSwitch value={kind} onChange={switchKind} />
-          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-            Export Excel
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void forecastLoader.reload()}>
+            Refresh
           </Button>
           <Button size="sm" icon="plus" onClick={() => (setEntry(EMPTY_ENTRY), setEntryErr({}), setEntryOpen(true))}>
             Add forecast
@@ -265,40 +264,54 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
         </>
       }
     >
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length}</span> {rows.length === 1 ? 'forecast' : 'forecasts'}
+          </p>
+          <span className="flex-1" />
           <Input
             type="date"
-            className="!min-w-0 !flex-none w-36!"
+            className="w-36! shrink-0"
             value={pending.date}
             invalid={!!dateErr}
             title={dateErr || 'Forecast date (required)'}
             aria-label="Forecast date"
             onChange={onSelect((date) => setPending((p) => ({ ...p, date })))}
           />
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search forecasts" />
-          <Select value={pending.bank} aria-label="Bank" onChange={onSelect((bank) => setPending((p) => ({ ...p, bank })))}>
-            <option value="all">All banks</option>
-            {opts.banks.map((o) => <option key={o}>{o}</option>)}
-          </Select>
-          <Select value={pending.state} aria-label="State" onChange={onSelect((state) => setPending((p) => ({ ...p, state, city: 'all' })))}>
-            <option value="all">All states</option>
-            {opts.states.map((o) => <option key={o}>{o}</option>)}
-          </Select>
-          <Select value={pending.city} aria-label="City" onChange={onSelect((city) => setPending((p) => ({ ...p, city })))}>
-            <option value="all">All cities</option>
-            {opts.cities.map((o) => <option key={o}>{o}</option>)}
-          </Select>
-          <Input value={pending.atm} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (press Enter or Search)" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
-          <Select value={pending.status} aria-label="Forecast status" onChange={onSelect((status) => setPending((p) => ({ ...p, status })))}>
+          <Select className="w-40! shrink-0" value={pending.status} aria-label="Forecast status" onChange={onSelect((status) => setPending((p) => ({ ...p, status })))}>
             <option value="all">All status</option>
             {STATUSES.map((o) => <option key={o}>{o}</option>)}
           </Select>
-          <Button className="!min-w-0 !flex-none" size="sm" icon="search" onClick={runSearch}>
+          <SearchInput className="w-52 min-w-32 shrink" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search forecasts" />
+          <FiltersButton count={[pending.bank, pending.state, pending.city].filter((v) => v !== 'all').length + (pending.atm ? 1 : 0)} onReset={reset}>
+            <FilterField label="Bank">
+              <Select value={pending.bank} aria-label="Bank" onChange={onSelect((bank) => setPending((p) => ({ ...p, bank })))}>
+                <option value="all">All banks</option>
+                {opts.banks.map((o) => <option key={o}>{o}</option>)}
+              </Select>
+            </FilterField>
+            <FilterField label="State">
+              <Select value={pending.state} aria-label="State" onChange={onSelect((state) => setPending((p) => ({ ...p, state, city: 'all' })))}>
+                <option value="all">All states</option>
+                {opts.states.map((o) => <option key={o}>{o}</option>)}
+              </Select>
+            </FilterField>
+            <FilterField label="City">
+              <Select value={pending.city} aria-label="City" onChange={onSelect((city) => setPending((p) => ({ ...p, city })))}>
+                <option value="all">All cities</option>
+                {opts.cities.map((o) => <option key={o}>{o}</option>)}
+              </Select>
+            </FilterField>
+            <FilterField label="ATM ID">
+              <Input value={pending.atm} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (press Enter or Search)" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
+            </FilterField>
+          </FiltersButton>
+          <Button className="shrink-0" size="sm" variant="secondary" icon="search" onClick={runSearch}>
             Search
           </Button>
-          <Button className="!min-w-0 !flex-none" size="sm" variant="ghost" icon="refresh" onClick={reset}>
-            Reset
+          <Button className="shrink-0" size="sm" variant="secondary" icon="download" onClick={exportCsv}>
+            Export CSV
           </Button>
         </div>
         {dateErr ? <p className="shrink-0 border-b border-line bg-danger-50 px-3 py-1 text-[12px] text-danger-700">{dateErr}</p> : null}
@@ -313,14 +326,11 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
               <Button size="sm" variant="secondary" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
                 Approve
               </Button>
-              <Button size="sm" variant="danger" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
+              <Button size="sm" variant="danger-outline" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
                 Reject
               </Button>
             </>
           ) : null}
-          <Button size="sm" variant="ghost" icon="download" onClick={exportCsv}>
-            Download
-          </Button>
         </div>
         <DataTable
           rows={visible}
@@ -343,9 +353,10 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
             { key: 'status', header: 'Status', cell: (r: ForecastRow) => <StatusTag status={r.status} /> },
             {
               key: 'act',
-              header: 'Action',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: ForecastRow) => (
-                <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted' || r.status === 'Approved'} onClick={() => edit(r)}>
+                <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted' || r.status === 'Approved'} onClick={() => edit(r)}>
                   Edit
                 </Button>
               ),
@@ -379,7 +390,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
             </Button>
             {entry.id || entry.atmId ? (
               <Button
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setEntry(EMPTY_ENTRY)
                   setEntryErr({})

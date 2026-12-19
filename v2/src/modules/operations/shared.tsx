@@ -128,7 +128,7 @@ export function MiniTable({ heads, rows, empty }: { heads: string[]; rows: React
         <thead>
           <tr>
             {heads.map((h) => (
-              <th key={h} className="border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800">
+              <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase">
                 {h}
               </th>
             ))}

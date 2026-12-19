@@ -129,7 +129,7 @@ export default function Overview() {
             {plural(d.all.length, 'complaint')} received {fmtDate(`${from}T12:00:00+05:30`)} – {fmtDate(`${to}T12:00:00+05:30`)} · {d.open.length} still open
           </span>
         ) : null}
-        <Button className="ml-auto" size="sm" variant="ghost" icon="refresh" onClick={data.reload}>
+        <Button className="ml-auto" size="sm" variant="secondary" icon="refresh" onClick={data.reload}>
           Refresh
         </Button>
       </div>

@@ -7,7 +7,7 @@ import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
 import { TDS_ACTIONS, loadTdsAccessLogs, reviewTdsAsync, tdsLoader, useTdsLetters, withdrawTdsAsync, type TdsDoc } from '@/data/tdsLetters'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, CRISP_CARD, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -89,22 +89,27 @@ export default function TdsList() {
   const probeDocs = docs.filter((d) => d.frId === values.probe && d.status === 'Active')
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="TDS Letters – Monthly Upload Status"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS Letters' }]}
         actions={
-          rights.create ? (
-            <Button icon="plus" onClick={() => navigate('/operations/tds/upload')}>
-              Upload TDS Letter
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void tdsLoader.reload()}>
+              Refresh
             </Button>
-          ) : null
+            {rights.create ? (
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/tds/upload')}>
+                Upload TDS Letter
+              </Button>
+            ) : null}
+          </>
         }
       />
       <p className="-mt-2 mb-2 text-[13px] text-muted">View and manage TDS letters uploaded by franchises for the selected month.</p>
       <PageSwitch items={TDS_PAGES} active="/operations/tds" />
 
-      <Card className="mb-3 shrink-0">
+      <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and manage TDS letter records." />
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="Month & Year" required>
@@ -162,24 +167,25 @@ export default function TdsList() {
           </div>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">
-          <Button className="mr-auto" variant="ghost" size="sm" icon={extra ? 'x' : 'plus'} onClick={() => setExtra((o) => !o)}>
+          <Button className="mr-auto" variant="secondary" size="sm" icon={extra ? 'x' : 'plus'} onClick={() => setExtra((o) => !o)}>
             {extra ? 'Hide extra filters' : 'Add Filter Option'}
           </Button>
           {rights.export ? (
-            <Button variant="secondary" icon="download" onClick={exportRows}>
-              Download
+            <Button variant="secondary" size="sm" icon="download" onClick={exportRows}>
+              Export CSV
             </Button>
           ) : null}
-          <Button icon="search" onClick={() => update({ ...draft, month: draft.month === todayIso().slice(0, 7) ? '' : draft.month })}>Search</Button>
-          <Button variant="secondary" icon="refresh" onClick={clearAll}>Reset</Button>
+          <Button variant="secondary" size="sm" icon="search" onClick={() => update({ ...draft, month: draft.month === todayIso().slice(0, 7) ? '' : draft.month })}>Search</Button>
+          <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Reset</Button>
         </div>
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader icon="fileText" tone="brand" title={`TDS Letters Upload Status – ${periodLabel(month)}`} action={<span className="text-[12px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         <div className="shrink-0 border-b border-line px-3 pt-2">
           <Tabs
-            className="mb-0! border-b-0!"
+            chips
+            className="mb-2!"
             value={tab}
             onChange={(v: string) => update({ tab: v === 'master' ? '' : v })}
             tabs={[

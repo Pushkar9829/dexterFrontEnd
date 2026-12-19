@@ -11,12 +11,13 @@ import { useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { errMsg } from '@/data/opsApi'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { inr, onSelect, todayIso } from '../shared'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 import { RupeeInput, dmy } from '../business/common'
 
 export const ALF_TYPES = ['Monthly', 'Weekend'] as const
@@ -81,7 +82,7 @@ export default function AlfForecastSheet({ nav, onOpenSf }: { nav?: ReactNode; o
   )
   if (!apiEnabled)
     return (
-      <div className="flex flex-col">
+      <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
         {header()}
         <Alert tone="info" title="Live server only">The ALF Forecast form saves to the server. Sign in to the live app to use it.</Alert>
       </div>
@@ -121,12 +122,12 @@ function SheetList({ header, onNew, onOpen }: { header: Header; onNew: () => voi
     )
   const offset = (page - 1) * limit
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       {header(
         undefined,
         <>
-          <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={exportCsv}>
-            Export CSV
+          <Button variant="secondary" size="sm" icon="refresh" onClick={sheet.reload}>
+            Refresh
           </Button>
           <Button size="sm" icon="plus" onClick={onNew}>
             New ALF forecast
@@ -143,31 +144,39 @@ function SheetList({ header, onNew, onOpen }: { header: Header; onNew: () => voi
           </span>
         ) : null,
       )}
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM ID, FR name, mobile, purpose" aria-label="Search ALF forecasts" />
-          <Select value={values.type} onChange={onSelect((type) => update({ type }))} aria-label="ALF type">
-            <option value="">All ALF types</option>
-            {[...ALF_TYPES, 'Weekly'].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.src} onChange={onSelect((src) => update({ src }))} aria-label="Records">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'forecast' : 'forecasts'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.src} onChange={onSelect((src) => update({ src }))} aria-label="Records">
             <option value="">All records ({all.length})</option>
             <option value="alf">ALF forecasts ({k?.alf ?? 0})</option>
             <option value="sf">Older SF forecasts ({k?.legacySf ?? 0})</option>
           </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => (search.reset(), update({ q: '', status: '', type: '', src: '' }))}>
-              Clear
-            </Button>
-          ) : null}
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, FR name, mobile, purpose" aria-label="Search ALF forecasts" />
+          <FiltersButton count={[values.type, values.status].filter(Boolean).length} onReset={() => update({ status: '', type: '' })}>
+            <FilterField label="ALF type">
+              <Select value={values.type} onChange={onSelect((type) => update({ type }))} aria-label="ALF type">
+                <option value="">All ALF types</option>
+                {[...ALF_TYPES, 'Weekly'].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Status">
+              <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+                <option value="">All statuses</option>
+                {STATUSES.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
         {sheet.error && !all.length ? (
           <ErrorState message={`Could not load the ALF forecasts: ${sheet.error}`} onRetry={sheet.reload} />
@@ -219,14 +228,14 @@ function EditLoader({ id, header, onSaved, onCancel }: { id: string; header: Hea
   if (rec.loading && !rec.data) return <Loading />
   if (rec.error || !rec.data)
     return (
-      <div className="flex flex-col">
+      <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
         {header(id)}
         <ErrorState message={`Could not load ${id}: ${rec.error ?? 'not found'}`} onRetry={rec.reload} />
       </div>
     )
   if (!editable(rec.data.status))
     return (
-      <div className="flex flex-col">
+      <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
         {header(id)}
         <Alert tone="warning" title={`${rec.data.status} — locked`}>
           Only Draft or Rejected ALF forecasts can be edited.{' '}
@@ -315,7 +324,7 @@ function AlfForm({ rec, header, onSaved, onCancel }: { rec?: AlfFc; header: Head
 
   const types: string[] = rec && !ALF_TYPES.includes(rec.type as (typeof ALF_TYPES)[number]) ? [...ALF_TYPES, rec.type] : [...ALF_TYPES]
   return (
-    <div className="flex flex-col">
+    <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       {header(rec ? `Edit ${rec.alfFcId}` : 'New')}
       <Card>
         <CardHeader title={rec ? `Edit ${rec.alfFcId}` : 'New ALF forecast'} description="Step 1 of 3 — Save. Then review on the View step and Submit (the email goes out on Submit)." />
@@ -383,7 +392,7 @@ function AlfView({ id, header, onEdit, onDone }: { id: string; header: Header; o
   if (rec.loading && !r) return <Loading />
   if (rec.error || !r)
     return (
-      <div className="flex flex-col">
+      <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
         {header(id)}
         <ErrorState message={`Could not load ${id}: ${rec.error ?? 'not found'}`} onRetry={rec.reload} />
       </div>
@@ -416,7 +425,7 @@ function AlfView({ id, header, onEdit, onDone }: { id: string; header: Header; o
   }
   const canEdit = editable(r.status)
   return (
-    <div className="flex flex-col">
+    <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       {header(
         id,
         <>

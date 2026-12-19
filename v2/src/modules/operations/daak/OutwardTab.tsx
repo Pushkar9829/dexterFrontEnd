@@ -18,7 +18,7 @@ import {
 import { canApprove, canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { searchAddresses, type PickedFile } from '@/pages/operations/recon2/util'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -28,6 +28,7 @@ import { onSelect } from '../shared'
 import { AddressEditor } from './AddressTab'
 import { AuditPanel, BASE, ComboAdd, FileChip, FilePick, Info, SelectF, TextF, deliveryTone, expenseTone, fmtDt, rupees } from './ui'
 import { BY_HAND, CHEQUE_BANKS, DAK_BRANCHES, DAK_DEPARTMENTS, DISPATCH_BRANCHES, EMAIL_RE, addDakMasterAsync, outX, useDakMasterOptions, withCurrent, type DakMasterKind, type OutwardExtras } from './sumitFields'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 
 /** Staff picker entry: name + employee code (Employee master id, e.g. EMP-013). */
 type Staff = { id: string; name: string }
@@ -91,7 +92,7 @@ function ChequeRows({ rows, onChange }: { rows: OutwardCheque[]; onChange: (rows
           <MoneyInput aria-label={`Cheque ${i + 1} — Amount`} value={Math.round((r.amount || 0) * 100)} onChange={(p: number | null) => set(i, { amount: Math.max(0, (p ?? 0) / 100) })} />
           <Input aria-label={`Cheque ${i + 1} — Payee / Issued To`} placeholder="Payee / issued to" value={r.payee} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, { payee: e.target.value })} />
           <Input aria-label={`Cheque ${i + 1} — Purpose / Remark`} placeholder="Purpose / remark" value={r.purpose} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, { purpose: e.target.value })} />
-          <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove cheque ${i + 1}`} title="Remove this cheque" disabled={rows.length === 1} onClick={() => onChange(renumber(rows.filter((_, j) => j !== i)))} />
+          <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Remove cheque ${i + 1}`} title="Remove this cheque" disabled={rows.length === 1} onClick={() => onChange(renumber(rows.filter((_, j) => j !== i)))} />
         </div>
       ))}
       <datalist id="dak-cheque-banks">
@@ -119,7 +120,7 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
         <span className="text-[12px] font-semibold">
           Address Master ID <span className="text-danger-600">*</span>
         </span>
-        <Button size="sm" variant="ghost" icon="plus" className="ml-auto" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="secondary" icon="plus" className="ml-auto" onClick={() => setAdding(true)}>
           New address
         </Button>
       </div>
@@ -624,8 +625,12 @@ export default function OutwardTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> outward dak
+          </p>
+          <span className="flex-1" />
           <Select className="w-48! shrink-0" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Delivery status">
             <option value="">All statuses ({outward.length})</option>
             {DELIVERY_STATUSES.map((s) => (
@@ -634,46 +639,37 @@ export default function OutwardTab() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search Records — Dak ID, Docket, Party, Contents, address, expense ref…" aria-label="Search Records" title="Search Records" />
-          <Select className="w-44! shrink-0" value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </Select>
-          <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
-            <option value="">All Couriers</option>
-            {withCurrent(courierOptions, values.courier).map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-          {hasFilter ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="x"
-              onClick={() => {
-                search.reset()
-                update({ q: '', status: '', branch: '', courier: '' })
-              }}
-            >
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search Dak ID, Docket, Party, Contents, address, expense ref…" aria-label="Search Records" title="Search Records" />
+          <FiltersButton count={[values.branch, values.courier].filter(Boolean).length} onReset={() => (search.reset(), update({ q: '', status: '', branch: '', courier: '' }))}>
+            <FilterField label="Branch / Hub">
+            <Select value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
+              <option value="">All Branches</option>
+              {branches.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </Select>
+            </FilterField>
+            <FilterField label="Courier Provider">
+            <Select value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
+              <option value="">All Couriers</option>
+              {withCurrent(courierOptions, values.courier).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+          Export CSV
+          </Button>
+          {canEdit ? (
+            <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
+              New outward dak
             </Button>
-          ) : null}
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-              Export
-            </Button>
-            {canEdit ? (
-              <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
-                New outward dak
-              </Button>
-            ) : (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
-                <Icon name="lock" size={12} /> View only
-              </span>
-            )}
-          </div>
+          ) : (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+              <Icon name="lock" size={12} /> View only
+            </span>
+          )}
         </div>
         <DataTable
           rows={rows.slice((page - 1) * limit, page * limit)}
@@ -690,7 +686,7 @@ export default function OutwardTab() {
             { key: 'chg', header: 'Charges / paid by', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-[11px] text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
             { key: 'exp', header: 'Expense ref.', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (r.expenseRef ? <span className="font-semibold text-success-700">{r.expenseRef}</span> : <span className="text-muted">—</span>) },
             { key: 'del', header: 'Delivery', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-[11px] text-success-700">POD ✓</div> : null}</>) },
-            { key: 'open', header: '', className: 'whitespace-nowrap', cell: (r: OutwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: OutwardDak) => <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

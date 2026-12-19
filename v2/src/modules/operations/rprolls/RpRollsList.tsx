@@ -16,13 +16,14 @@ import { readTable } from '@/pages/payout/monthly/parse'
 import {
   COURIER_LIST, DELIVERY_STATUSES, RP_API_STATUSES, RP_MACHINE_TYPES, STATES_LIST, rpMachineOf, bulkUploadRpRollsAsync, updateRpRollAsync, deleteRpRollAsync, getStoredRpRolls, resetStoredRpRolls, rpDateToIso, rpLoader, rpStore, saveStoredRpRolls, type RpBulkResult, type RpRollRecord,
 } from '@/data/rpRolls'
-import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { resolveSite } from '~/lib/siteRef'
 import { DropZone, fmtSize, onSelect } from '../shared'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 
 type SortField = 'sn' | 'atmId' | 'machineType' | 'franchiseeName' | 'mobile' | 'frAddressWithPin' | 'dispatchedViaCourierName' | 'docketNo' | 'dispatchDate' | 'deliveryStatusDate' | 'status'
 const SORTABLE: SortField[] = ['sn', 'atmId', 'machineType', 'franchiseeName', 'mobile', 'frAddressWithPin', 'dispatchedViaCourierName', 'docketNo', 'dispatchDate', 'deliveryStatusDate', 'status']
@@ -156,22 +157,21 @@ export default function RpRollsList() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="RP rolls"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls' }]}
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Badge>{total} records</Badge>
             {!apiEnabled ? <Badge tone="warning">Sample data</Badge> : null}
             {pendingRequests ? <Badge tone="info" dot title="Franchise app requests waiting for a dispatch (use the edit button on the row)">{pendingRequests} franchise request{pendingRequests === 1 ? '' : 's'} to dispatch</Badge> : null}
           </span>
         }
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="download" disabled={!total} onClick={() => exportCsv('csv')}>
-              CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={restore}>
+              {apiEnabled ? 'Refresh' : 'Restore template data'}
             </Button>
             <Button variant="secondary" size="sm" icon="file" disabled={!total} onClick={() => exportCsv('excel')}>
               For Excel
@@ -195,39 +195,47 @@ export default function RpRollsList() {
             <p className={`min-w-0 flex-1 truncate ${apiEnabled ? 'text-muted' : 'text-warning-700'}`} title={note}>
               {note}
             </p>
-            <button type="button" className="shrink-0 whitespace-nowrap text-muted underline hover:text-brand-700" onClick={restore}>
-              {apiEnabled ? 'Reload from the server' : 'Restore initial template data'}
-            </button>
           </div>
         )
       })()}
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery Status" title="Delivery Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Delivery Status" title="Delivery Status">
             {DELIVERY_STATUSES.map((s) => (
               <option key={s} value={s === 'All Status' ? '' : s}>
                 {s === 'All Status' ? 'All statuses' : s} ({statusCount(s)})
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ATM ID, franchise, mobile, POD, docket, logistics…" aria-label="Search" />
-          <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
-            {STATES_LIST.map((s) => (
-              <option key={s} value={s === 'All States' ? '' : s}>
-                {s === 'All States' ? 'All states' : s}
-              </option>
-            ))}
-          </Select>
-          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }, { replace: true }))} aria-label="Dispatch date from" title="Dispatched from" />
-          <Input type="date" className="!min-w-0 !flex-none w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }, { replace: true }))} aria-label="Dispatch date to" title="Dispatched to" />
-          <Button className="!min-w-0 !flex-none" variant={extraCount ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
-            More{extraCount ? ` (${extraCount})` : ''}
-          </Button>
-          {hasFilter ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, franchise, mobile, POD, docket, logistics…" aria-label="Search" />
+          <FiltersButton count={[values.state, values.from || values.to].filter(Boolean).length + extraCount} onReset={() => update({ state: '', from: '', to: '', courier: '', pin: '', machine: '' })}>
+            <FilterField label="State">
+              <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
+                {STATES_LIST.map((s) => (
+                  <option key={s} value={s === 'All States' ? '' : s}>
+                    {s === 'All States' ? 'All states' : s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Dispatch date">
+              <span className="flex items-center gap-1.5">
+                <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }, { replace: true }))} aria-label="Dispatch date from" title="Dispatched from" />
+                <span className="text-muted">–</span>
+                <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }, { replace: true }))} aria-label="Dispatch date to" title="Dispatched to" />
+              </span>
+            </FilterField>
+            <Button variant="secondary" size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
+              More filters{extraCount ? ` (${extraCount})` : ''}
             </Button>
-          ) : null}
+          </FiltersButton>
+          <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!total} onClick={() => exportCsv('csv')}>
+            Export CSV
+          </Button>
         </div>
         {apiEnabled && load.error && records.length ? (
           <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void rpLoader.reload()}>Retry</Button>}>
@@ -265,17 +273,25 @@ export default function RpRollsList() {
               { key: 'status', header: head('Current Status', 'status'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
               {
                 key: 'act',
-                header: 'Action',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: RpRollRecord) => (
                   <span className="inline-flex gap-1 whitespace-nowrap">
-                    <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={() => setViewing(r)} />
+                    <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={(e: React.MouseEvent) => (e.stopPropagation(), setViewing(r))}>
+                      View
+                    </Button>
                     {apiEnabled ? (
-                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.docketNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={() => setFilling(r)} />
+                      <Button size="sm" variant="secondary" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.docketNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setFilling(r))}>
+                        Edit
+                      </Button>
                     ) : (
-                      <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit in the entry form" onClick={() => navigate(editPath(r))} />
+                      <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit in the entry form" onClick={(e: React.MouseEvent) => (e.stopPropagation(), navigate(editPath(r)))}>
+                        Edit
+                      </Button>
                     )}
-                    <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={() => askDelete(r)} />
+                    <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={(e: React.MouseEvent) => (e.stopPropagation(), askDelete(r))}>
+                      Delete
+                    </Button>
                   </span>
                 ),
               },
@@ -465,7 +481,7 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
             <p className="text-[12px] text-muted">Required per row: ATM ID, Logistic Name, Docket No. and Dispatch Date (POD Number and Machine Type optional; machine type defaults from the Site Master). Franchise, state and PIN come from the Site Master.</p>
             <div className="flex items-center justify-between text-[12px] text-muted">
               <span>Need the standard template?</span>
-              <Button size="sm" variant="ghost" icon="download" onClick={onSample}>Download sample CSV</Button>
+              <Button size="sm" variant="secondary" icon="download" onClick={onSample}>Download sample CSV</Button>
             </div>
           </>
         )}

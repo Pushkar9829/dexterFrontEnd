@@ -4,7 +4,7 @@
 // chooser, CSV export, row click → record (or the datewise register), print, edit mode with open / create links and
 // "Record counter clear". Edit is hidden in report mode (`?source=report`).
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { SiteRef, resolveSite } from '~/lib/siteRef'
 import { downloadCsv } from '@/lib/export'
 import { useReportMode } from '@/hooks/useReportMode'
@@ -13,8 +13,7 @@ import { cbrMaster, counterLoader, counterStore, recordCounterClear, type CashKi
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { apiEnabled } from '@/data/opsApi'
 import { formPathOf, isUploaded, isoAddDays } from '@/pages/cbr/cashRows'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
+import { PIN_ACTIONS, LinkButton, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { StatusPill, day, onSelect } from '../shared'
 import { GridTools, PrintStyle, reportLink, useGrid, type Col } from './gridTools'
@@ -123,7 +122,7 @@ export default function EodSummary() {
   const loadError = apiEnabled ? cbrLoad.error || clLoad.error : ''
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-3 pb-8 ${CRISP_SCOPE}`}>
       <PrintStyle />
       <div className="no-print">
         <PageHeader
@@ -193,16 +192,17 @@ export default function EodSummary() {
               ? [
                   {
                     key: 'action',
-                    header: 'Action',
+                    header: 'Actions',
+                    ...PIN_ACTIONS,
                     cell: (r: UploadRow) =>
                       r.rec ? (
-                        <Link to={recPath(r.rec.id)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
-                          <Icon name="externalLink" size={13} /> Open {r.rec.id}
-                        </Link>
+                        <LinkButton to={recPath(r.rec.id)} size="sm" variant="secondary" icon="eye">
+                          Open {r.rec.id}
+                        </LinkButton>
                       ) : (
-                        <Link to={formPathOf(r.kind)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-700 hover:underline">
-                          <Icon name="plus" size={13} /> Create {r.kind === 'CBR' ? 'CBR' : 'cash loading'}
-                        </Link>
+                        <LinkButton to={formPathOf(r.kind)} size="sm" variant="secondary" icon="plus">
+                          Create {r.kind === 'CBR' ? 'CBR' : 'cash loading'}
+                        </LinkButton>
                       ),
                   },
                 ]
@@ -248,9 +248,10 @@ export default function EodSummary() {
                   { key: 'by', header: 'Recorded by', cell: (c: CounterRow) => c.by || <span className="text-muted">—</span> },
                   {
                     key: 'action',
-                    header: 'Action',
+                    header: 'Actions',
+                    ...PIN_ACTIONS,
                     cell: (c: CounterRow) => (
-                      <Button size="sm" variant="ghost" icon="refresh" onClick={() => setClearing({ atmId: c.atmId, at: nowLocal() })}>
+                      <Button size="sm" variant="secondary" icon="refresh" onClick={() => setClearing({ atmId: c.atmId, at: nowLocal() })}>
                         Record counter clear
                       </Button>
                     ),

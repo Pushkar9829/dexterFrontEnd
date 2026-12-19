@@ -11,7 +11,7 @@ import {
 } from '@/data/eodStore'
 import { apiEnabled } from '@/data/opsApi'
 import { FLOW_STEPS, nextActionOf, stepOf } from '@/pages/operations/eod2/flow'
-import { Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -61,7 +61,7 @@ export default function EodRecordPage() {
   const docketMail = emails.find((e) => e.templateCode === 'EOD_DOCKET')
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.id}
         breadcrumbs={crumbs}
@@ -382,7 +382,7 @@ function FileValue({ name, fileId }: { name: string; fileId?: string }) {
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span className="truncate" title={name}>{name}</span>
       {fileId && apiEnabled ? (
-        <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${name}`} title="View Uploaded File" onClick={() => void openFile(fileId).catch((e: Error) => toast.error(e.message))} />
+        <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${name}`} title="View Uploaded File" onClick={() => void openFile(fileId).catch((e: Error) => toast.error(e.message))} />
       ) : null}
     </span>
   )

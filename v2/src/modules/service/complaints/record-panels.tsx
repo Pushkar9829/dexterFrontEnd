@@ -55,7 +55,7 @@ export function NotFound({ complaintId, error, onRetry }: { complaintId: string;
     <div>
       <PageHeader title={complaintId} breadcrumbs={[{ label: 'Complaints', to: rep(BASE) }]} />
       <Card>
-        <CardHeader title={`Complaint ${complaintId} could not be opened`} icon="alertCircle" description={error} action={<Button size="sm" variant="ghost" icon="refresh" onClick={onRetry}>Try again</Button>} />
+        <CardHeader title={`Complaint ${complaintId} could not be opened`} icon="alertCircle" description={error} action={<Button size="sm" variant="secondary" icon="refresh" onClick={onRetry}>Try again</Button>} />
         <div className="grid gap-3 px-4 py-3">
           <p className="text-[13px] text-muted">Search by complaint ID, docket number or ATM ID, or open a recent complaint.</p>
           <form
@@ -409,7 +409,7 @@ export function FollowUpTasksCard({ c, local, canEdit, now }: { c: ApiComplaint;
         action={
           <span className="flex gap-2">
             {tasks.length ? (
-              <Button size="sm" variant="ghost" icon="download" onClick={exportRows}>
+              <Button size="sm" variant="secondary" icon="download" onClick={exportRows}>
                 Export
               </Button>
             ) : null}

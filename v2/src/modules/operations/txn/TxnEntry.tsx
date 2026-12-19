@@ -6,7 +6,7 @@ import { IMPORT_HEADERS, TXN_SPLIT, commitImportAsync, createTxnAsync, emptyTxnI
 import { useSites, type Site } from '@/data/network'
 import { AtmSearch, FetchedBoxes, FormFooter } from '../sumitForm'
 import { frNameOf } from '@/data/eodStore'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, Field, Input, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, Field, Input, PageHeader, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -22,9 +22,9 @@ export default function TxnEntry() {
   if (!rights.create) return <NoAccess what="entering transaction data" />
   const done = () => navigate('/operations/txn-data')
   return (
-    <div className="space-y-3">
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader title="Daily TXN Data" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data', to: '/operations/txn-data' }, { label: 'Daily TXN Data' }]} />
-      <Tabs value={tab} onChange={(v: string) => update({ tab: v === 'manual' ? '' : v }, { replace: true })} tabs={[{ value: 'manual', label: 'Manual entry' }, { value: 'import', label: 'Import file' }]} />
+      <Tabs chips value={tab} onChange={(v: string) => update({ tab: v === 'manual' ? '' : v }, { replace: true })} tabs={[{ value: 'manual', label: 'Manual entry' }, { value: 'import', label: 'Import file' }]} />
       {tab === 'manual' ? <ManualEntry onDone={done} /> : <ImportFile onDone={done} />}
     </div>
   )
@@ -291,7 +291,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <DropZone className="min-w-64 flex-1" label="Choose CSV" hint="Drop a .csv file here or click to choose" onFile={load} />
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 setText(sampleCsv())

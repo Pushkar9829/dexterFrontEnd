@@ -34,7 +34,7 @@ import {
 import { canApprove, canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { sourceLabel, sourceRecordsFor } from '@/pages/operations/recon2/atmDirectory'
 import { uploadPicked } from '@/pages/operations/recon2/util'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { AuditPanel, FTD_BASE, FilePick, Info, ReasonDialog, SignedInAs, SiteLink, SourceBox, Stepper, Timeline, errText, fmtDt, ftdEmailStatus, must, rupees, useFreshRecord, useNow, useRep, type PickedFile } from './shared'
@@ -392,7 +392,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
   })()
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] pb-12">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1280px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.id}
         breadcrumbs={[{ label: 'Disputes', to: rep(FTD_BASE) }]}
@@ -518,7 +518,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                       {!f.done && crm ? (
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="secondary"
                           className="ml-auto"
                           onClick={() => {
                             completeFtdFollowUp(r.id, f.id)

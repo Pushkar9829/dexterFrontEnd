@@ -41,7 +41,7 @@ import {
 import { canApprove, canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { sourceLabel, sourceRecordsFor } from '@/pages/operations/recon2/atmDirectory'
 import { uploadPicked, useReminderProcessor } from '@/pages/operations/recon2/util'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import {
@@ -191,7 +191,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] pb-12">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1320px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.id}
         breadcrumbs={[{ label: 'Charge-backs', to: rep(CB_BASE) }]}
@@ -824,7 +824,7 @@ function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: bo
         ) : null}
         {canEdit ? (
           <div className="flex justify-end">
-            <Button size="sm" icon="checkCircle" loading={busy} disabled={!dirty} onClick={() => void save()}>
+            <Button size="sm" variant="secondary" icon="checkCircle" loading={busy} disabled={!dirty} onClick={() => void save()}>
               Save remarks
             </Button>
           </div>

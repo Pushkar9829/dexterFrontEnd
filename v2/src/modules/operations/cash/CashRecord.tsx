@@ -7,7 +7,7 @@ import { useAccess } from '@/lib/access'
 import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
 import { CORRECTABLE, canApproveRole, canCreateRole, canVerifyRole, clBalance, type CashRecord, type CorrectableKey, type Result } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
-import { Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, DetailList, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { DropZone, MiniTable, ReasonDialog, Section, StatusPill, day, fmtSize, inr, onSelect, statusLabel, when } from '../shared'
@@ -80,7 +80,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const emails = wf.emails.filter((e) => e.refId === rec.id)
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title={rec.id}
         breadcrumbs={crumbs}
@@ -140,7 +140,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
       {rec.status === 'Returned for Correction' ? <Alert tone="warning" title={`Returned by ${rec.trail.returnedBy ?? '—'}`}>{rec.trail.returnReason}</Alert> : null}
       {rec.status === 'Rejected' ? <Alert tone="error" title={`Rejected by ${rec.trail.returnedBy ?? '—'}`}>{rec.rejectReason}</Alert> : null}
 
-      <Tabs
+      <Tabs chips
         param="view"
         tabs={[
           { value: 'details', label: 'Details' },
@@ -365,10 +365,10 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
             when(d.at),
             editable ? (
               <span key="a" className="flex justify-end gap-1">
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
                   Replace
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
+                <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
                   Delete
                 </Button>
               </span>

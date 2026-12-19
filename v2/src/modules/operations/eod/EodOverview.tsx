@@ -5,10 +5,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSites } from '@/data/network'
-import { crmEodSites, dispenserEodSites, useEod } from '@/data/eodStore'
+import { crmEodSites, dispenserEodSites, eodLoader, useEod } from '@/data/eodStore'
 import { counterStore } from '@/data/cbr'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, LinkButton, PageHeader, Pagination, Select } from '~/ds/ui'
 import { usePageSize } from '~/lib/listState'
 import { NoAccess, day, onSelect, todayIso, when } from '../shared'
 import { NcrMarkModal, useEodRights } from './common'
@@ -85,19 +85,24 @@ export default function EodOverview() {
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Consolidated Report / Overview"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'Consolidated Report / Overview' }]}
         actions={
-          <Link to="/cbr/consolidated" className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand-600 px-4 text-[13px] font-semibold text-white hover:bg-brand-700">
-            Open CBR Register →
-          </Link>
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
+              Refresh
+            </Button>
+            <LinkButton to="/cbr/consolidated" variant="secondary" size="sm" iconRight="arrowRight">
+              Open CBR Register
+            </LinkButton>
+          </>
         }
       />
       <p className="-mt-2 text-[13px] text-muted">Daily cash balance report upload status and physical counter clearance tracker across all ATMs.</p>
 
-      <Card>
+      <Card className={CRISP_CARD}>
         <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and view CBR EOD records." />
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="ATM ID">
@@ -136,11 +141,11 @@ export default function EodOverview() {
           </Field>
         </div>
         <div className="flex items-center justify-end gap-2 px-4 pb-4">
-          <Button icon="search" onClick={() => (setApplied(draft), setPage(1))}>Search</Button>
-          <Button variant="secondary" icon="refresh" onClick={() => (setDraft(EMPTY), setApplied(EMPTY), setPage(1))}>Reset</Button>
+          <Button size="sm" icon="search" onClick={() => (setApplied(draft), setPage(1))}>Search</Button>
+          <Button size="sm" variant="secondary" icon="x" onClick={() => (setDraft(EMPTY), setApplied(EMPTY), setPage(1))}>Reset</Button>
           {rights.export ? (
             <span className="relative">
-              <Button variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export</Button>
+              <Button size="sm" variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export CSV</Button>
               {exportOpen ? (
                 <span className="absolute right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg">
                   <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => exportCsv(rows, 'cbr-eod-overview-filtered')}>Export Filtered ({rows.length})</button>
@@ -152,7 +157,7 @@ export default function EodOverview() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className={`overflow-hidden ${CRISP_CARD}`}>
         <CardHeader icon="fileText" tone="brand" title="Daily CBR EOD Upload Tracker" action={<span className="text-[12.5px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         <DataTable
           rows={rows.slice((page - 1) * limit, page * limit)}
@@ -171,14 +176,15 @@ export default function EodOverview() {
             { key: 'by', header: 'Uploaded By', cell: (r: Row) => r.by },
             {
               key: 'a',
-              header: 'Action',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: Row) =>
                 r.uploaded ? (
-                  r.ref ? <Link className="text-[12px] font-semibold text-success-700 hover:underline" to={`/operations/eod/record/${r.ref}`}>✓ Verified</Link> : <span className="text-[12px] font-semibold text-success-700">✓ Verified</span>
+                  r.ref ? <LinkButton size="sm" variant="secondary" icon="eye" to={`/operations/eod/record/${r.ref}`}>✓ Verified</LinkButton> : <span className="text-[12px] font-semibold text-success-700">✓ Verified</span>
                 ) : !rights.create ? (
                   '—'
                 ) : r.crm ? (
-                  <Link className="text-[12px] font-semibold text-brand-700 hover:underline" to="/operations/eod/crm/new">Raise EOD</Link>
+                  <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/eod/crm/new">Raise EOD</LinkButton>
                 ) : (
                   <Button size="sm" onClick={() => setMark(r)}>Mark Uploaded</Button>
                 ),
@@ -188,7 +194,7 @@ export default function EodOverview() {
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={setLimit} /> : null}
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className={`overflow-hidden ${CRISP_CARD}`}>
         <CardHeader icon="fileText" tone="brand" title="CBR Last Counter Cleared Status" action={<span className="text-[12px] text-muted">Monitoring {counters.length} registered ATMs</span>} />
         <DataTable
           rows={counters}

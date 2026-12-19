@@ -7,7 +7,7 @@ import { useSites } from '@/data/network'
 import { crmEodSites, dispenserEodSites, eodFundingOf, exportHistoryCsv, frNameOf, ledgerOf, useEod, type HistoryEntry } from '@/data/eodStore'
 import type { Site } from '@/data/network'
 import { counterStore, type CounterClear } from '@/data/cbr'
-import { Badge, Button, Card, DataTable, EmptyState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -82,7 +82,7 @@ export default function EodHistory() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="EOD"
         singleLine
@@ -124,7 +124,7 @@ export default function EodHistory() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-b border-line px-3 pt-2">
-          <Tabs
+          <Tabs chips
             className="mb-0! border-b-0!"
             value={tab}
             onChange={(v: string) => update({ ledger: v === 'CBR History' ? '' : v })}
@@ -163,7 +163,7 @@ export default function EodHistory() {
             </>
           )}
           {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}

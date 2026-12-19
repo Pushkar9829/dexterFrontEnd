@@ -4,12 +4,13 @@
 import { useMemo } from 'react'
 import { periodLabel, useWlaStatements, wlaLoader, WLA_STATUSES, type WlaStatement } from '@/data/wlaStatements'
 import { opsCan } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { REPORTS_CRUMB } from '~/modules/reports/shared'
 import { NoAccess, contains, onSelect, siteInfo, useFranchiseContacts } from '../shared'
 import { useEodRights } from '../eod/common'
 import { exportWlaTable, useWlaColumns } from './wlaTable'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 
 const FILTERS = ['q', 'period', 'status', 'state'] as const
 
@@ -41,40 +42,27 @@ export default function WlaReport() {
   const filtered = Boolean(values.q || values.period || values.status || values.state)
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="WLA statement report"
         singleLine
         breadcrumbs={[REPORTS_CRUMB, { label: 'WLA statement' }]}
         meta={<Badge>{rows.length} statements</Badge>}
         actions={
-          canDownload ? (
-            <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaTable(rows, contacts, `wla-statement-report${values.period ? `-${values.period}` : ''}`)}>
-              Download (Excel / CSV)
-            </Button>
-          ) : null
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void wlaLoader.reload()}>
+            Refresh
+          </Button>
         }
       />
       <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. Statements open read-only; download the MIS to follow up in Operations.</p>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Franchise, ATM, location, file" aria-label="Search statements" />
-          <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Month">
-            <option value="">All months</option>
-            {periods.map((p) => (
-              <option key={p} value={p}>
-                {periodLabel(p)}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
-            <option value="">All states</option>
-            {states.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'statement' : 'statements'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
             <option value="">All statuses</option>
             {WLA_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -82,18 +70,30 @@ export default function WlaReport() {
               </option>
             ))}
           </Select>
-          {filtered ? (
-            <Button
-              className="!min-w-0 !flex-none"
-              variant="ghost"
-              size="sm"
-              icon="x"
-              onClick={() => {
-                search.reset()
-                update({ q: '', period: '', status: '', state: '' })
-              }}
-            >
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search franchise, ATM, location, file" aria-label="Search statements" />
+          <FiltersButton count={[values.period, values.state].filter(Boolean).length} onReset={() => update({ period: '', state: '' })}>
+            <FilterField label="Month">
+              <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Month">
+                <option value="">All months</option>
+                {periods.map((p) => (
+                  <option key={p} value={p}>
+                    {periodLabel(p)}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="State">
+              <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
+                <option value="">All states</option>
+                {states.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          {canDownload ? (
+            <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaTable(rows, contacts, `wla-statement-report${values.period ? `-${values.period}` : ''}`)}>
+              Export CSV
             </Button>
           ) : null}
         </div>

@@ -14,9 +14,8 @@ import { apiCall } from '@/data/opsApi'
 import { useAccess } from '@/lib/access'
 import { downloadAuthed } from '@/data/docsApi'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
-import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { DropZone, NoAccess, onSelect, todayIso } from '../shared'
@@ -40,7 +39,7 @@ const TABS = [
   { value: 'final', label: 'Final Penalty Report' },
   { value: 'ai', label: 'AI Report' },
 ]
-const TH = 'border-r border-white/15 px-3 py-3 text-center text-[12px] font-bold tracking-wider uppercase last:border-r-0'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 const rupees = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
 const toPaise = (v: string) => {
@@ -117,7 +116,7 @@ export default function NonTxnPenalty() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Non-TXN Sites & Penalty"
         singleLine
@@ -125,20 +124,23 @@ export default function NonTxnPenalty() {
         actions={
           apiEnabled ? (
             <span className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+                Refresh
+              </Button>
               {canProcess ? (
-                <Button variant="secondary" icon="refresh" onClick={() => void relink()}>
+                <Button variant="secondary" size="sm" icon="history" onClick={() => void relink()}>
                   Refresh dockets
                 </Button>
               ) : null}
               {canControl ? (
                 <>
-                  <Button variant="secondary" icon="settings" onClick={() => setModal('rate')}>
+                  <Button variant="secondary" size="sm" icon="settings" onClick={() => setModal('rate')}>
                     Penalty rate
                   </Button>
-                  <Button variant="secondary" icon="database" onClick={() => setModal('rebuild')}>
+                  <Button variant="secondary" size="sm" icon="database" onClick={() => setModal('rebuild')}>
                     Rebuild
                   </Button>
-                  <Button icon="download" onClick={() => setModal('import')}>
+                  <Button variant="secondary" size="sm" icon="download" onClick={() => setModal('import')}>
                     Import history
                   </Button>
                 </>
@@ -155,7 +157,7 @@ export default function NonTxnPenalty() {
       ) : (
         <>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Tabs inline value={tab} onChange={(v: string) => update({ tab: v === 'sheet' ? '' : v, status: '', amount: '', docket: '', sort: '', date: '' })} tabs={TABS} />
+            <Tabs chips className="!mb-0" value={tab} onChange={(v: string) => update({ tab: v === 'sheet' ? '' : v, status: '', amount: '', docket: '', sort: '', date: '' })} tabs={TABS} />
             <span className="ml-auto flex flex-wrap items-center gap-2">
               <Select value={month} onChange={onSelect((m) => update({ month: m === thisMonth() ? '' : m, date: '' }))} aria-label="Month" className="w-36">
                 {months.map((m) => (
@@ -172,7 +174,7 @@ export default function NonTxnPenalty() {
                 }}
               >
                 <SearchInput className="w-72" value={draft} onChange={setDraft} placeholder="Search ATM, site, franchisee, docket, remark…" aria-label="Search" />
-                <Button type="submit" size="sm">
+                <Button type="submit" variant="secondary" size="sm">
                   Search
                 </Button>
               </form>
@@ -217,13 +219,10 @@ function ExportButtons({ disabled, onExport }: { disabled: boolean; onExport: (f
 }
 function TableCard({ icon, title, hint, loading, children, footer, actions }: { icon: string; title: string; hint?: string; loading?: boolean; children: React.ReactNode; footer?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line pb-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
-          <Icon name={icon} size={16} />
-        </span>
-        <h2 className="text-[16px] font-bold tracking-tight text-ink">{title}</h2>
-        {hint ? <span className="text-[12px] text-muted">{hint}</span> : null}
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4" data-icon={icon}>
+        <h2 className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink">{title}</h2>
+        {hint ? <span className="min-w-0 truncate text-[12px] text-muted" title={hint}>{hint}</span> : null}
         {loading ? <Spinner size={14} /> : null}
         {actions}
       </div>
@@ -234,12 +233,12 @@ function TableCard({ icon, title, hint, loading, children, footer, actions }: { 
 }
 function Table({ heads, children, minW = 1100 }: { heads: string[]; children: React.ReactNode; minW?: number }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+    <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
       <table className="w-full border-collapse text-[13px]" style={{ minWidth: minW }}>
         <thead className="sticky top-0 z-10">
-          <tr className="bg-navy-900 text-white">
+          <tr>
             {heads.map((h) => (
-              <th key={h} className={TH}>
+              <th key={h} className={h === 'Actions' ? `${TH} sticky ${PIN_ACTIONS.headerClassName}` : TH}>
                 {h}
               </th>
             ))}
@@ -426,7 +425,7 @@ function PenaltyTab({ month, values, page, limit, setLimit, update, tick, reload
         {error && !data ? (
           <ErrorState message={error} />
         ) : (
-          <Table heads={[rights.canApprove ? '✓' : '', 'S.N.', 'ATM ID', 'Site ID', 'Franchisee Name', 'No. of Days', 'Complaint Docket No.', 'Penalty Amount', 'Penalty Remarks', 'Approval Status', '']} minW={1300}>
+          <Table heads={[rights.canApprove ? '✓' : '', 'S.N.', 'ATM ID', 'Site ID', 'Franchisee Name', 'No. of Days', 'Complaint Docket No.', 'Penalty Amount', 'Penalty Remarks', 'Approval Status', 'Actions']} minW={1300}>
             {!data?.items.length ? (
               <EmptyRow span={11} loading={!data} text="No penalty records for this month." />
             ) : (
@@ -452,8 +451,8 @@ function PenaltyTab({ month, values, page, limit, setLimit, update, tick, reload
                   <td className={TD}>
                     <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>
                   </td>
-                  <td className={TD}>
-                    <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(p.penaltyId)}>
+                  <td className={`${TD} ${PIN_ACTIONS.className}`}>
+                    <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(p.penaltyId)}>
                       Open
                     </Button>
                   </td>
@@ -616,7 +615,7 @@ function FinalTab({ month, values, update, tick, onExport }: { month: string; va
       loading={loading}
       actions={
         <>
-          <Select value={status} onChange={onSelect((s) => update({ status: s === 'Approved' ? '' : s }))} aria-label="Status" className="w-36">
+          <Select value={status} onChange={onSelect((s) => update({ status: s === 'Approved' ? '' : s }))} aria-label="Status" className="w-36! shrink-0">
             <option>Approved</option>
             <option>Pending</option>
             <option>Rejected</option>
@@ -672,7 +671,7 @@ function AiTab({ month, values, update, tick, onExport }: { month: string; value
       loading={loading}
       actions={
         <>
-          <Select value={byDate ? 'date' : 'month'} onChange={onSelect((v) => update({ by: v === 'date' ? 'date' : '', date: '' }))} aria-label="Per" className="w-32">
+          <Select value={byDate ? 'date' : 'month'} onChange={onSelect((v) => update({ by: v === 'date' ? 'date' : '', date: '' }))} aria-label="Per" className="w-32! shrink-0">
             <option value="month">Per month</option>
             <option value="date">Per date</option>
           </Select>

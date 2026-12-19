@@ -7,18 +7,17 @@
 //   kept it in code without a button to open it; here it is a tab marked "Demo" with a "not saved" banner.
 // Filters, tab and page live in the URL (?tab=sf, q, atm, date, audit, limit; SF: sq, machine, status, rdate).
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { addOverviewRow, cashLoadingOverviewStore, SF_MACHINE_TYPES, SF_STATUS_OPTIONS, updateOverviewRow, type SfMachineType } from '@/data/cashLoadingOverview'
 import { clMaster, exportCashLoadingRegisterCsv, useCashLoadingRegister, type CashLoadingRow } from '@/data/cashLoadingRegisterStore'
 import { apiEnabled } from '@/data/opsApi'
 import { downloadCsv } from '@/lib/export'
 import { franchiseNameOf, resolveSite } from '~/lib/siteRef'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, LinkButton, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
-import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions } from '~/lib/masters'
 import { useDebouncedSearch, useUrlFilters } from '~/lib/listState'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { inr, onSelect } from '../shared'
 
 const LIMITS = [10, 15, 30, 50]
@@ -53,7 +52,7 @@ export default function CashOverview() {
   const { records } = useCashLoadingRegister()
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Cash loading overview"
         breadcrumbs={[
@@ -63,13 +62,18 @@ export default function CashOverview() {
         ]}
         meta={<Badge>Self Funding</Badge>}
         actions={
-          <Link to="/operations/cash-loading" className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-700 hover:underline">
-            <Icon name="arrowLeft" size={13} /> Back to cash loading
-          </Link>
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void clMaster.loader.reload()}>
+              Refresh
+            </Button>
+            <LinkButton to="/operations/cash-loading" variant="secondary" size="sm" icon="arrowLeft">
+              Back to cash loading
+            </LinkButton>
+          </>
         }
       />
       <p className="-mt-2 mb-3 text-[13px] text-muted">Consolidated replenishment metrics, terminal vault balances, dispense totals and register overview.</p>
-      <Tabs
+      <Tabs chips
         className="mb-3"
         value={tab}
         onChange={(v: string) => f.update({ tab: v === 'sf' ? 'sf' : '' }, { replace: true })}
@@ -158,7 +162,7 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
         />
       </div>
 
-      <Card>
+      <Card className={CRISP_CARD}>
         <CardHeader title="Cash flow and audit equation" description="Opening + loading − dispense + overage − shortage − purge = closing" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Flow label="Opening" value={inr(m.opening)} hint="Aggregate opening vault cash" />
@@ -168,37 +172,39 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
         </div>
       </Card>
 
-      <Card className="flex min-h-72 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, indent, MF, remarks…" aria-label="Search register" />
-          <Select className="w-44!" value={values.atm} onChange={onSelect((atm) => update({ atm }))} aria-label="ATM ID">
-            <option value="">All ATM terminals</option>
-            {atmOptions.map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </Select>
-          <Select className="w-44!" value={values.date} onChange={onSelect((date) => update({ date }))} aria-label="Date">
-            <option value="">All recorded dates</option>
-            {dateOptions.map((d) => (
-              <option key={d} value={d}>{sheetDay(d)}</option>
-            ))}
-          </Select>
-          <Select className="w-56!" value={values.audit} onChange={onSelect((audit) => update({ audit }))} aria-label="Audit status">
+      <Card className={`flex min-h-72 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.audit} onChange={onSelect((audit) => update({ audit }))} aria-label="Audit status">
             {AUDIT.map(([v, l]) => (
               <option key={v} value={v}>{l}</option>
             ))}
           </Select>
-          {hasFilter ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={reset}>
-              Reset
-            </Button>
-          ) : null}
-          <span className="ml-auto flex items-center gap-2">
-            <span className="text-[12px] text-muted">Total records {filtered.length}</span>
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-              Download CSV
-            </Button>
-          </span>
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, indent, MF, remarks…" aria-label="Search register" />
+          <FiltersButton count={[values.atm, values.date].filter(Boolean).length} onReset={reset}>
+            <FilterField label="ATM ID">
+              <Select value={values.atm} onChange={onSelect((atm) => update({ atm }))} aria-label="ATM ID">
+                <option value="">All ATM terminals</option>
+                {atmOptions.map((a) => (
+                  <option key={a} value={a}>{a}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Date">
+              <Select value={values.date} onChange={onSelect((date) => update({ date }))} aria-label="Date">
+                <option value="">All recorded dates</option>
+                {dateOptions.map((d) => (
+                  <option key={d} value={d}>{sheetDay(d)}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" className="shrink-0" onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
         {apiEnabled && load.error && records.length ? (
           <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void clMaster.loader.reload()}>Retry</Button>}>
@@ -238,17 +244,19 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
               { key: 'st', header: 'Status', cell: (r: CashLoadingRow) => <VarianceBadge r={r} /> },
               {
                 key: 'act',
-                header: '',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: CashLoadingRow) => (
                   // API mode: the indent column is the record id, so open that record; otherwise the register list
-                  <Link
+                  <LinkButton
                     to={apiEnabled ? `/operations/cash-loading/register?record=${encodeURIComponent(r.indentNo)}` : '/operations/cash-loading/register'}
-                    className="inline-grid h-7 w-7 place-items-center rounded-md text-brand-700 hover:bg-brand-50"
+                    size="sm"
+                    variant="secondary"
+                    icon="eye"
                     title="View in register"
-                    aria-label={`View ${r.indentNo} in the register`}
                   >
-                    <Icon name="eye" size={14} />
-                  </Link>
+                    View
+                  </LinkButton>
                 ),
               },
             ]}
@@ -303,7 +311,6 @@ function SfTab({ f }: { f: Filters }) {
       }),
     [rows, values.machine, values.status, values.sq],
   )
-  const hasFilter = Boolean(values.sq || values.machine || values.status)
 
   const exportCsv = () => {
     downloadCsv(
@@ -319,7 +326,7 @@ function SfTab({ f }: { f: Filters }) {
       <Alert tone="warning" title="Demo only — not saved to the server">
         The Self Funding CBR and counter checklist is kept in this browser only. Status changes and added rows are not sent to the server and other users do not see them.
       </Alert>
-      <Card className="flex min-h-72 flex-col overflow-hidden">
+      <Card className={`flex min-h-72 flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader
           title="Self Funding CBR and counter verification"
           description="Machine types, CBR last updates and franchisee counter clearance"
@@ -335,37 +342,35 @@ function SfTab({ f }: { f: Filters }) {
             </span>
           }
         />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, SPOC, franchisee…" aria-label="Search checklist" />
-          <Select className="w-40!" value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine type">
-            <option value="">All machines</option>
-            {machines.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </Select>
-          <Select className="w-60!" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length}</span> of {rows.length} rows
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
             <option value="">All statuses</option>
             <option value="EMPTY">Pending / not selected</option>
             {statuses.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
-          {hasFilter ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="x"
-              onClick={() => {
-                search.reset()
-                update({ sq: '', machine: '', status: '' })
-              }}
-            >
-              Clear
-            </Button>
-          ) : null}
-          <span className="ml-auto text-[12px] text-muted">
-            Showing {filtered.length} of {rows.length}
-          </span>
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, SPOC, franchisee…" aria-label="Search checklist" />
+          <FiltersButton
+            count={values.machine ? 1 : 0}
+            onReset={() => {
+              search.reset()
+              update({ sq: '', machine: '', status: '' })
+            }}
+          >
+            <FilterField label="Machine type">
+              <Select value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine type">
+                <option value="">All machines</option>
+                {machines.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
         </div>
         <DataTable
           rows={filtered}

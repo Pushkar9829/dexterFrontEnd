@@ -14,7 +14,7 @@ import { useSites, type Site } from '@/data/network'
 import { HAMP_STATUS_OPTIONS, addHampRowAsync, hampLoader, hampStore, updateHampRow, type HampRow, type HampViewType } from '@/data/hampReport'
 import { downloadCsv } from '@/lib/export'
 import { franchiseNameOf, resolveSite } from '~/lib/siteRef'
-import { Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Spinner } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Segmented, Select, Spinner } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -71,7 +71,7 @@ async function saveRow(id: string, updates: Partial<HampRow>): Promise<boolean> 
   }
 }
 
-const TH = 'border-r border-white/15 px-3 py-3 text-center text-[12px] font-bold tracking-wider uppercase last:border-r-0'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 
 export default function HampReport() {
@@ -141,99 +141,76 @@ export default function HampReport() {
         {r[field] || 'Calender'}
       </button>
     )
-  const tabButton = (t: HampViewType) => (
-    <button
-      type="button"
-      aria-pressed={tab === t}
-      onClick={() => {
-        setEditing(null)
-        update({ tab: t === 'CRM' ? 'crm' : '' }, { replace: true })
-      }}
-      className={`rounded-xl px-6 py-2 text-[13.5px] font-semibold transition-colors ${tab === t ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-600 ring-offset-1' : 'border border-brand-600 bg-paper text-brand-600 hover:bg-brand-50'}`}
-    >
-      FFM {t}
-    </button>
-  )
-
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title="HAMP Report"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'HAMP Report' }]}
+        meta={
+          <>
+            <Badge tone="success">Updated {updated}</Badge>
+            <Badge tone="warning">Pending {pending}</Badge>
+          </>
+        }
         actions={
-          <div className="flex items-center gap-3">
-            {tabButton('ATM')}
-            {tabButton('CRM')}
-          </div>
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void hampLoader.reload()}>
+              Refresh
+            </Button>
+            <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+              Add Row
+            </Button>
+          </>
         }
       />
       <p className="-mt-3 text-[13px] text-muted">Monitor CBR and counter update status across FFM sites.</p>
 
-      {/* Search, status filter, counters, Add Row / Export CSV */}
-      <Card className="flex shrink-0 flex-wrap items-center justify-between gap-3 p-3">
-        <SearchInput className="max-w-md min-w-60 flex-1" value={search.draft} onChange={search.onChange} placeholder={`Search ${tab} ID, SPOC, franchisee...`} aria-label="Search" />
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 rounded-xl border border-line bg-paper px-2.5 py-1 text-[12px]">
-            <Icon name="filter" size={13} className="text-brand-600" />
-            <span className="font-medium text-muted">Status:</span>
-            <select value={values.status} onChange={onSelect((status) => update({ status }))} className="bg-transparent text-[12px] font-semibold text-ink focus:outline-none" aria-label="Status">
-              <option value="">All ({tabRows.length})</option>
-              {statusFilters.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                  {v === 'Hamp Updated' ? ` (${updated})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11.5px] font-semibold text-brand-700">Total Sites: {tabRows.length}</span>
-          <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-700">Updated: {updated}</span>
-          <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-semibold text-amber-700">Pending: {pending}</span>
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)}>
-            Add Row
-          </Button>
-          <Button variant="secondary" size="sm" icon="download" disabled={!filtered.length} onClick={exportCsv}>
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:shrink-0">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {tab} sites
+          </p>
+          <span className="flex-1" />
+          <Segmented
+            neutral
+            value={tab}
+            onChange={(t: string) => update({ tab: t === 'CRM' ? 'crm' : '' }, { replace: true })}
+            options={[
+              { value: 'ATM', label: 'FFM ATM' },
+              { value: 'CRM', label: 'FFM CRM' },
+            ]}
+          />
+          <Select className="w-44! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+            <option value="">All statuses ({tabRows.length})</option>
+            {statusFilters.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+                {v === 'Hamp Updated' ? ` (${updated})` : ''}
+              </option>
+            ))}
+          </Select>
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder={`Search ${tab} ID, SPOC, franchisee…`} aria-label="Search" />
+          <span className="flex shrink-0 items-center" title="Report date (used for new rows and the export file name)">
+            <Input type="date" className="w-36!" value={date} onChange={onSelect((d) => d && update({ date: d === DEFAULT_DATE ? '' : d }, { replace: true }))} aria-label="Report date" />
+          </span>
+          <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!filtered.length} onClick={exportCsv}>
             Export CSV
           </Button>
         </div>
-      </Card>
-
-      {/* ATM / CRM card with the report date and the dark-header table */}
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
-              <Icon name="monitor" size={17} />
-            </span>
-            <h2 className="text-[17px] font-bold tracking-tight text-ink">{tab}</h2>
-          </div>
-          <label className="relative flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-sunken/50 px-3 py-1.5 text-[12.5px] font-bold text-ink hover:bg-brand-50" title="Report date (used for new rows and the export file name)">
-            <Icon name="calendar" size={15} className="shrink-0 text-brand-600" />
-            <span>{date.split('-').reverse().join('-')}</span>
-            <input
-              type="date"
-              value={date}
-              onChange={onSelect((d) => d && update({ date: d === DEFAULT_DATE ? '' : d }, { replace: true }))}
-              onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
-              className="absolute inset-0 cursor-pointer opacity-0"
-              aria-label="Report date"
-            />
-          </label>
-        </div>
 
         {apiEnabled && load.error && rows.length ? (
-          <Alert tone="error" className="mb-3 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void hampLoader.reload()}>Retry</Button>}>
+          <Alert tone="error" className="m-3 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void hampLoader.reload()}>Retry</Button>}>
             Could not load from the server: {load.error}
           </Alert>
         ) : null}
         {apiEnabled && load.error && !rows.length ? (
           <ErrorState message={load.error} onRetry={() => void hampLoader.reload()} />
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+          <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[960px] border-collapse text-[13px]">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-navy-900 text-white">
+                <tr>
                   <th className={`${TH} w-14`}>S.N.</th>
                   <th className={`${TH} w-28`}>SPOC</th>
                   <th className={`${TH} w-36`}>ATM ID</th>
@@ -292,10 +269,7 @@ export default function HampReport() {
             </table>
           </div>
         )}
-        <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
-          <span>
-            Showing <b className="font-semibold text-ink">{filtered.length}</b> of <b className="font-semibold text-ink">{tabRows.length}</b> {tab} site records
-          </span>
+        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-[12px] text-muted">
           <span>Tip: Click any date cell to update the {L.cbr} or {L.counter} date.</span>
         </div>
         {filtered.length > limit ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

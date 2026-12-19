@@ -80,7 +80,7 @@ export function Popover({ open, onClose, children, footer }: { open: boolean; on
         {children}
         <div className="mt-2 flex justify-between">
           {footer}
-          <Button size="sm" variant="ghost" onClick={onClose}>
+          <Button size="sm" variant="secondary" onClick={onClose}>
             Done
           </Button>
         </div>
@@ -104,7 +104,7 @@ export function GridTools<T>({ cols, g }: { cols: Col<T>[]; g: ReturnType<typeof
         open={panel === 'filters'}
         onClose={() => setPanel(null)}
         footer={
-          <Button size="sm" variant="ghost" onClick={() => g.setFilters({})}>
+          <Button size="sm" variant="secondary" onClick={() => g.setFilters({})}>
             Clear all
           </Button>
         }
@@ -124,7 +124,7 @@ export function GridTools<T>({ cols, g }: { cols: Col<T>[]; g: ReturnType<typeof
         open={panel === 'columns'}
         onClose={() => setPanel(null)}
         footer={
-          <Button size="sm" variant="ghost" onClick={() => g.setHidden(new Set())}>
+          <Button size="sm" variant="secondary" onClick={() => g.setHidden(new Set())}>
             Show all
           </Button>
         }

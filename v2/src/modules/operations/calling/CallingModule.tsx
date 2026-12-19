@@ -14,7 +14,7 @@ import { downloadAuthed } from '@/data/docsApi'
 import { useSites, type Site } from '@/data/network'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
 import { resolveSite } from '~/lib/siteRef'
-import { Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -22,6 +22,7 @@ import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { NoAccess, onSelect, todayIso } from '../shared'
 import { AtmSearch } from '../sumitForm'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 
 /** Purpose / Topic: admin-editable master 'callPurposes'; this list (client's order) is its seed and the offline fallback. */
 export const CALL_PURPOSES = [
@@ -56,7 +57,7 @@ const STATUS_CLASS: Record<string, string> = {
   Connected: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
   'Not Connected': 'border-rose-200 bg-rose-50/70 text-rose-800',
 }
-const TH = 'border-r border-white/15 px-3 py-3 text-center text-[12px] font-bold tracking-wider uppercase last:border-r-0'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 const ddmmyyyy = (iso: string) => (iso ? iso.split('-').reverse().join('-') : '')
 
@@ -81,7 +82,6 @@ export default function CallingModule() {
   const [loading, setLoading] = useState(false)
   const [spocs, setSpocs] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
-  const [moreFilters, setMoreFilters] = useState(!!(values.spoc || values.status || values.purpose || values.siteType))
   const [tick, setTick] = useState(0)
   const reload = useCallback(() => setTick((n) => n + 1), [])
 
@@ -143,16 +143,23 @@ export default function CallingModule() {
   const scope = due ? `Follow-ups due on ${ddmmyyyy(dueOn)}` : values.from || values.to ? `DOC ${values.from ? ddmmyyyy(values.from) : '…'} to ${values.to ? ddmmyyyy(values.to) : '…'}` : 'All dates'
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Calling Module"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Calling Module' }]}
         actions={
-          canCreate && apiEnabled ? (
-            <Button icon="plus" onClick={() => setAdding(true)}>
-              Add ATM
-            </Button>
+          apiEnabled ? (
+            <>
+              <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+                Refresh
+              </Button>
+              {canCreate ? (
+                <Button size="sm" icon="plus" onClick={() => setAdding(true)}>
+                  Add ATM
+                </Button>
+              ) : null}
+            </>
           ) : null
         }
       />
@@ -183,107 +190,89 @@ export default function CallingModule() {
                   </div>
                 </>
               )}
-              <button
-                type="button"
-                aria-pressed={due}
-                onClick={() => update({ view: due ? '' : 'due', date: '' })}
-                className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${due ? 'bg-brand-600 text-white' : 'border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'}`}
-              >
+              <Button variant="secondary" size="sm" icon={due ? 'arrowLeft' : 'calendar'} aria-pressed={due} onClick={() => update({ view: due ? '' : 'due', date: '' })}>
                 {due ? 'Back to all calls' : `Due follow-ups today: ${t?.dueFollowUps ?? '—'}`}
-              </button>
+              </Button>
             </Card>
           </div>
 
-          {/* Filter card (client drawing): one search across SPOC, Call Status, Purpose / Topic, ATM ID, FR Name, Mobile */}
-          <Card className="shrink-0 p-3">
+          <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+            {/* One-line toolbar (client drawing): one search across SPOC, Call Status, Purpose / Topic, ATM ID, FR Name, Mobile */}
             <form
-              className="flex flex-wrap items-center gap-2"
+              className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4"
               onSubmit={(e) => {
                 e.preventDefault()
                 applyFilter()
               }}
             >
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                <Icon name="filter" size={14} className="text-brand-600" /> Filter
-              </span>
-              <SearchInput className="min-w-60 flex-1" value={draft} onChange={setDraft} placeholder="Filter by SPOC, Call Status, Purpose / Topic, ATM ID, FR Name, Mobile…" aria-label="Filter" />
-              <Button type="submit" size="sm">
+              <p className="flex shrink-0 items-center gap-1.5 text-[13px] whitespace-nowrap text-muted" title={scope}>
+                <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> {due ? 'due' : 'calls'}
+                {loading ? <Spinner size={14} /> : null}
+              </p>
+              <span className="flex-1" />
+              <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Call status" className="w-44! shrink-0">
+                <option value="">All statuses</option>
+                {CALL_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+                <option value="Blank">Not called</option>
+              </Select>
+              <SearchInput className="w-60 min-w-40 shrink" value={draft} onChange={setDraft} placeholder="Search SPOC, Call Status, Purpose / Topic, ATM ID, FR Name, Mobile…" aria-label="Filter" />
+              <Button type="submit" variant="secondary" size="sm" icon="filter" className="shrink-0">
                 Apply Filter
               </Button>
-              <Button variant="secondary" size="sm" disabled={!filtersOn && !draft} onClick={resetFilter}>
-                Reset
+              <FiltersButton count={[values.spoc, values.purpose, values.siteType].filter(Boolean).length} onReset={resetFilter}>
+                <FilterField label="SPOC">
+                  <Select value={values.spoc} onChange={onSelect((spoc) => update({ spoc }))} aria-label="SPOC">
+                    <option value="">All SPOCs</option>
+                    {spocs.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+                <FilterField label="Purpose / Topic">
+                  <Select value={values.purpose} onChange={onSelect((purpose) => update({ purpose }))} aria-label="Purpose / Topic">
+                    <option value="">All purposes</option>
+                    {purposeOptions.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+                <FilterField label="Site type">
+                  <Select value={values.siteType} onChange={onSelect((siteType) => update({ siteType }))} aria-label="Site type">
+                    <option value="">All site types</option>
+                    {SITE_TYPES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              </FiltersButton>
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
+                Export Excel
               </Button>
-              <Button variant="ghost" size="sm" icon="chevronDown" aria-expanded={moreFilters} onClick={() => setMoreFilters((v) => !v)}>
-                More filters
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('csv')}>
+                Export CSV
               </Button>
             </form>
-            {moreFilters ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                <Select value={values.spoc} onChange={onSelect((spoc) => update({ spoc }))} aria-label="SPOC" className="w-40">
-                  <option value="">All SPOCs</option>
-                  {spocs.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
-                <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Call status" className="w-40">
-                  <option value="">All statuses</option>
-                  {CALL_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                  <option value="Blank">Not called</option>
-                </Select>
-                <Select value={values.purpose} onChange={onSelect((purpose) => update({ purpose }))} aria-label="Purpose / Topic" className="w-52">
-                  <option value="">All purposes</option>
-                  {purposeOptions.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </Select>
-                <Select value={values.siteType} onChange={onSelect((siteType) => update({ siteType }))} aria-label="Site type" className="w-36">
-                  <option value="">All site types</option>
-                  {SITE_TYPES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            ) : null}
-          </Card>
-
-          <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-            <div className="mb-3 flex shrink-0 items-center gap-2.5 border-b border-line pb-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
-                <Icon name="phone" size={16} />
-              </span>
-              <h2 className="text-[16px] font-bold tracking-tight text-ink">Calling Module Database</h2>
-              <span className="text-[12px] text-muted">{scope}</span>
-              {loading ? <Spinner size={14} /> : null}
-              <span className="ml-auto flex gap-2">
-                <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
-                  Export Excel
-                </Button>
-                <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('csv')}>
-                  Export CSV
-                </Button>
-              </span>
-            </div>
             {error && !data ? (
               <ErrorState message={error} onRetry={reload} />
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+              <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
                 <table className="w-full min-w-[1100px] border-collapse text-[13px]">
                   <thead className="sticky top-0 z-10">
-                    <tr className="bg-navy-900 text-white">
+                    <tr>
                       {COLS.map((c) => (
                         <th key={c.key} className={`${TH} ${c.className ?? ''}`} aria-sort={sortKey === c.key ? (values.sort.startsWith('-') ? 'descending' : 'ascending') : undefined}>
                           {c.sortable ? (
-                            <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-brand-200">
+                            <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-brand-700">
                               {c.label}
                               <Icon name={sortKey === c.key ? 'chevronDown' : 'chevronsUpDown'} size={12} className={sortKey === c.key && !values.sort.startsWith('-') ? 'rotate-180' : ''} />
                             </button>

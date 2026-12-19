@@ -6,7 +6,7 @@ import { tdsLoader, useTdsLetters } from '@/data/tdsLetters'
 import { periodLabel } from '@/data/wlaStatements'
 import { useRole } from '@/lib/rbac'
 import { opsCan } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { REPORTS_CRUMB } from '~/modules/reports/shared'
 import { NoAccess, contains, onSelect, siteInfo, todayIso, useFranchiseContacts } from '../shared'
@@ -46,23 +46,20 @@ export default function TdsReport() {
   const filtered = Boolean(values.q || values.atm || values.state || values.up)
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="TDS letters report"
         singleLine
         breadcrumbs={[REPORTS_CRUMB, { label: 'TDS letters' }]}
-        meta={<Badge>{rows.length} letters</Badge>}
         actions={
-          canDownload ? (
-            <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportTdsTable(rows, contacts, `tds-letters-report-${month}`)}>
-              Download (Excel / CSV)
-            </Button>
-          ) : null
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void tdsLoader.reload()}>
+            Refresh
+          </Button>
         }
       />
       <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. Current letters and the ones under rectification; letters open read-only.</p>
 
-      <Card className="mb-3 shrink-0">
+      <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="Month & Year">
             <Select value={month} onChange={onSelect((m) => update({ month: m === todayIso().slice(0, 7) ? '' : m }))}>
@@ -104,7 +101,7 @@ export default function TdsReport() {
         {filtered ? (
           <div className="flex justify-end px-4 pb-3">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               icon="x"
               onClick={() => {
@@ -118,8 +115,22 @@ export default function TdsReport() {
         ) : null}
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <CardHeader icon="fileText" tone="brand" title={`TDS Letters – ${periodLabel(month)}`} action={<span className="text-[12px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <CardHeader
+          icon="fileText"
+          tone="brand"
+          title={`TDS Letters – ${periodLabel(month)}`}
+          action={
+            <span className="flex items-center gap-3">
+              <span className="text-[12px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>
+              {canDownload ? (
+                <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportTdsTable(rows, contacts, `tds-letters-report-${month}`)}>
+                  Export CSV
+                </Button>
+              ) : null}
+            </span>
+          }
+        />
         {load.error && docs.length ? <Alert tone="error" className="m-3 mb-0 shrink-0">Could not refresh TDS letters: {load.error}</Alert> : null}
         {load.error && !docs.length ? (
           <ErrorState message={load.error} onRetry={() => void tdsLoader.reload()} />

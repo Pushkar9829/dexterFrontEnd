@@ -13,7 +13,7 @@ import { canCreateRole, canVerifyRole } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
 import { getFranchise } from '@/data/franchises'
 import { openFile } from '~/modules/finance/lib'
-import { Alert, Button, Card, DetailList, EmptyState, Field, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, DetailList, EmptyState, Field, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { AckBlock, MiniTable, Section, StatusPill, day, fmtSize, inr, onSelect } from '../shared'
 import type { Register } from './kinds'
@@ -91,7 +91,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title={`Review ${rec.id}`}
         breadcrumbs={crumbs}
@@ -165,7 +165,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
             <span key="n" className="font-medium text-ink">{d.name}</span>,
             fmtSize(d.size),
             <span key="v" className="flex justify-end">
-              <Button size="sm" variant="ghost" icon="eye" disabled={!apiEnabled} title={apiEnabled ? 'View the file' : 'Viewing needs the live API'} onClick={() => void openFile(d.id).catch((e: Error) => toast.error(e.message))}>
+              <Button size="sm" variant="secondary" icon="eye" disabled={!apiEnabled} title={apiEnabled ? 'View the file' : 'Viewing needs the live API'} onClick={() => void openFile(d.id).catch((e: Error) => toast.error(e.message))}>
                 View
               </Button>
             </span>,

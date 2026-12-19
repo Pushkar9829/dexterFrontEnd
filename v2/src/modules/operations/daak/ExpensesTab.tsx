@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { apiEnabled } from '@/data/opsApi'
 import { setExpenseStatus, useDaakState, type DakExpense, type DakExpenseStatus } from '@/data/daakData'
 import { useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Badge, Button, Card, DataTable, EmptyState } from '~/ds/ui'
+import { PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { expenseTone, fmtDt, rupees } from './ui'
@@ -48,7 +48,7 @@ export default function ExpensesTab() {
             { key: 'bill', header: 'Bill submitted by', cell: (e: DakExpense) => e.billSubmittedBy },
             { key: 'amt', header: 'Amount', align: 'right', cell: (e: DakExpense) => <span className="font-semibold tabular-nums">{rupees(e.amount)}</span> },
             { key: 'st', header: 'Status', cell: (e: DakExpense) => <Badge tone={expenseTone(e.status)} dot>{e.status}</Badge> },
-            { key: 'act', header: '', cell: (e: DakExpense) => (canProcess && NEXT[e.status] ? <Button size="sm" variant="secondary" onClick={() => advance(e)}>Mark {NEXT[e.status]}</Button> : null) },
+            { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (e: DakExpense) => (canProcess && NEXT[e.status] ? <Button size="sm" variant="secondary" onClick={() => advance(e)}>Mark {NEXT[e.status]}</Button> : null) },
           ]}
         />
         {expenses.length ? (

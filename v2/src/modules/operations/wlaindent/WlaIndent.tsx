@@ -14,12 +14,13 @@ import { downloadAuthed } from '@/data/docsApi'
 import { useSites, type Site } from '@/data/network'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
 import { resolveSite } from '~/lib/siteRef'
-import { Alert, Badge, Button, Card, DetailList, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, DetailList, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { NoAccess, onSelect, todayIso } from '../shared'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { AtmSearch } from '../sumitForm'
 
 const STATUSES = ['Draft', 'Raised', 'Approved', 'Issued', 'Withdrawn', 'Rejected'] as const
@@ -68,7 +69,7 @@ const TONE: Record<Status, string> = { Draft: 'neutral', Raised: 'warning', Appr
 const rs = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
 const ddmmyyyy = (iso?: string) => (iso ? iso.split('-').reverse().join('-') : '—')
 const notesTotal = (d: Denoms) => (d.d100 * 100 + d.d200 * 200 + d.d500 * 500) * 100
-const TH = 'border-r border-white/15 px-3 py-3 text-center text-[12px] font-bold tracking-wider uppercase last:border-r-0 whitespace-nowrap'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider text-ink-soft uppercase whitespace-nowrap'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 
 export default function WlaIndentPage() {
@@ -134,20 +135,27 @@ export default function WlaIndentPage() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title={INDENT_LABEL}
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: INDENT_LABEL }]}
         actions={
-          canCreate && apiEnabled ? (
+          apiEnabled ? (
             <span className="flex gap-2">
-              <Button variant="secondary" icon="edit" onClick={() => setByAtm(true)}>
-                Edit by ATM ID
+              <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+                Refresh
               </Button>
-              <Button icon="plus" onClick={() => setEditing('new')}>
-                New indent
-              </Button>
+              {canCreate ? (
+                <>
+                  <Button variant="secondary" size="sm" icon="edit" onClick={() => setByAtm(true)}>
+                    Edit by ATM ID
+                  </Button>
+                  <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
+                    New indent
+                  </Button>
+                </>
+              ) : null}
             </span>
           ) : null
         }
@@ -165,19 +173,20 @@ export default function WlaIndentPage() {
             <StatCard label="Withdrawn" value={t ? rs(t.withdrawnPaise) : undefined} icon="wallet" tone="neutral" loading={!t} hint={t ? `${t.counts.Withdrawn} indents` : undefined} />
           </div>
 
-          <Card className="shrink-0 p-3">
+          <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
             <form
-              className="flex flex-wrap items-center gap-2"
+              className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4"
               onSubmit={(e) => {
                 e.preventDefault()
                 update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
               }}
             >
-              <Input className="w-40 font-mono uppercase" value={atmDraft} onChange={onSelect(setAtmDraft)} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (starts with)" />
-              <SearchInput className="min-w-56 flex-1" value={draft} onChange={setDraft} placeholder="Indent no., ATM, FR name, mobile, branch, Sol ID, reference…" aria-label="Search" />
-              <Input type="date" className="w-36" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Indent date from" title="Indent date from" />
-              <Input type="date" className="w-36" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Indent date to" title="Indent date to" />
-              <Select className="w-36" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+              <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+                <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> {data?.total === 1 ? 'indent' : 'indents'}
+              </p>
+              {loading ? <Spinner size={14} /> : null}
+              <span className="flex-1" />
+              <Select className="w-48! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
                 <option value="">All statuses</option>
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -186,59 +195,70 @@ export default function WlaIndentPage() {
                   </option>
                 ))}
               </Select>
-              <Select className="w-36" value={values.wla} onChange={onSelect((wla) => update({ wla }))} aria-label="WLA">
-                <option value="">All WLAs</option>
-                {wlas.map((w) => (
-                  <option key={w} value={w}>
-                    {w}
-                  </option>
-                ))}
-              </Select>
-              <Button type="submit" size="sm">
+              <SearchInput className="w-60 min-w-40 shrink" value={draft} onChange={setDraft} placeholder="Search indent no., ATM, FR name, mobile, branch, Sol ID, reference…" aria-label="Search" />
+              <Button type="submit" size="sm" variant="secondary" className="shrink-0">
                 Apply
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!filtersOn && !draft && !atmDraft}
-                onClick={() => {
+              <FiltersButton
+                count={[values.atm, values.from, values.to, values.wla].filter(Boolean).length}
+                onReset={() => {
                   setDraft('')
                   setAtmDraft('')
                   update({ q: '', status: '', wla: '', atm: '', from: '', to: '' })
                 }}
               >
-                Reset
+                <FilterField label="ATM ID">
+                  <Input
+                    className="font-mono uppercase"
+                    value={atmDraft}
+                    onChange={onSelect(setAtmDraft)}
+                    onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
+                      }
+                    }}
+                    onBlur={() => update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })}
+                    placeholder="ATM ID"
+                    aria-label="ATM ID"
+                    title="ATM ID (starts with)"
+                  />
+                </FilterField>
+                <FilterField label="Indent date">
+                  <span className="flex items-center gap-1.5">
+                    <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Indent date from" title="Indent date from" />
+                    <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Indent date to" title="Indent date to" />
+                  </span>
+                </FilterField>
+                <FilterField label="WLA">
+                  <Select value={values.wla} onChange={onSelect((wla) => update({ wla }))} aria-label="WLA">
+                    <option value="">All WLAs</option>
+                    {wlas.map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  </Select>
+                </FilterField>
+              </FiltersButton>
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
+                Export Excel
+              </Button>
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('csv')}>
+                Export CSV
               </Button>
             </form>
-          </Card>
-
-          <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-            <div className="mb-3 flex shrink-0 items-center gap-2.5 border-b border-line pb-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
-                <Icon name="send" size={16} />
-              </span>
-              <h2 className="text-[16px] font-bold tracking-tight text-ink">Axis Indent Database</h2>
-              {loading ? <Spinner size={14} /> : null}
-              <span className="ml-auto flex gap-2">
-                <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
-                  Export Excel
-                </Button>
-                <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('csv')}>
-                  Export CSV
-                </Button>
-              </span>
-            </div>
             {error && !data ? (
               <ErrorState message={error} onRetry={reload} />
             ) : (
-              <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+              <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
                 <table className="w-full min-w-[1400px] border-collapse text-[13px]">
                   <thead className="sticky top-0 z-10">
-                    <tr className="bg-navy-900 text-white">
+                    <tr>
                       {cols.map((c) => (
                         <th key={c.key} className={TH} aria-sort={c.sort && sortKey === c.sort ? (values.sort.startsWith('-') ? 'descending' : 'ascending') : undefined}>
                           {c.sort ? (
-                            <button type="button" onClick={() => toggleSort(c.sort!)} className="inline-flex items-center gap-1 uppercase hover:text-brand-200">
+                            <button type="button" onClick={() => toggleSort(c.sort!)} className="inline-flex items-center gap-1 uppercase hover:text-brand-700">
                               {c.label}
                               <Icon name={sortKey === c.sort ? 'chevronDown' : 'chevronsUpDown'} size={12} className={sortKey === c.sort && !values.sort.startsWith('-') ? 'rotate-180' : ''} />
                             </button>

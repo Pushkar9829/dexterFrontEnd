@@ -9,7 +9,7 @@ import { useRole } from '@/lib/rbac'
 import { useSites } from '@/data/network'
 import { isOwnRecord } from '@/data/workflow'
 import { canCreateRole, canVerifyRole, checkSiteFor, type CashDoc } from '@/data/cbr'
-import { Alert, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
@@ -225,7 +225,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   )
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={breadcrumbs}
@@ -259,7 +259,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         description="Identification fields come from the site, franchise and bank masters"
         action={
           <span className="flex flex-col items-end gap-1">
-            <Tabs inline tabs={BOX_TYPES.map((b) => ({ value: b.value, label: b.label }))} value={boxType} onChange={(v: BoxType) => set('boxType', v)} />
+            <Tabs chips inline tabs={BOX_TYPES.map((b) => ({ value: b.value, label: b.label }))} value={boxType} onChange={(v: BoxType) => set('boxType', v)} />
             {!f.boxType && chkSite ? <span className="text-[11px] text-muted">Default from the site's account mapping</span> : null}
           </span>
         }
@@ -377,7 +377,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
             <span key="n" className="font-medium text-ink">{d.name}</span>,
             fmtSize(d.size),
             <span key="r" className="flex justify-end">
-              <Button size="sm" variant="ghost" icon="trash" onClick={() => set('documents', f.documents.filter((x) => x.id !== d.id))}>
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => set('documents', f.documents.filter((x) => x.id !== d.id))}>
                 Remove
               </Button>
             </span>,

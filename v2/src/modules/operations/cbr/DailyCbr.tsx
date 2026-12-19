@@ -13,7 +13,7 @@ import { BANDS, DENOS, GROUPS, amountOf, cbrMaster, dailyForSite, dailyLoader, d
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { isFranchiseeSession } from '@/data/cbrApi'
 import { kindParam, recordById } from '@/pages/cbr/cashRows'
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import CashRecordPage from '../cash/CashRecord'
@@ -48,7 +48,7 @@ function DailyCbrPage({ recordId }: { recordId: string }) {
 
 function GroupTable({ groups, d, editing, onQty, denoFilter, hiddenDenos }: { groups: GroupKey[]; d: DailyCbr; editing: boolean; onQty: (g: GroupKey, i: number, v: string) => void; denoFilter: string; hiddenDenos: Set<number> }) {
   const idxs = DENOS.map((_, i) => i).filter((i) => !hiddenDenos.has(DENOS[i]) && (!denoFilter || String(DENOS[i]).includes(denoFilter)))
-  const th = 'border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+  const th = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
   return (
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[640px] table-fixed border-collapse text-[13px]">
@@ -232,7 +232,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
     )
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-3 pb-8 ${CRISP_SCOPE}`}>
       <PrintStyle landscape />
       <div className="no-print">
         <PageHeader
@@ -343,7 +343,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
               open={!!panel}
               onClose={() => setPanel(null)}
               footer={
-                <Button size="sm" variant="ghost" onClick={() => (panel === 'filters' ? setHiddenDenos(new Set()) : setHiddenGroups(new Set()))}>
+                <Button size="sm" variant="secondary" onClick={() => (panel === 'filters' ? setHiddenDenos(new Set()) : setHiddenGroups(new Set()))}>
                   Show all
                 </Button>
               }

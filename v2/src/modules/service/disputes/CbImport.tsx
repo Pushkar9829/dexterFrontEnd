@@ -8,7 +8,7 @@ import { legacyCbrSite } from '@/data/cbrSites'
 import { EXTRACT_FIELDS, detectSource, extractFromCsv, extractFromText, importChargebacksAsync, saveCbCommunicationAsync, type CbCommunication, type CbSource, type Extracted } from '@/data/chargeBackDisputes'
 import { atmInfo } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -144,7 +144,7 @@ export default function CbImport() {
   const setCell = (i: number, k: keyof Extracted, v: string) => setItems((xs) => (xs ? xs.map((x, j) => (j === i ? { ...x, e: { ...x.e, [k]: v } } : x)) : xs))
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] pb-12">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader title="Import NPCI / bank email or file" breadcrumbs={[{ label: 'Charge-backs', to: rep(CB_BASE) }]} />
       <p className="mb-3 text-[13px] text-muted">
         The Dexter AI agent extracts ATM ID, RRN, amount, date and reason and creates a DRAFT dispute. The franchise is notified immediately; CRM Operations then verifies the email data against the extraction.
@@ -158,7 +158,7 @@ export default function CbImport() {
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
-          <Tabs
+          <Tabs chips
             inline
             value={mode}
             onChange={(v: 'Email' | 'File' | 'Mailbox') => setMode(v)}
@@ -170,7 +170,7 @@ export default function CbImport() {
           />
           <Button
             size="sm"
-            variant="ghost"
+            variant="secondary"
             className="ml-auto"
             onClick={() => {
               setText(mode === 'Email' ? SAMPLE_EMAIL : SAMPLE_CSV)
@@ -298,7 +298,7 @@ export default function CbImport() {
             <div className="mt-4 rounded-lg border border-line p-3">
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <p className="text-[13px] font-semibold text-ink">Communication & Remarks</p>
-                <Button size="sm" variant="ghost" icon="mail" className="ml-auto" disabled={!items.length} onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
+                <Button size="sm" variant="secondary" icon="mail" className="ml-auto" disabled={!items.length} onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
                   {showEmail ? 'Hide email' : 'Dispute email'}
                 </Button>
               </div>

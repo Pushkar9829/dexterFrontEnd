@@ -1,11 +1,11 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
 import { getLastOpened } from '@/data/complaints'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { DateRange, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -75,6 +75,7 @@ export default function ComplaintsPage() {
   const { values, update } = useUrlFilters(FILTERS)
   const { isReport } = useReportMode()
   const view = values.view === 'overview' ? 'overview' : 'list'
+  const [refreshN, setRefreshN] = useState(0)
   const rights = useComplaintRights()
   const allow = useCanIn('Complaints')
   const role = useRole()
@@ -83,14 +84,19 @@ export default function ComplaintsPage() {
   const last = lastOpened()
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Complaints"
         singleLine
         actions={
           <>
+            {view !== 'overview' ? (
+              <Button variant="secondary" size="sm" icon="refresh" onClick={() => setRefreshN((n) => n + 1)}>
+                Refresh
+              </Button>
+            ) : null}
             {last ? (
-              <LinkButton to={withReport(`${BASE}/${encodeURIComponent(last)}`, isReport)} variant="ghost" size="sm" icon="history" title={`Reopen ${last}`}>
+              <LinkButton to={withReport(`${BASE}/${encodeURIComponent(last)}`, isReport)} variant="secondary" size="sm" icon="history" title={`Reopen ${last}`}>
                 Last opened · {last}
               </LinkButton>
             ) : null}
@@ -106,6 +112,8 @@ export default function ComplaintsPage() {
         <p className="mb-2 shrink-0 truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700">View only. Your role ({role}) cannot create, edit or approve complaints.</p>
       ) : null}
       <Tabs
+        chips
+        className="!mb-3"
         tabs={VIEWS}
         value={view}
         onChange={(v: string) => {
@@ -119,13 +127,13 @@ export default function ComplaintsPage() {
           <Overview />
         </Suspense>
       ) : (
-        <ComplaintList isReport={isReport} />
+        <ComplaintList isReport={isReport} refreshN={refreshN} />
       )}
     </div>
   )
 }
 
-function ComplaintList({ isReport }: { isReport: boolean }) {
+function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN?: number }) {
   const navigate = useNavigate()
   const toast = useToast()
   const meta = useComplaintMeta()
@@ -201,7 +209,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
   const src = clientMode ? client : list
 
   const filtered = Boolean(values.q || values.priority || values.category || values.department || values.state || values.project || values.sla || values.quick || values.sub || values.atm || values.owner || values.mine || from || to)
-  const moreCount = [values.category, values.department, values.state, values.project, values.sla, values.sub, values.atm, values.owner, values.mine, from || to].filter(Boolean).length
+  const filterCount = [values.quick, values.priority, values.category, values.department, values.state, values.project, values.sub, values.atm, values.owner, values.mine, from || to].filter(Boolean).length
   const canSelect = rights.assign && tab.value === 'open' && !isReport
   const allOnPage = rows.length > 0 && rows.every((r) => selected.includes(r.complaintId))
   // Clears the filters only: the view, tab and sort stay, and a non-date `from` (report mode marker) is kept. One URL update.
@@ -215,6 +223,14 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
     counts.reload()
     client.reload()
   }
+  // the header Refresh (page level) re-reads this list
+  const seenRefresh = useRef(refreshN)
+  useEffect(() => {
+    if (seenRefresh.current === refreshN) return
+    seenRefresh.current = refreshN
+    reload()
+  }, [refreshN]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const onSort = (next: string) => update({ sort: next })
   // A date replaces the "?from=reports" report-mode marker: keep report mode as source=report.
   const pickDates = (r: { from: string; to: string }) => {
@@ -340,11 +356,12 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
     {
       key: 'act',
       header: 'Actions',
+      ...PIN_ACTIONS,
       cell: (c: ApiComplaint) =>
         c.status === 'Closed' && rights.close ? (
           <Button
             size="sm"
-            variant="danger-soft"
+            variant="danger-outline"
             icon="refresh"
             onClick={(e: React.MouseEvent) => {
               e.stopPropagation()
@@ -363,10 +380,14 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
 
   return (
     <>
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{total != null ? total.toLocaleString('en-IN') : '—'}</span> complaints
+          </p>
+          <span className="flex-1" />
           <Select
-            className="w-48 shrink-0"
+            className="w-48! shrink-0"
             value={tab.value}
             aria-label="Status"
             onChange={(e: Change) => {
@@ -381,29 +402,38 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, title, franchise, docket" aria-label="Search complaints" />
-          <Select className="w-36 shrink-0" value={values.quick} onChange={(e: Change) => update({ quick: e.target.value })} aria-label="Quick filter">
-            <option value="">All complaints</option>
-            {QUICK.map((q) => (
-              <option key={q.value} value={q.value}>
-                {q.label}
-              </option>
-            ))}
-          </Select>
-          <Select className="w-32 shrink-0" value={values.priority} onChange={(e: Change) => update({ priority: e.target.value })} aria-label="Priority">
-            <option value="">Any priority</option>
-            {(meta?.priorities ?? ['Critical', 'High', 'Medium', 'Low']).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </Select>
-          <Select className="w-36 shrink-0" value={values.sla} onChange={(e: Change) => update({ sla: e.target.value })} aria-label="SLA">
-            <option value="">Any SLA</option>
-            <option value="breached">SLA breached</option>
-            <option value="within">Not breached</option>
-          </Select>
-          <Popover label={moreCount ? `More (${moreCount})` : 'More'} icon="filter" active={moreCount > 0} width={330} align="right">
-            {() => (
-              <div className="flex flex-col gap-2 p-1 text-xs text-muted">
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ID, ATM, title, franchise, docket" aria-label="Search complaints" />
+          <Popover label={filterCount ? `Filters (${filterCount})` : 'Filters'} icon="filter" active={filterCount > 0} width={330} align="right">
+            {(close) => (
+              <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto p-1 text-xs text-muted">
+                <label className="flex flex-col gap-1">
+                  Quick filter
+                <Select value={values.quick} onChange={(e: Change) => update({ quick: e.target.value })} aria-label="Quick filter">
+                  <option value="">All complaints</option>
+                  {QUICK.map((q) => (
+                    <option key={q.value} value={q.value}>
+                      {q.label}
+                    </option>
+                  ))}
+                </Select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  Priority
+                <Select value={values.priority} onChange={(e: Change) => update({ priority: e.target.value })} aria-label="Priority">
+                  <option value="">Any priority</option>
+                  {(meta?.priorities ?? ['Critical', 'High', 'Medium', 'Low']).map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </Select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  SLA
+                <Select value={values.sla} onChange={(e: Change) => update({ sla: e.target.value })} aria-label="SLA">
+                  <option value="">Any SLA</option>
+                  <option value="breached">SLA breached</option>
+                  <option value="within">Not breached</option>
+                </Select>
+                </label>
                 <label className="flex flex-col gap-1">
                   Category
                   <Select value={values.category} onChange={(e: Change) => update({ category: e.target.value, sub: '' })} aria-label="Category">
@@ -462,23 +492,20 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
                   <Switch checked={values.mine === '1'} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Assigned to me" />
                   Assigned to me
                 </span>
+                <span className="flex justify-end border-t border-line pt-2">
+                  <Button variant="secondary" size="sm" icon="x" disabled={!filtered} onClick={() => (clearAll(), close())}>
+                    Reset
+                  </Button>
+                </span>
               </div>
             )}
           </Popover>
-          {filtered ? (
-            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
-              Clear
+          <ColumnChooser columns={COLUMNS} hidden={hidden} onChange={setHidden} defaults={DEFAULT_HIDDEN} />
+          {rights.export ? (
+            <Button variant="secondary" size="sm" icon="download" className="shrink-0" onClick={exportCsv} loading={exporting} disabled={!total}>
+              Export CSV
             </Button>
           ) : null}
-          <span className="flex shrink-0 items-center gap-1">
-            <ColumnChooser columns={COLUMNS} hidden={hidden} onChange={setHidden} defaults={DEFAULT_HIDDEN} />
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reload} aria-label="Refresh" title="Refresh" />
-            {rights.export ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!total}>
-                Export
-              </Button>
-            ) : null}
-          </span>
         </div>
 
         {clientMode && client.data?.truncated ? (
@@ -493,7 +520,7 @@ function ComplaintList({ isReport }: { isReport: boolean }) {
             <Button size="sm" variant="secondary" icon="userPlus" onClick={() => setBulk(true)}>
               Assign owner
             </Button>
-            <Button size="sm" variant="ghost" icon="x" onClick={() => setSelected([])}>
+            <Button size="sm" variant="secondary" icon="x" onClick={() => setSelected([])}>
               Clear selection
             </Button>
           </div>

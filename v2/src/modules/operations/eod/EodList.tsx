@@ -5,7 +5,7 @@ import { EOD_PAGES, PageSwitch } from '~/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
 import { actorName } from '@/data/workflow'
 import { EOD_PURPOSES, eodAmountOf, eodLoader, exportCrmEodCsv, purposeOf, reviewExceptionAsync, useEod, type EodRecord, type EodStage } from '@/data/eodStore'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -117,26 +117,31 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
   const exceptionTab = tab.value === 'exceptions' || tab.value === 'returned' || tab.value === 'decisions'
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="CRM EOD Request Docket Number Data"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CRM EOD', to: '/operations/eod' }, { label: 'Docket Data Report' }]}
         actions={
-          rights.create ? (
-            <>
-              <Button variant="secondary" icon="check" onClick={() => setNcr(true)}>
-                Mark EOD done (NCR / Perto)
-              </Button>
-              <Button icon="plus" onClick={() => navigate('/operations/eod/crm/new')}>
-                New Docket
-              </Button>
-            </>
-          ) : null
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
+              Refresh
+            </Button>
+            {rights.create ? (
+              <>
+                <Button variant="secondary" size="sm" icon="check" onClick={() => setNcr(true)}>
+                  Mark EOD done (NCR / Perto)
+                </Button>
+                <Button size="sm" icon="plus" onClick={() => navigate('/operations/eod/crm/new')}>
+                  New Docket
+                </Button>
+              </>
+            ) : null}
+          </>
         }
       />
       <PageSwitch items={EOD_PAGES} active="/operations/eod" />
 
-      <Card className="mb-3 shrink-0">
+      <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <CardHeader icon="filter" tone="brand" title="Filter" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <Field label="ATM ID">
@@ -189,7 +194,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">
           {defaultTab === 'all' ? null : (
-            <Select className="mr-auto w-56" value={tab.value} onChange={onSelect((v) => update({ tab: v === defaultTab ? '' : v }))} aria-label="Queue">
+            <Select className="mr-auto w-56!" value={tab.value} onChange={onSelect((v) => update({ tab: v === defaultTab ? '' : v }))} aria-label="Queue">
               {TABS.map((t) => (
                 <option key={t.value} value={t.value}>
                   {t.value === 'all' ? 'All requests' : t.label} ({base.filter(t.match).length})
@@ -197,11 +202,11 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               ))}
             </Select>
           )}
-          <Button icon="search" onClick={() => update({ ...draft })}>Search</Button>
-          <Button variant="secondary" icon="refresh" onClick={clearAll}>Reset</Button>
+          <Button size="sm" variant="secondary" icon="search" onClick={() => update({ ...draft })}>Search</Button>
+          <Button size="sm" variant="secondary" icon="x" onClick={clearAll}>Reset</Button>
           {rights.export ? (
             <span className="relative">
-              <Button variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export</Button>
+              <Button size="sm" variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export CSV</Button>
               {exportOpen ? (
                 <span className="absolute right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg">
                   <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => (exportCrmEodCsv(rows), setExportOpen(false), toast.success(`Exported ${rows.length} EOD requests`))}>Export Filtered ({rows.length})</button>
@@ -213,7 +218,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         </div>
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader icon="fileText" tone="brand" title="CRM EOD Docket Data Report" action={<span className="text-[12.5px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         {load.error && records.length ? (
           <Alert
@@ -274,24 +279,28 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               : []),
             {
               key: 'act',
-              header: 'Action',
-              align: 'right',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: EodRecord) => {
                 const view = (
-                  <span className="flex justify-end gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <Button size="sm" variant="ghost" icon="eye" title="View / Edit Docket" aria-label="View docket" onClick={() => navigate(`/operations/eod/record/${r.id}`)} />
-                    <Button size="sm" variant="ghost" icon="download" title="Download Docket Data" aria-label="Download docket" onClick={() => exportCrmEodCsv([r], `crm-eod-${r.id}`)} />
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" variant="secondary" icon="eye" title="View / Edit Docket" onClick={() => navigate(`/operations/eod/record/${r.id}`)}>
+                      View
+                    </Button>
+                    <Button size="sm" variant="secondary" icon="download" title="Download Docket Data" onClick={() => exportCrmEodCsv([r], `crm-eod-${r.id}`)}>
+                      Download
+                    </Button>
                   </span>
                 )
                 if (r.stage !== 'Exception Review' || !rights.verify) return view
                 const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
                 return (
-                  <span className="flex justify-end gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {view}
-                    <Button size="sm" variant="secondary" icon="check" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Cleared' })}>
+                    <Button size="sm" icon="check" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Cleared' })}>
                       Clear
                     </Button>
-                    <Button size="sm" variant="ghost" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Returned' })}>
+                    <Button size="sm" variant="danger-outline" icon="x" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Returned' })}>
                       Return
                     </Button>
                   </span>

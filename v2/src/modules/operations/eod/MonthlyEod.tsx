@@ -12,10 +12,10 @@ import { uploadFile } from '@/lib/api'
 import { useAccess } from '@/lib/access'
 import type { OpsRights } from '@/pages/operations/eod2/access'
 import {
-  BALANCE_KEYS, BUSINESS_CLOSE_NOTE, CURRENT_MONTH, acceptDifferenceAsync, hasVariance, monthDates, saveBalancesAsync, saveSiteBalancesAsync, deleteBalancesAsync, approveMonthlyAsync, buildMonthly, correctDayAsync, exportBalancesCsv, loadMonthlyHistory, loadMonthlyRow, machineTypeOf, monthLabel, monthlyLoadState, prevMonthOf, previousClosing, reconcileMonthlyAsync, reportColumns, startReviewAsync, useMonthlyMeta, verifyMonthlyAsync, withOverages,
+  BALANCE_KEYS, BUSINESS_CLOSE_NOTE, CURRENT_MONTH, acceptDifferenceAsync, hasVariance, monthDates, saveBalancesAsync, saveSiteBalancesAsync, deleteBalancesAsync, approveMonthlyAsync, buildMonthly, correctDayAsync, exportBalancesCsv, loadMonthlyApi, loadMonthlyHistory, loadMonthlyRow, machineTypeOf, monthLabel, monthlyLoadState, prevMonthOf, previousClosing, reconcileMonthlyAsync, reportColumns, startReviewAsync, useMonthlyMeta, verifyMonthlyAsync, withOverages,
   type BalanceInput, type MonthlyBalances, type MonthlyHistoryItem, type MonthlyMachineType, type MonthlyRow, type MonthlyStatus, type ReportColumn,
 } from '@/pages/operations/eod2/monthly'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useUrlFilters } from '~/lib/listState'
 import { resolveSite } from '~/lib/siteRef'
@@ -125,7 +125,7 @@ export default function MonthlyEod() {
     ) : null
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={`${sitesTitle(funding)} EOD Consolidated Report`}
         singleLine
@@ -139,10 +139,15 @@ export default function MonthlyEod() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
+            {apiEnabled ? (
+              <Button variant="secondary" size="sm" icon="refresh" onClick={() => void loadMonthlyApi(month, true)}>
+                Refresh
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="sm" icon="key" onClick={() => setRoles(true)}>
               Who can do what
             </Button>
-            <div role="tablist" aria-label="Funding model" className="flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 p-0.5">
+            <div role="tablist" aria-label="Funding model" className="flex items-center gap-0.5 rounded-[10px] bg-[#e6ebf2] p-0.5">
               {FUNDS.map((x) => {
                 const on = x.funding === funding
                 return (
@@ -152,7 +157,7 @@ export default function MonthlyEod() {
                     role="tab"
                     aria-selected={on}
                     onClick={() => switchTab(x.key)}
-                    className={`h-7 rounded-md px-3 text-[12.5px] font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-brand-500 text-white shadow-sm' : 'text-brand-600 hover:bg-paper'}`}
+                    className={`h-7 rounded-md px-3 text-[12.5px] font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
                   >
                     {x.label}
                   </button>
@@ -174,7 +179,7 @@ export default function MonthlyEod() {
       {loadState === 'loading' ? <Alert tone="info" className="mb-2 shrink-0">Loading Monthly EOD for {monthLabel(month)}…</Alert> : null}
       {loadState === 'error' ? <Alert tone="error" className="mb-2 shrink-0">Could not load Monthly EOD for {monthLabel(month)}.</Alert> : null}
 
-      <Card className="mb-3 shrink-0">
+      <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <CardHeader icon="filter" title="Filter" description={`Use below filters to search and manage ${fundLabel(funding)} monthly EOD records.`} />
         <div className="flex flex-col gap-3 p-3 lg:flex-row lg:items-end">
           <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
@@ -221,19 +226,19 @@ export default function MonthlyEod() {
             </Field>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button size="sm" icon="search" onClick={search}>
+            <Button size="sm" variant="secondary" icon="search" onClick={search}>
               Search
             </Button>
-            <Button size="sm" variant={moreOpen || moreActive ? 'secondary' : 'ghost'} icon="filter" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+            <Button size="sm" variant="secondary" icon="filter" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
               {moreOpen ? 'Hide Extra Filters' : 'Add Filter Option'}
               {moreActive ? ` (${moreActive})` : ''}
             </Button>
             {rights.export ? (
               <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportBalancesCsv(rows, `${funding === 'Full Funding' ? 'ffm' : 'sf'}-eod-consolidated-${month}`, month)}>
-                Download
+                Export CSV
               </Button>
             ) : null}
-            <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>
+            <Button variant="secondary" size="sm" icon="x" onClick={reset}>
               Reset
             </Button>
           </div>
@@ -277,13 +282,12 @@ export default function MonthlyEod() {
         ) : null}
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader
           icon="chart"
           title={`${sitesTitle(funding)} EOD Consolidated Report – ${monthLabel(month)}`}
           action={
             <span className="flex items-center gap-3">
-              {addButton()}
               <span className="text-[12.5px] whitespace-nowrap text-muted">
                 Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
               </span>
@@ -344,16 +348,20 @@ export default function MonthlyEod() {
             { key: 'st', header: 'Status', headerClassName: YELLOW, cell: (r: MonthlyRow) => <Badge tone={tone(r.status)} dot>{r.status}</Badge> },
             {
               key: 'act',
-              header: 'Action',
-              align: 'center',
-              headerClassName: YELLOW,
+              header: 'Actions',
+              className: PIN_ACTIONS.className,
+              headerClassName: `${YELLOW} ${PIN_ACTIONS.headerClassName}`,
               cell: (r: MonthlyRow) => (
-                <span className="flex justify-center gap-1" onClick={(e) => e.stopPropagation()}>
-                  <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${r.atmId}`} title="View" onClick={() => update({ open: r.id, page: cur })} />
+                <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <Button size="sm" variant="secondary" icon="eye" title="View" onClick={() => update({ open: r.id, page: cur })}>
+                    View
+                  </Button>
                   {canEdit && !r.meta.verifiedBy ? (
-                    <Button size="sm" variant="ghost" icon={hasBalances(r) ? 'edit' : 'plus'} aria-label={`${hasBalances(r) ? 'Edit' : 'Add'} ${r.atmId}`} title={hasBalances(r) ? 'Edit Record' : 'Add Record'} onClick={() => setForm({ row: r })} />
+                    <Button size="sm" variant="secondary" icon={hasBalances(r) ? 'edit' : 'plus'} title={hasBalances(r) ? 'Edit Record' : 'Add Record'} onClick={() => setForm({ row: r })}>
+                      {hasBalances(r) ? 'Edit' : 'Add'}
+                    </Button>
                   ) : null}
-                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete Record" onClick={() => setDelRow(r)} /> : null}
+                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? <Button size="sm" variant="danger-outline" icon="trash" title="Delete Record" onClick={() => setDelRow(r)}>Delete</Button> : null}
                 </span>
               ),
             },
@@ -516,15 +524,16 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
               },
               {
                 key: 'act',
-                header: 'Action',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (d: MonthlyRow['days'][number]) =>
                   canFix && !row.meta.verifiedBy && (d.mismatch || d.corrected) ? (
                     <span className="flex gap-1">
-                      <Button size="sm" variant="secondary" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
+                      <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
                         Correct
                       </Button>
                       {d.mismatch ? (
-                        <Button size="sm" variant="ghost" onClick={() => setEdit({ date: d.date, mode: 'accept' })}>
+                        <Button size="sm" icon="check" onClick={() => setEdit({ date: d.date, mode: 'accept' })}>
                           Accept Δ
                         </Button>
                       ) : null}
@@ -937,11 +946,11 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
           </span>
           <span className="flex shrink-0 gap-1">
             {slot.file ? (
-              <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${label}`} title="View the chosen file" onClick={() => viewPickedFile(slot.file)} />
+              <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${label}`} title="View the chosen file" onClick={() => viewPickedFile(slot.file)} />
             ) : (
               <StoredViewButton label={label} slot={slot} />
             )}
-            {!locked ? <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove ${label}`} title="Remove" onClick={() => setSlot({})} /> : null}
+            {!locked ? <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Remove ${label}`} title="Remove" onClick={() => setSlot({})} /> : null}
           </span>
         </div>
       ) : locked ? (
@@ -1060,7 +1069,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
 
 function StoredViewButton({ label, slot }: { label: string; slot: FileSlot }) {
   const view = useViewFile()
-  return <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${label}`} title="View (opens in a new tab)" onClick={() => view({ fileId: slot.fileId, name: slot.name ?? label })} />
+  return <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${label}`} title="View (opens in a new tab)" onClick={() => view({ fileId: slot.fileId, name: slot.name ?? label })} />
 }
 
 /** Sumit's "Delete Record": removes the month's balance positions (the EOD days and reviews stay). */

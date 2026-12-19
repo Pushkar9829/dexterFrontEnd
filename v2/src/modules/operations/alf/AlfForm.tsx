@@ -9,7 +9,7 @@ import { apiEnabled } from '@/data/opsApi'
 import { isFranchiseeSession } from '@/data/cbrApi'
 import { canCreateRole, checkSiteFor } from '@/data/cbr'
 import { ALF_PURPOSES, alfLoader, alfStore, saveAlf, useAlf } from '@/pages/operations/alf/alfData'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { onSelect, todayIso } from '../shared'
@@ -91,7 +91,7 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={[...CRUMBS, { label: editId ?? 'New request' }]}

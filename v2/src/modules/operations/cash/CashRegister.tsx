@@ -17,8 +17,7 @@ import { useReportMode } from '@/hooks/useReportMode'
 import { KIND_META, canCreateRole, canVerifyRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { isOwnRecord, type OpsStatus } from '@/data/workflow'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, StatusPill, inr, onSelect, statusLabel, todayIso } from '../shared'
@@ -247,7 +246,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   )
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         singleLine
@@ -260,16 +259,21 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         }
         actions={
           <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void master.loader.reload()}>
+              Refresh
+            </Button>
             {isCl ? (
               <>
-                <LinkButton to={rl('/operations/cash-loading/overview')} variant="ghost" size="sm" icon="chart">
+                <LinkButton to={rl('/operations/cash-loading/overview')} variant="secondary" size="sm" icon="chart">
                   Overview
                 </LinkButton>
-                <LinkButton to={rl('/operations/alf')} variant="ghost" size="sm" icon="wallet">
+                <LinkButton to={rl('/operations/alf')} variant="secondary" size="sm" icon="wallet">
                   ALF register
                 </LinkButton>
-                <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
-                <Button variant="ghost" size="sm" icon="chart" onClick={() => setSummary(true)}>
+                <Button variant="secondary" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)}>
+                  About
+                </Button>
+                <Button variant="secondary" size="sm" icon="chart" onClick={() => setSummary(true)}>
                   Summary
                 </Button>
               </>
@@ -283,7 +287,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
         }
       />
 
-      <Card className="mb-3 shrink-0 p-4">
+      <Card className={`mb-3 shrink-0 p-4 ${CRISP_CARD}`}>
         <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-7">
           {dateField('from', 'From Date')}
           {dateField('to', 'To Date')}
@@ -314,37 +318,31 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             </Select>
           </Field>
           <div className="flex items-center gap-2 sm:col-span-2 xl:col-span-2">
-            <Button className="flex-1" size="sm" icon="search" onClick={search}>
+            <Button className="flex-1" size="sm" variant="secondary" icon="search" onClick={search}>
               Search
             </Button>
-            <Button className="flex-1" size="sm" variant="secondary" icon="refresh" onClick={reset}>
+            <Button className="flex-1" size="sm" variant="secondary" icon="x" onClick={reset}>
               Reset
             </Button>
           </div>
         </div>
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-success-50 text-success-700">
-              <Icon name="file" size={16} />
-            </span>
-            <h2 className="text-[14px] font-semibold text-ink">{isCl ? `Cash loading register for ${values.atm ? `ATM ${values.atm}` : 'all ATMs'}` : `Consolidated report for ${values.atm ? `ATM ${atmLabel}` : atmLabel}`}</h2>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[13px] font-semibold text-ink-soft">
-              Total Records : <span className="tabular-nums text-ink">{rows.length}</span>
-            </span>
-            {rows.length ? (
-              <DownloadMenu
-                items={[
-                  { label: 'Export as CSV', icon: 'fileText', onClick: () => exportFile('csv') },
-                  { label: 'Export as Excel', icon: 'file', onClick: () => exportFile('xlsx') },
-                ]}
-              />
-            ) : null}
-          </div>
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="min-w-0 truncate text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'} ·{' '}
+            {isCl ? `Cash loading register for ${values.atm ? `ATM ${values.atm}` : 'all ATMs'}` : `Consolidated report for ${values.atm ? `ATM ${atmLabel}` : atmLabel}`}
+          </p>
+          <span className="flex-1" />
+          {rows.length ? (
+            <DownloadMenu
+              items={[
+                { label: 'Export as CSV', icon: 'fileText', onClick: () => exportFile('csv') },
+                { label: 'Export as Excel', icon: 'file', onClick: () => exportFile('xlsx') },
+              ]}
+            />
+          ) : null}
         </div>
 
         {load.error && list.length ? (
@@ -467,7 +465,7 @@ function AtmHistoryModal(props: {
     >
       <div className="-mx-1 overflow-hidden rounded-lg border border-line">
         <MiniTable
-          heads={['Date', 'Record', 'Status', 'Opening', 'Physical Cash', 'Loading', 'Closing', '']}
+          heads={['Date', 'Record', 'Status', 'Opening', 'Physical Cash', 'Loading', 'Closing', 'Actions']}
           empty="No CBR entries for this ATM."
           rows={rs.map((r) => [
             <span key="d" className="whitespace-nowrap">{dmy(r.date)}</span>,
@@ -477,10 +475,20 @@ function AtmHistoryModal(props: {
             money(props.physicalOf(r)),
             money(props.loadingOf(r)),
             money(props.closingOf(r)),
-            <span key="a" className="flex items-center justify-end gap-0.5">
-              <Button size="sm" variant="ghost" icon="eye" title={`View ${r.id}`} aria-label={`View ${r.id}`} onClick={() => props.onView(r.id)} />
-              {props.canEditRec(r) ? <Button size="sm" variant="ghost" icon="edit" title={`Edit ${r.id}`} aria-label={`Edit ${r.id}`} onClick={() => props.onEdit(r.id)} /> : null}
-              {props.canDeleteRec(r) ? <Button size="sm" variant="ghost" icon="trash" title={`Delete ${r.id}`} aria-label={`Delete ${r.id}`} onClick={() => props.onDelete(r)} /> : null}
+            <span key="a" className="flex items-center gap-1 whitespace-nowrap">
+              <Button size="sm" variant="secondary" icon="eye" title={`View ${r.id}`} onClick={() => props.onView(r.id)}>
+                View
+              </Button>
+              {props.canEditRec(r) ? (
+                <Button size="sm" variant="secondary" icon="edit" title={`Edit ${r.id}`} onClick={() => props.onEdit(r.id)}>
+                  Edit
+                </Button>
+              ) : null}
+              {props.canDeleteRec(r) ? (
+                <Button size="sm" variant="danger-outline" icon="trash" title={`Delete ${r.id}`} onClick={() => props.onDelete(r)}>
+                  Delete
+                </Button>
+              ) : null}
             </span>,
           ])}
         />

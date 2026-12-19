@@ -14,7 +14,7 @@ import {
   purposeType, useEod, validateEodRequest,
   type CbrParticular, type CbrSummary, type EodDataCol, type EodFunding, type EodPurpose, type EodRequestInput,
 } from '@/data/eodStore'
-import { Alert, Badge, Button, Card, CardHeader, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DetailList, Field, Input, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -184,13 +184,13 @@ function EodRequestForm() {
           Choose Files
         </Button>
         <span className="truncate text-[12px] text-muted" title={files[which]?.name}>{files[which] ? `${files[which]!.name} · ${fmtSize(files[which]!.size)}` : 'No file chosen'}</span>
-        {files[which] && which !== 'slip' ? <Button size="sm" variant="ghost" icon="eye" aria-label={`View ${FILE_LABEL[which]}`} title="View the chosen file" onClick={() => viewPickedFile(files[which])} /> : null}
+        {files[which] && which !== 'slip' ? <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${FILE_LABEL[which]}`} title="View the chosen file" onClick={() => viewPickedFile(files[which])} /> : null}
       </span>
     </Field>
   )
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader title="CRM EOD Request for Docket Number" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'CRM EOD Request', to: '/operations/eod/crm' }]} />
       {errors.form ? <Alert tone="error">{errors.form}</Alert> : null}
 
@@ -320,7 +320,7 @@ function EodRequestForm() {
         <div className="space-y-4 p-4">
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[980px] border-collapse text-[12px]">
-              <thead className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+              <thead className="bg-[#f4f6fa] text-left text-[11px] font-bold tracking-wider text-ink-soft uppercase">
                 <tr>
                   <th className="border-b border-line px-3 py-2">EOD Date &amp; Time</th>
                   <th className="border-b border-line px-3 py-2">Denomination</th>
@@ -454,7 +454,7 @@ function CbrModal({ open, atmId, eodDate, value, onClose, onSave }: { open: bool
         <p className="text-[13px] font-medium text-ink">Cash &amp; Transaction Details</p>
         <div className="max-h-[380px] overflow-auto rounded-lg border border-line">
           <table className="w-full border-collapse text-[12px]">
-            <thead className="sticky top-0 bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+            <thead className="sticky top-0 bg-[#f4f6fa] text-left text-[11px] font-bold tracking-wider text-ink-soft uppercase">
               <tr>
                 <th className="border-b border-line px-3 py-2">Particular</th>
                 {DENOM_HEADS.map((h, i) => (

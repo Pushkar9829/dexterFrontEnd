@@ -6,8 +6,9 @@ import { CB_STAGES, cbLoader, cbStage, cbStatus, exportChargeBackCsv, isCbOverdu
 import { useSchedules } from '@/data/workflow'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { SignedInAs, SiteLink, ftdEmailStatus, useRep } from './shared'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { Strip, StripItem } from '~/modules/finance/strip'
 import { useToast } from '~/ds/useToast'
 import { dueIn, fmtDateTime } from '~/lib/dates'
@@ -73,14 +74,18 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
           ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={tab === 'failed' ? 'Failed TXNs Dispute' : tab === 'chargeback' ? 'Charge Back Dispute' : 'Disputes & charge-backs'}
         breadcrumbs={[{ label: 'Operations', to: '/operations' }]}
         meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : '…'}</Badge>}
         singleLine
         actions={
-          canCrm && tab !== 'overview' ? (
+          <span className="flex gap-2">
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => loads.forEach((l) => l.reload())}>
+              Refresh
+            </Button>
+          {canCrm && tab !== 'overview' ? (
             tab === 'failed' ? (
               <Button size="sm" icon="plus" onClick={() => navigate(rep(`${FTD_BASE}/new`))}>
                 Add
@@ -96,7 +101,8 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
                 </Button>
               </span>
             )
-          ) : null
+          ) : null}
+          </span>
         }
       />
       <SignedInAs />
@@ -107,7 +113,7 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
             key={i}
             className="mb-2 shrink-0"
             action={
-              <Button variant="ghost" size="sm" icon="refresh" onClick={l.reload}>
+              <Button variant="secondary" size="sm" icon="refresh" onClick={l.reload}>
                 Retry
               </Button>
             }
@@ -275,9 +281,13 @@ function FailedList() {
   const clearAll = () => (search.reset(), clear())
 
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
-        <Select className="w-52 shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Status">
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> disputes
+        </p>
+        <span className="flex-1" />
+        <Select className="w-48! shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Status">
           <option value="">Any status</option>
           {FTD_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -285,26 +295,24 @@ function FailedList() {
             </option>
           ))}
         </Select>
-        <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, ATM, RRN, txn, customer, franchise" aria-label="Search disputes" />
-        <Select className="w-36 shrink-0" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
-          <option value="">Any funding</option>
-          <option>Self Funding</option>
-          <option>Full Funding</option>
-        </Select>
-        <Select className="w-40 shrink-0" value={values.via} onChange={(e: Change) => update({ via: e.target.value })} aria-label="Raised via">
-          <option value="">CRM and franchise</option>
-          <option value="CRM Web">CRM (web)</option>
-          <option value="Franchise Mobile">Franchise (app)</option>
-        </Select>
-        {filtered ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-            Clear
-          </Button>
-        ) : null}
+        <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ID, ATM, RRN, txn, customer, franchise" aria-label="Search disputes" />
+        <FiltersButton count={[values.funding, values.via].filter(Boolean).length} onReset={clearAll}>
+          <FilterField label="Funding">
+            <Select value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
+              <option value="">Any funding</option>
+              <option>Self Funding</option>
+              <option>Full Funding</option>
+            </Select>
+          </FilterField>
+          <FilterField label="Raised via">
+            <Select value={values.via} onChange={(e: Change) => update({ via: e.target.value })} aria-label="Raised via">
+              <option value="">CRM and franchise</option>
+              <option value="CRM Web">CRM (web)</option>
+              <option value="Franchise Mobile">Franchise (app)</option>
+            </Select>
+          </FilterField>
+        </FiltersButton>
         <span className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="sm" icon="refresh" onClick={() => ftdLoader.reload()}>
-            Refresh
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -324,7 +332,7 @@ function FailedList() {
           <span>
             <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.amount, 0))} under dispute
           </span>
-          <button type="button" className="hover:text-brand-700" onClick={() => update({ status: 'Pending Verification' })}>
+          <button type="button" className="hover:text-ink hover:underline" onClick={() => update({ status: 'Pending Verification' })}>
             <b className="text-ink tabular-nums">{counts['Pending Verification'] ?? 0}</b> awaiting CRM verification (not by the raiser)
           </button>
           <span>
@@ -372,19 +380,21 @@ function FailedList() {
             { key: 'rem', header: 'Remarks', cell: (r: FailedTxnDisputeRecord) => <span className="block max-w-[14rem] truncate" title={r.remarks}>{r.remarks || '—'}</span> },
             {
               key: 'act',
-              header: 'Action',
-              align: 'center',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: FailedTxnDisputeRecord) => (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   icon="eye"
                   aria-label={`View ${r.id}`}
                   onClick={(e: React.MouseEvent) => {
                     e.stopPropagation()
                     navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))
                   }}
-                />
+                >
+                  View
+                </Button>
               ),
             },
           ]}
@@ -450,9 +460,13 @@ function ChargebackList() {
   const clearAll = () => (search.reset(), clear())
 
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
-        <Select className="w-48 shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Stage">
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> charge-backs
+        </p>
+        <span className="flex-1" />
+        <Select className="w-48! shrink-0" value={values.status} onChange={(e: Change) => update({ status: e.target.value })} aria-label="Stage">
           <option value="">Any stage</option>
           {CB_STAGES.map((s) => (
             <option key={s} value={s}>
@@ -460,25 +474,23 @@ function ChargebackList() {
             </option>
           ))}
         </Select>
-        <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ID, case ref, ATM, RRN, card, franchise" aria-label="Search charge-backs" />
-        <Select className="w-36 shrink-0" value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
-          <option value="">Any funding</option>
-          <option>Full Funding</option>
-          <option>Self Funding</option>
-        </Select>
-        <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
-          <Switch checked={values.overdue === '1'} onChange={(v: boolean) => update({ overdue: v ? '1' : '' })} label="Overdue only" />
-          Overdue only
-        </label>
-        {filtered ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
-            Clear
-          </Button>
-        ) : null}
+        <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ID, case ref, ATM, RRN, card, franchise" aria-label="Search charge-backs" />
+        <FiltersButton count={[values.funding, values.overdue].filter(Boolean).length} onReset={clearAll}>
+          <FilterField label="Funding">
+            <Select value={values.funding} onChange={(e: Change) => update({ funding: e.target.value })} aria-label="Funding">
+              <option value="">Any funding</option>
+              <option>Full Funding</option>
+              <option>Self Funding</option>
+            </Select>
+          </FilterField>
+          <FilterField label="Overdue">
+            <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+              <Switch checked={values.overdue === '1'} onChange={(v: boolean) => update({ overdue: v ? '1' : '' })} label="Overdue only" />
+              Overdue only
+            </label>
+          </FilterField>
+        </FiltersButton>
         <span className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="sm" icon="refresh" onClick={() => cbLoader.reload()}>
-            Refresh
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -507,7 +519,7 @@ function ChargebackList() {
           <span>
             <b className="text-ink tabular-nums">{sentToday}</b> reminders sent today
           </span>
-          <button type="button" className="inline-flex items-center gap-1 hover:text-brand-700" onClick={() => setShowReminders((v) => !v)} aria-expanded={showReminders}>
+          <button type="button" className="inline-flex items-center gap-1 hover:text-ink hover:underline" onClick={() => setShowReminders((v) => !v)} aria-expanded={showReminders}>
             {next ? (
               <>
                 Next reminder: {next.audience === 'Franchise' ? 'franchise' : 'CRM'} · {next.ref} · {fmtDateTime(next.slot)}
@@ -515,7 +527,7 @@ function ChargebackList() {
             ) : (
               'No upcoming reminders'
             )}
-            <span className="font-medium text-brand-700">{showReminders ? 'Hide' : `See next ${upcoming.length || ''}`.trim()}</span>
+            <span className="font-medium text-ink underline">{showReminders ? 'Hide' : `See next ${upcoming.length || ''}`.trim()}</span>
           </button>
         </div>
       ) : null}
@@ -582,19 +594,21 @@ function ChargebackList() {
             },
             {
               key: 'act',
-              header: 'Action',
-              align: 'center',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: ChargeBackDisputeRecord) => (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   icon="eye"
                   aria-label={`View ${r.id}`}
                   onClick={(e: React.MouseEvent) => {
                     e.stopPropagation()
                     navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))
                   }}
-                />
+                >
+                  View
+                </Button>
               ),
             },
           ]}

@@ -13,7 +13,7 @@ import {
 import { canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import type { PickedFile } from '@/pages/operations/recon2/util'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Alert, Badge, Button, Card, DataTable, EmptyState, Field, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -21,6 +21,7 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { useMasterOptions } from '~/lib/masters'
 import { MiniTable, onSelect } from '../shared'
 import { AuditPanel, BASE, FileChip, FilePick, Info, SelectF, TagPicker, Tags, TextF, fmtDt, inwardTone, rupees } from './ui'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { BY_HAND, CHEQUE_BANKS, CHEQUE_LINK_TYPES, COURIER_OPTIONS, DAK_BRANCHES, DAK_DEPARTMENTS, DOCUMENT_CATEGORIES, EMAIL_RE, inX, linkChequeToDakAsync, type ChequeLinkInput, type ChequeLinkType, type InwardExtras } from './sumitFields'
 
 const localNow = () => {
@@ -520,8 +521,12 @@ export default function InwardTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> inward dak
+          </p>
+          <span className="flex-1" />
           <Select className="w-48! shrink-0" value={status} onChange={onSelect((v) => update({ status: v }))} aria-label="Status">
             <option value="">All statuses ({inward.length})</option>
             {INWARD_STATUSES.map((s) => (
@@ -530,54 +535,47 @@ export default function InwardTab() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Search Records — Dak ID, Docket, Party, Contents, register, rack, ATM, tag…" aria-label="Search Records" title="Search Records" />
-          <Select className="w-44! shrink-0" value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </Select>
-          <Select className="w-40! shrink-0" value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
-            <option value="">All Couriers</option>
-            {courierFilter.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-          <Select className="w-36! shrink-0" value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
-            <option value="">All tags</option>
-            {tags.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </Select>
-          {hasFilter ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="x"
-              onClick={() => {
-                search.reset()
-                update({ q: '', status: '', tag: '', branch: '', courier: '' })
-              }}
-            >
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search Dak ID, Docket, Party, Contents, register, rack, ATM, tag…" aria-label="Search Records" title="Search Records" />
+          <FiltersButton count={[values.branch, values.courier, values.tag].filter(Boolean).length} onReset={() => (search.reset(), update({ q: '', status: '', tag: '', branch: '', courier: '' }))}>
+            <FilterField label="Branch / Hub">
+            <Select value={values.branch} onChange={onSelect((v) => update({ branch: v }))} aria-label="Branch / Hub" title="Branch / Hub">
+              <option value="">All Branches</option>
+              {branches.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </Select>
+            </FilterField>
+            <FilterField label="Courier Provider">
+            <Select value={values.courier} onChange={onSelect((v) => update({ courier: v }))} aria-label="Courier Provider" title="Courier Provider">
+              <option value="">All Couriers</option>
+              {courierFilter.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+            </FilterField>
+            <FilterField label="Tag">
+            <Select value={values.tag} onChange={onSelect((v) => update({ tag: v }))} aria-label="Tag">
+              <option value="">All tags</option>
+              {tags.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+          Export CSV
+          </Button>
+          {canEdit ? (
+            <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
+              New inward dak
             </Button>
-          ) : null}
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-              Export
-            </Button>
-            {canEdit ? (
-              <Button size="sm" icon="plus" onClick={() => setCreating(true)}>
-                New inward dak
-              </Button>
-            ) : (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
-                <Icon name="lock" size={12} /> View only
-              </span>
-            )}
-          </div>
+          ) : (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+              <Icon name="lock" size={12} /> View only
+            </span>
+          )}
         </div>
         <DataTable
           rows={rows.slice((page - 1) * limit, page * limit)}
@@ -595,7 +593,7 @@ export default function InwardTab() {
             { key: 'cust', header: 'Custodian / rack', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
             { key: 'tags', header: 'Tags', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
             { key: 'st', header: 'Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },
-            { key: 'open', header: '', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Button size="sm" variant="ghost" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: InwardDak) => <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

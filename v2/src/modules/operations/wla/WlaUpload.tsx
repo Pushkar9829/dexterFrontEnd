@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
 import { WLA_FILE_TYPES, WLA_MAX_MB, logWlaAccessAsync, periodLabel, runChecks, uploadWlaAsync, useWlaStatements } from '@/data/wlaStatements'
 import { actorName } from '@/data/workflow'
-import { Alert, Card, CardHeader, Field, Input, PageHeader, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Card, CardHeader, Field, Input, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
@@ -78,7 +78,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
 
   // client 14.12.2026: same layout as Sumit's WLA statement form (ATM & month, document, uploaded documents, remarks)
   return (
-    <div className="space-y-3 pb-6">
+    <div data-crisp-page className={`space-y-3 pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title={replacing ? `Replace ${replacing.id} (${replacing.status.toLowerCase()})` : 'WLA Statement'}
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA Statement', to: '/operations/wla-statement' }, { label: replacing ? 'Replace' : 'New' }]}

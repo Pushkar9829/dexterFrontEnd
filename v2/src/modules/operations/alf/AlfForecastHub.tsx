@@ -35,7 +35,7 @@ export default function AlfForecastHub() {
   const section: Section = sections.some((s) => s.value === raw) ? (raw as Section) : 'form'
   // switching section starts that section clean (each one keeps its own filters in the URL)
   const open = (s: Section, extra: Record<string, string> = {}) => setParams(new URLSearchParams({ ...(s === 'form' ? {} : { section: s }), ...extra }))
-  const nav = <Tabs inline className="mb-3 self-start" value={section} onChange={(v: Section) => v !== section && open(v)} tabs={sections} />
+  const nav = <Tabs inline chips className="mb-3 self-start" value={section} onChange={(v: Section) => v !== section && open(v)} tabs={sections} />
   // an older SF forecast row opens the SF daily forecast on its date / ATM
   const openSf = (r: SheetRow) => open('sf', { date: r.fundingDate, atm: r.atmId })
   if (section === 'form') return <AlfForecastSheet nav={nav} onOpenSf={openSf} />

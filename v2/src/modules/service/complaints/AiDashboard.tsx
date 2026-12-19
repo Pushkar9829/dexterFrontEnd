@@ -185,10 +185,10 @@ export default function AiDashboard() {
           icon="list"
           action={
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && exportQueue()}>
+              <Button variant="secondary" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && exportQueue()}>
                 CSV
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => (setShowAllQueue((x) => !x), setPage(1))}>
+              <Button variant="secondary" size="sm" onClick={() => (setShowAllQueue((x) => !x), setPage(1))}>
                 {showAllQueue ? 'Show top 6' : 'View all'}
               </Button>
             </div>

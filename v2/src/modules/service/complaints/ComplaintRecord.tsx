@@ -5,7 +5,7 @@ import { getServerRights, masterAccess, useRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { Stat, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -121,7 +121,7 @@ export default function ComplaintRecord() {
   return (
     <RecordOpsContext.Provider value={apiEnabled ? ops : null}>
     <RecordStateContext.Provider value={apiEnabled ? state : null}>
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       {apiEnabled && state.error ? (
         <Alert tone="danger" className="mb-3" title="Notes, emails and the AI review could not be loaded">
           {state.error}{' '}
@@ -153,7 +153,7 @@ export default function ComplaintRecord() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="download" onClick={exportOne}>
+            <Button variant="secondary" size="sm" icon="download" onClick={exportOne}>
               Export
             </Button>
             {open && c.crmCheck === 'Pending' && rights.edit ? (
@@ -240,7 +240,7 @@ export default function ComplaintRecord() {
         ) : null}
       </Card>
 
-      <Tabs tabs={TABS} param="tab" />
+      <Tabs chips className="!mb-3" tabs={TABS} param="tab" />
       <TabBody tab={tab} c={c} local={local} level={level} now={now} asset={asset} rights={rights} onDialog={setDialog} onPrefill={setPrefill} />
 
       {dialog === 'assign' ? <AssignDialog c={c} onClose={() => setDialog(null)} onDone={(n) => done(n, `Assigned to ${n.ownerName ?? 'owner'}`)} /> : null}
@@ -605,7 +605,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
           description="Created by the workflow on logging, assignment, resolution and reopening"
           action={
             canTasks && tasks.data?.length ? (
-              <Button size="sm" variant="ghost" icon="download" onClick={exportTasks}>
+              <Button size="sm" variant="secondary" icon="download" onClick={exportTasks}>
                 Export
               </Button>
             ) : null
@@ -857,7 +857,7 @@ function AiAssist({ c, local, now, canEdit, canAct, onUse }: { c: ApiComplaint; 
         icon="sparkles"
         description={`Read-only suggestion${a.provider ? ` · ${a.provider}` : ''}. It never changes the complaint.`}
         action={
-          <Button size="sm" variant="ghost" icon="refresh" onClick={ai.reload}>
+          <Button size="sm" variant="secondary" icon="refresh" onClick={ai.reload}>
             Refresh
           </Button>
         }

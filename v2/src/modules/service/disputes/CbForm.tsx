@@ -9,7 +9,7 @@ import { NATURES_OF_INCIDENT, SF_NATURE_OF_INCIDENT, attachCbDocumentsAsync, imp
 import { useSites, type Site } from '@/data/network'
 import { resolveSite } from '~/lib/siteRef'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Alert, Button, Input, Modal, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Input, Modal, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions, type SelectOption } from '~/lib/masters'
@@ -243,9 +243,9 @@ export default function CbForm() {
           </button>
           <span className="text-[12.5px] text-muted">{files.length ? `${files.length} file(s)` : 'No file chosen'}</span>
         </span>
-        <button type="button" onClick={() => setShowFiles(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[12px] font-bold text-brand-700 hover:bg-brand-100">
-          <Icon name="fileText" size={13} /> {compact ? 'View Uploaded Documents' : `List Of Uploaded Documents (${files.length})`}
-        </button>
+        <Button type="button" size="sm" variant="secondary" icon="fileText" onClick={() => setShowFiles(true)}>
+          {compact ? 'View Uploaded Documents' : `List Of Uploaded Documents (${files.length})`}
+        </Button>
       </span>
     </Row>
   )
@@ -270,7 +270,7 @@ export default function CbForm() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] space-y-4 pb-12">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1240px] space-y-4 pb-12 ${CRISP_SCOPE}`}>
       <PageHeader title={tab === 'FFM' ? 'Full Funding Sites' : 'Self Funding Sites'} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Charge Back Dispute', to: rep(CB_BASE) }]} />
       {/* client 14.12.2026: title + FFM / SF toggle as in Sumit's form */}
       <div className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-center sm:justify-between">
@@ -283,9 +283,9 @@ export default function CbForm() {
             <p className="mt-0.5 text-[13px] text-muted">Register and manage charge back disputes for {tab === 'FFM' ? 'Full Funding (FFM)' : 'Self Funding (SF)'} sites with complete details.</p>
           </div>
         </div>
-        <div role="tablist" aria-label="Funding type" className="flex items-center gap-1.5 self-start rounded-xl border border-brand-200 bg-brand-50/70 p-1 shadow-xs sm:self-auto">
+        <div role="tablist" aria-label="Funding type" className="inline-flex items-center gap-0.5 self-start rounded-[10px] border border-line bg-[#e6ebf2] p-[3px] sm:self-auto">
           {(['FFM', 'SF'] as Tab[]).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className={`rounded-lg px-4 py-2 text-[13px] font-bold transition-all ${tab === t ? 'bg-brand-600 text-white shadow-sm' : 'text-brand-700 hover:bg-paper/80'}`}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className={`rounded-[8px] px-3.5 py-1 text-[12.5px] font-semibold transition-colors ${tab === t ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
               {t === 'FFM' ? 'Full Funding (FFM)' : 'Self Funding (SF)'}
             </button>
           ))}

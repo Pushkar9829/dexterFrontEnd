@@ -6,13 +6,14 @@ import { useRole } from '@/lib/rbac'
 import { apiEnabled } from '@/data/opsApi'
 import { actorName } from '@/data/workflow'
 import { TXN_SPLIT, TXN_VERIFICATION, editTxnAsync, hasSplitInput, splitTotals, exportTxnCsv, fetchTxnDetail, returnTxnAsync, txnLoader, useTxnStore, verifyTxnAsync, type ImportBatch, type TxnInput, type TxnRecord } from '@/data/txnData'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, day, inr, onSelect, when } from '../shared'
 import { Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
 import TxnWeekly from './TxnWeekly'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 
 const FILTERS = ['tab', 'q', 'ver', 'mode', 'batch', 'from', 'to', 'ws', 'we'] as const
 /** Week end = week start + 6 days (the weekly TXNs report, Sumit 8d8afe2). */
@@ -32,7 +33,6 @@ export default function TxnList() {
   const [sel, setSel] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [roles, setRoles] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [dialog, setDialog] = useState<{ kind: 'edit' | 'return' | 'history'; r: TxnRecord } | null>(null)
   // client 13.12.2026: Sumit's weekly report is the first view
   const tab = values.tab === 'batches' ? 'batches' : values.tab === 'records' ? 'records' : 'weekly'
@@ -59,10 +59,6 @@ export default function TxnList() {
   if (!rights.view) return <NoAccess what="transaction data" />
   const pendingOnPage = paged.filter((r) => r.verification === 'Pending Verification').map((r) => r.id)
   const filtered = Boolean(values.q || values.ver || values.mode || values.batch || values.from || values.to || values.ws || values.we)
-  const clearAll = () => {
-    search.reset()
-    update({ q: '', ver: '', mode: '', batch: '', from: '', to: '', ws: '', we: '' })
-  }
   const bulkVerify = async () => {
     setBusy(true)
     const res = await verifyTxnAsync(sel).catch(() => null)
@@ -79,14 +75,13 @@ export default function TxnList() {
   const moreActive = [values.batch, values.from || values.to, values.ws || values.we].filter(Boolean).length
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Transaction data"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data' }]}
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Badge>{records.length} records</Badge>
             <span title={`Filtered: ${rows.length.toLocaleString('en-IN')} records · ${rows.reduce((s, r) => s + r.txnCount, 0).toLocaleString('en-IN')} transactions · ${inr(sum)}`}>
               <Badge tone="brand">
                 {rows.reduce((s, r) => s + r.txnCount, 0).toLocaleString('en-IN')} txns · {inr(sum)}
@@ -98,14 +93,12 @@ export default function TxnList() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
+            <Button variant="secondary" size="sm" icon="key" onClick={() => setRoles(true)}>
               Who can do what
             </Button>
-            {rights.export ? (
-              <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportTxnCsv(rows)}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void txnLoader.reload()}>
+              Refresh
+            </Button>
             {rights.create ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/operations/txn-data/new')}>
                 New entry / import
@@ -123,17 +116,26 @@ export default function TxnList() {
         )
       })()}
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab} onChange={onSelect((v) => update({ tab: v === 'weekly' ? '' : v }))} aria-label="View">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          {tab === 'records' ? (
+            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+              <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
+            </p>
+          ) : tab === 'batches' ? (
+            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+              <span className="font-semibold text-ink tabular-nums">{batches.length.toLocaleString('en-IN')}</span> {batches.length === 1 ? 'batch' : 'batches'}
+            </p>
+          ) : null}
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab} onChange={onSelect((v) => update({ tab: v === 'weekly' ? '' : v }))} aria-label="View">
             <option value="weekly">Weekly report</option>
             <option value="records">Transaction records ({rows.length})</option>
             <option value="batches">Import batches ({batches.length})</option>
           </Select>
           {tab === 'records' ? (
             <>
-              <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Record ID, ATM, site, franchise, source" aria-label="Search records" />
-              <Select value={values.ver} onChange={onSelect((ver) => update({ ver }))} aria-label="Verification">
+              <Select className="w-48! shrink-0" value={values.ver} onChange={onSelect((ver) => update({ ver }))} aria-label="Verification">
                 <option value="">All verification ({records.length})</option>
                 {TXN_VERIFICATION.map((v) => (
                   <option key={v} value={v}>
@@ -141,28 +143,49 @@ export default function TxnList() {
                   </option>
                 ))}
               </Select>
-              <Select value={values.mode} onChange={onSelect((mode) => update({ mode }))} aria-label="Entry mode">
-                <option value="">All entry modes</option>
-                <option>Manual</option>
-                <option>Import</option>
-              </Select>
-              <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
-                More{moreActive ? ` (${moreActive})` : ''}
-              </Button>
-              {filtered ? (
-                <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                  Clear
-                </Button>
-              ) : null}
+              <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search record ID, ATM, site, franchise, source" aria-label="Search records" />
+              <FiltersButton count={moreActive + (values.mode ? 1 : 0)} onReset={() => update({ mode: '', batch: '', from: '', to: '', ws: '', we: '' })}>
+                <FilterField label="Entry mode">
+                  <Select value={values.mode} onChange={onSelect((mode) => update({ mode }))} aria-label="Entry mode">
+                    <option value="">All entry modes</option>
+                    <option>Manual</option>
+                    <option>Import</option>
+                  </Select>
+                </FilterField>
+                <FilterField label="Import batch">
+                  <Select value={values.batch} onChange={onSelect((batch) => update({ batch }))} aria-label="Import batch">
+                    <option value="">All batches</option>
+                    {batches.map((b) => (
+                      <option key={b.id}>{b.id}</option>
+                    ))}
+                  </Select>
+                </FilterField>
+                <FilterField label="Week Start Date">
+                  <Input type="date" value={values.ws} max={values.we || undefined} onChange={onSelect((ws) => update(ws ? { ws, we: values.we && values.we >= ws ? values.we : plus6(ws) } : { ws }))} aria-label="Week Start Date" />
+                </FilterField>
+                <FilterField label="Week End Date">
+                  <Input type="date" value={values.we} min={values.ws || undefined} onChange={onSelect((we) => update({ we }))} aria-label="Week End Date" />
+                </FilterField>
+                <FilterField label="Transaction date">
+                  <span className="flex items-center gap-1.5">
+                    <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
+                    <span className="text-muted">–</span>
+                    <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
+                  </span>
+                </FilterField>
+              </FiltersButton>
               {rights.verify ? (
-                <Button size="sm" className="!min-w-0 !flex-none" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
+                <Button size="sm" variant="secondary" className="shrink-0" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
                   Verify selected ({sel.length})
                 </Button>
               ) : null}
             </>
-          ) : (
-            <span className="!flex-[3]" />
-          )}
+          ) : null}
+          {rights.export ? (
+            <Button variant="secondary" size="sm" className="shrink-0" icon="download" disabled={!rows.length} onClick={() => exportTxnCsv(rows)}>
+              Export CSV
+            </Button>
+          ) : null}
         </div>
         {load.error ? (
           <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void txnLoader.reload()}>Retry</Button>}>
@@ -227,16 +250,19 @@ export default function TxnList() {
                   { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
                   {
                     key: 'act',
-                    header: 'Action',
+                    header: 'Actions',
+                    ...PIN_ACTIONS,
                     cell: (r: TxnRecord) => (
-                      <span className="flex justify-end gap-1 whitespace-nowrap">
+                      <span className="flex gap-1 whitespace-nowrap">
                         {rights.edit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog({ kind: 'edit', r })}>Edit</Button> : null}
                         {rights.verify && r.verification === 'Pending Verification' ? (
-                          <Button size="sm" variant="ghost" disabled={r.trail.createdBy === actorName()} title={r.trail.createdBy === actorName() ? 'You created this record' : undefined} onClick={() => setDialog({ kind: 'return', r })}>
+                          <Button size="sm" variant="danger-outline" icon="arrowLeft" disabled={r.trail.createdBy === actorName()} title={r.trail.createdBy === actorName() ? 'You created this record' : undefined} onClick={() => setDialog({ kind: 'return', r })}>
                             Return
                           </Button>
                         ) : null}
-                        <Button size="sm" variant="ghost" icon="history" aria-label="Audit history" onClick={() => setDialog({ kind: 'history', r })} />
+                        <Button size="sm" variant="secondary" icon="history" aria-label="Audit history" onClick={() => setDialog({ kind: 'history', r })}>
+                          History
+                        </Button>
                       </span>
                     ),
                   },
@@ -259,39 +285,12 @@ export default function TxnList() {
               { key: 'acc', header: 'Accepted', align: 'right', cell: (b: ImportBatch) => <span className="text-success-700">{b.accepted}</span> },
               { key: 'rej', header: 'Rejected', align: 'right', cell: (b: ImportBatch) => <span className={b.rejected ? 'text-danger-700' : ''}>{b.rejected}</span> },
               { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] truncate text-[11px] text-muted" title={b.errors.join(' · ') || undefined}>{b.errors.join(' · ') || '—'}</span> },
-              { key: 'act', header: 'Action', cell: (b: ImportBatch) => <Button size="sm" variant="secondary" onClick={() => update({ tab: 'records', batch: b.id })}>View rows</Button> },
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (b: ImportBatch) => <Button size="sm" variant="secondary" icon="eye" onClick={() => update({ tab: 'records', batch: b.id })}>View rows</Button> },
             ]}
           />
         )}
       </Card>
 
-      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied as you change them." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
-        <div className="space-y-3">
-          <Field label="Import batch">
-            <Select value={values.batch} onChange={onSelect((batch) => update({ batch }))} aria-label="Import batch">
-              <option value="">All batches</option>
-              {batches.map((b) => (
-                <option key={b.id}>{b.id}</option>
-              ))}
-            </Select>
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Week Start Date" required>
-              <Input type="date" value={values.ws} max={values.we || undefined} onChange={onSelect((ws) => update(ws ? { ws, we: values.we && values.we >= ws ? values.we : plus6(ws) } : { ws }))} aria-label="Week Start Date" />
-            </Field>
-            <Field label="Week End Date" required>
-              <Input type="date" value={values.we} min={values.ws || undefined} onChange={onSelect((we) => update({ we }))} aria-label="Week End Date" />
-            </Field>
-          </div>
-          <Field label="Transaction date">
-            <span className="flex items-center gap-1.5">
-              <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="From date" />
-              <span className="text-muted">–</span>
-              <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="To date" />
-            </span>
-          </Field>
-        </div>
-      </Modal>
       <RolesModal open={roles} modules={['Transaction Data']} onClose={() => setRoles(false)} />
       {dialog?.kind === 'edit' ? <EditModal key={`e-${dialog.r.id}`} r={dialog.r} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'return' ? <ReturnModal key={`r-${dialog.r.id}`} r={dialog.r} onClose={() => setDialog(null)} /> : null}

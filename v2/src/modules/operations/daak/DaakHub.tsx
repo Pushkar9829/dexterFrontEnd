@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { DELIVERY_STATUSES, INWARD_STATUSES, daakLoader, useDaakLoad, useDaakState, type ChequeRecord } from '@/data/daakData'
 import { apiEnabled } from '@/data/opsApi'
 import { canManageDak, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, PageHeader } from '~/ds/ui'
 import { Strip, StripItem } from '~/modules/finance/strip'
 import { Tabs } from '~/ds/kit'
 import AddressTab from './AddressTab'
@@ -149,12 +149,17 @@ export default function DaakHub() {
   const tab: TabKey = TABS.some((t) => t.value === raw) ? (raw as TabKey) : (ALIAS[raw] ?? 'dashboard')
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Postal & courier"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Postal & courier' }]}
         singleLine
         meta={!canManageDak(u) ? <span title="Postal / Courier Executive or Admin manages records"><Badge tone="warning">View only</Badge></span> : null}
+        actions={
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void Promise.all([daakLoader.reload(), chequeLoader.reload()])}>
+            Refresh
+          </Button>
+        }
       />
       <div className="mb-2 flex shrink-0 items-center gap-3 text-[12px] text-muted">
         <span className="min-w-0 flex-1 truncate" title="Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.">
@@ -170,7 +175,7 @@ export default function DaakHub() {
         </Alert>
       ) : null}
       {apiEnabled && load.loading && !load.error ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading from the server…</p> : null}
-      <Tabs value={tab} onChange={(v: string) => v !== tab && navigate(v === 'dashboard' ? BASE : `${BASE}/${v}`)} tabs={TABS.map((t) => ({ ...t }))} className="mb-3 shrink-0" />
+      <Tabs chips value={tab} onChange={(v: string) => v !== tab && navigate(v === 'dashboard' ? BASE : `${BASE}/${v}`)} tabs={TABS.map((t) => ({ ...t }))} className="mb-3 shrink-0" />
       {tab === 'inward' || tab === 'outward' ? (
         <>
           {tab === 'inward' ? <InwardTab /> : null}

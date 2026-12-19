@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { TDS_MAX_MB, checksFor, openTdsAsync, uploadTdsAsync, useTdsLetters, type TdsDocType, type TdsPeriod } from '@/data/tdsLetters'
 import { periodLabel } from '@/data/wlaStatements'
-import { Alert, Card, CardHeader, Field, PageHeader, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Card, CardHeader, Field, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { NoAccess, onSelect } from '../shared'
 import { useEodRights } from '../eod/common'
@@ -97,7 +97,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
 
   // client 14.12.2026: same layout as Sumit's TDS letter form (ATM & month, document, uploaded documents, remarks)
   return (
-    <div className="space-y-3 pb-6">
+    <div data-crisp-page className={`space-y-3 pb-6 ${CRISP_SCOPE}`}>
       <PageHeader title={replacing ? `Replace ${replacing.id}` : 'TDS Letters'} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS Letters', to: '/operations/tds' }, { label: replacing ? 'Replace' : 'New' }]} />
       <p className="-mt-1 text-[13px] text-muted">Upload and manage TDS letter for the selected ATM and month.</p>
       {replacing ? (

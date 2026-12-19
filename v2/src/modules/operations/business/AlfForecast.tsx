@@ -4,13 +4,13 @@
 // (maker-checker approve / reject) and ALF report (by type and status, by state, by bank, export).
 // The period / type / location filters are applied with Search and kept in the URL, with the tab search, page and rows.
 import { useMemo, useState } from 'react'
-import { apiAlfStatus, apiDeleteAlf, apiEnabled, apiSaveAlf } from '@/data/payoutApi'
+import { apiAlfStatus, apiDeleteAlf, apiEnabled, apiSaveAlf, forecastLoader } from '@/data/payoutApi'
 import { downloadCsv } from '@/lib/export'
 import { useAccess } from '@/lib/access'
 import { useSites, type Site } from '@/data/network'
 import { businessStore, fromPaise, logPayout, pid, sumP, useBusiness, type AlfRow, nowIso } from '@/data/payout'
 import { actor, checkerBlock, metaOf, parseRupees, rupeesInput, today, touchMeta, useBmLocal, type MakerMeta } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, Field, Input, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, Field, Input, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -143,8 +143,19 @@ export default function AlfForecast({ defaultTab = 'forecast' }: { defaultTab?: 
   const metaFor = (id: string) => metaOf(local, 'alfMeta', id)
 
   return (
-    <OpsFrame title="ALF Forecast" crumb="ALF Forecast" actions={<ForecastSwitch value="ALF" />}>
-      <Tabs
+    <OpsFrame
+      title="ALF Forecast"
+      crumb="ALF Forecast"
+      actions={
+        <>
+          <ForecastSwitch value="ALF" />
+          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void forecastLoader.reload()}>
+            Refresh
+          </Button>
+        </>
+      }
+    >
+      <Tabs chips
         value={tab}
         onChange={(v: Tab) => update({ tab: v === defaultTab ? '' : v, q: '', hstatus: '' })}
         tabs={[
@@ -155,7 +166,7 @@ export default function AlfForecast({ defaultTab = 'forecast' }: { defaultTab?: 
         ]}
       />
 
-      <Card className="flex flex-wrap items-end gap-3 p-3">
+      <Card className={`flex flex-wrap items-end gap-3 p-3 ${CRISP_CARD}`}>
         <Field label="ALF type" required>
           <Select className="w-52!" value={pending.type} onChange={onSelect((type) => setPending((p) => ({ ...p, type })))}>
             <option value="all">All (Monthly and Weekly)</option>
@@ -429,10 +440,10 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
         </Alert>
       ) : null}
 
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+      <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
           <span className="text-[13px] font-semibold text-ink">ALF forecast list</span>
-          <SearchInput className="w-full sm:w-72" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search ALF" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search ALF" />
           <span className="ml-auto" />
           <Button size="sm" variant="secondary" icon="send" loading={busy === 'submit'} onClick={() => void submitSelected()}>
             Submit selected ({sel.size})
@@ -454,7 +465,7 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
             />
           </label>
           <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
-            Download
+            Export CSV
           </Button>
         </div>
         <DataTable
@@ -473,11 +484,16 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
             { key: 'st', header: 'Status', cell: (r: AlfRow) => <StatusTag status={r.status} /> },
             {
               key: 'act',
-              header: 'Action',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: AlfRow) => (
-                <span className="flex gap-1">
-                  <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => edit(r)} />
-                  <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => setDeleting(r)} />
+                <span className="flex gap-1 whitespace-nowrap">
+                  <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => edit(r)}>
+                    Edit
+                  </Button>
+                  <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => setDeleting(r)}>
+                    Delete
+                  </Button>
                 </span>
               ),
             },
@@ -533,22 +549,22 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
   return (
     <>
       <Alert tone="info">Maker-checker: a submitted ALF must be approved by an authorised user other than the person who created it.</Alert>
-      <Card className="flex flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ATM ID…" aria-label="Search ATM ID" />
+      <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID…" aria-label="Search ATM ID" />
           <span className="ml-auto" />
           {canDecide ? (
             <>
-              <Button size="sm" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
+              <Button size="sm" variant="secondary" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
                 Approve ({sel.size})
               </Button>
-              <Button size="sm" variant="danger" icon="x" loading={busy === 'bulk-Rejected'} onClick={() => void decide([...sel], 'Rejected', 'bulk-Rejected')}>
+              <Button size="sm" variant="danger-outline" icon="x" loading={busy === 'bulk-Rejected'} onClick={() => void decide([...sel], 'Rejected', 'bulk-Rejected')}>
                 Reject
               </Button>
             </>
           ) : null}
           <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
-            Download
+            Export CSV
           </Button>
         </div>
         <DataTable
@@ -565,14 +581,19 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
             { key: 'mk', header: 'Maker', cell: (r: AlfRow) => makerOf(r.id) },
             {
               key: 'act',
-              header: 'Action',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: AlfRow) => {
                 if (!canDecide) return '—'
                 const block = checkerBlock(makerOf(r.id))
                 return (
-                  <span className="flex gap-1" title={block ?? undefined}>
-                    <Button size="sm" variant="ghost" icon="check" aria-label={`Approve ${r.atmId}`} disabled={!!block} loading={busy === `a-${r.id}`} onClick={() => void decide([r.id], 'Approved', `a-${r.id}`)} />
-                    <Button size="sm" variant="ghost" icon="x" aria-label={`Reject ${r.atmId}`} disabled={!!block} loading={busy === `r-${r.id}`} onClick={() => void decide([r.id], 'Rejected', `r-${r.id}`)} />
+                  <span className="flex gap-1 whitespace-nowrap" title={block ?? undefined}>
+                    <Button size="sm" variant="primary" icon="check" aria-label={`Approve ${r.atmId}`} disabled={!!block} loading={busy === `a-${r.id}`} onClick={() => void decide([r.id], 'Approved', `a-${r.id}`)}>
+                      Approve
+                    </Button>
+                    <Button size="sm" variant="danger-outline" icon="x" aria-label={`Reject ${r.atmId}`} disabled={!!block} loading={busy === `r-${r.id}`} onClick={() => void decide([r.id], 'Rejected', `r-${r.id}`)}>
+                      Reject
+                    </Button>
                   </span>
                 )
               },
@@ -617,16 +638,16 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
       return [r.atmId, r.type, r.start, r.reversal, String(fromPaise(r.amount)), r.status, m.maker, m.checker ?? '']
     }))
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="ATM ID…" aria-label="Search ATM ID" />
+    <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID…" aria-label="Search ATM ID" />
         <Select className="w-40!" aria-label="Status" value={status} onChange={onSelect((v) => url.update({ hstatus: v === 'all' ? '' : v }))}>
           <option value="all">All status</option>
           {['Submitted', 'Approved', 'Rejected', 'Reversed'].map((s) => <option key={s}>{s}</option>)}
         </Select>
         <span className="ml-auto" />
         <Button size="sm" variant="secondary" icon="download" onClick={exportCsv}>
-          Download
+          Export CSV
         </Button>
       </div>
       <DataTable
@@ -659,10 +680,11 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
           },
           {
             key: 'act',
-            header: 'Action',
+            header: 'Actions',
+              ...PIN_ACTIONS,
             cell: (r: AlfRow) =>
               r.status === 'Approved' && canReverse ? (
-                <Button size="sm" variant="ghost" icon="arrowLeft" loading={busy === r.id} onClick={() => void reverse(r)}>
+                <Button size="sm" variant="secondary" icon="arrowLeft" loading={busy === r.id} onClick={() => void reverse(r)}>
                   Reverse
                 </Button>
               ) : (

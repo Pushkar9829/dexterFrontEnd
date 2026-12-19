@@ -15,10 +15,11 @@ import { currentRole } from '@/lib/rbac'
 import { apiCall } from '@/data/opsApi'
 import { downloadAuthed } from '@/data/docsApi'
 import { opsCan, opsMeIntelLoader } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Spinner, StatCard, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { DropZone, NoAccess, onSelect, todayIso } from '../shared'
 
 const MONEY = ['dispensePaise', 'icdPaise', 'reconSwitchPaise', 'disputePaise', 'refundPaise', 'indentIssuedPaise', 'indentWithdrawnPaise', 'cashBalancePaise'] as const
@@ -67,7 +68,7 @@ const shiftMonth = (m: string, d: number) => {
   return x.toISOString().slice(0, 7)
 }
 const MAIL_TONE: Record<string, string> = { Sent: 'success', Pending: 'warning', Failed: 'danger', 'Not sent': 'neutral' }
-const TH = 'border-r border-white/15 px-2.5 py-2.5 text-center text-[11.5px] font-bold tracking-wide uppercase last:border-r-0'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-2.5 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-2.5 py-1.5 text-right tabular-nums last:border-r-0'
 const histValue = (field: string, v: unknown) => (isMoney(field) && typeof v === 'number' ? rupee(v) : String(v ?? '') || '—')
 
@@ -97,27 +98,34 @@ export default function DmsDatabase() {
       type="button"
       aria-pressed={view === v}
       onClick={() => update({ view: v === 'list' ? '' : v })}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${view === v ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-sunken'}`}
+      className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-[12.5px] font-semibold transition-colors ${view === v ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
     >
       <Icon name={icon} size={14} /> {label}
     </button>
   )
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title="DMS Database"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'DMS Database' }]}
         actions={
-          canEdit && apiEnabled ? (
+          apiEnabled ? (
             <span className="flex gap-2">
-              <Button variant="secondary" icon="file" onClick={() => setUploading(true)}>
-                Bulk upload
+              <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+                Refresh
               </Button>
-              <Button icon="plus" onClick={() => setEditing('new')}>
-                Add row
-              </Button>
+              {canEdit ? (
+                <>
+                  <Button variant="secondary" size="sm" icon="file" onClick={() => setUploading(true)}>
+                    Bulk upload
+                  </Button>
+                  <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
+                    Add row
+                  </Button>
+                </>
+              ) : null}
             </span>
           ) : null
         }
@@ -130,7 +138,7 @@ export default function DmsDatabase() {
         <Alert tone="info">The DMS Database keeps its records on the server. Connect the backend (VITE_API_URL) to use it.</Alert>
       ) : (
         <>
-          <div className="flex shrink-0 flex-wrap gap-1 rounded-xl border border-line bg-paper p-1">
+          <div className="inline-flex shrink-0 gap-0.5 self-start rounded-[10px] border border-line bg-[#e6ebf2] p-[3px]" role="tablist">
             {tab('list', 'Database', 'database')}
             {tab('summary', 'Monthly summary', 'listChecks')}
             {tab('mail', 'Franchisee ATM Report', 'mail')}
@@ -227,10 +235,10 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
         type="button"
         aria-pressed={on}
         onClick={() => update({ funding, machine })}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${on ? 'bg-navy-900 text-white' : 'text-ink-soft hover:bg-sunken'}`}
+        className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
       >
         {label}
-        {n !== undefined && data?.byType && !(values.funding || values.machine) ? <span className={`rounded-md px-1.5 text-[11px] ${on ? 'bg-white/20' : 'bg-sunken text-muted'}`}>{n}</span> : null}
+        {n !== undefined && data?.byType && !(values.funding || values.machine) ? <span className={`rounded-md px-1.5 text-[11px] ${on ? 'bg-brand-50' : 'bg-white/70 text-muted'}`}>{n}</span> : null}
       </button>
     )
   }
@@ -251,26 +259,30 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
         <StatCard label="Indent Issued / Withdrawn" value={t ? `${rupee(t.indentIssuedPaise)} / ${rupee(t.indentWithdrawnPaise)}` : undefined} icon="arrowLeftRight" tone="warning" loading={!data} />
       </div>
       {/* DMS structure (17.12.2026): type FFM / SF × machine CRM / ATM */}
-      <div className="flex shrink-0 flex-wrap items-center gap-1 rounded-xl border border-line bg-paper p-1" role="group" aria-label="DMS type and machine">
+      <div className="no-hscrollbar flex shrink-0 items-center gap-0.5 self-start overflow-x-auto rounded-[10px] border border-line bg-[#e6ebf2] p-[3px]" role="group" aria-label="DMS type and machine">
         {seg('', '', 'All')}
         {DMS_TYPES.map((ty) => (
-          <span key={ty.key} className="flex items-center gap-1 border-l border-line pl-1" title={`${ty.key} — ${ty.label}`}>
+          <span key={ty.key} className="flex items-center gap-0.5 border-l border-[#cdd5e1] pl-0.5" title={`${ty.key} — ${ty.label}`}>
             {seg(ty.key, '', ty.key, count(ty.key))}
             {MACHINES.map((m) => seg(ty.key, m, `${ty.key} · ${m}`, count(ty.key, m)))}
           </span>
         ))}
         {crmOnly ? <span className="ml-auto px-2 text-[12px] text-muted">{EXCLUDED_HINT}.</span> : null}
       </div>
-      <Card className="shrink-0 p-3">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4"
           onSubmit={(e) => {
             e.preventDefault()
             update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
           }}
         >
-          <Input value={atmDraft} onChange={onSelect(setAtmDraft)} placeholder="ATM ID" aria-label="ATM ID" className="w-36" />
-          <Select value={values.month} onChange={onSelect((month) => update({ month }))} aria-label="Report month" className="w-40">
+          <p className="flex shrink-0 items-center gap-1.5 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> rows
+            {loading ? <Spinner size={14} /> : null}
+          </p>
+          <span className="flex-1" />
+          <Select value={values.month} onChange={onSelect((month) => update({ month }))} aria-label="Report month" className="w-40! shrink-0" title="Month = report month: a Trans Date runs 11:00 PM → 11:00 PM, so the last day of the previous month belongs to this month's report.">
             <option value="">All months</option>
             {months.map((m) => (
               <option key={m} value={m}>
@@ -278,79 +290,75 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
               </option>
             ))}
           </Select>
-          <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Trans Date from" title="Trans Date from" className="w-36" />
-          <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Trans Date to" title="Trans Date to" className="w-36" />
-          <Select value={values.funding} onChange={onSelect((funding) => update({ funding }))} aria-label="DMS type" className="w-52">
-            <option value="">All types</option>
-            {DMS_TYPES.map((ty) => (
-              <option key={ty.key} value={ty.key}>
-                {ty.key} — {ty.label}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine" className="w-32">
-            <option value="">CRM + ATM</option>
-            {MACHINES.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="min-w-48 flex-1" value={draft} onChange={setDraft} placeholder="Search ATM, site, franchise, date…" aria-label="Search" />
-          <Button type="submit" size="sm">
+          <Input value={atmDraft} onChange={onSelect(setAtmDraft)} placeholder="ATM ID" aria-label="ATM ID" className="w-28! shrink-0" />
+          <SearchInput className="w-60 min-w-40 shrink" value={draft} onChange={setDraft} placeholder="Search ATM, site, franchise, date…" aria-label="Search" />
+          <Button type="submit" variant="secondary" size="sm" icon="filter" className="shrink-0">
             Apply
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!filtersOn && !draft && !atmDraft}
-            onClick={() => {
+          <FiltersButton
+            count={[values.from, values.to, values.funding, values.machine].filter(Boolean).length}
+            onReset={() => {
               setDraft('')
               setAtmDraft('')
               update({ q: '', atm: '', month: '', from: '', to: '', funding: '', machine: '' })
             }}
           >
-            Reset
-          </Button>
-        </form>
-        <p className="mt-1.5 text-[11.5px] text-muted">Month = report month: a Trans Date runs 11:00 PM → 11:00 PM, so the last day of the previous month belongs to this month's report.</p>
-      </Card>
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-        <div className="mb-3 flex shrink-0 items-center gap-2.5 border-b border-line pb-3">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-brand-200 bg-brand-50 text-brand-600">
-            <Icon name="database" size={16} />
-          </span>
-          <h2 className="text-[16px] font-bold tracking-tight text-ink">DMS Database</h2>
-          <span className="text-[12px] text-muted">{values.month ? `Report month ${monthLabel(values.month)}` : 'All months'}</span>
-          {loading ? <Spinner size={14} /> : null}
+            <FilterField label="Trans Date">
+              <span className="flex items-center gap-1.5 text-xs text-muted">
+                <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Trans Date from" title="Trans Date from" className="min-w-0 flex-1" />
+                –
+                <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Trans Date to" title="Trans Date to" className="min-w-0 flex-1" />
+              </span>
+            </FilterField>
+            <FilterField label="DMS type">
+              <Select value={values.funding} onChange={onSelect((funding) => update({ funding }))} aria-label="DMS type">
+                <option value="">All types</option>
+                {DMS_TYPES.map((ty) => (
+                  <option key={ty.key} value={ty.key}>
+                    {ty.key} — {ty.label}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Machine">
+              <Select value={values.machine} onChange={onSelect((machine) => update({ machine }))} aria-label="Machine">
+                <option value="">CRM + ATM</option>
+                {MACHINES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
           {canExport ? (
-            <span className="ml-auto flex gap-2">
-              <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
+            <>
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('xlsx')}>
                 Export Excel
               </Button>
-              <Button variant="secondary" size="sm" icon="download" disabled={!data?.total} onClick={() => void exportAs('csv')}>
+              <Button variant="secondary" size="sm" icon="download" className="shrink-0" disabled={!data?.total} onClick={() => void exportAs('csv')}>
                 Export CSV
               </Button>
-            </span>
+            </>
           ) : null}
-        </div>
+        </form>
         {error && !data ? (
           <ErrorState message={error} onRetry={reload} />
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+          <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
             <table className="w-full min-w-[1250px] border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-navy-900 text-white">
+                <tr>
                   {LIST_COLS.map((c) => (
                     <th key={c.key} className={TH} aria-sort={sortKey === c.key ? (values.sort.startsWith('-') ? 'descending' : 'ascending') : undefined}>
-                      <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-brand-200">
+                      <button type="button" onClick={() => toggleSort(c.key)} className="inline-flex items-center gap-1 uppercase hover:text-brand-700">
                         {c.label}
                         <Icon name={sortKey === c.key ? 'chevronDown' : 'chevronsUpDown'} size={11} className={sortKey === c.key && !values.sort.startsWith('-') ? 'rotate-180' : ''} />
                       </button>
                     </th>
                   ))}
                   <th className={TH}>History</th>
-                  {canEdit ? <th className={TH}>Actions</th> : null}
+                  {canEdit ? <th className={`${TH} sticky ${PIN_ACTIONS.headerClassName}`}>Actions</th> : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -391,12 +399,20 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
                         </td>
                       ))}
                       <td className={`${TD} text-center`}>
-                        <Button variant="ghost" size="sm" icon="history" aria-label={`History of ${r.atmId} ${r.transDate}`} onClick={() => setHistory(r.dmsId)} />
+                        <Button variant="secondary" size="sm" icon="history" aria-label={`History of ${r.atmId} ${r.transDate}`} onClick={() => setHistory(r.dmsId)}>
+                          History
+                        </Button>
                       </td>
                       {canEdit ? (
-                        <td className={`${TD} text-center whitespace-nowrap`}>
-                          <Button variant="ghost" size="sm" icon="edit" aria-label={`Edit ${r.atmId} ${r.transDate}`} onClick={() => onEdit(r)} />
-                          <Button variant="ghost" size="sm" icon="trash" aria-label={`Delete ${r.atmId} ${r.transDate}`} onClick={() => setDeleting(r)} />
+                        <td className={`${TD} text-center whitespace-nowrap ${PIN_ACTIONS.className}`}>
+                          <span className="inline-flex gap-1">
+                            <Button variant="secondary" size="sm" icon="edit" aria-label={`Edit ${r.atmId} ${r.transDate}`} onClick={() => onEdit(r)}>
+                              Edit
+                            </Button>
+                            <Button variant="danger-outline" size="sm" icon="trash" aria-label={`Delete ${r.atmId} ${r.transDate}`} onClick={() => setDeleting(r)}>
+                              Delete
+                            </Button>
+                          </span>
                         </td>
                       ) : null}
                     </tr>
@@ -406,10 +422,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             </table>
           </div>
         )}
-        <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
-          <span>
-            Showing <b className="font-semibold text-ink">{items.length}</b> of <b className="font-semibold text-ink">{data?.total ?? 0}</b> rows
-          </span>
+        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-[12px] text-muted">
           <span>Every change is kept in the row history (who / when / from → to).</span>
         </div>
         {(data?.total ?? 0) > limit ? <Pagination page={page} limit={limit} total={data!.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -465,9 +478,9 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
   }
   const t = data?.totals
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&>*:not(form)]:mx-4 [&>*:last-child]:mb-4`}>
       <form
-        className="mb-3 flex shrink-0 flex-wrap items-center gap-2 border-b border-line pb-3"
+        className="mb-3 flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4"
         onSubmit={(e) => {
           e.preventDefault()
           update({ atm: draft.trim().toUpperCase() })
@@ -481,7 +494,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
             </option>
           ))}
         </Select>
-        <Button type="submit" size="sm">
+        <Button type="submit" variant="secondary" size="sm">
           Show
         </Button>
         {data?.mail ? (
@@ -491,7 +504,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
           </span>
         ) : null}
         {canEdit && data?.rows.length ? (
-          <Button size="sm" icon="send" loading={busy} className={data?.mail ? '' : 'ml-auto'} onClick={() => void send()}>
+          <Button variant="secondary" size="sm" icon="send" loading={busy} className={data?.mail ? '' : 'ml-auto'} onClick={() => void send()}>
             {data.mail ? 'Resend report' : 'Send report'}
           </Button>
         ) : null}
@@ -512,10 +525,10 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
             {data.machine === 'CRM' ? <span className="ml-2 text-[12px] text-muted">({EXCLUDED_HINT})</span> : null}
             <span className="ml-2 text-[12px] text-muted">E-mail subject: {data.subject}</span>
           </p>
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-navy-900/30">
+          <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto rounded-[10px] border border-[#dfe5ee]">
             <table className="w-full min-w-[1150px] border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10">
-                <tr className="bg-navy-900 text-white">
+                <tr>
                   {colsOf(data.machine).map((c) => (
                     <th key={c.key} className={TH}>
                       {c.label}
@@ -610,11 +623,11 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
     }
   }
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden p-4">
-      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2 border-b border-line pb-3">
-        <Icon name="mail" size={16} className="text-brand-600" />
-        <h2 className="text-[15px] font-bold text-ink">FFMODEL – Franchisee ATM Report</h2>
-        <Select value={month} onChange={onSelect((m) => update({ month: m }))} aria-label="Report month" className="w-44">
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&>*:not(:first-child)]:mx-4 [&>*:last-child]:mb-4`}>
+      <div className="mb-3 flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <h2 className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink">FFMODEL – Franchisee ATM Report</h2>
+        <span className="flex-1" />
+        <Select value={month} onChange={onSelect((m) => update({ month: m }))} aria-label="Report month" className="w-44! shrink-0">
           {months.map((m) => (
             <option key={m} value={m}>
               {monthLabel(m)}
@@ -622,7 +635,7 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
           ))}
         </Select>
         {canEdit ? (
-          <Button size="sm" icon="send" className="ml-auto" loading={busy === '*'} disabled={!items?.length || !!busy} onClick={() => void send()}>
+          <Button variant="secondary" size="sm" icon="send" loading={busy === '*'} disabled={!items?.length || !!busy} onClick={() => void send()}>
             Send to all FFM ATMs with data
           </Button>
         ) : null}
@@ -641,7 +654,7 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
           <table className="w-full border-collapse text-[13px]">
             <thead className="sticky top-0 bg-sunken text-left text-[12px] text-ink-soft">
               <tr>
-                {['ATM ID', 'Franchise', 'To', 'Rows', 'Status', 'Sent', ''].map((h) => (
+                {['ATM ID', 'Franchise', 'To', 'Rows', 'Status', 'Sent', 'Actions'].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold">
                     {h}
                   </th>

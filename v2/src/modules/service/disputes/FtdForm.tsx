@@ -8,10 +8,9 @@ import { BANK_RECIPIENTS, FTD_EDITABLE, FTD_TXN_TYPES, editFtdAsync, raiseFtdAsy
 import { atmInfo, sourceLabel } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
-import { Icon } from '~/ds/icons'
 import { openStored } from '~/modules/legal/shared'
 import { useSites } from '@/data/network'
 import { AtmSearch, DocsCard, FetchedBoxes, useAtmDetails, viewPickedFile, withPicked } from '~/modules/operations/sumitForm'
@@ -243,7 +242,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
       .map(([, v]) => v)
     const em = ftdEmailStatus({ status: 'Draft' })
     return (
-      <div className="mx-auto w-full max-w-[1100px] pb-12">
+      <div data-crisp-page className={`mx-auto w-full max-w-[1100px] pb-12 ${CRISP_SCOPE}`}>
         <PageHeader title={`Review ${draftId}`} breadcrumbs={crumbs} meta={<Badge>Draft</Badge>} />
         <ReviewSummary
           title="Failed transaction dispute"
@@ -303,7 +302,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] pb-12">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1100px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title={existing ? `Edit ${existing.id}` : 'Raise failed transaction dispute'}
         breadcrumbs={crumbs}
@@ -422,9 +421,9 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               {f.txnSlipName ? <FileChip name={f.txnSlipName} /> : null}
               {/* client 14.12.2026: "View Uploaded Slip" (view only) */}
               {/* client 15.12.2026: always shown, so it is clear where an upload can be seen */}
-              <button type="button" disabled={!slip?.file && !existing?.txnSlipFileId} title={slip?.file || existing?.txnSlipFileId ? 'Open the slip (view only)' : 'Upload a slip first'} onClick={() => void viewSlip()} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-700 hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50">
-                <Icon name="eye" size={13} /> View Uploaded Slip
-              </button>
+              <Button type="button" size="sm" variant="secondary" icon="eye" disabled={!slip?.file && !existing?.txnSlipFileId} title={slip?.file || existing?.txnSlipFileId ? 'Open the slip (view only)' : 'Upload a slip first'} onClick={() => void viewSlip()}>
+                View Uploaded Slip
+              </Button>
             </div>
           </Field>
         </div>

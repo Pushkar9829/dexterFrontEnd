@@ -391,11 +391,11 @@ export default function AssetsDashboard() {
                   <option key={h}>{h}</option>
                 ))}
               </Select>
-              <Button variant="ghost" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && exportRegister()}>
+              <Button variant="secondary" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && exportRegister()}>
                 CSV
               </Button>
               {regRows.length > 6 ? (
-                <Button variant="ghost" size="sm" onClick={() => (setRegisterAll((x) => !x), setPage(1))}>
+                <Button variant="secondary" size="sm" onClick={() => (setRegisterAll((x) => !x), setPage(1))}>
                   {registerAll ? 'Show fewer' : 'View all'}
                 </Button>
               ) : null}
@@ -518,7 +518,7 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
       <MultiPick allLabel="All states" noun="states" options={states.map((s) => ({ value: s }))} value={value.states} onChange={(next) => set({ states: next })} width={220} />
       {dirty ? (
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           onClick={() => {
             filterStore.set(DEFAULT_FILTER)

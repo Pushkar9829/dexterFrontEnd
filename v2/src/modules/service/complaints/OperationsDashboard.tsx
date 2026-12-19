@@ -294,11 +294,11 @@ export default function OperationsDashboard() {
           icon="inbox"
           action={
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && complaintCsv(`complaints-${user.replace(' ', '-')}`, d.mine, now)}>
+              <Button variant="secondary" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && complaintCsv(`complaints-${user.replace(' ', '-')}`, d.mine, now)}>
                 CSV
               </Button>
               {d.mine.length > 6 ? (
-                <Button variant="ghost" size="sm" onClick={() => (setShowAll((s) => !s), setPage(1))}>
+                <Button variant="secondary" size="sm" onClick={() => (setShowAll((s) => !s), setPage(1))}>
                   {showAll ? 'Show fewer' : 'View all'}
                 </Button>
               ) : null}

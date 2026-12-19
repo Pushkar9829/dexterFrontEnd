@@ -14,7 +14,7 @@ import { resolveSite, siteFields } from '~/lib/siteRef'
 import {
   COURIER_LIST, HUB_LOCATIONS_LIST, KNOWN_ATMS, RP_API_STATUSES, RP_MACHINE_TYPES, STATES_LIST, addRpRollRecordAsync, clearStoredDraft, getRpRollAsync, getStoredDraft, rpDateToIso, rpMachineOf, saveStoredDraft, updateRpRollAsync, updateRpRollLocal, type RpRollRecord,
 } from '@/data/rpRolls'
-import { Alert, Button, Field, Input, Loading, PageHeader, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Field, Input, Loading, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions } from '~/lib/masters'
 import { DropZone, Section, fmtSize, onSelect } from '../shared'
@@ -211,13 +211,13 @@ export default function RpRollsEntry() {
   )
 
   return (
-    <div className="space-y-3">
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title={editId ? `RP Rolls – Edit ${editing?.atmId ?? ''}`.trim() : 'RP Rolls – Entry Form'}
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls', to: '/operations/rp-rolls' }, { label: editId ? 'Edit record' : 'Entry form' }]}
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="arrowLeft" onClick={() => navigate('/operations/rp-rolls')}>
+            <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/operations/rp-rolls')}>
               Back
             </Button>
             <Button variant="secondary" size="sm" icon="refresh" disabled={loadingEdit} onClick={reset}>
@@ -362,7 +362,7 @@ export default function RpRollsEntry() {
             }}
           />
           {file ? (
-            <Button size="sm" variant="ghost" icon="x" onClick={() => setFile(null)}>
+            <Button size="sm" variant="secondary" icon="x" onClick={() => setFile(null)}>
               Remove {file.name}
             </Button>
           ) : null}

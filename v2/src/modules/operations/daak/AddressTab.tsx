@@ -134,7 +134,7 @@ export default function AddressTab() {
                     Edit
                   </Button>
                 ) : null}
-                <Button size="sm" variant="ghost" icon="history" onClick={() => setHistId(a.id)} className={a.history.length ? '' : 'opacity-60'}>
+                <Button size="sm" variant="secondary" icon="history" onClick={() => setHistId(a.id)} className={a.history.length ? '' : 'opacity-60'}>
                   History ({a.history.length})
                 </Button>
               </div>

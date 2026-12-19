@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { actorName, useWorkflow } from '@/data/workflow'
 import { REVIEW_LABELS, WLA_STATUSES, canWithdrawWla, logWlaAccessAsync, periodLabel, processWlaAsync, reviewWlaAsync, useWlaStatements, wlaLoader, withdrawWlaAsync, type WlaReviewCheck, type WlaStatement } from '@/data/wlaStatements'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, NoAccess, contains, day, fmtSize, onSelect, siteInfo, useFranchiseContacts, when } from '../shared'
@@ -14,6 +14,7 @@ import { CheckList, Timeline } from '../kit'
 import { RolesModal, useEodRights } from '../eod/common'
 import { WlaStatus, exportWlaTable, useWlaColumns } from './wlaTable'
 import { useViewFile } from '../viewFile'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 
 const FILTERS = ['tab', 'q', 'period', 'status', 'open', 'hc'] as const
 const TABS = [
@@ -58,21 +59,16 @@ export default function WlaList() {
   const open = list.find((x) => x.id === values.open)
   const reviewing = list.find((x) => x.id === reviewId)
   const filtered = Boolean(values.q || values.period || values.status || values.hc)
-  const clearAll = () => {
-    search.reset()
-    update({ q: '', period: '', status: '', hc: '' })
-  }
   const openIt = (id: string) => update({ open: id, page: page })
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="WLA statements"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA statements' }]}
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Badge>{list.length} uploads</Badge>
             {WLA_STATUSES.map((st) => {
               const n = list.filter((x) => x.status === st).length
               if (!n || !['Pending Verification', 'Returned', 'Rejected'].includes(st)) return null
@@ -88,14 +84,12 @@ export default function WlaList() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="key" onClick={() => setRoles(true)}>
+            <Button variant="secondary" size="sm" icon="key" onClick={() => setRoles(true)}>
               Who can do what
             </Button>
-            {rights.export ? (
-              <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaTable(rows, contacts)}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void wlaLoader.reload()}>
+              Refresh
+            </Button>
             {rights.verify || rights.create ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/operations/wla-statement/upload')}>
                 Upload on behalf of franchise
@@ -108,36 +102,44 @@ export default function WlaList() {
         Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master.
       </p>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Statement ID, franchise, ATM, account, file" aria-label="Search statements" />
-          <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Period">
-            <option value="">All periods</option>
-            {periods.map((p) => (
-              <option key={p} value={p}>
-                {periodLabel(p)}
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'statement' : 'statements'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Upload Status" title="Upload Status">
+            <option value="">All statuses</option>
+            {WLA_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s} ({list.filter((x) => x.status === s).length})
               </option>
             ))}
           </Select>
-          <Select value={values.hc} onChange={onSelect((hc) => update({ hc }))} aria-label="Hitachi Code" title="Hitachi Code">
-            <option value="">All Codes (Hitachi Code)</option>
-            {hitachiCodes.map((h) => (
-              <option key={h}>{h}</option>
-            ))}
-          </Select>
-          {true ? (
-            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Upload Status" title="Upload Status">
-              <option value="">All statuses</option>
-              {WLA_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s} ({list.filter((x) => x.status === s).length})
-                </option>
-              ))}
-            </Select>
-          ) : null}
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search statement ID, franchise, ATM, account, file" aria-label="Search statements" />
+          <FiltersButton count={[values.period, values.hc].filter(Boolean).length} onReset={() => update({ period: '', hc: '' })}>
+            <FilterField label="Period">
+              <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Period">
+                <option value="">All periods</option>
+                {periods.map((p) => (
+                  <option key={p} value={p}>
+                    {periodLabel(p)}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Hitachi Code">
+              <Select value={values.hc} onChange={onSelect((hc) => update({ hc }))} aria-label="Hitachi Code" title="Hitachi Code">
+                <option value="">All Codes (Hitachi Code)</option>
+                {hitachiCodes.map((h) => (
+                  <option key={h}>{h}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          {rights.export ? (
+            <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportWlaTable(rows, contacts)}>
+              Export CSV
             </Button>
           ) : null}
         </div>

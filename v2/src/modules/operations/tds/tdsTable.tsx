@@ -58,7 +58,7 @@ export function useTdsColumns({ rows, contacts, actions, onAtm }: { rows: TdsRow
       key: 'letter',
       header: 'TDS Letter',
       cell: (r: TdsRow) => (
-        <Button size="sm" variant="ghost" icon="eye" title={`${r.d.file.name} (view only)`} onClick={() => viewFile({ fileId: r.d.fileId, name: r.d.file.name }, () => openTdsAsync(r.d.id, 'View'))}>
+        <Button size="sm" variant="secondary" icon="eye" title={`${r.d.file.name} (view only)`} onClick={() => viewFile({ fileId: r.d.fileId, name: r.d.file.name }, () => openTdsAsync(r.d.id, 'View'))}>
           View
         </Button>
       ),

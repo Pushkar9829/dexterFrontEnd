@@ -46,7 +46,7 @@ const RECONCILIATION_TILES: ReconciliationTileConfig[] = [
 
 export default function ReconciliationHub() {
   return (
-    <div className="mx-auto max-w-[1440px] min-w-0 pb-12 font-sans">
+    <div data-crisp-page className="mx-auto max-w-[1440px] min-w-0 pb-12 font-sans">
       <div className="mb-3">
         <SectionTrail />
       </div>

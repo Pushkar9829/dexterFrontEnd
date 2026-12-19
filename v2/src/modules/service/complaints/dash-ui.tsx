@@ -6,7 +6,7 @@ import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
 import { complaintLoader } from '@/data/complaints'
 import { apiEnabled } from '@/lib/api'
-import { Alert, Badge, Button, Card, CardHeader, LinkButton, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, LinkButton, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { BASE } from '../lib'
 
@@ -33,16 +33,19 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
   const load = complaintLoader.use()
   const viewOnly = !allow('Create') && !allow('Edit') && !allow('Approve')
   return (
-    <div className="pb-8">
+    <div data-crisp-page className={`pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Complaints"
         meta={<Badge>{title}</Badge>}
         singleLine
         actions={
           <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void complaintLoader.reload()}>
+              Refresh
+            </Button>
             {onExport && allow('Export') ? (
               <Button variant="secondary" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && onExport()}>
-                Export
+                Export CSV
               </Button>
             ) : null}
             {!isReport && allow('Create') ? (
@@ -53,7 +56,7 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
           </>
         }
       />
-      <Tabs tabs={VIEWS} value={view} onChange={(v: string) => navigate(withReport(VIEWS.find((x) => x.value === v)?.to ?? BASE, isReport))} />
+      <Tabs chips className="!mb-3" tabs={VIEWS} value={view} onChange={(v: string) => navigate(withReport(VIEWS.find((x) => x.value === v)?.to ?? BASE, isReport))} />
       <p className="-mt-1 mb-3 text-[13px] text-muted">{sub}</p>
       {!isReport && viewOnly ? (
         <Alert tone="warning" className="mb-3">
@@ -64,7 +67,7 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
         <Alert
           className="mb-3"
           action={
-            <Button variant="ghost" size="sm" icon="refresh" onClick={() => void complaintLoader.reload()}>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void complaintLoader.reload()}>
               Retry
             </Button>
           }
@@ -119,9 +122,9 @@ export function KV({ k, children }: { k: string; children: ReactNode }) {
 /** Text-like button used inside panels. */
 export function TextBtn({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="text-xs font-medium text-brand-700 hover:underline disabled:text-muted disabled:no-underline">
+    <Button variant="secondary" size="sm" disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   )
 }
 

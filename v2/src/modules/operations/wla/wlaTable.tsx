@@ -45,7 +45,7 @@ export function useWlaColumns({ rows, contacts, actions, onAtm }: { rows: WlaSta
       key: 'stmt',
       header: 'Statement',
       cell: (x: WlaStatement) => (
-        <Button size="sm" variant="ghost" icon="eye" title={`${x.file.name} (view only)`} onClick={(e: React.MouseEvent) => (e.stopPropagation(), view(x))}>
+        <Button size="sm" variant="secondary" icon="eye" title={`${x.file.name} (view only)`} onClick={(e: React.MouseEvent) => (e.stopPropagation(), view(x))}>
           View
         </Button>
       ),

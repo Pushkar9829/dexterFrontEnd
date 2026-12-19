@@ -13,11 +13,12 @@ import {
   ALF_STATUSES, addRecovery, alfLoader, approveDisburseAlf, closeAlf, mapCashLoading, outstandingOf, overdueDays, recoveredOf, rejectAlf, submitAlf, submitAlfForEmail, useAlf, verifyAlf,
   type AlfRecord, type AlfResult,
 } from '@/pages/operations/alf/alfData'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { MiniTable, day, inr, onSelect, todayIso, when } from '../shared'
 import { SeparationModal } from '../cash/CashRegister'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 import { ChainSignoffs, useChainApproveState } from '~/shell/ChainSignoffs'
 
 const TONE: Record<string, string> = { Draft: 'neutral', Submitted: 'warning', Verified: 'info', Approved: 'violet', Recovered: 'success', Closed: 'success', Rejected: 'danger' }
@@ -117,7 +118,7 @@ function RegisterList() {
   const shown = view === 'register' ? rows : outstanding
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="ALF register"
         singleLine
@@ -138,12 +139,12 @@ function RegisterList() {
         }
         actions={
           <>
-            <LinkButton to="/operations/alf-forecast" variant="ghost" size="sm" icon="trendingUp">
+            <LinkButton to="/operations/alf-forecast" variant="secondary" size="sm" icon="trendingUp">
               ALF forecast
             </LinkButton>
-            <Button variant="ghost" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
-            <Button variant="secondary" size="sm" icon="download" disabled={!shown.length} onClick={view === 'register' ? exportRegister : exportOutstanding}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="info" title="About this register" aria-label="About this register" onClick={() => setAbout(true)} />
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void alfLoader.reload()}>
+              Refresh
             </Button>
             {canCreateRole(role) ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf/new')}>
@@ -157,34 +158,42 @@ function RegisterList() {
         Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.
       </p>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={view} onChange={onSelect((v) => update({ view: v === 'register' ? '' : v }))} aria-label="View">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{shown.length.toLocaleString('en-IN')}</span> {shown.length === 1 ? 'request' : 'requests'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={view} onChange={onSelect((v) => update({ view: v === 'register' ? '' : v }))} aria-label="View">
             <option value="register">Register ({list.length})</option>
             <option value="outstanding">Outstanding report ({outstandingAll})</option>
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="ALF ID, ATM ID, site ID, franchise" aria-label="Search ALF requests" />
-          <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
-            <option value="">All franchises</option>
-            {franchises.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </Select>
-          {view === 'register' ? (
-            <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
-              <option value="">All statuses ({list.length})</option>
-              {ALF_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s} ({list.filter((r) => r.status === s).length})
-                </option>
-              ))}
-            </Select>
-          ) : null}
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ALF ID, ATM ID, site ID, franchise" aria-label="Search ALF requests" />
+          <FiltersButton count={[values.fr, view === 'register' ? values.status : ''].filter(Boolean).length} onReset={() => update({ fr: '', status: '' })}>
+            <FilterField label="Franchise">
+              <Select value={values.fr} onChange={onSelect((fr) => update({ fr }))} aria-label="Franchise">
+                <option value="">All franchises</option>
+                {franchises.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </Select>
+            </FilterField>
+            {view === 'register' ? (
+              <FilterField label="Status">
+                <Select value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+                  <option value="">All statuses ({list.length})</option>
+                  {ALF_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s} ({list.filter((r) => r.status === s).length})
+                    </option>
+                  ))}
+                </Select>
+              </FilterField>
+            ) : null}
+          </FiltersButton>
+          <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!shown.length} onClick={view === 'register' ? exportRegister : exportOutstanding}>
+            Export CSV
+          </Button>
         </div>
         {load.error && list.length ? (
           <Alert tone="error" className="m-3 mb-0 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void alfLoader.reload()}>Retry</Button>}>
@@ -299,7 +308,7 @@ function AlfRecordPage({ id }: { id: string }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title={rec.id}
         breadcrumbs={crumbs}

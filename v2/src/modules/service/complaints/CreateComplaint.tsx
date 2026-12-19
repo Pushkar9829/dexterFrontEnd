@@ -47,7 +47,7 @@ import { evidenceKind, issueKey, opsCan, saveLink, useComplaintMaster, usePermSt
 import { addComplaintUpdateAsync, apiEnabled, assignComplaintAsync, complaintAsset, createComplaintAsync, resolveComplaintAsync, submitComplaintAsync } from '@/data/complaintsApi'
 import { get } from '@/lib/api'
 import { useApi } from '~/lib/useApi'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { BASE, STATUS_TONE, chainFor, contactText, useComplaintMeta, type ApiComplaint, type SiteContext } from '../lib'
@@ -741,7 +741,7 @@ export default function CreateComplaint() {
   if (mode === 'view') {
     const flmText = f.flm || ''
     return (
-      <div className="mx-auto w-full max-w-[1200px] pb-12">
+      <div data-crisp-page className={`mx-auto w-full max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
         <PageHeader title={serverDraft ? `Review ${serverDraft.id}` : 'Review complaint'} breadcrumbs={[{ label: 'Complaints', to: withReport(BASE, isReport) }]} meta={<Badge>Draft</Badge>} />
         <ReviewSummary
           title="Complaint"
@@ -823,7 +823,7 @@ export default function CreateComplaint() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1200px]">
+    <div data-crisp-page className={`mx-auto w-full max-w-[1200px] ${CRISP_SCOPE}`}>
       {reopenModal}
       <PageHeader title="Log complaint" breadcrumbs={[{ label: 'Complaints', to: withReport(BASE, isReport) }]} meta={<Badge>{serverDraft ? `Draft ${serverDraft.id}` : 'New · draft'}</Badge>} />
       <ReviewSteps at="Save" />

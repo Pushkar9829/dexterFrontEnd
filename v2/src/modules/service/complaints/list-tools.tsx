@@ -29,7 +29,7 @@ export function Popover({ label, icon, active = false, width = 240, align = 'lef
   }, [open])
   return (
     <div ref={ref} className="relative shrink-0">
-      <Button variant={active ? 'secondary' : 'ghost'} size="sm" icon={icon} iconRight="chevronDown" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={active ? 'text-brand-700' : ''}>
+      <Button variant="secondary" size="sm" icon={icon} iconRight="chevronDown" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={active ? 'text-brand-700' : ''}>
         {label}
       </Button>
       {open ? (
