@@ -3,7 +3,8 @@ import { get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { fetchAll } from '@/data/bizApi'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -101,13 +102,13 @@ export default function Attendance() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; the day, search, Filters and Export sit in the card's toolbar
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Attendance"
         meta={
           list.data ? (
             <span className="flex flex-wrap items-center gap-1.5">
-              <Badge>{rows.length} records</Badge>
               {stats ? (
                 <>
                   <Badge tone="success">
@@ -124,9 +125,8 @@ export default function Attendance() {
         singleLine
         actions={
           <>
-            <Input type="date" className="w-36! shrink-0" value={date} onChange={(e: InputEv) => update({ date: e.target.value === istToday() ? '' : e.target.value })} aria-label="Date" />
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
             </Button>
             {allow('Create') ? (
               <>
@@ -147,8 +147,16 @@ export default function Attendance() {
         }
       />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length}</span> {rows.length === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Input type="date" className="w-36! shrink-0" value={date} onChange={(e: InputEv) => update({ date: e.target.value === istToday() ? '' : e.target.value })} aria-label="Date" />
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search Employee" />
+          <FiltersButton count={(values.status ? 1 : 0) + (values.shift ? 1 : 0)} onReset={() => update({ status: '', shift: '' })}>
+            <FilterField label="Status">
           <Select value={values.status || 'all'} onChange={(e: SelectEv) => update({ status: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
             <option value="all">All{list.data ? ` (${Object.values(statusCounts).reduce((a, b) => a + b, 0)})` : ''}</option>
             {STATUSES.map((s) => (
@@ -158,7 +166,8 @@ export default function Attendance() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search Employee" />
+            </FilterField>
+            <FilterField label="Shift">
           <Select value={values.shift} onChange={(e: SelectEv) => update({ shift: e.target.value })} aria-label="Shift">
             <option value="">Any shift</option>
             {SHIFTS.map((s) => (
@@ -167,11 +176,11 @@ export default function Attendance() {
               </option>
             ))}
           </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            Export CSV
+          </Button>
         </div>
 
         {list.error && !list.data ? (

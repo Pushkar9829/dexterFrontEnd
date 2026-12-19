@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PersonCell, SearchInput, Segmented, Select, Switch, Textarea } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -86,7 +87,6 @@ export default function Leave() {
 
   const idOf = (r: LeaveReq | RegReq) => ('leaveId' in r ? r.leaveId : r.regId)
   const decisionCell = (r: LeaveReq | RegReq) => {
-    const kind = 'leaveId' in r ? 'leave' : 'reg'
     if (r.status !== 'Pending')
       return r.decidedByName ? (
         <span className="block max-w-[16rem] truncate text-[12px] text-muted" title={r.remark}>
@@ -98,36 +98,51 @@ export default function Leave() {
       )
     if (isOwn(r)) return <span className="text-[12px] text-muted">Your request: another approver decides</span>
     if (!approver) return <span className="text-[12px] text-muted">Awaiting approver</span>
-    return (
-      <span className="flex gap-1 whitespace-nowrap">
-        <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Approved' })}>
-          Approve
-        </Button>
-        <Button size="sm" variant="danger-soft" icon="x" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Rejected' })}>
-          Reject
-        </Button>
-      </span>
-    )
+    return <span className="text-[12px] text-muted">Awaiting your decision</span>
   }
+  // 19.12.2026 (design system): Approve / Reject / Cancel sit together in the pinned Actions column
+  const canDecide = (r: LeaveReq | RegReq) => r.status === 'Pending' && !isOwn(r) && !!approver
   const canCancel = (r: LeaveReq | RegReq) =>
     isOwn(r) && ('leaveId' in r ? r.status === 'Pending' || (r.status === 'Approved' && r.from > istToday()) : r.status === 'Pending')
 
   const empCol = { key: 'emp', header: 'Employee', cell: (r: Base) => <PersonCell name={r.empName} secondary={`${r.employeeId} · ${r.department}`} /> }
+  // no empty Actions column: shown only when a request on screen can be cancelled
+  const anyCancel = ((list.data?.items ?? []) as (LeaveReq | RegReq)[]).some((r) => canCancel(r) || canDecide(r))
   const tail = [
     { key: 'reason', header: 'Reason', cell: (r: Base) => <span className="block max-w-[14rem] truncate text-ink-soft" title={r.reason}>{r.reason}</span> },
     { key: 'status', header: 'Status', cell: (r: Base) => <span className="whitespace-nowrap"><Badge tone={REQ_TONE[r.status]} dot>{r.status}</Badge></span> },
     { key: 'decision', header: 'Decision', cell: decisionCell },
+    ...(anyCancel
+      ? [
     {
       key: 'act',
-      header: '',
-      align: 'right',
-      cell: (r: LeaveReq | RegReq) =>
-        canCancel(r) ? (
-          <Button size="sm" variant="ghost" onClick={() => setCancelling({ kind: 'leaveId' in r ? 'leave' : 'reg', id: idOf(r) })}>
-            Cancel
-          </Button>
-        ) : null,
+      header: 'Actions',
+      ...PIN_ACTIONS,
+      cell: (r: LeaveReq | RegReq) => {
+        const kind = 'leaveId' in r ? 'leave' : 'reg'
+        return (
+          <span className="flex gap-1 whitespace-nowrap">
+            {canDecide(r) ? (
+              <>
+                <Button size="sm" icon="check" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Approved' })}>
+                  Approve
+                </Button>
+                <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Rejected' })}>
+                  Reject
+                </Button>
+              </>
+            ) : null}
+            {canCancel(r) ? (
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => setCancelling({ kind, id: idOf(r) })}>
+                Cancel
+              </Button>
+            ) : null}
+          </span>
+        )
+      },
     },
+        ]
+      : []),
   ]
   const leaveCols = [
     { key: 'id', header: 'Request', cell: (r: LeaveReq) => <span className="font-medium whitespace-nowrap text-ink tabular-nums">{r.leaveId}</span> },
@@ -187,22 +202,16 @@ export default function Leave() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; view chips above, status chips + search + Filters in the card toolbar
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Leave"
-        meta={list.data ? <Badge>{list.data.total} {view === 'leave' ? 'leave requests' : 'regularisations'}</Badge> : null}
         singleLine
         actions={
           <>
-            <Tabs
-              inline
-              value={view}
-              onChange={(v: string) => update({ view: v === 'leave' ? '' : v, type: '' })}
-              tabs={[
-                { value: 'leave', label: 'Leave requests', count: counts.data?.leave },
-                { value: 'reg', label: 'Regularisations', count: counts.data?.reg },
-              ]}
-            />
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+              Refresh
+            </Button>
             {approver ? (
               <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
                 <Switch checked={mine} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Only my requests" />
@@ -223,8 +232,19 @@ export default function Leave() {
         }
       />
 
+      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <Tabs
+          chips
+          className="!mb-0"
+          value={view}
+          onChange={(v: string) => update({ view: v === 'leave' ? '' : v, type: '' })}
+          tabs={[
+            { value: 'leave', label: 'Leave requests', count: counts.data?.leave },
+            { value: 'reg', label: 'Regularisations', count: counts.data?.reg },
+          ]}
+        />
       {balance.data ? (
-        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-[12px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
           <span className="text-muted">My balance · FY {balance.data.fy}</span>
           {balance.data.types.map((t) => (
             <span
@@ -238,29 +258,27 @@ export default function Leave() {
           ))}
         </div>
       ) : null}
+      </div>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select className="!max-w-52" value={status} onChange={(e: SelectEv) => update({ status: e.target.value === 'Pending' ? '' : e.target.value })} aria-label="Status">
-            {STATUS_TABS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, employee ID or department" aria-label="Search requests" />
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {view === 'leave' ? (list.data?.total === 1 ? 'leave request' : 'leave requests') : list.data?.total === 1 ? 'regularisation' : 'regularisations'}
+          </p>
+          <span className="flex-1" />
+          <Segmented neutral label="Status" value={status} onChange={(v: string) => update({ status: v === 'Pending' ? '' : v })} options={STATUS_TABS} />
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee ID or department" aria-label="Search requests" />
           {view === 'leave' ? (
-            <Select className="!max-w-56" value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Leave type">
-              <option value="">Any leave type</option>
-              {LEAVE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </Select>
-          ) : null}
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
+            <FiltersButton count={values.type ? 1 : 0} onReset={() => update({ type: '' })}>
+              <FilterField label="Leave type">
+                <Select value={values.type} onChange={(e: SelectEv) => update({ type: e.target.value })} aria-label="Leave type">
+                  <option value="">Any leave type</option>
+                  {LEAVE_TYPES.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </Select>
+              </FilterField>
+            </FiltersButton>
           ) : null}
         </div>
         {list.error && !list.data ? (

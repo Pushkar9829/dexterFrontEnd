@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { errMsg, inr, type InputEv, type SelectEv, type TextEv } from '../lib'
-import { Toolbar } from '../ui'
 import { APPLICABLE_TO, HEAD_CATEGORIES, expenseMaster, headByName, loadExpenseMaster, masterOnServer, useExpenseMasterState, type HeadCategory, type MasterHead } from './expenseHeads'
 import { useMasterOptions } from '~/lib/masters'
 
@@ -38,10 +38,10 @@ export default function ExpenseMaster() {
   const rows = heads.filter((h) => (!q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())) && (!cat || h.category === cat))
 
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
       {/* one-line note (full text on hover) */}
       <p
-        className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1.5 text-[12px] text-brand-800"
+        className="shrink-0 truncate border-b border-[#e5e9f0] bg-[#f6f8fb] px-3 py-1.5 text-[12px] text-ink-soft sm:px-4"
         title={
           masterOnServer
             ? 'Claims can only use active heads. The receipt rule and the per-line limit are checked by the server on every claim line; the monthly cap per employee is checked when a claim is submitted (drafts may go over it).'
@@ -52,9 +52,16 @@ export default function ExpenseMaster() {
           ? 'Only active heads can be claimed · receipt rule and per-line limit checked on every line · monthly cap checked on submit.'
           : 'Stored in this browser only — these heads guide the claim form on this device.'}
       </p>
-      <Toolbar>
-        <SearchInput className="w-full sm:w-60" value={q} onChange={setQ} placeholder="Expense head" aria-label="Search heads" />
-        <Select className="w-48" value={cat} onChange={(e: SelectEv) => setCat(e.target.value)} aria-label="Category">
+      {/* 19.12.2026 (design system): count left; search, Filters and actions right */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="text-[13px] text-muted">
+          <span className="font-semibold text-ink tabular-nums">{rows.length === heads.length ? rows.length : `${rows.length} of ${heads.length}`}</span> {heads.length === 1 ? 'expense head' : 'expense heads'} · {heads.filter((h) => h.active).length} active
+        </p>
+        <span className="flex-1" />
+        <SearchInput className="w-60" value={q} onChange={setQ} placeholder="Search expense head" aria-label="Search heads" />
+        <FiltersButton count={cat ? 1 : 0} onReset={() => setCat('')}>
+          <FilterField label="Category">
+        <Select value={cat} onChange={(e: SelectEv) => setCat(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {categories.map((c) => (
             <option key={c.value} value={c.value}>
@@ -62,14 +69,14 @@ export default function ExpenseMaster() {
             </option>
           ))}
         </Select>
-        <span className="text-[12px] text-muted">
-          {heads.filter((h) => h.active).length} active of {heads.length}
-        </span>
+          </FilterField>
+        </FiltersButton>
         {canEdit ? (
-          <span className="ml-auto flex flex-wrap gap-2">
+          <>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
+              icon="refresh"
               loading={busy === 'reset'}
               disabled={!!busy}
               title={masterOnServer ? 'Adds any missing standard head and reactivates them; your own heads are kept' : undefined}
@@ -77,12 +84,12 @@ export default function ExpenseMaster() {
             >
               {masterOnServer ? 'Restore standard heads' : 'Reset to standard heads'}
             </Button>
-            <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
+            <Button size="sm" variant="secondary" icon="plus" onClick={() => setEditing('new')}>
               Add head
             </Button>
-          </span>
+          </>
         ) : null}
-      </Toolbar>
+      </div>
       {master.error && !master.loaded ? (
         <ErrorState message={master.error} onRetry={() => void loadExpenseMaster(true)} />
       ) : (
@@ -114,20 +121,23 @@ export default function ExpenseMaster() {
             },
             {
               key: 'act',
-              header: '',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               align: 'right',
               cell: (h: MasterHead) =>
                 canEdit ? (
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="danger-outline"
                     icon="trash"
                     aria-label={`Delete ${h.name}`}
                     onClick={(e: React.MouseEvent) => {
                       e.stopPropagation()
                       setDeleting(h)
                     }}
-                  />
+                  >
+                    Delete
+                  </Button>
                 ) : null,
             },
           ]}

@@ -19,14 +19,15 @@ import {
   type TrainingRecord,
 } from '@/data/employees'
 import { createEmptyEmployee, employeeStore, getEmployee, nextEmployeeCode, nextTpCode, saveEmployee, useEmployees, useEmployeesLoad } from '@/data/employeeStore'
-import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, PhoneInput, Select, Switch, Textarea } from '~/ds/ui'
-import { GroupedMenu, MenuDetailLayout } from '~/ds/kit'
+import { CRISP_SCOPE, Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, PhoneInput, Select, Switch, Textarea } from '~/ds/ui'
+import { MenuDetailLayout, SectionMenu } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { EMP_TONE } from './Employees'
 import { message, ToneBadge, useRights } from './shared'
 import { EducationDialog, ExperienceDialog, fromApi, isMasked, Options, Radios, RowsTable, toApi, TrainingDialog, type ApiEmployee } from './employeeForm/parts'
 import { useMasterOptions } from '~/lib/masters'
+import { useScrollSpy } from './useScrollSpy'
 
 // Employee onboarding form (/onboarding/users/new and /onboarding/users/:id/edit). Same fields, defaults, rights
 // (Users › Create / Edit, as the current form) and endpoints (POST / PATCH /onboarding/employees) as
@@ -34,14 +35,15 @@ import { useMasterOptions } from '~/lib/masters'
 // No query params are read. Without a backend the records live in this browser's demo store (as before).
 
 const SECTIONS = [
-  { key: 'basic', label: '1. Basic info' },
-  { key: 'personal', label: '2. Personal and IDs' },
-  { key: 'address', label: '3. Address and contact' },
-  { key: 'employment', label: '4. Employment and org' },
-  { key: 'education', label: '5. Education' },
-  { key: 'experience', label: '6. Work experience' },
-  { key: 'training', label: '7. Training' },
-  { key: 'bank', label: '8. Bank and salary' },
+  // 19.12.2026 (design system): same section menu as Security policy / Company settings (icon = the card's icon)
+  { key: 'basic', label: '1. Basic info', icon: 'user', tone: '#2563eb' },
+  { key: 'personal', label: '2. Personal and IDs', icon: 'fileText', tone: '#0d9488' },
+  { key: 'address', label: '3. Address and contact', icon: 'mapPin', tone: '#0891b2' },
+  { key: 'employment', label: '4. Employment and org', icon: 'briefcase', tone: '#7c3aed' },
+  { key: 'education', label: '5. Education', icon: 'fileText', tone: '#ea580c' },
+  { key: 'experience', label: '6. Work experience', icon: 'briefcase', tone: '#db2777' },
+  { key: 'training', label: '7. Training', icon: 'star', tone: '#d97706' },
+  { key: 'bank', label: '8. Bank and salary', icon: 'landmark', tone: '#4f46e5' },
 ]
 type SectionKey = (typeof SECTIONS)[number]['key']
 type Errors = Partial<Record<keyof Employee, string>>
@@ -159,6 +161,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
   const [exp, setExp] = useState<{ item: ExperienceRecord | null } | null>(null)
   const [trn, setTrn] = useState<{ item: TrainingRecord | null } | null>(null)
   const detailRef = useRef<HTMLDivElement>(null)
+  const jump = useScrollSpy(detailRef, SECTIONS.map((x) => x.key), (k) => `emp-form-${k}`, (k) => setSection(k as SectionKey))
   const photoRef = useRef<HTMLInputElement>(null)
   const action = isNew ? 'Create' : 'Edit'
   const canSave = allow(action)
@@ -178,6 +181,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
 
   const go = (k: SectionKey) => {
     setSection(k)
+    jump(k)
     const el = detailRef.current?.querySelector(`#emp-form-${k}`) ?? document.getElementById(`emp-form-${k}`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -326,7 +330,8 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
     : 'Demo store: Save draft sets Pending, Submit sets Active.'
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp cards and headers; new and edit share this one layout
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={isNew ? 'Onboard employee' : `Edit employee · ${emp.employeeCode}`}
         breadcrumbs={[{ label: 'Employees', to: '/onboarding/users' }, ...(!isNew && emp.id ? [{ label: emp.fullName || emp.employeeCode, to: `/onboarding/users/${encodeURIComponent(emp.id)}` }] : [])]}
@@ -352,7 +357,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
       <MenuDetailLayout
         detailRef={detailRef}
         menu={
-          <div className="flex flex-col gap-3 lg:self-start">
+          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName || 'New employee'} size={48} />}
               <div className="min-w-0 text-[12px]">
@@ -361,7 +366,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
                 <p className="text-muted tabular-nums">{codeShown(emp.employeeCode)}</p>
               </div>
             </Card>
-            <GroupedMenu label="Form sections" current={section} onSelect={go} groups={[{ title: 'Form sections', icon: 'listChecks', items: SECTIONS }]} />
+            <SectionMenu label="Form sections" title="Form sections" current={section} onSelect={go} items={SECTIONS} />
           </div>
         }
       >
@@ -645,7 +650,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         </Card>
 
         {/* 5. Education */}
-        <Card id="emp-form-education" className="scroll-mt-2 overflow-hidden">
+        <Card id="emp-form-education" className="scroll-mt-2 shrink-0 overflow-hidden">
           <CardHeader
             title="5. Education / academic details"
             icon="fileText"
@@ -676,7 +681,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         </Card>
 
         {/* 6. Work experience */}
-        <Card id="emp-form-experience" className="scroll-mt-2 overflow-hidden">
+        <Card id="emp-form-experience" className="scroll-mt-2 shrink-0 overflow-hidden">
           <CardHeader
             title="6. Work experience"
             description="Most recent first"
@@ -710,7 +715,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         </Card>
 
         {/* 7. Training */}
-        <Card id="emp-form-training" className="scroll-mt-2 overflow-hidden">
+        <Card id="emp-form-training" className="scroll-mt-2 shrink-0 overflow-hidden">
           <CardHeader
             title="7. Training and certifications"
             icon="star"
@@ -792,17 +797,19 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
           </div>
         </Card>
 
-        {/* Bottom action bar (as the current form) */}
-        <Card className="flex flex-wrap items-center justify-between gap-2 p-3">
+        {/* room after the last section so every section can reach the top and light up its menu item (as Security policy) */}
+        <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 560px))' }} />
+        {/* Bottom action bar (as the current form). 19.12.2026: pinned to the bottom while the sections scroll, as Security policy's save bar */}
+        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
           <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/onboarding/users')}>
             Back to staff list
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft}>
-              Save draft
-            </Button>
             <Button variant="secondary" size="sm" icon="checkCircle" onClick={onValidate}>
               Validate form
+            </Button>
+            <Button variant="secondary" size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft}>
+              Save draft
             </Button>
             <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={onSubmit}>
               {submitLabel}

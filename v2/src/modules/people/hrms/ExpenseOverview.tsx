@@ -1,8 +1,7 @@
 import { get } from '@/lib/api'
-import { Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Input, StatCard } from '~/ds/ui'
+import { CRISP_SCOPE, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Input, StatCard } from '~/ds/ui'
 import { useApi, type Page } from '~/lib/useApi'
 import { inr, type InputEv } from '../lib'
-import { Toolbar } from '../ui'
 import { SEGMENT_LABEL, SEGMENTS, type Claim, type Segment } from './expenseTypes'
 
 // Current Expenses › Overview, from real data only: claim counts from GET /hrms/expenses (total of a one-row page per
@@ -45,21 +44,22 @@ export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { mont
   let offset = 0
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
-      <Toolbar>
+    // 19.12.2026 (design system): crisp cards; the month picker sits in its own bar card
+    <div className={`scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-auto pb-1 ${CRISP_SCOPE}`}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-[14px] border border-[#cdd5e1] bg-paper px-4 py-2.5 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]">
         <span className="flex items-center gap-1.5 text-[13px] text-muted">
           Month
           <Input type="month" className="w-40!" value={month} onChange={(e: InputEv) => onMonth(e.target.value)} aria-label="Month" />
         </span>
         {month ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={() => onMonth('')}>
+          <Button variant="secondary" size="sm" icon="x" onClick={() => onMonth('')}>
             All months
           </Button>
         ) : (
           <span className="text-[12px] text-muted">All months</span>
         )}
         <span className="ml-auto text-[12px] text-muted">{mine ? 'Your claims' : 'Claims you can see'} · amounts are claimed amounts</span>
-      </Toolbar>
+      </div>
       {data.error && !d ? (
         <Card>
           <ErrorState message={data.error} onRetry={data.reload} />
@@ -118,7 +118,7 @@ export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { mont
                 title="Top 8 expense heads"
                 icon="list"
                 action={
-                  <Button size="sm" variant="ghost" onClick={() => onOpen({ view: 'summary' })}>
+                  <Button size="sm" variant="secondary" icon="list" onClick={() => onOpen({ view: 'summary' })}>
                     View all ({d?.all.heads.length ?? 0})
                   </Button>
                 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, get, patch, post, uploadFile } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { errMsg, inr, istToday, me, type InputEv, type SelectEv, type TextEv } from '../lib'
@@ -175,16 +175,17 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
 
   const title = editing ? `Edit ${claimNo}` : 'New expense claim'
   return (
-    <div className="flex flex-col gap-4">
+    // 19.12.2026 (design system): crisp cards; header buttons with icons
+    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Expense claims', to: '/hrms/expenses' }, ...(editing ? [{ label: claimNo!, to: `/hrms/expenses/${encodeURIComponent(claimNo!)}` }] : [])]}
         actions={
           <>
-            <Button variant="secondary" size="sm" onClick={() => nav(-1)} disabled={!!busy}>
+            <Button variant="secondary" size="sm" icon="x" onClick={() => nav(-1)} disabled={!!busy}>
               Cancel
             </Button>
-            <Button variant="secondary" size="sm" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>
+            <Button variant="secondary" size="sm" icon="fileText" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>
               Save draft
             </Button>
             <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>
@@ -204,7 +205,8 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
                 <p className="text-[13px] text-ink">{SEGMENT_LABEL[segment]}</p>
               ) : (
                 <Tabs
-                  inline
+                  chips
+                  className="!mb-0"
                   value={segment}
                   onChange={(v: Segment) => {
                     setSegment(v)
@@ -319,10 +321,10 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
     <Card>
       <CardHeader
         title={`Expense ${n}`}
-        tone="neutral"
+        icon="receipt"
         action={
           onRemove ? (
-            <Button size="sm" variant="ghost" icon="trash" onClick={onRemove}>
+            <Button size="sm" variant="danger-outline" icon="trash" onClick={onRemove}>
               Remove
             </Button>
           ) : null
@@ -385,7 +387,7 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
               {l.receiptName ? 'Replace' : 'Upload receipt'}
             </Button>
             {l.receiptName ? (
-              <Button size="sm" variant="ghost" onClick={() => onChange({ receiptName: '', receiptFileId: undefined })}>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => onChange({ receiptName: '', receiptFileId: undefined })}>
                 Remove
               </Button>
             ) : null}

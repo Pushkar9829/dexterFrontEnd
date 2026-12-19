@@ -4,7 +4,8 @@ import { get, post } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { useAccess } from '@/lib/access'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Select, Switch } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, LinkButton, PageHeader, Pagination, PersonCell, SearchInput, Segmented, Select, Switch } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -107,35 +108,28 @@ export default function Expenses() {
     list.reload()
   }
 
+  // no empty Actions column: shown only when a claim on screen can be decided by this user
+  const canDecide = (c: Claim) => c.status === 'Pending' && canChain('hr.expenses.claim', c.stage || ['Senior', 'HR', 'Admin', 'Finance'], approver) && !isOwnClaim(c)
+  const anyDecide = (list.data?.items ?? []).some(canDecide)
+
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; page tabs as chips under the header, list tools inside the card
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Expense claims"
-        meta={view === 'claims' && list.data ? <Badge>{list.data.total} claims</Badge> : null}
         singleLine
         actions={
           <>
-            <Tabs
-              inline
-              value={view}
-              onChange={(v: string) => update({ view: v === 'claims' ? '' : v })}
-              tabs={[
-                { value: 'overview', label: 'Overview', icon: 'dashboard' },
-                { value: 'claims', label: 'Claims', icon: 'receipt' },
-                { value: 'summary', label: 'Summary by head', icon: 'chart' },
-                { value: 'master', label: 'Expense master', icon: 'settings' },
-              ]}
-            />
+            {view === 'claims' ? (
+              <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+                Refresh
+              </Button>
+            ) : null}
             {approver && (view === 'claims' || view === 'overview') ? (
               <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
                 <Switch checked={mine} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Only my claims" />
                 Only mine
               </label>
-            ) : null}
-            {view === 'claims' && allow('Export') ? (
-              <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
-                Export CSV
-              </Button>
             ) : null}
             {allow('Create') ? (
               <LinkButton to="/hrms/expenses/new" size="sm" icon="plus">
@@ -146,6 +140,17 @@ export default function Expenses() {
         }
       />
       <ViewOnlyNote module="HRMS" />
+      <Tabs
+        chips
+        value={view}
+        onChange={(v: string) => update({ view: v === 'claims' ? '' : v })}
+        tabs={[
+          { value: 'overview', label: 'Overview', icon: 'dashboard' },
+          { value: 'claims', label: 'Claims', icon: 'receipt' },
+          { value: 'summary', label: 'Summary by head', icon: 'chart' },
+          { value: 'master', label: 'Expense master', icon: 'settings' },
+        ]}
+      />
 
       {view === 'overview' ? (
         <ExpenseOverview month={values.month} mine={mine || !approver} onMonth={(month) => update({ month })} onOpen={(next) => update(next)} />
@@ -156,27 +161,36 @@ export default function Expenses() {
       ) : (
         <>
           {mine || !approver ? <MyTotals month={values.month} active={values.segment} onPick={(segment) => update({ segment: values.segment === segment ? '' : segment, status: 'all' })} /> : null}
-          <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-              <Select
-                className="!min-w-44"
+          <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+            <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+              <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+                <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {list.data?.total === 1 ? 'claim' : 'claims'}
+              </p>
+              <span className="flex-1" />
+              <Segmented
+                neutral
+                label="Status"
                 value={status}
-                onChange={(e: SelectEv) => update({ status: e.target.value === (approver ? 'Pending' : 'all') ? '' : e.target.value })}
-                aria-label="Status"
-              >
-                <option value="Pending">Awaiting approval{pendingCount.data ? ` (${pendingCount.data})` : ''}</option>
-                <option value="Draft">Drafts</option>
-                <option value="Approved">Approved</option>
-                <option value="Rejected">Rejected</option>
-                <option value="all">All</option>
-              </Select>
-              <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Claim, employee or reference" aria-label="Search claims" />
+                onChange={(v: string) => update({ status: v === (approver ? 'Pending' : 'all') ? '' : v })}
+                options={[
+                  { value: 'Pending', label: 'Awaiting approval', count: pendingCount.data ?? undefined },
+                  { value: 'Draft', label: 'Drafts' },
+                  { value: 'Approved', label: 'Approved' },
+                  { value: 'Rejected', label: 'Rejected' },
+                  { value: 'all', label: 'All' },
+                ]}
+              />
+              <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search claim, employee or reference" aria-label="Search claims" />
+              <FiltersButton count={[values.segment, values.stage, values.source, values.month].filter(Boolean).length} onReset={() => update({ segment: '', stage: '', source: '', month: '' })}>
+                <FilterField label="Type">
               <Select value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Claim type">
                 <option value="">Any type</option>
                 {SEGMENTS.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </Select>
+                </FilterField>
+                <FilterField label="Approval stage">
               <Select value={values.stage} onChange={(e: SelectEv) => update({ stage: e.target.value })} aria-label="Approval stage">
                 <option value="">Any stage</option>
                 {STAGES.map((s) => (
@@ -185,18 +199,22 @@ export default function Expenses() {
                   </option>
                 ))}
               </Select>
+                </FilterField>
+                <FilterField label="Source">
               <Select value={values.source} onChange={(e: SelectEv) => update({ source: e.target.value })} aria-label="Source">
                 <option value="">Any source</option>
                 {SOURCES.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </Select>
-              <span className="!min-w-0 !flex-none">
-                <Input type="month" className="w-36!" value={values.month} onChange={(e: InputEv) => update({ month: e.target.value })} aria-label="Month" title="Month" />
-              </span>
-              {filtered ? (
-                <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-                  Clear
+                </FilterField>
+                <FilterField label="Month">
+                  <Input type="month" value={values.month} onChange={(e: InputEv) => update({ month: e.target.value })} aria-label="Month" title="Month" />
+                </FilterField>
+              </FiltersButton>
+              {allow('Export') ? (
+                <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+                  Export CSV
                 </Button>
               ) : null}
             </div>
@@ -247,24 +265,29 @@ export default function Expenses() {
                   { key: 'amt', header: 'Amount', align: 'right', cell: (c: Claim) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(c.amountPaise)}</span> },
                   { key: 'status', header: 'Status', cell: (c: Claim) => <span className="whitespace-nowrap"><Badge tone={CLAIM_TONE[c.status]} dot>{claimStatusLabel(c)}</Badge></span> },
                   { key: 'sub', header: 'Submitted Date', cell: (c: Claim) => <span className="whitespace-nowrap text-muted">{c.submittedAt ? fmtDateTime(c.submittedAt) : '—'}</span> },
+                  ...(anyDecide
+                    ? [
                   {
                     key: 'act',
-                    header: '',
+                    header: 'Actions',
+                    ...PIN_ACTIONS,
                     align: 'right',
                     cell: (c: Claim) =>
-                      c.status === 'Pending' && canChain('hr.expenses.claim', c.stage || ['Senior', 'HR', 'Admin', 'Finance'], approver) && !isOwnClaim(c) ? (
+                      canDecide(c) ? (
                         <span className="flex justify-end gap-1 whitespace-nowrap">
-                          <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
+                          <Button size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
                             Approve
                           </Button>
                           {allow('Reject') ? (
-                            <Button size="sm" variant="danger-soft" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })}>
+                            <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })}>
                               Reject
                             </Button>
                           ) : null}
                         </span>
                       ) : null,
                   },
+                      ]
+                    : []),
                 ]}
               />
             )}
@@ -357,14 +380,24 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
   const rows = heads.length ? [...heads, { head: 'Total', officePaise: tot.office, fieldPaise: tot.field, otherPaise: tot.other, totalPaise: tot.total, claims: tot.claims }] : []
   const filtered = Boolean(values.from || values.to || values.department || values.segment || values.head || values.sstatus)
   return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-        <span className="!min-w-0 !flex-none flex items-center gap-1.5 text-[13px] whitespace-nowrap text-muted">
-          Claims raised
-          <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: InputEv) => update({ from: e.target.value })} aria-label="From date" />
-          –
-          <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: InputEv) => update({ to: e.target.value })} aria-label="To date" />
-        </span>
+    <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <span className="font-semibold text-ink tabular-nums">{heads.length}</span> {heads.length === 1 ? 'expense head' : 'expense heads'}
+        </p>
+        <span className="flex-1" />
+        <FiltersButton
+          count={[values.from || values.to, values.segment, values.head, values.sstatus, values.department].filter(Boolean).length}
+          onReset={() => update({ from: '', to: '', department: '', segment: '', head: '', sstatus: '' })}
+        >
+          <FilterField label="Claims raised">
+            <span className="flex items-center gap-1 text-[12px] text-muted">
+              <Input type="date" value={values.from} max={values.to || undefined} onChange={(e: InputEv) => update({ from: e.target.value })} aria-label="From date" />
+              to
+              <Input type="date" value={values.to} min={values.from || undefined} onChange={(e: InputEv) => update({ to: e.target.value })} aria-label="To date" />
+            </span>
+          </FilterField>
+          <FilterField label="Employee type">
         <Select value={values.segment} onChange={(e: SelectEv) => update({ segment: e.target.value })} aria-label="Employee type">
           <option value="">All employee types</option>
           {SEGMENTS.map((s) => (
@@ -373,26 +406,29 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
             </option>
           ))}
         </Select>
-        <Select className="!min-w-44" value={values.head} onChange={(e: SelectEv) => update({ head: e.target.value })} aria-label="Expense head">
+          </FilterField>
+          <FilterField label="Expense head">
+        <Select value={values.head} onChange={(e: SelectEv) => update({ head: e.target.value })} aria-label="Expense head">
           <option value="">All expense heads ({headOptions.length})</option>
           {headOptions.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </Select>
+          </FilterField>
+          <FilterField label="Claim status">
         <Select value={values.sstatus} onChange={(e: SelectEv) => update({ sstatus: e.target.value })} aria-label="Claim status">
           <option value="">Any claim status</option>
           {['Draft', 'Pending', 'Approved', 'Rejected'].map((s) => (
             <option key={s}>{s}</option>
           ))}
         </Select>
-        <Input placeholder="Department" value={values.department} onChange={(e: InputEv) => update({ department: e.target.value })} aria-label="Department" />
-        {filtered ? (
-          <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => update({ from: '', to: '', department: '', segment: '', head: '', sstatus: '' })}>
-            Clear
-          </Button>
-        ) : null}
+          </FilterField>
+          <FilterField label="Department">
+            <Input placeholder="Department" value={values.department} onChange={(e: InputEv) => update({ department: e.target.value })} aria-label="Department" />
+          </FilterField>
+        </FiltersButton>
         {canExport ? (
-          <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!heads.length}>
+          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!heads.length}>
             Export CSV
           </Button>
         ) : null}

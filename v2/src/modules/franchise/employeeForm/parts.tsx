@@ -2,7 +2,7 @@
 // data/employeeStore.ts, where it is file-local), the education / experience / training dialogs and small controls.
 import { useState, type ReactNode } from 'react'
 import { createEmptyEmployee, type EducationRecord, type Employee, type EmployeeStatus, type ExperienceRecord, type JobType, type TrainingRecord } from '@/data/employees'
-import { Button, DataTable, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
+import { PIN_ACTIONS, Button, DataTable, Field, Input, Modal, Select, Textarea } from '~/ds/ui'
 import { useMasterOptions } from '~/lib/masters'
 
 // ══════════════════════════════ Backend mapping (same as data/employeeStore.ts) ══════════════════════════════
@@ -112,7 +112,7 @@ function MasterOptionList({ master, list, current, placeholder }: { master: stri
 
 export function Radios<T extends string>({ name, value, options, onChange, disabled }: { name: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
-    <div role="radiogroup" className="flex h-8 flex-wrap items-center gap-4">
+    <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
       {options.map((o) => (
         <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
           <input type="radio" name={name} checked={value === o.value} disabled={disabled} onChange={() => onChange(o.value)} className="h-4 w-4 accent-brand-600" />
@@ -135,12 +135,17 @@ export function RowsTable<T extends { id: string }>({ rows, cols, empty, onEdit,
         ...cols.map(([header, cell], i) => ({ key: String(i), header, cell: (r: T) => cell(r, rows.indexOf(r)) || <span className="text-subtle">—</span> })),
         {
           key: 'actions',
-          header: 'Action',
-          align: 'right',
+          // 19.12.2026 (design system): pinned Actions with labelled buttons, as on every list
+          header: 'Actions',
+          ...PIN_ACTIONS,
           cell: (r: T) => (
-            <span className="inline-flex gap-1">
-              <Button size="sm" variant="ghost" icon="edit" aria-label="Edit" onClick={() => onEdit(r)} />
-              <Button size="sm" variant="ghost" icon="trash" aria-label="Delete" onClick={() => onDelete(r)} />
+            <span className="flex gap-1 whitespace-nowrap">
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => onEdit(r)}>
+                Edit
+              </Button>
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => onDelete(r)}>
+                Delete
+              </Button>
             </span>
           ),
         },

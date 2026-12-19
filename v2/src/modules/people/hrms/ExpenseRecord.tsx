@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useAccess } from '@/lib/access'
-import { Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDateTime } from '~/lib/dates'
@@ -73,7 +73,8 @@ function ClaimView({ claimNo }: { claimNo: string }) {
   })
 
   return (
-    <div className="flex flex-col gap-4">
+    // 19.12.2026 (design system): crisp cards and headers
+    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
       <PageHeader
         title={c.claimNo}
         breadcrumbs={[{ label: 'Expense claims', to: '/hrms/expenses' }]}
@@ -91,12 +92,12 @@ function ClaimView({ claimNo }: { claimNo: string }) {
               </Button>
             ) : null}
             {canDecide && allow('Reject') ? (
-              <Button size="sm" variant="danger-soft" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })}>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })}>
                 Reject
               </Button>
             ) : null}
             {canDecide ? (
-              <Button size="sm" variant="success" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
+              <Button size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
                 Approve {c.stage} stage
               </Button>
             ) : null}
@@ -147,7 +148,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
                   header: 'Receipt',
                   cell: (i: ClaimItem) =>
                     i.receiptFileId ? (
-                      <Button size="sm" variant="ghost" icon="download" onClick={() => openReceipt(i)}>
+                      <Button size="sm" variant="secondary" icon="download" onClick={() => openReceipt(i)}>
                         {i.receiptName || 'Receipt'}
                       </Button>
                     ) : (

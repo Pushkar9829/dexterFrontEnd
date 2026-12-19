@@ -4,7 +4,8 @@ import { deleteEmployee, employeeLoader, useEmployees } from '@/data/employeeSto
 import { DEPARTMENTS, DESIGNATIONS, ORG_UNITS, type Employee } from '@/data/employees'
 import { downloadCsv } from '@/lib/export'
 import { apiEnabled } from '@/lib/api'
-import { Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Avatar, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -71,12 +72,12 @@ export default function Employees() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters); pinned Actions
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Employees"
         meta={
           <span className="flex flex-wrap items-center gap-1.5">
-            <Badge>{employees.length.toLocaleString('en-IN')}</Badge>
             {counts.Active ? <Badge tone="success">{counts.Active.toLocaleString('en-IN')} active</Badge> : null}
             {counts.Pending ? <Badge tone="warning">{counts.Pending.toLocaleString('en-IN')} pending approval</Badge> : null}
             {counts.Probation ? <Badge tone="info">{counts.Probation.toLocaleString('en-IN')} on probation</Badge> : null}
@@ -85,11 +86,9 @@ export default function Employees() {
         singleLine
         actions={
           <>
-            {allow('Export') ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => employeeLoader.reload()}>
+              Refresh
+            </Button>
             {allow('Create') ? (
               <Button size="sm" icon="userPlus" onClick={() => navigate('/onboarding/users/new')}>
                 Onboard employee
@@ -99,48 +98,62 @@ export default function Employees() {
         }
       />
       <ViewOnlyNote module="Users" />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'employee' : 'employees'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
             {TABS.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label} ({(counts[t.value] ?? 0).toLocaleString('en-IN')})
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, code, phone or email" aria-label="Search employees" />
-          <Select value={values.dept} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ dept: e.target.value })} aria-label="Department">
-            <option value="">All departments</option>
-            {opts(DEPARTMENTS, employees.map((e) => e.department)).map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.job} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ job: e.target.value })} aria-label="Job type">
-            <option value="">All job types</option>
-            <option value="Permanent">Permanent</option>
-            <option value="Contractual">Contractual</option>
-          </Select>
-          <Select value={values.unit} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ unit: e.target.value })} aria-label="Org unit">
-            <option value="">All org units</option>
-            {opts(ORG_UNITS, employees.map((e) => e.orgUnitName)).map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.desig} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ desig: e.target.value })} aria-label="Designation">
-            <option value="">All designations</option>
-            {opts(DESIGNATIONS, employees.map((e) => e.designation)).map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, code, phone or email" aria-label="Search employees" />
+          <FiltersButton count={[values.dept, values.job, values.unit, values.desig].filter(Boolean).length} onReset={() => update({ dept: '', job: '', unit: '', desig: '' })}>
+            <FilterField label="Department">
+              <Select value={values.dept} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ dept: e.target.value })} aria-label="Department">
+                <option value="">All departments</option>
+                {opts(DEPARTMENTS, employees.map((e) => e.department)).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Job type">
+              <Select value={values.job} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ job: e.target.value })} aria-label="Job type">
+                <option value="">All job types</option>
+                <option value="Permanent">Permanent</option>
+                <option value="Contractual">Contractual</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Org unit">
+              <Select value={values.unit} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ unit: e.target.value })} aria-label="Org unit">
+                <option value="">All org units</option>
+                {opts(ORG_UNITS, employees.map((e) => e.orgUnitName)).map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Designation">
+              <Select value={values.desig} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ desig: e.target.value })} aria-label="Designation">
+                <option value="">All designations</option>
+                {opts(DESIGNATIONS, employees.map((e) => e.designation)).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -222,21 +235,27 @@ export default function Employees() {
               { key: 'status', header: 'Status', cell: (e: Employee) => <span className="whitespace-nowrap"><ToneBadge map={EMP_TONE} value={e.status} label={e.status === 'Pending' ? 'Pending approval' : e.status} /></span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (e: Employee) => (
-                  <span className="flex justify-end gap-1">
-                    {allow('Edit') ? <Button size="sm" variant="ghost" icon="edit" aria-label={`Edit ${e.fullName}`} onClick={() => navigate(`/onboarding/users/${encodeURIComponent(e.id)}/edit`)} /> : null}
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(ev: React.MouseEvent) => ev.stopPropagation()}>
+                    {allow('Edit') ? (
+                      <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${e.fullName}`} onClick={() => navigate(`/onboarding/users/${encodeURIComponent(e.id)}/edit`)}>
+                        Edit
+                      </Button>
+                    ) : null}
                     {allow('Delete') ? (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="danger-outline"
                         icon="trash"
                         aria-label={`Delete ${e.fullName}`}
                         // Same rule as the record: the server deletes only records still pending approval, so other
                         // statuses are explained up front instead of showing "removed" and then the server's refusal.
                         onClick={() => (apiEnabled && e.status !== 'Pending' ? toast.info('This record cannot be deleted', `Only records still pending approval and never activated can be deleted (this one is ${e.status}). Deactivate it instead.`) : setDeleting(e))}
-                      />
+                      >
+                        Delete
+                      </Button>
                     ) : null}
                   </span>
                 ),

@@ -4,25 +4,27 @@ import { apiEnabled, get } from '@/lib/api'
 import { deleteEmployee, getEmployee, setEmployeeStatus, useEmployees, useEmployeesLoad } from '@/data/employeeStore'
 import type { Employee } from '@/data/employees'
 import { canIn } from '@/lib/guard'
-import { Avatar, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
-import { GroupedMenu, MenuDetailLayout } from '~/ds/kit'
+import { CRISP_SCOPE, Avatar, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
+import { MenuDetailLayout, SectionMenu } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
 import { EMP_TONE } from './Employees'
 import { ReasonModal } from './ReasonModal'
 import { maskTail, ToneBadge, useRights } from './shared'
+import { useScrollSpy } from './useScrollSpy'
 
 // Employee record (onboarding): every section of the onboarding form on one page with a side menu,
 // plus status, history, print, edit (current onboarding form) and delete.
 
 const SECTIONS = [
-  { key: 'basic', label: 'Basic and personal' },
-  { key: 'address', label: 'Address and contact' },
-  { key: 'employment', label: 'Employment' },
-  { key: 'education', label: 'Education and experience' },
-  { key: 'bank', label: 'Bank and salary' },
-  { key: 'history', label: 'History' },
+  // 19.12.2026 (design system): same section menu as Security policy / Company settings (icon = the card's icon)
+  { key: 'basic', label: 'Basic and personal', icon: 'user', tone: '#2563eb' },
+  { key: 'address', label: 'Address and contact', icon: 'mapPin', tone: '#0d9488' },
+  { key: 'employment', label: 'Employment', icon: 'briefcase', tone: '#7c3aed' },
+  { key: 'education', label: 'Education and experience', icon: 'fileText', tone: '#ea580c' },
+  { key: 'bank', label: 'Bank and salary', icon: 'landmark', tone: '#4f46e5' },
+  { key: 'history', label: 'History', icon: 'history', tone: '#64748b' },
 ]
 const yes = (v?: boolean) => (v ? 'Yes' : 'No')
 
@@ -40,6 +42,7 @@ export default function EmployeeRecord() {
   const [statusTo, setStatusTo] = useState<Employee['status'] | null>(null)
   const [section, setSection] = useState('basic')
   const detailRef = useRef<HTMLDivElement>(null)
+  const jump = useScrollSpy(detailRef, SECTIONS.map((x) => x.key), (k) => `emp-${k}`, setSection)
   const serverId = emp?.id && !emp.id.startsWith('NEW-') ? emp.id : null
   const history = useApi(() => (serverId ? get<{ history?: { at: string; by: string; action: string; detail?: string }[]; employeeId?: string }>(`/onboarding/employees/${encodeURIComponent(serverId)}`) : Promise.resolve(null)), [serverId])
 
@@ -49,6 +52,7 @@ export default function EmployeeRecord() {
   }
   const go = (k: string) => {
     setSection(k)
+    jump(k)
     detailRef.current?.querySelector(`#emp-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   // Same checks as the current record: Users › Edit to change status, plus Onboarding › Approve to activate / deactivate.
@@ -70,7 +74,7 @@ export default function EmployeeRecord() {
   const job = emp.jobType || emp.onboardAs
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={emp.fullName}
         breadcrumbs={[{ label: 'Employees', to: '/onboarding/users' }]}
@@ -101,7 +105,7 @@ export default function EmployeeRecord() {
       <MenuDetailLayout
         detailRef={detailRef}
         menu={
-          <div className="flex flex-col gap-3 lg:self-start">
+          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName} size={48} />}
               <div className="min-w-0 text-[12px]">
@@ -110,7 +114,7 @@ export default function EmployeeRecord() {
                 <p className="text-muted tabular-nums">{emp.employeeCode}</p>
               </div>
             </Card>
-            <GroupedMenu label="Employee record" current={section} onSelect={go} groups={[{ title: 'Record', icon: 'user', items: SECTIONS }]} />
+            <SectionMenu label="Employee record" title="Record" current={section} onSelect={go} items={SECTIONS} />
           </div>
         }
       >
@@ -177,7 +181,7 @@ export default function EmployeeRecord() {
             ]}
           />
         </Card>
-        <Card id="emp-education" className="overflow-hidden">
+        <Card id="emp-education" className="shrink-0 overflow-hidden">
           <CardHeader title="Education and experience" icon="fileText" />
           <SubTable
             title="Education"
@@ -259,6 +263,8 @@ export default function EmployeeRecord() {
             <EmptyState icon="history" title={serverId ? 'No changes recorded yet' : 'Saving…'} description={history.data?.employeeId ? `Employee ID ${history.data.employeeId}` : undefined} />
           )}
         </Card>
+        {/* room after the last section so every section can reach the top and light up its menu item (as Security policy) */}
+        <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
       </MenuDetailLayout>
 
       {statusTo ? (
