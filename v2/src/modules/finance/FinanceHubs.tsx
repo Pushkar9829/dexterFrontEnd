@@ -7,7 +7,7 @@
 // Each box opens the next level; boxes the role cannot open are left out (same rules as the sidebar).
 import { useRole } from '@/lib/rbac'
 import { routeGate } from '~/shell/access'
-import { PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, PageHeader } from '~/ds/ui'
 import { HubTiles } from '~/shell/HubTiles'
 import type { NavLink } from '~/shell/nav'
 
@@ -15,10 +15,10 @@ function FlowHub({ title, sub, links, tag }: { title: string; sub: string; links
   const role = useRole()
   const shown = links.filter((l) => !routeGate(l.to.split('?')[0], role))
   return (
-    <>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader title={title} meta={<span className="text-[12px] text-muted">{sub}</span>} />
       <HubTiles links={shown} tag={tag} />
-    </>
+    </div>
   )
 }
 

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useReportMode } from '@/hooks/useReportMode'
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -182,7 +182,7 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
 
   const title = mode === 'create' ? `New ${cfg.singular.toLowerCase()}` : mode === 'edit' ? `Edit ${rec!.recordId}` : `Correct ${rec!.recordId}`
   return (
-    <div className="flex flex-col pb-6">
+    <div data-crisp-page className={`flex flex-col pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={crumbs(cfg, false)}
@@ -191,11 +191,11 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
             <Button variant="secondary" size="sm" onClick={() => (onCancel ? onCancel() : navigate(cfg.list))}>
               Cancel
             </Button>
-            <Button variant="ghost" size="sm" icon="refresh" disabled={!!busy || uploading} onClick={reset} title={mode === 'create' ? 'Clear the form' : 'Back to the saved values'}>
+            <Button variant="secondary" size="sm" icon="refresh" disabled={!!busy || uploading} onClick={reset} title={mode === 'create' ? 'Clear the form' : 'Back to the saved values'}>
               Reset
             </Button>
             {cfg.key === 'gst-invoices' ? (
-              <Button variant="ghost" size="sm" icon="eye" onClick={preview}>
+              <Button variant="secondary" size="sm" icon="eye" onClick={preview}>
                 Preview invoice
               </Button>
             ) : null}
@@ -319,7 +319,7 @@ function GstDossier({ data }: { data: Record<string, any> }) {
   )
   return (
     <>
-      <Button variant="ghost" size="sm" icon="fileText" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" icon="fileText" onClick={() => setOpen(true)}>
         Dossier
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Franchise GST Registration Dossier: ${data.gstin || 'Unregistered'}`} size="lg" footer={<Button onClick={() => setOpen(false)}>Close Dossier</Button>}>
@@ -397,7 +397,7 @@ function EmailButton({ kind, data, atmId }: { kind: string; data: Record<string,
   const href = `mailto:${encodeURIComponent(to.trim())}?${new URLSearchParams({ ...(cc.trim() ? { cc: cc.trim() } : {}), subject, body: lines.join('\n') }).toString().replace(/\+/g, '%20')}`
   return (
     <>
-      <Button variant="ghost" size="sm" icon="mail" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" icon="mail" onClick={() => setOpen(true)}>
         Email
       </Button>
       <Modal
@@ -537,11 +537,11 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   }
   const printBtn =
     cfg.key === 'gst-invoices' ? (
-      <Button variant="ghost" size="sm" icon="printer" onClick={print}>
+      <Button variant="secondary" size="sm" icon="printer" onClick={print}>
         View / print invoice
       </Button>
     ) : isMapping ? (
-      <Button variant="ghost" size="sm" icon="fileText" onClick={() => setReg06(true)}>
+      <Button variant="secondary" size="sm" icon="fileText" onClick={() => setReg06(true)}>
         REG-06 certificate
       </Button>
     ) : null
@@ -554,7 +554,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
       {/* WhatsApp UAT 17.12.2026: the ICICI SR e-mail of the client's sample (template ICICI_SR_MAIL) */}
       {cfg.key === 'icici-sr' ? <IciciSrMailButton recordId={r.recordId} canSend={allow('Edit')} /> : null}
       {deletable && allow('Delete') && allow('Edit') ? (
-        <Button variant="ghost" size="sm" icon="trash" onClick={() => setDialog('delete')}>
+        <Button variant="danger-outline" size="sm" icon="trash" onClick={() => setDialog('delete')}>
           Delete draft
         </Button>
       ) : null}
@@ -667,7 +667,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         ) : null}
       </div>
 
-      <Tabs
+      <Tabs chips
         param="tab"
         tabs={[
           { value: 'details', label: 'Details' },

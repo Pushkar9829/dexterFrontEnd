@@ -2,7 +2,7 @@
 //   Settlement account → New account mapping (WLA account | Axis indent | ICICI SR) || Change request
 //   Payout account     → New account mapping || Change request
 // Every form takes the ATM ID and fills the rest from the Site Master; on approval the Site Master account is updated.
-import { PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, PageHeader } from '~/ds/ui'
 import { HubTiles } from '~/shell/HubTiles'
 import type { NavLink } from '~/shell/nav'
 
@@ -21,7 +21,7 @@ function Section({ title, note, links, tag }: { title: string; note: string; lin
 
 export function SettlementAccountHub() {
   return (
-    <>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader title="Settlement account" meta={<span className="text-[12px] text-muted">Linked with the Site Master</span>} />
       <Section
         title="New account mapping"
@@ -52,13 +52,13 @@ export function SettlementAccountHub() {
           { to: '/finance/settlement-bank/banks', label: 'Settlement banks', icon: 'landmark', desc: 'Company settlement bank accounts' },
         ]}
       />
-    </>
+    </div>
   )
 }
 
 export function PayoutAccountHub() {
   return (
-    <>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader title="Payout account" meta={<span className="text-[12px] text-muted">Linked with the Site Master</span>} />
       <Section
         title="New account mapping"
@@ -78,6 +78,6 @@ export function PayoutAccountHub() {
           { to: ACR, label: 'All change requests', icon: 'listChecks', desc: 'Pending, approved and rejected requests' },
         ]}
       />
-    </>
+    </div>
   )
 }

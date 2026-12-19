@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, get, post, uploadFile } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { MoneyInput } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -69,7 +69,7 @@ function Shell({ tabKey, title, meta, actions, exportQuery = {}, children }: { t
       .finally(() => setBusy(''))
   }
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Finance', to: '/finance' }]}
@@ -80,10 +80,10 @@ function Shell({ tabKey, title, meta, actions, exportQuery = {}, children }: { t
             {actions}
             {allow('View') ? (
               <>
-                <Button variant="ghost" size="sm" icon="download" loading={busy === 'csv'} onClick={() => exp('csv')}>
+                <Button variant="secondary" size="sm" icon="download" loading={busy === 'csv'} onClick={() => exp('csv')}>
                   GST list CSV
                 </Button>
-                <Button variant="ghost" size="sm" icon="download" loading={busy === 'xlsx'} onClick={() => exp('xlsx')}>
+                <Button variant="secondary" size="sm" icon="download" loading={busy === 'xlsx'} onClick={() => exp('xlsx')}>
                   GST list Excel
                 </Button>
               </>
@@ -145,7 +145,7 @@ export function GstMonthlyRun() {
   }
   const s = sum.data
   return (
-    <Shell tabKey="gst-monthly" title="Monthly run" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
+    <Shell tabKey="gst-monthly" title="Monthly run" exportQuery={{ month }} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={() => (runs.reload(), sum.reload(), preview.reload())}>Refresh</Button>}>
       {/* the month's figures: one slim strip */}
       <Strip>
         <StripItem label="GST invoices" value={s ? String(s.total) : sum.loading ? '…' : '—'} />
@@ -282,10 +282,14 @@ export function GstExceptions() {
   }
   const c = list.data?.counts
   return (
-    <Shell tabKey="gst-exceptions" title="Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select className="!max-w-64" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+    <Shell tabKey="gst-exceptions" title="Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> exceptions
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
             <option value="">All statuses</option>
             {['Open', 'Resolved', 'Overridden', 'Dismissed'].map((s) => (
               <option key={s} value={s}>
@@ -294,7 +298,7 @@ export function GstExceptions() {
             ))}
           </Select>
           {runId ? (
-            <span className="!min-w-0 !flex-none">
+            <span className="shrink-0">
               <Badge tone="info">Run {runId}</Badge>
             </span>
           ) : null}
@@ -326,11 +330,11 @@ export function GstExceptions() {
                   {r.resolution ? <span className="mt-0.5 block text-[11px] text-muted">{r.resolution.byName}: {r.resolution.reason}{r.resolution.invoiceId ? ` → ${r.resolution.invoiceId}` : ''}</span> : null}
                 </span>
               ) },
-              { key: 'act', header: '', align: 'right', cell: (r: Exc) => r.status !== 'Open' ? (r.resolution?.invoiceId ? invLink(r.resolution.invoiceId) : null) : (
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Exc) => r.status !== 'Open' ? (r.resolution?.invoiceId ? invLink(r.resolution.invoiceId) : null) : (
                 <span className="flex justify-end gap-1">
                   {allow('Edit') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'recheck' }), setReason(''))}>Re-check</Button> : null}
                   {allow('Approve') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'override' }), setReason(''), setAmount(r.row.amount ?? null))}>Override</Button> : null}
-                  {allow('Approve') ? <Button size="sm" variant="ghost" onClick={() => (setActing({ e: r, action: 'dismiss' }), setReason(''))}>Dismiss</Button> : null}
+                  {allow('Approve') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'dismiss' }), setReason(''))}>Dismiss</Button> : null}
                 </span>
               ) },
             ]}
@@ -422,16 +426,20 @@ export function GstPayments() {
           </span>
         ) : null
       }
-      actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}
+      actions={<Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}
     >
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Payment status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> invoices
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Payment status">
             <option value="">All payment statuses</option>
             {['Unpaid', 'Partially paid', 'Paid'].map((s) => <option key={s}>{s}</option>)}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={setQ} placeholder="Invoice, ATM, franchise or bill no." aria-label="Search" />
-          <Input type="month" className="!min-w-0 !flex-none w-40!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Month" title="Month" />
+          <SearchInput className="w-60 min-w-40 shrink" value={q} onChange={setQ} placeholder="Search invoice, ATM, franchise or bill no." aria-label="Search" />
+          <Input type="month" className="w-40! shrink-0" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Month" title="Month" />
         </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -462,7 +470,7 @@ export function GstPayments() {
                   ))}
                 </span>
               ) },
-              { key: 'act', header: '', align: 'right', cell: (r: PayRow) => (allow('Edit') && r.pay.outstanding > 0 ? <Button size="sm" icon="plus" onClick={() => (setOpen(r), setForm({ amount: r.pay.outstanding, date: todayIso(), utr: '', note: '', proof: null }))}>Payment</Button> : null) },
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: PayRow) => (allow('Edit') && r.pay.outstanding > 0 ? <Button size="sm" icon="plus" onClick={() => (setOpen(r), setForm({ amount: r.pay.outstanding, date: todayIso(), utr: '', note: '', proof: null }))}>Payment</Button> : null) },
             ]}
           />
         )}
@@ -544,17 +552,20 @@ export function GstDispatchLog() {
     }
   }
   return (
-    <Shell tabKey="gst-dispatch" title="Dispatch log" exportQuery={{ month }} actions={<Button variant="ghost" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select className="!max-w-56" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
+    <Shell tabKey="gst-dispatch" title="Dispatch log" exportQuery={{ month }} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> dispatches
+          </p>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title="The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.">
+            The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.
+          </span>
+          <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
             <option value="">All statuses</option>
             {['Queued', 'Sent', 'Failed'].map((s) => <option key={s}>{s}</option>)}
           </Select>
-          <Input type="month" className="!min-w-0 !flex-none w-40!" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Invoice month" title="Invoice month" />
-          <span className="!min-w-0 !flex-[3] truncate text-[12px] text-muted" title="The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.">
-            The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.
-          </span>
+          <Input type="month" className="w-40! shrink-0" value={month} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMonth(e.target.value)} aria-label="Invoice month" title="Invoice month" />
         </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -572,7 +583,7 @@ export function GstDispatchLog() {
               { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block max-w-72 text-[12px]"><span className="block truncate" title={r.subject}>{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
               { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-[11px] text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-[11px] text-muted">{r.reason}</span> : null}</span> },
               { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-[12px] whitespace-nowrap"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
-              { key: 'act', header: '', align: 'right', cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
             ]}
           />
         )}

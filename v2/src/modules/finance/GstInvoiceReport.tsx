@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, PIN_ACTIONS, CRISP_SCOPE, Alert, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -110,8 +110,8 @@ export default function GstInvoiceReport() {
   const sn = (x: Row) => rows.indexOf(x) + 1
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="GST invoice data" singleLine breadcrumbs={[REPORTS_CRUMB, { label: 'GST invoice data' }]} meta={<Badge>{rows.length} invoices</Badge>} />
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
+      <PageHeader title="GST invoice data" singleLine breadcrumbs={[REPORTS_CRUMB, { label: 'GST invoice data' }]} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={() => inv.reload()}>Refresh</Button>} />
       <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. GST invoices of the franchise vendors with tax breakup, bank details and payment (UTR) status.</p>
 
       <Card className="mb-3 shrink-0">
@@ -144,19 +144,19 @@ export default function GstInvoiceReport() {
           </Field>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">
-          <Button icon="search" onClick={search}>
+          <Button size="sm" icon="search" onClick={search}>
             Search
           </Button>
-          <Button variant="secondary" icon="download" disabled={!rows.length} onClick={download}>
-            Download
+          <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={download}>
+            Export CSV
           </Button>
-          <Button variant="secondary" icon="refresh" onClick={reset}>
+          <Button variant="secondary" size="sm" icon="x" onClick={reset}>
             Reset
           </Button>
         </div>
       </Card>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         {inv.error && inv.data?.length ? <Alert tone="error" className="m-3 mb-0 shrink-0">Could not refresh GST invoices: {inv.error}</Alert> : null}
         {inv.error && !inv.data?.length ? (
           <ErrorState message={`Could not load GST invoices: ${inv.error}`} onRetry={() => inv.reload()} />
@@ -188,14 +188,18 @@ export default function GstInvoiceReport() {
               { key: 'proc', header: 'Processed Date', cell: (x: Row) => <span className="whitespace-nowrap">{day(processedOf(x.r))}</span> },
               {
                 key: 'act',
-                header: 'Action',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (x: Row) => (
-                  <span className="flex justify-end gap-1 whitespace-nowrap">
-                    <Button size="sm" variant="ghost" icon="eye" onClick={() => open(x.r)}>
+                  <span className="flex gap-1 whitespace-nowrap">
+                    <Button size="sm" variant="secondary" icon="eye" onClick={() => open(x.r)}>
                       View
                     </Button>
-                    {fileOf(x.r) ? <Button size="sm" variant="ghost" icon="download" aria-label="Download invoice" title={`Download ${fileOf(x.r)!.name ?? 'invoice'}`} onClick={() => getFile(x.r)} /> : null}
+                    {fileOf(x.r) ? (
+                      <Button size="sm" variant="secondary" icon="download" aria-label="Download invoice" title={`Download ${fileOf(x.r)!.name ?? 'invoice'}`} onClick={() => getFile(x.r)}>
+                        Download
+                      </Button>
+                    ) : null}
                   </span>
                 ),
               },

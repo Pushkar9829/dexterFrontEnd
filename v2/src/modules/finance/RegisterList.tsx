@@ -5,7 +5,7 @@ import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
 import { useReportMode } from '@/hooks/useReportMode'
-import { Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -18,6 +18,7 @@ import { BANK_NAMES, CLF_BANKS, STATES, useDepartments } from './lookup'
 import { printGstInvoice } from './print'
 import { GROUPS, GROUP_TITLE, type Filter, type Kpi, type Register } from './registers'
 import { useSwitchItems } from '~/shell/PageSwitch'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { BulkImportModal, serverExport } from './BulkImport'
 
 /** List filter whose options are an admin-editable master's active values (the filter's `options` = fallback). */
@@ -56,7 +57,7 @@ export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boo
   if (!cfg.group || cfg.group === 'bank' || cfg.group === 'gst') return null
   const items = GROUPS[cfg.group].filter((i) => allowed.some((a) => a.to === i.to))
   if (items.length < 2) return null
-  return <Tabs className="shrink-0" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
+  return <Tabs chips className="shrink-0 !mb-3" value={cfg.key} onChange={(k: string) => navigate(`${items.find((i) => i.key === k)!.to}${report ? '?source=report' : ''}`)} tabs={items.map((i) => ({ value: i.key, label: i.label }))} />
 }
 
 /** Banner for roles that can only look (the current app's ViewOnlyNote). */
@@ -113,7 +114,6 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
   const [busy, setBusy] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [tick, setTick] = useState(0)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [importing, setImporting] = useState(false)
 
   // A filter with an opening value (TDS: current financial year) uses it until the URL says otherwise ('all' = none).
@@ -268,17 +268,21 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     ...cfg.columns.map((c) => (sortable && c.sortKey ? { ...c, header: sortHeader(c.header, c.sortKey) } : c)),
     {
       key: 'act',
-      header: '',
-      align: 'right' as const,
+      header: 'Actions',
+      ...PIN_ACTIONS,
       cell: (r: FinRec) => {
         const b = (n: string) => busy === `${n}:${r.recordId}`
         const sr = stageRights(r)
         const decide = !report && !!sr.stage && (canApprove || canReject)
         return (
-          <span className="flex items-center justify-end gap-1">
-            {cfg.key === 'gst-invoices' ? <Button size="icon-sm" variant="ghost" icon="printer" aria-label={`Print ${r.recordId}`} title="View / print invoice" onClick={() => print(r)} /> : null}
+          <span className="flex items-center gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+            {cfg.key === 'gst-invoices' ? (
+              <Button size="sm" variant="secondary" icon="printer" aria-label={`Print ${r.recordId}`} title="View / print invoice" onClick={() => print(r)}>
+                Print
+              </Button>
+            ) : null}
             {canPay && (r.status === 'Draft' || r.status === 'Rejected') ? (
-              <Button size="sm" variant="ghost" icon="wallet" loading={b('pay')} onClick={() => startPay(r)}>
+              <Button size="sm" variant="secondary" icon="wallet" loading={b('pay')} onClick={() => startPay(r)}>
                 {r.data.paymentStatus === cfg.payment!.paid ? 'Mark unpaid' : 'Mark paid'}
               </Button>
             ) : null}
@@ -290,23 +294,27 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
               ) : (
                 <>
                   {canApprove || sr.stage === 'verify' ? (
-                    <Button size="sm" variant="secondary" icon="check" onClick={() => (setReason(''), setApproving(r))}>
+                    <Button size="sm" icon="check" onClick={() => (setReason(''), setApproving(r))}>
                       {sr.stage === 'verify' ? 'Verify' : 'Approve'}
                     </Button>
                   ) : null}
                   {canReject ? (
-                    <Button size="sm" variant="ghost" onClick={() => (setReason(''), setRejecting(r))}>
+                    <Button size="sm" variant="danger-outline" icon="x" onClick={() => (setReason(''), setRejecting(r))}>
                       Reject
                     </Button>
                   ) : null}
                 </>
               )
             ) : (
-              <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => open(r)}>
+              <Button size="sm" variant="secondary" icon="eye" onClick={() => open(r)}>
                 Open
               </Button>
             )}
-            {canDelete && isDeletable(r) ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label={`Delete ${r.recordId}`} title="Delete draft" onClick={() => setDeleting(r)} /> : null}
+            {canDelete && isDeletable(r) ? (
+              <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.recordId}`} title="Delete draft" onClick={() => setDeleting(r)}>
+                Delete
+              </Button>
+            ) : null}
           </span>
         )
       },
@@ -321,11 +329,8 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     update(kpiActive(k) || !Object.keys(k.query).length ? reset : { ...reset, ...k.query })
   }
 
-  /** `inline` = in the one-line filter row (no widths: the row sizes them); otherwise inside "More filters". */
-  // one filter row: the first few list filters inline, the rest (date ranges, extra text fields) under "More"
-  const inlineFilters = cfg.filters.filter((f) => f.type !== 'dateRange').slice(0, cfg.site === 'required' ? 3 : 4)
-  const moreFilters = cfg.filters.filter((f) => !inlineFilters.includes(f))
-  const moreActive = moreFilters.filter((f) => (f.type === 'dateRange' ? rangeKeys(f).some((k) => values[k]) : !!values[f.key] && values[f.key] !== 'all')).length
+  /** Every list filter sits in the Filters panel (count + Reset); `inline` is kept for the month input width. */
+  const activeFilters = cfg.filters.filter((f) => (f.type === 'dateRange' ? rangeKeys(f).some((k) => values[k]) : !!values[f.key] && values[f.key] !== 'all')).length + (values.atmId ? 1 : 0)
 
   const filterControl = (f: Filter, inline = false) => {
     if (f.type === 'dateRange') {
@@ -369,14 +374,14 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={[report ? { label: 'Reports', to: '/reports' } : { label: 'Finance', to: '/finance' }]}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5">
-              <Badge tone={waiting ? 'warning' : 'neutral'}>{waiting ? `${waiting} waiting for approval` : `${all} records`}</Badge>
+              {waiting ? <Badge tone="warning">{`${waiting} waiting for approval`}</Badge> : null}
               {(cfg.kpis ?? []).map((k, i) => (Object.keys(k.query).length ? <KpiBadge key={k.label} kpi={k} count={kpis.data?.[i]} active={kpiActive(k)} onClick={() => toggleKpi(k)} /> : null))}
             </span>
           ) : null
@@ -384,32 +389,13 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         singleLine
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
               Refresh
             </Button>
             {!report && RELATED[cfg.key] ? (
-              <LinkButton variant="ghost" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
+              <LinkButton variant="secondary" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
                 {RELATED[cfg.key]!.label}
               </LinkButton>
-            ) : null}
-            {allow('Export') ? (
-              <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!list.data?.total}>
-                Export CSV
-              </Button>
-            ) : null}
-            {cfg.serverExport && allow('Export') ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="download"
-                disabled={!list.data?.total}
-                onClick={() => {
-                  const dr = cfg.filters.find((f) => f.type === 'dateRange')
-                  serverExport(cfg, 'xlsx', { ...serverQuery, status: values.status || undefined, atmId: values.atmId || undefined, from: dr ? values[`${dr.key}From`] : undefined, to: dr ? values[`${dr.key}To`] : undefined }).catch((e) => toast.error('Could not export', errText(e)))
-                }}
-              >
-                Export Excel
-              </Button>
             ) : null}
             {!report && cfg.bulkImport && allow('Import') ? (
               <Button variant="secondary" size="sm" icon="upload" onClick={() => setImporting(true)}>
@@ -432,9 +418,13 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
       {!report ? <ViewOnlyBanner /> : null}
       <GroupTabs cfg={cfg} report={report} />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(list.data?.total ?? 0).toLocaleString('en-IN')}</span> {list.data?.total === 1 ? 'record' : 'records'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={values.status || ''} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">All statuses{all != null ? ` (${all})` : ''}</option>
             {statusesOf(cfg.key).map((s) => (
               <option key={s} value={s}>
@@ -443,19 +433,38 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder={cfg.search} aria-label={`Search ${cfg.title.toLowerCase()}`} />
-          {cfg.site === 'required' ? (
-            <Input value={atm.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atm.onChange(e.target.value.toUpperCase())} placeholder="ATM ID" aria-label="ATM ID (part of it is enough)" title="ATM ID (part of it is enough)" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder={/^search/i.test(cfg.search) ? cfg.search : `Search ${cfg.search.charAt(0).toLowerCase()}${cfg.search.slice(1)}`} aria-label={`Search ${cfg.title.toLowerCase()}`} />
+          {cfg.site === 'required' || cfg.filters.length ? (
+            <FiltersButton count={activeFilters} onReset={clearAll}>
+              {cfg.site === 'required' ? (
+                <FilterField label="ATM ID">
+                  <Input value={atm.draft} onChange={(e: React.ChangeEvent<HTMLInputElement>) => atm.onChange(e.target.value.toUpperCase())} placeholder="ATM ID" aria-label="ATM ID (part of it is enough)" title="ATM ID (part of it is enough)" />
+                </FilterField>
+              ) : null}
+              {cfg.filters.map((f) => (
+                <FilterField key={f.key} label={f.label}>
+                  {filterControl(f)}
+                </FilterField>
+              ))}
+            </FiltersButton>
           ) : null}
-          {inlineFilters.map((f) => filterControl(f, true))}
-          {moreFilters.length ? (
-            <Button className="!min-w-0 !flex-none" variant={moreActive ? 'secondary' : 'ghost'} size="sm" icon="filter" onClick={() => setMoreOpen(true)}>
-              More{moreActive ? ` (${moreActive})` : ''}
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!list.data?.total}>
+              Export CSV
             </Button>
           ) : null}
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          {cfg.serverExport && allow('Export') ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="download"
+              disabled={!list.data?.total}
+              onClick={() => {
+                const dr = cfg.filters.find((f) => f.type === 'dateRange')
+                serverExport(cfg, 'xlsx', { ...serverQuery, status: values.status || undefined, atmId: values.atmId || undefined, from: dr ? values[`${dr.key}From`] : undefined, to: dr ? values[`${dr.key}To`] : undefined }).catch((e) => toast.error('Could not export', errText(e)))
+              }}
+            >
+              Export Excel
             </Button>
           ) : null}
         </div>
@@ -484,7 +493,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
                       Show all
                     </Button>
                   ) : !report && allow('Create') ? (
-                    <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                    <LinkButton variant="secondary" size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
                       {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
                     </LinkButton>
                   ) : null
@@ -542,22 +551,6 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         <Field label="Reason" required hint="At least 3 characters" htmlFor="rej-reason">
           <Textarea id="rej-reason" rows={3} value={reason} maxLength={500} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
         </Field>
-      </Modal>
-      <Modal
-        open={moreOpen}
-        size="sm"
-        onClose={() => setMoreOpen(false)}
-        title="More filters"
-        description="Applied as you change them."
-        footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}
-      >
-        <div className="space-y-3">
-          {moreFilters.map((f) => (
-            <Field key={f.key} label={f.label}>
-              {filterControl(f)}
-            </Field>
-          ))}
-        </div>
       </Modal>
       <ConfirmDialog
         open={!!deleting}
