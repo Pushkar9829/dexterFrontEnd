@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { COMPANY, TEAM_LEADERS, type ParentKind } from '@/data/network'
 import { HANDOVER_KINDS, patchExitMeta, portExtraStore, saveExitDraft, type ExitDraft } from '@/pages/franchise/transfer/model'
-import { Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -139,7 +139,7 @@ function ExitForm() {
   const targetTier = targetKind ? KIND_TIER[targetKind] : undefined
 
   return (
-    <div className="max-w-[1100px] pb-12">
+    <div data-crisp-page className={`max-w-[1100px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title="New exit request"
         breadcrumbs={[

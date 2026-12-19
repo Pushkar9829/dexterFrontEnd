@@ -7,7 +7,8 @@ import { STATES } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
 import { GstBadge } from './ApplicationDocs'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, ErrorState, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
@@ -216,13 +217,12 @@ export default function FranchiseList() {
   const importer = useFranchiseImport({ defaultTier: tier, onDone: reload })
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Master data"
         meta={
           total != null ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{total.toLocaleString('en-IN')}</Badge>
               {MASTER_VIEW_ONLY ? <Badge tone="info">View only</Badge> : null}
               {pending.data?.length ? <Badge tone="warning">{pending.data.length.toLocaleString('en-IN')} awaiting approval</Badge> : null}
               {counts?.['kyc-pending'] ? <Badge tone="warning">{counts['kyc-pending'].toLocaleString('en-IN')} pending KYC</Badge> : null}
@@ -238,11 +238,8 @@ export default function FranchiseList() {
                 Import
               </Button>
             ) : null}
-            <Button variant="secondary" size="sm" icon="listChecks" onClick={() => setColsOpen(true)}>
-              Columns{saved?.length ? ` (${saved.length} hidden)` : ''}
-            </Button>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+              Refresh
             </Button>
             {canAdd ? (
               <Button size="sm" icon="plus" onClick={() => setWizard(true)}>
@@ -253,9 +250,13 @@ export default function FranchiseList() {
         }
       />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickTab(e.target.value)} aria-label="View">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {total === 1 ? 'franchise' : 'franchises'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickTab(e.target.value)} aria-label="View">
             {TABS.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.value === 'all' ? 'All franchises' : t.label}
@@ -263,42 +264,53 @@ export default function FranchiseList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Name, ID, ATM ID, Site ID, city or owner" aria-label="Search franchises" />
-          <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
-            <option value="">All tiers</option>
-            {TIERS.map((t) => (
-              <option key={t} value={t}>
-                {t === 'Franchise' ? 'Franchise (FR)' : `${t} (${TIER_SHORT[t]})`}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
-            <option value="">All states</option>
-            {stateList.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickStatus(e.target.value)} aria-label="Status">
-            <option value="">Any status</option>
-            {NETWORK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.kyc} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickKyc(e.target.value)} aria-label="KYC status">
-            <option value="">Any KYC</option>
-            <option value="Verified">Verified</option>
-            <option value="Pending">Pending</option>
-            <option value="In review">In review</option>
-          </Select>
-          {filtered || tab !== 'all' ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, ID, ATM ID, Site ID, city or owner" aria-label="Search franchises" />
+          <FiltersButton count={[values.tier, values.state, values.status, values.kyc].filter(Boolean).length} onReset={() => update({ tier: '', state: '', status: '', kyc: '' })}>
+            <FilterField label="Tier">
+              <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
+                <option value="">All tiers</option>
+                {TIERS.map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'Franchise' ? 'Franchise (FR)' : `${t} (${TIER_SHORT[t]})`}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="State">
+              <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value })} aria-label="State">
+                <option value="">All states</option>
+                {stateList.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Status">
+              <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickStatus(e.target.value)} aria-label="Status">
+                <option value="">Any status</option>
+                {NETWORK_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="KYC status">
+              <Select value={values.kyc} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => pickKyc(e.target.value)} aria-label="KYC status">
+                <option value="">Any KYC</option>
+                <option value="Verified">Verified</option>
+                <option value="Pending">Pending</option>
+                <option value="In review">In review</option>
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="listChecks" className={saved?.length ? 'border-brand-600 text-brand-700' : ''} onClick={() => setColsOpen(true)}>
+            Columns{saved?.length ? ` (${saved.length} hidden)` : ''}
+          </Button>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
 
         {error && total == null ? (

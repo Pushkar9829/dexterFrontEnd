@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { COMPLETION_STEPS } from '@/data/network'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading } from '~/ds/ui'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
 import { MASTER_VIEW_ONLY, csvDate, isForbidden, message, type ApiFranchise } from './shared'
@@ -179,7 +179,7 @@ export function LegalTab({ f }: { f: ApiFranchise }) {
                     title="Legal"
                     icon="scale"
                     action={
-                      <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-legal-${csvDate()}`, ['Site ID', 'ATM ID', ...head], rows.map((r) => [r.s.siteId, r.s.atmId ?? '', ...r.st]))}>
+                      <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${f.frId}-legal-${csvDate()}`, ['Site ID', 'ATM ID', ...head], rows.map((r) => [r.s.siteId, r.s.atmId ?? '', ...r.st]))}>
                         Export CSV
                       </Button>
                     }
@@ -230,7 +230,7 @@ export function AccountsTab({ f, part }: { f: ApiFranchise; part: 'settlement' |
               title={settlement ? '2. Settlement Account' : '3. Payout Account'}
               icon={settlement ? 'landmark' : 'wallet'}
               action={
-                <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => navigate(settlement ? '/finance/settlement-account' : '/finance/payout-account')}>
+                <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate(settlement ? '/finance/settlement-account' : '/finance/payout-account')}>
                   {settlement ? 'Settlement account' : 'Payout account'}
                 </Button>
               }
@@ -266,7 +266,7 @@ export function SdTab({ f }: { f: ApiFranchise }) {
               action={
                 <span className="flex gap-1">
                   {list.length ? (
-                    <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-sd-${csvDate()}`, ['Record', 'Site ID', 'ATM ID', 'Plan', 'Category', 'Amount', 'Transaction date', 'Payment type', 'Txn no.', 'HPY account', 'FR bank', 'Account holder', 'SD status', 'Record status'], list.map((x) => [x.recordId, x.siteId ?? '', x.atmId ?? '', x.data.sdPlan ?? '', x.data.depositCategory ?? '', String((x.data.amount ?? 0) / 100), x.data.transactionDate ?? x.data.paymentDate ?? '', x.data.paymentType ?? '', x.data.txnNumber ?? '', x.data.hpyAccount ?? '', x.data.frBankName ?? '', x.data.accountHolder ?? '', x.data.sdStatus ?? '', x.status]))}>
+                    <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${f.frId}-sd-${csvDate()}`, ['Record', 'Site ID', 'ATM ID', 'Plan', 'Category', 'Amount', 'Transaction date', 'Payment type', 'Txn no.', 'HPY account', 'FR bank', 'Account holder', 'SD status', 'Record status'], list.map((x) => [x.recordId, x.siteId ?? '', x.atmId ?? '', x.data.sdPlan ?? '', x.data.depositCategory ?? '', String((x.data.amount ?? 0) / 100), x.data.transactionDate ?? x.data.paymentDate ?? '', x.data.paymentType ?? '', x.data.txnNumber ?? '', x.data.hpyAccount ?? '', x.data.frBankName ?? '', x.data.accountHolder ?? '', x.data.sdStatus ?? '', x.status]))}>
                       Export CSV
                     </Button>
                   ) : null}
@@ -333,7 +333,7 @@ export function ClfTab({ f }: { f: ApiFranchise }) {
               action={
                 <span className="flex gap-1">
                   {list.length ? (
-                    <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-clf-${csvDate()}`, ['Site ID', 'ATM ID', ...head], csvRows)}>
+                    <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${f.frId}-clf-${csvDate()}`, ['Site ID', 'ATM ID', ...head], csvRows)}>
                       Export CSV
                     </Button>
                   ) : null}
@@ -417,7 +417,7 @@ export function ApnaTab({ f }: { f: ApiFranchise }) {
                   icon="smartphone"
                   description="Apna app login of every ATM site"
                   action={
-                    <Button size="sm" variant="ghost" iconRight="arrowRight" onClick={() => navigate('/franchise/apna-app')}>
+                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate('/franchise/apna-app')}>
                       Apna app register
                     </Button>
                   }
@@ -526,7 +526,7 @@ export function ProjectActivities({ f, r }: { f: ApiFranchise; r: Report }) {
         title="Project Activities"
         icon="listChecks"
         action={
-          <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-project-activities-${csvDate()}`, ['Site ID', 'ATM ID', 'Project', 'GST Mapping', 'Engineer Mapping', 'Cash Live Date', 'Apna App Registration'], rows.map((x) => [x.s.siteId, x.s.atmId ?? '', x.project, gstCell, x.engineer, x.live ?? '', x.apna]))}>
+          <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${f.frId}-project-activities-${csvDate()}`, ['Site ID', 'ATM ID', 'Project', 'GST Mapping', 'Engineer Mapping', 'Cash Live Date', 'Apna App Registration'], rows.map((x) => [x.s.siteId, x.s.atmId ?? '', x.project, gstCell, x.engineer, x.live ?? '', x.apna]))}>
             Export CSV
           </Button>
         }
@@ -585,7 +585,7 @@ export function TeamTab({ f, r }: { f: ApiFranchise; r?: Report | null }) {
   const mgr = list.find((s) => s.manager?.name)?.manager
   const ssm = (f as { dossier?: Record<string, string> }).dossier?.sseSsmDetails
   return (
-    <div className="flex flex-col gap-4">
+    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
       <Card>
         <CardHeader title="Franchise team" icon="users" />
         <div className="grid gap-3 p-3 lg:grid-cols-3">

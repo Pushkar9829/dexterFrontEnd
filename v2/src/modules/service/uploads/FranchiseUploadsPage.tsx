@@ -6,8 +6,9 @@ import { downloadCsv } from '@/lib/export'
 import { downloadAuthed } from '@/data/docsApi'
 import { fetchAll } from '@/data/bizApi'
 import type { FranchiseUpload } from '@/data/franchiseUploads'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Segmented, Select, Textarea } from '~/ds/ui'
 import { DateRange } from '~/ds/kit'
+import { FilterField, FiltersButton } from '../../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDateTime, timeAgo } from '~/lib/dates'
@@ -122,7 +123,7 @@ export default function FranchiseUploadsPage() {
   const fetchFile = (u: FranchiseUpload) => downloadAuthed(`/files/${encodeURIComponent(u.file.fileId)}/download`, u.file.name).catch((e: Error) => toast.error('Could not download', e.message))
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Franchise uploads"
         meta={
@@ -140,11 +141,8 @@ export default function FranchiseUploadsPage() {
         singleLine
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reload}>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
               Refresh
-            </Button>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} disabled={!hasData || total === 0} onClick={() => void exportCsv()}>
-              Export CSV
             </Button>
           </>
         }
@@ -158,28 +156,35 @@ export default function FranchiseUploadsPage() {
         </Alert>
       ) : null}
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'pending' ? '' : e.target.value })} aria-label="Status">
-            {TABS.map((t, i) => (
-              <option key={t.value} value={t.value}>
-                {t.value === 'all' ? 'All statuses' : t.label}
-                {tabCounts?.[i] != null ? ` (${tabCounts[i]!.toLocaleString('en-IN')})` : ''}
-              </option>
-            ))}
-          </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Upload, franchise, FR ID, site, ATM, type, file, remarks" aria-label="Search uploads" />
-          <Select value={values.kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Type">
-            <option value="">Any type</option>
-            <option value="Upload">Photos and documents</option>
-            <option value="KYC">KYC{kyc.data != null ? ` (${kyc.data})` : ''}</option>
-          </Select>
-          <DateRange className="!min-w-0 !flex-none !flex-nowrap" />
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {total === 1 ? 'upload' : 'uploads'}
+          </p>
+          <span className="flex-1" />
+          <Segmented
+            neutral
+            label="Status"
+            value={tab.value}
+            onChange={(v: string) => update({ tab: v === 'pending' ? '' : v })}
+            options={TABS.map((t, i) => ({ value: t.value, label: t.value === 'all' ? 'All' : t.label, count: tabCounts?.[i] ?? undefined }))}
+          />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search upload, franchise, FR ID, site, ATM, type, file, remarks" aria-label="Search uploads" />
+          <FiltersButton count={[values.kind, values.from || values.to].filter(Boolean).length} onReset={() => update({ kind: '', from: '', to: '' })}>
+            <FilterField label="Type">
+              <Select value={values.kind} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })} aria-label="Type">
+                <option value="">Any type</option>
+                <option value="Upload">Photos and documents</option>
+                <option value="KYC">KYC{kyc.data != null ? ` (${kyc.data})` : ''}</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Uploaded">
+              <DateRange className="!flex-nowrap [&_input]:!w-auto [&_input]:min-w-0 [&_input]:flex-1" />
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} disabled={!hasData || total === 0} onClick={() => void exportCsv()}>
+            Export CSV
+          </Button>
         </div>
         {src.error && !hasData ? (
           <ErrorState message={src.error} onRetry={reload} />
@@ -269,12 +274,12 @@ export default function FranchiseUploadsPage() {
               },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (u: FranchiseUpload) =>
                   u.status === 'Pending Verification' && canReview ? (
-                    <span className="flex justify-end gap-1">
-                      <Button size="sm" variant="secondary" icon="x" onClick={() => setAct({ kind: 'reject', u })}>
+                    <span className="flex gap-1 whitespace-nowrap">
+                      <Button size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject', u })}>
                         Reject
                       </Button>
                       <Button size="sm" icon="check" onClick={() => setAct({ kind: 'approve', u })}>

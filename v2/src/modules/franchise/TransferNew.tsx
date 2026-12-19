@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { COMPANY, TEAM_LEADERS, TRANSFER_TYPES, type TransferScope, type TransferType } from '@/data/network'
 import { patchTransferMeta, portExtraStore, saveTransferDraft, scopeHelp, TYPE_RULES, type TransferDraft } from '@/pages/franchise/transfer/model'
-import { Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -244,7 +244,7 @@ function TransferForm() {
   const targetTier: Tier | null = selectedSites ? 'Franchise' : targetKind === 'SMF' ? 'Super Master' : targetKind === 'MF' ? 'Master' : null
 
   return (
-    <div className="max-w-[1200px] pb-12">
+    <div data-crisp-page className={`max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title="New transfer request"
         breadcrumbs={[

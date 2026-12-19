@@ -4,7 +4,7 @@ import { applicationLoader, getApplication, setStatus, useApplications } from '@
 import type { Application } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { ApplicationWizard } from './ApplicationWizard'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime, timeAgo } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -12,6 +12,7 @@ import { APP_STATUSES, APP_TONE, APPLICANT_TYPES, csvDate, ToneBadge, useRights,
 import ApplicationRecord from './ApplicationRecord'
 import { ReasonModal } from './ReasonModal'
 import { ViewOnlyNote } from './links'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
 // Applications: list of franchise applications from the current data layer (GET /onboarding/applications, with the
 // wizard's own saves), filters in the URL. A row opens the application record; "New application" opens the wizard.
@@ -109,12 +110,11 @@ export default function Applications({ creating = false }: { creating?: boolean 
   const rejectable = selected.filter((i) => ['Under review', 'KYC pending'].includes(getApplication(i)?.status ?? ''))
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Franchise registrations"
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <span title={`${kpis.newThisMonth} submitted this month`}><Badge>{apps.length.toLocaleString('en-IN')}</Badge></span>
             {counts['Under review'] ? (
               <span title={kpis.reviewLate ? `${kpis.reviewLate} waiting more than 48 hours` : 'None waiting more than 48 hours'}><Badge tone="info">
                 {counts['Under review'].toLocaleString('en-IN')} under review
@@ -132,11 +132,9 @@ export default function Applications({ creating = false }: { creating?: boolean 
         singleLine
         actions={
           <>
-            {allow('Export') ? (
-              <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-                Export CSV
-              </Button>
-            ) : null}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={() => applicationLoader.reload()}>
+              Refresh
+            </Button>
             {allow('Create') ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/onboarding/applications/new')}>
                 New application
@@ -146,9 +144,13 @@ export default function Applications({ creating = false }: { creating?: boolean 
         }
       />
       <ViewOnlyNote module="Onboarding" />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab === 'all' ? '' : tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (update({ tab: e.target.value }), setSelected([]))} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(rows.length).toLocaleString('en-IN')}</span> {(rows.length) === 1 ? 'application' : 'applications'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab === 'all' ? '' : tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => (update({ tab: e.target.value }), setSelected([]))} aria-label="Status">
             <option value="">All statuses ({counts.all.toLocaleString('en-IN')})</option>
             {APP_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -156,23 +158,29 @@ export default function Applications({ creating = false }: { creating?: boolean 
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Applicant, email, city or App ID" aria-label="Search applications" />
-          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Applicant type">
-            <option value="">Any applicant type</option>
-            {APPLICANT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-          <span className="flex !min-w-0 !flex-none items-center gap-1.5">
-            <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Submitted from" />
-            <span className="text-muted">–</span>
-            <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Submitted to" />
-          </span>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search applicant, email, city or App ID" aria-label="Search applications" />
+          <FiltersButton count={[values.type, values.from, values.to].filter(Boolean).length} onReset={() => update({ type: '', from: '', to: '' })}>
+            <FilterField label="Applicant type">
+              <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Applicant type">
+                <option value="">Any applicant type</option>
+                {APPLICANT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Date">
+              <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
+                <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Submitted from" />
+                <span className="text-muted">–</span>
+                <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Submitted to" />
+              </span>
+            </FilterField>
+          </FiltersButton>
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>
@@ -186,11 +194,11 @@ export default function Applications({ creating = false }: { creating?: boolean 
               </Button>
             ) : null}
             {allow('Reject') ? (
-              <Button size="sm" variant="ghost" onClick={() => (rejectable.length ? setRejecting(rejectable) : toast.info('Nothing to reject', 'Only applications under review or in KYC pending can be rejected.'))}>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => (rejectable.length ? setRejecting(rejectable) : toast.info('Nothing to reject', 'Only applications under review or in KYC pending can be rejected.'))}>
                 Reject
               </Button>
             ) : null}
-            <Button size="sm" variant="ghost" icon="x" onClick={() => setSelected([])}>
+            <Button size="sm" variant="secondary" icon="x" onClick={() => setSelected([])}>
               Clear selection
             </Button>
           </div>
@@ -261,11 +269,13 @@ export default function Applications({ creating = false }: { creating?: boolean 
               },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (a: Application) => (
-                  <span className="flex justify-end gap-1">
-                    <Button size="sm" variant="ghost" icon="copy" aria-label={`Copy ${a.id}`} onClick={() => (navigator.clipboard?.writeText(a.id), toast.info(`${a.id} copied`))} />
+                  <span className="flex gap-1 whitespace-nowrap">
+                    <Button size="sm" variant="secondary" icon="copy" aria-label={`Copy ${a.id}`} onClick={() => (navigator.clipboard?.writeText(a.id), toast.info(`${a.id} copied`))}>
+                      Copy ID
+                    </Button>
                   </span>
                 ),
               },

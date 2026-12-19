@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
-import { Alert, Button, Card, CardHeader, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
@@ -110,7 +110,7 @@ function ExitRecord() {
   }
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={e.exitId}
         breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]}

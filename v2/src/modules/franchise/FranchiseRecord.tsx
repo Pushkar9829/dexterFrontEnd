@@ -5,7 +5,7 @@ import { get, patch, post } from '@/lib/api'
 import { STATES } from '@/data/applications'
 import { downloadCsv } from '@/lib/export'
 import { fetchAll } from '@/data/bizApi'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
@@ -89,7 +89,7 @@ export default function FranchiseRecord() {
   const enc = encodeURIComponent(f.frId)
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={f.name}
         breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
@@ -101,13 +101,13 @@ export default function FranchiseRecord() {
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="fileText" onClick={() => navigate(`/franchise/master-data/${enc}/dossier`)}>
+            <Button variant="secondary" size="sm" icon="fileText" onClick={() => navigate(`/franchise/master-data/${enc}/dossier`)}>
               Dossier
             </Button>
-            <Button variant="ghost" size="sm" icon="shield" onClick={() => navigate(sdListLink(f.frId))}>
+            <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate(sdListLink(f.frId))}>
               Security deposit
             </Button>
-            <Button variant="ghost" size="sm" icon="layers" onClick={() => navigate(`/franchise/network/${enc}`)}>
+            <Button variant="secondary" size="sm" icon="layers" onClick={() => navigate(`/franchise/network/${enc}`)}>
               Network profile
             </Button>
             {canChangeStatus && !locked ? (
@@ -130,7 +130,7 @@ export default function FranchiseRecord() {
       ) : null}
       {rep.data ? <FranchiseJourney r={rep.data} /> : null}
 
-      <Tabs
+      <Tabs chips
         param="tab"
         tabs={[
           ...(f.tier !== 'Franchise' ? [{ value: 'network', label: 'Network' }] : []),
@@ -417,7 +417,7 @@ function ListCard<T>({ title, icon, load, deps, rowKey, columns, onRowClick, emp
         action={
           <span className="flex items-center gap-1">
             {csv && rows.length ? (
-              <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${csv.name}-${csvDate()}`, csv.headers, rows.map(csv.row))}>
+              <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${csv.name}-${csvDate()}`, csv.headers, rows.map(csv.row))}>
                 Export CSV
               </Button>
             ) : null}
@@ -448,7 +448,7 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
       onRowClick={(c) => navigate(`/franchise/master-data/${encodeURIComponent(c.frId)}`)}
       empty={{ title: 'Nothing mapped under this franchise yet', description: 'Franchises mapped to it as their parent show up here.' }}
       action={
-        <Button size="sm" variant="ghost" icon="layers" onClick={() => navigate('/franchise/hierarchy')}>
+        <Button size="sm" variant="secondary" icon="layers" onClick={() => navigate('/franchise/hierarchy')}>
           Hierarchy
         </Button>
       }
@@ -541,7 +541,7 @@ function TransfersTab({ f }: { f: ApiFranchise }) {
       empty={{ title: 'No transfers for this franchise', description: 'NOC-based transfers to a new parent show up here.' }}
       action={
         <span className="flex gap-1">
-          <Button size="sm" variant="ghost" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
+          <Button size="sm" variant="secondary" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
             All history
           </Button>
           {!MASTER_VIEW_ONLY && f.status !== 'Exited' ? (
@@ -602,7 +602,7 @@ function HistoryTab({ f }: { f: ApiFranchise }) {
   const entity = [...(h.data.entityHistory ?? [])].reverse()
   const csvBtn = (name: string, headers: string[], rows: string[][]) =>
     rows.length ? (
-      <Button size="sm" variant="ghost" icon="download" onClick={() => downloadCsv(`${f.frId}-${name}-${csvDate()}`, headers, rows)}>
+      <Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv(`${f.frId}-${name}-${csvDate()}`, headers, rows)}>
         Export CSV
       </Button>
     ) : null

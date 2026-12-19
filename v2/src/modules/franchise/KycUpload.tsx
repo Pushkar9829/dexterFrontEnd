@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post, uploadFile } from '@/lib/api'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { useMasterOptions } from '~/lib/masters'
@@ -170,7 +170,7 @@ function KycUpload() {
   }
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title="KYC document upload"
         breadcrumbs={[{ label: 'KYC queue', to: '/kyc' }]}
@@ -280,7 +280,7 @@ function KycUpload() {
             </label>
             <span className="flex flex-wrap shrink-0 items-center gap-2">
               {busy ? <span className="text-[12px] text-muted">{busy}</span> : null}
-              <Button variant="secondary" onClick={() => navigate('/kyc')} disabled={!!busy}>
+              <Button variant="secondary" icon="x" onClick={() => navigate('/kyc')} disabled={!!busy}>
                 Cancel
               </Button>
               <Button icon="send" loading={!!busy} disabled={!allow('Create')} onClick={submit}>
@@ -295,7 +295,7 @@ function KycUpload() {
             title="Recent KYC cases"
             icon="history"
             action={
-              <Button size="sm" variant="ghost" onClick={() => navigate('/kyc/verification')}>
+              <Button size="sm" variant="secondary" icon="listChecks" onClick={() => navigate('/kyc/verification')}>
                 View full queue
               </Button>
             }

@@ -5,7 +5,7 @@ import { getSession } from '@/lib/auth'
 import { applicationLoader, deleteApplication, getApplication, refreshApplication, setStatus as setStatusLocal, useApplications } from '@/data/applicationStore'
 import { emptyForm, imagesOf, type Application, type ApplicationForm } from '@/data/applications'
 import { ApplicationWizard } from './ApplicationWizard'
-import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
+import { LinkButton, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -137,7 +137,7 @@ export default function ApplicationRecord() {
   const decide = (r: Parameters<typeof allow>[0]) => allow(r) && !isMaker
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={a.applicantName}
         breadcrumbs={[{ label: 'Applications', to: '/onboarding/applications' }]}
@@ -152,7 +152,7 @@ export default function ApplicationRecord() {
             {a.status === 'Draft' ? (
               <>
                 {allow('Delete') || allow('Edit') ? (
-                  <Button variant="ghost" size="sm" icon="trash" onClick={() => setReasonFor('delete')}>
+                  <Button variant="danger-outline" size="sm" icon="trash" onClick={() => setReasonFor('delete')}>
                     Delete draft
                   </Button>
                 ) : null}
@@ -161,13 +161,13 @@ export default function ApplicationRecord() {
                     Resume draft
                   </Button>
                 ) : (
-                  <Button variant="ghost" size="sm" icon="eye" onClick={() => setWizard(true)}>
+                  <Button variant="secondary" size="sm" icon="eye" onClick={() => setWizard(true)}>
                     View draft
                   </Button>
                 )}
               </>
             ) : (
-              <Button variant="ghost" size="sm" icon="eye" onClick={() => setWizard(true)}>
+              <Button variant="secondary" size="sm" icon="eye" onClick={() => setWizard(true)}>
                 View full form
               </Button>
             )}
@@ -177,7 +177,7 @@ export default function ApplicationRecord() {
               </Button>
             ) : null}
             {a.status === 'KYC pending' && allow('Edit') ? (
-              <Button variant="ghost" size="sm" icon="arrowLeft" onClick={() => setConfirm({ key: 'return', title: 'Return to review', text: 'The application goes back to Under review. The KYC case stays open.', label: 'Return to review', run: () => setStatusTo('Under review', 'Returned to review') })}>
+              <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setConfirm({ key: 'return', title: 'Return to review', text: 'The application goes back to Under review. The KYC case stays open.', label: 'Return to review', run: () => setStatusTo('Under review', 'Returned to review') })}>
                 Return to review
               </Button>
             ) : null}
@@ -267,7 +267,7 @@ export default function ApplicationRecord() {
         </Alert>
       ) : null}
 
-      <Tabs
+      <Tabs chips
         param="tab"
         tabs={[
           { value: 'overview', label: 'Application' },
@@ -351,12 +351,12 @@ export default function ApplicationRecord() {
               ]}
             />
             <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2">
-              <Button size="sm" variant="ghost" icon="eye" onClick={() => setWizard(true)}>
+              <Button size="sm" variant="secondary" icon="eye" onClick={() => setWizard(true)}>
                 {a.status === 'Draft' && allow('Edit') ? 'Resume the form' : 'See every section of the form'}
               </Button>
-              <Link to="?tab=documents" className="inline-flex items-center gap-1 px-2 text-[13px] font-medium text-brand-700 hover:underline">
+              <LinkButton to="?tab=documents" size="sm" variant="secondary" icon="file">
                 All uploaded documents
-              </Link>
+              </LinkButton>
             </div>
           </Card>
           {a.status !== 'Draft' ? <GstCard appId={a.appId} gst={a.gst} formGstin={str(f.gstin)} onChanged={sync} /> : null}

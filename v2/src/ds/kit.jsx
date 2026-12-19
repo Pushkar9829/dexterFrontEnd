@@ -126,7 +126,7 @@ export function Tabs({ tabs, value, onChange, param, inline = false, chips = fal
   };
   if (chips) {
     return (
-      <div role="tablist" className={cx("mb-3 inline-flex max-w-full shrink-0 gap-0.5 self-start overflow-x-auto rounded-[10px] border border-line bg-[#e6ebf2] p-[3px] text-[13px] font-semibold", className)}>
+      <div role="tablist" className={cx("mb-3 inline-flex max-w-full shrink-0 gap-0.5 self-start overflow-x-auto no-hscrollbar rounded-[10px] border border-line bg-[#e6ebf2] p-[3px] text-[13px] font-semibold", className)}>
         {tabs.map((tab) => (
           <button
             key={tab.value}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { get, patch, post, uploadFile } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime, timeAgo } from '~/lib/dates'
@@ -16,6 +16,7 @@ import { DocPreview } from './DocPreview'
 import { Icon } from '~/ds/icons'
 import { fromLocal, localCase, mockDecide, mockMode, mockUpdate, mockVerify } from './kycLocal'
 import { useMasterOptions } from '~/lib/masters'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
 // One KYC queue (replaces KYC hub, Verification queue and the KYC tiles under Onboarding) and one KYC review,
 // used both on its own page and inside an application record. API: /onboarding/kyc.
@@ -102,13 +103,12 @@ export function KycQueue() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="KYC queue"
         meta={
           total != null ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{total.toLocaleString('en-IN')}</Badge>
               {counts?.open ? <Badge tone="warning">{counts.open.toLocaleString('en-IN')} awaiting check</Badge> : null}
               {counts?.resubmit ? <Badge tone="danger">{counts.resubmit.toLocaleString('en-IN')} resubmission requested</Badge> : null}
             </span>
@@ -117,8 +117,8 @@ export function KycQueue() {
         singleLine
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+              Refresh
             </Button>
             {allow('Create') ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/kyc/upload')}>
@@ -135,9 +135,13 @@ export function KycQueue() {
           </span>
         </Alert>
       ) : null}
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {(total ?? 0) === 1 ? 'case' : 'cases'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="Status">
             {TABS.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.value === 'all' ? 'All cases' : t.label}
@@ -145,20 +149,22 @@ export function KycQueue() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Case, applicant, franchise, LOI or region" aria-label="Search KYC cases" />
-          <Select value={values.region} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ region: e.target.value })} aria-label="Region" disabled={!regions.length && !values.region}>
-            <option value="">All regions</option>
-            {[...new Set([...(values.region ? [values.region] : []), ...regions])].map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-          {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search case, applicant, franchise, LOI or region" aria-label="Search KYC cases" />
+          <FiltersButton count={[values.region].filter(Boolean).length} onReset={() => update({ region: '' })}>
+            <FilterField label="Region">
+              <Select value={values.region} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ region: e.target.value })} aria-label="Region" disabled={!regions.length && !values.region}>
+                <option value="">All regions</option>
+                {[...new Set([...(values.region ? [values.region] : []), ...regions])].map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
         {error && total == null ? (
           <ErrorState message={error} onRetry={reload} />
@@ -262,7 +268,7 @@ export function KycCasePage() {
   if (!c.data) return <Loading />
   const k = c.data
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader title={k.applicant} breadcrumbs={[{ label: 'KYC queue', to: '/kyc' }]} meta={<ToneBadge map={KYC_TONE} value={k.status} label={KYC_LABEL[k.status]} />} />
       <p className="-mt-2 mb-3 flex flex-wrap gap-x-2 text-xs text-muted">
         <span className="tabular-nums">{k.caseId}</span>
@@ -571,22 +577,22 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
               {latest ? <span className="text-[12px] text-muted">v{latest.v}</span> : null}
             </span>
             {latest ? (
-              <Button size="sm" variant="ghost" icon="eye" onClick={() => open(sel, latest)}>
+              <Button size="sm" variant="secondary" icon="eye" onClick={() => open(sel, latest)}>
                 Open large
               </Button>
             ) : null}
             {canUpload && !mockMode && k.status !== 'Approved' ? (
-              <Button size="sm" variant="ghost" icon="file" loading={busy === `up-${sel}`} onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
+              <Button size="sm" variant="secondary" icon="file" loading={busy === `up-${sel}`} onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
                 {latest ? 'Replace' : 'Upload'}
               </Button>
             ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface/60 px-4 py-3">
-            <Button size="sm" variant="ghost" icon="chevronLeft" disabled={selIdx <= 0} onClick={() => setPicked(KYC_DOCS[selIdx - 1])}>
+            <Button size="sm" variant="secondary" icon="chevronLeft" disabled={selIdx <= 0} onClick={() => setPicked(KYC_DOCS[selIdx - 1])}>
               Previous
             </Button>
-            <Button size="sm" variant="ghost" iconRight="chevronRight" disabled={selIdx >= KYC_DOCS.length - 1} onClick={() => setPicked(KYC_DOCS[selIdx + 1])}>
+            <Button size="sm" variant="secondary" iconRight="chevronRight" disabled={selIdx >= KYC_DOCS.length - 1} onClick={() => setPicked(KYC_DOCS[selIdx + 1])}>
               Next
             </Button>
             <span className="flex-1" />

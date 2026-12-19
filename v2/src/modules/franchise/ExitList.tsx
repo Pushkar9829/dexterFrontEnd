@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { csvDate, message, TIERS, ToneBadge, useRights } from './shared'
 import { EXIT_STATUSES, EXIT_TONE, HANDOVER, nameFrom, refLabel, useFranchiseLookup, type ApiExit } from './transferShared'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
 // Exit management list (/franchise/exits). Same data as the current screen (GET /exits, all requests, filtered in the
 // browser as before): status tiles → tabs with counts, search (exit ID, party, reason, hand-over, approver), tier,
@@ -86,14 +87,13 @@ function ExitList() {
   const waiting = all.filter((e) => e.status === 'Requested' || e.status === 'Under Review').length
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Franchise exits"
         breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{all.length.toLocaleString('en-IN')}</Badge>
               {waiting ? <Badge tone="warning">{waiting.toLocaleString('en-IN')} awaiting decision</Badge> : null}
             </span>
           ) : null
@@ -101,8 +101,8 @@ function ExitList() {
         singleLine
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
-              Export CSV
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
             </Button>
             {allow('Create') ? (
               <Button size="sm" icon="plus" onClick={() => navigate('/franchise/exits/new')}>
@@ -116,9 +116,13 @@ function ExitList() {
         One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.
       </p>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="View">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(filtered.length).toLocaleString('en-IN')}</span> {(filtered.length) === 1 ? 'exit request' : 'exit requests'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-48! shrink-0" value={tab} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tab: e.target.value === 'all' ? '' : e.target.value })} aria-label="View">
             {tabs.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -126,33 +130,39 @@ function ExitList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Exit ID, party, reason…" aria-label="Search exits" />
-          <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
-            <option value="">All tiers</option>
-            {TIERS.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.handover} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ handover: e.target.value })} aria-label="Network hand-over">
-            <option value="">Any hand-over</option>
-            {HANDOVER.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <span className="flex !min-w-0 !flex-none items-center gap-1.5 text-xs whitespace-nowrap text-muted" title="Request date">
-            <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Request date from" />
-            –
-            <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Request date to" />
-          </span>
-          {filteredOn || tab !== 'all' ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search exit ID, party, reason…" aria-label="Search exits" />
+          <FiltersButton count={[values.tier, values.handover, values.from, values.to].filter(Boolean).length} onReset={() => update({ tier: '', handover: '', from: '', to: '' })}>
+            <FilterField label="Tier">
+              <Select value={values.tier} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ tier: e.target.value })} aria-label="Tier">
+                <option value="">All tiers</option>
+                {TIERS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Network hand-over">
+              <Select value={values.handover} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ handover: e.target.value })} aria-label="Network hand-over">
+                <option value="">Any hand-over</option>
+                {HANDOVER.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Request date">
+              <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
+                <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Request date from" />
+                –
+                <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Request date to" />
+              </span>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
 
         {list.error && !list.data ? (
@@ -212,10 +222,10 @@ function ExitList() {
               { key: 'status', header: 'Status', cell: (e: ApiExit) => <span className="whitespace-nowrap"><ToneBadge map={EXIT_TONE} value={e.status} /></span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (e: ApiExit) => (
-                  <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => open(e)}>
+                  <Button size="sm" variant="secondary" icon="eye" onClick={() => open(e)}>
                     Open
                   </Button>
                 ),

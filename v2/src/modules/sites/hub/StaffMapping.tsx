@@ -387,7 +387,7 @@ function Approvals({ requests, frName, onDecided, loading }: { requests: StaffMa
         r.status === 'Pending Approval' ? (
           <div className="flex gap-1.5">
             <Button size="sm" icon="checkCircle" disabled={!rights.admin} onClick={() => openDecide(r, 'Approved')}>Approve</Button>
-            <Button size="sm" variant="danger-soft" icon="x" disabled={!rights.admin} onClick={() => openDecide(r, 'Rejected')}>Reject</Button>
+            <Button size="sm" variant="danger-outline" icon="x" disabled={!rights.admin} onClick={() => openDecide(r, 'Rejected')}>Reject</Button>
           </div>
         ) : (
           '—'

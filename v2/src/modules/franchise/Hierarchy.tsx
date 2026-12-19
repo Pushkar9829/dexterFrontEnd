@@ -5,7 +5,7 @@ import { downloadCsv } from '@/lib/export'
 import { useFranchises, type Tier } from '@/data/franchises'
 import { COMPANY, NETWORK_STATUSES, TEAM_LEADERS, useNetwork, useSites, type NetworkNode, type Site } from '@/data/network'
 import { buildIndex, TIER_SHORT } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, ErrorState, Input, Loading, PageHeader, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, ErrorState, Input, Loading, PageHeader, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { csvDate, NETWORK_TONE, ToneBadge } from './shared'
@@ -204,7 +204,7 @@ function Hierarchy() {
   const tlOpen = expanded.has(TL_GROUP)
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title="Franchise hierarchy"
         breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}

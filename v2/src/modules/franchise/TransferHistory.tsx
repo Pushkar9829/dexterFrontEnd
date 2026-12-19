@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { csvDate, message, ToneBadge } from './shared'
 import { ALL_SCOPES, lookupFranchise, mappingIds, mappingView, nameFrom, refLabel, TRANSFER_TONE, TRANSFER_TYPE_LIST, useFranchiseLookup, type ApiTransfer } from './transferShared'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
 // Transfer history (/franchise/transfers/history): permanent record of every decided transfer (§6.3). Same columns,
 // filters (search, type, status, scope, decision-date range) and CSV as the current screen; "View history" shows the
@@ -124,22 +125,21 @@ function TransferHistory() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Mapping history"
         breadcrumbs={[
           { label: 'Master data', to: '/franchise' },
           { label: 'Franchise mapping', to: '/franchise/transfers' },
         ]}
-        meta={list.data ? <Badge>{all.length.toLocaleString('en-IN')}</Badge> : null}
         singleLine
         actions={
           <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+              Refresh
+            </Button>
             <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/transfers')}>
               Back
-            </Button>
-            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
-              Export CSV
             </Button>
           </>
         }
@@ -148,43 +148,55 @@ function TransferHistory() {
         Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.
       </p>
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="TRF no, party, parent…" aria-label="Search transfer history" />
-          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
-            <option value="">All types</option>
-            {TRANSFER_TYPE_LIST.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">All status</option>
-            {HIST_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
-            <option value="">All scopes</option>
-            {ALL_SCOPES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-          <span className="flex !min-w-0 !flex-none items-center gap-1.5 text-xs whitespace-nowrap text-muted" title="Decision date">
-            <Input type="date" className="w-34!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Decision date from" />
-            –
-            <Input type="date" className="w-34!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Decision date to" />
-          </span>
-          {filteredOn ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
-            </Button>
-          ) : null}
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{(filtered.length).toLocaleString('en-IN')}</span> {(filtered.length) === 1 ? 'transfer' : 'transfers'}
+          </p>
+          <span className="flex-1" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search tRF no, party, parent…" aria-label="Search transfer history" />
+          <FiltersButton count={[values.type, values.status, values.scope, values.from, values.to].filter(Boolean).length} onReset={() => update({ type: '', status: '', scope: '', from: '', to: '' })}>
+            <FilterField label="Transfer type">
+              <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Transfer type">
+                <option value="">All types</option>
+                {TRANSFER_TYPE_LIST.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Status">
+              <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+                <option value="">All status</option>
+                {HIST_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Scope">
+              <Select value={values.scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value })} aria-label="Scope">
+                <option value="">All scopes</option>
+                {ALL_SCOPES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Decision date">
+              <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted">
+                <Input type="date" className="min-w-0 flex-1" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="Decision date from" />
+                –
+                <Input type="date" className="min-w-0 flex-1" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="Decision date to" />
+              </span>
+            </FilterField>
+          </FiltersButton>
+          <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv}>
+            Export CSV
+          </Button>
         </div>
 
         {list.error && !list.data ? (
@@ -233,10 +245,10 @@ function TransferHistory() {
               { key: 'status', header: 'Status', cell: ({ t }: { t: ApiTransfer }) => <span className="whitespace-nowrap"><ToneBadge map={TRANSFER_TONE} value={t.status} /></span> },
               {
                 key: 'act',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: ({ t }: { t: ApiTransfer }) => (
-                  <Button size="sm" variant="ghost" icon="history" onClick={() => setOpen(t)}>
+                  <Button size="sm" variant="secondary" icon="history" onClick={() => setOpen(t)}>
                     View history
                   </Button>
                 ),

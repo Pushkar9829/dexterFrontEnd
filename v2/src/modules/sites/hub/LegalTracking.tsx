@@ -85,7 +85,7 @@ function Tracking() {
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" onClick={() => open(r, 'verify')}>Verify</Button>
             <Button size="sm" variant="secondary" onClick={() => open(r, 'reupload')}>Re-upload</Button>
-            <Button size="sm" variant="danger-soft" onClick={() => open(r, 'reject')}>Reject</Button>
+            <Button size="sm" variant="danger-outline" onClick={() => open(r, 'reject')}>Reject</Button>
           </div>
         )
       },

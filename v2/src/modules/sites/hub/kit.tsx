@@ -1,20 +1,21 @@
 // Building blocks for the Master Data hub pages (v2). Same shapes as the current app's hub kit
 // (pages/masterdata/hub/ui.tsx) so each page keeps its toolbars, filters, tables, forms and downloads, drawn with the
 // MealJi components. Data, rights and drafts come from the current app's hub store and hooks.
-import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled, uploadFile } from '@/lib/api'
 import { useMasterLoad } from '@/data/network'
-import { Alert, Button, Card, CardHeader, DataTable as DsTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Button, Card, CardHeader, DataTable as DsTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Segmented, Select, StatCard, Textarea } from '~/ds/ui'
 import { Tabs as DsTabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
+import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
 
 type Ev = { target: { value: string } }
 
 // ── Page shell: breadcrumb (Master Data) + title + description ─────────────
 export function PageShell({ title, sub, actions, children, back = true }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean }) {
   return (
-    <div className="space-y-4 pb-8">
+    <div data-crisp-page className={`space-y-4 pb-8 ${CRISP_SCOPE}`}>
       <div>
         <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={actions} />
         {sub ? <p className="-mt-2 max-w-4xl text-[13px] text-muted">{sub}</p> : null}
@@ -38,14 +39,14 @@ function HubLoadInner({ which, onRetry, children }: { which: ('sites' | 'categor
 
 // ── Tabs (state kept by the page) ───────────────────────────────────────────
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void }) {
-  return <DsTabs tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
+  return <DsTabs chips className="!mb-0" tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
 }
 
 // ── Toolbar: search + filters + download ────────────────────────────────────
 export type Opt = string | { value: string; label: string }
-export function FilterSelect({ label, value, onChange, options, all = 'All' }: { label: string; value: string; onChange: (v: string) => void; options: Opt[]; all?: string }) {
+export function FilterSelect({ label, value, onChange, options, all = 'All', inPanel = false }: { label: string; value: string; onChange: (v: string) => void; options: Opt[]; all?: string; inPanel?: boolean }) {
   return (
-    <span className="block w-44 shrink-0" title={label}>
+    <span className={inPanel ? 'block w-full' : 'block w-44 shrink-0'} title={label}>
       <Select value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label}>
         <option value="all">{all === 'All' ? `${label}: all` : all}</option>
         {options.map((o) => {
@@ -62,7 +63,8 @@ export function FilterSelect({ label, value, onChange, options, all = 'All' }: {
   )
 }
 
-export function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function DateFilter({ label, value, onChange, inPanel = false }: { label: string; value: string; onChange: (v: string) => void; inPanel?: boolean }) {
+  if (inPanel) return <Input type="date" value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label} />
   return (
     <span className="flex shrink-0 items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" title={label}>
       {label}
@@ -71,46 +73,70 @@ export function DateFilter({ label, value, onChange }: { label: string; value: s
   )
 }
 
-/** TableBar with a count: the first child (the status chips) goes before the search, the rest after it. */
-const childrenFirst = (c: ReactNode) => Children.toArray(c).slice(0, 1)
-const childrenRest = (c: ReactNode) => Children.toArray(c).slice(1)
-export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right, downloadLabel = 'Download', count }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode; downloadLabel?: string; count?: ReactNode }) {
+/**
+ * 19.12.2026 (design system): the standard list toolbar — count · status · search · Filters · rest · Export CSV.
+ * A status FilterSelect (or status chips given first) stays on the bar; every other FilterSelect / DateFilter
+ * moves into the Filters panel (with a count and Reset). The DataTable fills in the count.
+ */
+type FilterProps = { label: string; value: string; onChange: (v: string) => void }
+const isFilter = (k: unknown): k is React.ReactElement<FilterProps> => isValidElement(k) && (k.type === FilterSelect || k.type === DateFilter)
+const isSet = (k: React.ReactElement<FilterProps>) => (k.type === FilterSelect ? !!k.props.value && k.props.value !== 'all' : !!k.props.value)
+export function TableBar({ search, onSearch, placeholder = 'Search…', children, onDownload, right, downloadLabel = 'Export CSV', count }: { search: string; onSearch: (v: string) => void; placeholder?: string; children?: ReactNode; onDownload: () => void; right?: ReactNode; downloadLabel?: string; count?: ReactNode }) {
+  const kids = Children.toArray(children)
+  const lead = kids.find((k) => isFilter(k) && k.type === FilterSelect && /status/i.test(k.props.label)) ?? (isValidElement(kids[0]) && kids[0].type === Segmented ? kids[0] : undefined)
+  const filters = kids.filter((k): k is React.ReactElement<FilterProps> => isFilter(k) && k !== lead)
+  const rest = kids.filter((k) => k !== lead && !isFilter(k))
+  const label = downloadLabel === 'Download' ? 'Export CSV' : downloadLabel
+  const ph = /^search/i.test(placeholder) ? placeholder : `Search ${placeholder.charAt(0).toLowerCase()}${placeholder.slice(1)}`
   return (
-    <div className={`flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 ${count != null ? 'min-w-0 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar' : 'overflow-x-auto'}`}>
-      {/* 19.12.2026: with a count, the standard toolbar (count left, 240px search right) */}
-      {count != null ? (
-        <>
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">{count}</p>
-          <span className="min-w-0 flex-1" />
-        </>
+    <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+      {count != null ? <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">{count}</p> : null}
+      <span className="min-w-0 flex-1" />
+      {lead ?? null}
+      <SearchInput className="w-60 min-w-40 shrink" value={search} onChange={onSearch} placeholder={ph === 'Search …' || ph === 'Search search…' ? 'Search…' : ph} aria-label="Search" />
+      {filters.length ? (
+        <FiltersButton count={filters.filter(isSet).length} onReset={() => filters.forEach((f) => f.props.onChange(f.type === FilterSelect ? 'all' : ''))}>
+          {filters.map((f, n) => (
+            <FilterField key={n} label={f.props.label}>
+              {cloneElement(f, { inPanel: true } as Partial<FilterProps>)}
+            </FilterField>
+          ))}
+        </FiltersButton>
       ) : null}
-      {/* 19.12.2026: standard order — count, status, search, then the rest */}
-      {count != null ? childrenFirst(children) : null}
-      <SearchInput className={count != null ? 'w-60 min-w-40 shrink' : 'min-w-44 flex-1'} value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
-      {count != null ? childrenRest(children) : children}
-      <div className="flex shrink-0 items-center gap-2">
-        {right}
-        <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
-          {downloadLabel}
-        </Button>
-      </div>
+      {rest}
+      {right}
+      <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
+        {label}
+      </Button>
     </div>
   )
 }
 
 // ── Table with built-in pagination ──────────────────────────────────────────
 export type Col<T> = { key: string; header: string; render: (row: T) => ReactNode; className?: string; headerClassName?: string; align?: 'right' }
-export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the filters.', pageSize: initial = 10, toolbar, onRowClick }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: string; noun?: string; pageSize?: number; toolbar?: ReactNode; onRowClick?: (r: T) => void }) {
+export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the filters.', noun, pageSize: initial = 10, toolbar, onRowClick }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: string; noun?: string; pageSize?: number; toolbar?: ReactNode; onRowClick?: (r: T) => void }) {
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(initial)
   const pages = Math.max(1, Math.ceil(rows.length / size))
   const cur = Math.min(page, pages)
   const visible = useMemo(() => rows.slice((cur - 1) * size, cur * size), [rows, cur, size])
   return (
-    <Card className="flex max-h-[calc(100vh-13rem)] min-h-72 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap">
-      {toolbar}
+    <Card className={`flex max-h-[calc(100vh-13rem)] min-h-72 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap [&_.scrollbar-thin]:no-hscrollbar ${CRISP_CARD}`}>
+      {isValidElement(toolbar) && toolbar.type === TableBar && (toolbar.props as { count?: ReactNode }).count == null
+        ? cloneElement(toolbar as React.ReactElement<{ count?: ReactNode }>, {
+            count: (
+              <>
+                <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {noun ?? (rows.length === 1 ? 'record' : 'records')}
+              </>
+            ),
+          })
+        : toolbar}
       <DsTable
-        columns={cols.map((c) => ({ key: c.key, header: c.header, cell: c.render, className: c.className, headerClassName: c.headerClassName, align: c.align }))}
+        columns={cols.map((c) => {
+          // the actions column: headed "Actions" and pinned at the right edge
+          const act = /^actions?$/i.test(c.header)
+          return { key: c.key, header: act ? 'Actions' : c.header, cell: c.render, className: act ? `${c.className ?? ''} ${PIN_ACTIONS.className} [&]:!overflow-visible` : c.className, headerClassName: act ? `${c.headerClassName ?? ''} ${PIN_ACTIONS.headerClassName}` : c.headerClassName, align: act ? undefined : c.align }
+        })}
         rows={visible}
         rowKey={rowKey}
         onRowClick={onRowClick}
