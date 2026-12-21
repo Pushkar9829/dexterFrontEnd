@@ -18,7 +18,9 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
     .filter((c) => !!c.to && c.label !== title && c.to !== section.to && c.label !== section.label)
     .map((c) => {
       // A crumb that is one of the group's pages uses the page's menu name, so a page is spelled the same everywhere.
-      const exact = links.find((l) => l.to === c.to || (l.also ?? []).includes(c.to!))
+      // 19.12.2026: a page's own box wins over another box that merely lists it under `also` (New payout account said
+      // 'Account Management' instead of 'Payout Account').
+      const exact = links.find((l) => l.to === c.to) ?? links.find((l) => (l.also ?? []).includes(c.to!))
       if (exact) return { label: exact.label, to: exact.to }
       return links.some((l) => [l.to, ...(l.also ?? [])].some((to) => c.to!.startsWith(`${to}/`))) ? { label: c.label, to: c.to! } : null
     })

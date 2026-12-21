@@ -196,7 +196,7 @@ export default function OrgUnitList() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
         Manage corporate departments, branch divisions, regional hubs and operational hierarchy.
         {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change organization units.' : null}
       </p>
@@ -261,7 +261,7 @@ export default function OrgUnitList() {
         onClose={() => (busy ? undefined : setForm(null))}
         footer={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
             <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create unit'}</Button>
           </>
         }

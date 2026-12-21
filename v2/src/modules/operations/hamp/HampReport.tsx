@@ -1,4 +1,4 @@
-// HAMP report (`/operations/hamp-report`, `/operations/hamp`) in Sumit's format (client UAT 14.12.2026): title
+// HAMP report (`/operations/hamp-report`, `/operations/hamp-report`) in Sumit's format (client UAT 14.12.2026): title
 // "HAMP Report", FFM ATM / FFM CRM toggle buttons, search + Status filter + Total Sites / Updated / Pending chips +
 // Add Row / Export CSV, then an "ATM" / "CRM" card with the report date and a dark-header table (S.N., SPOC, ATM ID,
 // Franchisee Name, CBR Last Update, Counter Last Update, HAMP Status as a coloured inline dropdown).
@@ -71,7 +71,7 @@ async function saveRow(id: string, updates: Partial<HampRow>): Promise<boolean> 
   }
 }
 
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 
 export default function HampReport() {
@@ -137,13 +137,13 @@ export default function HampReport() {
         </button>
       </span>
     ) : (
-      <button type="button" onClick={() => setEditing({ id: r.id, field })} className="rounded-md px-2.5 py-1 text-[12.5px] font-medium text-ink-soft hover:bg-sunken" title="Click to edit date">
+      <button type="button" onClick={() => setEditing({ id: r.id, field })} className="rounded-md px-2.5 py-1 text-body font-medium text-ink-soft hover:bg-sunken" title="Click to edit date">
         {r[field] || 'Calender'}
       </button>
     )
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Monitor CBR and counter update status across FFM sites."
         title="HAMP Report"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'HAMP Report' }]}
@@ -164,11 +164,10 @@ export default function HampReport() {
           </>
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">Monitor CBR and counter update status across FFM sites.</p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:shrink-0">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {tab} sites
           </p>
           <span className="flex-1" />
@@ -208,7 +207,7 @@ export default function HampReport() {
           <ErrorState message={load.error} onRetry={() => void hampLoader.reload()} />
         ) : (
           <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[960px] border-collapse text-[13px]">
+            <table className="w-full min-w-[960px] border-collapse text-body">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className={`${TH} w-14`}>S.N.</th>
@@ -233,7 +232,7 @@ export default function HampReport() {
                     <td colSpan={8} className="py-12 text-center">
                       <Icon name="alertCircle" size={28} className="mx-auto mb-2 text-subtle" />
                       <p className="font-medium text-ink-soft">No matching records found</p>
-                      <p className="mt-0.5 text-[12px] text-muted">Try resetting the search or status filter</p>
+                      <p className="mt-0.5 text-label text-muted">Try resetting the search or status filter</p>
                     </td>
                   </tr>
                 ) : (
@@ -243,14 +242,14 @@ export default function HampReport() {
                       <td className={`${TD} font-medium text-ink-soft`}>{r.spoc}</td>
                       <td className={`${TD} font-mono font-semibold text-ink`}>{r.atmId}</td>
                       <td className={`${TD} font-medium text-ink`}>{r.franchiseeName}</td>
-                      <td className={`${TD} font-mono text-[12.5px] whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
+                      <td className={`${TD} font-mono text-body whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
                       <td className={TD}>{dateCell(r, 'cbrDate')}</td>
                       <td className={TD}>
                         <select
                           value={r.status || ''}
                           onChange={(e) => void setStatus(r, e.target.value)}
                           aria-label={`Status for ${r.atmId}`}
-                          className={`w-full max-w-[230px] cursor-pointer rounded-lg border px-2 py-1 text-[12px] font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[r.status] ?? 'border-line bg-paper text-ink-soft'}`}
+                          className={`w-full max-w-[230px] cursor-pointer rounded-lg border px-2 py-1 text-label font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[r.status] ?? 'border-line bg-paper text-ink-soft'}`}
                         >
                           <option value="">Select</option>
                           {statusOptions.map((o) => (
@@ -269,7 +268,7 @@ export default function HampReport() {
             </table>
           </div>
         )}
-        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-[12px] text-muted">
+        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-label text-muted">
           <span>Tip: Click any date cell to update the {L.cbr} or {L.counter} date.</span>
         </div>
         {filtered.length > limit ? <Pagination page={page} limit={limit} total={filtered.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -327,7 +326,7 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void submit()}>
@@ -346,7 +345,7 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
             <FetchedBoxes items={details} cols={3} />
           </div>
         ) : f.atmId.trim() ? (
-          <p className="text-[12px] text-muted sm:col-span-2">No Site Master record for this ID yet. Pick one from the list.</p>
+          <p className="text-label text-muted sm:col-span-2">No Site Master record for this ID yet. Pick one from the list.</p>
         ) : null}
         {existing ? (
           <Alert tone="warning" className="sm:col-span-2">
@@ -363,7 +362,7 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
           <Input type="date" value={f.counterDate} onChange={set('counterDate')} />
         </Field>
         <Field label={labelsOf(tab === 'ATM', date).status} className="sm:col-span-2">
-          <select value={f.status} onChange={set('status')} className={`h-9 w-full rounded-lg border px-2.5 text-[13px] font-medium focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[f.status] ?? 'border-line bg-paper text-ink'}`}>
+          <select value={f.status} onChange={set('status')} className={`h-9 w-full rounded-lg border px-2.5 text-body font-medium focus:ring-1 focus:ring-brand-500 focus:outline-none ${STATUS_CLASS[f.status] ?? 'border-line bg-paper text-ink'}`}>
             <option value="">Select (Select Status)</option>
             {statusOptions.map((o) => (
               <option key={o.value} value={o.value}>

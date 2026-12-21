@@ -1,5 +1,5 @@
 // One page per ATM site. Brings together the current Site Profile (Master Data, 11 tabs), the project record
-// (Project Site Register) and its activity / task history. Reached from Sites (/master-data/sites/:siteId) and
+// (Project Site Register) and its activity / task history. Reached from Sites (/projects/site-master/:siteId) and
 // from Projects (/projects/active/:projectId, /projects/archived/:projectId); the path keeps the route rules of
 // lib/rbac (Master Data stays hidden from roles without Master Data access: they see only the project tabs).
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -65,7 +65,7 @@ export default function SiteRecord({ entry }: { entry: 'sites' | 'projects' }) {
   }, [siteId, entry, access])
 
   const { isReport } = useReportMode()
-  const crumbs = entry === 'sites' ? [{ label: 'Site master', to: withReport('/master-data/sites', isReport) }] : [{ label: 'Projects', to: withReport('/projects/active', isReport) }]
+  const crumbs = entry === 'sites' ? [{ label: 'Site master', to: withReport('/projects/site-master', isReport) }] : [{ label: 'Projects', to: withReport('/projects/active', isReport) }]
 
   if (!site || !row) {
     if (fetching || (sitesLoading && !state.sites.length)) return <Loading label="Loading the site…" />
@@ -172,7 +172,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
         }
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="history" onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}>
+            <Button variant="brand-outline" size="sm" icon="history" onClick={() => setParam({ tab: readOnly && apiEnabled ? null : 'activity', view: null, edit: null })}>
               History
             </Button>
             {row.install ? (

@@ -103,7 +103,7 @@ export default function MyWork() {
             ))}
           </Select>
           {teamPage ? null : (
-            <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+            <label className="flex shrink-0 items-center gap-2 text-body whitespace-nowrap text-ink-soft">
               <Switch checked={everyone} onChange={(v: boolean) => update({ everyone: v ? '1' : '0' })} label="Show everyone's tasks" />
               Everyone's tasks
             </label>
@@ -150,7 +150,7 @@ export default function MyWork() {
                     <Link to={screenFor(t.module)} className="block max-w-[26rem] truncate font-medium text-ink hover:text-brand-700" title={t.title}>
                       {t.title}
                     </Link>
-                    <span className="block text-[11px] text-muted tabular-nums">{t.taskId}</span>
+                    <span className="block text-caption text-muted tabular-nums">{t.taskId}</span>
                   </span>
                 ),
               },
@@ -253,7 +253,7 @@ function CompleteDialog({ task, onClose, onDone }: { task: WfTask | null; onClos
       description={task?.title}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

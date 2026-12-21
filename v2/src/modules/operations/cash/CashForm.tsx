@@ -9,7 +9,7 @@ import { useRole } from '@/lib/rbac'
 import { useSites } from '@/data/network'
 import { isOwnRecord } from '@/data/workflow'
 import { canCreateRole, canVerifyRole, checkSiteFor, type CashDoc } from '@/data/cbr'
-import { CRISP_SCOPE, Alert, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { DropZone, MiniTable, Section, day, fmtSize, inr, onSelect, todayIso } from '../shared'
@@ -143,7 +143,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   if (existing && existing.status !== 'Draft' && existing.status !== 'Returned for Correction' && !reviewEdit)
     return blocked(
       `${existing.id} is ${existing.status.toLowerCase()}${existing.locked ? ' and locked. Admins can use controlled correction on the record.' : ' and can no longer be edited.'}`,
-      <Button variant="secondary" size="sm" onClick={() => navigate(`${reg.listPath}?record=${existing.id}`)}>Open the record</Button>,
+      <Button variant="brand-outline" size="sm" onClick={() => navigate(`${reg.listPath}?record=${existing.id}`)}>Open the record</Button>,
     )
   if (!canCreateRole(role)) return blocked(`Your role (${role}) can view ${m.master} records but cannot create entries.`)
 
@@ -260,7 +260,7 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
         action={
           <span className="flex flex-col items-end gap-1">
             <Tabs chips inline tabs={BOX_TYPES.map((b) => ({ value: b.value, label: b.label }))} value={boxType} onChange={(v: BoxType) => set('boxType', v)} />
-            {!f.boxType && chkSite ? <span className="text-[11px] text-muted">Default from the site's account mapping</span> : null}
+            {!f.boxType && chkSite ? <span className="text-caption text-muted">Default from the site's account mapping</span> : null}
           </span>
         }
       >
@@ -383,15 +383,15 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
             </span>,
           ])}
         />
-        {errors.documents ? <p className="px-4 pb-3 text-[11px] text-danger-700">{errors.documents}</p> : null}
+        {errors.documents ? <p className="px-4 pb-3 text-caption text-danger-700">{errors.documents}</p> : null}
       </Section>
 
       <Alert tone="info" title="Save and review">
         Save keeps the entry and opens the review page with all the data together. Go back to edit from there if anything is wrong, then submit it for approval. After approval the record is locked.
       </Alert>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(editId ? `${reg.listPath}?record=${editId}` : reg.listPath)}>
+      <div className={FORM_BAR}>
+        <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(editId ? `${reg.listPath}?record=${editId}` : reg.listPath)}>
           Back
         </Button>
         <Button icon="check" loading={busy} onClick={() => void save()}>

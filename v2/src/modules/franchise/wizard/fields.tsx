@@ -254,7 +254,7 @@ export function ComboBox({
       />
       <Icon name="chevronDown" size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-subtle" />
       {open && !disabled ? (
-        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-white py-1 text-[13px] shadow-lg" role="listbox">
+        <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-white py-1 text-body shadow-lg" role="listbox">
           {shown.length ? (
             shown.map((o, i) => (
               <button
@@ -268,7 +268,7 @@ export function ComboBox({
                 className={cx('flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left', i === hi ? 'bg-brand-50 text-brand-700' : 'text-ink', optValue(o) === value && 'font-medium')}
               >
                 <span className="truncate">{optLabel(o)}</span>
-                {typeof o !== 'string' && o.sub ? <span className="shrink-0 text-[11px] text-muted">{o.sub}</span> : null}
+                {typeof o !== 'string' && o.sub ? <span className="shrink-0 text-caption text-muted">{o.sub}</span> : null}
               </button>
             ))
           ) : (
@@ -399,11 +399,11 @@ export function FileBox({
 
   if (value)
     return (
-      <div className={cx('flex min-h-8 items-center gap-2 rounded-lg border bg-success-50/40 px-2.5 py-1 text-[13px]', invalid ? 'border-danger-600/60' : 'border-success-600/25')}>
+      <div className={cx('flex min-h-8 items-center gap-2 rounded-lg border bg-success-50/40 px-2.5 py-1 text-body', invalid ? 'border-danger-600/60' : 'border-success-600/25')}>
         <Icon name="fileText" size={15} className="shrink-0 text-success-700" />
         <span className="min-w-0 flex-1 truncate text-ink" title={value.name}>
           {value.name}
-          <span className="ml-1.5 text-[11px] text-muted">{fmtSize(value.size)}</span>
+          <span className="ml-1.5 text-caption text-muted">{fmtSize(value.size)}</span>
         </span>
         {apiEnabled ? (
           value.fileId ? (
@@ -413,14 +413,14 @@ export function FileBox({
           )
         ) : null}
         {value.fileId ? (
-          <Button size="sm" variant="ghost" icon="eye" onClick={() => openFile(value.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+          <Button size="sm" variant="brand-outline" icon="eye" onClick={() => openFile(value.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
             Open
           </Button>
         ) : null}
         {!disabled ? <Button size="icon-sm" variant="ghost" icon="x" aria-label="Remove file" onClick={() => onChange(null)} /> : null}
       </div>
     )
-  if (disabled) return <p className="flex min-h-8 items-center text-[13px] text-subtle">Not uploaded</p>
+  if (disabled) return <p className="flex min-h-8 items-center text-body text-subtle">Not uploaded</p>
   return (
     <button
       id={id}
@@ -433,7 +433,7 @@ export function FileBox({
         void take(e.dataTransfer.files[0])
       }}
       className={cx(
-        'flex w-full items-center gap-2 rounded-lg border border-dashed bg-sunken/40 text-left text-[13px] text-ink-soft transition hover:border-brand-500 hover:bg-brand-50/60 hover:text-brand-700',
+        'flex w-full items-center gap-2 rounded-lg border border-dashed bg-sunken/40 text-left text-body text-ink-soft transition hover:border-brand-500 hover:bg-brand-50/60 hover:text-brand-700',
         large ? 'flex-col justify-center px-4 py-6 text-center' : 'min-h-8 justify-between px-2.5 py-1',
         invalid ? 'border-danger-600/60' : 'border-line-strong',
       )}
@@ -442,7 +442,7 @@ export function FileBox({
         <Icon name={busy ? 'refresh' : large ? 'image' : 'file'} size={large ? 22 : 15} className={cx('text-brand-600', busy && 'animate-spin')} />
         <span className="font-medium">{busy ? 'Uploading…' : large ? 'Click to upload or drag & drop' : 'Upload file'}</span>
       </span>
-      <span className="text-[11px] text-subtle">{hint ?? `Max ${maxMb} MB`}</span>
+      <span className="text-caption text-subtle">{hint ?? `Max ${maxMb} MB`}</span>
       <input ref={ref} type="file" accept={accept} className="hidden" onChange={(e) => void take(e.target.files?.[0])} />
     </button>
   )
@@ -475,10 +475,10 @@ export function StepIntro({ num, title, sub, info }: { num: string; title: strin
   return (
     <div className="mb-5 space-y-3">
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-[13px] font-semibold text-white tabular-nums">{num}</span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-body font-semibold text-white tabular-nums">{num}</span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-ink">{title}</h2>
-          <p className="text-[13px] text-muted">{sub}</p>
+          <h2 className="text-title font-semibold text-ink">{title}</h2>
+          <p className="text-body text-muted">{sub}</p>
         </div>
       </div>
       {info ? <Alert tone="info">{info}</Alert> : null}
@@ -492,7 +492,7 @@ export function Group({ title, aside, children, className }: { title?: ReactNode
     <section className={cx('border-t border-line pt-4 first:border-t-0 first:pt-0', className)}>
       {title ? (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+          <h3 className="text-body font-semibold text-ink">{title}</h3>
           {aside ? <span className="text-xs text-muted">{aside}</span> : null}
         </div>
       ) : null}

@@ -94,6 +94,7 @@ function TransferList() {
       <PageHeader
         title="Franchise mapping"
         breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        info="NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted."
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -118,13 +119,10 @@ function TransferList() {
           </>
         }
       />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted.">
-        NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted.
-      </p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(filtered.length).toLocaleString('en-IN')}</span> {(filtered.length) === 1 ? 'request' : 'requests'}
           </p>
           <span className="flex-1" />
@@ -203,7 +201,7 @@ function TransferList() {
                     <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {t.transferId}
                     </Link>
-                    <span className="block text-[11px] whitespace-nowrap text-muted">{fmtDate(t.requestedOn)}</span>
+                    <span className="block text-caption whitespace-nowrap text-muted">{fmtDate(t.requestedOn)}</span>
                   </span>
                 ),
               },
@@ -220,7 +218,7 @@ function TransferList() {
                 header: 'Actions',
                 ...PIN_ACTIONS,
                 cell: (t: ApiTransfer) => (
-                  <Button size="sm" variant="secondary" icon="eye" onClick={() => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)}>
+                  <Button size="sm" icon="eye" onClick={() => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)} variant="brand-outline">
                     Open
                   </Button>
                 ),

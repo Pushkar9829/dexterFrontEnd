@@ -56,10 +56,10 @@ export default function SiteLifecycle() {
 
   return (
     <div className="space-y-4 p-4">
-      <PageHeader title="Site lifecycle" breadcrumbs={[{ label: 'Site master', to: '/master-data/sites' }, { label: 'Site lifecycle' }]} />
+      <PageHeader title="Site lifecycle" breadcrumbs={[{ label: 'Site master', to: '/projects/site-master' }, { label: 'Site lifecycle' }]} />
       <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
         {['Mapping Pending', 'Mapping Done', 'In-Pipeline', 'Incomplete', 'Completed', 'Handed over to Operations'].map((s) => (
-          <Card key={s} className="p-3"><div className="text-[11px] text-muted">{s}</div><div className="text-xl font-semibold tabular-nums">{count(s)}</div></Card>
+          <Card key={s} className="p-3"><div className="text-caption text-muted">{s}</div><div className="text-page font-semibold tabular-nums">{count(s)}</div></Card>
         ))}
       </div>
       <Card>
@@ -76,7 +76,7 @@ export default function SiteLifecycle() {
           rowKey={(r: LifecycleRow) => r.siteId}
           minWidth={1300}
           columns={[
-            { key: 'site', header: 'Site', cell: (r: LifecycleRow) => <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} className="font-medium text-brand-700 hover:underline">{r.siteId}<span className="block text-[11px] text-muted">ATM {r.atmId}</span></Link> },
+            { key: 'site', header: 'Site', cell: (r: LifecycleRow) => <Link to={`/projects/site-master/${encodeURIComponent(r.siteId)}`} className="font-medium text-brand-700 hover:underline">{r.siteId}<span className="block text-caption text-muted">ATM {r.atmId}</span></Link> },
             { key: 'fr', header: 'Franchise', cell: (r: LifecycleRow) => <span className="block max-w-44 truncate" title={r.franchiseName}>{r.franchiseName}</span> },
             { key: 'st', header: 'Status', cell: (r: LifecycleRow) => <LifecycleStatus s={r.status} /> },
             ...CELLS.map((c) => ({ key: c.key, header: c.label, cell: (r: LifecycleRow) => <span title={c.key === 'loi' ? r.loiStage : c.key === 'clf' ? r.clfStage : undefined}><CellBadge c={r[c.key] as Cell} /></span> })),
@@ -125,12 +125,12 @@ export function LifecyclePanel({ siteId, row, onChanged, readOnly = false }: { s
         {handoverPending ? <Button size="sm" variant="secondary" onClick={() => setAssign({ name: row.operationsExecutive ?? '', employeeId: '' })}>Assign Ops executive</Button> : null}
         {handoverPending ? <Button size="sm" onClick={() => setTake({ checks: {}, remark: '' })}>Confirm takeover</Button> : null}
       </>}>
-      {row.project === 'Locked' ? <div className="border-b border-line bg-warning-50 px-4 py-2 text-[13px] text-warning-800">🔒 Project locked – LOI pending. Site installation and TIS start automatically once Legal verifies the signed LOI.</div> : null}
-      {handoverPending ? <div className="border-b border-line bg-info-50 px-4 py-2 text-[13px] text-info-800">A new ATM site has started its first transaction and is ready for operations handover.{row.operationsExecutive ? ` Assigned to ${row.operationsExecutive}.` : ''}</div> : null}
+      {row.project === 'Locked' ? <div className="border-b border-line bg-warning-50 px-4 py-2 text-body text-warning-800">🔒 Project locked – LOI pending. Site installation and TIS start automatically once Legal verifies the signed LOI.</div> : null}
+      {handoverPending ? <div className="border-b border-line bg-info-50 px-4 py-2 text-body text-info-800">A new ATM site has started its first transaction and is ready for operations handover.{row.operationsExecutive ? ` Assigned to ${row.operationsExecutive}.` : ''}</div> : null}
       <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 lg:grid-cols-8">
-        {CELLS.map((c) => <div key={c.key}><div className="text-[11px] text-muted">{c.label}</div><CellBadge c={row[c.key] as Cell} /></div>)}
+        {CELLS.map((c) => <div key={c.key}><div className="text-caption text-muted">{c.label}</div><CellBadge c={row[c.key] as Cell} /></div>)}
       </div>
-      {row.handover === 'Done' ? <div className="px-4 pb-3 text-[13px] text-muted">Handed over to Operations{row.operationsExecutive ? ` · ${row.operationsExecutive}` : ''}{row.handoverAt ? ` · ${new Date(row.handoverAt).toLocaleDateString('en-IN')}` : ''}</div> : null}
+      {row.handover === 'Done' ? <div className="px-4 pb-3 text-body text-muted">Handed over to Operations{row.operationsExecutive ? ` · ${row.operationsExecutive}` : ''}{row.handoverAt ? ` · ${new Date(row.handoverAt).toLocaleDateString('en-IN')}` : ''}</div> : null}
       {assign && !readOnly ? (
         <Modal title="Assign Operations executive" onClose={() => setAssign(null)} footer={<Button loading={busy} disabled={assign.name.trim().length < 2} onClick={async () => (await run(() => post(`${base}/handover/assign`, { name: assign.name.trim(), employeeId: assign.employeeId.trim() || undefined }), 'Operations executive assigned')) && setAssign(null)}>Assign</Button>}>
           <div className="space-y-3">
@@ -143,7 +143,7 @@ export function LifecyclePanel({ siteId, row, onChanged, readOnly = false }: { s
         <Modal title="Operations takeover" description="Confirm every check. The project is then Closed and Operations owns the site." onClose={() => setTake(null)} footer={<Button loading={busy} disabled={CHECKS.some((c) => !take.checks[c.key])} onClick={async () => (await run(() => post(`${base}/handover/takeover`, { checklist: take.checks, remark: take.remark || undefined }), 'Takeover confirmed — site handed over to Operations')) && setTake(null)}>Confirm takeover</Button>}>
           <div className="space-y-2">
             {CHECKS.map((c) => (
-              <label key={c.key} className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!take.checks[c.key]} onChange={(e) => setTake({ ...take, checks: { ...take.checks, [c.key]: e.target.checked } })} />{c.label}</label>
+              <label key={c.key} className="flex items-center gap-2 text-body"><input type="checkbox" checked={!!take.checks[c.key]} onChange={(e) => setTake({ ...take, checks: { ...take.checks, [c.key]: e.target.checked } })} />{c.label}</label>
             ))}
             <Field label="Remark"><Textarea value={take.remark} onChange={(e: { target: { value: string } }) => setTake({ ...take, remark: e.target.value })} /></Field>
           </div>

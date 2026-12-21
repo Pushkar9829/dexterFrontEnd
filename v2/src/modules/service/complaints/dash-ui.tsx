@@ -57,7 +57,7 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
         }
       />
       <Tabs chips className="!mb-3" tabs={VIEWS} value={view} onChange={(v: string) => navigate(withReport(VIEWS.find((x) => x.value === v)?.to ?? BASE, isReport))} />
-      <p className="-mt-1 mb-3 text-[13px] text-muted">{sub}</p>
+      <p className="-mt-1 mb-3 text-body text-muted">{sub}</p>
       {!isReport && viewOnly ? (
         <Alert tone="warning" className="mb-3">
           View only. Your role ({role}) cannot create, edit or approve complaints.
@@ -99,8 +99,8 @@ export function Entry({ title, status, tone = 'neutral', meta, action }: { title
   return (
     <div className="flex items-start gap-3 border-b border-line py-2 last:border-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] text-ink">{title}</div>
-        {meta ? <div className="mt-0.5 text-[11.5px] text-muted">{meta}</div> : null}
+        <div className="text-body text-ink">{title}</div>
+        {meta ? <div className="mt-0.5 text-label text-muted">{meta}</div> : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {status ? <Badge tone={tone}>{status}</Badge> : null}

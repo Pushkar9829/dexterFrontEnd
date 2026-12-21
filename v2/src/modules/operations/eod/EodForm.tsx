@@ -45,7 +45,7 @@ export default function EodForm() {
   eodLoader.use()
   // Sumit opens a saved docket at /operations/eod/crm/:docketNumber — in v2 that is the EOD record page.
   const rec = id && id !== 'new' ? records.find((r) => r.id === id || r.docket?.no === id) : undefined
-  if (rec) return <Navigate to={`/operations/eod/record/${encodeURIComponent(rec.id)}`} replace />
+  if (rec) return <Navigate to={`/operations/crm-eod-request/record/${encodeURIComponent(rec.id)}`} replace />
   return <EodRequestForm />
 }
 
@@ -174,7 +174,7 @@ function EodRequestForm() {
     }
     localStorage.removeItem(DRAFT_KEY)
     toast.success(`CRM EOD Request ${res.rec.id} submitted.`)
-    navigate(`/operations/eod/record/${res.rec.id}`)
+    navigate(`/operations/crm-eod-request/record/${res.rec.id}`)
   }
   const fileBox = (which: FileKey, opts: { required?: boolean; error?: string } = {}) => (
     <Field label={FILE_LABEL[which]} required={opts.required} error={opts.error}>
@@ -183,7 +183,7 @@ function EodRequestForm() {
         <Button size="sm" variant="secondary" icon="file" onClick={() => refs[which].current?.click()}>
           Choose Files
         </Button>
-        <span className="truncate text-[12px] text-muted" title={files[which]?.name}>{files[which] ? `${files[which]!.name} · ${fmtSize(files[which]!.size)}` : 'No file chosen'}</span>
+        <span className="truncate text-label text-muted" title={files[which]?.name}>{files[which] ? `${files[which]!.name} · ${fmtSize(files[which]!.size)}` : 'No file chosen'}</span>
         {files[which] && which !== 'slip' ? <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${FILE_LABEL[which]}`} title="View the chosen file" onClick={() => viewPickedFile(files[which])} /> : null}
       </span>
     </Field>
@@ -191,7 +191,7 @@ function EodRequestForm() {
 
   return (
     <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
-      <PageHeader title="CRM EOD Request for Docket Number" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'CRM EOD Request', to: '/operations/eod/crm' }]} />
+      <PageHeader title="CRM EOD Request for Docket Number" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'CRM EOD Request', to: '/operations/crm-eod-request' }]} />
       {errors.form ? <Alert tone="error">{errors.form}</Alert> : null}
 
       <Card>
@@ -219,7 +219,7 @@ function EodRequestForm() {
                   toast.info(`Fetched details for ATM ${s.atmId}`)
                 }}
               />
-              {errors.siteId ? <p className="mt-1 text-[12px] text-danger-700">{errors.siteId}</p> : null}
+              {errors.siteId ? <p className="mt-1 text-label text-danger-700">{errors.siteId}</p> : null}
             </div>
             <Field label="Purpose" required>
               <Select value={purpose} onChange={onSelect((v) => (setPurpose(v as EodPurpose), setErrors((p) => ({ ...p, auditReason: '', eodDate: '' }))))}>
@@ -246,7 +246,7 @@ function EodRequestForm() {
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <span className="flex items-center gap-1.5 text-body font-medium text-ink">
                   <Icon name="banknote" size={14} className="text-brand-600" /> CBR - For Physical Cash Summary
                 </span>
                 <a
@@ -255,7 +255,7 @@ function EodRequestForm() {
                   rel="noopener"
                   aria-disabled={!site}
                   onClick={(e) => !site && (e.preventDefault(), toast.info('Select the ATM ID first'))}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-700 hover:underline"
+                  className="inline-flex items-center gap-1 text-label font-medium text-brand-700 hover:underline"
                   title={cashEntry ? `Open ${cashEntry.id} in the ${reg.title}` : `New ${reg.noun} for this ATM and EOD date`}
                 >
                   Open {funding === 'Self Funding' ? 'Cash Loading' : 'CBR'} Form <Icon name="externalLink" size={12} />
@@ -263,11 +263,11 @@ function EodRequestForm() {
               </div>
               <div className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ${cashEntry || cbr ? 'border-success-200 bg-success-50/50' : 'border-line bg-paper'}`}>
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-semibold text-ink">
+                  <span className="block truncate text-body font-semibold text-ink">
                     {!site ? 'Select the ATM ID' : cashEntry ? 'Available & Attached' : 'Not available'}
                   </span>
                   {site && (cashEntry || cbr) ? (
-                    <span className="block truncate text-[11.5px] text-muted">
+                    <span className="block truncate text-label text-muted">
                       {cashEntry ? `${cashEntry.id} · ${cashEntry.status}` : ''}
                       {cbr ? `${cashEntry ? ' · ' : ''}Physical: ${inr(cbr.physicalTotal)} · Replenished: ${inr(cbr.replenishTotal)}` : ''}
                     </span>
@@ -295,7 +295,7 @@ function EodRequestForm() {
             {fileBox('slip', { required: true, error: errors.file })}
             <Field label="View Uploaded Counter">
               <span>
-                <Button size="sm" variant="secondary" icon="eye" onClick={() => (files.slip ? setPreview(true) : toast.info('No counter slip uploaded yet. Please choose a file first.'))}>
+                <Button size="sm" variant="brand-outline" icon="eye" onClick={() => (files.slip ? setPreview(true) : toast.info('No counter slip uploaded yet. Please choose a file first.'))}>
                   View Uploaded File
                 </Button>
               </span>
@@ -319,8 +319,8 @@ function EodRequestForm() {
         <CardHeader icon="banknote" tone="brand" title="EOD Data" />
         <div className="space-y-4 p-4">
           <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[980px] border-collapse text-[12px]">
-              <thead className="bg-[#f4f6fa] text-left text-[11px] font-bold tracking-wider text-ink-soft uppercase">
+            <table className="w-full min-w-[980px] border-collapse text-label">
+              <thead className="bg-[#f4f6fa] text-left text-caption font-bold tracking-wider text-ink-soft uppercase">
                 <tr>
                   <th className="border-b border-line px-3 py-2">EOD Date &amp; Time</th>
                   <th className="border-b border-line px-3 py-2">Denomination</th>
@@ -363,7 +363,7 @@ function EodRequestForm() {
       </Card>
 
       <FormFooter
-        onBack={() => navigate('/operations/eod/crm')}
+        onBack={() => navigate('/operations/crm-eod-request')}
         onSubmit={() => void submit()}
         busy={busy}
         extra={
@@ -438,10 +438,10 @@ function CbrModal({ open, atmId, eodDate, value, onClose, onSave }: { open: bool
       onClose={onClose}
       footer={
         <>
-          <span className="mr-auto text-[12px] text-muted">
+          <span className="mr-auto text-label text-muted">
             Physical Cash: <b className="text-success-700">{inr(total('physical'))}</b> · Replenished: <b className="text-brand-700">{inr(total('replenishment'))}</b> · Closing: <b className="text-ink">{inr(total('closing'))}</b>
           </span>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button icon="checkCircle" onClick={save}>
@@ -451,16 +451,16 @@ function CbrModal({ open, atmId, eodDate, value, onClose, onSave }: { open: bool
       }
     >
       <div className="space-y-3">
-        <p className="text-[13px] font-medium text-ink">Cash &amp; Transaction Details</p>
+        <p className="text-body font-medium text-ink">Cash &amp; Transaction Details</p>
         <div className="max-h-[380px] overflow-auto rounded-lg border border-line">
-          <table className="w-full border-collapse text-[12px]">
-            <thead className="sticky top-0 bg-[#f4f6fa] text-left text-[11px] font-bold tracking-wider text-ink-soft uppercase">
+          <table className="w-full border-collapse text-label">
+            <thead className="sticky top-0 bg-[#f4f6fa] text-left text-caption font-bold tracking-wider text-ink-soft uppercase">
               <tr>
                 <th className="border-b border-line px-3 py-2">Particular</th>
                 {DENOM_HEADS.map((h, i) => (
                   <th key={h} className="border-b border-line px-2 py-2 text-center">
                     <span className="block">{h}</span>
-                    <span className="block text-[11px] font-normal text-muted">(₹{CBR_DENOMS[i].toLocaleString('en-IN')})</span>
+                    <span className="block text-caption font-normal text-muted">(₹{CBR_DENOMS[i].toLocaleString('en-IN')})</span>
                   </th>
                 ))}
                 <th className="border-b border-line px-3 py-2 text-right">Total (₹)</th>

@@ -35,12 +35,12 @@ export default function ChequeRecord() {
         actions={
           <>
             {a.remove ? (
-              <Button size="sm" variant="danger-soft" icon="trash" onClick={() => setDeleting(true)}>
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => setDeleting(true)}>
                 Delete
               </Button>
             ) : null}
             {a.edit ? (
-              <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="sm" icon="edit">
+              <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="sm" variant="edit-outline" icon="edit">
                 Edit
               </LinkButton>
             ) : null}

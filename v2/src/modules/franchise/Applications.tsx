@@ -136,7 +136,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
               Refresh
             </Button>
             {allow('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/onboarding/applications/new')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/franchise/registrations/new')}>
                 New application
               </Button>
             ) : null}
@@ -146,7 +146,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
       <ViewOnlyNote module="Onboarding" />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(rows.length).toLocaleString('en-IN')}</span> {(rows.length) === 1 ? 'application' : 'applications'}
           </p>
           <span className="flex-1" />
@@ -186,10 +186,10 @@ export default function Applications({ creating = false }: { creating?: boolean 
         </div>
 
         {selected.length ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
             <span className="font-medium text-brand-800">{selected.length} selected</span>
             {allow('Approve') ? (
-              <Button size="sm" variant="secondary" icon="check" onClick={approve}>
+              <Button size="sm" variant="success-outline" icon="check" onClick={approve}>
                 Approve
               </Button>
             ) : null}
@@ -211,7 +211,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
             loading={load.loading && !apps.length}
             rows={pageRows}
             rowKey={(a: Application) => a.id}
-            onRowClick={(a: Application) => navigate(`/onboarding/applications/${encodeURIComponent(a.id)}`)}
+            onRowClick={(a: Application) => navigate(`/franchise/registrations/${encodeURIComponent(a.id)}`)}
             minWidth={980}
             empty={
               <EmptyState
@@ -239,10 +239,10 @@ export default function Applications({ creating = false }: { creating?: boolean 
                 header: 'Applicant Name',
                 cell: (a: Application) => (
                   <span className="block min-w-0">
-                    <Link to={`/onboarding/applications/${encodeURIComponent(a.id)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={a.applicantName}>
+                    <Link to={`/franchise/registrations/${encodeURIComponent(a.id)}`} className="block max-w-[22rem] truncate font-medium text-ink hover:text-brand-700" title={a.applicantName}>
                       {a.applicantName}
                     </Link>
-                    <span className="block max-w-[22rem] truncate text-[11px] whitespace-nowrap text-muted" title={a.applicantEmail || undefined}>
+                    <span className="block max-w-[22rem] truncate text-caption whitespace-nowrap text-muted" title={a.applicantEmail || undefined}>
                       <span className="tabular-nums">{a.id}</span> · {a.applicantEmail}
                     </span>
                   </span>
@@ -262,7 +262,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
                   return (
                     <span className="block whitespace-nowrap">
                       <span className="block">{a.submittedAt ? fmtDateTime(a.submittedAt) : '—'}</span>
-                      {late ? <span className="block text-[11px] text-danger-700">Waiting {timeAgo(a.submittedAt).replace(' ago', '')}</span> : null}
+                      {late ? <span className="block text-caption text-danger-700">Waiting {timeAgo(a.submittedAt).replace(' ago', '')}</span> : null}
                     </span>
                   )
                 },
@@ -286,7 +286,7 @@ export default function Applications({ creating = false }: { creating?: boolean 
       </Card>
 
       {rejecting ? <ReasonModal title={`Reject ${rejecting.length} ${rejecting.length === 1 ? 'application' : 'applications'}`} confirm="Reject" onClose={() => setRejecting(null)} onConfirm={(r) => reject(rejecting, r)} /> : null}
-      {creating ? <ApplicationWizard key="new" app={null} onClose={() => navigate('/onboarding/applications')} /> : null}
+      {creating ? <ApplicationWizard key="new" app={null} onClose={() => navigate('/franchise/registrations')} /> : null}
     </div>
   )
 }

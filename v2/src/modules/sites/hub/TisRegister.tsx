@@ -14,7 +14,7 @@ import { toneOf } from '../lib'
 import { DataTable, FilterSelect, HubLoad, PageShell, ReadOnlyNote, StatStrip, TableBar, TextAreaField, type Col } from './kit'
 
 const statusOf = (s: Site) => (!s.tis ? 'Not created' : s.tis.closedOn || s.tis.verification === 'Verified' ? 'Closed' : 'Open')
-const siteLink = (id: string) => `/master-data/sites/${encodeURIComponent(id)}`
+const siteLink = (id: string) => `/projects/site-master/${encodeURIComponent(id)}`
 
 export default function TisRegister() {
   return (
@@ -47,7 +47,7 @@ function Register() {
   const cols: Col<Site>[] = [
     { key: 's', header: 'Site ID', render: (x) => <Link to={siteLink(x.siteId)} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
     { key: 'a', header: 'ATM ID', render: (x) => x.atmId },
-    { key: 'c', header: 'TIS created by', render: (x) => (x.tis ? <>{x.tis.createdBy}{x.tis.otherName ? <div className="text-[11px] text-muted">{x.tis.otherName}</div> : null}</> : '—') },
+    { key: 'c', header: 'TIS created by', render: (x) => (x.tis ? <>{x.tis.createdBy}{x.tis.otherName ? <div className="text-caption text-muted">{x.tis.otherName}</div> : null}</> : '—') },
     { key: 'r', header: 'Responsible person / entity', render: (x) => x.tis?.responsible ?? '—' },
     { key: 'd', header: 'Creation date', render: (x) => fmtDate(x.tis?.createdOn) },
     { key: 'p', header: 'Photos', render: (x) => (x.tis ? `${x.tis.photos} photo(s)` : '—') },

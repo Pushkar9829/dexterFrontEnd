@@ -89,7 +89,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
         edit ? (
           form ? (
             <>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setForm(null), setErrors({}))}>
+              <Button size="sm" variant="danger-outline" icon="x" disabled={busy} onClick={() => (setForm(null), setErrors({}))}>
                 Cancel
               </Button>
               <Button size="sm" icon="check" loading={busy} disabled={busy} onClick={save}>
@@ -130,7 +130,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
           </Field>
           <div className="sm:col-span-2 lg:col-span-3">
             <div className="mb-2 flex flex-wrap items-end gap-3">
-              <p className="text-[13px] font-semibold text-ink">TIS works</p>
+              <p className="text-body font-semibold text-ink">TIS works</p>
               <Field label="Site model" htmlFor="tis-model" error={errors.model}>
                 <Select id="tis-model" value={form.model} onChange={(e: { target: { value: string } }) => set('model', val(e) as TisForm['model'])}>
                   <option value="">Not chosen</option>
@@ -139,7 +139,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
               </Field>
             </div>
             <div className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[480px] text-[13px]">
+              <table className="w-full min-w-[480px] text-body">
                 <thead className="bg-brand-50 text-left">
                   <tr>{['Work', 'Status', 'Photo'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                 </thead>
@@ -161,7 +161,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
                 </tbody>
               </table>
             </div>
-            <p className="mt-1 text-[11px] text-muted">The TIS can be closed (close date) only when every work is Completed or N/A.</p>
+            <p className="mt-1 text-caption text-muted">The TIS can be closed (close date) only when every work is Completed or N/A.</p>
           </div>
         </div>
       ) : (
@@ -233,7 +233,7 @@ function WorkPhoto({ siteId, label, work, onChange }: { siteId: string; label: s
       </span>
     )
   return (
-    <label className={`flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-line-strong px-2 text-[12.5px] text-brand-700 hover:border-brand-500 ${busy ? 'opacity-60' : ''}`}>
+    <label className={`flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-line-strong px-2 text-body text-brand-700 hover:border-brand-500 ${busy ? 'opacity-60' : ''}`}>
       <Icon name="image" size={13} /> {busy ? 'Uploading…' : 'Add photo'}
       <input type="file" accept="image/*" className="hidden" aria-label={`${label} photo`} disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
     </label>

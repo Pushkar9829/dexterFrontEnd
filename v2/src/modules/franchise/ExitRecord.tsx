@@ -1,6 +1,6 @@
 import { accessCan } from '@/lib/access'
 import { lazy, Suspense, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
 import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
@@ -38,7 +38,6 @@ export default function ExitRecordPage() {
 function ExitRecord() {
   const { id = '' } = useParams()
   const exitId = decodeURIComponent(id)
-  const navigate = useNavigate()
   const toast = useToast()
   const role = useRole()
   const allow = useRights('Franchise')
@@ -58,7 +57,7 @@ function ExitRecord() {
       <div>
         <PageHeader title={exitId} breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]} />
         <ErrorState title="Exit request not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
-        <p className="mt-3 text-center text-[13px]">
+        <p className="mt-3 text-center text-body">
           <Link to="/franchise/exits" className="text-brand-700 hover:underline">
             Back to Franchise exits
           </Link>
@@ -115,11 +114,6 @@ function ExitRecord() {
         title={e.exitId}
         breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]}
         meta={<ToneBadge map={EXIT_TONE} value={e.status} />}
-        actions={
-          <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/exits')}>
-            Back
-          </Button>
-        }
       />
       <p className="-mt-2 mb-3 text-xs text-muted">
         {e.tier} exit ·{' '}
@@ -164,7 +158,7 @@ function ExitRecord() {
             {CHECKS.map((c) => (
               <CheckRow key={c.key} label={busy === c.key ? `${c.label} (saving…)` : c.label} checked={e[c.key]} disabled={!open || !!busy || !allow('Edit')} onChange={(v) => toggle(c.key, v)} />
             ))}
-            {open && !allow('Edit') ? <p className="text-[12px] text-warning-700">Updating the checklist needs Franchise › Edit.</p> : null}
+            {open && !allow('Edit') ? <p className="text-label text-warning-700">Updating the checklist needs Franchise › Edit.</p> : null}
           </div>
         </Card>
       </div>
@@ -173,7 +167,7 @@ function ExitRecord() {
         <CardHeader title="Network hand-over" description="§27 rule 9: the exiting party's network goes to another SMF / MF, a Team Leader or the Company." icon="layers" />
         {e.status === 'Exited' ? (
           e.result?.remapped?.length ? (
-            <ul className="space-y-1 px-4 py-3 text-[13px]">
+            <ul className="space-y-1 px-4 py-3 text-body">
               {e.result.remapped.map((m) => (
                 <li key={m}>
                   <Link to={`/franchise/master-data/${encodeURIComponent(m)}`} className="text-brand-700 hover:underline">
@@ -184,7 +178,7 @@ function ExitRecord() {
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-3 text-[13px] text-muted">No network was attached to this party at exit.</p>
+            <p className="px-4 py-3 text-body text-muted">No network was attached to this party at exit.</p>
           )
         ) : (
           <>
@@ -201,7 +195,7 @@ function ExitRecord() {
               ]}
             />
             {open && kids.length > 0 ? (
-              <p className="px-4 pb-3 text-[12px] text-muted">
+              <p className="px-4 pb-3 text-label text-muted">
                 The server keeps the hand-over target given when the exit was raised. To hand the network to someone else, reject this request and raise a new exit with the right target.
               </p>
             ) : null}
@@ -223,13 +217,13 @@ function ExitRecord() {
             }
           />
           <div className="space-y-3 px-4 py-3">
-            {e.status === 'Requested' ? <p className="text-[13px] text-ink-soft">The request goes to review with the first checklist update; it can be approved once all three items are done.</p> : null}
+            {e.status === 'Requested' ? <p className="text-body text-ink-soft">The request goes to review with the first checklist update; it can be approved once all three items are done.</p> : null}
             {e.status === 'Under Review' ? (
               <>
                 <Field label="Approval remark" hint={'Recorded with the approval ("Approved by Super Admin" when left empty).'}>
                   <Input value={approveRemark} maxLength={500} disabled={!isSuper} onChange={(x: React.ChangeEvent<HTMLInputElement>) => setApproveRemark(x.target.value)} />
                 </Field>
-                <p className="text-[13px] text-ink-soft">
+                <p className="text-body text-ink-soft">
                   Approving sets {partyName} to <b>Exited</b>
                   {kids.length && e.networkTo ? (
                     <>
@@ -242,17 +236,17 @@ function ExitRecord() {
                 <Button icon="checkCircle" loading={busy === 'approve'} disabled={!isSuper || !checklistDone || handoverMissing || !!busy} onClick={approve}>
                   Approve exit
                 </Button>
-                {!isSuper ? <p className="text-[12px] text-warning-700">Admin can request an exit; only Super Admin can approve it (§25). You are signed in as {role}.</p> : null}
-                {isSuper && (!checklistDone || handoverMissing) ? <p className="text-[12px] text-warning-700">Complete the checklist{handoverMissing ? ' and set the hand-over target' : ''} to approve.</p> : null}
+                {!isSuper ? <p className="text-label text-warning-700">Admin can request an exit; only Super Admin can approve it (§25). You are signed in as {role}.</p> : null}
+                {isSuper && (!checklistDone || handoverMissing) ? <p className="text-label text-warning-700">Complete the checklist{handoverMissing ? ' and set the hand-over target' : ''} to approve.</p> : null}
               </>
             ) : null}
-            {e.status === 'Approved' ? <p className="text-[13px] text-ink-soft">Approved by {e.approvedBy ?? '—'}. The server executes the exit with the approval.</p> : null}
-            {err ? <p className="text-[12px] text-danger-600">{err}</p> : null}
+            {e.status === 'Approved' ? <p className="text-body text-ink-soft">Approved by {e.approvedBy ?? '—'}. The server executes the exit with the approval.</p> : null}
+            {err ? <p className="text-label text-danger-600">{err}</p> : null}
           </div>
         </Card>
       ) : null}
 
-      {e.status === 'Exited' && e.decidedAt ? <p className="mb-4 text-[12px] text-muted">Exited on {fmtDateTime(e.decidedAt)}.</p> : null}
+      {e.status === 'Exited' && e.decidedAt ? <p className="mb-4 text-label text-muted">Exited on {fmtDateTime(e.decidedAt)}.</p> : null}
 
       <Card>
         <CardHeader title="Activity log" icon="history" />
@@ -284,7 +278,7 @@ function RejectDialog({ busy, onClose, onConfirm }: { busy: boolean; onClose: ()
       size="sm"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant="danger" loading={busy} onClick={() => (text.trim().length < 3 ? setError('Rejection reason is required (at least 3 characters)') : onConfirm(text.trim()))}>

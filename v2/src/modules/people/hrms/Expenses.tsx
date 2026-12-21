@@ -129,7 +129,7 @@ export default function Expenses() {
               </Button>
             ) : null}
             {approver && (view === 'claims' || view === 'overview') ? (
-              <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+              <label className="flex shrink-0 items-center gap-2 text-body whitespace-nowrap text-ink-soft">
                 <Switch checked={mine} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Only my claims" />
                 Only mine
               </label>
@@ -171,7 +171,7 @@ export default function Expenses() {
           {mine || !approver ? <MyTotals month={values.month} active={values.segment} onPick={(segment) => update({ segment: values.segment === segment ? '' : segment, status: 'all' })} /> : null}
           <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
             <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-              <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+              <p className="shrink-0 text-body whitespace-nowrap text-muted">
                 <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {list.data?.total === 1 ? 'claim' : 'claims'}
               </p>
               <span className="flex-1" />
@@ -261,7 +261,7 @@ export default function Expenses() {
                     cell: (c: Claim) => (
                       <span className="block whitespace-nowrap">
                         <span className="block font-medium text-ink tabular-nums">{c.claimNo}</span>
-                        <span className="block text-[11px] text-muted">
+                        <span className="block text-caption text-muted">
                           {c.source}
                           {c.refId ? ` · ${c.refId}` : ''}
                         </span>
@@ -284,11 +284,11 @@ export default function Expenses() {
                     cell: (c: Claim) =>
                       canDecide(c) ? (
                         <span className="flex justify-end gap-1 whitespace-nowrap">
-                          <Button size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
+                          <Button size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })} variant="success-outline">
                             Approve
                           </Button>
                           {allow('Reject') ? (
-                            <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })}>
+                            <Button size="sm" icon="x" onClick={() => setDecide({ claim: c, decision: 'Rejected' })} variant="danger-outline">
                               Reject
                             </Button>
                           ) : null}
@@ -322,7 +322,7 @@ function MyTotals({ month, active, onPick }: { month: string; active: string; on
   }, [month])
   if (data.error) return null
   return (
-    <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-[12px]">
+    <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-label">
       <span className="text-muted">My claims{month ? ` · ${month}` : ''}</span>
       {SEGMENTS.map((s, i) => {
         const paise = (data.data?.sum.heads ?? []).reduce((a, h) => a + (s === 'Office' ? h.officePaise : s === 'Field' ? h.fieldPaise : h.otherPaise), 0)
@@ -391,7 +391,7 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+        <p className="shrink-0 text-body whitespace-nowrap text-muted">
           <span className="font-semibold text-ink tabular-nums">{heads.length}</span> {heads.length === 1 ? 'expense head' : 'expense heads'}
         </p>
         <span className="flex-1" />
@@ -400,7 +400,7 @@ function Summary({ values, update, canExport }: { values: Record<string, string>
           onReset={() => update({ from: '', to: '', department: '', segment: '', head: '', sstatus: '' })}
         >
           <FilterField label="Claims raised">
-            <span className="flex items-center gap-1 text-[12px] text-muted">
+            <span className="flex items-center gap-1 text-label text-muted">
               <Input type="date" value={values.from} max={values.to || undefined} onChange={(e: InputEv) => update({ from: e.target.value })} aria-label="From date" />
               to
               <Input type="date" value={values.to} min={values.from || undefined} onChange={(e: InputEv) => update({ to: e.target.value })} aria-label="To date" />

@@ -152,9 +152,9 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
             <Icon name="image" size={16} />
           </button>
         ) : null}
-        {!photos.length && !canUpload && !uploads.length ? <span className="text-[11px] text-muted">No photos</span> : null}
+        {!photos.length && !canUpload && !uploads.length ? <span className="text-caption text-muted">No photos</span> : null}
         {removed.length > 0 ? (
-          <button type="button" onClick={() => setShowAudit((v) => !v)} className="ml-1 inline-flex items-center gap-0.5 text-[10.5px] text-muted hover:text-brand-700">
+          <button type="button" onClick={() => setShowAudit((v) => !v)} className="ml-1 inline-flex items-center gap-0.5 text-caption text-muted hover:text-brand-700">
             <Icon name="history" size={11} /> {removed.length} removed
           </button>
         ) : null}
@@ -162,7 +162,7 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
       </div>
 
       {uploads.filter((u) => u.status === 'failed').map((u) => (
-        <div key={u.key} role="alert" className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-danger-600/30 bg-danger-50 px-2 py-1 text-[11px] text-danger-700">
+        <div key={u.key} role="alert" className="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-danger-600/30 bg-danger-50 px-2 py-1 text-caption text-danger-700">
           <Icon name="alertCircle" size={12} />
           <span className="min-w-0 flex-1 truncate" title={u.error}>
             {u.file.name}: {u.error}
@@ -175,15 +175,15 @@ export function PhotoStrip({ r, stage, itemKey, canReview, canUpload }: { r: Ins
           </button>
         </div>
       ))}
-      {photos.some((p) => p.review === 'Rejected') ? <p className="mt-1 text-[10.5px] text-danger-700">Rejected: {photos.find((p) => p.review === 'Rejected')?.rejectReason}</p> : null}
+      {photos.some((p) => p.review === 'Rejected') ? <p className="mt-1 text-caption text-danger-700">Rejected: {photos.find((p) => p.review === 'Rejected')?.rejectReason}</p> : null}
       {/* server-side rule-based checks (file type / size / count / angles / duplicate) — they assist the CRM, never decide */}
       {photos.some((p) => p.checks?.length) ? (
-        <ul className="mt-1 space-y-0.5 text-[10.5px] text-warning-700" aria-label="Automatic photo checks">
+        <ul className="mt-1 space-y-0.5 text-caption text-warning-700" aria-label="Automatic photo checks">
           {photos.flatMap((p) => (p.checks ?? []).map((c) => <li key={`${p.id}-${c.code}`} title={c.code}>Auto-check · {p.name}: {c.message}</li>))}
         </ul>
       ) : null}
       {showAudit ? (
-        <ul className="mt-1.5 space-y-1 rounded-md bg-sunken p-2 text-[10.5px] text-ink">
+        <ul className="mt-1.5 space-y-1 rounded-md bg-sunken p-2 text-caption text-ink">
           {removed.map((p) => (
             <li key={p.id}>
               <span className="font-semibold">{p.name}</span> — uploaded by {p.uploadedBy} ({p.source}) {fmtDT(p.uploadedAt)} ·{' '}
@@ -247,12 +247,12 @@ function PhotoDetails({ r, p, onClose, onReplace, onDelete }: { r: InstallRecord
     <Modal title={p.name} description={`${r.siteId} · ${itemLabel(p.stage, p.itemKey)}`} onClose={onClose} size="lg" footer={
         <>
           {onDelete ? <Button variant="danger" icon="trash" onClick={onDelete}>Delete</Button> : null}
-          {onReplace ? <Button variant="secondary" icon="refresh" onClick={onReplace}>Replace</Button> : null}
+          {onReplace ? <Button variant="edit-outline" icon="refresh" onClick={onReplace}>Replace</Button> : null}
           <Button variant="secondary" onClick={onClose}>Close</Button>
         </>
       }>
       <img src={src} alt={p.name} className="mx-auto max-h-[340px] rounded-lg border border-line" />
-      <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-label">
         <Meta k="Uploaded by">{`${p.uploadedBy} (${p.uploadedByRole})`}</Meta>
         <Meta k="Uploaded at">{fmtDT(p.uploadedAt)}</Meta>
         <Meta k="Source">{p.source}</Meta>
@@ -266,7 +266,7 @@ function PhotoDetails({ r, p, onClose, onReplace, onDelete }: { r: InstallRecord
         {p.rejectReason ? <Meta k="Rejection reason">{p.rejectReason}</Meta> : null}
         {p.replacesId ? <Meta k="Replaces">{p.replacesId}</Meta> : null}
       </dl>
-      <p className="mt-3 text-[10.5px] text-muted">Final acceptance or rejection is always by an authorized CRM Executive or Admin.</p>
+      <p className="mt-3 text-caption text-muted">Final acceptance or rejection is always by an authorized CRM Executive or Admin.</p>
     </Modal>
   )
 }
@@ -274,7 +274,7 @@ function PhotoDetails({ r, p, onClose, onReplace, onDelete }: { r: InstallRecord
 function Meta({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-[10.5px] font-semibold text-muted">{k}</dt>
+      <dt className="text-caption font-semibold text-muted">{k}</dt>
       <dd className="text-ink">{children}</dd>
     </div>
   )
@@ -307,7 +307,7 @@ function ReasonDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: { kind
       dismissible={!busy}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button variant="danger" loading={busy} disabled={busy || !reason.trim()} onClick={() => void submit()}>
@@ -323,7 +323,7 @@ function ReasonDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: { kind
               key={x}
               type="button"
               onClick={() => (setReason(x), setError(''))}
-              className={`rounded-full border px-2.5 py-1 text-[11px] ${reason === x ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line text-ink'}`}
+              className={`rounded-full border px-2.5 py-1 text-caption ${reason === x ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line text-ink'}`}
             >
               {x}
             </button>

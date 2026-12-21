@@ -45,7 +45,7 @@ export default function Account() {
           <div className="flex items-center gap-3 px-4 py-3">
             <Avatar name={s?.name ?? ''} size="lg" />
             <div>
-              <p className="text-sm font-semibold text-ink">{s?.name}</p>
+              <p className="text-body font-semibold text-ink">{s?.name}</p>
               <p className="text-xs text-muted">{s?.role}</p>
             </div>
           </div>
@@ -84,8 +84,8 @@ export default function Account() {
           <Card>
             <CardHeader title="Sign out" icon="logOut" />
             <div className="flex items-center justify-between gap-3 p-4">
-              <p className="text-[13px] text-ink-soft">End this session on this device.</p>
-              <Button variant="secondary" icon="logOut" onClick={logout}>
+              <p className="text-body text-ink-soft">End this session on this device.</p>
+              <Button variant="danger-outline" icon="logOut" onClick={logout}>
                 Sign out
               </Button>
             </div>

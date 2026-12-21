@@ -182,7 +182,7 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                   More
                 </Button>
                 {menu ? (
-                  <div role="menu" className="absolute top-9 right-0 z-30 w-56 rounded-lg border border-line bg-paper p-1 text-[13px] shadow-lg">
+                  <div role="menu" className="absolute top-9 right-0 z-30 w-56 rounded-lg border border-line bg-paper p-1 text-body shadow-lg">
                     {m.folder !== 'drafts' ? (
                       <MenuItem
                         icon="clock"
@@ -237,7 +237,7 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
             <Card>
               <div className="flex items-start gap-3 border-b border-line px-4 py-3">
                 <Avatar name={m.fromName || m.fromEmail} size={32} />
-                <div className="min-w-0 flex-1 text-[13px]">
+                <div className="min-w-0 flex-1 text-body">
                   <p className="text-ink">
                     <span className="font-semibold">{m.fromName}</span> <span className="text-muted">&lt;{m.fromEmail}&gt;</span>
                   </p>
@@ -245,9 +245,9 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                   {m.cc?.length ? <p className="text-muted">Cc {m.cc.join(', ')}</p> : null}
                   {m.bcc?.length ? <p className="text-muted">Bcc {m.bcc.join(', ')}</p> : null}
                 </div>
-                <span className="shrink-0 text-[12px] text-muted tabular-nums">{fmtDateTime(m.at)}</span>
+                <span className="shrink-0 text-label text-muted tabular-nums">{fmtDateTime(m.at)}</span>
               </div>
-              <div className="px-4 py-4 text-[13px] leading-6 whitespace-pre-wrap text-ink">
+              <div className="px-4 py-4 text-body leading-6 whitespace-pre-wrap text-ink">
                 {/<[a-z][\s\S]*>/i.test(m.body) ? m.body.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '') : m.body}
               </div>
               {m.attachments?.length ? (
@@ -268,9 +268,9 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                   {others.map((x) => (
                     <li key={x.mailId}>
                       <Link to={x.folder === 'drafts' ? composeHref('draft', x.mailId) : `/email/m/${encodeURIComponent(x.mailId)}`} className="grid gap-0.5 px-4 py-2.5 hover:bg-sunken sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:gap-3">
-                        <span className="truncate text-[13px] font-medium text-ink">{x.folder === 'inbox' ? x.fromName : `You → ${x.to.join(', ')}`}</span>
-                        <span className="truncate text-[13px] text-ink-soft">{x.body.replace(/<[^>]+>/g, ' ').slice(0, 140)}</span>
-                        <span className="text-[12px] text-muted tabular-nums">
+                        <span className="truncate text-body font-medium text-ink">{x.folder === 'inbox' ? x.fromName : `You → ${x.to.join(', ')}`}</span>
+                        <span className="truncate text-body text-ink-soft">{x.body.replace(/<[^>]+>/g, ' ').slice(0, 140)}</span>
+                        <span className="text-label text-muted tabular-nums">
                           {x.folder === 'drafts' ? 'Draft · ' : ''}
                           {fmtDateTime(x.at)}
                         </span>
@@ -340,7 +340,7 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                           <span className="inline-flex flex-wrap items-center gap-x-2">
                             <span>{followUp ? (!mailLocalMode && m.followUpAt ? `${fmtDateTime(m.followUpAt)} IST` : 'Flagged') : 'None'}</span>
                             {m.folder !== 'drafts' && !mailLocalMode && edit ? (
-                              <button type="button" className="text-[11px] font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy} onClick={() => setFollowDlg(true)}>
+                              <button type="button" className="text-caption font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy} onClick={() => setFollowDlg(true)}>
                                 {m.followUpAt ? 'Change date' : 'Set date'}
                               </button>
                             ) : null}
@@ -424,7 +424,7 @@ function FollowUpDialog({ m, onClose, onSaved }: { m: Mail; onClose: () => void;
               Clear date
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={onClose} disabled={!!busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={!!busy}>
             Cancel
           </Button>
           <Button loading={busy === 'save'} disabled={!!busy} onClick={save}>

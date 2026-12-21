@@ -61,12 +61,12 @@ function PersonPanel({ p }: { p: Person }) {
     ['Franchise', p.franchiseName],
   ]
   return (
-    <div className="grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/50 p-3 text-sm sm:grid-cols-3">
+    <div className="grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/50 p-3 text-body sm:grid-cols-3">
       {rows
         .filter(([, v]) => v)
         .map(([k, v]) => (
           <div key={k}>
-            <div className="text-[11px] uppercase tracking-wide text-muted">{k}</div>
+            <div className="text-caption uppercase tracking-wide text-muted">{k}</div>
             <div className="text-ink">{v}</div>
           </div>
         ))}
@@ -77,7 +77,7 @@ function PersonPanel({ p }: { p: Person }) {
 function AffidavitCaution() {
   return (
     <Alert tone="warning" title="महत्वपूर्ण सावधानी (Important Caution)">
-      <ul className="mt-1 space-y-1.5 text-[13px]">
+      <ul className="mt-1 space-y-1.5 text-body">
         <li>शपथ-पत्र (Affidavit): ₹100 के स्टाम्प पेपर पर नोटरी करवाएं।<br />Get the Affidavit notarized on a ₹100 stamp paper.</li>
         <li>फ़ोटो एवं आधार कार्ड: इसके साथ एक रंगीन पासपोर्ट साइज़ फ़ोटो और आधार कार्ड की फ़ोटोकॉपी संलग्न करें।<br />Attach one colour passport-size photograph and a photocopy of your Aadhaar Card.</li>
         <li>दस्तावेज़ अपलोड करने से पहले अपने Dexter India Representative से पहले बात कर लें।<br />Before uploading the documents, please speak with your Dexter India Representative.</li>
@@ -285,7 +285,7 @@ export function UploadSignedModal({ open, onClose, onDone, kind: fixedKind, site
       description={choice === 'CHQ' ? 'Cheques have their own form (courier, POD and handover details). Pick the site and continue.' : isOther ? 'Recorded as Pending review. A different person verifies it.' : 'The document goes to Under review. A different person approves or rejects it.'}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon={choice === 'CHQ' ? 'arrowRight' : 'send'} loading={busy} onClick={submit}>
@@ -456,7 +456,7 @@ export function ShareOriginalModal({ open, onClose, onDone, siteRef: fixedSite, 
       description="Creates v1.0 of the document with status Action required and notifies the franchisee app users."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="send" loading={busy} onClick={submit}>
@@ -550,7 +550,7 @@ export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalD
       description={`${m.title} · creates ${next} and supersedes ${doc.version}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="send" loading={busy} onClick={submit}>
@@ -587,7 +587,7 @@ export function ShareRevisionModal({ doc, open, onClose, onDone }: { doc: LegalD
         <p className="text-xs text-muted">The previous original stays read-only and is marked superseded.</p>
         {underReview ? (
           <Field error={err.confirm}>
-            <label className="flex items-start gap-2 text-[13px] text-ink">
+            <label className="flex items-start gap-2 text-body text-ink">
               <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => (setConfirmed(e.target.checked), setErr(dropErr('confirm')))} />
               <span>Supersede the signed copy under review and share {next}</span>
             </label>
@@ -633,7 +633,7 @@ export function ReviewModal({ doc, decision, onClose, onDone, signatory }: { doc
       description={`${m.title} · ${doc.version} · ${up?.file ?? ''}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           {decision === 'Approved' ? (
@@ -720,7 +720,7 @@ export function CourierAddModal({ doc, open, onClose, onDone }: { doc: LegalDoc;
       description={`Physical originals of ${DOC_META[doc.kind].short} ${doc.version}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="truck" loading={busy} onClick={submit}>
@@ -809,7 +809,7 @@ export function CourierUpdateModal({ doc, entry, onClose, onDone }: { doc: Legal
       description={entry ? `${entry.direction} · ${entry.courier} AWB ${entry.awb}` : undefined}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>
@@ -883,7 +883,7 @@ export function MyUploadModal({ doc, open, onClose, onDone }: { doc: LegalDoc; o
       description={`${doc.siteId} · ${doc.version}${doc.dueDate ? ` · due ${day(doc.dueDate)}` : ''}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="send" loading={busy} onClick={submit}>

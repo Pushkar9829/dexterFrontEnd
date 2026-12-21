@@ -67,9 +67,9 @@ function Tracking() {
   }
 
   const cols: Col<Row>[] = [
-    { key: 's', header: 'Site ID', render: (r) => <Link to={`/master-data/sites/${encodeURIComponent(r.site.siteId)}`} className="font-medium text-brand-700 hover:underline">{r.site.siteId}</Link> },
+    { key: 's', header: 'Site ID', render: (r) => <Link to={`/projects/site-master/${encodeURIComponent(r.site.siteId)}`} className="font-medium text-brand-700 hover:underline">{r.site.siteId}</Link> },
     { key: 'a', header: 'ATM ID', render: (r) => r.site.atmId },
-    { key: 'f', header: 'Franchise', render: (r) => <><div>{frName(r.site.frId)}</div><div className="text-[11px] text-muted">{r.site.frId}</div></> },
+    { key: 'f', header: 'Franchise', render: (r) => <><div>{frName(r.site.frId)}</div><div className="text-caption text-muted">{r.site.frId}</div></> },
     { key: 'd', header: 'Document', render: (r) => `${LEGAL_SEQUENCE.indexOf(r.doc) + 1}. ${DOC_LABEL[r.doc]}` },
     { key: 'u', header: 'Upload status', render: (r) => <Badge tone={toneOf(r.t.upload)}>{r.t.upload}</Badge> },
     { key: 'v', header: 'Verification', render: (r) => <Badge tone={toneOf(r.t.verification)}>{r.t.verification}</Badge> },
@@ -83,7 +83,7 @@ function Tracking() {
           return <Button size="sm" variant="secondary" icon="file" onClick={() => open(r, 'upload')}>{r.t.upload === 'Pending' ? 'Upload' : 'Upload again'}</Button>
         return (
           <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" onClick={() => open(r, 'verify')}>Verify</Button>
+            <Button variant="success-outline" size="sm" onClick={() => open(r, 'verify')}>Verify</Button>
             <Button size="sm" variant="secondary" onClick={() => open(r, 'reupload')}>Re-upload</Button>
             <Button size="sm" variant="danger-outline" onClick={() => open(r, 'reject')}>Reject</Button>
           </div>
@@ -200,9 +200,9 @@ function ActionModal({ row, mode, onClose }: { row: Row; mode: Mode; onClose: ()
     >
       <div className="space-y-3">
         {mode === 'upload' ? <FilePick entity="Site" purpose="legal" fileRef={row.site.siteId} value={file} onChange={(v) => { setFile(v); setErr('') }} accept=".pdf,.jpg,.jpeg,.png" /> : null}
-        {mode === 'verify' ? <p className="text-[13px] text-ink-soft">You are confirming that the uploaded {DOC_LABEL[row.doc]} has been checked. Its final status becomes Complete.</p> : null}
+        {mode === 'verify' ? <p className="text-body text-ink-soft">You are confirming that the uploaded {DOC_LABEL[row.doc]} has been checked. Its final status becomes Complete.</p> : null}
         <TextAreaField label="Remark" required={mode === 'reject' || mode === 'reupload'} value={remark} onChange={(e: { target: { value: string } }) => { setRemark(e.target.value); setErr('') }} />
-        {err ? <p className="text-[12px] text-danger-700">{err}</p> : null}
+        {err ? <p className="text-label text-danger-700">{err}</p> : null}
       </div>
     </Modal>
   )

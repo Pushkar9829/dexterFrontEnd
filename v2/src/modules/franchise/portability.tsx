@@ -46,15 +46,15 @@ export function FranchisePicker({
 
   if (value)
     return (
-      <div className={cx('flex min-h-9 items-center gap-2 rounded-md border bg-surface px-3 py-1.5 text-[13px]', error ? 'border-danger-600' : 'border-line')}>
+      <div className={cx('flex min-h-9 items-center gap-2 rounded-md border bg-surface px-3 py-1.5 text-body', error ? 'border-danger-600' : 'border-line')}>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-ink">{value.name}</span>
-          <span className="block text-[11px] text-muted tabular-nums">
+          <span className="block text-caption text-muted tabular-nums">
             {TIER_SHORT[value.tier]} · {value.code} · {value.frId} · {value.city}, {value.state} · {value.status}
           </span>
         </span>
         {!disabled ? (
-          <Button size="sm" variant="ghost" onClick={() => (onChange(null), setOpen(true))}>
+          <Button size="sm" variant="edit-outline" onClick={() => (onChange(null), setOpen(true))}>
             Change
           </Button>
         ) : null}
@@ -80,14 +80,14 @@ export function FranchisePicker({
       />
       {open && !disabled ? (
         <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-line bg-white py-1 shadow-lg">
-          {results.loading ? <p className="px-3 py-2 text-[12px] text-muted">Searching…</p> : null}
-          {results.error ? <p className="px-3 py-2 text-[12px] text-danger-600">{results.error}</p> : null}
-          {!results.loading && !results.error && !rows.length ? <p className="px-3 py-2 text-[12px] text-muted">No matching {tier ? TIER_SHORT[tier] : 'franchise'}</p> : null}
+          {results.loading ? <p className="px-3 py-2 text-label text-muted">Searching…</p> : null}
+          {results.error ? <p className="px-3 py-2 text-label text-danger-600">{results.error}</p> : null}
+          {!results.loading && !results.error && !rows.length ? <p className="px-3 py-2 text-label text-muted">No matching {tier ? TIER_SHORT[tier] : 'franchise'}</p> : null}
           {rows.map((f) => (
             <button
               key={f.frId}
               type="button"
-              className="block w-full px-3 py-1.5 text-left text-[13px] hover:bg-surface"
+              className="block w-full px-3 py-1.5 text-left text-body hover:bg-surface"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 onChange(f)
@@ -96,12 +96,12 @@ export function FranchisePicker({
               }}
             >
               <span className="block truncate text-ink">{f.name}</span>
-              <span className="block text-[11px] text-muted tabular-nums">
+              <span className="block text-caption text-muted tabular-nums">
                 {f.code} · {f.frId} · {f.city}, {f.state} · {f.status}
               </span>
             </button>
           ))}
-          {results.data && results.data.total > rows.length ? <p className="px-3 py-1.5 text-[11px] text-muted">Type more to narrow {results.data.total.toLocaleString('en-IN')} matches</p> : null}
+          {results.data && results.data.total > rows.length ? <p className="px-3 py-1.5 text-caption text-muted">Type more to narrow {results.data.total.toLocaleString('en-IN')} matches</p> : null}
         </div>
       ) : null}
     </div>
@@ -133,11 +133,11 @@ export function FileField({ value, onChange, entity, purpose, accept, error }: {
     <div>
       <input ref={ref} type="file" className="hidden" accept={accept} onChange={(e) => pick(e.target.files?.[0])} />
       {value ? (
-        <div className={cx('flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px]', error ? 'border-danger-600' : 'border-line')}>
+        <div className={cx('flex items-center gap-2 rounded-md border px-3 py-1.5 text-body', error ? 'border-danger-600' : 'border-line')}>
           <span className="min-w-0 flex-1 truncate" title={value.name}>
             {value.name}
           </span>
-          <Button size="sm" variant="ghost" icon="x" onClick={() => onChange(null)}>
+          <Button size="sm" variant="danger-outline" icon="x" onClick={() => onChange(null)}>
             Remove
           </Button>
         </div>
@@ -146,7 +146,7 @@ export function FileField({ value, onChange, entity, purpose, accept, error }: {
           Upload
         </Button>
       )}
-      {error ? <p className="mt-1 text-[11px] text-danger-600">{error}</p> : null}
+      {error ? <p className="mt-1 text-caption text-danger-600">{error}</p> : null}
     </div>
   )
 }
@@ -155,7 +155,7 @@ export function FileField({ value, onChange, entity, purpose, accept, error }: {
 export function Pills<T extends string>({ value, options, onChange, label, error, disabled }: { value: T | ''; options: readonly T[]; onChange: (v: T) => void; label?: string; error?: string; disabled?: boolean }) {
   return (
     <div>
-      {label ? <div className="mb-1.5 text-[12px] font-medium text-ink">{label}</div> : null}
+      {label ? <div className="mb-1.5 text-label font-medium text-ink">{label}</div> : null}
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <button
@@ -165,13 +165,13 @@ export function Pills<T extends string>({ value, options, onChange, label, error
             aria-checked={value === o}
             disabled={disabled}
             onClick={() => onChange(o)}
-            className={cx('rounded-full border px-3 py-1 text-[12px] transition-colors disabled:opacity-60', value === o ? 'border-brand-500 bg-brand-50 font-medium text-brand-700' : 'border-line bg-white text-ink-soft hover:border-brand-500')}
+            className={cx('rounded-full border px-3 py-1 text-label transition-colors disabled:opacity-60', value === o ? 'border-brand-500 bg-brand-50 font-medium text-brand-700' : 'border-line bg-white text-ink-soft hover:border-brand-500')}
           >
             {o}
           </button>
         ))}
       </div>
-      {error ? <p className="mt-1 text-[11px] text-danger-600">{error}</p> : null}
+      {error ? <p className="mt-1 text-caption text-danger-600">{error}</p> : null}
     </div>
   )
 }

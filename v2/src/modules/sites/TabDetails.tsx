@@ -98,7 +98,7 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
         edit ? (
           form ? (
             <>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setForm(null), setErrors({}))}>
+              <Button size="sm" variant="danger-outline" icon="x" disabled={busy} onClick={() => (setForm(null), setErrors({}))}>
                 Cancel
               </Button>
               <Button size="sm" icon="check" loading={busy} disabled={busy} onClick={save}>
@@ -106,7 +106,7 @@ function BasicPanel({ site, edit }: { site: Site; edit: boolean }) {
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => setForm(basicOf(site))}>
+            <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setForm(basicOf(site))}>
               Edit
             </Button>
           )
@@ -238,7 +238,7 @@ function CustomPanel({ site, edit }: { site: Site; edit: boolean }) {
         edit && sm.custom.length > 0 ? (
           form ? (
             <>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setForm(null)}>
+              <Button size="sm" variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>
                 Cancel
               </Button>
               <Button size="sm" icon="check" loading={busy} disabled={busy} onClick={() => void save()}>
@@ -246,16 +246,16 @@ function CustomPanel({ site, edit }: { site: Site; edit: boolean }) {
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => setForm(Object.fromEntries(sm.custom.map((c) => [c.key, current[c.key] ?? ''])))}>
+            <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setForm(Object.fromEntries(sm.custom.map((c) => [c.key, current[c.key] ?? ''])))}>
               Edit
             </Button>
           )
         ) : null
       }
     >
-      {meta.error ? <p className="px-4 pt-3 text-[12px] text-danger-700">Could not load custom fields: {meta.error}</p> : null}
+      {meta.error ? <p className="px-4 pt-3 text-label text-danger-700">Could not load custom fields: {meta.error}</p> : null}
       {sm.custom.length === 0 ? (
-        <p className="px-4 py-3 text-[13px] text-muted">No custom fields yet. Super Admin and Admin can add them from Sites › Columns.</p>
+        <p className="px-4 py-3 text-body text-muted">No custom fields yet. Super Admin and Admin can add them from Sites › Columns.</p>
       ) : form ? (
         <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
           {sm.custom.map((c) => (

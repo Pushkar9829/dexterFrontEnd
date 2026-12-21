@@ -186,7 +186,7 @@ export function ProgressTab({ site, edit, readOnly = false }: { site: Site; edit
         onClose={() => !busy && setHold(null)}
         footer={
           <>
-            <Button variant="secondary" disabled={!!busy} onClick={() => setHold(null)}>
+            <Button variant="danger-outline" icon="x" disabled={!!busy} onClick={() => setHold(null)}>
               Cancel
             </Button>
             <Button

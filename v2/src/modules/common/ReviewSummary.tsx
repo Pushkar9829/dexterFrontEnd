@@ -13,7 +13,7 @@ export const REVIEW_STEPS = ['Save', 'View', 'Submit', 'Email', 'Database'] as c
 export function ReviewSteps({ at }: { at: (typeof REVIEW_STEPS)[number] }) {
   const idx = REVIEW_STEPS.indexOf(at)
   return (
-    <ol className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px]" aria-label="Process">
+    <ol className="mb-3 flex flex-wrap items-center gap-1.5 text-label" aria-label="Process">
       {REVIEW_STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-1.5">
           <span className={`rounded-full px-2 py-0.5 font-semibold ${i < idx ? 'bg-success-50 text-success-700' : i === idx ? 'bg-brand-600 text-white' : 'bg-sunken text-muted'}`} aria-current={i === idx ? 'step' : undefined}>
@@ -77,8 +77,8 @@ export function ReviewSummary({
           <dl className="grid gap-x-4 gap-y-2 p-4 sm:grid-cols-2 lg:grid-cols-4">
             {s.items.map((it) => (
               <div key={it.label} className="min-w-0">
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted">{it.label}</dt>
-                <dd className="break-words text-[13px] text-ink">{shown(it.value)}</dd>
+                <dt className="text-caption font-medium uppercase tracking-wide text-muted">{it.label}</dt>
+                <dd className="break-words text-body text-ink">{shown(it.value)}</dd>
               </div>
             ))}
           </dl>
@@ -87,7 +87,7 @@ export function ReviewSummary({
       {email ? (
         <Card className="mb-4">
           <CardHeader title="Email" icon="mail" action={<Badge tone={email.tone ?? 'neutral'} dot>{email.status}</Badge>} />
-          <p className="p-4 text-[13px] text-ink-soft">{email.note}</p>
+          <p className="p-4 text-body text-ink-soft">{email.note}</p>
         </Card>
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">

@@ -191,7 +191,7 @@ export default function Overview() {
             <Card>
               <CardHeader title="Open by state" description={`${d.open.length} open`} />
               <div className="p-4">
-                {d.byState.length ? <BarList items={d.byState.slice(0, 6).map(([label, value]) => ({ label, value }))} /> : <p className="text-[13px] text-muted">No open complaints in this range.</p>}
+                {d.byState.length ? <BarList items={d.byState.slice(0, 6).map(([label, value]) => ({ label, value }))} /> : <p className="text-body text-muted">No open complaints in this range.</p>}
               </div>
             </Card>
           </div>
@@ -203,7 +203,7 @@ export default function Overview() {
               rowKey={(c: ApiComplaint) => c.complaintId}
               onRowClick={(c: ApiComplaint) => navigate(recLink(c.complaintId))}
               minWidth={820}
-              empty={<p className="px-4 py-6 text-center text-[13px] text-muted">Nothing critical or at risk.</p>}
+              empty={<p className="px-4 py-6 text-center text-body text-muted">Nothing critical or at risk.</p>}
               columns={[
                 {
                   key: 'id',
@@ -211,7 +211,7 @@ export default function Overview() {
                   cell: (c: ApiComplaint) => (
                     <span className="block">
                       <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{c.complaintId}</span>
-                      <span className="block max-w-[22rem] truncate text-[11px] text-muted" title={c.title}>{c.title}</span>
+                      <span className="block max-w-[22rem] truncate text-caption text-muted" title={c.title}>{c.title}</span>
                     </span>
                   ),
                 },
@@ -228,7 +228,7 @@ export default function Overview() {
                         <Badge tone={SLA_TONE[s.state]} dot>
                           {s.state}
                         </Badge>{' '}
-                        <span className="text-[11px] text-muted">{s.text}</span>
+                        <span className="text-caption text-muted">{s.text}</span>
                       </span>
                     )
                   },
@@ -243,21 +243,21 @@ export default function Overview() {
             <Card>
               <CardHeader title="Recurring issues" description="Same ATM and category within 30 days" />
               <div className="p-4">
-                {d.byRepeat.length ? <BarList items={d.byRepeat.slice(0, 6).map(([label, value]) => ({ label, value }))} /> : <p className="text-[13px] text-muted">No repeat complaints in this range.</p>}
+                {d.byRepeat.length ? <BarList items={d.byRepeat.slice(0, 6).map(([label, value]) => ({ label, value }))} /> : <p className="text-body text-muted">No repeat complaints in this range.</p>}
               </div>
             </Card>
             <Card>
               <CardHeader title="Escalation load" />
               <ul className="divide-y divide-line">
                 {d.escLoad.map((e) => (
-                  <li key={e.lvl} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
+                  <li key={e.lvl} className="flex items-center justify-between gap-3 px-4 py-2.5 text-body">
                     <span>
                       <span className="font-medium text-ink">L{e.lvl}</span> <span className="text-muted">{e.lvl === 2 ? 'Regional managers / leads' : 'Operations head'}</span>
                     </span>
                     <span className="text-right">
                       <span className="block font-medium text-ink tabular-nums">{e.n} active</span>
                       {e.oldest ? (
-                        <Link to={recLink(e.oldest.complaintId)} className="block text-[11px] text-brand-700 hover:underline">
+                        <Link to={recLink(e.oldest.complaintId)} className="block text-caption text-brand-700 hover:underline">
                           Oldest {e.oldest.complaintId} · {dur(e.age)}
                         </Link>
                       ) : null}
@@ -268,7 +268,7 @@ export default function Overview() {
             </Card>
             <Card>
               <CardHeader title="Turnaround" description="Closed complaints in range" />
-              <ul className="divide-y divide-line text-[13px]">
+              <ul className="divide-y divide-line text-body">
                 <li className="flex justify-between px-4 py-2.5">
                   <span className="text-muted">Median / 90th percentile</span>
                   <span className="font-medium text-ink tabular-nums">{d.tats.length ? `${hours(percentile(d.tats, 0.5))} / ${hours(percentile(d.tats, 0.9))}` : '—'}</span>

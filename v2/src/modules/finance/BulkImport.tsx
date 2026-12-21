@@ -60,7 +60,7 @@ export function BulkImportModal({ cfg, onClose, onDone }: { cfg: Register; onClo
         </>
       }
     >
-      <div className="space-y-3 text-[13px]">
+      <div className="space-y-3 text-body">
         <p className="text-muted">
           Columns: <span className="text-ink">{cfg.bulkImport?.columns.join(' | ')}</span>
         </p>
@@ -72,7 +72,7 @@ export function BulkImportModal({ cfg, onClose, onDone }: { cfg: Register; onClo
             setFile(e.target.files?.[0] ?? null)
             setRes(null)
           }}
-          className="block w-full text-[13px] file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700"
+          className="block w-full text-body file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand-700"
         />
         {res ? (
           <Alert tone={res.errors.length ? 'warning' : 'success'} title={res.dryRun ? `Check: ${res.valid} of ${res.total} rows can be saved` : `${res.created.length} of ${res.total} rows saved as drafts`}>

@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { COMPANY, TEAM_LEADERS, TRANSFER_TYPES, type TransferScope, type TransferType } from '@/data/network'
 import { patchTransferMeta, portExtraStore, saveTransferDraft, scopeHelp, TYPE_RULES, type TransferDraft } from '@/pages/franchise/transfer/model'
-import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -246,13 +246,13 @@ function TransferForm() {
   return (
     <div data-crisp-page className={`max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
+        info="NOC-based transfer (§6.2). The request goes through NOC, new parent acceptance, CRM verification and Super Admin approval."
         title="New transfer request"
         breadcrumbs={[
           { label: 'Franchise mapping', to: '/franchise/transfers' },
           ...(subject && frParam === subject.frId ? [{ label: subject.name, to: `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` }] : []),
         ]}
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">NOC-based transfer (§6.2). The request goes through NOC, new parent acceptance, CRM verification and Super Admin approval.</p>
       {!canCreate ? (
         <Alert tone="warning" className="mb-3" title="You cannot raise transfers">
           Raising a transfer needs Franchise › Create. You can fill the form and save a draft.
@@ -283,12 +283,12 @@ function TransferForm() {
                 onClick={() => pickType(t.type)}
                 className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${type === t.type ? 'border-brand-500 bg-brand-50' : 'border-line bg-white hover:border-brand-500'}`}
               >
-                <div className={`text-[13px] font-medium ${type === t.type ? 'text-brand-700' : 'text-ink'}`}>{t.type}</div>
-                <div className="mt-0.5 text-[11px] text-muted">{t.desc}</div>
+                <div className={`text-body font-medium ${type === t.type ? 'text-brand-700' : 'text-ink'}`}>{t.type}</div>
+                <div className="mt-0.5 text-caption text-muted">{t.desc}</div>
               </button>
             ))}
           </div>
-          {errors.type ? <p className="px-4 pb-3 text-[11px] text-danger-600">{errors.type}</p> : null}
+          {errors.type ? <p className="px-4 pb-3 text-caption text-danger-600">{errors.type}</p> : null}
         </Card>
 
         {type && rules ? (
@@ -323,45 +323,45 @@ function TransferForm() {
                 </Field>
                 <div>
                   <Pills label="Transfer scope *" value={scope} options={rules.scopes} onChange={pickScope} error={errors.scope} />
-                  {scope ? <p className="mt-2 text-[12px] text-muted">{scopeHelp(type, scope)}</p> : null}
+                  {scope ? <p className="mt-2 text-label text-muted">{scopeHelp(type, scope)}</p> : null}
                 </div>
               </div>
 
               {subjectKind === 'SMF' && scope === 'MF' && subject ? (
                 <div className="border-t border-line p-4">
-                  <div className="mb-1.5 text-[12px] font-medium text-ink">MFs to move *</div>
+                  <div className="mb-1.5 text-label font-medium text-ink">MFs to move *</div>
                   <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-2">
                     {(children.data ?? []).filter((c) => c.tier === 'Master').map((m) => (
-                      <label key={m.frId} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[13px] hover:bg-surface">
+                      <label key={m.frId} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-body hover:bg-surface">
                         <input type="checkbox" checked={memberIds.includes(m.frId)} onChange={() => (toggle(memberIds, setMemberIds, m.frId), clear('memberIds'))} />
                         {m.name} <span className="text-muted">({m.code})</span>
                       </label>
                     ))}
-                    {children.loading ? <span className="px-2 py-1.5 text-[12px] text-muted">Loading…</span> : !(children.data ?? []).some((c) => c.tier === 'Master') ? <span className="px-2 py-1.5 text-[12px] text-muted">This SMF has no active MFs.</span> : null}
+                    {children.loading ? <span className="px-2 py-1.5 text-label text-muted">Loading…</span> : !(children.data ?? []).some((c) => c.tier === 'Master') ? <span className="px-2 py-1.5 text-label text-muted">This SMF has no active MFs.</span> : null}
                   </div>
-                  {errors.memberIds ? <p className="mt-1 text-[11px] text-danger-600">{errors.memberIds}</p> : null}
+                  {errors.memberIds ? <p className="mt-1 text-caption text-danger-600">{errors.memberIds}</p> : null}
                 </div>
               ) : null}
 
               {selectedSites && subjectId ? (
                 <div className="border-t border-line p-4">
-                  <div className="mb-1.5 text-[12px] font-medium text-ink">
+                  <div className="mb-1.5 text-label font-medium text-ink">
                     Sites to transfer * <span className="font-normal text-muted">({siteIds.length} selected)</span>
                   </div>
                   {subjectKind === 'FR' ? (
                     <div className="grid max-h-64 gap-1 overflow-y-auto rounded-lg border border-line p-2 sm:grid-cols-2">
                       {(sites.data ?? []).map((s) => (
-                        <label key={s.siteId} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[13px] hover:bg-surface">
+                        <label key={s.siteId} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-body hover:bg-surface">
                           <input type="checkbox" checked={siteIds.includes(s.siteId)} onChange={() => (toggle(siteIds, setSiteIds, s.siteId), clear('siteIds'))} />
                           <span className="font-medium tabular-nums">{s.siteId}</span> <span className="text-muted">ATM {s.atmId ?? '—'} · {s.location ?? ''}</span>
                         </label>
                       ))}
-                      {sites.loading ? <span className="px-2 py-1.5 text-[12px] text-muted">Loading…</span> : !(sites.data ?? []).length ? <span className="px-2 py-1.5 text-[12px] text-muted">No sites found for this party in Site master.</span> : null}
+                      {sites.loading ? <span className="px-2 py-1.5 text-label text-muted">Loading…</span> : !(sites.data ?? []).length ? <span className="px-2 py-1.5 text-label text-muted">No sites found for this party in Site master.</span> : null}
                     </div>
                   ) : (
                     <Alert tone="warning">The server moves selected sites only between franchises (the sites must belong to the franchise being transferred). For a Team Leader, use “Entire Network”.</Alert>
                   )}
-                  {errors.siteIds ? <p className="mt-1 text-[11px] text-danger-600">{errors.siteIds}</p> : null}
+                  {errors.siteIds ? <p className="mt-1 text-caption text-danger-600">{errors.siteIds}</p> : null}
                 </div>
               ) : null}
             </Card>
@@ -437,11 +437,12 @@ function TransferForm() {
           </>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link to={subject && frParam === subject.frId ? `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` : '/franchise/transfers'} className="text-sm text-brand-700 hover:underline">
-            Back
-          </Link>
-          <Button variant="secondary" icon="file" onClick={saveDraft} disabled={busy}>
+        {/* 20.12.2026 (UI): same action bar as the exit form: Cancel (red outline, goes where Back went), Save draft, Submit */}
+        <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="x" onClick={() => navigate(subject && frParam === subject.frId ? `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` : '/franchise/transfers')}>
+            Cancel
+          </Button>
+          <Button variant="brand-outline" icon="file" onClick={saveDraft} disabled={busy}>
             Save draft
           </Button>
           <Button icon="arrowRight" loading={busy} disabled={!canCreate} onClick={submit}>

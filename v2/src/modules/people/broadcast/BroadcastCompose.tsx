@@ -211,7 +211,7 @@ function ComposeForm({ id }: { id?: string }) {
   if (!loaded) return <Loading />
 
   const check = (label: string, checked: boolean, onChange: () => void) => (
-    <label key={label} className="flex items-center gap-2 text-[13px] text-ink">
+    <label key={label} className="flex items-center gap-2 text-body text-ink">
       <input type="checkbox" checked={checked} onChange={onChange} />
       {label}
     </label>
@@ -266,7 +266,7 @@ function ComposeForm({ id }: { id?: string }) {
                     <Badge tone="neutral">
                       {f.attachment.name} · {f.attachment.sizeKb.toLocaleString('en-IN')} KB
                     </Badge>
-                    <Button size="sm" variant="ghost" icon="x" onClick={() => set('attachment', undefined)}>
+                    <Button size="sm" variant="danger-outline" icon="x" onClick={() => set('attachment', undefined)}>
                       Remove
                     </Button>
                   </>
@@ -284,11 +284,11 @@ function ComposeForm({ id }: { id?: string }) {
             <div className="grid gap-4 p-4">
               {errors.audience ? <Alert tone="error">{errors.audience}</Alert> : null}
               <div className="flex flex-wrap gap-6">
-                <label className="flex items-center gap-2 text-[13px] text-ink">
+                <label className="flex items-center gap-2 text-body text-ink">
                   <Switch checked={f.audience.allStaff} onChange={(v: boolean) => setAud({ allStaff: v })} label="All staff" />
                   All staff
                 </label>
-                <label className="flex items-center gap-2 text-[13px] text-ink">
+                <label className="flex items-center gap-2 text-body text-ink">
                   <Switch checked={f.audience.allFranchisees} onChange={(v: boolean) => setAud({ allFranchisees: v })} label="All franchisees" />
                   All franchisees
                 </label>
@@ -358,7 +358,7 @@ function ComposeForm({ id }: { id?: string }) {
                   <MasterSelect id="bc-lvl" masterKey="broadcastApprovalLevels" value={f.approvalLevel} onChange={(v) => set('approvalLevel', v)} current={orig?.approvalLevel} fallback={APPROVAL_LEVELS} />
                 </Field>
               </div>
-              <label className="flex items-center gap-2 text-[13px] text-ink">
+              <label className="flex items-center gap-2 text-body text-ink">
                 <Switch checked={f.ackRequired} onChange={(v: boolean) => set('ackRequired', v)} label="Acknowledgement required" />
                 Recipients must acknowledge
               </label>
@@ -368,7 +368,7 @@ function ComposeForm({ id }: { id?: string }) {
 
         <Card className="self-start lg:sticky lg:top-4">
           <CardHeader title="Preview" icon="eye" />
-          <div className="grid gap-2 p-4 text-[13px]">
+          <div className="grid gap-2 p-4 text-body">
             <div className="flex flex-wrap gap-1.5">
               <Badge tone={B_PRIORITY_TONE[f.priority]}>{f.priority}</Badge>
               <Badge tone="neutral">{f.type}</Badge>
@@ -377,7 +377,7 @@ function ComposeForm({ id }: { id?: string }) {
             <p className="font-semibold text-ink">{f.title || 'Title'}</p>
             {f.subject ? <p className="text-ink-soft">{f.subject}</p> : null}
             <p className="line-clamp-[10] whitespace-pre-wrap text-ink-soft">{f.message || 'Your message appears here.'}</p>
-            <dl className="mt-2 grid gap-1 border-t border-line pt-2 text-[12px]">
+            <dl className="mt-2 grid gap-1 border-t border-line pt-2 text-label">
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">To</dt>
                 <dd className="text-right text-ink">{f.audienceLabel.trim() || audienceText || '—'}</dd>
@@ -391,7 +391,7 @@ function ComposeForm({ id }: { id?: string }) {
                 <dd className="text-right text-ink">{f.publishType === 'Scheduled' && f.scheduledFor ? fmtDateTime(localInputToIso(f.scheduledFor)) : 'On approval'}</dd>
               </div>
             </dl>
-            <p className="text-[11px] text-muted">The recipient count is worked out by the server when you save.</p>
+            <p className="text-caption text-muted">The recipient count is worked out by the server when you save.</p>
           </div>
         </Card>
       </div>

@@ -122,12 +122,12 @@ export default function AtmAuditTrail() {
             empty={<EmptyState icon={values.q ? 'search' : 'atm'} title={values.q ? 'No ATM matches' : 'No ATMs yet'} />}
             columns={[
               { key: 'sr', header: 'Sr. No.', cell: (r: AtmRow) => <span className="text-muted tabular-nums">{(page - 1) * limit + (list.data?.items.indexOf(r) ?? 0) + 1}</span> },
-              { key: 'atm', header: 'ATM ID', cell: (r: AtmRow) => <span className="font-mono text-[12.5px] whitespace-nowrap">{r.atmId}</span> },
+              { key: 'atm', header: 'ATM ID', cell: (r: AtmRow) => <span className="font-mono text-body whitespace-nowrap">{r.atmId}</span> },
               {
                 key: 'site',
                 header: 'Site ID',
                 cell: (r: AtmRow) => (
-                  <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+                  <Link to={`/projects/site-master/${encodeURIComponent(r.siteId)}`} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
                     {r.siteId}
                   </Link>
                 ),
@@ -138,7 +138,7 @@ export default function AtmAuditTrail() {
                 cell: (r: AtmRow) => (
                   <span className="block max-w-[16rem]">
                     <span className="block truncate font-medium" title={r.franchiseName}>{r.franchiseName || '—'}</span>
-                    <span className="block text-[11px] text-muted tabular-nums">{r.frId}</span>
+                    <span className="block text-caption text-muted tabular-nums">{r.frId}</span>
                   </span>
                 ),
               },

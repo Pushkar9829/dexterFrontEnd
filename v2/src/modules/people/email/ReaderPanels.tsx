@@ -88,7 +88,7 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
       <Card>
         <CardHeader title="Related record" icon="folder" />
         {link ? (
-          <div className="px-4 py-3 text-[13px]">
+          <div className="px-4 py-3 text-body">
             <div className="flex items-center gap-2">
               <Link to={caseHref(link.refId)} className="font-semibold text-brand-700 tabular-nums hover:underline" title="Open the case email history">
                 {link.refId}
@@ -122,21 +122,21 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
                 ]}
               />
             ) : (
-              <p className="mt-2 text-[12px] text-muted">No complaint or task with this id that your role can open.</p>
+              <p className="mt-2 text-label text-muted">No complaint or task with this id that your role can open.</p>
             )}
             <div className="mt-2 flex flex-wrap gap-2">
-              <Link to={composeHref(undefined, undefined, { tracker: link.refId, module: link.module })} className="text-[12px] text-brand-700 hover:underline">
+              <Link to={composeHref(undefined, undefined, { tracker: link.refId, module: link.module })} className="text-label text-brand-700 hover:underline">
                 New mail on this record
               </Link>
               {canLink && m.folder !== 'drafts' ? (
-                <button type="button" disabled={saving} className="text-[12px] text-muted hover:text-ink disabled:opacity-50" onClick={() => void setLink(null)}>
+                <button type="button" disabled={saving} className="text-label text-muted hover:text-ink disabled:opacity-50" onClick={() => void setLink(null)}>
                   Remove link
                 </button>
               ) : null}
             </div>
           </div>
         ) : (
-          <div className="space-y-2 px-4 py-3 text-[13px]">
+          <div className="space-y-2 px-4 py-3 text-body">
             <p className="text-muted">No record linked to this mail.</p>
             {canLink && m.folder !== 'drafts' ? (
               <>
@@ -153,15 +153,15 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
                         >
                           <span className="font-medium text-ink tabular-nums">{x.refId}</span>
                           <span className="truncate text-ink-soft">{x.label}</span>
-                          <span className="ml-auto text-[11px] text-muted">{x.module}</span>
+                          <span className="ml-auto text-caption text-muted">{x.module}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                 ) : q.trim().length >= 2 && !found.loading ? (
-                  <p className="text-[12px] text-muted">No matching complaints or tasks.</p>
+                  <p className="text-label text-muted">No matching complaints or tasks.</p>
                 ) : null}
-                <p className="text-[11px] text-muted">
+                <p className="text-caption text-muted">
                   {mailLocalMode
                     ? 'No backend: this link is kept in this browser.'
                     : 'Links your copy of this mail; it then shows in that record’s email timeline. Replies you send from here carry the link.'}
@@ -177,7 +177,7 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
         {items.length ? (
           <ol className="space-y-3 px-4 py-3">
             {items.map((e, i) => (
-              <li key={`${e.mailId ?? 'ev'}-${i}`} className="flex gap-2.5 text-[12px]">
+              <li key={`${e.mailId ?? 'ev'}-${i}`} className="flex gap-2.5 text-label">
                 <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700">
                   <Icon name={ICON[e.kind]} size={11} />
                 </span>
@@ -199,7 +199,7 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
             ))}
           </ol>
         ) : (
-          <p className="px-4 py-3 text-[12px] text-muted">{timeline.loading ? 'Loading…' : 'No other messages.'}</p>
+          <p className="px-4 py-3 text-label text-muted">{timeline.loading ? 'Loading…' : 'No other messages.'}</p>
         )}
       </Card>
     </>
@@ -249,13 +249,13 @@ export function AssistantPanel({ m, thread, canReply }: { m: Mail; thread: Mail[
         </Button>
         {out ? (
           <div className="rounded-md border border-brand-100 bg-brand-50 p-3">
-            <p className="mb-1 flex items-center justify-between text-[11px] font-medium text-brand-800">
+            <p className="mb-1 flex items-center justify-between text-caption font-medium text-brand-800">
               Rule-based suggestion
               <button type="button" aria-label="Dismiss" className="text-muted hover:text-ink" onClick={() => setOut(null)}>
                 <Icon name="x" size={13} />
               </button>
             </p>
-            <p className="text-[12px] whitespace-pre-line text-ink">{out.text}</p>
+            <p className="text-label whitespace-pre-line text-ink">{out.text}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
                 size="sm"

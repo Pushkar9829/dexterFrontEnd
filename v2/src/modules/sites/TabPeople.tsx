@@ -87,11 +87,11 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
       >
         {!cur && instEng.length ? (
           <div>
-            <p className="px-4 pt-3 text-[12px] text-muted">From installation {inst!.id}{inst!.status === 'Approved' ? '' : ' (awaiting approval)'} · Stage 7 engineer contacts</p>
+            <p className="px-4 pt-3 text-label text-muted">From installation {inst!.id}{inst!.status === 'Approved' ? '' : ' (awaiting approval)'} · Stage 7 engineer contacts</p>
             <Facts items={instEng.map(([label, name, mob]) => ({ label, value: <Val v={mob ? `${name} · ${mob}` : name} /> }))} />
           </div>
         ) : !cur ? (
-          <p className="px-4 py-3 text-[13px] text-muted">No {isEng ? 'engineer' : 'manager / RM'} mapped to this site yet.</p>
+          <p className="px-4 py-3 text-body text-muted">No {isEng ? 'engineer' : 'manager / RM'} mapped to this site yet.</p>
         ) : isEng ? (
           <Facts
             items={[
@@ -124,7 +124,7 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
               rows={site.engineerHistory}
               rowKey={(h: EngHist) => `${h.engineerId}-${h.removedOn}-${site.engineerHistory.indexOf(h)}`}
               minWidth={760}
-              empty={<p className="px-4 pb-3 text-[13px] text-muted">No earlier assignments.</p>}
+              empty={<p className="px-4 pb-3 text-body text-muted">No earlier assignments.</p>}
               columns={[
                 { key: 'n', header: 'Engineer', cell: (h: EngHist) => h.name },
                 { key: 'id', header: 'ID', cell: (h: EngHist) => h.engineerId },
@@ -140,7 +140,7 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
               rows={site.managerHistory}
               rowKey={(h: MgrHist) => `${h.managerId}-${h.removedOn}-${site.managerHistory.indexOf(h)}`}
               minWidth={760}
-              empty={<p className="px-4 pb-3 text-[13px] text-muted">No earlier assignments.</p>}
+              empty={<p className="px-4 pb-3 text-body text-muted">No earlier assignments.</p>}
               columns={[
                 { key: 'n', header: 'Manager / RM', cell: (h: MgrHist) => h.name },
                 { key: 'c', header: 'Emp code', cell: (h: MgrHist) => h.empCode },
@@ -161,7 +161,7 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
         onClose={() => !busy && setPick(null)}
         footer={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setPick(null)}>
+            <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setPick(null)}>
               Cancel
             </Button>
             <Button icon="check" loading={busy} disabled={busy} onClick={save}>

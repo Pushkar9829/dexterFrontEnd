@@ -96,8 +96,8 @@ export function SourcePicker({
                 : undefined
             }
           />
-          {f[codeKey] ? <p className="text-[11px] text-muted">{type === 'Employee' ? 'Employee code' : 'Vendor code'}: <span className="font-medium text-ink">{f[codeKey]}</span></p> : null}
-          {type === 'Vendor' && !vendors.length && !c.readOnly ? <p className="text-[11px] text-muted">No vendors registered yet{canRegister ? ' — use "Register a new vendor" in the list.' : '. Ask an Admin to register the vendor in Master Data › Category masters › Vendors.'}</p> : null}
+          {f[codeKey] ? <p className="text-caption text-muted">{type === 'Employee' ? 'Employee code' : 'Vendor code'}: <span className="font-medium text-ink">{f[codeKey]}</span></p> : null}
+          {type === 'Vendor' && !vendors.length && !c.readOnly ? <p className="text-caption text-muted">No vendors registered yet{canRegister ? ' — use "Register a new vendor" in the list.' : '. Ask an Admin to register the vendor in Master Data › Category masters › Vendors.'}</p> : null}
         </div>
       </Field>
       {register !== null ? (
@@ -146,7 +146,7 @@ function RegisterVendor({ initial, onClose, onSaved }: { initial: string; onClos
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button onClick={save} loading={busy}>

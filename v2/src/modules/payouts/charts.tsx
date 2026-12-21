@@ -9,7 +9,7 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0
 
 export function Legend({ items }: { items: { name: string; color: string; value?: ReactNode }[] }) {
   return (
-    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-soft">
       {items.map((s) => (
         <li key={s.name} className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
@@ -65,7 +65,7 @@ export function Bars({ data, x, series, format = String, stacked = false, height
       </div>
       <div className="mt-1 flex gap-2">
         {data.map((d) => (
-          <span key={String(d[x])} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted" title={String(d[x])}>
+          <span key={String(d[x])} className="min-w-0 flex-1 truncate text-center text-caption text-muted" title={String(d[x])}>
             {d[x]}
           </span>
         ))}
@@ -83,7 +83,7 @@ export function HBars({ data, y, series, format = String }: { data: Row[]; y: st
       <ul className="space-y-2">
         {data.map((d) => (
           <li key={String(d[y])} className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-2">
-            <span className="truncate text-[11px] text-ink-soft" title={String(d[y])}>
+            <span className="truncate text-caption text-ink-soft" title={String(d[y])}>
               {d[y]}
             </span>
             <span className="space-y-0.5">
@@ -92,7 +92,7 @@ export function HBars({ data, y, series, format = String }: { data: Row[]; y: st
                 return (
                   <span key={s.key} className="flex items-center gap-1.5" title={`${d[y]} · ${s.name}: ${format(v)}`}>
                     <span className="h-2.5 rounded-sm" style={{ width: `${(Math.abs(v) / max) * 85}%`, minWidth: v ? 2 : 0, background: s.color }} />
-                    <span className="text-[10px] whitespace-nowrap text-muted tabular-nums">{format(v)}</span>
+                    <span className="text-caption whitespace-nowrap text-muted tabular-nums">{format(v)}</span>
                   </span>
                 )
               })}
@@ -133,7 +133,7 @@ export function Lines({ data, x, series, format = String, height = 200 }: { data
           )),
         )}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-muted">
+      <div className="mt-1 flex justify-between text-caption text-muted">
         {data.map((d) => (
           <span key={String(d[x])}>{d[x]}</span>
         ))}
@@ -167,7 +167,7 @@ export function Donut({ data, center, format = String, hole = true }: { data: { 
         </svg>
         {center ? <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">{center}</div> : null}
       </div>
-      <ul className="w-full space-y-1.5 text-[11.5px]">
+      <ul className="w-full space-y-1.5 text-label">
         {data.map((d) => (
           <li key={d.name} className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: d.color }} />

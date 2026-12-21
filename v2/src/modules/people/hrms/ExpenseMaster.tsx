@@ -48,7 +48,7 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
       {/* one-line note (full text on hover) */}
       <p
-        className="shrink-0 truncate border-b border-[#e5e9f0] bg-[#f6f8fb] px-3 py-1.5 text-[12px] text-ink-soft sm:px-4"
+        className="shrink-0 truncate border-b border-[#e5e9f0] bg-[#f6f8fb] px-3 py-1.5 text-label text-ink-soft sm:px-4"
         title={
           masterOnServer
             ? 'Claims can only use active heads. The receipt rule and the per-line limit are checked by the server on every claim line; the monthly cap per employee is checked when a claim is submitted (drafts may go over it).'
@@ -61,7 +61,7 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
       </p>
       {/* 19.12.2026 (design system): count left; search, Filters and actions right */}
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-        <p className="text-[13px] text-muted">
+        <p className="text-body text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length === heads.length ? rows.length : `${rows.length} of ${heads.length}`}</span> {heads.length === 1 ? 'expense head' : 'expense heads'} · {heads.filter((h) => h.active).length} active
         </p>
         <span className="flex-1" />
@@ -133,14 +133,14 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
                 canEdit ? (
                   <Button
                     size="sm"
-                    variant="danger-outline"
+                   
                     icon="trash"
                     aria-label={`Delete ${h.name}`}
                     onClick={(e: React.MouseEvent) => {
                       e.stopPropagation()
                       setDeleting(h)
                     }}
-                  >
+                   variant="danger-outline">
                     Delete
                   </Button>
                 ) : null,
@@ -203,7 +203,7 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
       description={masterOnServer ? 'Applies to new claims and claim edits.' : 'Stored in this browser.'}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={() => void save()} loading={saving}>
@@ -238,11 +238,11 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
         <Field label="Monthly cap" hint="Leave empty for no cap" htmlFor="hd-cap">
           <MoneyInput id="hd-cap" value={f.monthlyCapPaise} onChange={(v: number | null) => set({ monthlyCapPaise: v || null })} />
         </Field>
-        <label className="flex items-center gap-2 text-[13px] text-ink-soft">
+        <label className="flex items-center gap-2 text-body text-ink-soft">
           <Switch checked={f.receiptMandatory} onChange={(v: boolean) => set({ receiptMandatory: v })} label="Receipt mandatory" />
           Receipt mandatory
         </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink-soft">
+        <label className="flex items-center gap-2 text-body text-ink-soft">
           <Switch checked={f.active} onChange={(v: boolean) => set({ active: v })} label="Active" />
           Active
         </label>

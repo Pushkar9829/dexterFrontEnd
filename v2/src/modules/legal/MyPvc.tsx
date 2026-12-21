@@ -118,7 +118,7 @@ export default function MyPvc() {
             <Card>
               <CardHeader title="PVC reminders" icon="bell" description={policy.acknowledgementRequired ? 'Please acknowledge each reminder' : undefined} />
               {notifications.length ? (
-                <ul className="divide-y divide-line text-[13px]">
+                <ul className="divide-y divide-line text-body">
                   {notifications.map((n) => (
                     <li key={n.notificationId} className="px-4 py-2">
                       <div className="flex items-center justify-between gap-2">
@@ -126,7 +126,7 @@ export default function MyPvc() {
                         <PvcPill status={n.status} />
                       </div>
                       <p className="text-xs text-muted">{n.text}</p>
-                      <p className="text-[11px] text-subtle">{when(n.sentAt ?? n.scheduledAt)}</p>
+                      <p className="text-caption text-subtle">{when(n.sentAt ?? n.scheduledAt)}</p>
                       {open.includes(n) ? (
                         <Button size="sm" variant="secondary" icon="check" className="mt-1" onClick={() => ack(n)}>
                           Acknowledge
@@ -136,13 +136,13 @@ export default function MyPvc() {
                   ))}
                 </ul>
               ) : (
-                <p className="px-4 py-3 text-[13px] text-muted">No reminders.</p>
+                <p className="px-4 py-3 text-body text-muted">No reminders.</p>
               )}
             </Card>
             {reports.length ? (
               <Card>
                 <CardHeader title="My team's PVC" icon="users" />
-                <ul className="divide-y divide-line text-[13px]">
+                <ul className="divide-y divide-line text-body">
                   {reports.map((r) => (
                     <li key={r.personId} className="flex items-center justify-between gap-2 px-4 py-2">
                       <span>

@@ -208,7 +208,7 @@ export default function Notifications() {
         </div>
 
         {selected.length ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
             <span className="font-medium text-brand-800">{selected.length} selected</span>
             <Button size="sm" variant="secondary" icon="check" onClick={() => void markSelectedRead()}>
               Mark read
@@ -263,7 +263,7 @@ export default function Notifications() {
                       <span className={n.read ? 'block max-w-[28rem] truncate text-ink-soft' : 'block max-w-[28rem] truncate font-medium text-ink'} title={n.title}>
                         {n.title}
                       </span>
-                      <span className="block text-[11px] text-muted tabular-nums">{n.id}</span>
+                      <span className="block text-caption text-muted tabular-nums">{n.id}</span>
                     </span>
                   </span>
                 ),
@@ -275,7 +275,7 @@ export default function Notifications() {
                 cell: (n: Note) => (
                   <span className="block">
                     <span className="block text-ink-soft">{n.module ?? '—'}</span>
-                    {n.refId ? <span className="block text-[11px] text-muted tabular-nums">{n.refId}</span> : null}
+                    {n.refId ? <span className="block text-caption text-muted tabular-nums">{n.refId}</span> : null}
                   </span>
                 ),
               },
@@ -299,7 +299,7 @@ export default function Notifications() {
                         Mark read
                       </Button>
                     ) : null}
-                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => go(n)}>
+                    <Button size="sm" variant="brand-outline" iconRight="arrowRight" onClick={() => go(n)}>
                       Open
                     </Button>
                   </span>
@@ -324,7 +324,7 @@ export default function Notifications() {
                   Mark read
                 </Button>
               ) : null}
-              <Button iconRight="arrowRight" onClick={() => (go(open), setOpen(null))}>
+              <Button variant="brand-outline" iconRight="arrowRight" onClick={() => (go(open), setOpen(null))}>
                 Open in {open.module ?? 'module'}
               </Button>
             </>
@@ -333,7 +333,7 @@ export default function Notifications() {
       >
         {open ? (
           <>
-            <p className="mb-3 text-[13px] text-ink">{open.title}</p>
+            <p className="mb-3 text-body text-ink">{open.title}</p>
             <DetailList
               items={[
                 { label: 'Notice ID', value: <span className="tabular-nums">{open.id}</span> },

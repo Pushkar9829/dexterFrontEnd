@@ -273,7 +273,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
       {!existing ? <p className="-mt-2 text-xs text-muted">Define when the email goes out, to which hierarchy level, and with what content.</p> : null}
 
       {draftAt ? (
-        <Alert tone="warning" action={<Button size="sm" variant="ghost" icon="x" onClick={discardDraft}>Discard draft</Button>}>
+        <Alert tone="warning" action={<Button size="sm" variant="danger-outline" icon="x" onClick={discardDraft}>Discard draft</Button>}>
           Unsubmitted draft saved {fmtDT(draftAt)}. The live template is unchanged until you submit.
         </Alert>
       ) : null}
@@ -317,7 +317,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
               <p className="text-xs text-muted">Click a variable to insert it where the cursor is (subject or body). Values are fetched from the module record at send time.</p>
               <div className="flex flex-wrap gap-1.5">
                 {TEMPLATE_VARS.map((v) => (
-                  <button key={v} type="button" disabled={!editable} onClick={() => insertVar(v)} className="rounded-md border border-brand-100 bg-brand-50 px-2 py-1 font-mono text-[11px] text-brand-700 hover:bg-brand-100 disabled:opacity-50">
+                  <button key={v} type="button" disabled={!editable} onClick={() => insertVar(v)} className="rounded-md border border-brand-100 bg-brand-50 px-2 py-1 font-mono text-caption text-brand-700 hover:bg-brand-100 disabled:opacity-50">
                     {v}
                   </button>
                 ))}
@@ -327,7 +327,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
                   <Input id="tpl-subject" ref={subjectRef} invalid={!!err.subject} value={f.subject} onFocus={() => setFocus('subject')} onChange={(e: { target: { value: string } }) => set('subject', val(e))} className={focus === 'subject' ? 'ring-2 ring-brand-500/10' : ''} />
                 </Field>
                 <Field label="Email body" required error={err.body} htmlFor="tpl-body">
-                  <Textarea id="tpl-body" ref={bodyRef} rows={10} invalid={!!err.body} value={f.body} onFocus={() => setFocus('body')} onChange={(e: { target: { value: string } }) => set('body', val(e))} className={`font-mono text-[12px] ${focus === 'body' ? 'ring-2 ring-brand-500/10' : ''}`} />
+                  <Textarea id="tpl-body" ref={bodyRef} rows={10} invalid={!!err.body} value={f.body} onFocus={() => setFocus('body')} onChange={(e: { target: { value: string } }) => set('body', val(e))} className={`font-mono text-label ${focus === 'body' ? 'ring-2 ring-brand-500/10' : ''}`} />
                 </Field>
               </fieldset>
             </div>
@@ -378,7 +378,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
         <div className="space-y-4">
           <Card>
             <CardHeader title="Live preview" description="sample values" icon="eye" />
-            <div className="space-y-2 p-4 text-[12px]">
+            <div className="space-y-2 p-4 text-label">
               {recipients.map((r) => (
                 <div key={r.kind} className="flex gap-2">
                   <span className="w-9 shrink-0 font-semibold text-muted">{r.kind}</span>
@@ -400,16 +400,16 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
                 <span className="w-9 shrink-0 font-semibold text-muted">Subj.</span>
                 <span className="font-semibold text-ink">{f.subject ? fill(f.subject, sample) : '—'}</span>
               </div>
-              <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 font-sans text-[12px] whitespace-pre-wrap text-ink-soft">{f.body ? fill(f.body, sample) : 'Body preview appears here.'}</pre>
+              <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 font-sans text-label whitespace-pre-wrap text-ink-soft">{f.body ? fill(f.body, sample) : 'Body preview appears here.'}</pre>
             </div>
           </Card>
 
           <Card>
             <CardHeader title={`Hierarchy & escalation for ${f.module || 'module'}`} action={<Link to="/setup/hierarchy" className="text-xs font-medium text-brand-700 hover:underline">Edit matrix</Link>} />
             {!f.module ? (
-              <p className="p-4 text-[12px] text-muted">Select a module to see who receives this template.</p>
+              <p className="p-4 text-label text-muted">Select a module to see who receives this template.</p>
             ) : (
-              <table className="w-full text-[12px]">
+              <table className="w-full text-label">
                 <tbody>
                   {rules.map((r) => (
                     <tr key={r.level} className={`border-b border-line last:border-0 ${r.level === f.escalationLevel ? 'bg-brand-50/60' : ''}`}>
@@ -427,7 +427,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
           {existing ? (
             <Card>
               <CardHeader title="Version history" />
-              <ul className="divide-y divide-line text-[12px]">
+              <ul className="divide-y divide-line text-label">
                 {[...existing.history].reverse().map((v) => (
                   <li key={`${v.version}-${v.at}`} className="px-4 py-2.5">
                     <div className="flex justify-between gap-2">
@@ -447,9 +447,9 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
           <Card>
             <CardHeader title="Recent email log" action={<Link to="/setup/email-log" className="text-xs font-medium text-brand-700 hover:underline">Open email log</Link>} />
             {tplEmails.length === 0 ? (
-              <p className="p-4 text-[12px] text-muted">No emails sent with this template yet.</p>
+              <p className="p-4 text-label text-muted">No emails sent with this template yet.</p>
             ) : (
-              <ul className="divide-y divide-line text-[12px]">
+              <ul className="divide-y divide-line text-label">
                 {tplEmails.map((m) => (
                   <li key={m.id} className="flex items-center justify-between gap-2 px-4 py-2">
                     <span className="truncate">{m.refId} · v{m.templateVersion}</span>
@@ -466,7 +466,7 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
 
       {testMail ? (
         <Modal open title="Test email logged" description={`${testMail.id} · ${testMail.status} · ${fmtDT(testMail.at)}`} onClose={() => setTestMail(null)} size="xl" footer={<Button onClick={() => setTestMail(null)}>Close</Button>}>
-          <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-y-1.5 text-[12px]">
+          <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-y-1.5 text-label">
             <dt className="font-semibold text-muted">Template</dt>
             <dd>{testMail.templateCode} · v{testMail.templateVersion}</dd>
             <dt className="font-semibold text-muted">To</dt>
@@ -476,8 +476,8 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
             <dt className="font-semibold text-muted">Subject</dt>
             <dd className="font-semibold">{testMail.subject}</dd>
           </dl>
-          <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-sunken p-3 font-sans text-[12px] whitespace-pre-wrap">{testMail.body}</pre>
-          <p className="mt-3 text-[11px] text-muted">Mock delivery: recorded in the Email Log with status {testMail.status}. No real email leaves the system.</p>
+          <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-sunken p-3 font-sans text-label whitespace-pre-wrap">{testMail.body}</pre>
+          <p className="mt-3 text-caption text-muted">Mock delivery: recorded in the Email Log with status {testMail.status}. No real email leaves the system.</p>
         </Modal>
       ) : null}
     </div>
@@ -495,13 +495,13 @@ function ChipPicker({ label, options, value, onToggle, error }: { label: string;
             type="button"
             onClick={() => onToggle(o)}
             aria-pressed={value.includes(o)}
-            className={`rounded-md border px-2 py-0.5 text-[11px] ${value.includes(o) ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-paper text-ink-soft hover:border-brand-500'}`}
+            className={`rounded-md border px-2 py-0.5 text-caption ${value.includes(o) ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-paper text-ink-soft hover:border-brand-500'}`}
           >
             {o}
           </button>
         ))}
       </div>
-      {error ? <p className="mt-1 text-[11px] text-danger-700">{error}</p> : null}
+      {error ? <p className="mt-1 text-caption text-danger-700">{error}</p> : null}
     </div>
   )
 }

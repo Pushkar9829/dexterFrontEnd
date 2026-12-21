@@ -36,7 +36,7 @@ export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
   useEffect(() => {
     load()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!items) return <p className="py-6 text-[13px] text-muted">Loading the approval chains…</p>
+  if (!items) return <p className="py-6 text-body text-muted">Loading the approval chains…</p>
   const sections = catalog.sections.filter((s) => items.some((c) => c.section === s.key))
   const chain = items.find((c) => c.key === sel)
   const match = (c: A.Chain) => !q || `${c.label} ${c.key}`.toLowerCase().includes(q.toLowerCase())
@@ -50,11 +50,11 @@ export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
         <div className="scrollbar-thin min-h-0 flex-1 overflow-auto p-1.5">
           {sections.map((s) => (
             <div key={s.key} className="mb-2">
-              <div className="px-2 pt-2 pb-1 text-[10.5px] font-bold tracking-wider text-ink-soft uppercase">{s.label}</div>
+              <div className="px-2 pt-2 pb-1 text-caption font-bold tracking-wider text-ink-soft uppercase">{s.label}</div>
               {items.filter((c) => c.section === s.key && match(c)).map((c) => {
                 const changed = JSON.stringify(c.steps) !== JSON.stringify(c.defaults)
                 return (
-                  <button key={c.key} type="button" onClick={() => setSel(c.key)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${sel === c.key ? 'bg-brand-50 font-medium text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'text-ink hover:bg-[#f8fafd]'}`}>
+                  <button key={c.key} type="button" onClick={() => setSel(c.key)} className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-body transition-colors ${sel === c.key ? 'bg-brand-50 font-medium text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'text-ink hover:bg-[#f8fafd]'}`}>
                     <span>{c.label}</span>
                     {changed ? <Badge tone="warning">custom</Badge> : c.followsStore ? <Badge tone="neutral">{STORE_LABEL[c.legacyRoles!.store].short}</Badge> : null}
                   </button>
@@ -123,9 +123,9 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e5e9f0] px-4 py-3.5">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-bold text-ink">{chain.label}</h3>
-          <p className="mt-0.5 text-[12.5px] text-muted">{chain.description}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-ink-soft [&>span]:rounded-md [&>span]:border [&>span]:border-[#e5e9f0] [&>span]:bg-[#f6f8fb] [&>span]:px-1.5 [&>span]:py-0.5">
+          <h3 className="text-title font-bold text-ink">{chain.label}</h3>
+          <p className="mt-0.5 text-body text-muted">{chain.description}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-caption text-ink-soft [&>span]:rounded-md [&>span]:border [&>span]:border-[#e5e9f0] [&>span]:bg-[#f6f8fb] [&>span]:px-1.5 [&>span]:py-0.5">
             <span>Key <code className="font-semibold text-ink">{chain.key}</code></span>
             <span>Module <code className="font-semibold text-ink">{chain.module}</code></span>
             <span>{chain.amount ? <>Amount = <code className="font-semibold text-ink">{chain.amount}</code></> : 'No amount (no thresholds)'}</span>
@@ -134,9 +134,9 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
         </div>
         {isSA ? (
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon="x" disabled={!dirty || saving} onClick={() => setSteps(structuredClone(chain.steps))}>Discard</Button>
+            <Button size="sm" variant="danger-outline" icon="x" disabled={!dirty || saving} onClick={() => setSteps(structuredClone(chain.steps))}>Discard</Button>
             <Button size="sm" variant="secondary" icon="refresh" onClick={() => setSteps(structuredClone(chain.defaults))}>Defaults</Button>
-            <Button size="sm" variant="secondary" icon="eye" onClick={() => runPreview()}>Preview</Button>
+            <Button size="sm" variant="brand-outline" icon="eye" onClick={() => runPreview()}>Preview</Button>
             <Button size="sm" icon="check" disabled={!dirty} loading={saving} onClick={() => setAsk(true)}>Save…</Button>
           </span>
         ) : (
@@ -170,9 +170,9 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-[#e5e9f0] bg-[#f6f8fb] px-3 py-2">
                 {!ro ? <span className="cursor-grab text-muted select-none" title="Drag to reorder"><Icon name="grip" size={14} /></span> : null}
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-[11px] font-bold text-white">{i + 1}</span>
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-caption font-bold text-white">{i + 1}</span>
                 <Badge>{b?.label ?? s.step}</Badge>
-                {ro ? <span className="text-[13px] font-semibold text-ink">{s.label}</span> : <Input className="min-w-48 flex-1" value={s.label} onChange={(e: React.ChangeEvent<HTMLInputElement>) => upd(i, { label: e.target.value })} aria-label="Step label" />}
+                {ro ? <span className="text-body font-semibold text-ink">{s.label}</span> : <Input className="min-w-48 flex-1" value={s.label} onChange={(e: React.ChangeEvent<HTMLInputElement>) => upd(i, { label: e.target.value })} aria-label="Step label" />}
                 {!ro ? (
                   <span className="ml-auto flex gap-1">
                     <Button size="icon-sm" variant="secondary" icon="arrowLeft" className="[&_svg]:rotate-90" aria-label="Move up" onClick={() => move(i, i - 1)} disabled={i === 0} />
@@ -182,7 +182,7 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
                   </span>
                 ) : null}
               </div>
-              {b ? <p className="border-b border-line-soft px-3 py-1.5 text-[11.5px] text-muted">Today: <code className="text-ink-soft">{b.legacy}</code></p> : null}
+              {b ? <p className="border-b border-line-soft px-3 py-1.5 text-label text-muted">Today: <code className="text-ink-soft">{b.legacy}</code></p> : null}
               <div className="grid gap-x-6 gap-y-4 p-3 md:grid-cols-2">
                 <Field label="Roles that act on this step" hint="Login, Operations, functional and custom roles.">
                   <RolePicker roles={roles} value={s.roleKeys} disabled={ro} onChange={(v) => upd(i, { roleKeys: v })} />
@@ -191,7 +191,7 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
                   <AltPicker modules={modules} value={s.alternatively} disabled={ro} onChange={(v) => upd(i, { alternatively: v })} />
                 </Field>
                 <div className="flex flex-col gap-2">
-                  <span className="flex items-center gap-2 text-[13px]">
+                  <span className="flex items-center gap-2 text-body">
                     <Switch checked={s.minDistinctFromPrevious} disabled={ro || !!b?.builtInMakerChecker} label="Maker-checker" onChange={(v: boolean) => upd(i, { minDistinctFromPrevious: v })} />
                     Maker-checker (actor ≠ earlier actors){b?.builtInMakerChecker ? <Badge tone="neutral">built in</Badge> : null}
                   </span>
@@ -203,7 +203,7 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
                 </div>
                 <Field label="Notify when this step is due" hint="Roles, and L1–L5 of the previous signer's reporting line.">
                   <RolePicker roles={roles} value={s.notify.roles} disabled={ro} onChange={(v) => upd(i, { notify: { ...s.notify, roles: v } })} compact />
-                  <span className="mt-2 flex flex-wrap gap-1.5 text-[12px]">
+                  <span className="mt-2 flex flex-wrap gap-1.5 text-label">
                     {[1, 2, 3, 4, 5].map((l) => (
                       <label key={l} className={`flex items-center gap-1 rounded-md border px-2 py-1 ${s.notify.levels.includes(l) ? 'border-brand-300 bg-brand-50 font-medium text-brand-800' : 'border-line bg-paper text-ink'}`}>
                         <input type="checkbox" disabled={ro} checked={s.notify.levels.includes(l)} onChange={(e) => upd(i, { notify: { ...s.notify, levels: e.target.checked ? [...s.notify.levels, l].sort() : s.notify.levels.filter((x) => x !== l) } })} />
@@ -214,7 +214,7 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
                 </Field>
               </div>
               {who ? (
-                <p className="border-t border-line-soft bg-[#f6f8fb] px-3 py-2 text-[12px] text-muted">
+                <p className="border-t border-line-soft bg-[#f6f8fb] px-3 py-2 text-label text-muted">
                   <span className="font-medium text-ink">Who acts ({who.count}):</span> {who.users.map((u) => `${u.name} (${roleName(u.role)})`).join(', ') || 'nobody'}
                   {who.count > who.users.length ? ` … +${who.count - who.users.length}` : ''}
                 </p>
@@ -245,11 +245,11 @@ function RolePicker({ roles, value, disabled, onChange, compact }: { roles: A.Ac
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1">
-        {value.length ? value.map((k) => <Badge key={k} tone={k.startsWith('custom:') ? 'warning' : 'neutral'}>{roles.find((r) => r.key === k)?.name ?? k}</Badge>) : <span className="text-[12px] text-muted">{compact ? 'nobody' : 'no role list'}</span>}
+        {value.length ? value.map((k) => <Badge key={k} tone={k.startsWith('custom:') ? 'warning' : 'neutral'}>{roles.find((r) => r.key === k)?.name ?? k}</Badge>) : <span className="text-label text-muted">{compact ? 'nobody' : 'no role list'}</span>}
         {!disabled ? <Button size="sm" variant="secondary" icon={open ? 'check' : 'edit'} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Choose'}</Button> : null}
       </div>
       {open && !disabled ? (
-        <div className="mt-1.5 max-h-48 overflow-auto rounded-lg border border-[#dfe5ee] bg-[#f6f8fb] p-2 text-[12px]">
+        <div className="mt-1.5 max-h-48 overflow-auto rounded-lg border border-[#dfe5ee] bg-[#f6f8fb] p-2 text-label">
           {(['login', 'ops', 'project', 'custom'] as const).map((kind) => {
             const list = active.filter((r) => r.kind === kind)
             if (!list.length) return null
@@ -291,7 +291,7 @@ function AltPicker({ modules, value, disabled, onChange }: { modules: A.CatalogM
             </Badge>
           ))
         ) : (
-          <span className="text-[12px] text-muted">no permission path</span>
+          <span className="text-label text-muted">no permission path</span>
         )}
       </div>
       {!disabled ? (
@@ -310,7 +310,7 @@ function AltPicker({ modules, value, disabled, onChange }: { modules: A.CatalogM
               <option key={a}>{a}</option>
             ))}
           </Select>
-          <Button className="h-9" size="sm" variant="secondary" icon="plus" disabled={!key || !action} onClick={() => (onChange([...value.filter((x) => !(x.key === key && x.action === action)), { key, action }]), setAction(''))}>
+          <Button size="md" variant="secondary" icon="plus" disabled={!key || !action} onClick={() => (onChange([...value.filter((x) => !(x.key === key && x.action === action)), { key, action }]), setAction(''))}>
             Add
           </Button>
         </div>

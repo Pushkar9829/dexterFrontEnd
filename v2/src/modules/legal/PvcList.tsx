@@ -111,7 +111,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
       {embedded ? null : <ViewOnlyNote />}
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -195,7 +195,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId ? r.atmId || 'ATM pending' : `${r.type ?? 'Person'} · no site`}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.siteId || r.personId || ''}</span>
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{r.siteId || r.personId || ''}</span>
                   </span>
                 ),
               },
@@ -205,7 +205,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 cell: (r: PvcRec) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
+                    <span className="block truncate text-caption text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
                   </span>
                 ),
               },
@@ -215,7 +215,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 cell: (r: PvcRec) => (
                   <span className="block whitespace-nowrap">
                     <span className="block text-ink">{r.type ? PERSON_TYPE_LABEL[r.type] ?? r.type : '—'}</span>
-                    <span className="block text-[11px] text-muted">{r.model || '—'}</span>
+                    <span className="block text-caption text-muted">{r.model || '—'}</span>
                   </span>
                 ),
               },
@@ -255,7 +255,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 header: 'Remark',
                 cell: (r: PvcRec) =>
                   r.remark ? (
-                    <Button size="sm" variant="secondary" icon="eye" title={r.remark} onClick={(e: React.MouseEvent) => { e.stopPropagation(); toast.info('Remark', r.remark) }}>
+                    <Button size="sm" variant="brand-outline" icon="eye" title={r.remark} onClick={(e: React.MouseEvent) => { e.stopPropagation(); toast.info('Remark', r.remark) }}>
                       View
                     </Button>
                   ) : (
@@ -272,12 +272,12 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                       <Badge title="Approved records are locked. Open the record to request a modification.">Locked</Badge>
                     ) : null}
                     {a.edit && !isPvcLocked(r.status) ? (
-                      <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.pvcId}`}>
+                      <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" icon="edit" aria-label={`Edit ${r.pvcId}`} variant="edit-outline">
                         Edit
                       </LinkButton>
                     ) : null}
                     {a.remove && !isPvcLocked(r.status) ? (
-                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }}>
+                      <Button size="sm" icon="trash" aria-label={`Delete ${r.pvcId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} variant="danger-outline">
                         Delete
                       </Button>
                     ) : null}
@@ -314,7 +314,7 @@ export function DateFilter({ fields, onChange }: { fields: { key: string; label:
   const f = fields.find((x) => x.key === pick) ?? fields[0]
   return (
     // 19.12.2026: sits inside the Filters panel, so it wraps to the panel width
-    <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
+    <span className="flex flex-wrap items-center gap-1 text-label text-muted">
       {fields.length > 1 ? (
         <Select className="w-full" value={f.key} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setPick(e.target.value)} aria-label="Date to filter by" title="Date to filter by">
           {fields.map((x) => (

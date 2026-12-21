@@ -157,7 +157,7 @@ const recordCell: Column = {
   cell: (r) => (
     <span className="block whitespace-nowrap">
       <span className="block font-medium text-ink tabular-nums">{r.recordId}</span>
-      {r.version > 1 ? <span className="block text-[11px] text-muted">Version {r.version}</span> : null}
+      {r.version > 1 ? <span className="block text-caption text-muted">Version {r.version}</span> : null}
     </span>
   ),
   csv: (r) => r.recordId,
@@ -173,7 +173,7 @@ const siteCell: Column = {
   cell: (r) => (
     <span className="block whitespace-nowrap">
       <span className="block tabular-nums text-ink">{r.atmId ?? '—'}</span>
-      <span className="block text-[11px] text-muted tabular-nums">{r.siteId ?? ''}</span>
+      <span className="block text-caption text-muted tabular-nums">{r.siteId ?? ''}</span>
     </span>
   ),
   csv: (r) => `${r.atmId ?? ''}`,
@@ -189,7 +189,7 @@ const two = (key: string, header: string, a: string, b: string, labels: [string,
   cell: (r) => (
     <span className="block">
       <span className="block max-w-[16rem] truncate text-ink" title={String(d(r, a) ?? '')}>{d(r, a) || '—'}</span>
-      <span className="block max-w-[16rem] truncate text-[11px] text-muted tabular-nums" title={fmtB(d(r, b))}>{fmtB(d(r, b))}</span>
+      <span className="block max-w-[16rem] truncate text-caption text-muted tabular-nums" title={fmtB(d(r, b))}>{fmtB(d(r, b))}</span>
     </span>
   ),
   csv: (r) => String(d(r, a) ?? ''),
@@ -247,7 +247,7 @@ const txnCol = (header = 'Payment'): Column => ({
   cell: (r) => (
     <span className="block">
       <span className="block text-ink">{r.data.paymentType || '—'}</span>
-      <span className="block text-[11px] text-muted tabular-nums">{day(txnDay(r))}</span>
+      <span className="block text-caption text-muted tabular-nums">{day(txnDay(r))}</span>
     </span>
   ),
   csv: (r) => String(r.data.paymentType ?? ''),
@@ -611,7 +611,7 @@ export const REGISTERS: Register[] = [
       plain('fYear', 'F. Year'),
       { key: 'month', header: 'Month', cell: (r) => <span className="whitespace-nowrap">{monthLabel(r.data.month)}</span>, csv: (r) => String(r.data.month ?? ''), sortKey: 'data.month' },
       { key: 'site', header: 'Site ID', cell: (r) => <span className="whitespace-nowrap tabular-nums">{r.siteId ?? '—'}</span>, csv: (r) => r.siteId ?? '', sortKey: 'siteId' },
-      { key: 'fr', header: 'Franchisee Name', cell: (r) => <span className="block whitespace-nowrap"><span className="block text-ink">{r.data.franchiseeName ?? '—'}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId ?? ''}</span></span>, csv: txt('franchiseeName'), csvCols: [['Franchisee Name', txt('franchiseeName')], ['ATM ID', (r) => r.atmId ?? '']] },
+      { key: 'fr', header: 'Franchisee Name', cell: (r) => <span className="block whitespace-nowrap"><span className="block text-ink">{r.data.franchiseeName ?? '—'}</span><span className="block text-caption text-muted tabular-nums">{r.atmId ?? ''}</span></span>, csv: txt('franchiseeName'), csvCols: [['Franchisee Name', txt('franchiseeName')], ['ATM ID', (r) => r.atmId ?? '']] },
       money('invoiceAmount', 'Invoice Amount (₹)'),
       money('netAmount', 'Net Amount (₹)'),
       badge('invoiceStatus', 'GST Invoice Status', payTone),
@@ -624,7 +624,7 @@ export const REGISTERS: Register[] = [
           return (
             <span className="block whitespace-nowrap">
               <Badge tone={st === 'Paid' ? 'success' : st === 'Partially paid' ? 'warning' : 'neutral'}>{st}</Badge>
-              {r.status === 'Approved' && out > 0 ? <span className="block text-[11px] text-muted">Outstanding {inr(out)}</span> : null}
+              {r.status === 'Approved' && out > 0 ? <span className="block text-caption text-muted">Outstanding {inr(out)}</span> : null}
             </span>
           )
         },
@@ -1721,7 +1721,7 @@ export const GROUPS: Record<GroupKey, { label: string; to: string; key: string }
   // TDS: the finance compliance register and the TDS letters uploaded in operations share one box.
   tds: [
     { label: 'TDS compliance', to: '/finance/tds-compliance', key: 'tds-compliance' },
-    { label: 'TDS letters', to: '/operations/tds', key: 'tds-letters' },
+    { label: 'TDS letters', to: '/operations/tds-letters', key: 'tds-letters' },
   ],
   gst: [
     { label: 'Invoices', to: '/finance/gst/invoices', key: 'gst-invoices' },

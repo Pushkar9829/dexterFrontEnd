@@ -18,8 +18,8 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 // Records and the raise / import forms are FtdRecord, FtdForm, CbRecord and CbImport.
 
 const BASE = '/operations/reconciliation'
-const FTD_BASE = '/operations/reconciliation/failed-txns'
-const CB_BASE = '/operations/reconciliation/charge-back'
+const FTD_BASE = '/operations/failed-txns-dispute'
+const CB_BASE = '/operations/charge-back-dispute'
 const FILTERS = ['q', 'status', 'funding', 'via', 'overdue'] as const
 const inr = (n: number) => `₹${Math.round(n || 0).toLocaleString('en-IN')}`
 const FTD_TONE: Record<string, string> = {
@@ -153,7 +153,7 @@ function StageBars({ items, onPick }: { items: { label: string; value: number }[
       {items.map((i) => (
         <li key={i.label}>
           <button type="button" className="block w-full rounded-md px-1.5 py-1 text-left hover:bg-sunken" onClick={() => onPick(i.label)} title={`Open ${i.label.toLowerCase()}`}>
-            <span className="mb-0.5 flex justify-between gap-3 text-[12px]">
+            <span className="mb-0.5 flex justify-between gap-3 text-label">
               <span className="truncate text-ink-soft">{i.label}</span>
               <span className="shrink-0 text-ink tabular-nums">{i.value}</span>
             </span>
@@ -190,7 +190,7 @@ function Overview() {
   if (!ready)
     return ftdLoad.error || cbLoad.error ? null : (
       <Card className="p-4">
-        <p className="text-[13px] text-muted">Loading from the server…</p>
+        <p className="text-body text-muted">Loading from the server…</p>
       </Card>
     )
   return (
@@ -205,16 +205,16 @@ function Overview() {
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="p-4">
-          <p className="mb-2 text-[13px] font-semibold text-ink">Charge-back stages</p>
+          <p className="mb-2 text-body font-semibold text-ink">Charge-back stages</p>
           <StageBars items={cbCounts} onPick={(s) => navigate(rep(`${CB_BASE}?status=${encodeURIComponent(s)}`))} />
         </Card>
         <Card className="p-4">
-          <p className="mb-2 text-[13px] font-semibold text-ink">Failed txn disputes</p>
+          <p className="mb-2 text-body font-semibold text-ink">Failed txn disputes</p>
           <StageBars items={ftdCounts} onPick={(s) => navigate(rep(`${FTD_BASE}?status=${encodeURIComponent(s)}`))} />
         </Card>
         <Card className="p-4 md:col-span-2">
           <div className="mb-2 flex items-center gap-2">
-            <p className="text-[13px] font-semibold text-ink">Charge-back response clock</p>
+            <p className="text-body font-semibold text-ink">Charge-back response clock</p>
             <button type="button" onClick={() => navigate(rep(`${CB_BASE}?overdue=1`))} title="Show overdue charge-backs">
               <Badge tone={overdue ? 'danger' : 'neutral'} dot>
                 {overdue} overdue
@@ -227,7 +227,7 @@ function Overview() {
                 <li key={r.id}>
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-md border border-line px-3 py-1.5 text-left text-[12px] whitespace-nowrap hover:bg-sunken"
+                    className="flex w-full items-center gap-2 rounded-md border border-line px-3 py-1.5 text-left text-label whitespace-nowrap hover:bg-sunken"
                     onClick={() => navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))}
                   >
                     <b className="font-medium text-brand-700 tabular-nums">{r.id}</b>
@@ -242,7 +242,7 @@ function Overview() {
               ))}
             </ul>
           ) : (
-            <p className="text-[12px] text-muted">No open charge-back awaiting a response report.</p>
+            <p className="text-label text-muted">No open charge-back awaiting a response report.</p>
           )}
         </Card>
       </div>
@@ -283,7 +283,7 @@ function FailedList() {
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+        <p className="shrink-0 text-body whitespace-nowrap text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> disputes
         </p>
         <span className="flex-1" />
@@ -385,7 +385,7 @@ function FailedList() {
               cell: (r: FailedTxnDisputeRecord) => (
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="brand-outline"
                   icon="eye"
                   aria-label={`View ${r.id}`}
                   onClick={(e: React.MouseEvent) => {
@@ -462,7 +462,7 @@ function ChargebackList() {
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+        <p className="shrink-0 text-body whitespace-nowrap text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> charge-backs
         </p>
         <span className="flex-1" />
@@ -484,7 +484,7 @@ function ChargebackList() {
             </Select>
           </FilterField>
           <FilterField label="Overdue">
-            <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+            <label className="flex items-center gap-2 text-body whitespace-nowrap text-ink-soft">
               <Switch checked={values.overdue === '1'} onChange={(v: boolean) => update({ overdue: v ? '1' : '' })} label="Overdue only" />
               Overdue only
             </label>
@@ -548,7 +548,7 @@ function ChargebackList() {
           ) : (
             <p className="text-muted">No upcoming reminders.</p>
           )}
-          <p className="mt-1.5 text-[11px] text-subtle">Times come from Setup › notification schedule; reminders are logged automatically when due.</p>
+          <p className="mt-1.5 text-caption text-subtle">Times come from Setup › notification schedule; reminders are logged automatically when due.</p>
         </div>
       ) : null}
 
@@ -599,7 +599,7 @@ function ChargebackList() {
               cell: (r: ChargeBackDisputeRecord) => (
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="brand-outline"
                   icon="eye"
                   aria-label={`View ${r.id}`}
                   onClick={(e: React.MouseEvent) => {

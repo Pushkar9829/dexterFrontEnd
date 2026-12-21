@@ -17,7 +17,7 @@ const nowIso = () => new Date(nowMs()).toISOString()
 function Foot({ onClose, onSave, label, disabled, busy }: { onClose: () => void; onSave: () => void; label: string; disabled?: boolean; busy?: boolean }) {
   return (
     <>
-      <Button variant="secondary" onClick={onClose}>
+      <Button variant="danger-outline" icon="x" onClick={onClose}>
         Cancel
       </Button>
       <Button onClick={onSave} disabled={disabled || busy} loading={busy}>
@@ -66,7 +66,7 @@ export function EscalateDialog({ c, level, onClose, onDone }: P) {
       {error ? <Alert className="mb-3">{error}</Alert> : null}
       <ol className="mb-3 grid gap-2">
         {chain.map((l) => (
-          <li key={l.level} className={`flex items-center justify-between rounded-lg border px-3 py-2 text-[13px] ${l.level === level ? 'border-brand-500 bg-brand-50' : l.level === level + 1 ? 'border-warning-600 bg-warning-50' : 'border-line'}`}>
+          <li key={l.level} className={`flex items-center justify-between rounded-lg border px-3 py-2 text-body ${l.level === level ? 'border-brand-500 bg-brand-50' : l.level === level + 1 ? 'border-warning-600 bg-warning-50' : 'border-line'}`}>
             <span>
               L{l.level} · {l.role === 'RM' ? 'Regional Manager' : l.role} · {l.person}
             </span>
@@ -79,7 +79,7 @@ export function EscalateDialog({ c, level, onClose, onDone }: P) {
           <Textarea id="esc-reason" rows={3} value={reason} invalid={tried && !reason.trim()} onChange={(e: Change) => setReason(e.target.value)} placeholder="e.g. Vendor dispatch not confirmed after two follow-ups" />
         </Field>
       ) : (
-        <p className="text-[13px] text-muted">The complaint is already at the highest level (L3).</p>
+        <p className="text-body text-muted">The complaint is already at the highest level (L3).</p>
       )}
     </Modal>
   )

@@ -102,7 +102,7 @@ export default function EodHistory() {
           </>
         }
       />
-      <PageSwitch items={EOD_PAGES} active="/operations/eod/history" />
+      <PageSwitch items={EOD_PAGES} active="/operations/crm-eod-request/history" />
 
       <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
         {kpis.map((k) =>
@@ -155,9 +155,9 @@ export default function EodHistory() {
                 ))}
               </Select>
               <span className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[12px] text-muted">Date From</span>
+                <span className="text-label text-muted">Date From</span>
                 <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Date From" />
-                <span className="text-[12px] text-muted">Date To</span>
+                <span className="text-label text-muted">Date To</span>
                 <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Date To" />
               </span>
             </>
@@ -192,7 +192,7 @@ export default function EodHistory() {
               { key: 'l', header: 'Ledger', cell: (c: Comp) => (c.funding === '—' ? '—' : ledgerOf(c.funding as 'Full Funding')) },
               { key: 'p', header: 'Process', cell: (c: Comp) => <span className="text-xs text-muted">{c.crm ? 'CRM EOD request and docket' : 'EOD done mark only'}</span> },
               { key: 'e', header: 'EOD', cell: (c: Comp) => (c.done ? <StatusPill status={c.stage ?? 'Done'} /> : <Badge tone="danger" dot>Pending EOD</Badge>) },
-              { key: 'r', header: 'Reference', cell: (c: Comp) => (c.ref ? c.crm ? <Link className="text-brand-700 hover:underline" to={`/operations/eod/record/${c.ref}`}>{c.ref}</Link> : c.ref : '—') },
+              { key: 'r', header: 'Reference', cell: (c: Comp) => (c.ref ? c.crm ? <Link className="text-brand-700 hover:underline" to={`/operations/crm-eod-request/record/${c.ref}`}>{c.ref}</Link> : c.ref : '—') },
             ]}
           />
         ) : tab === 'Counters' ? (
@@ -229,7 +229,7 @@ export default function EodHistory() {
               { key: 'fr', header: 'Franchise', cell: (h: HistoryEntry) => frNameOf(h.frId) },
               { key: 'm', header: 'Machine', cell: (h: HistoryEntry) => h.machineType },
               { key: 's', header: 'Source', cell: (h: HistoryEntry) => <Badge tone={h.source === 'NCR / Perto EOD mark' ? 'violet' : 'sky'}>{h.source}</Badge> },
-              { key: 'r', header: 'Reference', cell: (h: HistoryEntry) => (h.source === 'NCR / Perto EOD mark' ? h.refId : <Link className="text-brand-700 hover:underline" to={`/operations/eod/record/${h.refId}`}>{h.refId}</Link>) },
+              { key: 'r', header: 'Reference', cell: (h: HistoryEntry) => (h.source === 'NCR / Perto EOD mark' ? h.refId : <Link className="text-brand-700 hover:underline" to={`/operations/crm-eod-request/record/${h.refId}`}>{h.refId}</Link>) },
               { key: 'dk', header: 'Docket / OTC', cell: (h: HistoryEntry) => <Two a={h.docketNo ?? '—'} b={h.otc ?? '—'} /> },
               { key: 'a', header: 'Amount', align: 'right', cell: (h: HistoryEntry) => <span className="tabular-nums">{h.amount != null ? inr(h.amount) : '—'}</span> },
               { key: 'f', header: 'Attached File', cell: (h: HistoryEntry) => <span className="block max-w-[12rem] truncate text-xs" title={fileOf(h)}>{fileOf(h) || '—'}</span> },
@@ -249,7 +249,7 @@ function Two({ a, b }: { a: string; b: string }) {
   return (
     <span className="block">
       <span className="block text-ink">{a}</span>
-      <span className="block text-[11px] text-muted">{b}</span>
+      <span className="block text-caption text-muted">{b}</span>
     </span>
   )
 }

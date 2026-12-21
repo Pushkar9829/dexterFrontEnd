@@ -55,7 +55,7 @@ function draftError(d: Draft): string {
 function Group({ title, children, cols = 'sm:grid-cols-3' }: { title: string; children: React.ReactNode; cols?: string }) {
   return (
     <div>
-      <div className="mb-2 text-[12px] font-semibold text-ink">{title}</div>
+      <div className="mb-2 text-label font-semibold text-ink">{title}</div>
       <div className={`grid gap-3 ${cols}`}>{children}</div>
     </div>
   )
@@ -127,7 +127,7 @@ function InwardFields({ d, set, people }: { d: Draft; set: (fn: (d: Draft) => Dr
         <TextF label="Franchise ID" value={d.mapping.franchise} onChange={(v) => set((x) => ({ ...x, mapping: { ...x.mapping, franchise: v } }))} />
       </Group>
       <div>
-        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+        <div className="mb-2 flex items-center gap-1.5 text-label font-semibold text-ink">
           <Icon name="tag" size={13} /> Tags
         </div>
         <TagPicker value={d.tags} onChange={(tags) => set((x) => ({ ...x, tags }))} />
@@ -163,14 +163,14 @@ function CreateInwardModal({ onClose, people, me }: { onClose: () => void; peopl
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save inward dak</Button>
         </>
       }
     >
       <InwardFields d={d} set={setD} people={people} />
       <div className="mt-4">
-        <div className="mb-2 text-[12px] font-semibold text-ink">Scanned copy (envelope and document — photo / PDF)</div>
+        <div className="mb-2 text-label font-semibold text-ink">Scanned copy (envelope and document — photo / PDF)</div>
         <div className="flex flex-wrap items-center gap-2">
           <FilePick label="Envelope scan" accept="image/*,.pdf" multiple onPick={(fs) => setD((x) => ({ ...x, scans: [...x.scans, ...fs.map((f) => ({ ...f, kind: 'Envelope' }))] }))} />
           <FilePick label="Document scan" accept="image/*,.pdf" multiple onPick={(fs) => setD((x) => ({ ...x, scans: [...x.scans, ...fs.map((f) => ({ ...f, kind: 'Document' }))] }))} />
@@ -244,7 +244,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
     <Modal open size="2xl" title={rec.id} description={`${rec.sender.name}${rec.sender.organization ? ` · ${rec.sender.organization}` : ''}`} onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Badge tone={inwardTone(rec.status)} dot>{rec.status}</Badge>
-        <span className="text-[13px] text-muted">
+        <span className="text-body text-muted">
           Custodian <b className="text-ink">{rec.custodian}</b>
           {rec.rack ? <> · {rec.rack}</> : null}
         </span>
@@ -255,12 +255,12 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             </Button>
           ) : null}
           {canEdit && !editing ? (
-            <Button size="sm" variant="secondary" icon="edit" onClick={startEdit}>
+            <Button size="sm" variant="edit-outline" icon="edit" onClick={startEdit}>
               Edit
             </Button>
           ) : null}
           {!canEdit ? (
-            <span className="inline-flex items-center gap-1 text-[12px] text-muted">
+            <span className="inline-flex items-center gap-1 text-label text-muted">
               <Icon name="lock" size={12} /> Read only — Postal / Courier Executive or Admin can update
             </span>
           ) : null}
@@ -284,7 +284,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
               <Textarea rows={2} value={reason} onChange={onSelect(setReason)} placeholder="Reason (mandatory)" />
             </Field>
             <div className="mt-2 flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => setEditing(null)}>Cancel</Button>
               <Button size="sm" loading={busy === 'edit'} disabled={!reason.trim()} onClick={() => void saveEdit()}>Save changes</Button>
             </div>
           </div>
@@ -309,7 +309,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             <Info k="Cheque Included?">{x.chequeIncluded ? 'YES' : 'NO'}</Info>
             <Info k="Envelope">
               {[rec.envelope.number, rec.envelope.type].filter(Boolean).join(' · ')}
-              <div className="text-[12px] text-muted">{rec.envelope.identification}</div>
+              <div className="text-label text-muted">{rec.envelope.identification}</div>
             </Info>
             <Info k="Document Category">{rec.documentType}</Info>
             <Info k="Description / Details" className="sm:col-span-4">{rec.description}</Info>
@@ -324,7 +324,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             <Info k="Remarks / Condition Notes" className="sm:col-span-4">{x.remarks}</Info>
           </div>
           <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-label font-semibold">
               Cheques linked to this dak ({linked.length})
               {canEdit ? (
                 <Button size="sm" variant="secondary" icon="landmark" onClick={() => setLinking(true)}>
@@ -333,7 +333,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
               ) : null}
             </div>
             {linked.length ? (
-              <ul className="space-y-1 text-[12px]">
+              <ul className="space-y-1 text-label">
                 {linked.map((c) => (
                   <li key={c.chequeId} className="flex flex-wrap items-center gap-2 rounded-md border border-line px-2.5 py-1">
                     <b className="text-brand-700">{c.chequeId}</b> Cheque #{c.chequeNumber} <span className="text-muted">({c.bankName})</span>
@@ -342,11 +342,11 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
                 ))}
               </ul>
             ) : (
-              <span className="text-[13px] text-muted">{x.chequeIncluded ? 'Cheque declared — not linked yet.' : '— No cheques —'}</span>
+              <span className="text-body text-muted">{x.chequeIncluded ? 'Cheque declared — not linked yet.' : '— No cheques —'}</span>
             )}
           </div>
           <div>
-            <div className="mb-1.5 text-[12px] font-semibold">Tags</div>
+            <div className="mb-1.5 text-label font-semibold">Tags</div>
             <TagPicker
               value={rec.tags}
               disabled={!canEdit}
@@ -358,7 +358,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             />
           </div>
           <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] font-semibold">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 text-label font-semibold">
               Scanned copies
               {canEdit ? (
                 <>
@@ -368,7 +368,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              {rec.scans.length ? rec.scans.map((s) => <FileChip key={s.name} name={s.name} sub={`${s.kind} · ${fmtDt(s.at)}`} />) : <span className="text-[13px] text-muted">No scan uploaded yet.</span>}
+              {rec.scans.length ? rec.scans.map((s) => <FileChip key={s.name} name={s.name} sub={`${s.kind} · ${fmtDt(s.at)}`} />) : <span className="text-body text-muted">No scan uploaded yet.</span>}
             </div>
           </div>
         </div>
@@ -391,7 +391,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             />
           </Card>
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
+            <div className="mb-2 flex items-center gap-1.5 text-body font-semibold">
               <Icon name="arrowLeftRight" size={14} /> Transfer custody
             </div>
             {canEdit ? (
@@ -404,7 +404,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
                 </Button>
               </div>
             ) : (
-              <p className="text-[13px] text-muted">Only the Postal / Courier Executive or Admin can transfer custody.</p>
+              <p className="text-body text-muted">Only the Postal / Courier Executive or Admin can transfer custody.</p>
             )}
           </div>
         </div>
@@ -450,12 +450,12 @@ function ChequeLinkModal({ rec, onClose }: { rec: InwardDak; onClose: () => void
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Link cheque</Button>
         </>
       }
     >
-      <div className="mb-2 text-[12px] font-semibold text-ink">Enter Physical Cheque Instrument Details</div>
+      <div className="mb-2 text-label font-semibold text-ink">Enter Physical Cheque Instrument Details</div>
       <div className="grid gap-3 sm:grid-cols-3">
         <TextF label="Cheque Number (6 Digits)" required placeholder="e.g. 482019" value={c.chequeNumber} onChange={(v) => set({ chequeNumber: v.replace(/\D/g, '').slice(0, 6) })} />
         <SelectF label="Drawn On Bank" required options={bankOpts} value={c.bankName} onChange={(v) => set({ bankName: v })} />
@@ -523,7 +523,7 @@ export default function InwardTab() {
     <div className="flex min-h-0 flex-1 flex-col">
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> inward dak
           </p>
           <span className="flex-1" />
@@ -572,7 +572,7 @@ export default function InwardTab() {
               New inward dak
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-label text-muted" title="Create / update: Postal / Courier Executive or Admin">
               <Icon name="lock" size={12} /> View only
             </span>
           )}
@@ -584,16 +584,16 @@ export default function InwardTab() {
           onRowClick={(r: InwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="inbox" title="No inward dak matches the filters" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-[11px] text-muted">{fmtDt(r.receivedAt)}</div><div className="text-[11px] text-muted">{r.register || 'Not inwarded'}</div></>) },
-            { key: 'sender', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-[11px] text-muted">{r.sender.organization}</div></>) },
-            { key: 'dept', header: 'Branch & Dept', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{inX(r).branch || '—'}<div className="text-[11px] text-muted">{[r.department, r.owner].filter(Boolean).join(' · ') || '—'}</div></>) },
-            { key: 'mode', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.docketNo || '—'}<div className="text-[11px] text-muted">{[r.mode, r.courierCompany].filter(Boolean).join(' · ')}</div></>) },
-            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<div className="max-w-60"><div className="truncate" title={r.description}>{r.description}</div><div className="text-[11px] text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
-            { key: 'chq', header: 'Cheque Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => { const n = chequeCount(r.id); return n ? (<><span className="font-semibold">{n} Cheque{n > 1 ? 's' : ''}</span><div className="text-[11px]"><Link to={`${BASE}/cheques`} onClick={(e) => e.stopPropagation()} className="text-success-700 hover:underline">Linked</Link></div></>) : inX(r).chequeIncluded ? (<><span className="font-semibold">Cheque declared</span><div className="text-[11px] text-warning-700">Link Now (open record)</div></>) : <span className="text-[11px] text-muted">— No cheques —</span> } },
-            { key: 'cust', header: 'Custodian / rack', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-[11px] text-muted">{r.rack}</div></>) },
+            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-caption text-muted">{fmtDt(r.receivedAt)}</div><div className="text-caption text-muted">{r.register || 'Not inwarded'}</div></>) },
+            { key: 'sender', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.sender.name}<div className="text-caption text-muted">{r.sender.organization}</div></>) },
+            { key: 'dept', header: 'Branch & Dept', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{inX(r).branch || '—'}<div className="text-caption text-muted">{[r.department, r.owner].filter(Boolean).join(' · ') || '—'}</div></>) },
+            { key: 'mode', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.docketNo || '—'}<div className="text-caption text-muted">{[r.mode, r.courierCompany].filter(Boolean).join(' · ')}</div></>) },
+            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<div className="max-w-60"><div className="truncate" title={r.description}>{r.description}</div><div className="text-caption text-muted">{r.documentType} · {r.scans.length} scan(s)</div></div>) },
+            { key: 'chq', header: 'Cheque Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => { const n = chequeCount(r.id); return n ? (<><span className="font-semibold">{n} Cheque{n > 1 ? 's' : ''}</span><div className="text-caption"><Link to={`${BASE}/cheques`} onClick={(e) => e.stopPropagation()} className="text-success-700 hover:underline">Linked</Link></div></>) : inX(r).chequeIncluded ? (<><span className="font-semibold">Cheque declared</span><div className="text-caption text-warning-700">Link Now (open record)</div></>) : <span className="text-caption text-muted">— No cheques —</span> } },
+            { key: 'cust', header: 'Custodian / rack', className: 'whitespace-nowrap', cell: (r: InwardDak) => (<>{r.custodian}<div className="text-caption text-muted">{r.rack}</div></>) },
             { key: 'tags', header: 'Tags', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Tags tags={r.tags} /> },
             { key: 'st', header: 'Status', className: 'whitespace-nowrap', cell: (r: InwardDak) => <Badge tone={inwardTone(r.status)} dot>{r.status}</Badge> },
-            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: InwardDak) => <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: InwardDak) => <Button size="sm" icon="eye" onClick={() => setOpen(r.id)} variant="brand-outline">Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

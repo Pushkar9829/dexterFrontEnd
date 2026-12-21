@@ -10,7 +10,7 @@ import type { FileValue } from '@/components/ui/Form'
 import { apiEnabled, apiRecordBmPayout, fileBlock } from '@/data/payoutApi'
 import { FY_OPTIONS, businessStore, inrP, logPayout, pid, useBusiness, type BmPayout } from '@/data/payout'
 import { actor, clearDraft, fyOf, getDraft, liveInMonth, parseRupees, rupeesInput, saveDraft, touchMeta } from '@/pages/payout/business/bmStore'
-import { Badge, Button, Card, CardHeader, EmptyState, Field, LinkButton, Loading } from '~/ds/ui'
+import { FORM_BAR, Badge, Button, Card, CardHeader, EmptyState, Field, LinkButton, Loading } from '~/ds/ui'
 import { BmFrame } from './bm'
 import { useFirstLoad } from './shared'
 import { FIn, FSel, FileField } from './table'
@@ -132,7 +132,7 @@ function BmPayoutForm({ id, existing }: { id?: string; existing?: BmPayout }) {
           <FIn label="Rent deducted at source (₹)" value={f.rent} error={e.rent} onChange={(v) => set('rent', v)} hint="If > 0, P&L will not deduct rent again" />
           <FIn label="Other source deductions (₹)" value={f.other} error={e.other} onChange={(v) => set('other', v)} />
           <Field label="Actual payout received (auto)">
-            <div className="flex h-8 items-center rounded-lg border border-line bg-sunken px-2.5 text-[13px] font-semibold tabular-nums">{Number.isFinite(received) ? inrP(received) : '—'}</div>
+            <div className="flex h-8 items-center rounded-lg border border-line bg-sunken px-2.5 text-body font-semibold tabular-nums">{Number.isFinite(received) ? inrP(received) : '—'}</div>
             {Number.isFinite(rent) && rent > 0 ? <Badge tone="warning" className="mt-1.5">Rent deducted at source</Badge> : null}
           </Field>
         </div>
@@ -144,12 +144,13 @@ function BmPayoutForm({ id, existing }: { id?: string; existing?: BmPayout }) {
           <FIn label="Payout date" required type="date" value={f.date} error={e.date} onChange={(v) => set('date', v)} />
           <FileField label="Source document" required value={f.document} onChange={(v) => set('document', v)} error={e.document} entity="PayoutRecord" purpose="payout-file" accept=".pdf,.xlsx,.xls,.csv,.jpg,.png" maxMb={10} />
         </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(LIST)} disabled={busy}>Back</Button>
-          <Button variant="secondary" icon="file" disabled={busy} onClick={() => { saveDraft(draftKey, f); toast('Draft saved') }}>Save draft</Button>
+        
+      </Card>
+      <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(LIST)} disabled={busy}>Back</Button>
+          <Button variant="brand-outline" icon="file" disabled={busy} onClick={() => { saveDraft(draftKey, f); toast('Draft saved') }}>Save draft</Button>
           <Button icon="send" onClick={submit} loading={busy}>Submit</Button>
         </div>
-      </Card>
     </BmFrame>
   )
 }
@@ -157,8 +158,8 @@ function BmPayoutForm({ id, existing }: { id?: string; existing?: BmPayout }) {
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] text-muted">{label}</div>
-      <div className="truncate text-[13px] font-medium text-ink">{value}</div>
+      <div className="text-caption text-muted">{label}</div>
+      <div className="truncate text-body font-medium text-ink">{value}</div>
     </div>
   )
 }

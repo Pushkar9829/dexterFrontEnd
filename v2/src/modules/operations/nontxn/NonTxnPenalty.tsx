@@ -1,4 +1,4 @@
-// Non-TXN Sites & Penalty (`/operations/non-txn`, client spec "Final Draft for Web CRM – 14.11.2026"). One Operations tile,
+// Non-TXN Sites & Penalty (`/operations/non-txn-sites-penalty`, client spec "Final Draft for Web CRM – 14.11.2026"). One Operations tile,
 // four tabs (?tab=):
 //  · sheet   — Non-TXN Sites Consolidated Sheet: every ATM-day whose submitted Daily TXN count is 0 (added automatically
 //              when the TXN data is saved; days without TXN data are not zero days), with consecutive / in-month day counts,
@@ -39,7 +39,7 @@ const TABS = [
   { value: 'final', label: 'Final Penalty Report' },
   { value: 'ai', label: 'AI Report' },
 ]
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 const rupees = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
 const toPaise = (v: string) => {
@@ -117,7 +117,7 @@ export default function NonTxnPenalty() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="ATM days with Transaction Count 0 in the Daily TXN data, linked to complaint dockets and consolidated into one penalty per ATM per month. Days without submitted TXN data are not counted."
         title="Non-TXN Sites & Penalty"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Non-TXN Sites & Penalty' }]}
@@ -149,9 +149,6 @@ export default function NonTxnPenalty() {
           ) : null
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">
-        ATM days with Transaction Count 0 in the Daily TXN data, linked to complaint dockets and consolidated into one penalty per ATM per month. Days without submitted TXN data are not counted.
-      </p>
       {!apiEnabled ? (
         <Alert tone="info">This module keeps its records on the server. Connect the backend (VITE_API_URL) to use it.</Alert>
       ) : (
@@ -221,8 +218,8 @@ function TableCard({ icon, title, hint, loading, children, footer, actions }: { 
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4" data-icon={icon}>
-        <h2 className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink">{title}</h2>
-        {hint ? <span className="min-w-0 truncate text-[12px] text-muted" title={hint}>{hint}</span> : null}
+        <h2 className="shrink-0 text-body font-semibold whitespace-nowrap text-ink">{title}</h2>
+        {hint ? <span className="min-w-0 truncate text-label text-muted" title={hint}>{hint}</span> : null}
         {loading ? <Spinner size={14} /> : null}
         {actions}
       </div>
@@ -234,7 +231,7 @@ function TableCard({ icon, title, hint, loading, children, footer, actions }: { 
 function Table({ heads, children, minW = 1100 }: { heads: string[]; children: React.ReactNode; minW?: number }) {
   return (
     <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
-      <table className="w-full border-collapse text-[13px]" style={{ minWidth: minW }}>
+      <table className="w-full border-collapse text-body" style={{ minWidth: minW }}>
         <thead className="sticky top-0 z-10">
           <tr>
             {heads.map((h) => (
@@ -306,7 +303,7 @@ function SheetTab({ month, values, page, limit, setLimit, update, tick, canProce
         actions={<ExportButtons disabled={!data?.total} onExport={(f) => onExport(f, { ...query, page: '', limit: '' })} />}
         footer={
           <>
-            <p className="mt-2 text-[11.5px] text-muted">{defs ? `${defs.consecutiveDays} ${defs.monthDays} ${defs.notSubmitted}` : null}</p>
+            <p className="mt-2 text-label text-muted">{defs ? `${defs.consecutiveDays} ${defs.monthDays} ${defs.notSubmitted}` : null}</p>
             {(data?.total ?? 0) > limit ? <Pagination page={page} limit={limit} total={data!.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
           </>
         }
@@ -323,16 +320,16 @@ function SheetTab({ month, values, page, limit, setLimit, update, tick, canProce
                   <td className={`${TD} tabular-nums`}>{r.sn}</td>
                   <td className={`${TD} whitespace-nowrap tabular-nums`}>{r.dateDmy}</td>
                   <td className={`${TD} font-mono font-semibold`}>{r.atmId}</td>
-                  <td className={`${TD} font-mono text-[12px]`}>{r.siteId}</td>
+                  <td className={`${TD} font-mono text-label`}>{r.siteId}</td>
                   <td className={TD}>{r.city || '—'}</td>
                   <td className={`${TD} text-left`}>{r.franchiseeName}</td>
                   <td className={TD}>{r.state || '—'}</td>
                   <td className={`${TD} tabular-nums`}>{r.txnCount}</td>
                   <td className={`${TD} font-semibold tabular-nums`}>{r.consecutiveDays}</td>
                   <td className={`${TD} tabular-nums`}>{r.monthDays}</td>
-                  <td className={`${TD} font-mono text-[12px]`}>{r.docketNos || <span className="text-subtle">—</span>}</td>
-                  <td className={`${TD} max-w-72 text-left text-[12px]`}>{r.complaintReason || '—'}</td>
-                  <td className={`${TD} min-w-56 text-left text-[12px]`}>
+                  <td className={`${TD} font-mono text-label`}>{r.docketNos || <span className="text-subtle">—</span>}</td>
+                  <td className={`${TD} max-w-72 text-left text-label`}>{r.complaintReason || '—'}</td>
+                  <td className={`${TD} min-w-56 text-left text-label`}>
                     {r.dockets.map((d) => d.remarks).filter(Boolean).join(' | ') || null}
                     {canProcess ? <NoteCell key={`${r.rowId}:${r.note ?? ''}`} value={r.note ?? ''} onSave={(v) => void saveNote(r, v)} /> : r.note ? <div>{r.note}</div> : null}
                     {r.source === 'Import' ? <Badge tone="neutral">Imported</Badge> : null}
@@ -413,7 +410,7 @@ function PenaltyTab({ month, values, page, limit, setLimit, update, tick, reload
         actions={
           <>
             {rights.canApprove ? (
-              <Button size="sm" icon="check" disabled={!picked.length} onClick={() => void bulkApprove()}>
+              <Button variant="success-outline" size="sm" icon="check" disabled={!picked.length} onClick={() => void bulkApprove()}>
                 Approve selected ({picked.length})
               </Button>
             ) : null}
@@ -438,21 +435,21 @@ function PenaltyTab({ month, values, page, limit, setLimit, update, tick, reload
                   </td>
                   <td className={`${TD} tabular-nums`}>{p.sn}</td>
                   <td className={`${TD} font-mono font-semibold`}>{p.atmId}</td>
-                  <td className={`${TD} font-mono text-[12px]`}>{p.siteId}</td>
+                  <td className={`${TD} font-mono text-label`}>{p.siteId}</td>
                   <td className={`${TD} text-left`}>{p.franchiseeName}</td>
                   <td className={`${TD} font-semibold tabular-nums`} title={p.dateRange}>
                     {p.days}
                   </td>
-                  <td className={`${TD} font-mono text-[12px]`}>{p.docketNos || '—'}</td>
+                  <td className={`${TD} font-mono text-label`}>{p.docketNos || '—'}</td>
                   <td className={`${TD} tabular-nums`}>
                     {p.amountPaise != null ? rupees(p.amountPaise) : <span className="text-subtle">{p.suggestedPaise ? `${rupees(p.suggestedPaise)} (suggested)` : '—'}</span>}
                   </td>
-                  <td className={`${TD} max-w-64 text-left text-[12px]`}>{p.remarks || <span className="text-subtle">{p.autoRemark.slice(0, 120)}</span>}</td>
+                  <td className={`${TD} max-w-64 text-left text-label`}>{p.remarks || <span className="text-subtle">{p.autoRemark.slice(0, 120)}</span>}</td>
                   <td className={TD}>
                     <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>
                   </td>
                   <td className={`${TD} ${PIN_ACTIONS.className}`}>
-                    <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(p.penaltyId)}>
+                    <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setOpen(p.penaltyId)}>
                       Open
                     </Button>
                   </td>
@@ -530,7 +527,7 @@ function PenaltyModal({ id, rights, onClose, onChanged }: { id: string; rights: 
             </Field>
           </div>
           <Field label="Consolidated remark (automatic)">
-            <p className="rounded-lg border border-line bg-sunken/50 p-2.5 text-[12.5px] text-ink-soft">{d.autoRemark || '—'}</p>
+            <p className="rounded-lg border border-line bg-sunken/50 p-2.5 text-body text-ink-soft">{d.autoRemark || '—'}</p>
           </Field>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Penalty Amount (₹)" hint={d.amountPaise == null && d.suggestedPaise ? `Pre-filled: ${d.days} day(s) × rate` : d.amountByName ? `Entered by ${d.amountByName}` : undefined}>
@@ -575,8 +572,8 @@ function PenaltyModal({ id, rights, onClose, onChanged }: { id: string; rights: 
           </div>
           {d.decisionNote ? <Alert tone={d.status === 'Rejected' ? 'error' : 'success'}>{`${d.status} by ${d.decidedByName ?? '—'}: ${d.decisionNote}`}</Alert> : null}
           <div>
-            <h3 className="mb-1.5 text-[13px] font-semibold text-ink">Non-TXN days</h3>
-            <ul className="grid gap-1 text-[12.5px] text-ink-soft">
+            <h3 className="mb-1.5 text-body font-semibold text-ink">Non-TXN days</h3>
+            <ul className="grid gap-1 text-body text-ink-soft">
               {d.rows.map((r) => (
                 <li key={r.rowId}>
                   <b className="tabular-nums">{r.dateDmy}</b> · run {r.consecutiveDays} · {r.docketNos || 'no docket'} {r.complaintReason ? `· ${r.complaintReason}` : ''}
@@ -585,8 +582,8 @@ function PenaltyModal({ id, rights, onClose, onChanged }: { id: string; rights: 
             </ul>
           </div>
           <div>
-            <h3 className="mb-1.5 text-[13px] font-semibold text-ink">Audit history</h3>
-            <ul className="grid max-h-48 gap-1 overflow-auto text-[12px] text-muted">
+            <h3 className="mb-1.5 text-body font-semibold text-ink">Audit history</h3>
+            <ul className="grid max-h-48 gap-1 overflow-auto text-label text-muted">
               {[...d.history].reverse().map((h, i) => (
                 <li key={i}>
                   <span className="tabular-nums">{new Date(h.at).toLocaleString('en-IN')}</span> · <b className="text-ink-soft">{h.by}</b> · {h.text}
@@ -621,7 +618,7 @@ function FinalTab({ month, values, update, tick, onExport }: { month: string; va
             <option>Rejected</option>
             <option value="All">All statuses</option>
           </Select>
-          <label className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft">
+          <label className="inline-flex items-center gap-1.5 text-body text-ink-soft">
             <input type="checkbox" checked={withDockets} onChange={(e) => update({ dockets: e.target.checked ? '1' : '' })} /> Complaint Docket No. column
           </label>
           <ExportButtons disabled={!data?.total} onExport={(f) => onExport(f, query)} />
@@ -639,13 +636,13 @@ function FinalTab({ month, values, update, tick, onExport }: { month: string; va
               <tr key={`${r.atmId}-${r.sn}`} className={r.sn % 2 === 0 ? 'bg-canvas' : 'bg-paper'}>
                 <td className={`${TD} tabular-nums`}>{r.sn}</td>
                 <td className={`${TD} font-mono font-semibold`}>{r.atmId}</td>
-                <td className={`${TD} font-mono text-[12px]`}>{r.siteId}</td>
+                <td className={`${TD} font-mono text-label`}>{r.siteId}</td>
                 <td className={TD}>{r.city || '—'}</td>
                 <td className={`${TD} text-left`}>{r.franchiseeName}</td>
                 <td className={`${TD} tabular-nums`}>{r.days}</td>
                 <td className={`${TD} tabular-nums`}>{r.amount ? `₹${r.amount}` : '—'}</td>
-                {withDockets ? <td className={`${TD} font-mono text-[12px]`}>{r.docketNos || '—'}</td> : null}
-                <td className={`${TD} text-left text-[12px]`}>{r.remark}</td>
+                {withDockets ? <td className={`${TD} font-mono text-label`}>{r.docketNos || '—'}</td> : null}
+                <td className={`${TD} text-left text-label`}>{r.remark}</td>
               </tr>
             ))
           )}
@@ -691,12 +688,12 @@ function AiTab({ month, values, update, tick, onExport }: { month: string; value
               <tr key={r.atmId} className={r.sn % 2 === 0 ? 'bg-canvas' : 'bg-paper'}>
                 <td className={`${TD} tabular-nums`}>{r.sn}</td>
                 <td className={`${TD} font-mono font-semibold`}>{r.atmId}</td>
-                <td className={`${TD} font-mono text-[12px]`}>{r.siteId}</td>
+                <td className={`${TD} font-mono text-label`}>{r.siteId}</td>
                 <td className={TD}>{r.city || '—'}</td>
                 <td className={`${TD} text-left`}>{r.franchiseeName}</td>
                 <td className={`${TD} tabular-nums`}>{r.days}</td>
                 <td className={`${TD} tabular-nums ${r.penaltyEstimated ? 'text-subtle' : ''}`}>₹{r.penalty}</td>
-                <td className={`${TD} text-left text-[12px]`}>{r.remark}</td>
+                <td className={`${TD} text-left text-label`}>{r.remark}</td>
               </tr>
             ))
           )}
@@ -737,7 +734,7 @@ function RateModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void save()}>
@@ -750,7 +747,7 @@ function RateModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
         <Input value={v} onChange={onSelect(setV)} inputMode="decimal" />
       </Field>
       {hist.length ? (
-        <ul className="mt-3 grid gap-1 text-[12px] text-muted">
+        <ul className="mt-3 grid gap-1 text-label text-muted">
           {[...hist].reverse().map((h, i) => (
             <li key={i}>
               {new Date(h.at).toLocaleString('en-IN')} · {h.by} · {h.text}
@@ -784,7 +781,7 @@ function RebuildModal({ month, onClose, onDone }: { month: string; onClose: () =
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void go()}>
@@ -848,7 +845,7 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
           <Button variant="secondary" onClick={() => void downloadAuthed('/non-txn/import/template.csv', 'non-txn-penalty-import-template.csv').catch((e: Error) => toast.error(e.message))}>
             Template
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} disabled={!dry?.summary.valid} onClick={() => void commit()}>
@@ -860,10 +857,10 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
       <DropZone label={file ? file.name : 'Drop the CSV / XLSX here or click to choose'} hint="Checked first (dry run); only valid rows are imported." busy={busy} onFile={(f) => void pick(f)} />
       {dry ? (
         <div className="mt-3">
-          <p className="text-[13px] text-ink-soft">
+          <p className="text-body text-ink-soft">
             {dry.summary.total} row(s): <b className="text-success-700">{dry.summary.valid} valid</b>, <b className="text-danger-700">{dry.summary.invalid} with errors</b>
           </p>
-          <ul className="mt-2 grid max-h-56 gap-1 overflow-auto text-[12px]">
+          <ul className="mt-2 grid max-h-56 gap-1 overflow-auto text-label">
             {dry.rows
               .filter((r) => r.errors.length)
               .slice(0, 100)

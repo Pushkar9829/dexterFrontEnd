@@ -142,19 +142,9 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
           { label: 'Cheques', to: CHEQUE_BASE },
-          ...(rec ? [{ label: rec.siteId, to: `${CHEQUE_BASE}/${enc(rec.chequeId)}` }] : []),
+          ...(rec ? [{ label: `Cheque collection · ${rec.siteId}`, to: `${CHEQUE_BASE}/${enc(rec.chequeId)}` }] : []),
         ]}
         title={rec ? 'Edit cheque record' : 'New cheque record'}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
-              {rec ? 'Save changes' : 'Create record'}
-            </Button>
-          </>
-        }
       />
       <ViewOnlyNote />
       {err.form ? <Alert className="mb-3">{err.form}</Alert> : null}
@@ -195,7 +185,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           <CardHeader title="2. Cheque collection & dispatch details" icon="truck" />
           <div className="grid gap-4 p-4 lg:grid-cols-2">
             <div className="rounded-lg border border-line p-3">
-              <p className="mb-2 text-[13px] font-semibold text-ink">Collection details</p>
+              <p className="mb-2 text-body font-semibold text-ink">Collection details</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="POD Date" htmlFor="chq-fpd">
                   <Input id="chq-fpd" type="date" value={f.frPodDate} onChange={set('frPodDate')} />
@@ -212,7 +202,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
               </div>
             </div>
             <div className="rounded-lg border border-line p-3">
-              <p className="mb-2 text-[13px] font-semibold text-ink">Dispatched details</p>
+              <p className="mb-2 text-body font-semibold text-ink">Dispatched details</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="POD Date" htmlFor="chq-pbd">
                   <Input id="chq-pbd" type="date" value={f.bankPodDate} onChange={set('bankPodDate')} />
@@ -264,11 +254,11 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
             }
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[13px]">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-body">
               <thead>
                 <tr>
                   {['S.N.', 'FR Bank Name', 'Account Number', 'Cheque Number', 'Allotted to', 'Actions'].map((h) => (
-                    <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider text-ink-soft uppercase">
+                    <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-caption font-bold tracking-wider text-ink-soft uppercase">
                       {h}
                     </th>
                   ))}
@@ -345,6 +335,15 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
               <Textarea id="chq-rm" rows={3} maxLength={500} value={f.remark} onChange={set('remark')} />
             </Field>
           </div>
+        </Card>
+        {/* 19.12.2026: Cancel / save pinned to the bottom while the sections scroll (as the HR forms' bottom bar) */}
+        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+          <Button size="sm" icon="x" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy} variant="danger-outline">
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
+            {rec ? 'Save changes' : 'Create record'}
+          </Button>
         </Card>
       </div>
     </form>

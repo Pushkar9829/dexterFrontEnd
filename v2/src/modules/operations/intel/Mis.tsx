@@ -30,7 +30,7 @@ const fmtCell = (v: RCell, money?: boolean) => (typeof v === 'number' ? (money ?
 type Series = { key: string; label: string; color: string }
 function Legend({ series }: { series: Series[] }) {
   return (
-    <div className="mt-2 flex flex-wrap justify-center gap-3 text-[11px] text-muted">
+    <div className="mt-2 flex flex-wrap justify-center gap-3 text-caption text-muted">
       {series.map((s) => (
         <span key={s.key} className="flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
@@ -43,7 +43,7 @@ function Legend({ series }: { series: Series[] }) {
 function Bars({ data, label, series, stacked }: { data: Record<string, number | string>[]; label: string; series: Series[]; stacked?: boolean }) {
   const total = (d: Record<string, number | string>) => series.reduce((a, s) => a + Number(d[s.key] || 0), 0)
   const max = Math.max(1, ...data.map((d) => (stacked ? total(d) : Math.max(...series.map((s) => Number(d[s.key] || 0))))))
-  if (!data.length) return <p className="py-16 text-center text-[13px] text-muted">No records yet.</p>
+  if (!data.length) return <p className="py-16 text-center text-body text-muted">No records yet.</p>
   return (
     <div>
       <div className="flex h-44 items-end gap-1.5 border-b border-line">
@@ -67,7 +67,7 @@ function Bars({ data, label, series, stacked }: { data: Record<string, number | 
       </div>
       <div className="mt-1 flex gap-1.5">
         {data.map((d) => (
-          <span key={String(d[label])} className="min-w-0 flex-1 truncate text-center text-[10px] text-muted">
+          <span key={String(d[label])} className="min-w-0 flex-1 truncate text-center text-caption text-muted">
             {d[label]}
           </span>
         ))}
@@ -93,11 +93,11 @@ function Donut({ data }: { data: { name: string; value: number; color: string }[
               return el
             })
           : null}
-        <text x="80" y="86" textAnchor="middle" className="fill-current text-[18px] font-semibold">
+        <text x="80" y="86" textAnchor="middle" className="fill-current text-page font-semibold">
           {total}
         </text>
       </svg>
-      <div className="mt-2 flex flex-wrap justify-center gap-3 text-[11px] text-muted">
+      <div className="mt-2 flex flex-wrap justify-center gap-3 text-caption text-muted">
         {data.map((d) => (
           <span key={d.name} className="flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: d.color }} />
@@ -315,7 +315,7 @@ function ReportView({ def, s, now, values, page, update }: { def: ReportDef; s: 
         {def.amount ? <Input type="number" min={0} className="w-32!" aria-label="Minimum amount" placeholder="Min amount ₹" value={values.min} onChange={set('min')} /> : null}
         {hasFilter ? (
           <Button
-            variant="ghost"
+            variant="edit-outline"
             size="sm"
             icon="x"
             onClick={() => {
@@ -327,18 +327,18 @@ function ReportView({ def, s, now, values, page, update }: { def: ReportDef; s: 
             Reset
           </Button>
         ) : null}
-        <span className="ml-auto text-[12px] text-muted">{needFunding ? '' : `${filtered.length.toLocaleString('en-IN')} of ${rows.length.toLocaleString('en-IN')} rows`}</span>
+        <span className="ml-auto text-label text-muted">{needFunding ? '' : `${filtered.length.toLocaleString('en-IN')} of ${rows.length.toLocaleString('en-IN')} rows`}</span>
       </div>
       {needFunding ? (
         <EmptyState icon="filter" title="Select a funding model" description="Select a funding model to load this report. Full Funding (CBR) and Self Funding (cash loading) figures are never shown together." />
       ) : (
         <>
           <div className="scrollbar-thin max-h-[60vh] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth: Math.max(760, def.cols.length * 120) }}>
+            <table className="w-full border-separate border-spacing-0 text-left text-body" style={{ minWidth: Math.max(760, def.cols.length * 120) }}>
               <thead>
                 <tr>
                   {def.cols.map((c) => (
-                    <th key={c.key} className={`sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800 ${c.num || c.money ? 'text-right' : ''}`}>
+                    <th key={c.key} className={`sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-caption font-semibold whitespace-nowrap text-brand-800 ${c.num || c.money ? 'text-right' : ''}`}>
                       {c.label}
                     </th>
                   ))}
@@ -405,7 +405,7 @@ export default function Mis() {
             </option>
           ))}
         </Select>
-        <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={`${CATEGORIES.find((c) => c.id === cat)?.sub ?? ''} · ${pending} CBR / cash loading records are still in the verification workflow. Each module also keeps its own detailed reports. Downloads follow the MIS “Export” permission.`}>
+        <span className="min-w-0 flex-1 truncate text-label text-muted" title={`${CATEGORIES.find((c) => c.id === cat)?.sub ?? ''} · ${pending} CBR / cash loading records are still in the verification workflow. Each module also keeps its own detailed reports. Downloads follow the MIS “Export” permission.`}>
           {CATEGORIES.find((c) => c.id === cat)?.sub} · {pending} CBR / cash loading records still in verification
         </span>
         <Button size="sm" variant="secondary" icon="chart" className="shrink-0" aria-pressed={charts} onClick={toggleCharts}>

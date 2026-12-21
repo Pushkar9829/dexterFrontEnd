@@ -1,4 +1,4 @@
-// WLA statements (`/operations/wla-statement`, `/operations/bank-statement`): verification queue, WLA Statement
+// WLA statements (`/operations/wla-statements`, `/operations/wla-statements`): verification queue, WLA Statement
 // Master and all uploads, with the same review / process / withdraw / replace rules, export and statement view as
 // the current page. The open statement is kept in the URL (`?open=ID`).
 import { useMemo, useState } from 'react'
@@ -63,7 +63,7 @@ export default function WlaList() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master."
         title="WLA statements"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA statements' }]}
@@ -91,20 +91,17 @@ export default function WlaList() {
               Refresh
             </Button>
             {rights.verify || rights.create ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/operations/wla-statement/upload')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/wla-statements/upload')}>
                 Upload on behalf of franchise
               </Button>
             ) : null}
           </>
         }
       />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title="Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master.">
-        Franchises upload the bank statement of their mapped WLA account; CRM / Finance verify it and accepted statements are stored in the WLA Statement Master.
-      </p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'statement' : 'statements'}
           </p>
           <span className="flex-1" />
@@ -174,7 +171,7 @@ export default function WlaList() {
           onReview={rights.verify && open.status === 'Pending Verification' ? () => (update({ open: '', page }), setReviewId(open.id)) : undefined}
           onWithdraw={canWithdrawWla(open) ? () => (update({ open: '', page }), setWithdrawId(open.id)) : undefined}
           onProcess={open.status === 'Accepted' && rights.process && open.uploadedBy !== actorName() && open.verifiedBy !== actorName() ? () => (update({ open: '', page }), setProcessId(open.id)) : undefined}
-          onReplace={(open.status === 'Withdrawn' || open.status === 'Returned') && !open.replacedBy && (rights.verify || rights.create) ? () => navigate(`/operations/wla-statement/upload?replace=${encodeURIComponent(open.id)}`) : undefined}
+          onReplace={(open.status === 'Withdrawn' || open.status === 'Returned') && !open.replacedBy && (rights.verify || rights.create) ? () => navigate(`/operations/wla-statements/upload?replace=${encodeURIComponent(open.id)}`) : undefined}
           onError={(m) => toast.error(m)}
         />
       ) : null}
@@ -202,10 +199,10 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw, onProcess, onRe
       footer={
         <>
           {onWithdraw ? <Button variant="secondary" onClick={onWithdraw}>Withdraw</Button> : null}
-          {onReplace ? <Button variant="secondary" icon="refresh" onClick={onReplace}>Replace</Button> : null}
+          {onReplace ? <Button variant="edit-outline" icon="refresh" onClick={onReplace}>Replace</Button> : null}
           {onProcess ? <Button variant="secondary" onClick={onProcess}>Process</Button> : null}
           {/* client 14.12.2026: statements are view-only (no download) */}
-          <Button variant="secondary" icon="eye" onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}>
+          <Button variant="brand-outline" icon="eye" onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}>
             View statement
           </Button>
           {onReview ? <Button onClick={onReview}>Review statement</Button> : <Button variant="secondary" onClick={onClose}>Close</Button>}
@@ -246,7 +243,7 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw, onProcess, onRe
               {x.review ? (
                 <CheckList items={(Object.keys(REVIEW_LABELS) as (keyof WlaReviewCheck)[]).map((k) => ({ key: k, label: REVIEW_LABELS[k], ok: !!x.review![k] }))} />
               ) : (
-                <p className="text-[13px] text-muted">Not reviewed yet.</p>
+                <p className="text-body text-muted">Not reviewed yet.</p>
               )}
             </div>
           </Card>
@@ -301,7 +298,7 @@ function NoteModal({ id, kind, onClose }: { id: string; kind: 'process' | 'withd
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button variant={isProcess ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
             {isProcess ? 'Mark processed' : 'Withdraw statement'}
           </Button>
@@ -341,25 +338,25 @@ function ReviewModal({ x, onClose }: { x: WlaStatement; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger" loading={busy === 'Rejected'} disabled={!!busy} onClick={() => void decide('Rejected')}>Reject</Button>
-          <Button variant="secondary" loading={busy === 'Returned'} disabled={!!busy} onClick={() => void decide('Returned')}>Return</Button>
+          <Button variant="edit-outline" loading={busy === 'Returned'} disabled={!!busy} onClick={() => void decide('Returned')}>Return</Button>
           <Button icon="check" loading={busy === 'Accepted'} disabled={!allOk || !!busy} onClick={() => void decide('Accepted')}>Accept</Button>
         </>
       }
     >
       <div className="space-y-3">
-        <div className="rounded-lg border border-dashed border-line bg-sunken p-4 text-center text-[13px] text-muted">
+        <div className="rounded-lg border border-dashed border-line bg-sunken p-4 text-center text-body text-muted">
           Statement: <b className="text-ink">{x.file.name}</b>
           {x.passwordProtected ? <div className="mt-1 text-warning-700">Password-protected. The franchise shared the password at upload.</div> : null}
         </div>
         <div className="space-y-2">
           {(Object.keys(REVIEW_LABELS) as (keyof WlaReviewCheck)[]).map((k) => (
-            <label key={k} className="flex cursor-pointer items-center gap-2 text-[13px]">
+            <label key={k} className="flex cursor-pointer items-center gap-2 text-body">
               <input type="checkbox" checked={check[k]} onChange={(e) => setCheck((c) => ({ ...c, [k]: e.target.checked }))} className="h-4 w-4 accent-brand-600" />
               {REVIEW_LABELS[k]}
             </label>
           ))}
         </div>
-        <p className="text-[12px] text-muted">Accept needs every check ticked.</p>
+        <p className="text-label text-muted">Accept needs every check ticked.</p>
         <Field label="Reason / remark" hint="Required to return or reject">
           <Textarea rows={3} value={reason} onChange={onSelect(setReason)} />
         </Field>

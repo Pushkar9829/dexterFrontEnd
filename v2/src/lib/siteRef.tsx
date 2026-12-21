@@ -21,7 +21,7 @@ export function SiteRef({ id, className }: { id?: string; className?: string }) 
   if (!s)
     return (
       <span className={className} title="Not found in Site Master">
-        {id ?? '—'} <span className="text-[10.5px] text-danger-700">(not in Site Master)</span>
+        {id ?? '—'} <span className="text-caption text-danger-700">(not in Site Master)</span>
       </span>
     )
   const text = (
@@ -32,7 +32,7 @@ export function SiteRef({ id, className }: { id?: string; className?: string }) 
   return masterAccess(role) === 'none' ? (
     <span className={className}>{text}</span>
   ) : (
-    <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className={className ?? 'hover:underline'}>
+    <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className={className ?? 'hover:underline'}>
       {text}
     </Link>
   )
@@ -96,11 +96,11 @@ export function AtmIdLookup({
         />
       </Field>
       {site ? (
-        <div className="mt-2 rounded-lg border border-success-600/30 bg-success-50 px-3 py-2.5 text-[12px]">
+        <div className="mt-2 rounded-lg border border-success-600/30 bg-success-50 px-3 py-2.5 text-label">
           <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-success-700">
             <Icon name="checkCircle" size={14} /> Site found in Master Data
             {showProfileLink ? (
-              <Link to={`/master-data/sites/${encodeURIComponent(site.siteId)}`} className="ml-auto inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
+              <Link to={`/projects/site-master/${encodeURIComponent(site.siteId)}`} className="ml-auto inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
                 Profile <Icon name="externalLink" size={11} />
               </Link>
             ) : null}
@@ -117,7 +117,7 @@ export function AtmIdLookup({
         </div>
       ) : null}
       {!site && !notFound && atm.trim() ? (
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-muted">
+        <p className="mt-1 flex items-center gap-1 text-caption text-muted">
           <Icon name="info" size={12} /> Keep typing the full ATM ID…
         </p>
       ) : null}
@@ -128,7 +128,7 @@ export function AtmIdLookup({
 function Item({ k, v }: { k: string; v: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10.5px] text-muted">{k}</dt>
+      <dt className="text-caption text-muted">{k}</dt>
       <dd className="truncate font-medium text-ink">{v || 'Pending'}</dd>
     </div>
   )

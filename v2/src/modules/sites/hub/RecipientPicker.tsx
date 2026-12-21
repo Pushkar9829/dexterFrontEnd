@@ -18,8 +18,8 @@ export function RecipientPicker({ users, value, onChange, label = 'Send to' }: {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-ink-soft">{label}</span>
-        <span className="truncate text-[12px] text-muted">{value ? `${value.name} · ${value.role}` : 'No one picked yet'}</span>
+        <span className="text-label font-medium text-ink-soft">{label}</span>
+        <span className="truncate text-label text-muted">{value ? `${value.name} · ${value.role}` : 'No one picked yet'}</span>
       </div>
       <SearchInput value={q} onChange={setQ} placeholder="Search name, role, email, employee ID" aria-label="Search users" />
       <div role="listbox" aria-label="Users" className="max-h-56 overflow-y-auto rounded-lg border border-line">
@@ -36,8 +36,8 @@ export function RecipientPicker({ users, value, onChange, label = 'Send to' }: {
                 className={`flex w-full items-center gap-2 border-b border-line px-3 py-2 text-left last:border-b-0 hover:bg-sunken ${on ? 'bg-sunken' : ''}`}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-ink">{u.name}</span>
-                  <span className="block truncate text-[11px] text-muted">
+                  <span className="block truncate text-body font-medium text-ink">{u.name}</span>
+                  <span className="block truncate text-caption text-muted">
                     {u.role}
                     {u.email ? ` · ${u.email}` : ''}
                   </span>
@@ -47,10 +47,10 @@ export function RecipientPicker({ users, value, onChange, label = 'Send to' }: {
             )
           })
         ) : (
-          <p className="px-3 py-3 text-[12px] text-muted">No active user matches “{q}”.</p>
+          <p className="px-3 py-3 text-label text-muted">No active user matches “{q}”.</p>
         )}
       </div>
-      {hits.total > hits.shown.length ? <p className="text-[11px] text-muted">Showing {hits.shown.length} of {hits.total}. Type to narrow the list.</p> : null}
+      {hits.total > hits.shown.length ? <p className="text-caption text-muted">Showing {hits.shown.length} of {hits.total}. Type to narrow the list.</p> : null}
     </div>
   )
 }

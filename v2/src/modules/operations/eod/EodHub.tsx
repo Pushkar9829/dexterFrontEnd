@@ -18,7 +18,7 @@ const EOD_TILES: EodTileConfig[] = [
   {
     title: 'CONSOLIDATED REPORT / OVERVIEW',
     sub: 'Review datewise consolidated CBR balances, daily cash movements, and EOD upload compliance.',
-    to: '/operations/eod/overview',
+    to: '/operations/eod',
     Icon: FileSpreadsheet,
     theme: 'emerald',
     tag: 'Tab 1',
@@ -28,7 +28,7 @@ const EOD_TILES: EodTileConfig[] = [
   {
     title: 'MONTHLY EOD',
     sub: 'Track full calendar month EOD submissions, switch balances vs physical cash counts, and variance alerts.',
-    to: '/operations/eod/monthly',
+    to: '/operations/monthly-eod',
     Icon: CalendarDays,
     theme: 'purple',
     tag: 'Tab 02',
@@ -38,7 +38,7 @@ const EOD_TILES: EodTileConfig[] = [
   {
     title: 'CRM EOD REQUEST',
     sub: 'Submit and review Cash Recycler Machine EOD clearances, counter clearing tickets, and CRA reconciliation.',
-    to: '/operations/eod/crm',
+    to: '/operations/crm-eod-request',
     Icon: Smartphone,
     theme: 'blue',
     tag: 'Tab 03',
@@ -52,8 +52,8 @@ export default function EodHub() {
     <div className="max-w-[1020px]">
       <SectionTrail />
       <div className="mb-5 sm:mb-6 pt-1">
-        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">EOD Module</h1>
-        <p className="mt-1 text-[13px] text-muted">
+        <h1 className="text-stat sm:text-stat font-bold tracking-tight text-ink">EOD Module</h1>
+        <p className="mt-1 text-body text-muted">
           Manage consolidated cash balance reports, monthly EOD submissions, and CRM recycler requests in one place.
         </p>
       </div>

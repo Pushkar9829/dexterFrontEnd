@@ -8,7 +8,7 @@ import { BANK_RECIPIENTS, FTD_EDITABLE, FTD_TXN_TYPES, editFtdAsync, raiseFtdAsy
 import { atmInfo, sourceLabel } from '@/pages/operations/recon2/atmDirectory'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
 import { uploadPicked } from '@/pages/operations/recon2/util'
-import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { openStored } from '~/modules/legal/shared'
@@ -84,7 +84,7 @@ export function FtdEditPage() {
         {fresh.error ? (
           <ErrorState title={`Could not open ${id}`} message={fresh.error} onRetry={fresh.retry} />
         ) : (
-          <EmptyState icon="search" title={`Dispute ${id} not found`} action={<Link className="text-[13px] text-brand-700 hover:underline" to={rep(FTD_BASE)}>Back to disputes</Link>} />
+          <EmptyState icon="search" title={`Dispute ${id} not found`} action={<Link className="text-body text-brand-700 hover:underline" to={rep(FTD_BASE)}>Back to disputes</Link>} />
         )}
       </Card>
     )
@@ -225,7 +225,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
             title={`${existing.id} is ${existing.status}`}
             description="Editing is locked at this stage."
             action={
-              <Link className="text-[13px] text-brand-700 hover:underline" to={rep(`${FTD_BASE}/${encodeURIComponent(existing.id)}`)}>
+              <Link className="text-body text-brand-700 hover:underline" to={rep(`${FTD_BASE}/${encodeURIComponent(existing.id)}`)}>
                 Open record
               </Link>
             }
@@ -306,11 +306,9 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
       <PageHeader
         title={existing ? `Edit ${existing.id}` : 'Raise failed transaction dispute'}
         breadcrumbs={crumbs}
+        info="Operations §11.1, mainly for Self Funding sites. A system dispute ID is generated on save; a CRM Executive other than you verifies it, then Admin approves and the email is triggered."
         meta={existing ? <Badge>{existing.status}</Badge> : null}
       />
-      <p className="mb-3 text-[13px] text-muted">
-        Operations §11.1, mainly for Self Funding sites. A system dispute ID is generated on save; a CRM Executive other than you verifies it, then Admin approves and the email is triggered.
-      </p>
       <SignedInAs />
       {draftFlow ? <ReviewSteps at="Save" /> : null}
       {!allowed ? (
@@ -331,7 +329,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               onChange={(v) => set('atmId', v.toUpperCase())}
               onPick={(x) => set('atmId', x.atmId)}
             />
-            {fe('atmId') ? <p className="mt-1 text-[12px] text-danger-700">{fe('atmId')}</p> : null}
+            {fe('atmId') ? <p className="mt-1 text-label text-danger-700">{fe('atmId')}</p> : null}
           </div>
           <Field label="Machine Type" required htmlFor="ftd-machine">
             <Select id="ftd-machine" value={f.machineType} onChange={(e: SelectEv) => set('machineType', e.target.value)}>
@@ -348,9 +346,9 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
         <div className="space-y-2 border-t border-line px-4 py-3">
           {/* client 14.12.2026: Machine Type is chosen above, so the fetched "Model" box (also "ATM") is not shown twice */}
           <FetchedBoxes items={[...ftdBoxes.filter((b) => b.label !== 'Model'), { label: 'Funding Type', value: f.atmId && ftdSite ? info.funding : '', icon: 'wallet' }]} cols={3} />
-          {f.atmId && !ftdSite ? <p className="text-[11px] text-warning-700">ATM not found in the Site Master</p> : null}
+          {f.atmId && !ftdSite ? <p className="text-caption text-warning-700">ATM not found in the Site Master</p> : null}
           {ftdSite ? (
-            <p className="text-[11px]">
+            <p className="text-caption">
               <SiteLink atmId={f.atmId} />
             </p>
           ) : null}
@@ -421,7 +419,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
               {f.txnSlipName ? <FileChip name={f.txnSlipName} /> : null}
               {/* client 14.12.2026: "View Uploaded Slip" (view only) */}
               {/* client 15.12.2026: always shown, so it is clear where an upload can be seen */}
-              <Button type="button" size="sm" variant="secondary" icon="eye" disabled={!slip?.file && !existing?.txnSlipFileId} title={slip?.file || existing?.txnSlipFileId ? 'Open the slip (view only)' : 'Upload a slip first'} onClick={() => void viewSlip()}>
+              <Button type="button" size="sm" variant="brand-outline" icon="eye" disabled={!slip?.file && !existing?.txnSlipFileId} title={slip?.file || existing?.txnSlipFileId ? 'Open the slip (view only)' : 'Upload a slip first'} onClick={() => void viewSlip()}>
                 View Uploaded Slip
               </Button>
             </div>
@@ -460,8 +458,8 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
           </div>
         </Card>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" onClick={() => navigate(-1)}>
+      <div className={FORM_BAR}>
+        <Button variant="danger-outline" icon="x" onClick={() => navigate(-1)}>
           Cancel
         </Button>
         {draftFlow ? (

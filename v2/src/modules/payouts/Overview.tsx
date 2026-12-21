@@ -13,7 +13,7 @@ import { approvedLike } from '@/pages/payout/monthly/lib'
 import { makerOf, type PlanX } from '@/pages/payout/plans/model'
 import { metaOf as tlMetaOf, ruleStatus, tlMetaStore } from '@/pages/payout/accounts/model'
 import { metaOf as bmMetaOf, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { AreaTabs, FILTER_ROW, LoadNotice, MetaBadge, NoteLine, dateTime, inr, isFirstLoad, monthName } from './shared'
 import { OVERVIEW_LOADERS, combine, useRunHeaders, useRunSignals } from './data'
@@ -169,7 +169,7 @@ export default function Overview() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts" />
       <LoadNotice state={loadState} />
       <PageHeader
@@ -261,7 +261,7 @@ export default function Overview() {
                     Clear filters
                   </Button>
                 ) : (
-                  <LinkButton to="/finance/payouts/monthly" variant="secondary" size="sm">
+                  <LinkButton to="/finance/payouts/monthly" variant="brand-outline" size="sm">
                     Open payout runs
                   </LinkButton>
                 )
@@ -276,7 +276,7 @@ export default function Overview() {
               cell: (i: Item) => (
                 <span className="block min-w-0">
                   <span className="block max-w-[30rem] truncate font-medium text-ink" title={i.title}>{i.title}</span>
-                  <span className="block max-w-[30rem] truncate text-[11px] text-muted" title={i.sub}>
+                  <span className="block max-w-[30rem] truncate text-caption text-muted" title={i.sub}>
                     {i.sub}
                   </span>
                 </span>
@@ -288,7 +288,7 @@ export default function Overview() {
               cell: (i: Item) => (
                 <span className="whitespace-nowrap">
                   {i.by}
-                  {i.own ? <span className="ml-1 text-[11px] text-warning-700">(you, another checker decides)</span> : null}
+                  {i.own ? <span className="ml-1 text-caption text-warning-700">(you, another checker decides)</span> : null}
                 </span>
               ),
             },
@@ -299,7 +299,7 @@ export default function Overview() {
               header: '',
               align: 'right',
               cell: (i: Item) => (
-                <LinkButton to={i.to} size="sm" variant="secondary" iconRight="arrowRight">
+                <LinkButton to={i.to} size="sm" variant="brand-outline" iconRight="arrowRight">
                   Open
                 </LinkButton>
               ),

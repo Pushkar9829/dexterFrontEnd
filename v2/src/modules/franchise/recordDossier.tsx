@@ -277,9 +277,9 @@ function FileLink({ file, empty = 'Not attached' }: { file?: FileRef | null; emp
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
       <span className="min-w-0 break-all text-ink">{file.name}</span>
-      <span className="text-[11px] text-muted">{fmtSize(file.size)}</span>
+      <span className="text-caption text-muted">{fmtSize(file.size)}</span>
       {file.fileId ? (
-        <Button size="sm" variant="ghost" icon="eye" onClick={() => openFile(file.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+        <Button size="sm" variant="brand-outline" icon="eye" onClick={() => openFile(file.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
           Open
         </Button>
       ) : (
@@ -291,11 +291,11 @@ function FileLink({ file, empty = 'Not attached' }: { file?: FileRef | null; emp
 
 function AtmRowsView({ rows, n }: { rows?: Partial<AtmRow>[] | null; n: number }) {
   const all = fullRows(rows, n)
-  if (!all.some((r) => Object.values(r).some(Boolean))) return <p className="text-[13px] text-subtle">No rows entered (A–{String.fromCharCode(64 + n)})</p>
+  if (!all.some((r) => Object.values(r).some(Boolean))) return <p className="text-body text-subtle">No rows entered (A–{String.fromCharCode(64 + n)})</p>
   return (
     <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="w-full min-w-[640px] text-[12px]">
-        <thead className="bg-sunken/60 text-left text-[11px] text-muted">
+      <table className="w-full min-w-[640px] text-label">
+        <thead className="bg-sunken/60 text-left text-caption text-muted">
           <tr>
             <th className="w-10 px-2 py-1.5 font-medium">S.N.</th>
             {ATM_COLS.map((c) => (
@@ -333,7 +333,7 @@ function PartView({ d, k }: { d: Dossier; k: SKey }) {
     case 'documents': {
       const docs = pad(d.documents, DOCUMENTS.length, () => ({}) as DocRow)
       return (
-        <ol className="divide-y divide-line rounded-lg border border-line text-[13px]">
+        <ol className="divide-y divide-line rounded-lg border border-line text-body">
           {DOCUMENTS.map((name, i) => (
             <li key={name} className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_80px_minmax(0,1fr)] sm:items-center">
               <span className="text-ink">
@@ -352,7 +352,7 @@ function PartView({ d, k }: { d: Dossier; k: SKey }) {
       return (
         <div>
           <p className="mb-2 text-xs text-muted">{imgs.filter(Boolean).length} of {IMAGE_SLOTS.length} images · keep this order in the PPT</p>
-          <ol className="grid gap-x-5 gap-y-2 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="grid gap-x-5 gap-y-2 text-body sm:grid-cols-2 lg:grid-cols-3">
             {IMAGE_SLOTS.map((slot, i) => (
               <li key={slot} className="min-w-0">
                 <div className="text-xs text-muted">
@@ -426,7 +426,7 @@ function GroupView({ f, g, narrow }: { f: DossierFranchise; g: Group; narrow?: b
             return (
               <div key={x.k} className={x.wide ? (narrow ? 'sm:col-span-2' : 'sm:col-span-2 lg:col-span-3') : undefined}>
                 <dt className="text-xs text-muted">{labelOf(x, raw)}</dt>
-                <dd className="min-w-0 text-[13px] break-words text-ink">{v ?? <span className="text-subtle">—</span>}</dd>
+                <dd className="min-w-0 text-body break-words text-ink">{v ?? <span className="text-subtle">—</span>}</dd>
               </div>
             )
           })}
@@ -450,14 +450,14 @@ function Section({ f, g }: { f: DossierFranchise; g: Group }) {
     <section className="overflow-hidden rounded-lg border border-line">
       {g.fields.length ? (
         <>
-          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-[12.5px] font-semibold text-brand-800">{g.title}</h3>
+          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-body font-semibold text-brand-800">{g.title}</h3>
           <dl className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {g.fields.map((x) => {
               const v = display(f, x.k)
               return (
                 <div key={x.k} className={x.wide ? 'sm:col-span-2 md:col-span-3 xl:col-span-4' : 'min-w-0'}>
-                  <dt className="text-[11.5px] text-muted">{labelOf(x, raw)}</dt>
-                  <dd className="mt-0.5 min-w-0 text-[13px] font-medium break-words text-ink">{v ?? <span className="font-normal text-subtle">—</span>}</dd>
+                  <dt className="text-label text-muted">{labelOf(x, raw)}</dt>
+                  <dd className="mt-0.5 min-w-0 text-body font-medium break-words text-ink">{v ?? <span className="font-normal text-subtle">—</span>}</dd>
                 </div>
               )
             })}
@@ -466,7 +466,7 @@ function Section({ f, g }: { f: DossierFranchise; g: Group }) {
       ) : null}
       {g.parts?.map((k, i) => (
         <div key={k} className={g.fields.length || i > 0 ? 'border-t border-line' : ''}>
-          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-[12.5px] font-semibold text-brand-800">{PART_TITLE[k]}</h3>
+          <h3 className="border-b border-line bg-brand-50 px-4 py-2 text-body font-semibold text-brand-800">{PART_TITLE[k]}</h3>
           <div className="px-4 py-3">
             <PartView d={f.dossier ?? {}} k={k} />
           </div>
@@ -508,7 +508,7 @@ function DossierSections({ f, groups }: { f: DossierFranchise; groups: Group[] }
             role="tab"
             aria-selected={view === t.v}
             onClick={() => setView(t.v)}
-            className={`flex-1 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition ${view === t.v ? 'bg-white text-brand-700 shadow-card' : 'text-muted hover:text-ink'}`}
+            className={`flex-1 rounded-md px-3 py-1.5 text-body font-medium whitespace-nowrap transition ${view === t.v ? 'bg-white text-brand-700 shadow-card' : 'text-muted hover:text-ink'}`}
           >
             {t.label}
           </button>
@@ -537,7 +537,7 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
         description={master ? 'Master franchise form fields' : 'WLA Franchise Application Form: site, franchise, bank, shop, CRA and nearby ATMs, documents, PPT images (10)'}
         action={
           onEdit ? (
-            <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>
+            <Button size="sm" variant="edit-outline" icon="edit" onClick={onEdit}>
               Edit dossier
             </Button>
           ) : null
@@ -551,7 +551,7 @@ export function DossierCard({ f, onEdit }: { f: DossierFranchise; onEdit?: () =>
       {master ? (
         <div className="border-t border-line px-4 py-3">
           <dt className="text-xs text-muted">146 Dexter ERP User ID</dt>
-          <dd className="text-[13px] text-ink tabular-nums">{f.dossier?.dexterErpUserId || <span className="text-subtle">Not provisioned yet</span>}</dd>
+          <dd className="text-body text-ink tabular-nums">{f.dossier?.dexterErpUserId || <span className="text-subtle">Not provisioned yet</span>}</dd>
         </div>
       ) : null}
     </Card>
@@ -603,7 +603,7 @@ function MasterControl({ x, id, form, stored, put, invalid }: { x: Def; id: stri
     return (
       <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
         {opts.map((o) => (
-          <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 text-body text-ink">
             <input type="radio" name={id} checked={form[x.k] === o.value} onChange={() => put(x.k, o.value)} className="h-4 w-4 accent-brand-600" />
             {o.label}
           </label>
@@ -626,7 +626,7 @@ function Radios({ name, value, options, onChange }: { name: string; value: strin
   return (
     <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
       {options.map((o) => (
-        <label key={o} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+        <label key={o} className="flex cursor-pointer items-center gap-2 text-body text-ink">
           <input type="radio" name={name} checked={value === o} onChange={() => onChange(o)} className="h-4 w-4 accent-brand-600" />
           {o}
         </label>
@@ -754,7 +754,7 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
         const docs = parts.documents ?? []
         const upd = (i: number, p: DocRow) => putPart('documents', docs.map((d, j) => (j === i ? { ...d, ...p } : d)))
         return (
-          <ol className="divide-y divide-line rounded-lg border border-line text-[13px]">
+          <ol className="divide-y divide-line rounded-lg border border-line text-body">
             {DOCUMENTS.map((name, i) => (
               <li key={name} className="grid gap-2 px-3 py-2 md:grid-cols-[minmax(0,1fr)_120px_minmax(0,280px)] md:items-center">
                 <span className="text-ink">
@@ -810,7 +810,7 @@ export function DossierModal({ f, onClose, onSaved }: { f: DossierFranchise; onC
       size="2xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={save}>

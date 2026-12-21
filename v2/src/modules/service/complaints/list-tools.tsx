@@ -54,14 +54,14 @@ export function MultiPick({ allLabel, noun, options, value, onChange, width = 24
     <Popover label={label} active={value.length > 0} width={width}>
       {() => (
         <div className="flex max-h-72 flex-col">
-          <label className="flex items-center gap-2 rounded px-2 py-1.5 text-[13px] hover:bg-sunken">
+          <label className="flex items-center gap-2 rounded px-2 py-1.5 text-body hover:bg-sunken">
             <input type="checkbox" checked={value.length === 0} onChange={() => onChange([])} />
             {allLabel}
           </label>
           <div className="scrollbar-thin min-h-0 overflow-y-auto border-t border-line pt-1">
             {list.length ? (
               list.map((o) => (
-                <label key={o.value} className="flex items-center gap-2 rounded px-2 py-1.5 text-[13px] hover:bg-sunken">
+                <label key={o.value} className="flex items-center gap-2 rounded px-2 py-1.5 text-body hover:bg-sunken">
                   <input type="checkbox" checked={value.includes(o.value)} onChange={() => onChange(value.includes(o.value) ? value.filter((x) => x !== o.value) : [...value, o.value])} />
                   <span className="truncate">{o.label ?? o.value}</span>
                 </label>
@@ -111,7 +111,7 @@ export function ColumnChooser({ columns, hidden, onChange, defaults }: { columns
       {() => (
         <div className="flex flex-col">
           {columns.map((c) => (
-            <label key={c.key} className={`flex items-center gap-2 rounded px-2 py-1.5 text-[13px] ${c.locked ? 'text-muted' : 'hover:bg-sunken'}`}>
+            <label key={c.key} className={`flex items-center gap-2 rounded px-2 py-1.5 text-body ${c.locked ? 'text-muted' : 'hover:bg-sunken'}`}>
               <input
                 type="checkbox"
                 disabled={c.locked || (!hidden.includes(c.key) && shown <= 1)}
@@ -210,7 +210,7 @@ export function AtmLink({ atmId, siteId, canOpen }: { atmId: string; siteId?: st
   const { isReport } = useReportMode()
   if (!siteId || !canOpen) return <span className="text-ink tabular-nums">{atmId}</span>
   return (
-    <Link to={`/master-data/sites/${encodeURIComponent(siteId)}${isReport ? '?source=report' : ''}`} className="text-brand-700 tabular-nums hover:underline" onClick={(e) => e.stopPropagation()}>
+    <Link to={`/projects/site-master/${encodeURIComponent(siteId)}${isReport ? '?source=report' : ''}`} className="text-brand-700 tabular-nums hover:underline" onClick={(e) => e.stopPropagation()}>
       {atmId}
     </Link>
   )

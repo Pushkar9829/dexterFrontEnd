@@ -35,12 +35,12 @@ function Steps({ steps }: { steps: { label: string; state: StepState; note?: str
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         {steps.map((s, i) => (
           <li key={s.label} className="flex gap-2">
-            <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${s.state === 'done' ? 'bg-success-600 text-white' : s.state === 'warn' ? 'bg-warning-100 text-warning-700' : 'bg-sunken text-muted'}`}>
+            <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-caption font-semibold ${s.state === 'done' ? 'bg-success-600 text-white' : s.state === 'warn' ? 'bg-warning-100 text-warning-700' : 'bg-sunken text-muted'}`}>
               {s.state === 'done' ? <Icon name="check" size={12} /> : i + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-[12px] font-medium leading-tight text-ink">{s.label}</span>
-              {s.note ? <span className="block truncate text-[11px] text-muted" title={s.note}>{s.note}</span> : null}
+              <span className="block text-label font-medium leading-tight text-ink">{s.label}</span>
+              {s.note ? <span className="block truncate text-caption text-muted" title={s.note}>{s.note}</span> : null}
             </span>
           </li>
         ))}
@@ -175,7 +175,7 @@ export default function TlCalculation() {
 
   return (
     <TlFrame current="calc" fill title="Team leader profit sharing" meta={<Badge>{rows.length} rule(s) active · {month ? monthLabel(month) : '—'}</Badge>}>
-      <p className="-mt-2 shrink-0 truncate text-[12px] text-muted">Monthly TL share from Franchise Model site profit. BM sites are never included.</p>
+      <p className="-mt-2 shrink-0 truncate text-label text-muted">Monthly TL share from Franchise Model site profit. BM sites are never included.</p>
       <div className="shrink-0">
         <Steps steps={steps} />
       </div>
@@ -190,7 +190,7 @@ export default function TlCalculation() {
             {batches.length ? null : <option value="">No batch for this month</option>}
             {batches.map((b) => <option key={b.id} value={b.id}>{b.id}</option>)}
           </Select>
-          <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={batch ? `${batch.name} · ${batch.type} · ${batch.status}` : undefined}>
+          <span className="min-w-0 flex-1 truncate text-label text-muted" title={batch ? `${batch.name} · ${batch.type} · ${batch.status}` : undefined}>
             {batch ? `${batch.name} · ${batch.type} · ${batch.status}` : ''}
           </span>
           <Button className="shrink-0" size="sm" icon="percent" disabled={!batch || !computable.length || !can('Create', role)} loading={busy} onClick={saveShares}>Calculate &amp; save for approval</Button>
@@ -198,7 +198,7 @@ export default function TlCalculation() {
         {(() => {
           const note = `${provisional ? 'Provisional' : 'Approved'} eligible-profit basis. ${basisLabel}. Shares are never computed from an assumed default — a rule without a Finance-approved value shows “Rule pending Finance approval”.`
           return (
-            <p className={`mt-1.5 truncate text-[12px] ${provisional ? 'text-warning-700' : 'text-info-700'}`} title={note}>
+            <p className={`mt-1.5 truncate text-label ${provisional ? 'text-warning-700' : 'text-info-700'}`} title={note}>
               <b>{provisional ? 'Provisional' : 'Approved'} eligible-profit basis.</b> {basisLabel}. Shares are never computed from an assumed default — a rule without a Finance-approved value shows “Rule pending Finance approval”.
             </p>
           )
@@ -208,7 +208,7 @@ export default function TlCalculation() {
       {/* the two tables: real section tabs, only the rows scroll */}
       <Card className="flex min-h-60 flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-b border-line px-3 pt-1">
-          <Tabs
+          <Tabs chips
             className="mb-0! border-b-0!"
             value={view}
             onChange={(v: 'calc' | 'shares') => setView(v)}
@@ -248,7 +248,7 @@ export default function TlCalculation() {
           empty={<EmptyState icon="users" title={batch ? 'No TL rules are active for this month.' : 'No Franchise payout batch exists for this month.'} />}
           columns={[
             { key: 'rule', header: 'Rule', cell: (r: CalcRow) => <Link to={`/finance/payouts/team-leader/${r.rule.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.rule.id}</Link> },
-            { key: 'tl', header: 'Team leader', cell: (r: CalcRow) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.rule.tlName}</span><span className="block text-[11px] text-muted">{r.rule.tlId}</span></span> },
+            { key: 'tl', header: 'Team leader', cell: (r: CalcRow) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.rule.tlName}</span><span className="block text-caption text-muted">{r.rule.tlId}</span></span> },
             {
               key: 'sites',
               header: 'Sites (FR)',
@@ -258,7 +258,7 @@ export default function TlCalculation() {
                 </span>
               ),
             },
-            { key: 'elig', header: 'Eligible franchise profit', align: 'right', cell: (r: CalcRow) => <span className="whitespace-nowrap tabular-nums">{inrP(r.eligible)}{provisional ? <span className="ml-1 text-[10px] font-semibold text-warning-700">PROVISIONAL</span> : null}</span> },
+            { key: 'elig', header: 'Eligible franchise profit', align: 'right', cell: (r: CalcRow) => <span className="whitespace-nowrap tabular-nums">{inrP(r.eligible)}{provisional ? <span className="ml-1 text-caption font-semibold text-warning-700">PROVISIONAL</span> : null}</span> },
             { key: 'val', header: 'Sharing', cell: (r: CalcRow) => valueLabel(r.rule) },
             { key: 'share', header: 'TL share', align: 'right', cell: (r: CalcRow) => (r.state === 'Computed' ? <b className="whitespace-nowrap tabular-nums">{inrP(r.share)}</b> : <span className="text-warning-700">{r.state === 'Rule pending Finance approval' ? 'Rule pending Finance approval' : '—'}</span>) },
             { key: 'rem', header: 'Remaining eligible profit', align: 'right', cell: (r: CalcRow) => <span className={`whitespace-nowrap tabular-nums ${r.remaining < 0 ? 'text-danger-700' : ''}`}>{r.state === 'Computed' ? inrP(r.remaining) : '—'}</span> },
@@ -268,7 +268,7 @@ export default function TlCalculation() {
               cell: (r: CalcRow) => (
                 <span className="block">
                   <Badge tone={r.state === 'Computed' ? 'success' : r.state === 'Duplicate site mapping' ? 'danger' : 'warning'}>{r.state}</Badge>
-                  {r.dupSites.length ? <span className="mt-0.5 block text-[11px] text-danger-700">{r.dupSites.join(', ')}</span> : null}
+                  {r.dupSites.length ? <span className="mt-0.5 block text-caption text-danger-700">{r.dupSites.join(', ')}</span> : null}
                 </span>
               ),
             },
@@ -315,15 +315,15 @@ export default function TlCalculation() {
           minWidth={1100}
           empty={<EmptyState icon="inbox" title="No TL share records yet" description="Calculate and save above." />}
           columns={[
-            { key: 'id', header: 'Share ID', cell: (s: TlShare) => <span className="font-mono text-[12px] whitespace-nowrap">{s.id}</span> },
+            { key: 'id', header: 'Share ID', cell: (s: TlShare) => <span className="font-mono text-label whitespace-nowrap">{s.id}</span> },
             { key: 'm', header: 'Month', cell: (s: TlShare) => <span className="whitespace-nowrap">{monthLabel(s.month)}</span> },
-            { key: 'tl', header: 'Team leader', cell: (s: TlShare) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{s.tlName}</span><span className="block text-[11px] text-muted">{s.tlId}</span></span> },
+            { key: 'tl', header: 'Team leader', cell: (s: TlShare) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{s.tlName}</span><span className="block text-caption text-muted">{s.tlId}</span></span> },
             { key: 'el', header: 'Eligible profit', align: 'right', cell: (s: TlShare) => <span className="whitespace-nowrap tabular-nums">{inrP(s.eligibleProfit)}</span> },
             { key: 'sh', header: 'TL share', align: 'right', cell: (s: TlShare) => <b className="whitespace-nowrap tabular-nums">{inrP(s.share)}</b> },
             { key: 'rem', header: 'Remaining', align: 'right', cell: (s: TlShare) => <span className="whitespace-nowrap tabular-nums">{inrP(s.eligibleProfit - s.share)}</span> },
             { key: 'ap', header: 'Approval', cell: (s: TlShare) => <Status value={s.approval} /> },
             { key: 'pay', header: 'Payment', cell: (s: TlShare) => <Badge tone={s.payment === 'Paid' ? 'success' : s.payment === 'Hold' ? 'danger' : 'warning'}>{s.payment}</Badge> },
-            { key: 'utr', header: 'UTR', cell: (s: TlShare) => <span className="font-mono text-[12px] whitespace-nowrap">{s.utr ?? '—'}</span> },
+            { key: 'utr', header: 'UTR', cell: (s: TlShare) => <span className="font-mono text-label whitespace-nowrap">{s.utr ?? '—'}</span> },
             { key: 'mc', header: 'Maker / checker', cell: (s: TlShare) => <span className="whitespace-nowrap">{`${shareMeta[s.id]?.maker ?? '—'} / ${shareMeta[s.id]?.checker ?? '—'}`}</span> },
             {
               key: 'act',
@@ -334,7 +334,7 @@ export default function TlCalculation() {
                 ) : s.approval === 'Approved' ? (
                   <Button variant="secondary" size="sm" disabled={!can('Edit', role)} onClick={() => setDialog({ id: s.id, kind: 'pay' })}>Payment / UTR</Button>
                 ) : (
-                  <span className="text-[11px] whitespace-nowrap text-muted">Recalculate to resubmit</span>
+                  <span className="text-caption whitespace-nowrap text-muted">Recalculate to resubmit</span>
                 ),
             },
           ]}
@@ -383,7 +383,7 @@ function ShareDialog({ share, kind, meta, onClose }: { share: TlShare; kind: 'de
         kind === 'decide' ? (
           <>
             <Button variant="secondary" onClick={onClose}>Back</Button>
-            <Button variant="danger-soft" icon="x" disabled={self || busy} onClick={() => decide(false)}>Reject</Button>
+            <Button variant="danger-outline" icon="x" disabled={self || busy} onClick={() => decide(false)}>Reject</Button>
             <Button variant="success" icon="check" disabled={self} loading={busy} onClick={() => decide(true)}>Approve</Button>
           </>
         ) : (
@@ -397,7 +397,7 @@ function ShareDialog({ share, kind, meta, onClose }: { share: TlShare; kind: 'de
       <div className="space-y-3">
         {self ? <Alert tone="error">Maker-checker: you calculated this share, so another user must approve it.</Alert> : null}
         {meta ? (
-          <div className="rounded-lg border border-line p-3 text-[13px]">
+          <div className="rounded-lg border border-line p-3 text-body">
             <div><b>Basis:</b> {meta.basis}</div>
             <div><b>Source batch:</b> {meta.batchId} · {meta.sites.length} sites</div>
           </div>

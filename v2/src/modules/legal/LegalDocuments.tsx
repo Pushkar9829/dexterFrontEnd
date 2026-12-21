@@ -176,7 +176,7 @@ export default function LegalDocuments() {
           <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
             {d.atmId || 'ATM pending'}
           </Link>
-          <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{d.siteId}</span>
+          <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{d.siteId}</span>
         </span>
       ),
     },
@@ -186,7 +186,7 @@ export default function LegalDocuments() {
       cell: (d: LegalDoc) => (
         <span className="block max-w-[15rem]">
           <span className="block truncate text-ink" title={frName(d)}>{frName(d) || '—'}</span>
-          <span className="block truncate text-[11px] text-muted">{place(d)?.location || '—'}</span>
+          <span className="block truncate text-caption text-muted">{place(d)?.location || '—'}</span>
         </span>
       ),
     },
@@ -200,7 +200,7 @@ export default function LegalDocuments() {
         return (
           <span className="block whitespace-nowrap">
             <span className={late ? 'block font-medium text-danger-700' : 'block text-ink-soft'}>{d.status === 'Approved' ? `Approved ${day(d.approvedAt)}` : d.dueDate ? day(d.dueDate) : '—'}</span>
-            <span className="block text-[11px] text-muted">{d.updatedAt ? timeAgo(d.updatedAt) : ''}</span>
+            <span className="block text-caption text-muted">{d.updatedAt ? timeAgo(d.updatedAt) : ''}</span>
           </span>
         )
       },
@@ -226,7 +226,7 @@ export default function LegalDocuments() {
       header: 'Actions',
       ...PIN_ACTIONS,
       cell: (d: LegalDoc) => (
-        <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'primary' : 'secondary'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
+        <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'success-outline' : 'brand-outline'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
           {d.status === 'Under Review' && a.approve ? 'Review' : 'Open'}
         </LinkButton>
       ),
@@ -306,7 +306,7 @@ export default function LegalDocuments() {
       ) : (
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'document' : 'documents'}
           </p>
           <span className="flex-1" />
@@ -366,7 +366,7 @@ export default function LegalDocuments() {
                 cell: (d: LegalDoc) => (
                   <span className="block min-w-0">
                     <span className="block max-w-[14rem] truncate font-medium text-ink" title={DOC_META[d.kind].title}>{DOC_META[d.kind].title}</span>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{d.docId}</span>
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{d.docId}</span>
                   </span>
                 ),
               },
@@ -380,7 +380,7 @@ export default function LegalDocuments() {
                       <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                         {d.siteId}
                       </Link>
-                      <span className="block max-w-[16rem] truncate text-[11px] text-muted" title={s ? [s.location, s.district, s.state].filter(Boolean).join(', ') : undefined}>
+                      <span className="block max-w-[16rem] truncate text-caption text-muted" title={s ? [s.location, s.district, s.state].filter(Boolean).join(', ') : undefined}>
                         ATM {d.atmId || 'pending'}
                         {s ? ` · ${[s.location, s.district, s.state].filter(Boolean).join(', ')}` : ''}
                       </span>
@@ -399,7 +399,7 @@ export default function LegalDocuments() {
                       <span className="block truncate text-ink" title={name}>
                         {name || '—'}
                       </span>
-                      <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{id || ''}</span>
+                      <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{id || ''}</span>
                     </span>
                   )
                 },
@@ -429,7 +429,7 @@ export default function LegalDocuments() {
                 header: 'Actions',
                 ...PIN_ACTIONS,
                 cell: (d: LegalDoc) => (
-                  <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'primary' : 'secondary'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
+                  <LinkButton to={open(d)} size="sm" variant={d.status === 'Under Review' && a.approve ? 'success-outline' : 'brand-outline'} icon={d.status === 'Under Review' && a.approve ? 'checkCircle' : 'eye'}>
                     {d.status === 'Under Review' && a.approve ? 'Review' : 'Open'}
                   </LinkButton>
                 ),

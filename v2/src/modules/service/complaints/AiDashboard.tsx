@@ -174,7 +174,7 @@ export default function AiDashboard() {
           <KV k="Human review">
             {pending.length} recommendation{pending.length === 1 ? '' : 's'} awaiting review · {Object.keys(reviews).length} prediction{Object.keys(reviews).length === 1 ? '' : 's'} reviewed
           </KV>
-          <p className="mt-3 text-[11px] text-muted">Confidence reflects model certainty, not guaranteed likelihood of an outcome.</p>
+          <p className="mt-3 text-caption text-muted">Confidence reflects model certainty, not guaranteed likelihood of an outcome.</p>
         </Panel>
       </div>
 
@@ -199,7 +199,7 @@ export default function AiDashboard() {
       </Card>
 
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="mr-auto text-[15px] font-semibold text-ink">Preventive recommendations</h2>
+        <h2 className="mr-auto text-title font-semibold text-ink">Preventive recommendations</h2>
         <span className="text-xs text-muted">
           {pending.length} awaiting review · {recs.filter((r) => r.highlighted).length} highlighted
         </span>
@@ -213,14 +213,14 @@ export default function AiDashboard() {
         </Select>
       </div>
       <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {shownRecs.length === 0 ? <p className="text-[13px] text-muted">No recommendations in this view.</p> : null}
+        {shownRecs.length === 0 ? <p className="text-body text-muted">No recommendations in this view.</p> : null}
         {shownRecs.map((r) => (
           <Card key={r.id} className="flex flex-col p-4">
             <div className="flex items-center justify-between gap-2">
               <Badge tone={REC_TONE[r.status]}>{r.status === 'Accepted' ? 'Accepted · task created' : `Recommendation · ${r.status}`}</Badge>
-              <span className="text-[11px] text-muted">{r.confidence}% confidence</span>
+              <span className="text-caption text-muted">{r.confidence}% confidence</span>
             </div>
-            <h3 className="mt-3 text-[13px] font-semibold text-ink">{r.title}</h3>
+            <h3 className="mt-3 text-body font-semibold text-ink">{r.title}</h3>
             <p className="mt-2 text-xs text-brand-700">
               {r.complaintId && all.some((c) => c.id === r.complaintId) ? (
                 <Link to={rep(`${BASE}/${encodeURIComponent(r.complaintId)}`)} className="hover:underline">
@@ -242,18 +242,18 @@ export default function AiDashboard() {
                   <Button size="sm" variant="secondary" onClick={() => setRecModal({ rec: r, mode: 'review' })}>
                     Review
                   </Button>
-                  <Button size="sm" onClick={() => accept(r)}>
+                  <Button variant="success-outline" size="sm" onClick={() => accept(r)}>
                     Accept and create task
                   </Button>
                 </>
               ) : null}
               {r.status === 'Accepted' && r.taskId ? (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => nav(`/tasks/my/${encodeURIComponent(r.taskId!)}`)}>
+                  <Button size="sm" variant="brand-outline" onClick={() => nav(`/tasks/my/${encodeURIComponent(r.taskId!)}`)}>
                     View task {r.taskId}
                   </Button>
                   {r.decidedBy ? (
-                    <span className="text-[11px] text-muted">
+                    <span className="text-caption text-muted">
                       {r.decidedBy} · {r.decidedAt ? fmtDT(r.decidedAt) : ''}
                     </span>
                   ) : null}
@@ -318,7 +318,7 @@ function PredictionReviewModal({ c, onClose }: { c: Complaint | null; onClose: (
         </>
       }
     >
-      <div className="mb-3 rounded-lg bg-sunken p-3 text-[13px]">
+      <div className="mb-3 rounded-lg bg-sunken p-3 text-body">
         <div className="font-semibold text-ink">{c.title}</div>
         <div className="mt-1 text-muted">
           {c.atmId} · {c.priority} · {c.owner} · {s.label}
@@ -359,7 +359,7 @@ function RecModal({ state, onClose, onAccept, onReject }: { state: { rec: Recomm
       footer={
         rejecting ? (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="danger-outline" icon="x" onClick={onClose}>
               Cancel
             </Button>
             <Button
@@ -382,7 +382,7 @@ function RecModal({ state, onClose, onAccept, onReject }: { state: { rec: Recomm
         )
       }
     >
-      <p className="text-[13px] leading-relaxed text-ink-soft">{rec.rationale}</p>
+      <p className="text-body leading-relaxed text-ink-soft">{rec.rationale}</p>
       <div className="mt-3">
         <KV k="Context">{rec.context}</KV>
         <KV k="Recommended action">{rec.body}</KV>

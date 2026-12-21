@@ -105,7 +105,7 @@ function NetworkOnboarding() {
                 Export CSV
               </Button>
             ) : null}
-            <Link to="/franchise/onboarding/approvals" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-sunken">
+            <Link to="/franchise/onboarding/approvals" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-body font-medium text-ink hover:bg-sunken">
               <Icon name="shield" size={14} /> Admin approvals
             </Link>
             {rights('Create') ? (
@@ -186,7 +186,7 @@ function NetworkOnboarding() {
                   <span className="block">
                     <span className="block font-medium text-ink tabular-nums">{r.regId}</span>
                     {r.frId ? (
-                      <Link to={`/franchise/network/${encodeURIComponent(r.frId)}`} onClick={(e) => e.stopPropagation()} className="text-[11px] text-brand-700 hover:underline">
+                      <Link to={`/franchise/network/${encodeURIComponent(r.frId)}`} onClick={(e) => e.stopPropagation()} className="text-caption text-brand-700 hover:underline">
                         {r.code} · {r.frId}
                       </Link>
                     ) : null}
@@ -200,7 +200,7 @@ function NetworkOnboarding() {
                 cell: (r: ApiReg) => (
                   <span className="block">
                     <span className="block max-w-[16rem] truncate font-medium">{r.form.companyName || '—'}</span>
-                    <span className="block text-[11px] text-muted">{r.form.contactName || '—'}</span>
+                    <span className="block text-caption text-muted">{r.form.contactName || '—'}</span>
                   </span>
                 ),
               },
@@ -215,7 +215,7 @@ function NetworkOnboarding() {
                 header: '',
                 align: 'right',
                 cell: (r: ApiReg) => (
-                  <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => update({ open: r.regId })}>
+                  <Button size="sm" variant="brand-outline" iconRight="arrowRight" onClick={() => update({ open: r.regId })}>
                     Open
                   </Button>
                 ),
@@ -262,9 +262,9 @@ function TierPickModal({ onClose }: { onClose: () => void }) {
     <Modal title="Method B — CRM full registration" description="Choose the tier to register. The CRM user fills the full form and uploads KYC." onClose={onClose} size="sm">
       <div className="grid gap-2">
         {TIERS.map((t) => (
-          <button key={t} type="button" onClick={() => navigate(`/franchise/register/${TIER_SLUGS[t]}`)} className="flex h-11 items-center justify-between rounded-md border border-line px-4 text-[13px] font-medium text-ink hover:border-brand-500 hover:bg-brand-50">
+          <button key={t} type="button" onClick={() => navigate(`/franchise/register/${TIER_SLUGS[t]}`)} className="flex h-11 items-center justify-between rounded-md border border-line px-4 text-body font-medium text-ink hover:border-brand-500 hover:bg-brand-50">
             {t === 'Franchise' ? 'Franchise (FR)' : `${t} Franchise (${TIER_SHORT[t]})`}
-            <span className="text-[11px] font-normal text-muted">Open form</span>
+            <span className="text-caption font-normal text-muted">Open form</span>
           </button>
         ))}
       </div>
@@ -408,7 +408,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
   if (!reg)
     return (
       <Modal title="Registration not found" onClose={onClose} size="sm" footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
-        <p className="text-sm text-muted">{id}: {loaded.error ?? 'not found'}.</p>
+        <p className="text-body text-muted">{id}: {loaded.error ?? 'not found'}.</p>
       </Modal>
     )
 
@@ -475,11 +475,11 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
         <div className="flex flex-col gap-2">
           {link ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Input readOnly value={link.url} className="w-[360px]! max-w-full font-mono text-[12px]" aria-label="Activation link" />
+              <Input readOnly value={link.url} className="w-[360px]! max-w-full font-mono text-label" aria-label="Activation link" />
               <Button size="sm" variant="secondary" icon="copy" onClick={() => navigator.clipboard?.writeText(link.url).then(() => toast.success('Link copied'), () => toast.error('Copy failed — select the link manually'))}>
                 Copy
               </Button>
-              <span className="w-full text-[11px] text-muted">Shown once — it works one time and expires {fmtDateTime(link.expiresAt)}. It is not shown again (the server only uses it to send); generate a new link if it is lost.</span>
+              <span className="w-full text-caption text-muted">Shown once — it works one time and expires {fmtDateTime(link.expiresAt)}. It is not shown again (the server only uses it to send); generate a new link if it is lost.</span>
             </div>
           ) : reg.activation ? (
             <span>
@@ -508,9 +508,9 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
           <Button size="sm" variant="secondary" icon="mail" loading={busy === 'send-Email'} disabled={!reg.activation?.active || !editable || !!busy} onClick={() => send('Email')}>
             Send via Email
           </Button>
-          {reg.sentVia.length > 0 ? <span className="text-[11px] text-muted">Sent via {reg.sentVia.join(', ')}</span> : null}
+          {reg.sentVia.length > 0 ? <span className="text-caption text-muted">Sent via {reg.sentVia.join(', ')}</span> : null}
           {reg.deliveries.length ? (
-            <ul className="w-full text-[11px] text-muted">
+            <ul className="w-full text-caption text-muted">
               {reg.deliveries.slice(0, 4).map((d, i) => (
                 <li key={`${d.at}-${i}`} className={d.sent ? '' : 'text-warning-700'}>
                   {fmtDateTime(d.at)} · {d.channel} to {d.to} · {d.sent ? `sent (${d.provider})` : d.error ?? 'not sent'}
@@ -518,7 +518,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
               ))}
             </ul>
           ) : null}
-          <span className="w-full text-[11px] text-muted">The server sends through its configured email / SMS provider and says when nothing was delivered. Sending the link does not activate the account — only registration / KYC is available until Admin approval.</span>
+          <span className="w-full text-caption text-muted">The server sends through its configured email / SMS provider and says when nothing was delivered. Sending the link does not activate the account — only registration / KYC is available until Admin approval.</span>
         </div>
       ),
     },
@@ -529,7 +529,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
         <span>Received: {reg.docs.map((d) => `${d.type} (${d.name})`).join(', ')}</span>
       ) : editable && reg.activation ? (
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] text-muted">The mobile app does not upload here yet — attach the documents the franchisee sent ({docs.join(', ') || 'select the entity type first'}).</span>
+          <span className="text-caption text-muted">The mobile app does not upload here yet — attach the documents the franchisee sent ({docs.join(', ') || 'select the entity type first'}).</span>
           <div className="grid gap-2 sm:grid-cols-2">
             {docs.map((d) => {
               const cur = kycDocs[d] ?? (reg.docs.find((x) => x.type === d) ? { name: reg.docs.find((x) => x.type === d)!.name, size: 0 } : null)
@@ -556,7 +556,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
       body: reg.docsVerified ? (
         <span>Verified</span>
       ) : (
-        <Button size="sm" variant="secondary" loading={busy === 'verify'} disabled={!reg.kycFromApp || !editable || !!busy} onClick={verify}>
+        <Button size="sm" variant="success-outline" loading={busy === 'verify'} disabled={!reg.kycFromApp || !editable || !!busy} onClick={verify}>
           Verify documents
         </Button>
       ),
@@ -644,7 +644,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
         ) : null}
         {reg.stage === 'Returned' && reg.method === 'A' && canEdit ? (
           <div className="flex justify-end">
-            <Button size="sm" variant="secondary" loading={busy === 'reopen'} disabled={!!busy} onClick={reopen}>
+            <Button size="sm" variant="edit-outline" loading={busy === 'reopen'} disabled={!!busy} onClick={reopen}>
               Reopen for correction
             </Button>
           </div>
@@ -654,17 +654,17 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
             <li key={s.title} className="flex gap-3">
               <Icon name={s.done ? 'checkCircle' : 'clock'} size={18} className={s.done ? 'mt-0.5 shrink-0 text-success-600' : 'mt-0.5 shrink-0 text-subtle'} />
               <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-medium text-ink">
+                <div className="text-body font-medium text-ink">
                   {i + 1}. {s.title}
                 </div>
-                <div className="mt-1 text-[12px] text-muted">{s.body}</div>
+                <div className="mt-1 text-label text-muted">{s.body}</div>
               </div>
             </li>
           ))}
         </ol>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink">Activity log</div>
-          <ul className="max-h-40 overflow-y-auto rounded-md border border-line p-2 text-[12px] text-muted">
+          <div className="mb-1.5 text-label font-medium text-ink">Activity log</div>
+          <ul className="max-h-40 overflow-y-auto rounded-md border border-line p-2 text-label text-muted">
             {reg.log.map((l, i) => (
               <li key={`${l.at}-${i}`}>
                 {fmtDateTime(l.at)} · {l.by} — {l.text}

@@ -1,4 +1,4 @@
-// Add a charge-back dispute by hand (`/operations/reconciliation/charge-back/new`) — client 14.12.2026: the same
+// Add a charge-back dispute by hand (`/operations/charge-back-dispute/new`) — client 14.12.2026: the same
 // table-style form and the Full Funding (FFM) / Self Funding (SF) toggle as Sumit's ChargeBackDisputeForm.
 // Saved through the same intake as an NPCI / bank notice (Manual), then the communication fields, Send Status
 // and the uploaded documents are added to the dispute.
@@ -9,7 +9,7 @@ import { NATURES_OF_INCIDENT, SF_NATURE_OF_INCIDENT, attachCbDocumentsAsync, imp
 import { useSites, type Site } from '@/data/network'
 import { resolveSite } from '~/lib/siteRef'
 import { canCrmAct, useOpsUser } from '@/pages/operations/recon2/opsAccess'
-import { CRISP_SCOPE, Alert, Button, Input, Modal, PageHeader } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Button, Input, Modal, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions, type SelectOption } from '~/lib/masters'
@@ -25,7 +25,7 @@ const NATURE_FALLBACK = NATURE_DEFAULT.map((v) => (v === SF_NATURE_OF_INCIDENT ?
 const ERROR_DEFAULT = ['POWER INTERRUPTION D TRXN STATUS JAM', 'TRXN STATUS JAM', 'SHUTTER OPEN TIMEOUT', 'PARTIAL CASH DISPENSED', 'NETWORK TIMEOUT / COMM FAIL', 'CARD RETRACTED / PURGE ERROR']
 const SEND_STATUS = ['Send', 'DONE', 'Pending']
 const EMPTY = { atmId: '', cardNumber: '', rrn: '', txnAmt: '', disputeAmt: '', mspRef: '', adjAmt: '', sendStatus: 'Send', nature: NATURE_DEFAULT[0]!, error: ERROR_DEFAULT[0]!, txnDate: '', txnTime: '', wlaoRemark: '', hitachiEmailDate: '', emailResponseDate: '', frRemark: '', remarks: '' }
-const ctl = 'w-full min-w-0 bg-transparent text-[13px] text-ink placeholder:text-subtle focus:outline-none'
+const ctl = 'w-full min-w-0 bg-transparent text-body text-ink placeholder:text-subtle focus:outline-none'
 
 /** One row of Sumit's form: orange label cell on the left, the input on the right. */
 function Row({ label, required, badge, icon, error, children, top }: { label: string; required?: boolean; badge?: string; icon?: string; error?: string; children: ReactNode; top?: boolean }) {
@@ -33,24 +33,24 @@ function Row({ label, required, badge, icon, error, children, top }: { label: st
     <div>
       <div className={`flex flex-col overflow-hidden rounded-xl border bg-paper sm:flex-row ${top ? '' : 'sm:items-center'} ${error ? 'border-danger-300' : 'border-[#FED7AA]'}`}>
         <div className="flex shrink-0 items-center justify-between gap-2 self-stretch border-b border-[#FED7AA] bg-[#FFF5EB] px-3.5 py-2.5 sm:w-[160px] sm:border-r sm:border-b-0">
-          <span className="text-[12.5px] font-semibold text-[#8C4A28]">
+          <span className="text-body font-semibold text-[#8C4A28]">
             {label} {required ? <span className="text-danger-600">*</span> : null}
           </span>
-          {badge ? <span className="rounded border border-line bg-paper px-1.5 py-0.5 text-[10px] font-semibold text-muted">{badge}</span> : null}
+          {badge ? <span className="rounded border border-line bg-paper px-1.5 py-0.5 text-caption font-semibold text-muted">{badge}</span> : null}
         </div>
         <div className={`flex min-w-0 flex-1 gap-2 px-3 py-2 ${top ? 'items-start' : 'items-center'}`}>
           {icon ? <Icon name={icon} size={15} className="shrink-0 text-brand-600" /> : null}
           {children}
         </div>
       </div>
-      {error ? <p className="mt-1 text-[12px] text-danger-700">{error}</p> : null}
+      {error ? <p className="mt-1 text-label text-danger-700">{error}</p> : null}
     </div>
   )
 }
 
 function AddOption({ onClick, label = 'Add Option' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100">
+    <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-caption font-semibold text-brand-700 hover:bg-brand-100">
       <Icon name="plus" size={12} /> {label}
     </button>
   )
@@ -181,7 +181,7 @@ export default function CbForm() {
         {atmOpen && shown.length ? (
           <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-56 overflow-y-auto rounded-xl border border-line bg-paper py-1 shadow-lg">
             {shown.map((s) => (
-              <button type="button" key={s.siteId} onMouseDown={(e) => e.preventDefault()} onClick={() => (setF((p) => ({ ...p, atmId: s.atmId })), setAtmOpen(false))} className="w-full px-3 py-1.5 text-left text-[12.5px] text-ink hover:bg-brand-50 hover:text-brand-700">
+              <button type="button" key={s.siteId} onMouseDown={(e) => e.preventDefault()} onClick={() => (setF((p) => ({ ...p, atmId: s.atmId })), setAtmOpen(false))} className="w-full px-3 py-1.5 text-left text-body text-ink hover:bg-brand-50 hover:text-brand-700">
                 <span className="font-semibold">{s.atmId}</span> — {s.siteId}
               </button>
             ))}
@@ -197,7 +197,7 @@ export default function CbForm() {
   )
   const text = (k: keyof typeof EMPTY, label: string, opts: { required?: boolean; icon?: string; placeholder?: string; type?: string; money?: boolean; red?: boolean; maxLength?: number } = {}) => (
     <Row label={label} required={opts.required} icon={opts.money ? undefined : (opts.icon ?? 'fileText')} error={fe(k)}>
-      {opts.money ? <span className="shrink-0 text-[13px] font-semibold text-brand-600">₹</span> : null}
+      {opts.money ? <span className="shrink-0 text-body font-semibold text-brand-600">₹</span> : null}
       <input className={`${ctl} ${opts.red ? 'font-semibold text-danger-600' : opts.money ? 'font-semibold' : ''}`} type={opts.type ?? 'text'} min={opts.money ? 0 : undefined} step={opts.type === 'time' ? 1 : undefined} inputMode={opts.money ? 'decimal' : undefined} maxLength={opts.maxLength} placeholder={opts.placeholder} value={f[k]} onChange={set(k)} />
     </Row>
   )
@@ -238,12 +238,12 @@ export default function CbForm() {
     <Row label="Upload Documents" icon="file">
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
-          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-line-strong bg-sunken px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:bg-line">
+          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-line-strong bg-sunken px-3 py-1.5 text-body font-semibold text-ink hover:bg-line">
             Choose Files
           </button>
-          <span className="text-[12.5px] text-muted">{files.length ? `${files.length} file(s)` : 'No file chosen'}</span>
+          <span className="text-body text-muted">{files.length ? `${files.length} file(s)` : 'No file chosen'}</span>
         </span>
-        <Button type="button" size="sm" variant="secondary" icon="fileText" onClick={() => setShowFiles(true)}>
+        <Button type="button" size="sm" variant="brand-outline" icon="fileText" onClick={() => setShowFiles(true)}>
           {compact ? 'View Uploaded Documents' : `List Of Uploaded Documents (${files.length})`}
         </Button>
       </span>
@@ -253,7 +253,7 @@ export default function CbForm() {
     <Row label="Remarks" icon="fileText" top>
       <span className="flex-1">
         <textarea rows={2} maxLength={500} className={`${ctl} resize-none`} placeholder="Enter remarks (if any)" value={f.remarks} onChange={set('remarks')} />
-        <span className="block text-right text-[11px] text-subtle">{f.remarks.length}/500</span>
+        <span className="block text-right text-caption text-subtle">{f.remarks.length}/500</span>
       </span>
     </Row>
   )
@@ -263,7 +263,7 @@ export default function CbForm() {
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-600 text-white">
           <Icon name={icon} size={16} />
         </span>
-        <h3 className="text-[15px] font-bold text-ink">{title}</h3>
+        <h3 className="text-title font-bold text-ink">{title}</h3>
       </div>
       {children}
     </section>
@@ -279,13 +279,13 @@ export default function CbForm() {
             <Icon name="fileText" size={22} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-ink">{tab === 'FFM' ? 'Full Funding Sites TXNs Charge Back Dispute' : 'Self Funding Sites Charge Back Dispute'}</h1>
-            <p className="mt-0.5 text-[13px] text-muted">Register and manage charge back disputes for {tab === 'FFM' ? 'Full Funding (FFM)' : 'Self Funding (SF)'} sites with complete details.</p>
+            <h1 className="text-stat font-bold tracking-tight text-ink">{tab === 'FFM' ? 'Full Funding Sites TXNs Charge Back Dispute' : 'Self Funding Sites Charge Back Dispute'}</h1>
+            <p className="mt-0.5 text-body text-muted">Register and manage charge back disputes for {tab === 'FFM' ? 'Full Funding (FFM)' : 'Self Funding (SF)'} sites with complete details.</p>
           </div>
         </div>
         <div role="tablist" aria-label="Funding type" className="inline-flex items-center gap-0.5 self-start rounded-[10px] border border-line bg-[#e6ebf2] p-[3px] sm:self-auto">
           {(['FFM', 'SF'] as Tab[]).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className={`rounded-[8px] px-3.5 py-1 text-[12.5px] font-semibold transition-colors ${tab === t ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className={`rounded-[8px] px-3.5 py-1 text-body font-semibold transition-colors ${tab === t ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}>
               {t === 'FFM' ? 'Full Funding (FFM)' : 'Self Funding (SF)'}
             </button>
           ))}
@@ -364,8 +364,8 @@ export default function CbForm() {
         )}
 
       {errors.form ? <Alert tone="error">{errors.form}</Alert> : null}
-      <div className="flex items-center justify-between gap-3">
-        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(rep(CB_BASE))}>
+      <div className={FORM_BAR}>
+        <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(rep(CB_BASE))}>
           Back
         </Button>
         <span className="flex gap-2">
@@ -384,7 +384,7 @@ export default function CbForm() {
         title={adding === 'nature' ? 'Add nature of incident' : 'Add error description'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAdding(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setAdding(null)}>
               Cancel
             </Button>
             <Button icon="plus" onClick={addOption} disabled={newOption.trim().length < 2}>
@@ -399,7 +399,7 @@ export default function CbForm() {
         {files.length ? (
           <ul className="divide-y divide-line">
             {files.map((x, i) => (
-              <li key={`${x.name}-${i}`} className="flex items-center justify-between gap-2 py-2 text-[13px]">
+              <li key={`${x.name}-${i}`} className="flex items-center justify-between gap-2 py-2 text-body">
                 <span className="min-w-0 truncate text-ink">{x.name}</span>
                 <span className="flex shrink-0 items-center gap-2 text-muted">
                   {Math.max(1, Math.round(x.size / 1024))} KB
@@ -411,7 +411,7 @@ export default function CbForm() {
             ))}
           </ul>
         ) : (
-          <p className="text-[13px] text-muted">No documents chosen yet. Use Choose Files.</p>
+          <p className="text-body text-muted">No documents chosen yet. Use Choose Files.</p>
         )}
       </Modal>
     </div>

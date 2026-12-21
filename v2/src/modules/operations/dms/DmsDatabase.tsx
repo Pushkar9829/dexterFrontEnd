@@ -1,4 +1,4 @@
-// DMS Database (`/operations/dms`, client UAT 16.12.2026 "DMS database – Operation only in admin & Super admin editable").
+// DMS Database (`/operations/dms-database`, client UAT 16.12.2026 "DMS database – Operation only in admin & Super admin editable").
 // One row per ATM per Trans Date with the 11 columns of the "FFMODEL – Franchisee ATM Report for the Month" e-mail:
 // ATMID | Trans Date | Actual ATM Dispense | Customer Deposit (ICD) | Recon Switch Issue | Customer Dispute | Refund Amount |
 // Indent Issued Date | Indent Issued | Indent Withdrawn | Cash Balance as On 11:00 PM (₹; stored in paise server-side).
@@ -68,7 +68,7 @@ const shiftMonth = (m: string, d: number) => {
   return x.toISOString().slice(0, 7)
 }
 const MAIL_TONE: Record<string, string> = { Sent: 'success', Pending: 'warning', Failed: 'danger', 'Not sent': 'neutral' }
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-2.5 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-2.5 py-2 text-center text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-2.5 py-1.5 text-right tabular-nums last:border-r-0'
 const histValue = (field: string, v: unknown) => (isMoney(field) && typeof v === 'number' ? rupee(v) : String(v ?? '') || '—')
 
@@ -98,7 +98,7 @@ export default function DmsDatabase() {
       type="button"
       aria-pressed={view === v}
       onClick={() => update({ view: v === 'list' ? '' : v })}
-      className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-[12.5px] font-semibold transition-colors ${view === v ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+      className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-body font-semibold transition-colors ${view === v ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
     >
       <Icon name={icon} size={14} /> {label}
     </button>
@@ -106,7 +106,7 @@ export default function DmsDatabase() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info={`Daily DMS figures per ATM (11:00 PM cut-off): dispense, customer deposit (ICD), recon switch issues, disputes, refunds, indents and cash balance. ${canEdit ? 'You can add, edit, delete and upload rows.' : 'View only — Super Admin / Admin maintain this database.'}`}
         title="DMS Database"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'DMS Database' }]}
@@ -130,10 +130,6 @@ export default function DmsDatabase() {
           ) : null
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">
-        Daily DMS figures per ATM (11:00 PM cut-off): dispense, customer deposit (ICD), recon switch issues, disputes, refunds, indents and cash balance.{' '}
-        {canEdit ? 'You can add, edit, delete and upload rows.' : 'View only — Super Admin / Admin maintain this database.'}
-      </p>
       {!apiEnabled ? (
         <Alert tone="info">The DMS Database keeps its records on the server. Connect the backend (VITE_API_URL) to use it.</Alert>
       ) : (
@@ -235,10 +231,10 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
         type="button"
         aria-pressed={on}
         onClick={() => update({ funding, machine })}
-        className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+        className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1 text-body font-semibold whitespace-nowrap transition-colors ${on ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-soft hover:text-ink'}`}
       >
         {label}
-        {n !== undefined && data?.byType && !(values.funding || values.machine) ? <span className={`rounded-md px-1.5 text-[11px] ${on ? 'bg-brand-50' : 'bg-white/70 text-muted'}`}>{n}</span> : null}
+        {n !== undefined && data?.byType && !(values.funding || values.machine) ? <span className={`rounded-md px-1.5 text-caption ${on ? 'bg-brand-50' : 'bg-white/70 text-muted'}`}>{n}</span> : null}
       </button>
     )
   }
@@ -267,7 +263,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             {MACHINES.map((m) => seg(ty.key, m, `${ty.key} · ${m}`, count(ty.key, m)))}
           </span>
         ))}
-        {crmOnly ? <span className="ml-auto px-2 text-[12px] text-muted">{EXCLUDED_HINT}.</span> : null}
+        {crmOnly ? <span className="ml-auto px-2 text-label text-muted">{EXCLUDED_HINT}.</span> : null}
       </div>
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <form
@@ -277,7 +273,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
           }}
         >
-          <p className="flex shrink-0 items-center gap-1.5 text-[13px] whitespace-nowrap text-muted">
+          <p className="flex shrink-0 items-center gap-1.5 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> rows
             {loading ? <Spinner size={14} /> : null}
           </p>
@@ -346,7 +342,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
           <ErrorState message={error} onRetry={reload} />
         ) : (
           <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
-            <table className="w-full min-w-[1250px] border-collapse text-[12.5px]">
+            <table className="w-full min-w-[1250px] border-collapse text-body">
               <thead className="sticky top-0 z-10">
                 <tr>
                   {LIST_COLS.map((c) => (
@@ -373,7 +369,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
                     <td colSpan={cols} className="py-12 text-center">
                       <Icon name="database" size={28} className="mx-auto mb-2 text-subtle" />
                       <p className="font-medium text-ink-soft">{filtersOn ? 'No matching rows' : 'No DMS rows yet'}</p>
-                      <p className="mt-0.5 text-[12px] text-muted">{canEdit ? 'Use “Add row” or “Bulk upload” to add the DMS figures.' : 'Try another month or reset the filters.'}</p>
+                      <p className="mt-0.5 text-label text-muted">{canEdit ? 'Use “Add row” or “Bulk upload” to add the DMS figures.' : 'Try another month or reset the filters.'}</p>
                     </td>
                   </tr>
                 ) : (
@@ -399,14 +395,14 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
                         </td>
                       ))}
                       <td className={`${TD} text-center`}>
-                        <Button variant="secondary" size="sm" icon="history" aria-label={`History of ${r.atmId} ${r.transDate}`} onClick={() => setHistory(r.dmsId)}>
+                        <Button variant="brand-outline" size="sm" icon="history" aria-label={`History of ${r.atmId} ${r.transDate}`} onClick={() => setHistory(r.dmsId)}>
                           History
                         </Button>
                       </td>
                       {canEdit ? (
                         <td className={`${TD} text-center whitespace-nowrap ${PIN_ACTIONS.className}`}>
                           <span className="inline-flex gap-1">
-                            <Button variant="secondary" size="sm" icon="edit" aria-label={`Edit ${r.atmId} ${r.transDate}`} onClick={() => onEdit(r)}>
+                            <Button variant="edit-outline" size="sm" icon="edit" aria-label={`Edit ${r.atmId} ${r.transDate}`} onClick={() => onEdit(r)}>
                               Edit
                             </Button>
                             <Button variant="danger-outline" size="sm" icon="trash" aria-label={`Delete ${r.atmId} ${r.transDate}`} onClick={() => setDeleting(r)}>
@@ -422,7 +418,7 @@ function ListView({ values, page, update, months, tick, reload, canEdit, canExpo
             </table>
           </div>
         )}
-        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-[12px] text-muted">
+        <div className="flex shrink-0 items-center border-t border-[#dfe5ee] px-4 py-2 text-label text-muted">
           <span>Every change is kept in the row history (who / when / from → to).</span>
         </div>
         {(data?.total ?? 0) > limit ? <Pagination page={page} limit={limit} total={data!.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
@@ -498,7 +494,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
           Show
         </Button>
         {data?.mail ? (
-          <span className="ml-auto flex items-center gap-2 text-[12px] text-muted">
+          <span className="ml-auto flex items-center gap-2 text-label text-muted">
             Report e-mail <Badge tone={MAIL_TONE[data.mail.status] ?? 'neutral'} dot>{data.mail.status}</Badge>
             {data.mail.sentAt ? `${new Date(data.mail.sentAt).toLocaleString('en-IN')} by ${data.mail.sentByName}` : ''}
           </span>
@@ -519,14 +515,14 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
         </div>
       ) : (
         <>
-          <p className="mb-2 text-[13px] text-ink-soft">
+          <p className="mb-2 text-body text-ink-soft">
             <b className="font-mono text-ink">{data.atmId}</b> · {data.franchiseName} ({data.frId}) · {data.siteType}
             {data.machine ? ` · ${data.machine}` : ''} · report month <b>{monthLabel(data.month)}</b>
-            {data.machine === 'CRM' ? <span className="ml-2 text-[12px] text-muted">({EXCLUDED_HINT})</span> : null}
-            <span className="ml-2 text-[12px] text-muted">E-mail subject: {data.subject}</span>
+            {data.machine === 'CRM' ? <span className="ml-2 text-label text-muted">({EXCLUDED_HINT})</span> : null}
+            <span className="ml-2 text-label text-muted">E-mail subject: {data.subject}</span>
           </p>
           <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto rounded-[10px] border border-[#dfe5ee]">
-            <table className="w-full min-w-[1150px] border-collapse text-[12.5px]">
+            <table className="w-full min-w-[1150px] border-collapse text-body">
               <thead className="sticky top-0 z-10">
                 <tr>
                   {colsOf(data.machine).map((c) => (
@@ -585,7 +581,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
               ) : null}
             </table>
           </div>
-          <p className="mt-2 text-[11.5px] text-muted">Totals: movement columns summed; Cash Balance = the balance on the last Trans Date of the month.</p>
+          <p className="mt-2 text-label text-muted">Totals: movement columns summed; Cash Balance = the balance on the last Trans Date of the month.</p>
         </>
       )}
     </Card>
@@ -625,7 +621,7 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
   return (
     <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&>*:not(:first-child)]:mx-4 [&>*:last-child]:mb-4`}>
       <div className="mb-3 flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-        <h2 className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink">FFMODEL – Franchisee ATM Report</h2>
+        <h2 className="shrink-0 text-body font-semibold whitespace-nowrap text-ink">FFMODEL – Franchisee ATM Report</h2>
         <span className="flex-1" />
         <Select value={month} onChange={onSelect((m) => update({ month: m }))} aria-label="Report month" className="w-44! shrink-0">
           {months.map((m) => (
@@ -640,7 +636,7 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
           </Button>
         ) : null}
       </div>
-      <p className="mb-2 text-[12px] text-muted">To = the franchise contact e-mail (franchise mapping). The e-mail lists the month's daily rows (Summary table) and the note on whom to contact.</p>
+      <p className="mb-2 text-label text-muted">To = the franchise contact e-mail (franchise mapping). The e-mail lists the month's daily rows (Summary table) and the note on whom to contact.</p>
       {error && !items ? (
         <ErrorState message={error} onRetry={() => setN((v) => v + 1)} />
       ) : !items ? (
@@ -651,8 +647,8 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
         <p className="py-12 text-center text-muted">No Full Funding (FFM) ATM has DMS rows for {monthLabel(month)}.</p>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-line">
-          <table className="w-full border-collapse text-[13px]">
-            <thead className="sticky top-0 bg-sunken text-left text-[12px] text-ink-soft">
+          <table className="w-full border-collapse text-body">
+            <thead className="sticky top-0 bg-sunken text-left text-label text-ink-soft">
               <tr>
                 {['ATM ID', 'Franchise', 'To', 'Rows', 'Status', 'Sent', 'Actions'].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold">
@@ -670,17 +666,17 @@ function MailView({ month, months, update, tick, canEdit }: { month: string; mon
                     </button>
                   </td>
                   <td className="px-3 py-2">
-                    {x.franchiseName || '—'} <span className="text-[12px] text-muted">{x.frId}</span>
+                    {x.franchiseName || '—'} <span className="text-label text-muted">{x.frId}</span>
                   </td>
-                  <td className="px-3 py-2 text-[12.5px]">{x.email || <span className="text-danger-700">No contact e-mail</span>}</td>
+                  <td className="px-3 py-2 text-body">{x.email || <span className="text-danger-700">No contact e-mail</span>}</td>
                   <td className="px-3 py-2 tabular-nums">{x.rows}</td>
                   <td className="px-3 py-2">
                     <Badge tone={MAIL_TONE[x.status] ?? 'neutral'} dot>
                       {x.status}
                     </Badge>
-                    {x.error ? <span className="ml-1 text-[11.5px] text-danger-700">{x.error}</span> : null}
+                    {x.error ? <span className="ml-1 text-label text-danger-700">{x.error}</span> : null}
                   </td>
-                  <td className="px-3 py-2 text-[12px] text-muted">{x.sentAt ? `${new Date(x.sentAt).toLocaleString('en-IN')} · ${x.sentByName}${x.attempts > 1 ? ` · ${x.attempts} sends` : ''}` : '—'}</td>
+                  <td className="px-3 py-2 text-label text-muted">{x.sentAt ? `${new Date(x.sentAt).toLocaleString('en-IN')} · ${x.sentByName}${x.attempts > 1 ? ` · ${x.attempts} sends` : ''}` : '—'}</td>
                   <td className="px-3 py-2 text-right">
                     {canEdit && x.rows ? (
                       <Button size="sm" variant="secondary" icon="send" loading={busy === x.atmId} disabled={!!busy} onClick={() => void send(x.atmId)}>
@@ -732,7 +728,7 @@ function RowModal({ row, onClose, onSaved }: { row?: DmsRow; onClose: () => void
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void submit()}>
@@ -784,7 +780,7 @@ function DeleteModal({ row, onClose, onDone }: { row: DmsRow; onClose: () => voi
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="danger" loading={busy} onClick={() => void go()}>
@@ -815,14 +811,14 @@ function HistoryModal({ id, onClose }: { id: string; onClose: () => void }) {
       ) : (
         <ol className="space-y-2.5">
           {[...(r.history ?? [])].reverse().map((h, i) => (
-            <li key={i} className="rounded-lg border border-line p-2.5 text-[13px]">
-              <div className="flex justify-between gap-2 text-[12px] text-muted">
+            <li key={i} className="rounded-lg border border-line p-2.5 text-body">
+              <div className="flex justify-between gap-2 text-label text-muted">
                 <span className="font-semibold text-ink">{h.by}</span>
                 <span>{new Date(h.at).toLocaleString('en-IN')}</span>
               </div>
               <p className="mt-0.5 text-ink-soft">{h.text}</p>
               {h.diff?.length ? (
-                <ul className="mt-1 space-y-0.5 text-[12px]">
+                <ul className="mt-1 space-y-0.5 text-label">
                   {h.diff.map((d) => (
                     <li key={d.field}>
                       <b>{LABEL[d.field] ?? d.field}</b>: {histValue(d.field, d.from)} → {histValue(d.field, d.to)}
@@ -877,7 +873,7 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           {preview ? (
@@ -893,7 +889,7 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
       }
     >
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-body">
           <span className="text-ink-soft">Template:</span>
           <Button size="sm" variant="secondary" icon="download" onClick={() => void tpl('xlsx')}>
             Excel
@@ -918,7 +914,7 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
             </Alert>
             {errors.length ? (
               <div className="max-h-64 overflow-auto rounded-lg border border-line">
-                <table className="w-full text-[12.5px]">
+                <table className="w-full text-body">
                   <thead className="sticky top-0 bg-sunken text-left">
                     <tr>
                       <th className="px-2 py-1.5">Line</th>

@@ -1,5 +1,6 @@
 // Role-based access (Security Framework §12 + Franchise spec §19/§20).
 // Frontend gating only — the backend must enforce the same rules (spec §14).
+import { toAccessPath } from './pathAlias'
 import { useSyncExternalStore } from 'react'
 import { getSession, setSessionRole } from './auth'
 import { apiEnabled, get, patch as apiPatch, post, put } from './api'
@@ -152,6 +153,7 @@ export const masterAccess = (role: Role = currentRole()): MasterAccess => {
  * security administration only for Super Admin / Admin (Security §20).
  */
 export function routeBlock(pathname: string, role: Role = currentRole()): string | null {
+  pathname = toAccessPath(pathname)
   const ma = MASTER_ACCESS[role]
   if (pathname.startsWith('/master-data')) {
     if (ma === 'none') return 'Master Data is a confidential administrative database and is not available to your role.'

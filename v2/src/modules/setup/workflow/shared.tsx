@@ -47,7 +47,7 @@ export function FilterBar({ search, onSearch, placeholder, onReset, onDownload, 
         <SearchInput className="min-w-44 flex-1" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
         {children}
         <div className="flex shrink-0 items-center gap-2">
-          <Button variant="ghost" size="sm" icon="refresh" onClick={onReset}>
+          <Button variant="edit-outline" size="sm" icon="refresh" onClick={onReset}>
             Reset
           </Button>
           <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
@@ -121,13 +121,13 @@ export function FiltersButton({ count, onReset, children }: { count: number; onR
         className={cx(count > 0 && 'border-brand-600 text-brand-700')}
       >
         Filters
-        {count > 0 ? <span className="ml-0.5 rounded-full bg-brand-600 px-1.5 text-[11px] leading-[18px] font-semibold text-white tabular-nums">{count}</span> : null}
+        {count > 0 ? <span className="ml-0.5 rounded-full bg-brand-600 px-1.5 text-caption leading-[18px] font-semibold text-white tabular-nums">{count}</span> : null}
       </Button>
       {open ? (
         <div role="dialog" aria-label="Filters" className="absolute top-full right-0 z-40 mt-2 w-80 rounded-xl border border-line bg-paper p-3.5 shadow-pop">
           <div className="mb-3 flex items-center">
-            <span className="text-[13px] font-semibold text-ink">Filters</span>
-            <Button variant="ghost" size="sm" icon="refresh" className="ml-auto" onClick={onReset}>
+            <span className="text-body font-semibold text-ink">Filters</span>
+            <Button variant="edit-outline" size="sm" icon="refresh" className="ml-auto" onClick={onReset}>
               Reset
             </Button>
           </div>
@@ -207,12 +207,12 @@ export function ColumnsButton({ columns, hidden, onChange, fixed = [] }: { colum
     <div ref={ref} className="relative shrink-0">
       <Button variant="secondary" size="sm" icon="listChecks" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={cx(hidden.length > 0 && 'border-brand-600 text-brand-700')}>
         Columns
-        <span className="ml-0.5 text-[11px] font-semibold tabular-nums opacity-70">{shownCount}/{columns.length}</span>
+        <span className="ml-0.5 text-caption font-semibold tabular-nums opacity-70">{shownCount}/{columns.length}</span>
       </Button>
       {open ? (
         <div role="dialog" aria-label="Columns" className="absolute top-full right-0 z-40 mt-2 w-64 rounded-xl border border-line bg-paper p-3 shadow-pop">
           <div className="mb-2 flex items-center">
-            <span className="text-[13px] font-semibold text-ink">Show columns</span>
+            <span className="text-body font-semibold text-ink">Show columns</span>
             <Button variant="ghost" size="sm" className="ml-auto" disabled={!hidden.length} onClick={() => onChange([])}>
               Show all
             </Button>
@@ -222,7 +222,7 @@ export function ColumnsButton({ columns, hidden, onChange, fixed = [] }: { colum
               const locked = fixed.includes(c.key)
               const on = locked || !hidden.includes(c.key)
               return (
-                <label key={c.key} className={cx('flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[13px]', locked ? 'text-muted' : 'cursor-pointer text-ink hover:bg-sunken')}>
+                <label key={c.key} className={cx('flex items-center gap-2 rounded-md px-1.5 py-1.5 text-body', locked ? 'text-muted' : 'cursor-pointer text-ink hover:bg-sunken')}>
                   <input
                     type="checkbox"
                     className="h-4 w-4 accent-brand-600"
@@ -231,7 +231,7 @@ export function ColumnsButton({ columns, hidden, onChange, fixed = [] }: { colum
                     onChange={(e) => onChange(e.target.checked ? hidden.filter((k) => k !== c.key) : [...hidden, c.key])}
                   />
                   {c.header}
-                  {locked ? <span className="ml-auto text-[11px]">always</span> : null}
+                  {locked ? <span className="ml-auto text-caption">always</span> : null}
                 </label>
               )
             })}
@@ -246,7 +246,7 @@ export function ColumnsButton({ columns, hidden, onChange, fixed = [] }: { colum
 export function FilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="mb-1 text-[12px] font-semibold text-muted">{label}</div>
+      <div className="mb-1 text-label font-semibold text-muted">{label}</div>
       {children}
     </div>
   )
@@ -272,7 +272,7 @@ export function MailModal({ mail, onClose }: { mail: Mail; onClose: () => void }
           ]}
         />
       </div>
-      <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-sunken p-3 font-sans text-[12px] whitespace-pre-wrap text-ink-soft">{mail.body}</pre>
+      <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-sunken p-3 font-sans text-label whitespace-pre-wrap text-ink-soft">{mail.body}</pre>
     </Modal>
   )
 }

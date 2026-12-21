@@ -8,7 +8,7 @@ import { useRole } from '@/lib/rbac'
 import { downloadCsv } from '@/lib/export'
 import { bmPnl, monthLabel, sumP, useBusiness, type BmSite } from '@/data/payout'
 import { metaOf, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { AreaTabs, PayoutDataNotice, Status, dateOnly, inr, monthName, useFirstLoad, type SelectEvent, FILTER_ROW, MetaBadge, NoteLine } from './shared'
@@ -86,7 +86,7 @@ export default function Business() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/business" />
       <PayoutDataNotice />
       <PageHeader
@@ -130,7 +130,7 @@ export default function Business() {
 
       <NoteLine text="Business model sites are a separate vertical. Only eligible master franchisees and super MFs can hold them (never a franchisee), they use their own categories, and BM profit never enters franchisee payout or team leader sharing. A changed mapping never deletes the old one; it goes back for approval." />
       <div className="mb-2 shrink-0">
-        <Tabs inline value="sites" onChange={(v: string) => v !== 'sites' && navigate(BM_SCREENS.find((s) => s.value === v)!.to)} tabs={BM_SCREENS.map((s) => ({ ...s, count: tabCount[s.value] }))} />
+        <Tabs chips className="!mb-0" value="sites" onChange={(v: string) => v !== 'sites' && navigate(BM_SCREENS.find((s) => s.value === v)!.to)} tabs={BM_SCREENS.map((s) => ({ ...s, count: tabCount[s.value] }))} />
       </div>
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
@@ -197,7 +197,7 @@ export default function Business() {
               cell: (r: BmSite) => (
                 <span className="block whitespace-nowrap">
                   <span className="block font-medium text-ink">{r.atmId}</span>
-                  <span className="block text-[11px] text-muted">
+                  <span className="block text-caption text-muted">
                     {r.code} · site {r.siteId}
                   </span>
                 </span>

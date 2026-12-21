@@ -10,7 +10,7 @@ import {
   approvalBlock, makerOf, planKey, planTotal, stepIssues, versionsOf, type PlanX,
 } from '@/pages/payout/plans/model'
 import { toast } from '@/components/ui/Toast'
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, Field, LinkButton, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, Field, LinkButton, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { decideReactivationOn, fetchPlanState, planActionOn, reactivationBlock, type PlanAction, type ServerReactivation } from './actions'
 import { usePendingReactivations } from './pendingReactivation'
@@ -155,7 +155,7 @@ function PlanRecordView({ code }: { code: string }) {
   const timeline = versions.flatMap((v) => v.history.map((h, i) => ({ ...h, key: `${planKey(v)}-${i}` }))).sort((a, b) => b.at.localeCompare(a.at))
 
   return (
-    <div className="flex flex-col">
+    <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/plans" />
       <PayoutDataNotice />
       <PageHeader
@@ -172,10 +172,10 @@ function PlanRecordView({ code }: { code: string }) {
           <>
             {plan.status === 'Draft' ? (
               <>
-                <Button variant="danger-soft" size="sm" icon="trash" onClick={() => setDialog('delete')}>
+                <Button variant="danger-outline" size="sm" icon="trash" onClick={() => setDialog('delete')}>
                   Delete draft
                 </Button>
-                <Button variant="secondary" size="sm" icon="edit" onClick={edit}>
+                <Button variant="edit-outline" size="sm" icon="edit" onClick={edit}>
                   Edit
                 </Button>
                 <Button size="sm" icon="send" disabled={issues.length > 0} title={issues.length ? 'Finish every step before submitting' : undefined} loading={busy === 'submit'} onClick={submit}>
@@ -185,7 +185,7 @@ function PlanRecordView({ code }: { code: string }) {
             ) : null}
             {plan.status === 'Pending Approval' ? (
               <>
-                <Button variant="danger-soft" size="sm" icon="x" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('reject')}>
+                <Button variant="danger-outline" size="sm" icon="x" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
                 <Button variant="success" size="sm" icon="check" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('approve')}>
@@ -195,7 +195,7 @@ function PlanRecordView({ code }: { code: string }) {
             ) : null}
             {plan.status === 'Active' ? (
               <>
-                <Button variant="danger-soft" size="sm" icon="power" onClick={() => setDialog('deactivate')}>
+                <Button variant="danger-outline" size="sm" icon="power" onClick={() => setDialog('deactivate')}>
                   Deactivate
                 </Button>
                 {isLatest ? (
@@ -216,7 +216,7 @@ function PlanRecordView({ code }: { code: string }) {
                 {pendingRx || codeRx?.version === plan.version ? null : codeRx ? (
                   <Badge tone="warning" title={`Requested by ${codeRx.requestedByName}: ${codeRx.reason}`}>Re-activation of v{codeRx.version} pending</Badge>
                 ) : (
-                  <Button size="sm" icon="power" loading={busy === 'reactivate'} disabled={apiEnabled && !rxNow} title={apiEnabled && !rxNow ? 'Checking the re-activation state…' : undefined} onClick={() => void requestActivation()}>
+                  <Button variant="success-outline" size="sm" icon="power" loading={busy === 'reactivate'} disabled={apiEnabled && !rxNow} title={apiEnabled && !rxNow ? 'Checking the re-activation state…' : undefined} onClick={() => void requestActivation()}>
                     Activate
                   </Button>
                 )}
@@ -243,7 +243,7 @@ function PlanRecordView({ code }: { code: string }) {
           title="Re-activation pending"
           action={
             <div className="flex gap-2">
-              <Button variant="danger-soft" size="sm" icon="x" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxReject')}>
+              <Button variant="danger-outline" size="sm" icon="x" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxReject')}>
                 Reject
               </Button>
               <Button variant="success" size="sm" icon="check" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxApprove')}>
@@ -276,7 +276,7 @@ function PlanRecordView({ code }: { code: string }) {
         </Alert>
       ) : null}
 
-      <Tabs
+      <Tabs chips
         value={tab}
         onChange={(next: string) =>
           setSp(
@@ -411,7 +411,7 @@ function PlanRecordView({ code }: { code: string }) {
                   <li key={h.key} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_48px_minmax(0,1fr)] sm:gap-3">
                     <span className="text-xs text-muted">{dateTime(h.at)}</span>
                     <span className="text-xs font-medium">v{h.version}</span>
-                    <span className="text-[13px]">
+                    <span className="text-body">
                       {h.note} <span className="text-muted">· {h.by}</span>
                     </span>
                   </li>
@@ -484,7 +484,7 @@ function PlanRecordView({ code }: { code: string }) {
         }
         footer={
           <>
-            <Button variant="secondary" disabled={!!busy} onClick={closeDialog}>
+            <Button variant="danger-outline" icon="x" disabled={!!busy} onClick={closeDialog}>
               Cancel
             </Button>
             <Button

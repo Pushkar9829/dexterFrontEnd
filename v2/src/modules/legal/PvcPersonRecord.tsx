@@ -58,11 +58,11 @@ export default function PvcPersonRecord() {
     if (cert.status === 'Submitted' && can.verify && allow('Approve')) b.push(<Button key="sv" size="sm" variant="secondary" onClick={() => startVerification(cert)}>Start verification</Button>)
     if ((cert.status === 'Submitted' || cert.status === 'Under verification') && can.verify && (allow('Approve') || allow('Reject'))) {
       b.push(<Button key="v" size="sm" variant="success" icon="check" onClick={() => setAct({ kind: 'verify', cert })}>Verify</Button>)
-      b.push(<Button key="rv" size="sm" variant="danger-soft" icon="x" onClick={() => setAct({ kind: 'reject-verify', cert })}>Reject</Button>)
+      b.push(<Button key="rv" size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject-verify', cert })}>Reject</Button>)
     }
     if (cert.status === 'Verified' && can.approve && (allow('Approve') || allow('Reject'))) {
       b.push(<Button key="a" size="sm" variant="success" icon="checkCircle" onClick={() => setAct({ kind: 'approve', cert })}>Approve and lock</Button>)
-      b.push(<Button key="ra" size="sm" variant="danger-soft" icon="x" onClick={() => setAct({ kind: 'reject-approve', cert })}>Reject</Button>)
+      b.push(<Button key="ra" size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject-approve', cert })}>Reject</Button>)
     }
     if (['Approved', 'Expired', 'Verified'].includes(cert.status) && can.modify && allow('Approve')) b.push(<Button key="m" size="sm" variant="secondary" icon="edit" onClick={() => setAct({ kind: 'modify', cert })}>Request modification</Button>)
     if (['Draft', 'Submitted'].includes(cert.status) && (allow('Edit') || allow('Delete'))) b.push(<Button key="d" size="sm" variant="danger-outline" icon="trash" onClick={() => setAct({ kind: 'delete', cert })}>Delete</Button>)
@@ -75,8 +75,8 @@ export default function PvcPersonRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: '/legal' },
-          { label: 'PVC person register', to: '/legal/pvc/persons' },
+          { label: 'Police Verification Report (PVC)', to: '/legal/pvc' },
+          { label: 'Police Verification Report (PVC) register', to: '/legal/pvc/persons' },
         ]}
         title={p.name}
         meta={
@@ -103,7 +103,7 @@ export default function PvcPersonRecord() {
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>
+              <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEditing(true)}>
                 Edit person
               </Button>
             ) : null}
@@ -185,7 +185,7 @@ export default function PvcPersonRecord() {
           <Card className="overflow-hidden">
             <CardHeader title="Reminders" icon="bell" description="Delivered → viewed → acknowledged" />
             {p.notifications.length ? (
-              <ul className="divide-y divide-line text-[13px]">
+              <ul className="divide-y divide-line text-body">
                 {p.notifications.slice(0, 12).map((n) => (
                   <li key={n.notificationId} className="px-4 py-2">
                     <div className="flex items-center justify-between gap-2">
@@ -206,13 +206,13 @@ export default function PvcPersonRecord() {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-3 text-[13px] text-muted">No reminders yet.</p>
+              <p className="px-4 py-3 text-body text-muted">No reminders yet.</p>
             )}
           </Card>
           <Card>
             <CardHeader title="Overrides" icon="key" />
             {p.overrides.length ? (
-              <ul className="divide-y divide-line text-[13px]">
+              <ul className="divide-y divide-line text-body">
                 {p.overrides.map((o) => (
                   <li key={o.overrideId} className="px-4 py-2">
                     <div className="flex items-center justify-between gap-2">
@@ -228,13 +228,13 @@ export default function PvcPersonRecord() {
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-3 text-[13px] text-muted">No overrides.</p>
+              <p className="px-4 py-3 text-body text-muted">No overrides.</p>
             )}
           </Card>
           {p.sitePvc.length ? (
             <Card>
               <CardHeader title="Site PVC records" icon="atm" description="Per-site register entries linked to this person" />
-              <ul className="divide-y divide-line text-[13px]">
+              <ul className="divide-y divide-line text-body">
                 {p.sitePvc.map((s) => (
                   <li key={s.pvcId} className="flex items-center justify-between gap-2 px-4 py-2">
                     <Link to={`/legal/pvc/${enc(s.pvcId)}`} className="text-brand-700 hover:underline">
@@ -304,7 +304,7 @@ function RevokeButton({ id, onDone }: { id: string; onDone: () => void }) {
       <button type="button" className="mt-1 text-xs font-medium text-danger-700 hover:underline" onClick={() => setOpen(true)}>
         Revoke
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Revoke override" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={async () => { if (reason.trim().length < 3) return; setBusy(true); try { await post(`${PVC_API}/overrides/${enc(id)}/revoke`, { reason: reason.trim() }); setOpen(false); onDone() } catch (e) { toast.error('Could not revoke', errText(e)) } finally { setBusy(false) } }}>Revoke</Button></>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Revoke override" footer={<><Button variant="danger-outline" icon="x" onClick={() => setOpen(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={async () => { if (reason.trim().length < 3) return; setBusy(true); try { await post(`${PVC_API}/overrides/${enc(id)}/revoke`, { reason: reason.trim() }); setOpen(false); onDone() } catch (e) { toast.error('Could not revoke', errText(e)) } finally { setBusy(false) } }}>Revoke</Button></>}>
         <Field label="Reason" required htmlFor="rv-reason">
           <Textarea id="rv-reason" rows={3} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
         </Field>
@@ -384,7 +384,7 @@ function ActionDialog({ act, person, maxOverrideDays, onClose, onDone }: { act: 
       description={cert ? `${person.name} · v${cert.versionNo} · ${cert.certificateNumber || cert.certId}` : person.name}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant={m.tone} loading={busy} onClick={submit}>
@@ -457,7 +457,7 @@ function EditPersonDialog({ open, person, onClose, onDone }: { open: boolean; pe
     }
   }
   return (
-    <Modal open={open} onClose={busy ? undefined : onClose} title="Edit person" description={person.name} footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button><Button loading={busy} onClick={submit}>Save</Button></>}>
+    <Modal open={open} onClose={busy ? undefined : onClose} title="Edit person" description={person.name} footer={<><Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>Cancel</Button><Button loading={busy} onClick={submit}>Save</Button></>}>
       <div className="grid gap-3">
         {err ? <Alert>{err}</Alert> : null}
         <Field label="Mobile" htmlFor="ep-mob">
@@ -469,7 +469,7 @@ function EditPersonDialog({ open, person, onClose, onDone }: { open: boolean; pe
         <Field label="Manager employee ID" htmlFor="ep-mgr" hint="Unacknowledged reminders escalate to this manager first, then to compliance">
           <Input id="ep-mgr" value={manager} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManager(e.target.value.toUpperCase())} placeholder="EMP-003" />
         </Field>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-[13px]">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-body">
           <span className="font-medium text-ink">PVC mandatory</span>
           <Switch checked={mandatory} onChange={setMandatory} label="PVC mandatory" />
         </div>
@@ -495,7 +495,7 @@ function AckDialog({ n, onClose, onDone }: { n: Reminder | null; onClose: () => 
       description={n.text}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button

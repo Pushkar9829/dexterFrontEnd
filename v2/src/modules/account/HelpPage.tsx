@@ -42,8 +42,8 @@ export default function HelpPage() {
         }
       />
       <Card className="p-4">
-        <p className="text-[15px] font-semibold text-ink">How can we help?</p>
-        <p className="mb-3 text-[13px] text-muted">Search operating procedures, compliance guides and franchise workflows.</p>
+        <p className="text-title font-semibold text-ink">How can we help?</p>
+        <p className="mb-3 text-body text-muted">Search operating procedures, compliance guides and franchise workflows.</p>
         <SearchInput className="max-w-lg" value={search.draft} onChange={search.onChange} placeholder="Search guides, SOPs, error codes…" aria-label="Search guides" />
       </Card>
       <Tabs inline value={cat} onChange={(v: string) => update({ cat: v === 'All' ? '' : v }, { replace: true })} tabs={CATEGORIES.map((c) => ({ value: c, label: c }))} />
@@ -51,12 +51,12 @@ export default function HelpPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {shown.map((a) => (
             <Card key={a.id} className="p-4">
-              <div className="flex items-center justify-between text-[11px] text-muted">
+              <div className="flex items-center justify-between text-caption text-muted">
                 <Badge tone="info">{a.category}</Badge>
                 <span>{a.readTime}</span>
               </div>
-              <h3 className="mt-2 text-[14px] font-semibold text-ink">{a.title}</h3>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{a.snippet}</p>
+              <h3 className="mt-2 text-body font-semibold text-ink">{a.title}</h3>
+              <p className="mt-1 text-body leading-relaxed text-ink-soft">{a.snippet}</p>
             </Card>
           ))}
         </div>
@@ -71,8 +71,8 @@ export default function HelpPage() {
             <Icon name="message" size={18} />
           </span>
           <div>
-            <p className="text-[13px] font-semibold text-ink">Still need help?</p>
-            <p className="text-[12px] text-muted">Raise a ticket with the operations help desk.</p>
+            <p className="text-body font-semibold text-ink">Still need help?</p>
+            <p className="text-label text-muted">Raise a ticket with the operations help desk.</p>
           </div>
         </div>
         <LinkButton to="/user/tickets?new=1" variant="secondary" icon="ticket">

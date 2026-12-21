@@ -1,4 +1,4 @@
-// Upload / replace a TDS letter (`/operations/tds/upload`, `/new`, `?replace=ID`): franchise + FY mapping, the
+// Upload / replace a TDS letter (`/operations/tds-letters/upload`, `/new`, `?replace=ID`): franchise + FY mapping, the
 // same live document checks and the same save call (POST /files + /tds-letters in API mode) as the current page.
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -92,14 +92,13 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
     setBusy(false)
     if (res.error) return setErr(res.error)
     toast.success(`${res.doc!.id} saved to the TDS Document Master. Only ${res.doc!.franchiseName} can see it.`)
-    navigate('/operations/tds')
+    navigate('/operations/tds-letters')
   }
 
   // client 14.12.2026: same layout as Sumit's TDS letter form (ATM & month, document, uploaded documents, remarks)
   return (
     <div data-crisp-page className={`space-y-3 pb-6 ${CRISP_SCOPE}`}>
-      <PageHeader title={replacing ? `Replace ${replacing.id}` : 'TDS Letters'} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS Letters', to: '/operations/tds' }, { label: replacing ? 'Replace' : 'New' }]} />
-      <p className="-mt-1 text-[13px] text-muted">Upload and manage TDS letter for the selected ATM and month.</p>
+      <PageHeader info="Upload and manage TDS letter for the selected ATM and month." title={replacing ? `Replace ${replacing.id}` : 'TDS Letters'} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS Letters', to: '/operations/tds-letters' }, { label: replacing ? 'Replace' : 'New' }]} />
       {replacing ? (
         <Alert tone="warning">
           Replacing {replacing.id} ({replacing.franchiseName} · {replacing.month ? periodLabel(replacing.month) : `FY ${replacing.fy}`}). The old letter is kept as superseded.
@@ -143,7 +142,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         <CardHeader icon="file" tone="brand" title="TDS Letter Document" description="Upload the TDS letter document for the selected ATM and month." />
         <div className="space-y-2 p-4">
           <BigDrop hint={`PDF (Max size: ${TDS_MAX_MB} MB)`} accept=".pdf,application/pdf" onFile={pick} />
-          {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
+          {fileErr ? <p className="text-label text-danger-700">{fileErr}</p> : null}
         </div>
       </Card>
 
@@ -153,7 +152,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
 
       {err ? <Alert tone="error">{err}</Alert> : null}
       {failing.length && file ? <Alert tone="warning">{failing.map((c) => (c.note ? `${c.label}: ${c.note}` : c.label)).join(' · ')}</Alert> : null}
-      <FormFooter onBack={() => navigate('/operations/tds')} onSubmit={() => void submit()} busy={busy} />
+      <FormFooter onBack={() => navigate('/operations/tds-letters')} onSubmit={() => void submit()} busy={busy} />
     </div>
   )
 }

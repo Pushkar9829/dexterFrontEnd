@@ -236,8 +236,8 @@ function ScheduleCard({ s, canEdit, onSaved }: { s: NotifySchedule; canEdit: boo
           <Icon name="bell" size={17} />
         </span>
         <div>
-          <div className="text-[14px] font-semibold text-ink">{s.label}</div>
-          <div className="text-[12px] text-muted">Currently {s.perDay}× per day at {s.times.join(', ')}</div>
+          <div className="text-body font-semibold text-ink">{s.label}</div>
+          <div className="text-label text-muted">Currently {s.perDay}× per day at {s.times.join(', ')}</div>
         </div>
       </div>
       <fieldset disabled={!canEdit} className="space-y-3">
@@ -250,7 +250,7 @@ function ScheduleCard({ s, canEdit, onSaved }: { s: NotifySchedule; canEdit: boo
           </div>
           <div className="flex flex-wrap gap-2">
             {d.times.map((t, i) => (
-              <label key={`slot-${i}`} className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px]">
+              <label key={`slot-${i}`} className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-label">
                 <Icon name="clock" size={13} className="text-subtle" />
                 <input
                   type="time"
@@ -266,7 +266,7 @@ function ScheduleCard({ s, canEdit, onSaved }: { s: NotifySchedule; canEdit: boo
               </label>
             ))}
           </div>
-          {err.times ? <p className="mt-1 text-[11px] text-danger-700">{err.times}</p> : null}
+          {err.times ? <p className="mt-1 text-caption text-danger-700">{err.times}</p> : null}
         </div>
       </fieldset>
       {serverErr ? <Alert tone="error" className="mt-3">{serverErr}</Alert> : null}
@@ -322,8 +322,8 @@ function RecipientsCard({ row, canEdit, onSaved }: { row: ApiRecipients; canEdit
           <Icon name="mail" size={17} />
         </span>
         <div>
-          <div className="text-[14px] font-semibold text-ink">CBR daily digest – designated e-mail IDs</div>
-          <div className="text-[12px] text-muted">
+          <div className="text-body font-semibold text-ink">CBR daily digest – designated e-mail IDs</div>
+          <div className="text-label text-muted">
             Once a day the system e-mails every franchise its approved CBR / Cash Loading entries. Approved CBR (Full Funding) entries of all franchises also go to the addresses below (e.g. the WLA operator). {row.emails.length ? `Currently ${row.emails.length} address(es).` : 'No address yet.'}
           </div>
         </div>

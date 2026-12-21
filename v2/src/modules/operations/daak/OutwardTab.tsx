@@ -42,7 +42,7 @@ const chequeLine = (c: OutwardCheque) => `${c.seq}. #${c.chequeNo} dt ${c.cheque
 function YesNo({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-[12px] font-semibold text-ink">{label}</span>
+      <span className="text-label font-semibold text-ink">{label}</span>
       <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-line">
         {[true, false].map((v) => (
           <button
@@ -50,7 +50,7 @@ function YesNo({ label, value, onChange }: { label: string; value: boolean; onCh
             type="button"
             aria-pressed={value === v}
             onClick={() => onChange(v)}
-            className={`px-3 py-1 text-[12px] ${value === v ? 'bg-brand-600 font-semibold text-white' : 'bg-paper text-ink-soft hover:bg-sunken'}`}
+            className={`px-3 py-1 text-label ${value === v ? 'bg-brand-600 font-semibold text-white' : 'bg-paper text-ink-soft hover:bg-sunken'}`}
           >
             {v ? 'Yes' : 'No'}
           </button>
@@ -70,7 +70,7 @@ function ChequeRows({ rows, onChange }: { rows: OutwardCheque[]; onChange: (rows
   const cols = 'lg:grid-cols-[2.25rem_7rem_9.5rem_minmax(0,1fr)_8rem_minmax(0,1fr)_minmax(0,1fr)_2rem]'
   return (
     <div className="space-y-2">
-      <div className={`hidden gap-2 px-1 text-[11px] font-medium text-muted lg:grid ${cols}`}>
+      <div className={`hidden gap-2 px-1 text-caption font-medium text-muted lg:grid ${cols}`}>
         <span>S.No</span>
         <span>Cheque No. *</span>
         <span>Cheque Date *</span>
@@ -82,7 +82,7 @@ function ChequeRows({ rows, onChange }: { rows: OutwardCheque[]; onChange: (rows
       </div>
       {rows.map((r, i) => (
         <div key={i} className={`grid grid-cols-2 items-center gap-2 rounded-md border border-line p-2 sm:grid-cols-3 lg:border-0 lg:p-0 ${cols}`}>
-          <span className="text-[13px] font-semibold text-ink tabular-nums">
+          <span className="text-body font-semibold text-ink tabular-nums">
             <span className="lg:hidden">Cheque </span>
             {i + 1}
           </span>
@@ -117,7 +117,7 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
   return (
     <div className="rounded-lg border border-line p-3">
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-[12px] font-semibold">
+        <span className="text-label font-semibold">
           Address Master ID <span className="text-danger-600">*</span>
         </span>
         <Button size="sm" variant="secondary" icon="plus" className="ml-auto" onClick={() => setAdding(true)}>
@@ -132,7 +132,7 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
             type="button"
             aria-pressed={value === a.id}
             onClick={() => onChange(a.id)}
-            className={`flex w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-[12px] ${value === a.id ? 'border-brand-500 bg-brand-50' : 'border-transparent hover:bg-sunken'}`}
+            className={`flex w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-left text-label ${value === a.id ? 'border-brand-500 bg-brand-50' : 'border-transparent hover:bg-sunken'}`}
           >
             <Icon name="mapPin" size={13} className="mt-0.5 shrink-0 text-brand-600" />
             <span className="min-w-0">
@@ -143,10 +143,10 @@ function AddressPicker({ value, onChange }: { value: string; onChange: (id: stri
             </span>
           </button>
         ))}
-        {!rows.length ? <p className="text-[12px] text-muted">No saved address matches — add a new one.</p> : null}
+        {!rows.length ? <p className="text-label text-muted">No saved address matches — add a new one.</p> : null}
       </div>
       {picked ? (
-        <div className="mt-2 rounded-md bg-success-50 px-2.5 py-1.5 text-[12px] text-success-700">
+        <div className="mt-2 rounded-md bg-success-50 px-2.5 py-1.5 text-label text-success-700">
           <b>Delivery Street Address & Pincode (frozen on save):</b> {addressSnapshot(picked)}
         </div>
       ) : null}
@@ -213,14 +213,14 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save & dispatch</Button>
         </>
       }
     >
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="space-y-3" aria-labelledby="dak-out-s1">
-          <h3 id="dak-out-s1" className="border-b border-line pb-1 text-[12px] font-semibold text-ink">1. Destination & Recipient Information</h3>
+          <h3 id="dak-out-s1" className="border-b border-line pb-1 text-label font-semibold text-ink">1. Destination & Recipient Information</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextF label="Dispatch date" required type="date" value={d.dispatchDate} onChange={(v) => setD((x) => ({ ...x, dispatchDate: v }))} />
             <SelectF label="Dispatching Branch / Hub" required options={dispatchOpts} value={d.branch ?? ''} onChange={(v) => setD((x) => ({ ...x, branch: v }))} />
@@ -259,7 +259,7 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
           <TextF label="Dispatch Remarks / Bag Barcode" placeholder="e.g. High security sealed bag #SE-8841029" value={d.remarks ?? ''} onChange={(v) => setD((x) => ({ ...x, remarks: v }))} />
         </section>
         <section className="space-y-3" aria-labelledby="dak-out-s2">
-          <h3 id="dak-out-s2" className="border-b border-line pb-1 text-[12px] font-semibold text-ink">2. Consignment Content & Documents</h3>
+          <h3 id="dak-out-s2" className="border-b border-line pb-1 text-label font-semibold text-ink">2. Consignment Content & Documents</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <ComboAdd
               label="Document Dropdown Menu"
@@ -278,12 +278,12 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
             <SelectF label="Dispatching an inward dak? (optional)" options={inwardOptions} value={d.inwardRef ?? ''} onChange={(v) => setD((x) => ({ ...x, inwardRef: v }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-semibold">Choose File (PDF, Image, Doc)</span>
+            <span className="text-label font-semibold">Choose File (PDF, Image, Doc)</span>
             <FilePick label={d.copy ? 'Replace file' : 'Choose file'} accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,image/*" onPick={(f) => setD((x) => ({ ...x, copy: f[0] }))} />
             {d.copy ? <FileChip name={d.copy.name} /> : null}
           </div>
           <div className="space-y-3 rounded-lg border border-line p-3">
-            <div className="text-[12px] font-semibold text-ink">Courier charges & cost booking</div>
+            <div className="text-label font-semibold text-ink">Courier charges & cost booking</div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Postal / Courier Charges (₹)">
                 {/* MoneyInput works in paise; the dak store keeps whole rupees */}
@@ -328,7 +328,7 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-semibold">Payment proof</span>
+              <span className="text-label font-semibold">Payment proof</span>
               <FilePick label={d.paymentProof ? 'Replace receipt' : 'Upload receipt'} accept="image/*,.pdf" onPick={(f) => setD((x) => ({ ...x, paymentProof: f[0] }))} />
               {d.paymentProof ? <FileChip name={d.paymentProof.name} /> : null}
             </div>
@@ -337,11 +337,11 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
       </div>
       <section className="mt-5 space-y-3 rounded-lg border border-line p-3" aria-labelledby="dak-out-chq">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h3 id="dak-out-chq" className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+          <h3 id="dak-out-chq" className="flex items-center gap-1.5 text-label font-semibold text-ink">
             <Icon name="banknote" size={14} className="text-brand-600" /> Cheque details
           </h3>
           <YesNo label="Cheque enclosed?" value={!!d.chequeEnclosed} onChange={(v) => setD((x) => ({ ...x, chequeEnclosed: v, cheques: x.cheques?.length ? x.cheques : [blankCheque(1)] }))} />
-          <span className="text-[11px] text-muted">If any cheque is sent in this dak, list each one: which cheque, to whom, and its details.</span>
+          <span className="text-caption text-muted">If any cheque is sent in this dak, list each one: which cheque, to whom, and its details.</span>
         </div>
         {d.chequeEnclosed ? <ChequeRows rows={d.cheques ?? []} onChange={(rows) => setD((x) => ({ ...x, cheques: rows }))} /> : null}
       </section>
@@ -415,8 +415,8 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
   }
   const fileRow = (label: string, file: OutwardDak['copy'], slot?: 'copy' | 'paymentProof') => (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-32 text-[12px] font-semibold">{label}</span>
-      {file ? <FileChip name={file.name} sub={fmtDt(file.at)} /> : <span className="text-[13px] text-muted">Not uploaded</span>}
+      <span className="w-32 text-label font-semibold">{label}</span>
+      {file ? <FileChip name={file.name} sub={fmtDt(file.at)} /> : <span className="text-body text-muted">Not uploaded</span>}
       {slot && canEdit ? <FilePick label={file ? 'Replace' : 'Upload'} accept="image/*,.pdf" disabled={busy === slot} onPick={(f) => void attach(slot, f[0])} /> : null}
     </div>
   )
@@ -428,7 +428,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
         <Badge tone={rec.approval === 'Approved' ? 'success' : 'warning'}>{rec.approval === 'Approved' ? 'Approved' : 'Approval pending'}</Badge>
         <div className="ml-auto flex flex-wrap gap-2">
           {rec.approval === 'Pending' && chainApp ? (
-            <Button size="sm" icon="checkCircle" loading={busy === 'approve'} disabled={own} title={own ? 'Maker-checker: you created this dispatch' : undefined} onClick={() => void approve()}>
+            <Button variant="success-outline" size="sm" icon="checkCircle" loading={busy === 'approve'} disabled={own} title={own ? 'Maker-checker: you created this dispatch' : undefined} onClick={() => void approve()}>
               Approve dispatch
             </Button>
           ) : null}
@@ -460,7 +460,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
             <Info k="Dispatched by">{rec.dispatchedBy}</Info>
             <Info k="Handled By Staff">
               {x.handledBy}
-              {x.handledByCode ? <span className="ml-1 rounded bg-sunken px-1.5 py-0.5 text-[11px] font-semibold text-ink-soft">{x.handledByCode}</span> : null}
+              {x.handledByCode ? <span className="ml-1 rounded bg-sunken px-1.5 py-0.5 text-caption font-semibold text-ink-soft">{x.handledByCode}</span> : null}
             </Info>
             <Info k="Delivery Street Address & Pincode (snapshot at dispatch)" className="sm:col-span-4">
               <span className="rounded bg-success-50 px-1.5 py-0.5">{rec.addressSnapshot}</span>
@@ -481,15 +481,15 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
             <Info k="Dispatch Remarks / Bag Barcode" className="sm:col-span-2">{x.remarks}</Info>
           </div>
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">
+            <div className="mb-2 flex items-center gap-2 text-body font-semibold">
               <Icon name="banknote" size={14} /> Cheque details
               <Badge tone={rec.chequeEnclosed ? 'info' : 'neutral'}>{rec.chequeEnclosed ? `Cheque enclosed · ${rec.cheques?.length ?? 0}` : 'No cheque enclosed'}</Badge>
             </div>
             {rec.chequeEnclosed && rec.cheques?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-[13px]">
+                <table className="w-full min-w-[640px] text-body">
                   <thead>
-                    <tr className="border-b border-line text-left text-[11px] text-muted">
+                    <tr className="border-b border-line text-left text-caption text-muted">
                       {['S.No', 'Cheque No.', 'Cheque Date', 'Bank Name', 'Amount (₹)', 'Payee / Issued To', 'Purpose / Remark'].map((h) => (
                         <th key={h} className="px-2 py-1 font-medium">{h}</th>
                       ))}
@@ -516,11 +516,11 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
           {fileRow('Payment proof', rec.paymentProof, 'paymentProof')}
           {fileRow('Proof of delivery', rec.pod)}
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">
+            <div className="mb-2 flex items-center gap-2 text-body font-semibold">
               <Icon name="receipt" size={14} /> Expense reference (HRMS)
             </div>
             {exp ? (
-              <div className="flex flex-wrap items-center gap-3 text-[13px]">
+              <div className="flex flex-wrap items-center gap-3 text-body">
                 <b className="text-brand-700">{exp.ref}</b>
                 <span>
                   {exp.expenseHead} · {rupees(exp.amount)} · paid by {exp.paidBy}
@@ -529,7 +529,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
                 <Link to={`${BASE}/expenses`} className="text-brand-700 hover:underline">Linked expenses</Link>
               </div>
             ) : (
-              <p className="text-[13px] text-muted">
+              <p className="text-body text-muted">
                 {apiEnabled
                   ? rec.expenseStatus === 'Not applicable' || !rec.charges
                     ? 'No charges — no expense needed.'
@@ -540,7 +540,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
           </div>
           {canEdit ? (
             <div className="rounded-lg border border-line p-3">
-              <div className="mb-2 text-[13px] font-semibold">Update delivery status</div>
+              <div className="mb-2 text-body font-semibold">Update delivery status</div>
               <div className="flex flex-wrap items-end gap-2">
                 <SelectF label="New status" className="w-44" options={DELIVERY_STATUSES.filter((s) => s !== rec.deliveryStatus)} value={status} onChange={(v) => setStatus(v as DeliveryStatus | '')} />
                 {status === 'Delivered' ? (
@@ -564,12 +564,12 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
       ) : (
         <div className="mt-3 grid gap-5 lg:grid-cols-2">
           <div>
-            <div className="mb-2 text-[12px] font-semibold">Created / approved / dispatched / delivered log</div>
+            <div className="mb-2 text-label font-semibold">Created / approved / dispatched / delivered log</div>
             <ol className="space-y-2">
               {rec.history.map((h, i) => (
-                <li key={`${h.at}-${i}`} className="rounded-md border border-line px-3 py-1.5 text-[13px]">
+                <li key={`${h.at}-${i}`} className="rounded-md border border-line px-3 py-1.5 text-body">
                   <b>{h.action}</b> {h.note ? <span className="text-ink-soft">— {h.note}</span> : null}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {fmtDt(h.at)} · {h.by}
                   </div>
                 </li>
@@ -627,7 +627,7 @@ export default function OutwardTab() {
     <div className="flex min-h-0 flex-1 flex-col">
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> outward dak
           </p>
           <span className="flex-1" />
@@ -666,7 +666,7 @@ export default function OutwardTab() {
               New outward dak
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] text-muted" title="Create / update: Postal / Courier Executive or Admin">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-label text-muted" title="Create / update: Postal / Courier Executive or Admin">
               <Icon name="lock" size={12} /> View only
             </span>
           )}
@@ -678,15 +678,15 @@ export default function OutwardTab() {
           onRowClick={(r: OutwardDak) => setOpen(r.id)}
           empty={<EmptyState icon="send" title="No outward dak matches" description={hasFilter ? 'Try clearing the filters.' : undefined} />}
           columns={[
-            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-[11px] text-muted">{r.dispatchDate}</div><div className="text-[11px] text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
-            { key: 'rcp', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<div className="max-w-72 truncate">{r.recipientName}<div className="truncate text-[11px] text-muted" title={r.addressSnapshot}>{r.addressId} · {r.addressSnapshot}</div></div>) },
-            { key: 'br', header: 'Branch, Dept & Staff', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{outX(r).branch || '—'}<div className="text-[11px] text-muted">{r.department || '—'}</div>{r.handledBy ? <div className="text-[11px] text-muted">{r.handledBy}{r.handledByCode ? ` · ${r.handledByCode}` : ''}</div> : null}</>) },
-            { key: 'cour', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.awb || '—'}<div className="text-[11px] text-muted">{r.courierCompany}</div></>) },
-            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-[11px] text-muted">{[r.document.type, r.document.reference].filter(Boolean).join(' · ')}</div>{r.chequeEnclosed && r.cheques?.length ? <div className="text-[11px] text-brand-700">{r.cheques.length} cheque{r.cheques.length > 1 ? 's' : ''} enclosed</div> : null}</>) },
-            { key: 'chg', header: 'Charges / paid by', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-[11px] text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
+            { key: 'id', header: 'Dak ID & Date', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><div className="font-semibold text-brand-700">{r.id}</div><div className="whitespace-nowrap text-caption text-muted">{r.dispatchDate}</div><div className="text-caption text-muted">{r.approval === 'Approved' ? 'Approved' : 'Approval pending'}</div></>) },
+            { key: 'rcp', header: 'From / To (Party)', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<div className="max-w-72 truncate">{r.recipientName}<div className="truncate text-caption text-muted" title={r.addressSnapshot}>{r.addressId} · {r.addressSnapshot}</div></div>) },
+            { key: 'br', header: 'Branch, Dept & Staff', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{outX(r).branch || '—'}<div className="text-caption text-muted">{r.department || '—'}</div>{r.handledBy ? <div className="text-caption text-muted">{r.handledBy}{r.handledByCode ? ` · ${r.handledByCode}` : ''}</div> : null}</>) },
+            { key: 'cour', header: 'Docket No. & Courier', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.awb || '—'}<div className="text-caption text-muted">{r.courierCompany}</div></>) },
+            { key: 'doc', header: 'Documents in Dak', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<>{r.document.name}<div className="text-caption text-muted">{[r.document.type, r.document.reference].filter(Boolean).join(' · ')}</div>{r.chequeEnclosed && r.cheques?.length ? <div className="text-caption text-brand-700">{r.cheques.length} cheque{r.cheques.length > 1 ? 's' : ''} enclosed</div> : null}</>) },
+            { key: 'chg', header: 'Charges / paid by', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><span className="tabular-nums">{rupees(r.charges)}</span><div className="text-caption text-muted">{r.paidBy.kind}: {r.paidBy.name}</div></>) },
             { key: 'exp', header: 'Expense ref.', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (r.expenseRef ? <span className="font-semibold text-success-700">{r.expenseRef}</span> : <span className="text-muted">—</span>) },
-            { key: 'del', header: 'Delivery', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-[11px] text-success-700">POD ✓</div> : null}</>) },
-            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: OutwardDak) => <Button size="sm" variant="secondary" icon="eye" onClick={() => setOpen(r.id)}>Open</Button> },
+            { key: 'del', header: 'Delivery', className: 'whitespace-nowrap', cell: (r: OutwardDak) => (<><Badge tone={deliveryTone(r.deliveryStatus)} dot>{r.deliveryStatus}</Badge>{r.pod ? <div className="mt-1 text-caption text-success-700">POD ✓</div> : null}</>) },
+            { key: 'open', header: 'Actions', ...PIN_ACTIONS, cell: (r: OutwardDak) => <Button size="sm" icon="eye" onClick={() => setOpen(r.id)} variant="brand-outline">Open</Button> },
           ]}
         />
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

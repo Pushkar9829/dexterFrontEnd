@@ -31,7 +31,7 @@ export default function AccountPage() {
             <div className="flex items-center gap-3 px-4 py-3">
               <Avatar name={s?.name ?? ''} size={48} />
               <div>
-                <p className="text-sm font-semibold text-ink">{s?.name || '—'}</p>
+                <p className="text-body font-semibold text-ink">{s?.name || '—'}</p>
                 <p className="text-xs text-muted">{s?.role || '—'}</p>
               </div>
               <Badge tone="success" dot className="ml-auto">
@@ -61,7 +61,7 @@ export default function AccountPage() {
                   <span className="flex items-center gap-1.5 font-medium">
                     <Icon name={l.icon} size={14} /> {l.label}
                   </span>
-                  <span className="text-[11px] font-normal text-muted">{l.hint}</span>
+                  <span className="text-caption font-normal text-muted">{l.hint}</span>
                 </LinkButton>
               ))}
             </div>
@@ -75,7 +75,7 @@ export default function AccountPage() {
           <Card>
             <CardHeader title="Browser-only data" icon="database" />
             <div className="flex items-center justify-between gap-3 p-4">
-              <p className="text-[13px] text-ink-soft">Import items the earlier screens kept only in this browser to the server.</p>
+              <p className="text-body text-ink-soft">Import items the earlier screens kept only in this browser to the server.</p>
               <LinkButton to="/user/import-local" variant="secondary" icon="send">
                 Import
               </LinkButton>
@@ -84,8 +84,8 @@ export default function AccountPage() {
           <Card>
             <CardHeader title="Sign out" icon="logOut" />
             <div className="flex items-center justify-between gap-3 p-4">
-              <p className="text-[13px] text-ink-soft">End this session on this device.</p>
-              <Button variant="secondary" icon="logOut" onClick={() => void logout()}>
+              <p className="text-body text-ink-soft">End this session on this device.</p>
+              <Button variant="danger-outline" icon="logOut" onClick={() => void logout()}>
                 Sign out
               </Button>
             </div>
@@ -160,14 +160,14 @@ function PasswordCard() {
           {field('current', 'Current password', current, setCurrent, 'current-password', 'Your current password')}
           {field('next', 'New password', next, setNext, 'new-password', 'A new strong password')}
           {field('again', 'Confirm new password', again, setAgain, 'new-password', 'Repeat the new password')}
-          {error ? <p className="text-[12px] text-danger-700">{error}</p> : null}
+          {error ? <p className="text-label text-danger-700">{error}</p> : null}
           <Button type="submit" icon="lock" loading={busy} disabled={!valid}>
             Update password
           </Button>
         </div>
         <div>
-          <p className="mb-2 text-[12px] font-semibold text-ink">Password rules</p>
-          <ul className="space-y-1.5 text-[12px]">
+          <p className="mb-2 text-label font-semibold text-ink">Password rules</p>
+          <ul className="space-y-1.5 text-label">
             {rules.map((r) => (
               <li key={r.label} className={`flex items-center gap-2 ${r.ok ? 'font-medium text-success-700' : 'text-muted'}`}>
                 <Icon name={r.ok ? 'checkCircle' : 'clock'} size={13} />
@@ -175,7 +175,7 @@ function PasswordCard() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 rounded-md bg-warning-50 p-2 text-[11px] text-warning-700">The security policy may add more rules (history, rotation); the server checks them when you save.</p>
+          <p className="mt-3 rounded-md bg-warning-50 p-2 text-caption text-warning-700">The security policy may add more rules (history, rotation); the server checks them when you save.</p>
         </div>
       </form>
     </Card>

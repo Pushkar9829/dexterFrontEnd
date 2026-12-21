@@ -1,4 +1,4 @@
-// MIS & Reports › TDS letters (`/operations/tds/report`), client 14.12.2026: the TDS letters table as a report — view
+// MIS & Reports › TDS letters (`/operations/tds-letters/report`), client 14.12.2026: the TDS letters table as a report — view
 // only. No upload, review, replace or withdraw here; the letter opens read-only and the table downloads as CSV (opens
 // in Excel) for follow-up. Same rows as the operations list: the current letter per ATM + month and rectifications.
 import { useMemo, useState } from 'react'
@@ -47,7 +47,7 @@ export default function TdsReport() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="View only. Current letters and the ones under rectification; letters open read-only."
         title="TDS letters report"
         singleLine
         breadcrumbs={[REPORTS_CRUMB, { label: 'TDS letters' }]}
@@ -57,7 +57,6 @@ export default function TdsReport() {
           </Button>
         }
       />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. Current letters and the ones under rectification; letters open read-only.</p>
 
       <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
@@ -101,7 +100,7 @@ export default function TdsReport() {
         {filtered ? (
           <div className="flex justify-end px-4 pb-3">
             <Button
-              variant="secondary"
+              variant="edit-outline"
               size="sm"
               icon="x"
               onClick={() => {
@@ -122,7 +121,7 @@ export default function TdsReport() {
           title={`TDS Letters – ${periodLabel(month)}`}
           action={
             <span className="flex items-center gap-3">
-              <span className="text-[12px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>
+              <span className="text-label text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>
               {canDownload ? (
                 <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={() => exportTdsTable(rows, contacts, `tds-letters-report-${month}`)}>
                   Export CSV

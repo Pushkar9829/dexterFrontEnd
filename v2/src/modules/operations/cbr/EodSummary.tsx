@@ -27,7 +27,7 @@ const nowLocal = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 const fmtDT = (iso?: string) => (iso ? `${day(iso.slice(0, 10))} ${iso.slice(11, 16)}` : '')
-const recPath = (id: string, isReport?: boolean) => reportLink(`/cbr/consolidated/daily/${id}`, !!isReport)
+const recPath = (id: string, isReport?: boolean) => reportLink(`/operations/cbr-overview/daily/${id}`, !!isReport)
 
 export default function EodSummary() {
   const { isReport } = useReportMode()
@@ -98,7 +98,7 @@ export default function EodSummary() {
     toast.success(`Exported ${upRows.length} ATM-days`)
   }
 
-  const openRow = (r: UploadRow) => navigate(r.rec ? recPath(r.rec.id, isReport) : reportLink(`/cbr/consolidated?kind=${r.kind === 'Cash Loading' ? 'cl' : 'cbr'}&site=${r.siteId}`, false))
+  const openRow = (r: UploadRow) => navigate(r.rec ? recPath(r.rec.id, isReport) : reportLink(`/operations/cbr-overview?kind=${r.kind === 'Cash Loading' ? 'cl' : 'cbr'}&site=${r.siteId}`, false))
 
   const saveClear = async () => {
     if (!clearing) return
@@ -125,9 +125,9 @@ export default function EodSummary() {
     <div data-crisp-page className={`flex flex-col gap-3 pb-8 ${CRISP_SCOPE}`}>
       <PrintStyle />
       <div className="no-print">
-        <PageHeader
+        <PageHeader info="EOD upload status per ATM from the CBR Master and the Cash Loading Master, plus the last counter clear."
           title="CBR EOD summary"
-          breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CBR register', to: reportLink('/operations/cbr', isReport) }]}
+          breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CBR register', to: reportLink('/operations/cbr-register', isReport) }]}
           meta={
             <>
               <Badge tone={notCount ? 'warning' : 'success'}>{notCount ? `${notCount} awaiting upload` : 'All uploaded'}</Badge>
@@ -150,7 +150,7 @@ export default function EodSummary() {
                   Print report
                 </Button>
                 {!isReport ? (
-                  <Button size="sm" icon="edit" onClick={() => setEditing(true)}>
+                  <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
                     Edit
                   </Button>
                 ) : null}
@@ -158,7 +158,6 @@ export default function EodSummary() {
             )
           }
         />
-        <p className="-mt-2 mb-3 text-[13px] text-muted">EOD upload status per ATM from the CBR Master and the Cash Loading Master, plus the last counter clear.</p>
       </div>
 
       {loadError ? (
@@ -171,7 +170,7 @@ export default function EodSummary() {
         <CardHeader title="MONEY SPOT ATM DAILY CBR" description={`Upload status per ATM from submitted CBR / cash loading records · last ${DAYS} days to ${day(endDate)}`} />
         <div className="no-print flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
           <SearchInput className="w-full sm:w-64" value={g.q} onChange={(v: string) => { g.setQ(v); setUpPage(1) }} placeholder="Search ATM ID" aria-label="Search" />
-          <span className="text-[12px] text-muted">{upRows.length} ATM-days</span>
+          <span className="text-label text-muted">{upRows.length} ATM-days</span>
           <div className="ml-auto flex gap-2">
             <GridTools cols={upCols} g={g} />
             <Button variant="secondary" size="sm" icon="download" disabled={!upRows.length} onClick={exportCsv}>
@@ -196,7 +195,7 @@ export default function EodSummary() {
                     ...PIN_ACTIONS,
                     cell: (r: UploadRow) =>
                       r.rec ? (
-                        <LinkButton to={recPath(r.rec.id)} size="sm" variant="secondary" icon="eye">
+                        <LinkButton to={recPath(r.rec.id)} size="sm" variant="brand-outline" icon="eye">
                           Open {r.rec.id}
                         </LinkButton>
                       ) : (
@@ -271,7 +270,7 @@ export default function EodSummary() {
           onClose={() => setClearing(null)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setClearing(null)}>
+              <Button variant="danger-outline" icon="x" onClick={() => setClearing(null)}>
                 Cancel
               </Button>
               <Button loading={busy} onClick={() => void saveClear()}>
@@ -295,7 +294,7 @@ export default function EodSummary() {
               <Input type="datetime-local" max={nowLocal()} value={clearing.at} onChange={onSelect((at) => setClearing({ ...clearing, at }))} />
             </Field>
             {prevClear ? (
-              <p className="text-[12px] text-muted">
+              <p className="text-label text-muted">
                 Previous clear: {fmtDT(prevClear.lastClear) || '—'} · Make {prevClear.make}
               </p>
             ) : null}

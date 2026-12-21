@@ -45,7 +45,7 @@ export default function ImportLocalPage() {
           This build runs without a backend (local demo), so there is nowhere to import to. The browser data below is what the demo screens use.
         </Alert>
       ) : null}
-      <p className="text-[13px] text-ink-soft">
+      <p className="text-body text-ink-soft">
         Found <b>{total}</b> item(s) in this browser; <b>{left}</b> not imported yet.
       </p>
       {scans.map((s) => (
@@ -53,7 +53,7 @@ export default function ImportLocalPage() {
       ))}
       <Card>
         <CardHeader title="Checked, nothing to import" icon="info" />
-        <ul className="space-y-1.5 px-4 py-3 text-[13px] text-ink-soft">
+        <ul className="space-y-1.5 px-4 py-3 text-body text-ink-soft">
           {NOTHING_STORED.map((n) => (
             <li key={n.title}>
               <b className="text-ink">{n.title}:</b> {n.reason}
@@ -121,13 +121,13 @@ function KindCard({ scan, onChanged }: { scan: Scan; onChanged: () => void }) {
         }
       />
       <div className="space-y-3 px-4 py-3">
-        <p className="text-[11px] text-muted">
+        <p className="text-caption text-muted">
           Browser store: <span className="font-mono">{kind.sources.join(', ')}</span>
         </p>
         {scan.error ? <Alert tone="error">Could not read the browser store: {scan.error}</Alert> : null}
         {items.length ? (
           <>
-            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <div className="flex flex-wrap items-center gap-2 text-label">
               <Badge tone="warning">{pending.length} not imported</Badge>
               <Badge tone="success">{scan.imported} imported</Badge>
               <Badge>{scan.onServer} already on server</Badge>
@@ -141,7 +141,7 @@ function KindCard({ scan, onChanged }: { scan: Scan; onChanged: () => void }) {
               </Button>
             </div>
             {counts ? (
-              <p className="text-[13px] text-ink-soft">
+              <p className="text-body text-ink-soft">
                 Last run: {counts.map(([o, n]) => `${n} ${o}`).join(', ')}.
               </p>
             ) : null}
@@ -150,16 +150,16 @@ function KindCard({ scan, onChanged }: { scan: Scan; onChanged: () => void }) {
                 { key: 'i', header: 'Item', cell: (r: ItemResult) => <span className="font-medium text-ink">{r.label}</span> },
                 { key: 'd', header: 'Details', cell: (r: ItemResult) => <span className="text-muted">{detail.get(r.key) || '—'}</span> },
                 { key: 's', header: results ? 'Result' : 'Status', cell: (r: ItemResult) => (results || marks[r.key] ? <Badge tone={TONE[r.outcome]}>{LABEL[r.outcome]}</Badge> : <Badge tone="warning">Not imported</Badge>) },
-                { key: 'r', header: 'Reason', cell: (r: ItemResult) => <span className="text-[12px]">{r.reason || '—'}</span> },
+                { key: 'r', header: 'Reason', cell: (r: ItemResult) => <span className="text-label">{r.reason || '—'}</span> },
               ]}
               rows={rows.slice(0, 300)}
               rowKey={(r: ItemResult) => r.key}
               minWidth={640}
             />
-            {rows.length > 300 ? <p className="text-[11px] text-muted">Showing the first 300 of {rows.length}.</p> : null}
+            {rows.length > 300 ? <p className="text-caption text-muted">Showing the first 300 of {rows.length}.</p> : null}
           </>
         ) : (
-          <p className="text-[13px] text-muted">Nothing of this kind is stored in this browser.</p>
+          <p className="text-body text-muted">Nothing of this kind is stored in this browser.</p>
         )}
       </div>
       <ConfirmDialog

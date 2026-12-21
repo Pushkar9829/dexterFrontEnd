@@ -112,7 +112,7 @@ export default function Masters() {
             options={[{ value: 'all', label: 'All' }, { value: 'editable', label: 'Editable' }, { value: 'fixed', label: 'Fixed' }]}
           />
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-            {grouped.length === 0 ? <p className="p-3 text-[13px] text-muted">No list matches.</p> : null}
+            {grouped.length === 0 ? <p className="p-3 text-body text-muted">No list matches.</p> : null}
             {grouped.map((g) => {
               const tone = toneOf(g.title)
               const isOpen = !!q.trim() || openSecs.has(g.section) || (current?.section === g.section && !closedSecs.has(g.section))
@@ -123,17 +123,17 @@ export default function Masters() {
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleSec(g.section, isOpen)}
-                    className={cx('flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[11px] font-bold tracking-wide text-ink uppercase transition', isOpen ? 'bg-[color-mix(in_srgb,var(--c)_9%,white)]' : 'hover:bg-sunken')}
+                    className={cx('flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-caption font-bold tracking-wide text-ink uppercase transition', isOpen ? 'bg-[color-mix(in_srgb,var(--c)_9%,white)]' : 'hover:bg-sunken')}
                   >
                     <span className="h-2 w-2 shrink-0 rounded-[3px] bg-[var(--c)]" />
                     <span className="min-w-0 flex-1 truncate">{g.title}</span>
-                    <span className="text-[11px] font-medium tracking-normal text-subtle">{count}</span>
+                    <span className="text-caption font-medium tracking-normal text-subtle">{count}</span>
                     <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={13} className="text-subtle" />
                   </button>
                   {isOpen
                     ? g.modules.map((mg) => (
                         <div key={mg.module} className="mb-1">
-                          <div className="px-2 pt-2 pb-0.5 pl-6 text-[10.5px] font-bold tracking-wider text-muted uppercase">{mg.module}</div>
+                          <div className="px-2 pt-2 pb-0.5 pl-6 text-caption font-bold tracking-wider text-muted uppercase">{mg.module}</div>
                           {mg.items.map((m) => {
                             const on = current?.key === m.key
                             return (
@@ -142,7 +142,7 @@ export default function Masters() {
                                 type="button"
                                 onClick={() => setParams({ key: m.key }, { replace: true })}
                                 className={cx(
-                                  'flex w-full items-center justify-between gap-2 rounded-lg py-1.5 pr-2 pl-8 text-left text-[13px] transition',
+                                  'flex w-full items-center justify-between gap-2 rounded-lg py-1.5 pr-2 pl-8 text-left text-body transition',
                                   on ? 'bg-brand-50 font-semibold text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'text-ink-soft hover:bg-sunken',
                                 )}
                               >
@@ -150,7 +150,7 @@ export default function Masters() {
                                   {m.codesLocked ? <Icon name="lock" size={11} className="shrink-0 text-warning-700" /> : null}
                                   <span className="truncate">{m.title}</span>
                                 </span>
-                                <span className="shrink-0 text-[11px] font-normal text-subtle tabular-nums">{m.counts ? `${m.counts.active}${m.counts.total !== m.counts.active ? `/${m.counts.total}` : ''}` : ''}</span>
+                                <span className="shrink-0 text-caption font-normal text-subtle tabular-nums">{m.counts ? `${m.counts.active}${m.counts.total !== m.counts.active ? `/${m.counts.total}` : ''}` : ''}</span>
                               </button>
                             )
                           })}
@@ -181,22 +181,22 @@ function MasterPanel({ info, tone, onChanged }: { info: MasterInfo; tone: string
       <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[16px] font-bold tracking-tight text-ink">{info.title}</h2>
+          <h2 className="text-title font-bold tracking-tight text-ink">{info.title}</h2>
           <Badge tone="neutral" className="font-mono">{info.key}</Badge>
           {info.codesLocked ? <Badge tone="warning">Fixed list — labels only</Badge> : <Badge tone="success">Editable</Badge>}
           {info.allowInlineAdd ? <Badge tone="brand">Users may add from the form</Badge> : null}
           {info.parentKey ? <Badge tone="neutral">Depends on {info.parentKey}</Badge> : null}
         </div>
-        {info.description ? <p className="mt-1 text-[13px] text-muted">{info.description}</p> : null}
+        {info.description ? <p className="mt-1 text-body text-muted">{info.description}</p> : null}
         {info.fields.length ? (
-          <details className="mt-1.5 text-[12px]">
+          <details className="mt-1.5 text-label">
             <summary className="cursor-pointer font-medium text-brand-700 hover:underline">Used on {info.fields.length} form field{info.fields.length === 1 ? '' : 's'}</summary>
             <ul className="mt-1 list-disc pl-5 text-muted">{info.fields.map((f) => <li key={f}>{f}</li>)}</ul>
           </details>
         ) : null}
       </div>
       {canAdd ? (
-        <Button size="sm" icon={adding ? 'x' : 'plus'} variant={adding ? 'secondary' : 'primary'} className="shrink-0" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+        <Button size="sm" icon={adding ? 'x' : 'plus'} variant={adding ? 'danger-outline' : 'primary'} className="shrink-0" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
           {adding ? 'Close' : 'Add'}
         </Button>
       ) : null}
@@ -382,8 +382,8 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([n, l, c]) => (
           <div key={l} className="rounded-xl border border-line bg-paper px-3 py-2">
-            <div className={cx('text-lg leading-tight font-bold tabular-nums', c)}>{n}</div>
-            <div className="text-[11.5px] text-muted">{l}</div>
+            <div className={cx('text-page leading-tight font-bold tabular-nums', c)}>{n}</div>
+            <div className="text-label text-muted">{l}</div>
           </div>
         ))}
       </div>
@@ -405,7 +405,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
             ) : null}
             <Button size="sm" icon="plus" loading={busy === 'add'} disabled={!label.trim()} onClick={add}>Add</Button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-brand-600/10 pt-2.5 text-[12px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 border-t border-brand-600/10 pt-2.5 text-label text-muted">
             <span>Many at once? Import a CSV — columns: label, value, parent, description (header row optional).</span>
             <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
             <Button size="sm" variant="secondary" icon="file" loading={busy === 'import'} onClick={() => fileRef.current?.click()}>Import CSV</Button>
@@ -413,7 +413,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
         </div>
       ) : null}
       <div className="flex min-w-0 items-center gap-2 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-        <p className="shrink-0 text-[13px] whitespace-nowrap text-muted"><span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? rows.length : `${rows.length} of ${all.length}`}</span> {all.length === 1 ? 'value' : 'values'}</p>
+        <p className="shrink-0 text-body whitespace-nowrap text-muted"><span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? rows.length : `${rows.length} of ${all.length}`}</span> {all.length === 1 ? 'value' : 'values'}</p>
         <span className="min-w-0 flex-1" />
         <Segmented
           neutral
@@ -435,8 +435,8 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
       </div>
       {/* crisp cards: the table sits flat in the panel (no frame of its own) */}
       <div className="-mx-4 overflow-x-auto border-t border-[#dfe5ee] sm:-mx-5">
-        <table className={cx('w-full text-[13px] [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-5 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-5', canEdit && '[&_tr>*:last-child]:sticky [&_tr>*:last-child]:right-0 [&_tr>*:last-child]:z-[5] [&_tr>*:last-child]:shadow-[inset_1px_0_0_#dfe5ee] [&_tbody_td:last-child]:bg-white [&_tbody_tr:hover>td:last-child]:bg-[#f8fafd] [&_thead_th:last-child]:bg-[#f4f6fa]')}>
-          <thead className="border-b border-[#dfe5ee] bg-[#f4f6fa] text-left text-[10.5px] font-bold tracking-wider text-ink-soft uppercase">
+        <table className={cx('w-full text-body [&_td:first-child]:pl-4 sm:[&_td:first-child]:pl-5 [&_td:last-child]:pr-4 sm:[&_td:last-child]:pr-5 [&_th:first-child]:pl-4 sm:[&_th:first-child]:pl-5 [&_th:last-child]:pr-4 sm:[&_th:last-child]:pr-5', canEdit && '[&_tr>*:last-child]:sticky [&_tr>*:last-child]:right-0 [&_tr>*:last-child]:z-[5] [&_tr>*:last-child]:shadow-[inset_1px_0_0_#dfe5ee] [&_tbody_td:last-child]:bg-white [&_tbody_tr:hover>td:last-child]:bg-[#f8fafd] [&_thead_th:last-child]:bg-[#f4f6fa]')}>
+          <thead className="border-b border-[#dfe5ee] bg-[#f4f6fa] text-left text-caption font-bold tracking-wider text-ink-soft uppercase">
             <tr>
               {canEdit ? <th className="w-24 px-3 py-2.5">Order</th> : null}
               <th className="px-3 py-2.5">Label (shown)</th>
@@ -483,7 +483,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                         <span title={canDrag ? 'Drag to reorder' : filtered ? 'Clear the search and filter to reorder' : undefined} className={cx('text-subtle', canDrag ? 'cursor-grab active:cursor-grabbing' : 'opacity-40')}>
                           <Icon name="grip" size={15} />
                         </span>
-                        <span className="w-5 text-[12px] text-muted tabular-nums">{i + 1}</span>
+                        <span className="w-5 text-label text-muted tabular-nums">{i + 1}</span>
                         {/* keyboard / one-step moves; shown on row hover or focus */}
                         <span className="flex opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
                           <button type="button" aria-label="Move up" title="Move up" disabled={filtered || i === 0 || !!busy} onClick={() => move(i, -1)} className="rounded p-0.5 text-muted hover:bg-paper hover:text-ink disabled:opacity-30">
@@ -501,7 +501,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                       <div className="flex items-center gap-1">
                         <Input value={edit.label} autoFocus onChange={(e: { target: { value: string } }) => setEdit({ code: o.code, label: e.target.value })} onKeyDown={(e: { key: string }) => (e.key === 'Enter' ? saveLabel() : e.key === 'Escape' ? setEdit(null) : undefined)} />
                         <Button size="sm" loading={busy === o.code} onClick={saveLabel}>Save</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancel</Button>
+                        <Button size="sm" variant="danger-outline" icon="x" onClick={() => setEdit(null)}>Cancel</Button>
                       </div>
                     ) : (
                       <span className={cx('flex items-center gap-1.5', !o.active && 'text-muted')}>
@@ -511,14 +511,14 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                       </span>
                     )}
                   </td>
-                  {show('value') ? <td className="px-3 py-1.5 font-mono text-[12px] break-all text-muted">{o.value}</td> : null}
+                  {show('value') ? <td className="px-3 py-1.5 font-mono text-label break-all text-muted">{o.value}</td> : null}
                   {info.parentKey && show('parent') ? <td className="px-3 py-1.5">{o.parent ?? ''}</td> : null}
                   {info.tags && show('tags') ? (
                     <td className="px-3 py-1.5">
                       {tagEdit?.code === o.code ? (
                         <div className="flex flex-col gap-1">
                           {info.tags.options.map((t) => (
-                            <label key={t.value} className="flex items-center gap-1.5 text-[12px]">
+                            <label key={t.value} className="flex items-center gap-1.5 text-label">
                               <input
                                 type="checkbox"
                                 checked={tagEdit.tags.includes(t.value)}
@@ -529,14 +529,14 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                           ))}
                           <div className="flex gap-1">
                             <Button size="sm" loading={busy === o.code} disabled={!tagEdit.tags.length} onClick={saveTags}>Save</Button>
-                            <Button size="sm" variant="ghost" onClick={() => setTagEdit(null)}>Cancel</Button>
+                            <Button size="sm" variant="danger-outline" icon="x" onClick={() => setTagEdit(null)}>Cancel</Button>
                           </div>
                         </div>
                       ) : (
                         <span className="flex flex-wrap items-center gap-1">
-                          {tagsOf(o) ? tagsOf(o)!.map((t) => <Badge key={t} tone="neutral">{tagLabel(t)}</Badge>) : <span className="text-[12px] text-muted">All lists</span>}
+                          {tagsOf(o) ? tagsOf(o)!.map((t) => <Badge key={t} tone="neutral">{tagLabel(t)}</Badge>) : <span className="text-label text-muted">All lists</span>}
                           {canEdit ? (
-                            <button type="button" className="text-[12px] text-brand-700 hover:underline" onClick={() => setTagEdit({ code: o.code, tags: tagsOf(o) ?? info.tags!.options.map((t) => t.value) })}>
+                            <button type="button" className="text-label text-brand-700 hover:underline" onClick={() => setTagEdit({ code: o.code, tags: tagsOf(o) ?? info.tags!.options.map((t) => t.value) })}>
                               Edit
                             </button>
                           ) : null}

@@ -107,7 +107,7 @@ export default function ChequeList() {
       <ViewOnlyNote />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -186,7 +186,7 @@ export default function ChequeList() {
                     <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.atmId || 'ATM pending'}</span>
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{r.atmId || 'ATM pending'}</span>
                   </span>
                 ),
               },
@@ -196,7 +196,7 @@ export default function ChequeList() {
                 cell: (r: ChequeRec) => (
                   <span className="block max-w-[13rem]">
                     <span className="block truncate text-ink" title={r.franchiseeName}>{r.franchiseeName || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
+                    <span className="block truncate text-caption text-muted" title={loc.get(r.siteId)}>{loc.get(r.siteId) || '—'}</span>
                   </span>
                 ),
               },
@@ -207,7 +207,7 @@ export default function ChequeList() {
                 cell: (r: ChequeRec) => (
                   <span className="block whitespace-nowrap">
                     {r.type ? <Badge tone="indigo">{r.type}</Badge> : <span className="text-subtle">—</span>}
-                    <span className="mt-0.5 block text-[11px] text-muted">{r.model || '—'}</span>
+                    <span className="mt-0.5 block text-caption text-muted">{r.model || '—'}</span>
                   </span>
                 ),
               },
@@ -224,12 +224,12 @@ export default function ChequeList() {
                 cell: (r: ChequeRec) => (
                   <span className="flex gap-1 whitespace-nowrap" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                     {a.edit ? (
-                      <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.chequeId}`}>
+                      <LinkButton to={`${CHEQUE_BASE}/${enc(r.chequeId)}/edit`} size="sm" icon="edit" aria-label={`Edit ${r.chequeId}`} variant="edit-outline">
                         Edit
                       </LinkButton>
                     ) : null}
                     {a.remove ? (
-                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }}>
+                      <Button size="sm" icon="trash" aria-label={`Delete ${r.chequeId}`} onClick={(e: React.MouseEvent) => { e.stopPropagation(); setDeleting(r) }} variant="danger-outline">
                         Delete
                       </Button>
                     ) : null}

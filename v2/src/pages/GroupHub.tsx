@@ -102,9 +102,9 @@ export default function GroupHub() {
         {shownParts.map((part, i) => (
           <section key={part.title ?? `part-${i}`}>
             {part.title ? (
-              <h2 className="mb-3 flex items-center gap-2 text-[12px] font-semibold tracking-wider text-muted uppercase">
+              <h2 className="mb-3 flex items-center gap-2 text-label font-semibold tracking-wider text-muted uppercase">
                 {part.title}
-                <span className="rounded-full bg-sunken px-1.5 text-[11px] leading-[18px] font-medium tracking-normal text-subtle tabular-nums">{part.links.length}</span>
+                <span className="rounded-full bg-sunken px-1.5 text-caption leading-[18px] font-medium tracking-normal text-subtle tabular-nums">{part.links.length}</span>
               </h2>
             ) : null}
             <HubTiles links={part.links} tone={toneOf(group)} />

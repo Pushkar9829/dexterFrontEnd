@@ -90,7 +90,7 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
 
 
   const cols: Col<Site>[] = [
-    { key: 's', header: 'Site ID', render: (x) => <Link to={`/master-data/sites/${encodeURIComponent(x.siteId)}`} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
+    { key: 's', header: 'Site ID', render: (x) => <Link to={`/projects/site-master/${encodeURIComponent(x.siteId)}`} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
     { key: 'f', header: 'Franchise', render: (x) => frName(x.frId) },
     { key: 't', header: 'Account type', render: (x) => typeName(x.account?.type) },
     { key: 'b', header: 'Bank', render: (x) => x.account?.bank ?? '—' },

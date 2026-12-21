@@ -221,7 +221,7 @@ function Tickets() {
                     <Link to={`/user/tickets/${enc(t.ticketNo)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700" onClick={(e) => e.stopPropagation()}>
                       {t.ticketNo}
                     </Link>
-                    <span className="block text-[11px] text-muted">{fmtDate(t.createdAt)}</span>
+                    <span className="block text-caption text-muted">{fmtDate(t.createdAt)}</span>
                   </span>
                 ),
               },
@@ -231,7 +231,7 @@ function Tickets() {
                 cell: (t: Ticket) => (
                   <span className="block">
                     <span className="block max-w-[12rem] truncate font-medium">{t.contactName || t.raisedBy.name}</span>
-                    <span className="block text-[11px] text-muted tabular-nums">{t.employeeCode || t.raisedBy.role}</span>
+                    <span className="block text-caption text-muted tabular-nums">{t.employeeCode || t.raisedBy.role}</span>
                   </span>
                 ),
               },
@@ -242,7 +242,7 @@ function Tickets() {
                 cell: (t: Ticket) => (
                   <span className="block max-w-[18rem] truncate" title={t.subject}>
                     {t.subject}
-                    {t.replyCount ? <span className="ml-1.5 text-[11px] text-muted">· {t.replyCount} repl{t.replyCount === 1 ? 'y' : 'ies'}</span> : null}
+                    {t.replyCount ? <span className="ml-1.5 text-caption text-muted">· {t.replyCount} repl{t.replyCount === 1 ? 'y' : 'ies'}</span> : null}
                   </span>
                 ),
               },
@@ -266,7 +266,7 @@ function Tickets() {
                 header: '',
                 align: 'right',
                 cell: (t: Ticket) => (
-                  <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => open(t)}>
+                  <Button size="sm" variant="brand-outline" iconRight="arrowRight" onClick={() => open(t)}>
                     Open
                   </Button>
                 ),
@@ -336,7 +336,7 @@ function NewTicketDialog({ onClose, onCreated }: { onClose: () => void; onCreate
       size="xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} loading={busy} disabled={uploading}>
@@ -346,7 +346,7 @@ function NewTicketDialog({ onClose, onCreated }: { onClose: () => void; onCreate
       }
     >
       <form onSubmit={submit} className="space-y-3">
-        {err ? <p className="rounded-md bg-danger-50 px-3 py-2 text-[13px] text-danger-700">{err}</p> : null}
+        {err ? <p className="rounded-md bg-danger-50 px-3 py-2 text-body text-danger-700">{err}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Employee / contact name" required error={errors.contactName} htmlFor="t-name">
             <Input id="t-name" value={form.contactName} onChange={set('contactName')} maxLength={80} invalid={!!errors.contactName} />

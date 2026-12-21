@@ -95,12 +95,12 @@ function IciciSrMailDialog({ recordId, canSend, onClose }: { recordId: string; c
             <Input value={p.subject} readOnly />
           </Field>
           <Field label="Body">
-            <pre className="max-h-64 overflow-auto rounded-lg border border-line bg-canvas p-3 font-sans text-[13px] whitespace-pre-wrap text-ink">{p.body}</pre>
+            <pre className="max-h-64 overflow-auto rounded-lg border border-line bg-canvas p-3 font-sans text-body whitespace-pre-wrap text-ink">{p.body}</pre>
           </Field>
           {p.sent.length ? (
             <div>
-              <p className="mb-1 text-[12px] font-semibold tracking-wide text-muted uppercase">Sent</p>
-              <ul className="space-y-1 text-[12.5px]">
+              <p className="mb-1 text-label font-semibold tracking-wide text-muted uppercase">Sent</p>
+              <ul className="space-y-1 text-body">
                 {p.sent.map((x) => (
                   <li key={x.emailId} className="flex flex-wrap items-center gap-2">
                     <Badge tone={TONE[x.status] ?? 'neutral'} dot>

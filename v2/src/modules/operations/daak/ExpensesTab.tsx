@@ -28,7 +28,7 @@ export default function ExpensesTab() {
   const total = expenses.reduce((s, e) => s + e.amount, 0)
   return (
     <div className="space-y-3">
-      <p className="truncate text-[12px] text-muted" title="Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.">
+      <p className="truncate text-label text-muted" title="Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.">
         Each linked expense carries who paid, the amount, the department / project / site and who submitted the bill — processed in HRMS Expense Management.
       </p>
       <Card className="flex flex-col overflow-hidden">
@@ -38,13 +38,13 @@ export default function ExpensesTab() {
           minWidth={1100}
           empty={<EmptyState icon="receipt" title="No courier expense linked yet" description="Create one from an Outward Dak." />}
           columns={[
-            { key: 'ref', header: 'Expense ref.', cell: (e: DakExpense) => (<><div className="font-semibold text-brand-700">{e.ref}</div><div className="text-[11px] text-muted">{fmtDt(e.createdAt)}</div></>) },
+            { key: 'ref', header: 'Expense ref.', cell: (e: DakExpense) => (<><div className="font-semibold text-brand-700">{e.ref}</div><div className="text-caption text-muted">{fmtDt(e.createdAt)}</div></>) },
             { key: 'out', header: 'Outward Dak', cell: (e: DakExpense) => e.outwardId },
             { key: 'date', header: 'Date', cell: (e: DakExpense) => <span className="whitespace-nowrap">{e.date}</span> },
-            { key: 'head', header: 'Head / category', cell: (e: DakExpense) => (<>{e.expenseHead}<div className="text-[11px] text-muted">{e.category}</div></>) },
-            { key: 'desc', header: 'Description', cell: (e: DakExpense) => (<div className="max-w-64">{e.description}{e.receipt ? <div className="text-[11px] text-muted">Receipt: {e.receipt}</div> : null}</div>) },
-            { key: 'paid', header: 'Paid by', cell: (e: DakExpense) => (<>{e.paidBy}<div className="text-[11px] text-muted">{e.paidByKind}</div></>) },
-            { key: 'dept', header: 'Dept / project-site', cell: (e: DakExpense) => (<>{e.department}<div className="text-[11px] text-muted">{e.costCentre || '—'}</div></>) },
+            { key: 'head', header: 'Head / category', cell: (e: DakExpense) => (<>{e.expenseHead}<div className="text-caption text-muted">{e.category}</div></>) },
+            { key: 'desc', header: 'Description', cell: (e: DakExpense) => (<div className="max-w-64">{e.description}{e.receipt ? <div className="text-caption text-muted">Receipt: {e.receipt}</div> : null}</div>) },
+            { key: 'paid', header: 'Paid by', cell: (e: DakExpense) => (<>{e.paidBy}<div className="text-caption text-muted">{e.paidByKind}</div></>) },
+            { key: 'dept', header: 'Dept / project-site', cell: (e: DakExpense) => (<>{e.department}<div className="text-caption text-muted">{e.costCentre || '—'}</div></>) },
             { key: 'bill', header: 'Bill submitted by', cell: (e: DakExpense) => e.billSubmittedBy },
             { key: 'amt', header: 'Amount', align: 'right', cell: (e: DakExpense) => <span className="font-semibold tabular-nums">{rupees(e.amount)}</span> },
             { key: 'st', header: 'Status', cell: (e: DakExpense) => <Badge tone={expenseTone(e.status)} dot>{e.status}</Badge> },
@@ -52,7 +52,7 @@ export default function ExpensesTab() {
           ]}
         />
         {expenses.length ? (
-          <div className="flex justify-end gap-6 border-t border-line bg-sunken px-4 py-2 text-[13px] font-semibold">
+          <div className="flex justify-end gap-6 border-t border-line bg-sunken px-4 py-2 text-body font-semibold">
             <span>Total</span>
             <span className="tabular-nums">{rupees(total)}</span>
           </div>

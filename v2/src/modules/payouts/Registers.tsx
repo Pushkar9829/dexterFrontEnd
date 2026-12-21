@@ -14,7 +14,7 @@ import { accessCan } from '@/lib/access'
 import { toast } from '@/components/ui/Toast'
 import { frLink, mfLink, MONTHLY_LINK } from '@/pages/payout/overview/ai'
 import { actor, buildMfRows, buildSmfRows, emptyFilters, filterBm, filterFr, groupBm, inr2, logExport, mfAdjStore, mfKey, rs, signed, useModel, type FrRow, type MfAdj, type MfRow, type SmfRow } from '@/pages/payout/overview/compute'
-import { Button, Card, Input, Modal, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Button, Card, Input, Modal, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { AreaTabs, NoteLine, PayoutDataNotice, dateTime } from './shared'
 import { BAR, FIn, FSel, Kv, Pill, RowSel, XTable, type XCol, type XFilter } from './table'
@@ -50,13 +50,11 @@ function useRegisterFilters() {
 function Frame({ current, title, sub, children }: { current: string; title: string; sub: string; children: React.ReactNode }) {
   const navigate = useNavigate()
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/franchise" />
       <PayoutDataNotice />
-      <PageHeader title={title} singleLine actions={<Tabs inline value={current} onChange={(v: string) => v !== current && navigate(v)} tabs={REGISTERS} />} />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title={sub}>
-        {sub}
-      </p>
+      <PageHeader title={title} info={sub} singleLine />
+      <Tabs chips className="!mb-3" value={current} onChange={(v: string) => v !== current && navigate(v)} tabs={REGISTERS} />
       <div className="flex min-h-0 flex-1 flex-col gap-2">{children}</div>
     </div>
   )
@@ -95,20 +93,20 @@ export function FrDetail({ row, onClose }: { row: FrRow; onClose: () => void }) 
       size="2xl"
       footer={
         <>
-          <Link to={frLink(row.atmId, row.month)} onClick={onClose} className="text-[13px] font-medium text-brand-700 hover:underline">Open in Franchisee register</Link>
-          <Link to={MONTHLY_LINK} className="text-[13px] font-medium text-brand-700 hover:underline sm:ml-4">Correct in Monthly Payout</Link>
+          <Link to={frLink(row.atmId, row.month)} onClick={onClose} className="text-body font-medium text-brand-700 hover:underline">Open in Franchisee register</Link>
+          <Link to={MONTHLY_LINK} className="text-body font-medium text-brand-700 hover:underline sm:ml-4">Correct in Monthly Payout</Link>
         </>
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Pill s={row.recon} />
         <Pill s={row.payStatus} />
-        <span className="text-[12px] text-muted">AI remark: {row.remark}</span>
+        <span className="text-label text-muted">AI remark: {row.remark}</span>
       </div>
       <div className="scrollbar-thin max-h-[45vh] overflow-auto rounded-lg border border-line">
-        <table className="w-full text-[12px]">
+        <table className="w-full text-label">
           <thead>
-            <tr className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+            <tr className="bg-brand-50 text-left text-caption font-semibold text-brand-800">
               <th className="px-2 py-2">Component (§5.2)</th>
               {srcs.map(([n, l]) => (
                 <th key={n} className="px-2 py-2 text-right">{n}{l ? '' : ' (missing)'}</th>
@@ -220,7 +218,7 @@ export function FranchiseRegister() {
         <RowSel label="Master franchise" value={mf} onChange={set('mf')} options={opts.mf} all="All master franchises" />
         <RowSel label="Super MF" value={smf} onChange={set('smf')} options={opts.smf} all="All super MFs" />
       </Card>
-      <p className="shrink-0 truncate text-[12px] text-muted" title="“Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.">
+      <p className="shrink-0 truncate text-label text-muted" title="“Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.">
         “Payable” uses the Auto (plan engine) line, else File, else Manual. Net Franchisee = Gross − Fixed Fee − ICICI SR − NT Penalty − ALF − Recovery + Negative Fixed Fee + Waiver; FR payout w/o TDS = Net Franchisee − Additional Recovery + Credit.
       </p>
       <XTable fill title={`Franchisee payout lines · ${ml(month)}`} cols={cols} rows={rows} filters={filters} rowKey={(x) => x.l.id} onRowClick={(x) => setOpen(x.r)} fileName={`Franchisee_Payout_${month || 'all'}_${source}`} onExport={logExport('Franchisee payout register')} pageSize={25} minWidth={3200} />
@@ -281,7 +279,7 @@ function AdjustModal({ row, onClose }: { row: MfRow; onClose: () => void }) {
       size="xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button onClick={save}>Save</Button>
         </>
       }
@@ -296,7 +294,7 @@ function AdjustModal({ row, onClose }: { row: MfRow; onClose: () => void }) {
         <FIn label="Paid date" type="date" value={form.paidDate} onChange={f('paidDate')} />
         <FIn label="Remarks" value={form.remarks} onChange={f('remarks')} />
       </div>
-      <p className="mt-3 text-[12px] text-muted">MF payout w/o TDS = Net MF − Hold − Recovery − Debit + Credit. Each save is written to the payout audit log with before / after values. Approved payout records are never overwritten — adjustments are separate entries.</p>
+      <p className="mt-3 text-label text-muted">MF payout w/o TDS = Net MF − Hold − Recovery − Debit + Credit. Each save is written to the payout audit log with before / after values. Approved payout records are never overwritten — adjustments are separate entries.</p>
     </Modal>
   )
 }
@@ -315,9 +313,9 @@ function MfView({ view, onClose }: { view: MfRow; onClose: () => void }) {
         ]}
       />
       <div className="scrollbar-thin mt-3 max-h-[40vh] overflow-auto rounded-lg border border-line">
-        <table className="w-full text-[12px]">
+        <table className="w-full text-label">
           <thead>
-            <tr className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+            <tr className="bg-brand-50 text-left text-caption font-semibold text-brand-800">
               <th className="px-2 py-1.5">ATM ID</th>
               <th className="px-2 py-1.5">Franchisee</th>
               <th className="px-2 py-1.5">Source</th>
@@ -373,8 +371,8 @@ export function MfRegister() {
         value: () => '',
         cell: (r) => (
           <span className="flex gap-1">
-            <Button variant="ghost" size="icon-sm" icon="eye" onClick={() => setView(r)} aria-label={`View ${r.mf}`} title="View source lines" />
-            {canEdit ? <Button variant="ghost" size="icon-sm" icon="edit" onClick={() => setEdit(r)} aria-label={`Adjust ${r.mf}`} title="Hold / debit / credit / UTR" /> : null}
+            <Button variant="brand-outline" size="sm" icon="eye" onClick={() => setView(r)} aria-label={`View ${r.mf}`} title="View source lines">View</Button>
+            {canEdit ? <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEdit(r)} aria-label={`Adjust ${r.mf}`} title="Hold / debit / credit / UTR">Adjust</Button> : null}
           </span>
         ),
       },
@@ -447,9 +445,9 @@ export function SmfRegister() {
       {view ? (
         <Modal title={view.smf} description={`${ml(view.month)} · ${view.mfs.length} MFs · ${view.sites} sites`} onClose={() => setView(null)} size="xl">
           <div className="scrollbar-thin max-h-[50vh] overflow-auto rounded-lg border border-line">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-label">
               <thead>
-                <tr className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+                <tr className="bg-brand-50 text-left text-caption font-semibold text-brand-800">
                   <th className="px-2 py-1.5">Master franchise</th>
                   <th className="px-2 py-1.5 text-right">Sites</th>
                   <th className="px-2 py-1.5 text-right">Net MF</th>

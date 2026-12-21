@@ -153,7 +153,7 @@ function NetworkProfile() {
         {f.code} · {f.frId} · Partner code {f.partnerCode || '—'} · Parent: {parentText(f.parent)} · {f.city}, {f.state}
       </p>
       {locked ? (
-        <Alert tone="warning" className="mb-3" title="Mobile app login & ERP access locked" action={<Link to="/franchise/onboarding/approvals" className="text-sm font-medium text-brand-700 hover:underline">Open approvals</Link>}>
+        <Alert tone="warning" className="mb-3" title="Mobile app login & ERP access locked" action={<Link to="/franchise/onboarding/approvals" className="text-body font-medium text-brand-700 hover:underline">Open approvals</Link>}>
           This {short} is {f.status}. It becomes active only after Admin approval (§14 Step 4).
         </Alert>
       ) : null}
@@ -190,7 +190,7 @@ function TablePanel({ title, q, setQ, filter, onDownload, extra, children }: { t
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        <h3 className="mr-auto text-sm font-semibold text-ink">{title}</h3>
+        <h3 className="mr-auto text-body font-semibold text-ink">{title}</h3>
         <Input className="w-44!" value={q} placeholder="Search" aria-label={`Search ${title}`} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
         {filter ? (
           <Select className="w-40" value={filter.value} aria-label="Filter" onChange={(e: React.ChangeEvent<HTMLSelectElement>) => filter.onChange(e.target.value)}>
@@ -309,12 +309,12 @@ function ProfileTab({ f, reqs, onSaved }: { f: Fr; reqs: Reqs; onSaved: () => vo
 
   return (
     <div className="flex flex-col gap-4">
-      {f.bank?.accountNoMasked ? <p className="text-[12px] text-muted">The bank account number is shown masked for your role; leave it as is to keep the stored number, or type the full number to change it.</p> : null}
+      {f.bank?.accountNoMasked ? <p className="text-label text-muted">The bank account number is shown masked for your role; leave it as is to keep the stored number, or type the full number to change it.</p> : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {pendingEntity ? <span className="mr-auto text-[12px] text-warning-700">Entity change to <b>{pendingEntity.toEntity}</b> ({pendingEntity.requestId}) is awaiting approval (see History).</span> : null}
+        {pendingEntity ? <span className="mr-auto text-label text-warning-700">Entity change to <b>{pendingEntity.toEntity}</b> ({pendingEntity.requestId}) is awaiting approval (see History).</span> : null}
         {editing ? (
           <>
-            <Button variant="secondary" icon="x" onClick={() => setEditing(false)} disabled={busy}>
+            <Button variant="danger-outline" icon="x" onClick={() => setEditing(false)} disabled={busy}>
               Cancel
             </Button>
             <Button icon="check" onClick={save} loading={busy}>
@@ -322,7 +322,7 @@ function ProfileTab({ f, reqs, onSaved }: { f: Fr; reqs: Reqs; onSaved: () => vo
             </Button>
           </>
         ) : canEdit ? (
-          <Button variant="secondary" icon="edit" onClick={() => (setForm(saved), setErrors({}), setEditing(true))}>
+          <Button variant="edit-outline" icon="edit" onClick={() => (setForm(saved), setErrors({}), setEditing(true))}>
             Edit profile
           </Button>
         ) : null}
@@ -378,7 +378,7 @@ function EntityChangeModal({ f, onClose, onRaised }: { f: Fr; onClose: () => voi
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit} loading={busy}>Raise request</Button>
@@ -387,7 +387,7 @@ function EntityChangeModal({ f, onClose, onRaised }: { f: Fr; onClose: () => voi
     >
       <div className="flex flex-col gap-4">
         <Pills<EntityType> label="New entity type *" value={to} options={ENTITY_TYPES.filter((e) => e !== f.entity)} onChange={(v) => (setTo(v), setErrors((x) => ({ ...x, to: undefined })))} error={errors.to} />
-        {to ? <p className="text-[12px] text-muted">Documents required after approval: {ENTITY_DOCS[to].join(', ')}</p> : null}
+        {to ? <p className="text-label text-muted">Documents required after approval: {ENTITY_DOCS[to].join(', ')}</p> : null}
         <Field label="Reason" required error={errors.reason}>
           <Textarea rows={3} value={reason} invalid={!!errors.reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => (setReason(e.target.value), setErrors((x) => ({ ...x, reason: undefined })))} />
         </Field>
@@ -417,9 +417,9 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
       <Card>
         <div className="flex flex-wrap items-center gap-4 p-4">
           <div>
-            <div className="text-[11px] text-muted">Current parent</div>
-            <div className="text-[15px] font-semibold text-ink">{parentText(f.parent)}</div>
-            <div className="text-[11px] text-muted">
+            <div className="text-caption text-muted">Current parent</div>
+            <div className="text-title font-semibold text-ink">{parentText(f.parent)}</div>
+            <div className="text-caption text-muted">
               {PARENT_KIND_LABEL[f.parent.kind]} · mapped since {since ? fmtDate(since) : '—'}
             </div>
           </div>
@@ -427,7 +427,7 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
             <Button onClick={() => setModal(true)} disabled={!canRequest || !!pending || f.tier === 'Super Master' || isLocked(f.status)}>
               Request mapping change
             </Button>
-            <span className="text-[11px] text-muted">
+            <span className="text-caption text-muted">
               {f.tier === 'Super Master' ? 'An SMF is always mapped to the company.' : pending ? `Request ${pending.requestId} is pending ${pending.type === 'mapping' ? 'Super Admin' : 'Admin'} approval.` : canRequest ? 'Admin raises · Super Admin approves (§25).' : 'Only Admin / Super Admin can raise a mapping change.'}
             </span>
           </div>
@@ -443,7 +443,7 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
           downloadCsv(csvName(f, 'mapping-requests'), ['Request', 'Kind', 'From', 'To', 'Reason', 'Requested by', 'Role', 'Requested on', 'Status', 'Decided by', 'Remark'], reqRows.map((r) => [r.requestId, r.type === 'mapping' ? 'Mapping change' : 'Staff / team remap', parentLabel(r.fromParent), parentLabel(r.toParent), r.reason, r.requestedBy.name, r.requestedBy.role, r.requestedAt, r.status, r.decidedBy?.name ?? '', r.remark ?? '']))
         }
       >
-        {reqs.error && !reqs.data ? <p className="border-b border-line px-4 py-1.5 text-[11px] text-danger-700">Requests not loaded: {reqs.error}</p> : null}
+        {reqs.error && !reqs.data ? <p className="border-b border-line px-4 py-1.5 text-caption text-danger-700">Requests not loaded: {reqs.error}</p> : null}
         <DataTable
           rows={reqRows}
           rowKey={(r: ChangeReq) => r.requestId}
@@ -454,7 +454,7 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
             { key: 'id', header: 'Request', cell: (r: ChangeReq) => <span className="font-medium tabular-nums">{r.requestId}</span> },
             { key: 'from', header: 'From', cell: (r: ChangeReq) => parentLabel(r.fromParent) },
             { key: 'to', header: 'To', cell: (r: ChangeReq) => parentLabel(r.toParent) },
-            { key: 'reason', header: 'Reason', cell: (r: ChangeReq) => <span className="block max-w-[16rem] whitespace-normal">{r.reason}{r.type === 'staff-remap' ? <span className="block text-[11px] text-muted">Staff / team remap (Master Data)</span> : null}</span> },
+            { key: 'reason', header: 'Reason', cell: (r: ChangeReq) => <span className="block max-w-[16rem] whitespace-normal">{r.reason}{r.type === 'staff-remap' ? <span className="block text-caption text-muted">Staff / team remap (Master Data)</span> : null}</span> },
             { key: 'by', header: 'Requested by', cell: (r: ChangeReq) => `${r.requestedBy.name} (${r.requestedBy.role})` },
             { key: 'at', header: 'Requested on', cell: (r: ChangeReq) => <span className="whitespace-nowrap text-muted">{fmtDateTime(r.requestedAt)}</span> },
             { key: 's', header: 'Status', cell: (r: ChangeReq) => <Badge tone={REQ_TONE[r.status]} dot>{r.status}</Badge> },
@@ -466,10 +466,10 @@ function MappingTab({ f, hist, reqs, onChanged }: { f: Fr; hist: History | null;
               cell: (r: ChangeReq) =>
                 r.status === 'Pending' ? (
                   r.type !== 'mapping' ? (
-                    <span className="text-[12px] text-muted">Decided in System Configuration › Master data</span>
+                    <span className="text-label text-muted">Decided in System Configuration › Master data</span>
                   ) : canApprove ? (
                     <span className="flex justify-end gap-1.5">
-                      <Button size="sm" onClick={() => setDecide({ kind: 'map', id: r.requestId, approve: true })}>Approve</Button>
+                      <Button variant="success-outline" size="sm" onClick={() => setDecide({ kind: 'map', id: r.requestId, approve: true })}>Approve</Button>
                       <Button size="sm" variant="danger" onClick={() => setDecide({ kind: 'map', id: r.requestId, approve: false })}>Reject</Button>
                     </span>
                   ) : (
@@ -567,7 +567,7 @@ function MappingRequestModal({ f, onClose, onRaised }: { f: Fr; onClose: () => v
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit} loading={busy}>Raise request</Button>
@@ -604,7 +604,7 @@ function NetworkTab({ f }: { f: Fr }) {
   if (!childTier && children.length === 0)
     return (
       <Card>
-        <p className="p-6 text-sm text-muted">
+        <p className="p-6 text-body text-muted">
           A franchise has no child network. Its ATM sites are listed in the <b className="text-ink">Site group</b> tab.
         </p>
       </Card>
@@ -670,7 +670,7 @@ function SiteGroupTab({ f, sitesOk }: { f: Fr; sitesOk: boolean }) {
   type S = (typeof rows)[number]
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-[12px] text-muted">
+      <p className="text-label text-muted">
         {f.tier === 'Franchise' ? `Parent franchise group ${f.frId}` : `All sites in the ${TIER_SHORT[f.tier]} network`} — grouping is for viewing and consolidated analysis only; every site keeps its own record and Site ID.
       </p>
       {!sitesOk ? <Alert tone="warning" title="Sites not loaded">Your role cannot read the site master, so the site group may be empty.</Alert> : null}
@@ -699,7 +699,7 @@ function SiteGroupTab({ f, sitesOk }: { f: Fr; sitesOk: boolean }) {
           minWidth={1200}
           empty={<EmptyState icon="atm" title="No sites in this group yet" />}
           columns={[
-            { key: 'id', header: 'Site ID', cell: (s: S) => <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="font-medium text-brand-700 hover:underline">{s.siteId}</Link> },
+            { key: 'id', header: 'Site ID', cell: (s: S) => <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className="font-medium text-brand-700 hover:underline">{s.siteId}</Link> },
             { key: 'atm', header: 'ATM ID', cell: (s: S) => <span className="font-mono">{s.atmId || 'Pending'}</span> },
             ...(f.tier !== 'Franchise' ? [{ key: 'fr', header: 'FR', cell: (s: S) => <Link to={`/franchise/network/${encodeURIComponent(s.frId)}`} className="text-brand-700 hover:underline">{s.frId}</Link> }] : []),
             { key: 'loc', header: 'Location', cell: (s: S) => s.location },
@@ -721,7 +721,7 @@ function SiteGroupTab({ f, sitesOk }: { f: Fr; sitesOk: boolean }) {
 function DocViewerButton({ fileId }: { fileId: string }) {
   const toast = useToast()
   return (
-    <Button size="sm" variant="ghost" icon="eye" onClick={() => openFile(fileId).catch((e) => toast.error('Could not open the file', message(e)))}>
+    <Button size="sm" variant="brand-outline" icon="eye" onClick={() => openFile(fileId).catch((e) => toast.error('Could not open the file', message(e)))}>
       Open
     </Button>
   )
@@ -789,7 +789,7 @@ function DocumentsTab({ f, onNocCleared }: { f: Fr; onNocCleared: () => void }) 
             {
               key: 'up',
               header: 'Upload new version',
-              cell: (t: string) => (canUpload ? busy === t ? <span className="text-[12px] text-muted">Saving…</span> : <FileField value={null} entity="Franchise" purpose="franchise-document" accept=".pdf,.jpg,.jpeg,.png" onChange={(file) => file && void add(t, file)} /> : <span className="text-subtle">—</span>),
+              cell: (t: string) => (canUpload ? busy === t ? <span className="text-label text-muted">Saving…</span> : <FileField value={null} entity="Franchise" purpose="franchise-document" accept=".pdf,.jpg,.jpeg,.png" onChange={(file) => file && void add(t, file)} /> : <span className="text-subtle">—</span>),
             },
           ]}
         />
@@ -889,7 +889,7 @@ function HistoryTab({ f, hist, reqs, onChanged }: { f: Fr; hist: { data: History
                       r.status === 'Pending' ? (
                         canApprove ? (
                           <span className="flex justify-end gap-1.5">
-                            <Button size="sm" onClick={() => setDecide({ kind: 'ent', id: r.requestId, approve: true })}>Approve</Button>
+                            <Button variant="success-outline" size="sm" onClick={() => setDecide({ kind: 'ent', id: r.requestId, approve: true })}>Approve</Button>
                             <Button size="sm" variant="danger" onClick={() => setDecide({ kind: 'ent', id: r.requestId, approve: false })}>Reject</Button>
                           </span>
                         ) : (
@@ -923,7 +923,7 @@ function HistoryTab({ f, hist, reqs, onChanged }: { f: Fr; hist: { data: History
       <StatusLogPanel f={f} rows={hist.data.statusHistory ?? []} />
 
       <TablePanel title="Audit trail" q={qa} setQ={setQa} onDownload={() => downloadCsv(csvName(f, 'audit'), ['Date', 'User', 'Entity', 'Action', 'Old data', 'New data'], auditRows.map((a) => [a.at, a.by, a.entity, a.action, a.before ?? '', a.after ?? '']))}>
-        {auditState === 'error' ? <p className="border-b border-line px-4 py-1.5 text-[11px] text-warning-700">The server audit could not be loaded; showing entries recorded in this browser.</p> : null}
+        {auditState === 'error' ? <p className="border-b border-line px-4 py-1.5 text-caption text-warning-700">The server audit could not be loaded; showing entries recorded in this browser.</p> : null}
         <DataTable
           rows={auditRows.slice(0, 200)}
           loading={auditState === 'loading' && !auditRows.length}
@@ -1022,19 +1022,19 @@ function StatusTab({ f, hist, onChanged }: { f: Fr; hist: History | null; onChan
       <Card>
         <div className="flex flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[12px] font-medium text-muted">Current status</span>
+            <span className="text-label font-medium text-muted">Current status</span>
             <ToneBadge map={NETWORK_TONE} value={f.status} />
           </div>
           {locked ? (
-            <p className="text-sm text-muted">Status can be managed after the Admin approval of the registration.</p>
+            <p className="text-body text-muted">Status can be managed after the Admin approval of the registration.</p>
           ) : !canChange ? (
-            <p className="text-sm text-muted">Only Admin, Super Admin or Project Head (with Franchise › Approve) can change the status.</p>
+            <p className="text-body text-muted">Only Admin, Super Admin or Project Head (with Franchise › Approve) can change the status.</p>
           ) : (
             <>
               <Pills<NetworkStatus> label="New status *" value={to} options={options} onChange={(v) => (setTo(v), setErrors((x) => ({ ...x, to: undefined })))} error={errors.to} disabled={busy} />
-              <p className="-mt-2 text-[11px] text-muted">Allowed from {f.status}: {allowed.length ? allowed.join(', ') : 'none'}.</p>
+              <p className="-mt-2 text-caption text-muted">Allowed from {f.status}: {allowed.length ? allowed.join(', ') : 'none'}.</p>
               {to === 'Exited' ? (
-                <p className="text-[12px] text-warning-700">
+                <p className="text-label text-warning-700">
                   Exit keeps all sites, investment, account and legal history; reassign the network through{' '}
                   <Link to={`/franchise/exits/new?fr=${encodeURIComponent(f.frId)}`} className="font-medium text-brand-700 hover:underline">
                     a new exit request

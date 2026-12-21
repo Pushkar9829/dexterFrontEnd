@@ -146,7 +146,7 @@ export default function CbImport() {
   return (
     <div data-crisp-page className={`mx-auto w-full max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader title="Import NPCI / bank email or file" breadcrumbs={[{ label: 'Charge-backs', to: rep(CB_BASE) }]} />
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-body text-muted">
         The Dexter AI agent extracts ATM ID, RRN, amount, date and reason and creates a DRAFT dispute. The franchise is notified immediately; CRM Operations then verifies the email data against the extraction.
       </p>
       <SignedInAs />
@@ -183,7 +183,7 @@ export default function CbImport() {
         </div>
         {mode === 'Mailbox' ? (
           <div className="space-y-3 p-4">
-            <p className="text-[13px] text-muted">Upload the NPCI / bank email as saved from the mailbox (.EML). The server reads the message, extracts the dispute and creates the draft; the same email cannot be imported twice. Automatic mailbox polling is configured by Admin and is off by default.</p>
+            <p className="text-body text-muted">Upload the NPCI / bank email as saved from the mailbox (.EML). The server reads the message, extracts the dispute and creates the draft; the same email cannot be imported twice. Automatic mailbox polling is configured by Admin and is off by default.</p>
             <div className="flex flex-wrap items-center gap-2">
               <input type="file" accept=".eml,.txt" aria-label="Email file" className="text-xs" onChange={(e) => (setEml(e.target.files?.[0] ?? null), (e.target.value = ''))} />
               {eml ? <Badge tone="info">{eml.name}</Badge> : null}
@@ -282,7 +282,7 @@ export default function CbImport() {
                       ))}
                       <td className="py-1.5 pr-2">
                         {e.atmId ? <Badge tone={info.known ? (info.funding === 'Self Funding' ? 'violet' : 'indigo') : 'warning'}>{info.known ? info.funding : 'ATM unknown'}</Badge> : '—'}
-                        <div className="text-[10.5px] text-muted">{info.franchiseName}</div>
+                        <div className="text-caption text-muted">{info.franchiseName}</div>
                       </td>
                       <td className="py-1.5">
                         <button type="button" aria-label="Remove row" onClick={() => setItems((xs) => (xs ? xs.filter((x) => x.key !== key) : xs))} className="text-muted hover:text-danger-700">
@@ -294,10 +294,10 @@ export default function CbImport() {
                 })}
               </tbody>
             </table>
-            <p className="mt-2 text-[11.5px] text-muted">Green = extracted, red = required but not found. Drafts keep the original email / file and the raw AI values; CRM changes later need a reason.</p>
+            <p className="mt-2 text-label text-muted">Green = extracted, red = required but not found. Drafts keep the original email / file and the raw AI values; CRM changes later need a reason.</p>
             <div className="mt-4 rounded-lg border border-line p-3">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <p className="text-[13px] font-semibold text-ink">Communication & Remarks</p>
+                <p className="text-body font-semibold text-ink">Communication & Remarks</p>
                 <Button size="sm" variant="secondary" icon="mail" className="ml-auto" disabled={!items.length} onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
                   {showEmail ? 'Hide email' : 'Dispute email'}
                 </Button>

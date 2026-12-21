@@ -158,16 +158,16 @@ function Editor({ tab, items, save: saveRemote }: { tab: Tab; items: ChecklistIt
         }
       />
       {serverErr ? <Alert tone="error" className="m-3">{serverErr}</Alert> : null}
-      {filtering ? <div className="border-b border-line bg-sunken px-4 py-1.5 text-[11px] text-muted">Reordering is available when no search / filter is applied.</div> : null}
+      {filtering ? <div className="border-b border-line bg-sunken px-4 py-1.5 text-caption text-muted">Reordering is available when no search / filter is applied.</div> : null}
       {shown.length === 0 ? (
         <Empty />
       ) : (
         <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-left text-[13px]">
+          <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-left text-body">
             <thead>
               <tr>
                 {COLS.map((c, i) => (
-                  <th key={`${c}-${i}`} className="border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800">
+                  <th key={`${c}-${i}`} className="border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800">
                     {c}
                   </th>
                 ))}
@@ -179,7 +179,7 @@ function Editor({ tab, items, save: saveRemote }: { tab: Tab; items: ChecklistIt
                   <td className="px-3 py-2 font-semibold">{i + 1}</td>
                   <td className="px-3 py-2">
                     <Input disabled={!canEdit} invalid={!!errs[r.key]} value={r.label} onChange={(e: { target: { value: string } }) => upd(i, { label: val(e) })} placeholder="e.g. Earthing" className="w-56!" aria-label="Particulars" />
-                    {errs[r.key] ? <div className="mt-1 text-[11px] text-danger-700">{errs[r.key]}</div> : null}
+                    {errs[r.key] ? <div className="mt-1 text-caption text-danger-700">{errs[r.key]}</div> : null}
                   </td>
                   <td className="px-3 py-2">
                     <Input disabled={!canEdit} value={r.statuses} title="Comma separated" onChange={(e: { target: { value: string } }) => upd(i, { statuses: val(e) })} className="w-56!" aria-label="Allowed statuses" />
@@ -218,7 +218,7 @@ function Editor({ tab, items, save: saveRemote }: { tab: Tab; items: ChecklistIt
       )}
       {canEdit ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
-          {errs._ ? <span className="mr-auto text-[12px] text-danger-700">{errs._}</span> : null}
+          {errs._ ? <span className="mr-auto text-label text-danger-700">{errs._}</span> : null}
           <Button variant="secondary" icon="plus" className={errs._ ? '' : 'mr-auto'} onClick={add}>Add item</Button>
           <Button variant="secondary" icon="refresh" disabled={!dirty || busy} onClick={() => (setRows(toRows(items)), setErrs({}), setServerErr(null))}>Undo changes</Button>
           <Button icon="check" disabled={!dirty} loading={busy} onClick={() => void save()}>Save checklist</Button>

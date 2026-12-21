@@ -37,22 +37,22 @@ export default function OtherRecord() {
         actions={
           <>
             {a.remove ? (
-              <Button size="sm" variant="danger-soft" icon="trash" onClick={() => setDeleting(true)}>
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => setDeleting(true)}>
                 Delete
               </Button>
             ) : null}
             {a.edit && r.status !== 'Verified' ? (
-              <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="sm" variant="secondary" icon="edit">
+              <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="sm" variant="edit-outline" icon="edit">
                 Edit
               </LinkButton>
             ) : null}
             {a.edit || a.approve ? (
-              <Button size="sm" variant="secondary" icon="refresh" onClick={() => setChanging(true)}>
+              <Button size="sm" variant="edit-outline" icon="refresh" onClick={() => setChanging(true)}>
                 Change status
               </Button>
             ) : null}
             {pending && a.reject ? (
-              <Button size="sm" variant="danger-soft" icon="x" onClick={() => setDecision('Action Required')}>
+              <Button size="sm" variant="edit-outline" icon="x" onClick={() => setDecision('Action Required')}>
                 Return
               </Button>
             ) : null}
@@ -196,7 +196,7 @@ function DecisionModal({ rec, decision, onClose, onDone }: { rec: OtherRec; deci
       description={`${rec.category} · ${rec.docTitle}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant={verify ? 'success' : 'danger'} icon={verify ? 'check' : 'x'} loading={busy} onClick={submit}>
@@ -256,7 +256,7 @@ function StatusModal({ rec, open, canVerify, onClose, onDone }: { rec: OtherRec;
       description={`${rec.category} · ${rec.docTitle} · now ${otherStatusLabel(rec.status).toLowerCase()}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="check" loading={busy} onClick={submit}>

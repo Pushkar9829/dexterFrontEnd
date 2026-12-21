@@ -44,9 +44,9 @@ const PCT_TEXT: Record<string, string> = { success: 'text-success-700', warning:
 function Kpi({ label, value, hint, tone, to }: { label: string; value?: string | number; hint?: string; tone?: string; to?: string }) {
   const body = (
     <>
-      <span className="block text-[11px] font-medium text-muted">{label}</span>
-      <span className={`block text-lg leading-6 font-semibold tabular-nums ${tone ?? 'text-ink'}`}>{value ?? '—'}</span>
-      {hint ? <span className="block truncate text-[11px] text-muted">{hint}</span> : null}
+      <span className="block text-caption font-medium text-muted">{label}</span>
+      <span className={`block text-page leading-6 font-semibold tabular-nums ${tone ?? 'text-ink'}`}>{value ?? '—'}</span>
+      {hint ? <span className="block truncate text-caption text-muted">{hint}</span> : null}
     </>
   )
   const cls = 'min-w-0 border-r border-b border-line px-3.5 py-2.5 last:border-r-0'
@@ -96,7 +96,7 @@ export default function CommandCenter() {
         <span className="text-ink">
           {c.closed}/{c.total}
         </span>
-        {c.breaches ? <span className="ml-1 text-[11px] text-danger-700">{c.breaches} breached</span> : null}
+        {c.breaches ? <span className="ml-1 text-caption text-danger-700">{c.breaches} breached</span> : null}
       </span>
     ) : (
       <span className="text-subtle">—</span>
@@ -112,7 +112,7 @@ export default function CommandCenter() {
           <>
             <TasksViewSwitch />
             {allow('Assign') ? (
-              <Button variant="secondary" size="sm" icon="users" onClick={() => setRebalance(true)}>
+              <Button variant="edit-outline" size="sm" icon="users" onClick={() => setRebalance(true)}>
                 Reassign tasks
               </Button>
             ) : null}
@@ -170,7 +170,7 @@ export default function CommandCenter() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-[12px] whitespace-nowrap text-muted">Closed / total per cell</span>
+          <span className="ml-auto text-label whitespace-nowrap text-muted">Closed / total per cell</span>
         </div>
         {cc.error && !d ? (
           <ErrorState message={cc.error} onRetry={cc.reload} />
@@ -206,23 +206,23 @@ export default function CommandCenter() {
           <ul className="divide-y divide-line">
             {d.blockers.map((b) => (
               <li key={b.department} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                <Link to={`/tasks?tab=blocked&department=${encodeURIComponent(b.department)}`} className="w-32 shrink-0 text-[13px] font-medium text-ink hover:text-brand-700">
+                <Link to={`/tasks?tab=blocked&department=${encodeURIComponent(b.department)}`} className="w-32 shrink-0 text-body font-medium text-ink hover:text-brand-700">
                   {b.department}
                 </Link>
                 <Badge tone="danger">{b.count} blocked</Badge>
                 <span className="flex flex-wrap gap-1.5">
                   {b.tasks.map((id) => (
-                    <Link key={id} to={`/tasks/my/${encodeURIComponent(id)}`} className="text-[12px] text-brand-700 tabular-nums hover:underline">
+                    <Link key={id} to={`/tasks/my/${encodeURIComponent(id)}`} className="text-label text-brand-700 tabular-nums hover:underline">
                       {id}
                     </Link>
                   ))}
-                  {b.count > b.tasks.length ? <span className="text-[12px] text-muted">+{b.count - b.tasks.length} more</span> : null}
+                  {b.count > b.tasks.length ? <span className="text-label text-muted">+{b.count - b.tasks.length} more</span> : null}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-4 text-[13px] text-muted">{d ? 'Nothing is blocked.' : '—'}</p>
+          <p className="px-4 py-4 text-body text-muted">{d ? 'Nothing is blocked.' : '—'}</p>
         )}
       </Card>
       <RebalanceDialog

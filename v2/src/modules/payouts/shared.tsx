@@ -98,7 +98,7 @@ export function LoadNotice({ state: st }: { state: LoadState }) {
   if (!apiEnabled) return null
   if (st.error)
     return (
-      <Alert tone="error" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+      <Alert tone="error" className="mb-2 shrink-0 !py-1.5 text-label">
         <span className="block truncate" title={`Some payout data could not be loaded: ${st.error}`}>
           Some payout data could not be loaded: {st.error}
         </span>
@@ -106,7 +106,7 @@ export function LoadNotice({ state: st }: { state: LoadState }) {
     )
   if (st.loading && !st.loaded)
     return (
-      <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+      <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-label">
         Loading payout data from the server…
       </Alert>
     )
@@ -140,7 +140,7 @@ export function MetaBadge({ tone = 'neutral', to, title, children }: { tone?: To
 /** A long notice cut to one line (full text in the tooltip); `action` stays at the right. */
 export function NoteLine({ tone = 'info', text, action, className = 'mb-2' }: { tone?: 'info' | 'warning' | 'error' | 'success'; text: string; action?: ReactNode; className?: string }) {
   return (
-    <Alert tone={tone} className={`${className} shrink-0 !items-center !py-1 text-[12px]`} action={action}>
+    <Alert tone={tone} className={`${className} shrink-0 !items-center !py-1 text-label`} action={action}>
       <span className="block truncate" title={text}>
         {text}
       </span>

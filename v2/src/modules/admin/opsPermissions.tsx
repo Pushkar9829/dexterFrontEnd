@@ -134,7 +134,7 @@ export function OverrideDialog({ ops, open, employeeId, onClose }: { ops: Ops; o
       description="Grant or revoke specific Operations actions for one employee. Access is never granted from department or designation."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={ops.busy} onClick={save}>
@@ -176,7 +176,7 @@ export function OverrideDialog({ ops, open, employeeId, onClose }: { ops: Ops; o
         <Field label="Actions" required error={err.actions} className="sm:col-span-2">
           <div className="flex flex-wrap gap-x-3 gap-y-1.5">
             {OPS_ACTIONS.map((a) => (
-              <label key={a} className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+              <label key={a} className="flex items-center gap-1.5 text-label text-ink-soft">
                 <input type="checkbox" checked={ov.actions.includes(a)} onChange={() => change({ actions: ov.actions.includes(a) ? ov.actions.filter((x) => x !== a) : [...ov.actions, a] })} />
                 {a}
               </label>
@@ -221,7 +221,7 @@ export function OverridesTable({ ops, employeeId }: { ops: Ops; employeeId?: str
             align: 'right',
             cell: (o: PermOverride) =>
               ops.canEdit ? (
-                <Button size="sm" variant="ghost" icon="trash" onClick={() => (apiEnabled ? setRemoving(o) : remove(o, ''))}>
+                <Button size="sm" variant="danger-outline" icon="trash" onClick={() => (apiEnabled ? setRemoving(o) : remove(o, ''))}>
                   Remove
                 </Button>
               ) : null,
@@ -375,7 +375,7 @@ export function OpsPermissionsPanel() {
                 ))}
               </Select>
               {ops.canEdit ? (
-                <Button size="sm" variant="ghost" icon="refresh" onClick={() => (apiEnabled ? setResetting(true) : reset(''))}>
+                <Button size="sm" variant="edit-outline" icon="refresh" onClick={() => (apiEnabled ? setResetting(true) : reset(''))}>
                   Reset to §17 defaults
                 </Button>
               ) : null}
@@ -417,7 +417,7 @@ export function OpsPermissionsPanel() {
             ...OPS_ROLES.map((r) => ({
               key: r,
               header: r,
-              cell: (m: OpsModule) => (s.matrix[m][r].length ? <span className="text-[12px] text-ink-soft">{s.matrix[m][r].join(' / ')}</span> : <span className="text-subtle">No default access</span>),
+              cell: (m: OpsModule) => (s.matrix[m][r].length ? <span className="text-label text-ink-soft">{s.matrix[m][r].join(' / ')}</span> : <span className="text-subtle">No default access</span>),
             })),
           ]}
         />
@@ -437,7 +437,7 @@ export function OpsPermissionsPanel() {
               cell: (e: { name: string; designation: string }) => (
                 <span className="block">
                   <span className="block font-medium text-ink">{e.name}</span>
-                  <span className="block text-[11px] text-muted">{e.designation}</span>
+                  <span className="block text-caption text-muted">{e.designation}</span>
                 </span>
               ),
             },
@@ -506,13 +506,13 @@ export function OpsPermissionsPanel() {
         {history.length ? (
           <ul className="scrollbar-thin max-h-64 divide-y divide-line overflow-y-auto">
             {history.map((x, i) => (
-              <li key={`${x.at}-${i}`} className="px-4 py-1.5 text-[12px] text-ink-soft">
+              <li key={`${x.at}-${i}`} className="px-4 py-1.5 text-label text-ink-soft">
                 <span className="text-muted">{fmtDT(x.at)} · {x.by}</span> · {x.text}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-3 text-[13px] text-muted">No changes yet. Server-side changes are in the Audit log.</p>
+          <p className="px-4 py-3 text-body text-muted">No changes yet. Server-side changes are in the Audit log.</p>
         )}
       </Card>
 

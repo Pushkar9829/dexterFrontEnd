@@ -16,7 +16,7 @@ function FlowHub({ title, sub, links, tag }: { title: string; sub: string; links
   const shown = links.filter((l) => !routeGate(l.to.split('?')[0], role))
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title={title} meta={<span className="text-[12px] text-muted">{sub}</span>} />
+      <PageHeader title={title} meta={<span className="text-label text-muted">{sub}</span>} />
       <HubTiles links={shown} tag={tag} />
     </div>
   )

@@ -14,7 +14,7 @@ import { resolveSite, siteFields } from '~/lib/siteRef'
 import {
   COURIER_LIST, HUB_LOCATIONS_LIST, KNOWN_ATMS, RP_API_STATUSES, RP_MACHINE_TYPES, STATES_LIST, addRpRollRecordAsync, clearStoredDraft, getRpRollAsync, getStoredDraft, rpDateToIso, rpMachineOf, saveStoredDraft, updateRpRollAsync, updateRpRollLocal, type RpRollRecord,
 } from '@/data/rpRolls'
-import { CRISP_SCOPE, Alert, Button, Field, Input, Loading, PageHeader, Select } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Button, Field, Input, Loading, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useMasterOptions } from '~/lib/masters'
 import { DropZone, Section, fmtSize, onSelect } from '../shared'
@@ -212,29 +212,10 @@ export default function RpRollsEntry() {
 
   return (
     <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info={editId ? `Edit the saved RP roll dispatch${editing ? ` ${editing.id}` : ''}. The ATM / site stays as recorded.` : 'Enter RP roll dispatch, courier and delivery details.'}
         title={editId ? `RP Rolls – Edit ${editing?.atmId ?? ''}`.trim() : 'RP Rolls – Entry Form'}
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls', to: '/operations/rp-rolls' }, { label: editId ? 'Edit record' : 'Entry form' }]}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/operations/rp-rolls')}>
-              Back
-            </Button>
-            <Button variant="secondary" size="sm" icon="refresh" disabled={loadingEdit} onClick={reset}>
-              Reset
-            </Button>
-            {!editId ? (
-              <Button variant="secondary" size="sm" icon="file" onClick={saveDraft}>
-                Save draft
-              </Button>
-            ) : null}
-            <Button size="sm" icon="send" loading={busy} disabled={Boolean(editId) && !editing} onClick={() => void submit()}>
-              {editId ? 'Save changes' : 'Submit for delivery'}
-            </Button>
-          </>
-        }
       />
-      <p className="-mt-2 text-[13px] text-muted">{editId ? `Edit the saved RP roll dispatch${editing ? ` ${editing.id}` : ''}. The ATM / site stays as recorded.` : 'Enter RP roll dispatch, courier and delivery details.'}</p>
       {editError ? (
         <Alert tone="error" title="Record not available" action={<Button size="sm" variant="secondary" onClick={() => navigate('/operations/rp-rolls')}>Back to list</Button>}>
           {editError}
@@ -362,13 +343,29 @@ export default function RpRollsEntry() {
             }}
           />
           {file ? (
-            <Button size="sm" variant="secondary" icon="x" onClick={() => setFile(null)}>
+            <Button size="sm" variant="danger-outline" icon="x" onClick={() => setFile(null)}>
               Remove {file.name}
             </Button>
           ) : null}
         </div>
       </Section>
       ) : null}
+      <div className={FORM_BAR}>
+        <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate('/operations/rp-rolls')}>
+          Back
+        </Button>
+        <Button variant="edit-outline" icon="refresh" disabled={loadingEdit} onClick={reset}>
+          Reset
+        </Button>
+        {!editId ? (
+          <Button variant="brand-outline" icon="file" onClick={saveDraft}>
+            Save draft
+          </Button>
+        ) : null}
+        <Button icon="send" loading={busy} disabled={Boolean(editId) && !editing} onClick={() => void submit()}>
+          {editId ? 'Save changes' : 'Submit for delivery'}
+        </Button>
+      </div>
       </>
       )}
     </div>

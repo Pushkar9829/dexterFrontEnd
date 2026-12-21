@@ -23,9 +23,9 @@ export function Menu({ label, items, icon = 'externalLink' }: { label: string; i
       <Button variant="ghost" size="icon-sm" icon={icon} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       {open ? (
         <span role="menu" className="absolute top-full right-0 z-30 mt-1 w-56 rounded-md border border-line bg-paper p-1 text-left shadow-lg">
-          <span className="block px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted">{label}</span>
+          <span className="block px-2 pt-1 pb-1.5 text-caption font-medium text-muted">{label}</span>
           {items.map((m) => (
-            <Link key={m.to + m.label} role="menuitem" to={m.to} onClick={() => setOpen(false)} className="block rounded px-2 py-1.5 text-[13px] text-ink hover:bg-brand-50 hover:text-brand-700">
+            <Link key={m.to + m.label} role="menuitem" to={m.to} onClick={() => setOpen(false)} className="block rounded px-2 py-1.5 text-body text-ink hover:bg-brand-50 hover:text-brand-700">
               {m.label}
             </Link>
           ))}

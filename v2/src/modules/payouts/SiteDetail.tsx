@@ -28,7 +28,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'ai', label: 'AI analysis' },
   { value: 'trend', label: 'Historical trend' },
 ]
-const th = 'bg-brand-50 px-2 py-2 text-[11px] font-semibold text-brand-800'
+const th = 'bg-brand-50 px-2 py-2 text-caption font-semibold text-brand-800'
 
 export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string; onClose: () => void }) {
   const b = useBusiness()
@@ -104,8 +104,8 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
         <PnlBadge status={pnl.status} />
         <Badge tone="brand">Business Model</Badge>
       </div>
-      <Tabs tabs={TABS} value={tab} onChange={(t: Tab) => setTab(t)} />
-      <div className="scrollbar-thin max-h-[50vh] min-h-[240px] overflow-auto text-[13px]">
+      <Tabs chips tabs={TABS} value={tab} onChange={(t: Tab) => setTab(t)} />
+      <div className="scrollbar-thin max-h-[50vh] min-h-[240px] overflow-auto text-body">
         {tab === 'details' ? (
           <Kv
             items={[
@@ -139,7 +139,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
           )
         ) : null}
         {tab === 'expenses' ? (
-          <div className="overflow-x-auto"><table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto"><table className="w-full text-left text-label">
             <thead>
               <tr>{['Head', 'Invoice', 'Vendor', 'Bill date', 'Due', 'Amount', 'Paid', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
             </thead>
@@ -167,7 +167,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
                 <li key={x.name + i} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
                   <Icon name="file" size={14} className="text-brand-600" />
                   <span className="truncate font-medium">{x.name}</span>
-                  <span className="ml-auto truncate text-[11px] text-muted">{x.src}</span>
+                  <span className="ml-auto truncate text-caption text-muted">{x.src}</span>
                 </li>
               ))}
             </ul>
@@ -176,7 +176,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
           )
         ) : null}
         {tab === 'payments' ? (
-          <div className="overflow-x-auto"><table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto"><table className="w-full text-left text-label">
             <thead>
               <tr>{['Date', 'Type', 'Head / reference', 'Mode', 'Amount'].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
             </thead>
@@ -211,12 +211,12 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
             ))}
             <CalcLine label="Total expenses" p={-pnl.total} bold />
             <CalcLine label="Net profit / loss" p={pnl.net} bold />
-            <p className="pt-2 text-[12px] text-muted">BM Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner Share − Other. Outstanding (all unpaid): {inrP(pnl.outstanding)} · Total paid: {inrP(sumP(expenses.map((e) => e.paid)))}</p>
+            <p className="pt-2 text-label text-muted">BM Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner Share − Other. Outstanding (all unpaid): {inrP(pnl.outstanding)} · Total paid: {inrP(sumP(expenses.map((e) => e.paid)))}</p>
           </div>
         ) : null}
         {tab === 'ai' ? (
           <div className="space-y-2">
-            <p className="flex items-center gap-1.5 text-[12px] text-muted"><Icon name="sparkles" size={13} className="text-warning-600" />Rule-based analysis preview. It only flags items — it never changes any status.</p>
+            <p className="flex items-center gap-1.5 text-label text-muted"><Icon name="sparkles" size={13} className="text-warning-600" />Rule-based analysis preview. It only flags items — it never changes any status.</p>
             {insights.map((x, i) => (
               <Alert key={i} tone={x.tone === 'red' ? 'error' : x.tone === 'amber' ? 'warning' : x.tone === 'green' ? 'success' : 'info'}>{x.text}</Alert>
             ))}
@@ -224,14 +224,14 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
         ) : null}
         {tab === 'trend' ? (
           <div className="space-y-3">
-            {trend.length < 2 ? <p className="text-[12px] text-muted">Only {trend.length} month of data available.</p> : null}
+            {trend.length < 2 ? <p className="text-label text-muted">Only {trend.length} month of data available.</p> : null}
             {trend.length ? (
               <div>
-                <p className="mb-1 text-[12px] font-medium text-ink-soft">Net by month</p>
+                <p className="mb-1 text-label font-medium text-ink-soft">Net by month</p>
                 <BarChart series={trend.map((t) => ({ label: t.month, value: Math.max(0, t.net) }))} height={110} format={(v: number) => inr(v)} tone="success" />
               </div>
             ) : null}
-            <table className="w-full text-left text-[12px]">
+            <table className="w-full text-left text-label">
               <thead>
                 <tr>{['Month', 'Payout', 'Expenses', 'Net', 'Status'].map((h) => <th key={h} className={th}>{h}</th>)}</tr>
               </thead>

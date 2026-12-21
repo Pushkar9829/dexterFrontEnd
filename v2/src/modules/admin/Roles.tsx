@@ -181,7 +181,7 @@ export default function RolesPage() {
           View only. Roles and permissions are decided by the Super Admin (Identity &amp; Access › Access control); users granted “Manage permissions” can edit too.
         </Alert>
       ) : null}
-      {loading ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading roles from the server…</p> : null}
+      {loading ? <p className="mb-2 shrink-0 text-label text-muted">Loading roles from the server…</p> : null}
       <div className="shrink-0">
         <Tabs param="tab" tabs={TABS} />
       </div>
@@ -212,8 +212,8 @@ export default function RolesPage() {
             ]}
           />
           <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
-            <p className="min-w-0 flex-1 truncate text-[12px] text-muted">{permChanges.length ? `${permChanges.length} role(s) changed (highlighted).` : 'No unsaved changes.'}</p>
-            <Button variant="ghost" onClick={() => setDraft(getRolePerms())} disabled={!permChanges.length}>
+            <p className="min-w-0 flex-1 truncate text-label text-muted">{permChanges.length ? `${permChanges.length} role(s) changed (highlighted).` : 'No unsaved changes.'}</p>
+            <Button variant="danger-outline" icon="x" onClick={() => setDraft(getRolePerms())} disabled={!permChanges.length}>
               Discard changes
             </Button>
             <Button onClick={savePerms} disabled={!permChanges.length || !canEdit}>
@@ -250,8 +250,8 @@ export default function RolesPage() {
             ]}
           />
           <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
-            <p className="min-w-0 flex-1 truncate text-[12px] text-muted">{scopeChanges.length ? `${scopeChanges.length} role(s) changed.` : 'No unsaved changes.'}</p>
-            <Button variant="ghost" onClick={() => setScopeDraft(scopeStore.get())} disabled={!scopeChanges.length}>
+            <p className="min-w-0 flex-1 truncate text-label text-muted">{scopeChanges.length ? `${scopeChanges.length} role(s) changed.` : 'No unsaved changes.'}</p>
+            <Button variant="danger-outline" icon="x" onClick={() => setScopeDraft(scopeStore.get())} disabled={!scopeChanges.length}>
               Discard changes
             </Button>
             <Button onClick={saveScopes} disabled={!scopeChanges.length || !canEdit}>
@@ -264,7 +264,7 @@ export default function RolesPage() {
       {tab === 'master' ? (
         <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
           {toolbar}
-          <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title="Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.">
+          <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-label text-muted" title="Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.">
             Master Data is a confidential administrative database. Operations, MIS and franchise users never see it. Read-only.
           </p>
           <DataTable
@@ -357,12 +357,12 @@ function ModuleRights({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           Export CSV
         </Button>
         {editable ? (
-          <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={() => setConfirmReset(true)}>
+          <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => setConfirmReset(true)}>
             Reset to defaults
           </Button>
         ) : null}
       </div>
-      <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] text-muted" title={`Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right. ${editable ? 'Changes save immediately and are audited.' : 'View only: only the Super Admin (or a user granted Manage permissions) can change module rights.'}`}>
+      <p className="shrink-0 truncate border-b border-line px-4 py-1.5 text-label text-muted" title={`Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally. Cells marked “capped” are ticked here but blocked by the global right. Super Admin always has every right. ${editable ? 'Changes save immediately and are audited.' : 'View only: only the Super Admin (or a user granted Manage permissions) can change module rights.'}`}>
         {editable ? null : <strong>View only: only the Super Admin (or a user granted Manage permissions) can change module rights. </strong>}
         Action rights (first tab) are the ceiling: a tick here works only when the role also has that right globally; “capped” cells are blocked by it. Super Admin always has every right.{editable ? ' Changes save immediately and are audited.' : ''}
       </p>
@@ -382,7 +382,7 @@ function ModuleRights({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               return (
                 <span className={capped ? 'block rounded bg-warning-50 text-center' : 'block text-center'} title={capped ? `Ticked for ${mod}, but ${r} has no global ${a} right` : undefined}>
                   <input type="checkbox" aria-label={`${mod}: ${r}: ${a}`} checked={on} disabled={!editable} onChange={(e) => toggle(r, a, e.target.checked)} />
-                  {capped ? <span className="block text-[10px] font-medium text-warning-700">capped</span> : null}
+                  {capped ? <span className="block text-caption font-medium text-warning-700">capped</span> : null}
                 </span>
               )
             },

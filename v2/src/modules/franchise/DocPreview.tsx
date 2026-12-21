@@ -51,7 +51,7 @@ export function DocPreview({ fileId, name, className = '', empty }: { fileId?: s
     return (
       <div className={frame}>
         {empty ?? (
-          <span className="flex flex-col items-center gap-2 text-center text-[13px] text-muted">
+          <span className="flex flex-col items-center gap-2 text-center text-body text-muted">
             <Icon name="file" size={28} />
             No file to show
           </span>
@@ -61,7 +61,7 @@ export function DocPreview({ fileId, name, className = '', empty }: { fileId?: s
   if (error)
     return (
       <div className={frame}>
-        <span className="flex flex-col items-center gap-2 px-6 text-center text-[13px] text-danger-700">
+        <span className="flex flex-col items-center gap-2 px-6 text-center text-body text-danger-700">
           <Icon name="alertCircle" size={24} />
           Could not load the file: {error}
           <Button size="sm" variant="secondary" icon="refresh" onClick={() => setRetry((n) => n + 1)}>
@@ -83,16 +83,16 @@ export function DocPreview({ fileId, name, className = '', empty }: { fileId?: s
       ) : file.kind === 'pdf' ? (
         <iframe src={file.url} title={name ?? 'Document'} className="h-full w-full bg-white" />
       ) : (
-        <span className="flex flex-col items-center gap-2 text-center text-[13px] text-muted">
+        <span className="flex flex-col items-center gap-2 text-center text-body text-muted">
           <Icon name="file" size={28} />
           This file type can't be shown here.
-          <Button size="sm" variant="secondary" icon="externalLink" onClick={() => window.open(file.url, '_blank', 'noopener')}>
+          <Button size="sm" variant="brand-outline" icon="externalLink" onClick={() => window.open(file.url, '_blank', 'noopener')}>
             Open in new tab
           </Button>
         </span>
       )}
       {file.kind === 'image' ? (
-        <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white select-none">{stamp}</span>
+        <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/45 px-1.5 py-0.5 text-caption text-white select-none">{stamp}</span>
       ) : null}
     </div>
   )

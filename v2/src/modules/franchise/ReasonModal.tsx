@@ -13,7 +13,7 @@ export function ReasonModal({ title, description, confirm, label = 'Reason', bus
       size="sm"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant="danger" loading={busy} onClick={() => (reason.trim().length < 3 ? setError('Enter a reason (at least 3 characters)') : onConfirm(reason.trim()))}>

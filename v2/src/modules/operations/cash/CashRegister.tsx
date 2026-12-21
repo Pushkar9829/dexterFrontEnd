@@ -131,7 +131,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
     q.set('record', id)
     setParams(q)
   }
-  const editPath = (id: string) => (isCl ? `/operations/cash-loading/edit/${encodeURIComponent(id)}` : `${reg.formPath}?edit=${encodeURIComponent(id)}`)
+  const editPath = (id: string) => (isCl ? `/operations/cash-loading-register/edit/${encodeURIComponent(id)}` : `${reg.formPath}?edit=${encodeURIComponent(id)}`)
   // Workflow status of the whole master (not filtered)
   const kpis = useMemo(() => {
     const by = (s: OpsStatus) => list.filter((r) => r.status === s).length
@@ -264,7 +264,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             </Button>
             {isCl ? (
               <>
-                <LinkButton to={rl('/operations/cash-loading/overview')} variant="secondary" size="sm" icon="chart">
+                <LinkButton to={rl('/operations/cash-loading-overview')} variant="secondary" size="sm" icon="chart">
                   Overview
                 </LinkButton>
                 <LinkButton to={rl('/operations/alf')} variant="secondary" size="sm" icon="wallet">
@@ -321,7 +321,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             <Button className="flex-1" size="sm" variant="secondary" icon="search" onClick={search}>
               Search
             </Button>
-            <Button className="flex-1" size="sm" variant="secondary" icon="x" onClick={reset}>
+            <Button className="flex-1" size="sm" variant="edit-outline" icon="x" onClick={reset}>
               Reset
             </Button>
           </div>
@@ -330,7 +330,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="min-w-0 truncate text-[13px] whitespace-nowrap text-muted">
+          <p className="min-w-0 truncate text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'} ·{' '}
             {isCl ? `Cash loading register for ${values.atm ? `ATM ${values.atm}` : 'all ATMs'}` : `Consolidated report for ${values.atm ? `ATM ${atmLabel}` : atmLabel}`}
           </p>
@@ -372,7 +372,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                 icon={filtered ? 'search' : 'banknote'}
                 title={filtered ? 'No records found matching filters.' : 'No records'}
                 description={filtered ? 'Try another date range, ATM ID or franchise.' : `Records of the ${m.master} show up here once they are entered.`}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Reset filters</Button> : null}
+                action={filtered ? <Button variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null}
               />
             }
             columns={tableCols}
@@ -407,7 +407,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
           onClose={() => setDelRec(null)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setDelRec(null)}>Cancel</Button>
+              <Button variant="danger-outline" icon="x" onClick={() => setDelRec(null)}>Cancel</Button>
               <Button
                 variant="danger"
                 icon="trash"
@@ -476,11 +476,11 @@ function AtmHistoryModal(props: {
             money(props.loadingOf(r)),
             money(props.closingOf(r)),
             <span key="a" className="flex items-center gap-1 whitespace-nowrap">
-              <Button size="sm" variant="secondary" icon="eye" title={`View ${r.id}`} onClick={() => props.onView(r.id)}>
+              <Button size="sm" variant="brand-outline" icon="eye" title={`View ${r.id}`} onClick={() => props.onView(r.id)}>
                 View
               </Button>
               {props.canEditRec(r) ? (
-                <Button size="sm" variant="secondary" icon="edit" title={`Edit ${r.id}`} onClick={() => props.onEdit(r.id)}>
+                <Button size="sm" variant="edit-outline" icon="edit" title={`Edit ${r.id}`} onClick={() => props.onEdit(r.id)}>
                   Edit
                 </Button>
               ) : null}
@@ -513,7 +513,7 @@ export function SeparationModal({ open, onClose }: { open: boolean; onClose: () 
         <div className="overflow-hidden rounded-lg border border-line">
           <MiniTable heads={['Full Funding model (FFM)', 'Self Funding model (SF)']} rows={SEPARATION.map(([a, b]) => [a, b])} empty="" />
         </div>
-        <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-soft">
+        <ul className="list-disc space-y-1 pl-5 text-body text-ink-soft">
           <li>The funding model comes from the Site Master (type of site: FFM / SF). A Full Funding ATM can only be used in CBR; a Self Funding ATM only in the cash loading register.</li>
           <li>CBR and cash loading have separate masters, record IDs (CBR-… / CL-…), validations, approvals and reports. Their financial data never mixes.</li>
           <li>Reports always need a funding model; there is no combined CBR + cash loading total.</li>

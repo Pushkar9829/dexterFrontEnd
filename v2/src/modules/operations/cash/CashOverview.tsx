@@ -1,4 +1,4 @@
-// Cash loading overview (`/operations/cash-loading/overview`): the current page's two tabs on MealJi components.
+// Cash loading overview (`/operations/cash-loading-overview`): the current page's two tabs on MealJi components.
 // • Register overview: API mode derives its rows from the live Cash Loading Master (GET /cash-loading/records via
 //   `useCashLoadingRegister`, same as the current page): opening, withdrawal, loading and the provisional balance.
 //   Without a backend the same hook returns the generated 32-row demo sheet (INITIAL_LOADING_RECORDS), so that view
@@ -53,11 +53,11 @@ export default function CashOverview() {
 
   return (
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Consolidated replenishment metrics, terminal vault balances, dispense totals and register overview."
         title="Cash loading overview"
         breadcrumbs={[
           { label: 'Operations', to: '/operations' },
-          { label: 'Cash loading', to: '/operations/cash-loading' },
+          { label: 'Cash loading', to: '/operations/cash-loading-overview' },
           { label: 'Overview' },
         ]}
         meta={<Badge>Self Funding</Badge>}
@@ -66,13 +66,12 @@ export default function CashOverview() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => void clMaster.loader.reload()}>
               Refresh
             </Button>
-            <LinkButton to="/operations/cash-loading" variant="secondary" size="sm" icon="arrowLeft">
-              Back to cash loading
+            <LinkButton to="/section/operations" variant="secondary" size="sm" icon="arrowLeft">
+              Back to Operations
             </LinkButton>
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Consolidated replenishment metrics, terminal vault balances, dispense totals and register overview.</p>
       <Tabs chips
         className="mb-3"
         value={tab}
@@ -174,7 +173,7 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
 
       <Card className={`flex min-h-72 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -228,12 +227,12 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
                 cell: (r: CashLoadingRow) => (
                   <span className="whitespace-nowrap">
                     {sheetDay(r.date)}
-                    {r.eodTime ? <span className="block text-[11px] text-muted">{r.eodTime}</span> : null}
+                    {r.eodTime ? <span className="block text-caption text-muted">{r.eodTime}</span> : null}
                   </span>
                 ),
               },
               { key: 'atm', header: 'ATM ID', cell: (r: CashLoadingRow) => <span className="font-mono font-medium text-brand-700">{r.atmId}</span> },
-              { key: 'indent', header: apiEnabled ? 'Record / indent no.' : 'Indent no.', cell: (r: CashLoadingRow) => <span className="font-mono text-[12px]">{r.indentNo}</span> },
+              { key: 'indent', header: apiEnabled ? 'Record / indent no.' : 'Indent no.', cell: (r: CashLoadingRow) => <span className="font-mono text-label">{r.indentNo}</span> },
               { key: 'mf', header: 'MF / franchise', cell: (r: CashLoadingRow) => <span className="block max-w-40 truncate" title={r.mfName}>{r.mfName}</span> },
               { key: 'open', header: 'Opening (₹)', align: 'right', cell: (r: CashLoadingRow) => <span className="tabular-nums">{n(r.openingBalance)}</span> },
               { key: 'disp', header: 'Dispense (₹)', align: 'right', cell: (r: CashLoadingRow) => <span className="text-warning-700 tabular-nums">{n(r.dispense)}</span> },
@@ -249,12 +248,12 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
                 cell: (r: CashLoadingRow) => (
                   // API mode: the indent column is the record id, so open that record; otherwise the register list
                   <LinkButton
-                    to={apiEnabled ? `/operations/cash-loading/register?record=${encodeURIComponent(r.indentNo)}` : '/operations/cash-loading/register'}
+                    to={apiEnabled ? `/operations/cash-loading-register?record=${encodeURIComponent(r.indentNo)}` : '/operations/cash-loading-register'}
                     size="sm"
-                    variant="secondary"
+                   
                     icon="eye"
                     title="View in register"
-                  >
+                   variant="brand-outline">
                     View
                   </LinkButton>
                 ),
@@ -271,9 +270,9 @@ function RegisterTab({ f, records }: { f: Filters; records: CashLoadingRow[] }) 
 function Flow({ label, value, hint, tone = 'text-ink' }: { label: string; value: string; hint: string; tone?: string }) {
   return (
     <div className="rounded-lg border border-line bg-sunken px-3 py-2.5">
-      <p className="text-[11px] font-medium tracking-wide text-muted uppercase">{label}</p>
-      <p className={`mt-0.5 text-base font-semibold tabular-nums ${tone}`}>{value}</p>
-      <p className="text-[11px] text-muted">{hint}</p>
+      <p className="text-caption font-medium tracking-wide text-muted uppercase">{label}</p>
+      <p className={`mt-0.5 text-title font-semibold tabular-nums ${tone}`}>{value}</p>
+      <p className="text-caption text-muted">{hint}</p>
     </div>
   )
 }
@@ -343,7 +342,7 @@ function SfTab({ f }: { f: Filters }) {
           }
         />
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered.length}</span> of {rows.length} rows
           </p>
           <span className="flex-1" />
@@ -383,8 +382,8 @@ function SfTab({ f }: { f: Filters }) {
             { key: 'mt', header: 'Machine type', cell: (r: (typeof rows)[number]) => <span className="font-medium">{r.machineType}</span> },
             { key: 'atm', header: 'ATM ID', cell: (r: (typeof rows)[number]) => <span className="font-mono font-medium text-brand-700">{r.atmId}</span> },
             { key: 'fr', header: 'Franchisee name', cell: (r: (typeof rows)[number]) => r.franchiseeName },
-            { key: 'cbr', header: 'CBR last update', cell: (r: (typeof rows)[number]) => <span className="font-mono text-[12px]">{r.cbrDate}</span> },
-            { key: 'ctr', header: 'Counter last update', cell: (r: (typeof rows)[number]) => <span className="font-mono text-[12px]">{r.counterDate}</span> },
+            { key: 'cbr', header: 'CBR last update', cell: (r: (typeof rows)[number]) => <span className="font-mono text-label">{r.cbrDate}</span> },
+            { key: 'ctr', header: 'Counter last update', cell: (r: (typeof rows)[number]) => <span className="font-mono text-label">{r.counterDate}</span> },
             {
               key: 'st',
               header: 'Status',
@@ -441,7 +440,7 @@ function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => 
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button onClick={submit}>Save record</Button>
         </>
       }

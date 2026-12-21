@@ -1,5 +1,5 @@
-// Upload a WLA statement on behalf of a franchise (`/operations/wla-statement/upload`, `/new`,
-// `/operations/bank-statement/upload`, `?replace=ID`): same site / account mapping, live checks and save call.
+// Upload a WLA statement on behalf of a franchise (`/operations/wla-statements/upload`, `/new`,
+// `/operations/wla-statements/upload`, `?replace=ID`): same site / account mapping, live checks and save call.
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSites } from '@/data/network'
@@ -73,17 +73,16 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
     setBusy(false)
     if (res.error) return setErr(res.error)
     toast.success(`${res.rec!.id} uploaded. CRM verification task ${res.rec!.taskId ?? 'raised'}.`)
-    navigate('/operations/wla-statement')
+    navigate('/operations/wla-statements')
   }
 
   // client 14.12.2026: same layout as Sumit's WLA statement form (ATM & month, document, uploaded documents, remarks)
   return (
     <div data-crisp-page className={`space-y-3 pb-6 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Upload and manage WLA statement for the selected ATM and month."
         title={replacing ? `Replace ${replacing.id} (${replacing.status.toLowerCase()})` : 'WLA Statement'}
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA Statement', to: '/operations/wla-statement' }, { label: replacing ? 'Replace' : 'New' }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'WLA Statement', to: '/operations/wla-statements' }, { label: replacing ? 'Replace' : 'New' }]}
       />
-      <p className="-mt-1 text-[13px] text-muted">Upload and manage WLA statement for the selected ATM and month.</p>
       {replacing ? (
         <Alert tone="warning">
           {replacing.status === 'Withdrawn' ? `Withdrawn by ${replacing.withdrawnBy ?? 'the uploader'}: ${replacing.withdrawReason ?? ''}` : `Returned by ${replacing.verifiedBy}: ${replacing.reason}`}. The new file becomes version {replacing.version + 1}; the old one is kept in the replacement history.
@@ -127,12 +126,12 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
         <CardHeader icon="file" tone="brand" title="WLA Statement Document" description="Upload the WLA statement document for the selected ATM and month." />
         <div className="space-y-3 p-4">
           <BigDrop hint={`PDF only (Max size: ${WLA_MAX_MB} MB)`} accept=".pdf,application/pdf" onFile={pick} />
-          {fileErr ? <p className="text-[12px] text-danger-700">{fileErr}</p> : null}
+          {fileErr ? <p className="text-label text-danger-700">{fileErr}</p> : null}
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="flex items-center gap-2 text-body">
               <input type="checkbox" checked={pwd} onChange={(e) => setPwd(e.target.checked)} className="h-4 w-4 accent-brand-600" /> File is password protected
             </label>
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="flex items-center gap-2 text-body">
               <input type="checkbox" checked={readable} onChange={(e) => setReadable(e.target.checked)} className="h-4 w-4 accent-brand-600" /> I opened the file. It is readable and not blurred.
             </label>
           </div>
@@ -150,7 +149,7 @@ function UploadForm({ replacingId }: { replacingId?: string }) {
 
       {err ? <Alert tone="error">{err}</Alert> : null}
       {failing.length && file ? <Alert tone="warning">{failing.map((c) => c.note ?? c.label).join(' · ')}</Alert> : null}
-      <FormFooter onBack={() => navigate('/operations/wla-statement')} onSubmit={() => void submit()} busy={busy} />
+      <FormFooter onBack={() => navigate('/operations/wla-statements')} onSubmit={() => void submit()} busy={busy} />
     </div>
   )
 }

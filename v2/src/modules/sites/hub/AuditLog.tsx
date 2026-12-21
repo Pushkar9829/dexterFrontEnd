@@ -40,7 +40,7 @@ function AuditTable() {
     { key: 'b', header: 'Who', render: (l) => <span className="font-medium text-ink">{l.by}</span> },
     { key: 'd', header: 'Date', render: (l) => fmtDate(l.at) },
     { key: 't', header: 'Time', render: (l) => fmtTime(l.at) },
-    { key: 'e', header: 'Record', render: (l) => <><div>{l.entity}</div><div className="text-[11px] text-muted">{l.ref}</div></> },
+    { key: 'e', header: 'Record', render: (l) => <><div>{l.entity}</div><div className="text-caption text-muted">{l.ref}</div></> },
     { key: 'a', header: 'What changed', render: (l) => l.action },
     { key: 'o', header: 'Old value', render: (l) => <span className="text-muted">{l.before ?? '—'}</span> },
     { key: 'n', header: 'New value', render: (l) => l.after ?? '—' },

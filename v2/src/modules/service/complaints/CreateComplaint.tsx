@@ -142,7 +142,7 @@ function factsFor(atmId: string) {
 }
 
 function Tag({ kind }: { kind: 'Auto-filled' | 'Calculated' }) {
-  return <span className="ml-auto pl-2 text-[10px] font-medium tracking-wide text-brand-700 uppercase">{kind}</span>
+  return <span className="ml-auto pl-2 text-caption font-medium tracking-wide text-brand-700 uppercase">{kind}</span>
 }
 
 /** Read-only value (filled from master data or calculated). */
@@ -154,10 +154,10 @@ function ReadOnly({ label, value, hint, kind = 'Auto-filled', required, classNam
         {required ? <span className="text-danger-600">&nbsp;*</span> : null}
         {kind ? <Tag kind={kind} /> : null}
       </div>
-      <div aria-readonly="true" aria-label={label} className={`flex min-h-8 items-center rounded-md border px-2.5 py-1 text-[13px] text-ink-soft ${kind ? 'border-line bg-sunken' : 'border-line bg-paper'}`}>
+      <div aria-readonly="true" aria-label={label} className={`flex min-h-8 items-center rounded-md border px-2.5 py-1 text-body text-ink-soft ${kind ? 'border-line bg-sunken' : 'border-line bg-paper'}`}>
         {value || <span className="text-subtle">Select an ATM ID</span>}
       </div>
-      {hint ? <p className="mt-1 text-[11px] text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-caption text-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -292,7 +292,7 @@ function Attachments({ value, onChange }: { value: Att[]; onChange: (v: Att[]) =
         </span>
         <div className="min-w-0">
           <div className="text-xs font-medium text-brand-700">Click to upload or drag a file · add issue evidence (photo / video / PDF)</div>
-          <div className="text-[11px] text-muted">
+          <div className="text-caption text-muted">
             Photo or PDF up to {MAX_MB} MB · video up to {MAX_VIDEO_MB} MB · {value.length ? `${value.length} file${value.length > 1 ? 's' : ''} attached` : 'no files attached'}
           </div>
         </div>
@@ -308,14 +308,14 @@ function Attachments({ value, onChange }: { value: Att[]; onChange: (v: Att[]) =
           }}
         />
       </div>
-      {err ? <p className="mt-1 text-[11px] text-danger-700">{err}</p> : null}
+      {err ? <p className="mt-1 text-caption text-danger-700">{err}</p> : null}
       {value.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-2">
           {value.map((f) => (
             <li key={f.name} className="flex items-center gap-2 rounded-md border border-success-600/20 bg-success-50 px-2.5 py-1 text-xs">
               <Icon name="fileText" size={14} className="text-success-700" />
               <span className="max-w-48 truncate">{f.name}</span>
-              <span className="text-[10px] font-semibold text-success-700 uppercase">{evidenceKind(f.name)}</span>
+              <span className="text-caption font-semibold text-success-700 uppercase">{evidenceKind(f.name)}</span>
               <span className="text-muted">{fmtSize(f.size)}</span>
               <button type="button" aria-label={`Remove ${f.name}`} onClick={() => onChange(value.filter((x) => x.name !== f.name))} className="text-muted hover:text-danger-700">
                 <Icon name="x" size={13} />
@@ -832,7 +832,7 @@ export default function CreateComplaint() {
           Draft <b>{serverDraft.id}</b> is saved (not yet submitted, no e-mail sent). ATM, receiving date and attachments are fixed; other changes go with Submit. You can also submit it later from its record (CRM check).
         </Alert>
       ) : null}
-      <p className="mb-3 text-[13px] text-muted">Register a complaint and route it to the responsible team. Fields marked * are required. Master data fills linked site information; calculated fields are read-only; closure details can be added after resolution.</p>
+      <p className="mb-3 text-body text-muted">Register a complaint and route it to the responsible team. Fields marked * are required. Master data fills linked site information; calculated fields are read-only; closure details can be added after resolution.</p>
       {!allow('Create') ? (
         <Alert tone="warning" className="mb-3">
           Your role cannot create complaints.
@@ -899,7 +899,7 @@ export default function CreateComplaint() {
           <Field label="FLM status" required error={e('flm')} hint={e('flm') ? undefined : typeRow?.flmRequired === false ? 'FLM is not required for this issue type' : 'First Line Maintenance tried with the engineer on the phone'}>
             <div role="radiogroup" aria-label="FLM status" className="flex h-8 flex-wrap items-center gap-4">
               {(['Done', 'Not Done'] as const).map((o) => (
-                <label key={o} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+                <label key={o} className="flex cursor-pointer items-center gap-2 text-body text-ink">
                   <input type="radio" name="cc-flm" checked={f.flm === o} onChange={() => set('flm', o)} className="h-4 w-4 accent-brand-600" />
                   {o}
                 </label>
@@ -992,17 +992,17 @@ export default function CreateComplaint() {
         </Section>
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-paper/95 px-4 py-3 shadow-card backdrop-blur">
-          <div className="min-w-0 flex-1 text-[11px]">
+          <div className="min-w-0 flex-1 text-caption">
             <div className="font-medium text-success-700">{savedAt ? 'Draft saved automatically' : 'Draft saves automatically'}</div>
             <div className="text-muted">{savedAt ? `Last saved at ${clock(savedAt)}` : 'Not saved yet'} · not included in complaint totals</div>
           </div>
           <Button
-            variant="secondary"
+            icon="x"
             onClick={() => {
               draftStore.set(null)
               nav(withReport(BASE, isReport))
             }}
-          >
+           variant="danger-outline">
             Cancel
           </Button>
           {closedHistory.length && rights.close ? (
@@ -1012,7 +1012,7 @@ export default function CreateComplaint() {
             </Button>
           ) : null}
           {!serverDraft ? (
-            <Button variant="secondary" onClick={saveDraft}>
+            <Button icon="file" onClick={saveDraft} variant="brand-outline">
               Save draft
             </Button>
           ) : null}
@@ -1030,15 +1030,15 @@ function AtmComplaintHistory({ atmId, rows, loading, canReopen, onReopen, isRepo
   const closed = rows.filter((c) => c.status === 'Closed').length
   return (
     <Card className="mb-4">
-      <CardHeader title={`Complaint history · ATM ${atmId}`} icon="history" action={<span className="text-[11px] text-muted">{rows.length} complaint{rows.length === 1 ? '' : 's'} · {closed} closed</span>} />
+      <CardHeader title={`Complaint history · ATM ${atmId}`} icon="history" action={<span className="text-caption text-muted">{rows.length} complaint{rows.length === 1 ? '' : 's'} · {closed} closed</span>} />
       {loading && !rows.length ? (
-        <p className="px-4 py-3 text-[12px] text-muted">Loading history…</p>
+        <p className="px-4 py-3 text-label text-muted">Loading history…</p>
       ) : !rows.length ? (
-        <p className="px-4 py-3 text-[12px] text-muted">No earlier complaints for this ATM.</p>
+        <p className="px-4 py-3 text-label text-muted">No earlier complaints for this ATM.</p>
       ) : (
         <div className="max-h-64 overflow-auto">
-          <table className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-sunken text-left text-[11px] text-muted">
+          <table className="w-full text-label">
+            <thead className="sticky top-0 bg-sunken text-left text-caption text-muted">
               <tr>
                 <th className="px-3 py-1.5 font-medium">Complaint</th>
                 <th className="px-3 py-1.5 font-medium">Received</th>

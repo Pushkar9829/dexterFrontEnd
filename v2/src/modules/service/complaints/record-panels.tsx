@@ -57,7 +57,7 @@ export function NotFound({ complaintId, error, onRetry }: { complaintId: string;
       <Card>
         <CardHeader title={`Complaint ${complaintId} could not be opened`} icon="alertCircle" description={error} action={<Button size="sm" variant="secondary" icon="refresh" onClick={onRetry}>Try again</Button>} />
         <div className="grid gap-3 px-4 py-3">
-          <p className="text-[13px] text-muted">Search by complaint ID, docket number or ATM ID, or open a recent complaint.</p>
+          <p className="text-body text-muted">Search by complaint ID, docket number or ATM ID, or open a recent complaint.</p>
           <form
             className="flex max-w-md gap-2"
             onSubmit={(e) => {
@@ -66,7 +66,7 @@ export function NotFound({ complaintId, error, onRetry }: { complaintId: string;
             }}
           >
             <Input aria-label="Open complaint" placeholder="Complaint ID, docket or ATM ID" value={q} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)} />
-            <Button type="submit" icon="search" loading={busy}>
+            <Button variant="brand-outline" type="submit" icon="search" loading={busy}>
               Open
             </Button>
           </form>
@@ -79,12 +79,12 @@ export function NotFound({ complaintId, error, onRetry }: { complaintId: string;
             <ul className="grid gap-1 px-4 py-2">
               {(recent.data ?? []).map((x) => (
                 <li key={x.complaintId}>
-                  <Link to={rep(`${BASE}/${enc(x.complaintId)}`)} className="text-[13px] text-brand-700 hover:underline">
+                  <Link to={rep(`${BASE}/${enc(x.complaintId)}`)} className="text-body text-brand-700 hover:underline">
                     {x.complaintId} · {x.title}
                   </Link>
                 </li>
               ))}
-              {recent.data && !recent.data.length ? <li className="text-[13px] text-muted">No open complaints.</li> : null}
+              {recent.data && !recent.data.length ? <li className="text-body text-muted">No open complaints.</li> : null}
             </ul>
           )}
         </div>
@@ -261,7 +261,7 @@ export function WorkflowCard({ c, rights }: { c: ApiComplaint; rights: Rights })
           onClose={() => !esc.busy && setEsc(null)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setEsc(null)} disabled={esc.busy}>
+              <Button variant="danger-outline" icon="x" onClick={() => setEsc(null)} disabled={esc.busy}>
                 Cancel
               </Button>
               <Button icon="trendingUp" onClick={() => void escalateApi()} loading={esc.busy} disabled={esc.busy}>
@@ -344,7 +344,7 @@ export function FieldVisitsCard({ c, local, canEdit, onSchedule }: { c: ApiCompl
             return (
               <li key={v.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium text-ink">
+                  <p className="text-body font-medium text-ink">
                     {fmtDateTime(v.at)} · {v.purpose}
                   </p>
                   <p className="text-xs text-muted">
@@ -371,7 +371,7 @@ export function FieldVisitsCard({ c, local, canEdit, onSchedule }: { c: ApiCompl
           })}
         </ul>
       ) : (
-        <p className="px-4 py-6 text-center text-[13px] text-muted">No field visits yet.</p>
+        <p className="px-4 py-6 text-center text-body text-muted">No field visits yet.</p>
       )}
     </Card>
   )
@@ -420,7 +420,7 @@ export function FollowUpTasksCard({ c, local, canEdit, now }: { c: ApiComplaint;
         rows={tasks}
         rowKey={(t: CTask) => t.id}
         minWidth={760}
-        empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No follow-up tasks. Use Add action to create one.</p>}
+        empty={<p className="px-4 py-6 text-center text-body text-muted">No follow-up tasks. Use Add action to create one.</p>}
         columns={[
           { key: 'id', header: 'Task ID', cell: (t: CTask) => (apiEnabled ? <span className="font-medium tabular-nums">{t.id}</span> : <Link to={`/tasks/my/${enc(t.id)}`} className="font-medium text-brand-700 tabular-nums hover:underline">{t.id}</Link>) },
           { key: 't', header: 'Task / next action', cell: (t: CTask) => <span className="block max-w-[24rem] truncate text-ink" title={t.title}>{t.title}</span> },
@@ -468,7 +468,7 @@ export function LoggedEmailsCard({ local, canEdit, onCompose }: { local?: Compla
           {emails.map((e) => (
             <li key={e.id} className="flex items-center gap-2 px-4 py-2.5">
               <div className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium text-ink">{e.subject}</span>
+                <span className="block truncate text-body font-medium text-ink">{e.subject}</span>
                 <p className="text-xs text-muted">
                   {e.route} · {fmtDateTime(e.at)} · {e.meta}
                 </p>
@@ -478,7 +478,7 @@ export function LoggedEmailsCard({ local, canEdit, onCompose }: { local?: Compla
           ))}
         </ul>
       ) : (
-        <p className="px-4 py-6 text-center text-[13px] text-muted">No emails logged yet.</p>
+        <p className="px-4 py-6 text-center text-body text-muted">No emails logged yet.</p>
       )}
     </Card>
   )
@@ -564,9 +564,9 @@ export function AiReviewCard({ c, local, advice, canEdit, now }: { c: ApiComplai
       </div>
       <div className="px-4 py-3">
         <p className="text-xs font-medium text-muted">Recommended next action</p>
-        <p className="mt-0.5 text-[13px] text-ink">{ai.nextAction}</p>
+        <p className="mt-0.5 text-body text-ink">{ai.nextAction}</p>
         {ai.acceptedTask ? (
-          <p className="mt-2 text-[13px] text-success-700">
+          <p className="mt-2 text-body text-success-700">
             Accepted · follow-up{' '}
             <Link to={`/tasks/my/${enc(ai.acceptedTask)}`} className="font-semibold hover:underline">
               {ai.acceptedTask}
@@ -574,7 +574,7 @@ export function AiReviewCard({ c, local, advice, canEdit, now }: { c: ApiComplai
             created
           </p>
         ) : canEdit ? (
-          <Button className="mt-2" size="sm" icon="check" onClick={accept} disabled={!open} title={open ? undefined : 'Only open complaints'}>
+          <Button variant="success-outline" className="mt-2" size="sm" icon="check" onClick={accept} disabled={!open} title={open ? undefined : 'Only open complaints'}>
             Accept recommendation
           </Button>
         ) : null}
@@ -641,7 +641,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
           {vendors.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-ink">
+                <p className="text-body font-medium text-ink">
                   {v.vendor} · {v.item}
                 </p>
                 <p className="text-xs text-muted" title={v.log.at(-1)}>
@@ -667,7 +667,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
           {spares.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-ink">
+                <p className="text-body font-medium text-ink">
                   {s.part} · {s.model}
                 </p>
                 <p className="text-xs text-muted">
@@ -688,7 +688,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
           ))}
         </ul>
       ) : (
-        <p className="px-4 py-6 text-center text-[13px] text-muted">No vendor or spare-part dependencies.</p>
+        <p className="px-4 py-6 text-center text-body text-muted">No vendor or spare-part dependencies.</p>
       )}
       {adding ? <AddDependencyDialog c={c} onClose={() => setAdding(false)} /> : null}
     </Card>

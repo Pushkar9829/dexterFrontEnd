@@ -133,7 +133,7 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
                         {a.before || '—'} <span className="text-muted">→</span> {a.after || '—'}
                       </span>
                     ) : null}
-                    {a.detail ? <span className={a.before || a.after ? 'block text-[12px] text-muted' : 'block'}>{a.detail}</span> : null}
+                    {a.detail ? <span className={a.before || a.after ? 'block text-label text-muted' : 'block'}>{a.detail}</span> : null}
                     {!a.before && !a.after && !a.detail ? '—' : null}
                   </span>
                 ),
@@ -151,14 +151,14 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
               minWidth={1000}
               empty={<EmptyState icon="listChecks" title="No tasks for this site yet" />}
               columns={[
-                { key: 't', header: 'Task', cell: (t: WfTask) => <span className="block"><span className="block font-medium text-ink">{t.title}</span><span className="block text-[11px] text-muted">{t.id}</span></span> },
-                { key: 'm', header: 'Module / ref', cell: (t: WfTask) => <span className="block whitespace-nowrap">{t.module}<span className="block text-[11px] text-muted">{t.refId}</span></span> },
+                { key: 't', header: 'Task', cell: (t: WfTask) => <span className="block"><span className="block font-medium text-ink">{t.title}</span><span className="block text-caption text-muted">{t.id}</span></span> },
+                { key: 'm', header: 'Module / ref', cell: (t: WfTask) => <span className="block whitespace-nowrap">{t.module}<span className="block text-caption text-muted">{t.refId}</span></span> },
                 { key: 'a', header: 'Assigned to', cell: (t: WfTask) => employeeById(t.assignedTo)?.name ?? t.assignedTo },
                 { key: 'c', header: 'Created', cell: (t: WfTask) => <span className="whitespace-nowrap text-muted">{dTime(t.createdAt)}</span> },
                 { key: 'd', header: 'Due', cell: (t: WfTask) => <span className="whitespace-nowrap text-muted">{dTime(t.dueAt)}</span> },
                 { key: 's', header: 'Status', cell: (t: WfTask) => <Status s={t.status} /> },
                 { key: 'e', header: 'Escalation', cell: (t: WfTask) => `L${t.escalationLevel}` },
-                { key: 'h', header: 'Latest history', cell: (t: WfTask) => <span className="block text-[11px] text-ink-soft">{t.history.slice(-3).map((h) => <span key={`${h.at}-${h.text}`} className="block">{dTime(h.at)} · {h.text}</span>)}</span> },
+                { key: 'h', header: 'Latest history', cell: (t: WfTask) => <span className="block text-caption text-ink-soft">{t.history.slice(-3).map((h) => <span key={`${h.at}-${h.text}`} className="block">{dTime(h.at)} · {h.text}</span>)}</span> },
               ]}
             />
           </Panel>
@@ -167,7 +167,7 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
               rows={emails}
               rowKey={(e: EmailLog) => e.id}
               minWidth={800}
-              empty={<p className="px-4 py-3 text-[13px] text-muted">No emails for this site yet.</p>}
+              empty={<p className="px-4 py-3 text-body text-muted">No emails for this site yet.</p>}
               columns={[
                 { key: 's', header: 'Subject', cell: (e: EmailLog) => <span className="font-medium text-ink">{e.subject}</span> },
                 { key: 'at', header: 'Sent', cell: (e: EmailLog) => <span className="whitespace-nowrap text-muted">{dTime(e.at)}</span> },
@@ -199,7 +199,7 @@ function MappingHistory({ site }: { site: Site }) {
           rows={site.accountHistory}
           rowKey={(h: A) => `a${site.accountHistory.indexOf(h)}`}
           minWidth={760}
-          empty={<p className="px-4 py-3 text-[13px] text-muted">No account changes.</p>}
+          empty={<p className="px-4 py-3 text-body text-muted">No account changes.</p>}
           columns={[
             { key: 't', header: 'Account type', cell: (h: A) => catName(cats, 'settlementTypes', h.type) },
             { key: 'b', header: 'Bank', cell: (h: A) => h.bank },
@@ -215,7 +215,7 @@ function MappingHistory({ site }: { site: Site }) {
           rows={site.engineerHistory}
           rowKey={(h: E) => `e${site.engineerHistory.indexOf(h)}`}
           minWidth={600}
-          empty={<p className="px-4 py-3 text-[13px] text-muted">No engineer changes.</p>}
+          empty={<p className="px-4 py-3 text-body text-muted">No engineer changes.</p>}
           columns={[
             { key: 'n', header: 'Engineer', cell: (h: E) => h.name },
             { key: 't', header: 'Type', cell: (h: E) => h.type },
@@ -229,7 +229,7 @@ function MappingHistory({ site }: { site: Site }) {
           rows={site.managerHistory}
           rowKey={(h: M) => `m${site.managerHistory.indexOf(h)}`}
           minWidth={600}
-          empty={<p className="px-4 py-3 text-[13px] text-muted">No manager changes.</p>}
+          empty={<p className="px-4 py-3 text-body text-muted">No manager changes.</p>}
           columns={[
             { key: 'n', header: 'Manager / RM', cell: (h: M) => h.name },
             { key: 'c', header: 'Emp code', cell: (h: M) => h.empCode },

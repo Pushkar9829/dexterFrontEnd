@@ -10,7 +10,7 @@ import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
 import { EXPENSE_HEADS, businessStore, logPayout, useBusiness, useFinanceRules, type BmCategory, type FranchiseCategory } from '@/data/payout'
 import { actor, clearDraft, getDraft, saveDraft, touchMeta } from '@/pages/payout/business/bmStore'
-import { Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, Field, Input, Modal, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { BmFrame } from './bm'
 import { dateOnly, type SelectEvent, FILTER_ROW, NoteLine } from './shared'
 import { Tabs } from '~/ds/kit'
@@ -85,7 +85,7 @@ export default function BmCategories() {
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         {/* BM categories and the read-only franchise categories: two tables, one card */}
         <div className="shrink-0 border-b border-line px-3 pt-1">
-          <Tabs
+          <Tabs chips
             className="mb-0! border-b-0!"
             value={view}
             onChange={(v: 'bm' | 'fr') => setView(v)}
@@ -122,19 +122,20 @@ export default function BmCategories() {
             { key: 'model', header: 'Business model', cell: (r: BmCategory) => <span className="whitespace-nowrap">{r.businessModel}</span> },
             { key: 'desc', header: 'Description', cell: (r: BmCategory) => <span className="block max-w-[220px] truncate" title={r.description}>{r.description}</span> },
             { key: 'pay', header: 'Applicable payout', cell: (r: BmCategory) => (r.applicablePayout ? 'Yes' : 'No') },
-            { key: 'heads', header: 'Expense heads', cell: (r: BmCategory) => <span className="flex items-center gap-1 whitespace-nowrap" title={r.expenseRules.join(', ')}>{r.expenseRules.slice(0, 2).map((h) => <Badge key={h} tone="info">{h}</Badge>)}{r.expenseRules.length > 2 ? <span className="text-[11px] text-muted">+{r.expenseRules.length - 2}</span> : null}</span> },
+            { key: 'heads', header: 'Expense heads', cell: (r: BmCategory) => <span className="flex items-center gap-1 whitespace-nowrap" title={r.expenseRules.join(', ')}>{r.expenseRules.slice(0, 2).map((h) => <Badge key={h} tone="info">{h}</Badge>)}{r.expenseRules.length > 2 ? <span className="text-caption text-muted">+{r.expenseRules.length - 2}</span> : null}</span> },
             { key: 'share', header: 'Partner share rule', cell: (r: BmCategory) => <span className="block max-w-56 truncate" title={r.partnerShareRule}>{r.partnerShareRule}</span> },
             { key: 'eff', header: 'Effective', cell: (r: BmCategory) => <span className="whitespace-nowrap">{dateOnly(r.effectiveFrom)}</span> },
             { key: 'sites', header: 'Sites', align: 'right', cell: (r: BmCategory) => b.bmSites.filter((s) => s.category === r.code).length },
             { key: 'st', header: 'Status', cell: (r: BmCategory) => <Badge tone={r.status === 'Active' ? 'success' : 'neutral'} dot>{r.status}</Badge> },
             {
               key: 'act',
-              header: '',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: BmCategory) =>
                 canEdit ? (
                   <span className="flex gap-1">
-                    <Button variant="ghost" size="icon-sm" icon="edit" aria-label={`Edit ${r.code}`} title="Edit" onClick={() => setEdit({ form: { ...r }, isNew: false })} />
-                    <Button variant="ghost" size="icon-sm" icon="power" loading={busy === r.code} aria-label={`${r.status === 'Active' ? 'Deactivate' : 'Activate'} ${r.code}`} title={r.status === 'Active' ? 'Deactivate' : 'Activate'} onClick={() => toggle(r)} />
+                    <Button variant="edit-outline" size="sm" icon="edit" aria-label={`Edit ${r.code}`} title="Edit" onClick={() => setEdit({ form: { ...r }, isNew: false })}>Edit</Button>
+                    <Button variant={r.status === 'Active' ? 'danger-outline' : 'success-outline'} size="sm" icon="power" loading={busy === r.code} aria-label={`${r.status === 'Active' ? 'Deactivate' : 'Activate'} ${r.code}`} title={r.status === 'Active' ? 'Deactivate' : 'Activate'} onClick={() => toggle(r)}>{r.status === 'Active' ? 'Deactivate' : 'Activate'}</Button>
                   </span>
                 ) : <span className="text-subtle">—</span>,
             },
@@ -144,7 +145,7 @@ export default function BmCategories() {
         </>
         ) : (
         <>
-        <p className="shrink-0 truncate border-b border-line px-3 py-1.5 text-[12px] text-muted" title="Maintained in the Franchise Model vertical; cannot be selected for BM sites.">
+        <p className="shrink-0 truncate border-b border-line px-3 py-1.5 text-label text-muted" title="Maintained in the Franchise Model vertical; cannot be selected for BM sites.">
           Maintained in the Franchise Model vertical; cannot be selected for BM sites.
         </p>
         <DataTable
@@ -249,7 +250,7 @@ function CategoryModal({ initial, isNew, existing, franchise, onClose }: { initi
         <Field label="Expense rules — applicable heads" required error={e.expenseRules} className="sm:col-span-2">
           <div className="flex flex-wrap gap-4">
             {EXPENSE_HEADS.map((h) => (
-              <label key={h} className="flex items-center gap-1.5 text-[13px] text-ink">
+              <label key={h} className="flex items-center gap-1.5 text-body text-ink">
                 <input type="checkbox" className="accent-brand-600" checked={f.expenseRules.includes(h)} onChange={(x) => set('expenseRules', x.target.checked ? [...f.expenseRules, h] : f.expenseRules.filter((y) => y !== h))} />
                 {h}
               </label>

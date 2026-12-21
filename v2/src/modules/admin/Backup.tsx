@@ -46,14 +46,14 @@ export default function BackupPage() {
   }
 
   const columns: Col<BackupRun>[] = [
-    { key: 'id', header: 'Backup', cell: (b) => <span className="font-mono text-[12px] font-medium text-ink">{b.id}</span>, csv: (b) => b.id },
+    { key: 'id', header: 'Backup', cell: (b) => <span className="font-mono text-label font-medium text-ink">{b.id}</span>, csv: (b) => b.id },
     { key: 'at', header: 'Taken', cell: (b) => <span className="whitespace-nowrap">{fmtDT(b.at)}</span>, csv: (b) => fmtDT(b.at) },
     { key: 'kind', header: 'Type', cell: (b) => b.kind, csv: (b) => b.kind },
     { key: 'scope', header: 'Scope', cell: (b) => b.scope, csv: (b) => b.scope },
     { key: 'size', header: 'Size', align: 'right', cell: (b) => <span className="tabular-nums">{b.sizeMb.toLocaleString('en-IN')} MB</span>, csv: (b) => `${b.sizeMb} MB` },
     { key: 'enc', header: 'Encryption', cell: (b) => <Badge tone={b.encrypted ? 'success' : 'danger'}>{b.encrypted ? 'AES-256' : 'Not encrypted'}</Badge>, csv: (b) => (b.encrypted ? 'AES-256' : 'Not encrypted') },
     { key: 'st', header: 'Status', cell: (b) => <Badge tone={TONE[b.status]} dot>{b.status}</Badge>, csv: (b) => b.status },
-    { key: 'rest', header: 'Last restored', cell: (b) => <span className="text-[12px] text-muted">{b.restoredAt ? `${fmtDT(b.restoredAt)} by ${b.restoredBy}` : '—'}</span>, csv: (b) => (b.restoredAt ? `${fmtDT(b.restoredAt)} by ${b.restoredBy}` : '') },
+    { key: 'rest', header: 'Last restored', cell: (b) => <span className="text-label text-muted">{b.restoredAt ? `${fmtDT(b.restoredAt)} by ${b.restoredBy}` : '—'}</span>, csv: (b) => (b.restoredAt ? `${fmtDT(b.restoredAt)} by ${b.restoredBy}` : '') },
     {
       key: 'act',
       header: '',
@@ -114,7 +114,7 @@ export default function BackupPage() {
                 { label: 'Failed runs', value: sec.backups.filter((b) => b.status === 'Failed').length, tone: 'danger' },
               ]}
             />
-            <p className="mt-2 text-[12px] text-muted">
+            <p className="mt-2 text-label text-muted">
               Schedule and RPO / RTO are set in <Link to="/system-configuration/security-policy" className="font-medium text-brand-700 hover:underline">Security policy › Audit retention &amp; backup schedule</Link>.
             </p>
           </>
@@ -129,7 +129,7 @@ export default function BackupPage() {
         description="Creates an encrypted manual backup. Encryption (AES-256) cannot be turned off."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRunOpen(false)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setRunOpen(false)}>
               Cancel
             </Button>
             <Button icon="play" onClick={runNow}>

@@ -51,7 +51,7 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save address</Button>
         </>
       }
@@ -78,7 +78,7 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
           </Field>
         ) : null}
       </div>
-      {err ? <p className="mt-3 rounded-md bg-danger-50 px-3 py-2 text-[13px] text-danger-700">{err}</p> : null}
+      {err ? <p className="mt-3 rounded-md bg-danger-50 px-3 py-2 text-body text-danger-700">{err}</p> : null}
     </Modal>
   )
 }
@@ -105,7 +105,7 @@ export default function AddressTab() {
           </Button>
         ) : null}
       </div>
-      <p className="truncate text-[12px] text-muted" title="Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.">Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.</p>
+      <p className="truncate text-label text-muted" title="Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.">Saved addresses are reused in Outward Dak. Updating an address never changes past dispatch records — each dispatch keeps the snapshot taken at dispatch time.</p>
       {rows.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((a) => (
@@ -113,28 +113,28 @@ export default function AddressTab() {
               <div className="flex items-start gap-2">
                 <Icon name="mapPin" size={16} className="mt-0.5 shrink-0 text-brand-600" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold text-ink">{a.organization}</div>
-                  <div className="text-[13px] text-ink-soft">{a.name}</div>
-                  <div className="mt-1 text-[12px] text-muted">
+                  <div className="text-body font-semibold text-ink">{a.organization}</div>
+                  <div className="text-body text-ink-soft">{a.name}</div>
+                  <div className="mt-1 text-label text-muted">
                     {a.line1}, {a.city}, {a.state} - {a.pin}
                   </div>
-                  <div className="text-[12px] text-muted">{a.phone}</div>
+                  <div className="text-label text-muted">{a.phone}</div>
                 </div>
-                <span className="text-[11px] font-semibold text-muted">{a.id}</span>
+                <span className="text-caption font-semibold text-muted">{a.id}</span>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 {a.tags.map((t) => (
-                  <span key={t} className="rounded bg-sunken px-1.5 text-[11px] text-ink-soft">{t}</span>
+                  <span key={t} className="rounded bg-sunken px-1.5 text-caption text-ink-soft">{t}</span>
                 ))}
-                <span className="ml-auto text-[11px] text-muted">Updated {a.updatedAt}</span>
+                <span className="ml-auto text-caption text-muted">Updated {a.updatedAt}</span>
               </div>
               <div className="mt-3 flex gap-2">
                 {canEdit ? (
-                  <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(a)}>
+                  <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEditing(a)}>
                     Edit
                   </Button>
                 ) : null}
-                <Button size="sm" variant="secondary" icon="history" onClick={() => setHistId(a.id)} className={a.history.length ? '' : 'opacity-60'}>
+                <Button size="sm" variant="brand-outline" icon="history" onClick={() => setHistId(a.id)} className={a.history.length ? '' : 'opacity-60'}>
                   History ({a.history.length})
                 </Button>
               </div>
@@ -149,13 +149,13 @@ export default function AddressTab() {
       {editing ? <AddressEditor initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} /> : null}
       {hist ? (
         <Modal open size="xl" title={`${hist.id} history`} description={hist.organization} onClose={() => setHistId(null)}>
-          <div className="space-y-2 text-[13px]">
+          <div className="space-y-2 text-body">
             <div className="rounded-md bg-success-50 px-3 py-2">
               <b>Current:</b> {addressSnapshot(hist)}
             </div>
             {[...hist.history].reverse().map((h, i) => (
               <div key={`${h.at}-${i}`} className="rounded-md border border-line px-3 py-2">
-                <div className="text-[12px] text-muted">{fmtDt(h.at)} · {h.by}</div>
+                <div className="text-label text-muted">{fmtDt(h.at)} · {h.by}</div>
                 <div className="text-ink-soft line-through decoration-line-strong">{h.snapshot}</div>
               </div>
             ))}

@@ -137,12 +137,8 @@ export default function InstallationList() {
   const cur = Math.min(page, pages)
   const pageRows = filtered.slice((cur - 1) * size, cur * size)
   const active = KEYS.filter((k) => f(k) && k !== 'history')
-  const [showCharts, setShowCharts] = useState(() => localStorage.getItem('install:charts') === '1')
-  const toggleCharts = () =>
-    setShowCharts((v) => {
-      localStorage.setItem('install:charts', v ? '0' : '1')
-      return !v
-    })
+  // 21.12.2026 (client): the Charts and Insights buttons are removed from this page; the charts stay hidden
+  const showCharts = false as boolean
   const canStart = !isReport && canInstall('Start')
 
   const badge = (label: string, value: number, title: string, on: boolean, go: () => void, tone?: 'info' | 'warning' | 'danger' | 'success' | 'violet') => (
@@ -170,7 +166,7 @@ export default function InstallationList() {
     <div data-fill={showCharts ? undefined : true} data-crisp-page className={`${showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'} ${CRISP_SCOPE}`}>
       <PageHeader
         title="Site installation"
-        breadcrumbs={[{ label: 'Site master', to: link('/master-data/sites') }, { label: 'Site installation' }]}
+        breadcrumbs={[{ label: 'Site master', to: link('/projects/site-master') }, { label: 'Site installation' }]}
         singleLine
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap" title="Readiness, equipment installation, operational activation, documentation and final approval — one workflow shared with the franchise mobile app. Only running records are listed; completed, closed and archived records are under History.">
@@ -187,12 +183,6 @@ export default function InstallationList() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => void installLoader.reload()}>
               Refresh
             </Button>
-            <Button variant="secondary" size="sm" icon="chart" onClick={() => toggleCharts()} aria-pressed={showCharts}>
-              {showCharts ? 'Hide charts' : 'Charts'}
-            </Button>
-            <LinkButton to={link('/projects/ai-overview')} variant="secondary" size="sm" icon="sparkles">
-              Insights
-            </LinkButton>
             {canStart ? (
               <LinkButton to="/projects/installation/new" size="sm" icon="plus">
                 New site installation
@@ -251,7 +241,7 @@ export default function InstallationList() {
 
       <Card className={`${showCharts ? 'flex h-[70vh] flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'} ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -331,7 +321,7 @@ export default function InstallationList() {
             { key: 'frEmail', header: 'FR Email', cell: (x: Item) => <span className="block max-w-[200px] truncate" title={contactOf(x).email}>{contactOf(x).email || '—'}</span> },
             { key: 'loc', header: 'Site Location', cell: ({ row }: Item) => <span className="block max-w-[180px] truncate" title={row?.location}>{row?.location}</span> },
             { key: 'model', header: 'Model', cell: ({ row }: Item) => <span className="whitespace-nowrap">{row?.model}</span> },
-            { key: 'exec', header: 'Executive / CRM', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.executive}<span className="block text-[11px] text-muted">CRM · {r.crmExecutive}</span></span> },
+            { key: 'exec', header: 'Executive / CRM', cell: ({ r }: Item) => <span className="whitespace-nowrap">{r.executive}<span className="block text-caption text-muted">CRM · {r.crmExecutive}</span></span> },
             { key: 'stage', header: 'Current stage', cell: ({ r }: Item) => <span className="whitespace-nowrap">{currentStage(r).n}. {currentStage(r).short}</span> },
             { key: 'pct', header: 'Completion', cell: ({ r }: Item) => <Progress pct={installCompletion(r).pct} className="w-[120px]" /> },
             {
@@ -345,7 +335,7 @@ export default function InstallationList() {
                     <Icon name="image" size={12} className="text-muted" />
                     {pr > 0 ? <Badge tone="warning">{pr} to review</Badge> : null}
                     {rj > 0 ? <Badge tone="danger">{rj} rejected</Badge> : null}
-                    {!pr && !rj ? <span className="text-[12px] text-muted">{r.photos.some((p) => !p.deleted && !p.replacedById) ? 'All reviewed' : 'None yet'}</span> : null}
+                    {!pr && !rj ? <span className="text-label text-muted">{r.photos.some((p) => !p.deleted && !p.replacedById) ? 'All reviewed' : 'None yet'}</span> : null}
                   </span>
                 )
               },
@@ -358,7 +348,7 @@ export default function InstallationList() {
               header: 'Actions',
               ...PIN_ACTIONS,
               cell: ({ r }: Item) => (
-                <LinkButton to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} size="sm" variant="secondary" icon="eye">
+                <LinkButton to={link(`/projects/installation/${encodeURIComponent(r.id)}`)} size="sm" icon="eye" variant="brand-outline">
                   Open
                 </LinkButton>
               ),

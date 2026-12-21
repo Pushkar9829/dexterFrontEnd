@@ -53,7 +53,7 @@ function UserMenu({ compact = false }) {
         <Avatar name={user.name} size={26} />
         <span className={cx("min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none", compact ? "-translate-x-2 opacity-0" : "translate-x-0 opacity-100 delay-75")}>
           <span className="block truncate text-xs leading-4 font-semibold text-white">{user.name}</span>
-          <span className="block truncate text-[11px] leading-4 font-medium text-orange-300">{user.role}</span>
+          <span className="block truncate text-caption leading-4 font-medium text-orange-300">{user.role}</span>
         </span>
         <Icon name="chevronsUpDown" size={13} className={cx("shrink-0 text-slate-400", compact && "hidden")} />
       </button>
@@ -62,18 +62,18 @@ function UserMenu({ compact = false }) {
           <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
             <Avatar name={user.name} size={30} />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-ink">{user.name}</p>
-              <p className="truncate text-[11px] text-muted">{user.email || user.mobile}</p>
+              <p className="truncate text-body font-medium text-ink">{user.name}</p>
+              <p className="truncate text-caption text-muted">{user.email || user.mobile}</p>
             </div>
           </div>
           <div className="p-1">
-            <div className="px-2 py-1.5 text-[11px] text-muted">
+            <div className="px-2 py-1.5 text-caption text-muted">
               Signed in as <span className="font-medium text-ink-soft">{user.role}</span>
             </div>
             <button
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-ink-soft hover:bg-sunken"
               onClick={() => { setOpen(false); navigate("/account"); }}
             >
               <Icon name="user" size={14} />
@@ -83,7 +83,7 @@ function UserMenu({ compact = false }) {
             <button
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-ink-soft hover:bg-sunken"
               onClick={() => { setOpen(false); navigate("/user/help-support"); }}
             >
               <Icon name="message" size={14} />
@@ -92,7 +92,7 @@ function UserMenu({ compact = false }) {
             <button
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-ink-soft hover:bg-sunken"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-ink-soft hover:bg-sunken"
               onClick={() => { setOpen(false); navigate("/user/import-local"); }}
             >
               <Icon name="database" size={14} />
@@ -101,7 +101,7 @@ function UserMenu({ compact = false }) {
             <button
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-danger-700 hover:bg-danger-50 disabled:opacity-60"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-body text-danger-700 hover:bg-danger-50 disabled:opacity-60"
               onClick={signOut}
               disabled={leaving}
             >
@@ -384,7 +384,7 @@ export function DeskFrame({ label, groups: sections, children }) {
               aria-describedby="menu-search-hint"
               // Collapsed, the box disappears and only the search icon shows.
               className={cx(
-                "h-8 w-full rounded-md border pr-8 pl-8 text-[13px] text-white placeholder:text-slate-400 focus:border-white/30 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/10 [&::-webkit-search-cancel-button]:hidden",
+                "h-8 w-full rounded-md border pr-8 pl-8 text-body text-white placeholder:text-slate-400 focus:border-white/30 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/10 [&::-webkit-search-cancel-button]:hidden",
                 compact ? "cursor-pointer border-transparent bg-transparent hover:bg-white/10" : "border-white/10 bg-white/[0.07]",
               )}
             />
@@ -393,7 +393,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                 <Icon name="x" size={12} />
               </button>
             ) : compact ? null : (
-              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-white/20 px-1 text-[10px] leading-4 text-slate-400">/</kbd>
+              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-white/20 px-1 text-caption leading-4 text-slate-400">/</kbd>
             )}
           </label>
           <p id="menu-search-hint" className="sr-only">Type to filter the menu. Enter opens the first match, Escape clears.</p>
@@ -402,7 +402,7 @@ export function DeskFrame({ label, groups: sections, children }) {
         {/* 18.12.2026: no visible scrollbar, open or closed (the menu still scrolls with the wheel / touch / keys) */}
         <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {query.trim() && !shown.length ? (
-            <p className="px-2 py-2 text-[13px] text-slate-400">Nothing in the menu matches “{query.trim()}”.</p>
+            <p className="px-2 py-2 text-body text-slate-400">Nothing in the menu matches “{query.trim()}”.</p>
           ) : null}
           {/* Not searching: one link per group, which opens the group's page of boxes (Overview opens the Dashboard). */}
           {!searching ? sidebarBlocks(shown).map((block, bi) => (
@@ -411,7 +411,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                 compact ? (
                   <div className="mx-2 mb-2 border-t border-white/10" aria-hidden="true" />
                 ) : (
-                  <p className="mb-1 px-2 text-[10.5px] leading-4 font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">{block.heading}</p>
+                  <p className="mb-1 px-2 text-caption leading-4 font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">{block.heading}</p>
                 )
               ) : null}
               <ul className="space-y-0.5">
@@ -425,7 +425,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                         aria-label={compact ? section.title : undefined}
                         aria-current={active ? "page" : undefined}
                         style={{ "--c": toneOf(section) }}
-                        className={cx("nv-item group relative flex items-center gap-2.5 rounded-lg px-2 py-[5px] text-[13px] whitespace-nowrap transition", active && "nv-on")}
+                        className={cx("nv-item group relative flex items-center gap-2.5 rounded-lg px-2 py-[5px] text-body whitespace-nowrap transition", active && "nv-on")}
                       >
                         {/* Navy Pro: each section's own colour tile; the open one is filled in that colour, with a bar. */}
                         <span className="nv-ic grid h-7 w-7 shrink-0 place-items-center rounded-lg transition">
@@ -433,7 +433,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                         </span>
                         <span className={cx("flex-1 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none", compact ? "-translate-x-2 opacity-0" : "translate-x-0 opacity-100 delay-75")}>{section.title}</span>
                         {badge ? (
-                          <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums", compact && "absolute left-6 -mt-4 ml-0")}>
+                          <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums", compact && "absolute left-6 -mt-4 ml-0")}>
                             {badge > 99 ? "99+" : badge}
                           </span>
                         ) : null}
@@ -448,7 +448,7 @@ export function DeskFrame({ label, groups: sections, children }) {
           {searching ? shown.map((section) => {
             return (
             <div key={section.title} className="mt-2 border-t border-white/10 pt-2 first:mt-0 first:border-t-0 first:pt-0">
-              <p className="flex w-full items-center gap-2 px-2.5 py-1 text-[12px] leading-4 font-semibold whitespace-nowrap text-white">
+              <p className="flex w-full items-center gap-2 px-2.5 py-1 text-label leading-4 font-semibold whitespace-nowrap text-white">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-white" style={{ background: toneOf(section) }}>
                   <Icon name={section.icon || "layers"} size={13} />
                 </span>
@@ -463,7 +463,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                       end={link.end}
                       aria-label={compact ? link.label : undefined}
                       className={({ isActive }) => cx(
-                        "group relative flex items-start gap-2 rounded-md px-3 py-1.5 text-[13px] leading-snug transition",
+                        "group relative flex items-start gap-2 rounded-md px-3 py-1.5 text-body leading-snug transition",
                         isActive ? "bg-white/10 font-medium text-white" : "font-normal text-slate-300 hover:bg-white/[0.06] hover:text-white",
                         link === firstMatch && !isActive && "bg-white/[0.08] text-white",
                       )}
@@ -473,7 +473,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                           <Icon name={link.icon} size={15} className={cx("mt-px shrink-0", isActive ? "text-white" : "text-slate-500 group-hover:text-slate-300")} />
                           <span className={cx("transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none", compact ? "-translate-x-2 opacity-0" : "translate-x-0 opacity-100 delay-75")}>{link.label}</span>
                           {link.badge ? (
-                            <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums", compact && "absolute left-7 -mt-4 ml-0")}>
+                            <span className={cx("ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums", compact && "absolute left-7 -mt-4 ml-0")}>
                               {link.badge > 99 ? "99+" : link.badge}
                             </span>
                           ) : null}

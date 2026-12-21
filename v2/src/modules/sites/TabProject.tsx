@@ -38,16 +38,16 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
           {row.pending.length ? (
             <div className="flex flex-wrap gap-2">
               {row.pending.map((x) => (
-                <Link key={x.cat} to={rl(x.to)} className="rounded-lg border border-warning-600/25 bg-warning-50 px-2.5 py-1.5 text-[12px] hover:border-warning-600/60">
+                <Link key={x.cat} to={rl(x.to)} className="rounded-lg border border-warning-600/25 bg-warning-50 px-2.5 py-1.5 text-label hover:border-warning-600/60">
                   <span className="font-medium text-warning-700">{x.cat}</span>
-                  <span className="block text-[11px] text-muted">Details in {PENDING_MODULE[x.cat]}</span>
+                  <span className="block text-caption text-muted">Details in {PENDING_MODULE[x.cat]}</span>
                 </Link>
               ))}
             </div>
           ) : (
-            <p className="text-[13px] text-muted">{row.lifecycle === 'Completed' ? 'All mandatory project activities and approvals are complete.' : 'No pending module is shown for closed or archived records.'}</p>
+            <p className="text-body text-muted">{row.lifecycle === 'Completed' ? 'All mandatory project activities and approvals are complete.' : 'No pending module is shown for closed or archived records.'}</p>
           )}
-          <p className="mt-2 text-[11px] text-muted">Only the consolidated category is shown here; the detail stays in the linked module.</p>
+          <p className="mt-2 text-caption text-muted">Only the consolidated category is shown here; the detail stays in the linked module.</p>
         </div>
       </Panel>
 
@@ -57,7 +57,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
           icon="folder"
           action={
             canEdit ? (
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>
+              <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEditing(true)}>
                 Edit
               </Button>
             ) : null
@@ -87,7 +87,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
           action={
             canClose ? (
               p.closure ? (
-                <Button size="sm" variant="secondary" icon="refresh" onClick={() => setClosing('restore')}>
+                <Button size="sm" variant="success-outline" icon="refresh" onClick={() => setClosing('restore')}>
                   Restore
                 </Button>
               ) : (
@@ -105,9 +105,9 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
         >
           <div className="px-4 py-3">
             <Status s={row.lifecycle} dot />
-            <p className="mt-2 text-[13px] text-muted">{LIFECYCLE_MEANING[row.lifecycle]}</p>
+            <p className="mt-2 text-body text-muted">{LIFECYCLE_MEANING[row.lifecycle]}</p>
             {p.closure ? (
-              <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-[13px]">
+              <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-body">
                 {p.closure.status} on {dTime(p.closure.at)} by {p.closure.by}: {p.closure.reason}
               </p>
             ) : null}
@@ -131,7 +131,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
           description="Every change keeps the old and new mapping"
           action={
             canEdit ? (
-              <Button size="sm" variant="secondary" icon="users" onClick={() => setOwner('Project Executive')}>
+              <Button size="sm" variant="edit-outline" icon="users" onClick={() => setOwner('Project Executive')}>
                 Change
               </Button>
             ) : null
@@ -159,7 +159,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
                 value: row.install ? (
                   <Link to={rl(`/projects/installation/${enc(row.install.id)}`)} className="inline-flex items-center gap-1 hover:underline">
                     <Status s={row.install.status} />
-                    {row.install.locked ? <span className="text-[11px] text-muted">Locked</span> : null}
+                    {row.install.locked ? <span className="text-caption text-muted">Locked</span> : null}
                   </Link>
                 ) : (
                   <Status s={site.installation} />
@@ -173,7 +173,7 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
         <Panel title="Completion dependencies" icon="checkCircle" description="Completed only when every mandatory step and approval is complete">
           <ul className="divide-y divide-line">
             {COMPLETION_STEPS.map((c) => (
-              <li key={c.key} className="flex items-center justify-between gap-3 px-4 py-1.5 text-[13px]">
+              <li key={c.key} className="flex items-center justify-between gap-3 px-4 py-1.5 text-body">
                 <span className="min-w-0 truncate text-ink-soft" title={c.label}>{c.label}</span>
                 <Status s={site.steps[c.key]?.status ?? 'Not Started'} />
               </li>
@@ -184,17 +184,17 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
         )}
 
         <Panel title="Ownership and mapping history" icon="history" description="Old mappings are never deleted">
-          <ul className="space-y-2 px-4 py-3 text-[13px]">
+          <ul className="space-y-2 px-4 py-3 text-body">
             {p.ownership.map((o) => (
               <li key={o.id} className="rounded-lg bg-sunken px-3 py-2">
                 <span className="font-medium">{o.field}</span>: {o.from || '—'} → {o.to}
-                <span className="block text-[11px] text-muted">{dTime(o.at)} · {o.by} · {o.reason}</span>
+                <span className="block text-caption text-muted">{dTime(o.at)} · {o.by} · {o.reason}</span>
               </li>
             ))}
             {(siteView ? [] : node?.history ?? []).map((h) => (
               <li key={h.id} className="rounded-lg bg-sunken px-3 py-2">
                 <span className="font-medium">Parent franchise group</span>: {h.from ? `${h.from.kind} ${h.from.name}` : '—'} → {h.to.kind} {h.to.name}
-                <span className="block text-[11px] text-muted">{dTime(h.at)} · {h.by} · {h.reason}</span>
+                <span className="block text-caption text-muted">{dTime(h.at)} · {h.by} · {h.reason}</span>
               </li>
             ))}
             {!p.ownership.length && (siteView || !node?.history.length) ? <li className="text-muted">No ownership changes recorded.</li> : null}
@@ -237,7 +237,7 @@ function EditModal({ row, onClose }: { row: SiteMasterRow; onClose: () => void }
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button icon="check" loading={busy} disabled={!!loiErr || busy} onClick={save}>
@@ -246,7 +246,7 @@ function EditModal({ row, onClose }: { row: SiteMasterRow; onClose: () => void }
         </>
       }
     >
-      {err ? <p className="mb-3 text-[13px] text-danger-700" role="alert">{err}</p> : null}
+      {err ? <p className="mb-3 text-body text-danger-700" role="alert">{err}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="LOI number" required error={loiErr} hint="Must be unique across all sites" htmlFor="pj-loi">
           <Input id="pj-loi" invalid={!!loiErr} value={d.loiNumber} onChange={on('loiNumber')} />
@@ -302,7 +302,7 @@ function OwnershipModal({ row, initial, onClose }: { row: SiteMasterRow; initial
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} disabled={!to.trim() || !reason.trim() || busy} onClick={submit}>
@@ -318,7 +318,7 @@ function OwnershipModal({ row, initial, onClose }: { row: SiteMasterRow; initial
             <option>Site Owner</option>
           </Select>
         </Field>
-        <p className="text-[13px] text-muted">
+        <p className="text-body text-muted">
           Current: <span className="font-medium text-ink">{cur || '—'}</span>
         </p>
         {field === 'Project Executive' ? (
@@ -338,7 +338,7 @@ function OwnershipModal({ row, initial, onClose }: { row: SiteMasterRow; initial
         <Field label="Reason" required error={err} htmlFor="own-reason">
           <Textarea id="own-reason" invalid={!!err} value={reason} onChange={(e: { target: { value: string } }) => (setReason(e.target.value), setErr(''))} />
         </Field>
-        <p className="text-[11px] text-muted">Parent franchise group (MF / SMF) changes go through Franchises › Transfers so the NOC and approvals are captured.</p>
+        <p className="text-caption text-muted">Parent franchise group (MF / SMF) changes go through Franchises › Transfers so the NOC and approvals are captured.</p>
       </div>
     </Modal>
   )
@@ -367,7 +367,7 @@ function ClosureModal({ row, mode, onClose }: { row: SiteMasterRow; mode: 'Close
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button variant={mode === 'restore' ? 'primary' : 'danger'} loading={busy} disabled={!reason.trim() || busy} onClick={submit}>

@@ -66,7 +66,7 @@ export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean;
       description="For outcome, approver, parent task and attachments use the full form."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="check" loading={busy} onClick={save}>

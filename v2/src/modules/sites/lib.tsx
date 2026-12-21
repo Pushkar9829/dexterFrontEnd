@@ -32,7 +32,7 @@ export const toneOf = (s?: string) => (s ? (TONES[s] ?? 'neutral') : 'neutral')
 
 /** Empty core fields read "Pending" (they fill in as onboarding progresses). */
 export function PendingText() {
-  return <span className="text-[12px] font-medium text-warning-700">Pending</span>
+  return <span className="text-label font-medium text-warning-700">Pending</span>
 }
 export function Val({ v }: { v?: string | number | null }) {
   return v === undefined || v === null || v === '' ? <PendingText /> : <>{v}</>
@@ -48,7 +48,7 @@ export function Progress({ pct, className = '' }: { pct: number; className?: str
       <span className="h-1.5 w-full min-w-14 overflow-hidden rounded-full bg-sunken">
         <span className={`block h-full rounded-full ${fill}`} style={{ width: `${Math.min(100, pct)}%` }} />
       </span>
-      <span className="w-9 shrink-0 text-right text-[11px] font-medium text-ink-soft tabular-nums">{pct}%</span>
+      <span className="w-9 shrink-0 text-right text-caption font-medium text-ink-soft tabular-nums">{pct}%</span>
     </span>
   )
 }
@@ -62,8 +62,8 @@ export function Facts({ items, cols = 4 }: { items: ({ label: string; value: Rea
         const x = it as { label: string; value: ReactNode; wide?: boolean }
         return (
           <div key={x.label} className={`min-w-0 ${x.wide ? 'sm:col-span-full' : ''}`}>
-            <dt className="text-[11px] text-muted">{x.label}</dt>
-            <dd className="mt-0.5 text-[13px] break-words text-ink">{x.value ?? <span className="text-subtle">—</span>}</dd>
+            <dt className="text-caption text-muted">{x.label}</dt>
+            <dd className="mt-0.5 text-body break-words text-ink">{x.value ?? <span className="text-subtle">—</span>}</dd>
           </div>
         )
       })}
@@ -84,7 +84,7 @@ export function Panel({ title, description, icon, action, children, className = 
 /** Small "x" chip for an active filter. */
 export function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <button type="button" onClick={onClear} className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-50 px-2 text-[11px] font-medium text-brand-700 ring-1 ring-brand-600/20 ring-inset hover:bg-brand-100" aria-label={`Remove filter ${label}`}>
+    <button type="button" onClick={onClear} className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-50 px-2 text-caption font-medium text-brand-700 ring-1 ring-brand-600/20 ring-inset hover:bg-brand-100" aria-label={`Remove filter ${label}`}>
       {label}
       <span aria-hidden="true">×</span>
     </button>
@@ -116,7 +116,7 @@ export function useSitesReady() {
 export function RupeeInput({ id, value, onChange, invalid }: { id?: string; value: number | null; onChange: (rupees: number | null) => void; invalid?: boolean }) {
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-[13px] text-muted">₹</span>
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body text-muted">₹</span>
       <Input
         id={id}
         inputMode="numeric"

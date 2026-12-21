@@ -111,12 +111,12 @@ export default function FranchiseRecord() {
               Network profile
             </Button>
             {canChangeStatus && !locked ? (
-              <Button variant="secondary" size="sm" icon="refresh" onClick={() => setStatusOpen(true)}>
+              <Button variant="edit-outline" size="sm" icon="refresh" onClick={() => setStatusOpen(true)}>
                 Change status
               </Button>
             ) : null}
             {canEdit && !locked ? (
-              <Button size="sm" icon="edit" onClick={() => setEditing(true)}>
+              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
                 Edit details
               </Button>
             ) : null}
@@ -162,7 +162,7 @@ export default function FranchiseRecord() {
           <ReportPart rep={rep}>
             {(r) => (
               // client 11.12.2026: the summary only; each site's full detail opens in Site master
-              r.sites.length ? <SitesSummary r={r} onOpen={(siteId) => navigate(`/master-data/sites/${encodeURIComponent(siteId)}`)} /> : <SiteCards r={r} />
+              r.sites.length ? <SitesSummary r={r} onOpen={(siteId) => navigate(`/projects/site-master/${encodeURIComponent(siteId)}`)} /> : <SiteCards r={r} />
             )}
           </ReportPart>
         ) : null}
@@ -235,7 +235,7 @@ function FlowOverview({ f, rep }: { f: ApiFranchise; rep: ReportLoad }) {
               { label: 'Network status', value: <ToneBadge map={NETWORK_TONE} value={f.status} /> },
               { label: 'KYC', value: <ToneBadge map={FR_KYC_TONE} value={f.kyc} /> },
               ...(f.appGst ? [{ label: 'GST certificate', value: <GstSummary gst={f.appGst} /> }] : []),
-              { label: 'Application', value: app ? <Link className="text-brand-700 hover:underline tabular-nums" to={`/onboarding/applications/${encodeURIComponent(app.appId)}`}>{app.appId}</Link> : undefined },
+              { label: 'Application', value: app ? <Link className="text-brand-700 hover:underline tabular-nums" to={`/franchise/registrations/${encodeURIComponent(app.appId)}`}>{app.appId}</Link> : undefined },
               { label: 'Approved', value: app?.decision ? `${fmtDateTime(app.decision.at)} by ${app.decision.by}` : undefined },
               { label: 'Created', value: f.createdAt ? `${fmtDateTime(f.createdAt)}${f.createdByName || f.createdBy ? ` by ${f.createdByName || f.createdBy}` : ''}` : undefined },
             ]}
@@ -279,7 +279,7 @@ export function Overview({ f, onEditDossier }: { f: ApiFranchise; onEditDossier?
             { label: 'ATMs', value: <span className="tabular-nums">{(f.atms ?? 0).toLocaleString('en-IN')}</span> },
             // client 09.12.2026: the Site ID from the registration form, shown until the site record is created
             ...(!f.atms && (f as { dossier?: { siteNumber?: string } }).dossier?.siteNumber
-              ? [{ label: 'Site ID', value: <span className="tabular-nums">{(f as { dossier?: { siteNumber?: string } }).dossier!.siteNumber} <span className="text-[12px] text-muted">· not created yet (Start site installation)</span></span> }]
+              ? [{ label: 'Site ID', value: <span className="tabular-nums">{(f as { dossier?: { siteNumber?: string } }).dossier!.siteNumber} <span className="text-label text-muted">· not created yet (Start site installation)</span></span> }]
               : []),
           ]}
         />
@@ -359,9 +359,9 @@ function SiteMasterCard({ frId, proposed }: { frId: string; proposed?: string })
       ) : (
         <div className="divide-y divide-line">
           {sites.map((s) => (
-            <div key={s.siteId} className="px-4 py-2.5 text-[13px]">
+            <div key={s.siteId} className="px-4 py-2.5 text-body">
               <div className="mb-1 flex flex-wrap items-center gap-2">
-                <button type="button" className="font-medium text-brand-700 tabular-nums hover:underline" onClick={() => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}>
+                <button type="button" className="font-medium text-brand-700 tabular-nums hover:underline" onClick={() => navigate(`/projects/site-master/${encodeURIComponent(s.siteId)}`)}>
                   Site {s.siteId} · ATM {s.atmId || 'not assigned yet'}
                 </button>
                 {s.plan ? <Badge>{s.plan}</Badge> : null}
@@ -454,7 +454,7 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
       }
       csv={{ name: `${f.frId}-network`, headers: ['Franchise ID', 'Name', 'Tier', 'Code', 'City', 'State', 'ATMs', 'Status'], row: (c) => [c.frId, c.name, c.tier, c.code, c.city, c.state, String(c.atms ?? 0), c.status] }}
       columns={[
-        { key: 'name', header: 'Franchise', cell: (c) => <span className="block"><span className="block font-medium text-ink">{c.name}</span><span className="block text-[11px] text-muted tabular-nums">{c.frId} · {c.code}</span></span> },
+        { key: 'name', header: 'Franchise', cell: (c) => <span className="block"><span className="block font-medium text-ink">{c.name}</span><span className="block text-caption text-muted tabular-nums">{c.frId} · {c.code}</span></span> },
         { key: 'tier', header: 'Tier', cell: (c) => <Badge tone="indigo">{TIER_SHORT[c.tier]}</Badge> },
         { key: 'loc', header: 'Location', cell: (c) => `${c.city}, ${c.state}` },
         { key: 'atms', header: 'ATMs', align: 'right', cell: (c) => <span className="tabular-nums">{c.atms ?? 0}</span> },
@@ -474,11 +474,11 @@ function OnboardingStrip({ f, r }: { f: ApiFranchise; r?: Report | null }) {
   const siteIds = sites.length ? sites.map((s) => s.siteId).join(', ') : d.siteNumber
   const atmIds = sites.map((s) => s.atmId).filter(Boolean).join(', ')
   const items: { label: string; value: React.ReactNode }[] = [
-    { label: 'KYC case', value: r?.kyc ? <Link className="text-brand-700 tabular-nums hover:underline" to={`/kyc/verification/${encodeURIComponent(r.kyc.caseId)}`}>{r.kyc.caseId}</Link> : undefined },
+    { label: 'KYC case', value: r?.kyc ? <Link className="text-brand-700 tabular-nums hover:underline" to={`/franchise/kyc/${encodeURIComponent(r.kyc.caseId)}`}>{r.kyc.caseId}</Link> : undefined },
     { label: 'FR System Code', value: f.code ? <span className="tabular-nums">{f.code}</span> : undefined },
     { label: 'FR Name', value: f.name },
     { label: 'Site ID', value: siteIds ? <span className="tabular-nums">{siteIds}</span> : undefined },
-    { label: 'ATM ID', value: atmIds ? <span className="font-mono text-[12.5px]">{atmIds}</span> : <span className="text-muted">Not assigned yet</span> },
+    { label: 'ATM ID', value: atmIds ? <span className="font-mono text-body">{atmIds}</span> : <span className="text-muted">Not assigned yet</span> },
     { label: 'Site Sourced By', value: d.siteSourcedBy },
     { label: 'Site Sourcing Code', value: d.sourcingCode ? <span className="tabular-nums">{d.sourcingCode}</span> : undefined },
   ]
@@ -489,7 +489,7 @@ function OnboardingStrip({ f, r }: { f: ApiFranchise; r?: Report | null }) {
         {items.map((x) => (
           <div key={x.label} className="min-w-0">
             <dt className="text-xs text-muted">{x.label}</dt>
-            <dd className="text-[13px] break-words text-ink">{x.value ?? <span className="text-subtle">—</span>}</dd>
+            <dd className="text-body break-words text-ink">{x.value ?? <span className="text-subtle">—</span>}</dd>
           </div>
         ))}
       </dl>
@@ -507,18 +507,18 @@ export function KycTab({ f }: { f: ApiFranchise }) {
       load={() => get<Page<KycCase>>('/onboarding/kyc', { franchiseId: f.frId, limit: 100 }).then((r) => r.items)}
       deps={[f.frId]}
       rowKey={(k) => k.caseId}
-      onRowClick={(k) => navigate(`/kyc/verification/${encodeURIComponent(k.caseId)}`)}
+      onRowClick={(k) => navigate(`/franchise/kyc/${encodeURIComponent(k.caseId)}`)}
       empty={{ title: 'No KYC case for this franchise', description: `KYC status on the record: ${f.kyc}.` }}
       action={
         // POST /onboarding/kyc needs Onboarding › Create.
         !MASTER_VIEW_ONLY && allowOnb('Create') ? (
-          <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/kyc/upload?franchiseId=${encodeURIComponent(f.frId)}`)}>
+          <Button size="sm" variant="brand-outline" icon="plus" onClick={() => navigate(`/franchise/kyc/upload?franchiseId=${encodeURIComponent(f.frId)}`)}>
             Open KYC case
           </Button>
         ) : null
       }
       columns={[
-        { key: 'case', header: 'Case', cell: (k) => <span className="block"><span className="block font-medium text-ink tabular-nums">{k.caseId}</span><span className="block text-[11px] text-muted">{k.loi}</span></span> },
+        { key: 'case', header: 'Case', cell: (k) => <span className="block"><span className="block font-medium text-ink tabular-nums">{k.caseId}</span><span className="block text-caption text-muted">{k.loi}</span></span> },
         { key: 'app', header: 'Applicant', cell: (k) => k.applicant },
         { key: 'pan', header: 'PAN', cell: (k) => <span className="tabular-nums">{k.fields?.pan ?? '—'}</span> },
         { key: 'sub', header: 'Submitted', cell: (k) => <span className="whitespace-nowrap text-muted">{fmtDateTime(k.submittedAt)}</span> },
@@ -553,9 +553,9 @@ function TransfersTab({ f }: { f: ApiFranchise }) {
       }
       csv={{ name: `${f.frId}-transfers`, headers: ['Transfer', 'Type', 'Scope', 'From', 'To', 'Requested on', 'Requested by', 'Effective', 'Status'], row: (t) => [t.transferId, t.type, t.scope, parentText(t.current), parentText(t.next), fmtDateTime(t.requestedOn), t.requestedBy ?? '', t.effectiveDate ?? '', t.status] }}
       columns={[
-        { key: 'id', header: 'Transfer', cell: (t) => <span className="block"><span className="block font-medium text-ink tabular-nums">{t.transferId}</span><span className="block text-[11px] text-muted">{t.type} · {t.scope}</span></span> },
+        { key: 'id', header: 'Transfer', cell: (t) => <span className="block"><span className="block font-medium text-ink tabular-nums">{t.transferId}</span><span className="block text-caption text-muted">{t.type} · {t.scope}</span></span> },
         { key: 'from', header: 'From → to', cell: (t) => <span className="block max-w-[22rem] truncate" title={`${parentText(t.current)} → ${parentText(t.next)}`}>{parentText(t.current)} → {parentText(t.next)}</span> },
-        { key: 'on', header: 'Requested', cell: (t) => <span className="block whitespace-nowrap"><span className="block">{fmtDate(t.requestedOn)}</span><span className="block text-[11px] text-muted">{t.requestedBy}</span></span> },
+        { key: 'on', header: 'Requested', cell: (t) => <span className="block whitespace-nowrap"><span className="block">{fmtDate(t.requestedOn)}</span><span className="block text-caption text-muted">{t.requestedBy}</span></span> },
         { key: 'eff', header: 'Effective', cell: (t) => (t.effectiveDate ? fmtDate(t.effectiveDate) : '—') },
         { key: 'status', header: 'Status', cell: (t) => <ToneBadge map={TRANSFER_TONE} value={t.status} /> },
       ]}
@@ -624,7 +624,7 @@ function HistoryTab({ f }: { f: ApiFranchise }) {
             { key: 'at', header: 'Date', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="whitespace-nowrap">{fmtDateTime(m.at)}</span> },
             { key: 'from', header: 'Previous parent', cell: (m: NonNullable<History['mappingHistory']>[number]) => parentText(m.from) },
             { key: 'to', header: 'New parent', cell: (m: NonNullable<History['mappingHistory']>[number]) => parentText(m.to) },
-            { key: 'by', header: 'By', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block"><span className="block">{m.by}</span>{m.approvedBy ? <span className="block text-[11px] text-muted">Approved by {m.approvedBy}</span> : null}</span> },
+            { key: 'by', header: 'By', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block"><span className="block">{m.by}</span>{m.approvedBy ? <span className="block text-caption text-muted">Approved by {m.approvedBy}</span> : null}</span> },
             { key: 'reason', header: 'Reason', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block max-w-[20rem] whitespace-normal">{m.reason}{m.transferId ? <Link className="ml-1 text-brand-700 hover:underline" to={`/franchise/transfers/${encodeURIComponent(m.transferId)}`}>{m.transferId}</Link> : null}</span> },
           ]}
         />
@@ -733,7 +733,7 @@ export function EditModal({ f, onClose, onSaved }: { f: ApiFranchise; onClose: (
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={save}>
@@ -818,7 +818,7 @@ function StatusModal({ f, onClose, onSaved }: { f: ApiFranchise; onClose: () => 
       onClose={busy ? undefined : onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={save} disabled={!options.length}>

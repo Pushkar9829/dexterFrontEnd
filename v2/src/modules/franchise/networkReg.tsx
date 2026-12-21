@@ -309,7 +309,7 @@ export function RegSections({
                   <Input value={form.entity || '—'} disabled readOnly />
                 </Field>
                 {onRequestEntityChange ? (
-                  <button type="button" onClick={onRequestEntityChange} className="mb-5 h-9 rounded-md border border-line bg-white px-3 text-[12px] font-medium text-ink hover:bg-sunken">
+                  <button type="button" onClick={onRequestEntityChange} className="mb-5 h-9 rounded-md border border-line bg-white px-3 text-label font-medium text-ink hover:bg-sunken">
                     Request entity change
                   </button>
                 ) : null}
@@ -318,7 +318,7 @@ export function RegSections({
               <Pills label="Entity type *" value={form.entity} options={ENTITY_TYPES} onChange={(v) => set({ entity: v })} error={errors.entity} disabled={disabled} />
             )}
             {form.entity ? (
-              <p className="mt-3 text-[12px] text-muted">
+              <p className="mt-3 text-label text-muted">
                 Required documents for <b className="text-ink">{form.entity}</b>: {docs.join(', ')}
               </p>
             ) : null}
@@ -392,7 +392,7 @@ export function RegSections({
             {[...docs, ...(form.entity ? ['Other'] : [])].map((d) => (
               <Field key={d} label={d === 'Other' ? 'Other document (optional)' : d} required={d !== 'Other'}>
                 {disabled ? (
-                  <p className="text-[13px] text-ink">{form.docs[d]?.name ?? <span className="text-subtle">Not uploaded</span>}</p>
+                  <p className="text-body text-ink">{form.docs[d]?.name ?? <span className="text-subtle">Not uploaded</span>}</p>
                 ) : (
                   <FileField
                     value={form.docs[d] ? { name: form.docs[d]!.name, size: form.docs[d]!.size, fileId: form.docs[d]!.fileId } : null}
@@ -405,7 +405,7 @@ export function RegSections({
                 )}
               </Field>
             ))}
-            {regRef && !apiEnabled ? <p className="text-[11px] text-muted sm:col-span-2">No backend: only the file names are kept.</p> : null}
+            {regRef && !apiEnabled ? <p className="text-caption text-muted sm:col-span-2">No backend: only the file names are kept.</p> : null}
           </div>
         </Card>
       ) : null}

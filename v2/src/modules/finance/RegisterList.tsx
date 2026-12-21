@@ -66,7 +66,7 @@ export function ViewOnlyBanner() {
   const role = useRole()
   if (allow('Create') || allow('Edit') || allow('Approve')) return null
   return (
-    <Alert tone="warning" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+    <Alert tone="warning" className="mb-2 shrink-0 !py-1.5 text-label">
       <span className="block truncate" title={`Your role (${role}) cannot create, edit or approve in Finance.`}>
         View only: your role ({role}) cannot create, edit or approve in Finance.
       </span>
@@ -276,42 +276,42 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         const decide = !report && !!sr.stage && (canApprove || canReject)
         return (
           <span className="flex items-center gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+            {/* 19.12.2026 (design system): Open first on every row, then Print / pay / decide / delete */}
+            <Button size="sm" icon="eye" onClick={() => open(r)} variant="brand-outline">
+              Open
+            </Button>
             {cfg.key === 'gst-invoices' ? (
               <Button size="sm" variant="secondary" icon="printer" aria-label={`Print ${r.recordId}`} title="View / print invoice" onClick={() => print(r)}>
                 Print
               </Button>
             ) : null}
             {canPay && (r.status === 'Draft' || r.status === 'Rejected') ? (
-              <Button size="sm" variant="secondary" icon="wallet" loading={b('pay')} onClick={() => startPay(r)}>
+              <Button size="sm" variant={r.data.paymentStatus === cfg.payment!.paid ? 'danger-outline' : 'success-outline'} icon="wallet" loading={b('pay')} onClick={() => startPay(r)}>
                 {r.data.paymentStatus === cfg.payment!.paid ? 'Mark unpaid' : 'Mark paid'}
               </Button>
             ) : null}
             {decide ? (
               !sr.can ? (
-                <span className="text-[11px] whitespace-nowrap text-muted" title={isMaker(r) ? 'Maker-checker: another user approves records you created or submitted' : twoStage ? 'Finance verifies first, then an Admin gives the final approval' : undefined}>
+                <span className="ml-1 text-caption whitespace-nowrap text-muted" title={isMaker(r) ? 'Maker-checker: another user approves records you created or submitted' : twoStage ? 'Finance verifies first, then an Admin gives the final approval' : undefined}>
                   {sr.reason || (isMaker(r) ? 'Your record' : 'Waiting')}
                 </span>
               ) : (
                 <>
                   {canApprove || sr.stage === 'verify' ? (
-                    <Button size="sm" icon="check" onClick={() => (setReason(''), setApproving(r))}>
+                    <Button size="sm" icon="check" variant="success-outline" onClick={() => (setReason(''), setApproving(r))}>
                       {sr.stage === 'verify' ? 'Verify' : 'Approve'}
                     </Button>
                   ) : null}
                   {canReject ? (
-                    <Button size="sm" variant="danger-outline" icon="x" onClick={() => (setReason(''), setRejecting(r))}>
+                    <Button size="sm" icon="x" onClick={() => (setReason(''), setRejecting(r))} variant="danger-outline">
                       Reject
                     </Button>
                   ) : null}
                 </>
               )
-            ) : (
-              <Button size="sm" variant="secondary" icon="eye" onClick={() => open(r)}>
-                Open
-              </Button>
-            )}
+            ) : null}
             {canDelete && isDeletable(r) ? (
-              <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.recordId}`} title="Delete draft" onClick={() => setDeleting(r)}>
+              <Button size="sm" icon="trash" aria-label={`Delete ${r.recordId}`} title="Delete draft" onClick={() => setDeleting(r)} variant="danger-outline">
                 Delete
               </Button>
             ) : null}
@@ -411,7 +411,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         }
       />
       {report && cfg.reportSubtitle ? (
-        <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title={cfg.reportSubtitle}>
+        <p className="-mt-2 mb-2 shrink-0 truncate text-label text-muted" title={cfg.reportSubtitle}>
           {cfg.reportSubtitle}
         </p>
       ) : null}
@@ -420,7 +420,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(list.data?.total ?? 0).toLocaleString('en-IN')}</span> {list.data?.total === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -513,7 +513,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         description={approving && stageRights(approving).stage === 'verify' ? 'Finance verification: the record then goes to an Admin for the final approval.' : cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN). Later changes need a correction, which cancels the IRN.' : 'Approval locks the record; later changes go through a correction with a reason.'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setApproving(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setApproving(null)}>
               Cancel
             </Button>
             {(() => {
@@ -539,7 +539,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         description="The maker sees this reason and can correct and resubmit."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRejecting(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setRejecting(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={!!rejecting && busy === `reject:${rejecting.recordId}`} disabled={reason.trim().length < 3} onClick={() => rejecting && run(rejecting, 'reject', () => post(`${path(rejecting)}/reject`, { reason: reason.trim() }), `${rejecting.recordId} rejected`, 'Could not reject')}>
@@ -569,7 +569,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
           description="Saved on the draft; it goes for approval with the record. Approved records change through a correction."
           footer={
             <>
-              <Button variant="secondary" onClick={() => setPaying(null)}>
+              <Button variant="danger-outline" icon="x" onClick={() => setPaying(null)}>
                 Cancel
               </Button>
               <Button icon="wallet" loading={!!paying && busy === `pay:${paying.recordId}`} disabled={payInvalid} onClick={() => paying && savePay(paying)}>

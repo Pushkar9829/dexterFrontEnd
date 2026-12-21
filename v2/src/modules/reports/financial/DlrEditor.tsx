@@ -71,15 +71,15 @@ export function DlrEditor({ kind, atmId, rows, cols, onCancel, onSaved }: { kind
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3.5 py-2">
-        <span className="text-[13px] font-semibold text-ink">
+        <span className="text-body font-semibold text-ink">
           Edit {kind.toUpperCase()} · {atmId}
         </span>
-        <span className="text-[12px] text-muted">{draft.length} rows · Saving replaces this ATM's sheet</span>
+        <span className="text-label text-muted">{draft.length} rows · Saving replaces this ATM's sheet</span>
         <span className="flex flex-wrap gap-2 sm:ml-auto">
           <Button variant="secondary" size="sm" icon="plus" onClick={add}>
             Add row
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
+          <Button variant="danger-outline" icon="x" size="sm" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
           <Button size="sm" icon="check" onClick={save} loading={busy}>
@@ -97,7 +97,7 @@ export function DlrEditor({ kind, atmId, rows, cols, onCancel, onSaved }: { kind
         </Alert>
       ) : null}
       <div className="scrollbar-thin overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 120 + cols.length * 150 }}>
+        <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 120 + cols.length * 150 }}>
           <thead>
             <tr>
               <th className="border-b border-line bg-sunken px-2 py-2 text-left font-semibold">#</th>

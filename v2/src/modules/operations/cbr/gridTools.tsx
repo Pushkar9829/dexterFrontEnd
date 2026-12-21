@@ -114,7 +114,7 @@ export function GridTools<T>({ cols, g }: { cols: Col<T>[]; g: ReturnType<typeof
             .filter((c) => c.filterable)
             .map((c) => (
               <label key={c.key} className="block">
-                <span className="mb-1 block text-[12px] font-medium text-ink">{c.label}</span>
+                <span className="mb-1 block text-label font-medium text-ink">{c.label}</span>
                 <Input value={g.filters[c.key] ?? ''} onChange={onSelect((v) => g.setFilters((f) => ({ ...f, [c.key]: v })))} placeholder="Contains…" />
               </label>
             ))}
@@ -130,7 +130,7 @@ export function GridTools<T>({ cols, g }: { cols: Col<T>[]; g: ReturnType<typeof
         }
       >
         {cols.map((c) => (
-          <label key={c.key} className="flex items-center gap-2 rounded px-1.5 py-1 text-[13px] hover:bg-sunken">
+          <label key={c.key} className="flex items-center gap-2 rounded px-1.5 py-1 text-body hover:bg-sunken">
             <input type="checkbox" checked={!g.hidden.has(c.key)} onChange={() => g.toggleHidden(c.key)} />
             {c.label}
           </label>

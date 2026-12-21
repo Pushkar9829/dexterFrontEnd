@@ -4,7 +4,7 @@ import { useReportMode } from '@/hooks/useReportMode'
 import { downloadCsv } from '@/lib/export'
 import { api, ApiError, apiEnabled, del, get, patch, post } from '@/lib/api'
 import { createEmptyApnaAppRegistration, deleteApnaAppRegistration, getApnaAppRegistration, nextSn, saveApnaAppRegistration, useApnaAppRegistrations, type ApnaAppRegistration } from '@/data/apnaAppStore'
-import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, Select } from '~/ds/ui'
+import { FORM_BAR, CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDate } from '~/lib/dates'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
@@ -13,7 +13,7 @@ import { openStored } from '~/modules/legal/shared'
 import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { csvDate, message, useRights } from './shared'
 
-// Apna app registrations (/franchise/apna-app, /franchise/apna-app/new, /franchise/apna-app/:id), also opened from
+// Apna app registrations (/projects/apna-app, /projects/apna-app/new, /projects/apna-app/:id), also opened from
 // Reports with ?source=report (view-only). Same fields, filters, CSV and actions as the current screens.
 //
 // Server (apiEnabled): /apna-app — list with server filters + paging, filter options, CSV export, get, create, edit,
@@ -206,27 +206,25 @@ export function ApnaAppList() {
         title={isReport ? 'Apna app registration report' : 'Franchise registrations'}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : undefined}
         singleLine
+        info={isReport ? 'Apna app user registration report for site, franchise and master franchise.' : 'Apna app user registration details for site, franchise and master franchise.'}
         actions={
           <>
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => (apiEnabled ? server.reload() : undefined)}>
               Refresh
             </Button>
             {!isReport && can('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/franchise/apna-app/new')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
                 New registration
               </Button>
             ) : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        {isReport ? 'Apna app user registration report for site, franchise and master franchise.' : 'Apna app user registration details for site, franchise and master franchise.'}
-      </p>
       <LocalOnlyNote />
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'registration' : 'registrations'}
           </p>
           <span className="flex-1" />
@@ -255,7 +253,7 @@ export function ApnaAppList() {
             loading={apiEnabled && server.loading && !server.data}
             rows={rows}
             rowKey={(r: Rec) => r.id}
-            onRowClick={(r: Rec) => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}${suffix}`)}
+            onRowClick={(r: Rec) => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}${suffix}`)}
             minWidth={960}
             empty={
               <EmptyState
@@ -268,7 +266,7 @@ export function ApnaAppList() {
                       Clear filters
                     </Button>
                   ) : !isReport && can('Create') ? (
-                    <Button size="sm" icon="plus" onClick={() => navigate('/franchise/apna-app/new')}>
+                    <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
                       New registration
                     </Button>
                   ) : null
@@ -284,7 +282,7 @@ export function ApnaAppList() {
                 cell: (r: Rec) => (
                   <span className="block">
                     <span className="block font-medium whitespace-nowrap">{r.siteLoiNumber || '—'}</span>
-                    <span className="block text-[11px] text-muted tabular-nums">{r.atmId}</span>
+                    <span className="block text-caption text-muted tabular-nums">{r.atmId}</span>
                   </span>
                 ),
               },
@@ -300,16 +298,16 @@ export function ApnaAppList() {
                 cell: (r: Rec) => (
                   <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {isReport ? (
-                      <Button size="sm" variant="secondary" icon="eye" onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}?source=report`)}>
+                      <Button size="sm" icon="eye" onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}?source=report`)} variant="brand-outline">
                         View
                       </Button>
                     ) : (
                       <>
-                        <Button size="sm" variant="secondary" icon={can('Edit') ? 'edit' : 'eye'} title={can('Edit') ? 'Edit registration' : 'View registration'} onClick={() => navigate(`/franchise/apna-app/${encodeURIComponent(r.id)}`)}>
+                        <Button size="sm" variant={can('Edit') ? 'edit-outline' : 'brand-outline'} icon={can('Edit') ? 'edit' : 'eye'} title={can('Edit') ? 'Edit registration' : 'View registration'} onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}`)}>
                           {can('Edit') ? 'Edit' : 'View'}
                         </Button>
                         {can('Delete') ? (
-                          <Button size="sm" variant="danger-outline" icon="trash" title="Delete registration" onClick={() => setDel(r)}>
+                          <Button size="sm" icon="trash" title="Delete registration" onClick={() => setDel(r)} variant="danger-outline">
                             Delete
                           </Button>
                         ) : null}
@@ -363,8 +361,8 @@ export function ApnaAppRecord() {
 function NotFound({ local }: { local?: boolean }) {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
-      <EmptyState icon="search" title="No Apna app registration with this ID" description={local ? 'It may have been deleted, or it was saved in another browser (these entries are stored locally).' : 'It may have been deleted.'} action={<Link to="/franchise/apna-app" className="text-[13px] text-brand-700 hover:underline">Back to Apna app registrations</Link>} />
+      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app registrations', to: '/projects/apna-app' }]} />
+      <EmptyState icon="search" title="No Apna app registration with this ID" description={local ? 'It may have been deleted, or it was saved in another browser (these entries are stored locally).' : 'It may have been deleted.'} action={<Link to="/projects/apna-app" className="text-body text-brand-700 hover:underline">Back to Apna app registrations</Link>} />
     </div>
   )
 }
@@ -375,7 +373,7 @@ function ServerApnaRecord({ id, isNew }: { id: string; isNew: boolean }) {
     if (/not found/i.test(rec.error)) return <NotFound />
     return (
       <div data-crisp-page className={CRISP_SCOPE}>
-        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app registrations', to: '/franchise/apna-app' }]} />
+        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app registrations', to: '/projects/apna-app' }]} />
         <ErrorState message={rec.error} onRetry={rec.reload} />
       </div>
     )
@@ -408,7 +406,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
     setForm((f) => ({ ...f, [k]: e.target.value }))
     setErrors((x) => ({ ...x, [k]: undefined }))
   }
-  const listUrl = isReport ? '/franchise/apna-app?source=report' : '/franchise/apna-app'
+  const listUrl = isReport ? '/projects/apna-app?source=report' : '/projects/apna-app'
 
   const validate = () => {
     const errs: Partial<Record<Key, string>> = {}
@@ -454,10 +452,10 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
       }
       setForm(apiEnabled ? blank(sn) : freshLocal())
       setShow(false)
-      if (!isNew) navigate('/franchise/apna-app/new', { replace: true })
+      if (!isNew) navigate('/projects/apna-app/new', { replace: true })
     } else {
       toast.success(`Registration S.N. ${saved.sn} saved`)
-      navigate('/franchise/apna-app')
+      navigate('/projects/apna-app')
     }
   }
   const resetPassword = () => {
@@ -480,23 +478,6 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
         title={isReport ? 'Apna app user details' : isNew ? 'New Apna app registration' : `Apna app registration · S.N. ${initial.sn}`}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Master data', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
         meta={isReport ? <Badge tone="info">View only (report)</Badge> : ro ? <Badge tone="neutral">View only</Badge> : null}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" disabled={!!saving} onClick={() => navigate(listUrl)}>
-              {isReport ? 'Back to report' : ro ? 'Back' : 'Cancel'}
-            </Button>
-            {!ro ? (
-              <>
-                <Button variant="secondary" size="sm" loading={saving === 'next'} disabled={saving === 'save'} onClick={() => void save(true)}>
-                  Save & add new
-                </Button>
-                <Button size="sm" icon="check" loading={saving === 'save'} disabled={saving === 'next'} onClick={() => void save(false)}>
-                  Save
-                </Button>
-              </>
-            ) : null}
-          </>
-        }
       />
       <LocalOnlyNote />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -546,13 +527,29 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
             </Field>
             {!ro ? (
               <div className="sm:col-span-2">
-                <Button variant="secondary" size="sm" icon="refresh" onClick={resetPassword}>
+                <Button variant="edit-outline" size="sm" icon="refresh" onClick={resetPassword}>
                   Reset password
                 </Button>
               </div>
             ) : null}
           </div>
         </Card>
+      </div>
+      {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
+      <div className={`mt-4 ${FORM_BAR}`}>
+        <Button variant="danger-outline" icon={ro || isReport ? 'arrowLeft' : 'x'} disabled={!!saving} onClick={() => navigate(listUrl)}>
+          {isReport ? 'Back to report' : ro ? 'Back' : 'Cancel'}
+        </Button>
+          {!ro ? (
+            <>
+              <Button variant="brand-outline" icon="plus" loading={saving === 'next'} disabled={saving === 'save'} onClick={() => void save(true)}>
+                Save & add new
+              </Button>
+              <Button icon="check" loading={saving === 'save'} disabled={saving === 'next'} onClick={() => void save(false)}>
+                Save
+              </Button>
+            </>
+          ) : null}
       </div>
     </div>
   )

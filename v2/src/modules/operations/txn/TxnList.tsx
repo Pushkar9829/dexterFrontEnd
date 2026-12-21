@@ -1,4 +1,4 @@
-// Transaction data (`/operations/txn-data`): records and import batches with the same filters, KPI shortcuts,
+// Transaction data (`/operations/transaction-data`): records and import batches with the same filters, KPI shortcuts,
 // bulk verify (maker-checker), edit with reason, return, audit history and CSV export as the current page.
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -76,7 +76,7 @@ export default function TxnList() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info={`Daily TXN data is entered by the franchise in the mobile app (own sites) or by a CRM executive; imports, edits and verification by CRM executives or authorised users.${!rights.create && !rights.edit ? ` View and analyse access only for your role (${role}).` : ''}`}
         title="Transaction data"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data' }]}
@@ -100,30 +100,22 @@ export default function TxnList() {
               Refresh
             </Button>
             {rights.create ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/operations/txn-data/new')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/transaction-data/new')}>
                 New entry / import
               </Button>
             ) : null}
           </>
         }
       />
-      {(() => {
-        const note = `Daily TXN data is entered by the franchise in the mobile app (own sites) or by a CRM executive; imports, edits and verification by CRM executives or authorised users.${!rights.create && !rights.edit ? ` View and analyse access only for your role (${role}).` : ''}`
-        return (
-          <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
-            {note}
-          </p>
-        )
-      })()}
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
           {tab === 'records' ? (
-            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <p className="shrink-0 text-body whitespace-nowrap text-muted">
               <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'record' : 'records'}
             </p>
           ) : tab === 'batches' ? (
-            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <p className="shrink-0 text-body whitespace-nowrap text-muted">
               <span className="font-semibold text-ink tabular-nums">{batches.length.toLocaleString('en-IN')}</span> {batches.length === 1 ? 'batch' : 'batches'}
             </p>
           ) : null}
@@ -175,7 +167,7 @@ export default function TxnList() {
                 </FilterField>
               </FiltersButton>
               {rights.verify ? (
-                <Button size="sm" variant="secondary" className="shrink-0" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
+                <Button size="sm" variant="success-outline" className="shrink-0" icon="check" loading={busy} disabled={!sel.length} onClick={() => void bulkVerify()}>
                   Verify selected ({sel.length})
                 </Button>
               ) : null}
@@ -226,7 +218,7 @@ export default function TxnList() {
                     : []),
                   { key: 'id', header: 'Record', cell: (r: TxnRecord) => <span className="font-medium whitespace-nowrap text-ink">{r.id}</span> },
                   { key: 'date', header: 'Date', cell: (r: TxnRecord) => <span className="whitespace-nowrap">{day(r.txnDate)}</span> },
-                  { key: 'atm', header: 'ATM / site', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><span className="block">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+                  { key: 'atm', header: 'ATM / site', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><span className="block">{r.atmId}</span><span className="block text-caption text-muted">{r.siteId}</span></span> },
                   { key: 'fr', header: 'Franchise', cell: (r: TxnRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
                   { key: 'cnt', header: 'Txn count', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.txnCount.toLocaleString('en-IN')}</span> },
                   { key: 'wd', header: 'W / D', align: 'right', cell: (r: TxnRecord) => <span className="whitespace-nowrap tabular-nums">{r.withdrawalCount} / {r.depositCount}</span> },
@@ -239,28 +231,28 @@ export default function TxnList() {
                       r.cardWithdrawalCount == null && r.upiWithdrawalCount == null ? (
                         <span className="text-muted">—</span>
                       ) : (
-                        <span className="block text-[11px] whitespace-nowrap tabular-nums" title={`Card: ${r.cardWithdrawalCount ?? 0} withdrawals ${inr(r.cardWithdrawalAmount ?? 0)} · ${r.cardDepositCount ?? 0} deposits ${inr(r.cardDepositAmount ?? 0)}\nUPI: ${r.upiWithdrawalCount ?? 0} withdrawals ${inr(r.upiWithdrawalAmount ?? 0)} · ${r.upiDepositCount ?? 0} deposits ${inr(r.upiDepositAmount ?? 0)}`}>
+                        <span className="block text-caption whitespace-nowrap tabular-nums" title={`Card: ${r.cardWithdrawalCount ?? 0} withdrawals ${inr(r.cardWithdrawalAmount ?? 0)} · ${r.cardDepositCount ?? 0} deposits ${inr(r.cardDepositAmount ?? 0)}\nUPI: ${r.upiWithdrawalCount ?? 0} withdrawals ${inr(r.upiWithdrawalAmount ?? 0)} · ${r.upiDepositCount ?? 0} deposits ${inr(r.upiDepositAmount ?? 0)}`}>
                           <span className="block">Card {r.cardWithdrawalCount ?? 0} · {r.cardDepositCount ?? 0}</span>
                           <span className="block text-muted">UPI {r.upiWithdrawalCount ?? 0} · {r.upiDepositCount ?? 0}</span>
                         </span>
                       ),
                   },
-                  { key: 'src', header: 'Source / batch', cell: (r: TxnRecord) => <span className="block max-w-[200px]"><span className="block truncate" title={r.sourceRef}>{r.sourceRef}</span><span className="block text-[11px] whitespace-nowrap text-muted">{r.importBatch ?? r.entryMode}</span></span> },
-                  { key: 'ver', header: 'Verification', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><Badge tone={verTone(r.verification)} dot>{r.verification}</Badge>{r.verifiedBy ? <span className="block text-[11px] text-muted">{r.verifiedBy}</span> : null}</span> },
-                  { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
+                  { key: 'src', header: 'Source / batch', cell: (r: TxnRecord) => <span className="block max-w-[200px]"><span className="block truncate" title={r.sourceRef}>{r.sourceRef}</span><span className="block text-caption whitespace-nowrap text-muted">{r.importBatch ?? r.entryMode}</span></span> },
+                  { key: 'ver', header: 'Verification', cell: (r: TxnRecord) => <span className="block whitespace-nowrap"><Badge tone={verTone(r.verification)} dot>{r.verification}</Badge>{r.verifiedBy ? <span className="block text-caption text-muted">{r.verifiedBy}</span> : null}</span> },
+                  { key: 'cr', header: 'Created', cell: (r: TxnRecord) => <span className="block"><span className="block whitespace-nowrap">{r.trail.createdBy}</span><span className="block text-caption whitespace-nowrap text-muted">{when(r.trail.createdAt)}</span></span> },
                   {
                     key: 'act',
                     header: 'Actions',
                     ...PIN_ACTIONS,
                     cell: (r: TxnRecord) => (
                       <span className="flex gap-1 whitespace-nowrap">
-                        {rights.edit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog({ kind: 'edit', r })}>Edit</Button> : null}
+                        {rights.edit ? <Button size="sm" icon="edit" onClick={() => setDialog({ kind: 'edit', r })} variant="edit-outline">Edit</Button> : null}
                         {rights.verify && r.verification === 'Pending Verification' ? (
-                          <Button size="sm" variant="danger-outline" icon="arrowLeft" disabled={r.trail.createdBy === actorName()} title={r.trail.createdBy === actorName() ? 'You created this record' : undefined} onClick={() => setDialog({ kind: 'return', r })}>
+                          <Button size="sm" icon="arrowLeft" disabled={r.trail.createdBy === actorName()} title={r.trail.createdBy === actorName() ? 'You created this record' : undefined} onClick={() => setDialog({ kind: 'return', r })} variant="edit-outline">
                             Return
                           </Button>
                         ) : null}
-                        <Button size="sm" variant="secondary" icon="history" aria-label="Audit history" onClick={() => setDialog({ kind: 'history', r })}>
+                        <Button size="sm" variant="brand-outline" icon="history" aria-label="Audit history" onClick={() => setDialog({ kind: 'history', r })}>
                           History
                         </Button>
                       </span>
@@ -280,12 +272,12 @@ export default function TxnList() {
             columns={[
               { key: 'id', header: 'Batch', cell: (b: ImportBatch) => <span className="font-medium whitespace-nowrap">{b.id}</span> },
               { key: 'file', header: 'File', cell: (b: ImportBatch) => <span className="block max-w-56 truncate" title={b.fileName}>{b.fileName}</span> },
-              { key: 'by', header: 'Imported', cell: (b: ImportBatch) => <span className="block"><span className="block">{b.by}</span><span className="block text-[11px] whitespace-nowrap text-muted">{when(b.at)}</span></span> },
+              { key: 'by', header: 'Imported', cell: (b: ImportBatch) => <span className="block"><span className="block">{b.by}</span><span className="block text-caption whitespace-nowrap text-muted">{when(b.at)}</span></span> },
               { key: 'tot', header: 'Rows', align: 'right', cell: (b: ImportBatch) => b.total },
               { key: 'acc', header: 'Accepted', align: 'right', cell: (b: ImportBatch) => <span className="text-success-700">{b.accepted}</span> },
               { key: 'rej', header: 'Rejected', align: 'right', cell: (b: ImportBatch) => <span className={b.rejected ? 'text-danger-700' : ''}>{b.rejected}</span> },
-              { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] truncate text-[11px] text-muted" title={b.errors.join(' · ') || undefined}>{b.errors.join(' · ') || '—'}</span> },
-              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (b: ImportBatch) => <Button size="sm" variant="secondary" icon="eye" onClick={() => update({ tab: 'records', batch: b.id })}>View rows</Button> },
+              { key: 'err', header: 'Errors', cell: (b: ImportBatch) => <span className="block max-w-[340px] truncate text-caption text-muted" title={b.errors.join(' · ') || undefined}>{b.errors.join(' · ') || '—'}</span> },
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (b: ImportBatch) => <Button size="sm" variant="brand-outline" icon="eye" onClick={() => update({ tab: 'records', batch: b.id })}>View rows</Button> },
             ]}
           />
         )}
@@ -330,7 +322,7 @@ function EditModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save changes</Button>
         </>
       }
@@ -361,7 +353,7 @@ function EditModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
         ) : (
           <span className="hidden sm:block" />
         )}
-        <p className="text-[12px] font-semibold text-ink sm:col-span-2">Card / UPI breakdown{split ? '' : ' (optional for older records: filling it replaces the totals above)'}</p>
+        <p className="text-label font-semibold text-ink sm:col-span-2">Card / UPI breakdown{split ? '' : ' (optional for older records: filling it replaces the totals above)'}</p>
         {TXN_SPLIT.map((x) => (
           <Field key={x.key} label={x.money ? `${x.label} (₹)` : x.label} error={errors[x.key]}>
             <Input type="number" min={0} step={x.money ? '0.01' : '1'} value={f[x.key] ?? ''} onChange={set(x.key)} invalid={!!errors[x.key]} />
@@ -400,7 +392,7 @@ function ReturnModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Return</Button>
         </>
       }
@@ -436,7 +428,7 @@ function HistoryModal({ r: initial, onClose }: { r: TxnRecord; onClose: () => vo
         </div>
         {r.trail.modifications.length ? (
           <div className="overflow-hidden rounded-lg border border-line">
-            <p className="border-b border-line px-4 py-2 text-[13px] font-medium">Modifications (old → new)</p>
+            <p className="border-b border-line px-4 py-2 text-body font-medium">Modifications (old → new)</p>
             <MiniTable heads={['When', 'By', 'Field', 'Old', 'New', 'Reason']} rows={r.trail.modifications.map((m) => [when(m.at), m.by, m.field, m.oldValue, m.newValue, m.reason])} empty="" />
           </div>
         ) : null}

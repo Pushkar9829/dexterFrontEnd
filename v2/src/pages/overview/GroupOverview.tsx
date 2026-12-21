@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { Button, Card, EmptyState, PageHeader, Skeleton } from '~/ds/ui'
+import { CRISP_SCOPE, Button, Card, EmptyState, PageHeader, Skeleton } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { cx } from '~/ds/cx'
 import { NAV, hubPath, slugOf } from '~/shell/nav'
@@ -103,7 +103,7 @@ export default function GroupOverview() {
   const nothing = !loading && stats.length === 0 && barCards.length === 0 && lists.length === 0
 
   return (
-    <div className="space-y-6">
+    <div data-crisp-page className={`space-y-6 ${CRISP_SCOPE}`}>
       {/* 19.12.2026: the standard page header (Section › Overview) — the old hero's "All pages" button went to the same place as the breadcrumb */}
       <PageHeader
         title="Overview"
@@ -111,7 +111,7 @@ export default function GroupOverview() {
         info={<>Live figures from all {group.links.length} pages in this area, in one place.</>}
         actions={
           <>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-[11.5px] text-ink-soft">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-1 text-label text-ink-soft">
               <span className={cx('h-1.5 w-1.5 rounded-full', loading ? 'animate-pulse bg-amber-500' : 'bg-emerald-500')} />
               {loading ? 'Updating…' : updatedAt ? `Updated ${updatedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Live'}
             </span>
@@ -148,7 +148,7 @@ export default function GroupOverview() {
                       {loading ? (
                         <Lines />
                       ) : rows.length === 0 ? (
-                        <p className="flex items-center gap-2 py-2 text-[13px] text-muted">
+                        <p className="flex items-center gap-2 py-2 text-body text-muted">
                           <Icon name="checkCircle" size={15} /> {l.empty}
                         </p>
                       ) : (
@@ -157,11 +157,11 @@ export default function GroupOverview() {
                             const sev = SEVERITY[r.tone ?? 'neutral']
                             return (
                               <li key={i} className="flex items-start gap-3 rounded-md px-1 py-2.5 transition hover:bg-sunken/60">
-                                <span className={cx('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset', sev.cls)}>
+                                <span className={cx('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ring-1 ring-inset', sev.cls)}>
                                   <Icon name={sev.icon} size={11} /> {sev.label}
                                 </span>
-                                <span className="min-w-0 flex-1 text-[13px] leading-5 text-ink">{r.label}</span>
-                                {r.meta && <span className="max-w-[40%] shrink-0 text-right text-[12px] leading-5 text-muted">{r.meta}</span>}
+                                <span className="min-w-0 flex-1 text-body leading-5 text-ink">{r.label}</span>
+                                {r.meta && <span className="max-w-[40%] shrink-0 text-right text-label leading-5 text-muted">{r.meta}</span>}
                               </li>
                             )
                           })}
@@ -205,8 +205,8 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   return (
     <section>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <h2 className="text-[11.5px] font-semibold tracking-[0.08em] text-muted uppercase">{title}</h2>
-        {note && <span className="hidden text-[11.5px] text-muted sm:inline">{note}</span>}
+        <h2 className="text-label font-semibold tracking-[0.08em] text-muted uppercase">{title}</h2>
+        {note && <span className="hidden text-label text-muted sm:inline">{note}</span>}
       </div>
       {children}
     </section>
@@ -221,7 +221,7 @@ function Kpi({ def, d, loading }: { def: StatDef; d: any; loading: boolean }) {
     <>
       <span aria-hidden className={cx('absolute inset-x-0 top-0 h-[3px] opacity-80', tone.rail)} />
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-[12px] leading-4 font-medium text-ink-soft">{def.label}</p>
+        <p className="min-w-0 text-label leading-4 font-medium text-ink-soft">{def.label}</p>
         <span className={cx('grid h-8 w-8 shrink-0 place-items-center rounded-lg', tone.chip)}>
           <Icon name={def.icon} size={15} />
         </span>
@@ -229,11 +229,11 @@ function Kpi({ def, d, loading }: { def: StatDef; d: any; loading: boolean }) {
       {loading ? (
         <Skeleton className="mt-2 h-8 w-20" />
       ) : (
-        <p className="mt-1.5 text-[26px] leading-8 font-semibold tracking-tight text-ink tabular-nums [overflow-wrap:anywhere]">{value ?? '—'}</p>
+        <p className="mt-1.5 text-stat leading-8 font-semibold tracking-tight text-ink tabular-nums [overflow-wrap:anywhere]">{value ?? '—'}</p>
       )}
-      <div className="mt-1 min-h-[16px] text-[11.5px] leading-4 text-muted">{loading ? <Skeleton className="h-3 w-24" /> : hint}</div>
+      <div className="mt-1 min-h-[16px] text-label leading-4 text-muted">{loading ? <Skeleton className="h-3 w-24" /> : hint}</div>
       {def.to && (
-        <span className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-medium text-brand-700 opacity-0 transition group-hover:opacity-100">
+        <span className="mt-2 inline-flex items-center gap-1 text-label font-medium text-brand-700 opacity-0 transition group-hover:opacity-100">
           Open <span aria-hidden>→</span>
         </span>
       )}
@@ -256,10 +256,10 @@ function Panel({ title, icon, to, count, children }: { title: string; icon: stri
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sunken text-ink-soft">
           <Icon name={icon} size={14} />
         </span>
-        <h3 className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{title}</h3>
-        {count != null && <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-soft tabular-nums">{nf(count)}</span>}
+        <h3 className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{title}</h3>
+        {count != null && <span className="rounded-full bg-sunken px-2 py-0.5 text-caption font-medium text-ink-soft tabular-nums">{nf(count)}</span>}
         {to && (
-          <Link to={to} className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-brand-700 hover:bg-brand-50">
+          <Link to={to} className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-label font-medium text-brand-700 hover:bg-brand-50">
             Open <span aria-hidden>→</span>
           </Link>
         )}
@@ -291,8 +291,8 @@ function Segmented({ rows, total, fmt }: { rows: Bar[]; total: number; fmt: (n: 
   return (
     <div>
       <div className="mb-3 flex items-baseline gap-1.5">
-        <span className="text-[22px] leading-7 font-semibold tracking-tight text-ink tabular-nums">{fmt(total)}</span>
-        <span className="text-[12px] text-muted">in total</span>
+        <span className="text-stat leading-7 font-semibold tracking-tight text-ink tabular-nums">{fmt(total)}</span>
+        <span className="text-label text-muted">in total</span>
       </div>
       <div className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={rows.map((r) => `${r.label} ${r.value}`).join(', ')}>
         {rows.map((r, i) => (
@@ -306,11 +306,11 @@ function Segmented({ rows, total, fmt }: { rows: Bar[]; total: number; fmt: (n: 
       </div>
       <ul className="mt-3.5 grid gap-x-5 gap-y-1.5 sm:grid-cols-2">
         {rows.map((r, i) => (
-          <li key={r.label} className="flex items-center gap-2 text-[12.5px]" title={`${r.label}: ${fmt(r.value)}`}>
+          <li key={r.label} className="flex items-center gap-2 text-body" title={`${r.label}: ${fmt(r.value)}`}>
             <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: SERIES[i] }} />
             <span className="min-w-0 flex-1 truncate text-ink-soft">{r.label}</span>
             <span className="font-medium text-ink tabular-nums">{fmt(r.value)}</span>
-            <span className="w-9 text-right text-[11.5px] text-muted tabular-nums">{share(r.value, total)}</span>
+            <span className="w-9 text-right text-label text-muted tabular-nums">{share(r.value, total)}</span>
           </li>
         ))}
       </ul>
@@ -325,13 +325,13 @@ function Meters({ rows, total, fmt, money }: { rows: Bar[]; total: number; fmt: 
     <ul className="space-y-2.5">
       {rows.map((r) => (
         <li key={r.label} className="group" title={`${r.label}: ${fmt(r.value)}${r.hint ? ` ${r.hint}` : ''}`}>
-          <div className="mb-1 flex items-baseline gap-3 text-[12.5px]">
+          <div className="mb-1 flex items-baseline gap-3 text-body">
             <span className="min-w-0 flex-1 truncate text-ink-soft group-hover:text-ink">{r.label}</span>
             <span className="shrink-0 font-medium text-ink tabular-nums">
               {fmt(r.value)}
               {r.hint ? <span className="ml-1 font-normal text-muted">{r.hint}</span> : null}
             </span>
-            {!money && rows.length > 1 && <span className="w-9 shrink-0 text-right text-[11.5px] text-muted tabular-nums">{share(r.value, total)}</span>}
+            {!money && rows.length > 1 && <span className="w-9 shrink-0 text-right text-label text-muted tabular-nums">{share(r.value, total)}</span>}
           </div>
           <div className="h-1.5 rounded-full bg-sunken">
             <div className="h-1.5 rounded-full transition-[width] duration-500" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: METER }} />

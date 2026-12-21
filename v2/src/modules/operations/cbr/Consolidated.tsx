@@ -1,4 +1,4 @@
-// Datewise CBR / cash loading (`/cbr/consolidated`): a live, datewise view of the CBR Master (Full Funding,
+// Datewise CBR / cash loading (`/operations/cbr-overview`): a live, datewise view of the CBR Master (Full Funding,
 // `?kind=cbr`, default) or the Cash Loading Master (Self Funding, `?kind=cl`), for all sites or one (`?site=`).
 // Same masters and rows as the current page (`@/pages/cbr/cashRows`): search, date range with presets, per-column
 // filters, column chooser, sort, CSV export, row click → daily record. Report mode (`?source=report`) is kept on links.
@@ -22,7 +22,7 @@ const PRESETS: [string, number][] = [
   ['Last 30 days', 30],
 ]
 
-export const dailyPath = (id: string, isReport: boolean) => reportLink(`/cbr/consolidated/daily/${id}`, isReport)
+export const dailyPath = (id: string, isReport: boolean) => reportLink(`/operations/cbr-overview/daily/${id}`, isReport)
 
 export default function Consolidated() {
   const { isReport } = useReportMode()
@@ -116,7 +116,7 @@ export default function Consolidated() {
       <PageHeader
         title={`Datewise ${kind === 'CBR' ? 'CBR' : 'cash loading'}`}
         singleLine
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CBR register', to: reportLink('/operations/cbr', isReport) }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CBR register', to: reportLink('/operations/cbr-register', isReport) }]}
         meta={
           <>
             <Badge tone={kind === 'CBR' ? 'violet' : 'warning'}>{m.funding} only</Badge>
@@ -131,7 +131,7 @@ export default function Consolidated() {
       />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'row' : 'rows'}
           </p>
           <span className="flex-1" />
@@ -166,7 +166,7 @@ export default function Consolidated() {
                   <Input type="date" value={to} min={minDate} max={maxDate} onChange={onSelect((v) => update({ to: v }, { replace: true }))} />
                 </Field>
               </div>
-              {from && to && from > to ? <p className="mt-1.5 text-[11px] text-danger-700">From date is after To date.</p> : null}
+              {from && to && from > to ? <p className="mt-1.5 text-caption text-danger-700">From date is after To date.</p> : null}
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {PRESETS.map(([l, n]) => (
                   <Button key={l} size="sm" variant="secondary" disabled={!maxDate} onClick={() => update({ from: isoAddDays(maxDate, -(n - 1)), to: maxDate })}>
@@ -227,7 +227,7 @@ export default function Consolidated() {
           />
         )}
         {rows.length ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
-        <div className="flex shrink-0 flex-wrap justify-between gap-2 border-t border-line px-4 py-2 text-[11px] text-muted">
+        <div className="flex shrink-0 flex-wrap justify-between gap-2 border-t border-line px-4 py-2 text-caption text-muted">
           <span>
             Live from the {m.master} · {siteSel ? `Site-level report · ${siteSel.siteId}` : 'All sites'}
           </span>

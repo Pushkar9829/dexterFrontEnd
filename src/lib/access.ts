@@ -12,6 +12,7 @@
 //
 // This file lives in the shared lib (no imports from rbac.ts / guard.tsx, which import it) so the legacy helpers
 // (can, canIn, opsCan, rightsFor) can route through it too. See rbac-fe/docs/access-ui-inventory.md.
+import { toAccessPath } from './pathAlias'
 import { useSyncExternalStore } from 'react'
 import { apiEnabled, get } from './api'
 import { getSession } from './auth'
@@ -172,7 +173,7 @@ const strip = (p: string) => p.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
 /** Catalogue module(s) governing a path: longest matching catalogue path ('/' matches only itself). */
 export function modulesForPath(path: string, mods: AccessCatalogModule[] | null = catalog): AccessCatalogModule[] {
   if (!mods) return []
-  const p = strip(path)
+  const p = toAccessPath(strip(path))
   let best = -1
   let out: AccessCatalogModule[] = []
   for (const m of mods)

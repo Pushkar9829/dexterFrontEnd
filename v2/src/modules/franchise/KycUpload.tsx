@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, patch, post, uploadFile } from '@/lib/api'
-import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { useMasterOptions } from '~/lib/masters'
@@ -173,16 +173,16 @@ function KycUpload() {
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title="KYC document upload"
-        breadcrumbs={[{ label: 'KYC queue', to: '/kyc' }]}
+        breadcrumbs={[{ label: 'KYC queue', to: '/franchise/kyc' }]}
+        info="Identification, business registration, premises agreement and bank details for verification. PDF, JPG or PNG, up to 10 MB each. Verification SLA 24–48 business hours."
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate('/kyc/verification')}>
+            <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate('/franchise/kyc')}>
               Verification queue
             </Button>
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">Identification, business registration, premises agreement and bank details for verification. PDF, JPG or PNG, up to 10 MB each. Verification SLA 24–48 business hours.</p>
       {!allow('Create') ? (
         <Alert tone="warning" className="mb-3">
           View only: submitting KYC needs Onboarding › Create.
@@ -190,8 +190,9 @@ function KycUpload() {
       ) : null}
       {initial.loading && frParam ? <Loading /> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
+      {/* 20.12.2026 (UI): minmax(0,1fr) so the form column can shrink and Recent KYC cases stays on screen (no sideways scroll) */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader title="1. Franchise entity" icon="building" />
             <div className="grid gap-3 px-4 py-3 md:grid-cols-2">
@@ -199,12 +200,12 @@ function KycUpload() {
                 <FranchisePicker value={fr} onChange={(f) => void pick(f)} error={errors.fr} />
               </Field>
               {fr ? (
-                <div className="rounded-md border border-brand-100 bg-brand-50/50 px-3 py-2 text-[13px]">
+                <div className="rounded-md border border-brand-100 bg-brand-50/50 px-3 py-2 text-body">
                   <p className="font-medium text-ink">{fr.name}</p>
-                  <p className="text-[12px] text-muted">
+                  <p className="text-label text-muted">
                     {fr.tier} · {fr.city}, {fr.state} · KYC: {fr.kyc}
                   </p>
-                  <p className="text-[11px] text-muted">Owner: {fr.owner || '—'}</p>
+                  <p className="text-caption text-muted">Owner: {fr.owner || '—'}</p>
                 </div>
               ) : null}
             </div>
@@ -273,21 +274,22 @@ function KycUpload() {
             </div>
           </Card>
 
-          <Card className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          {/* 20.12.2026 (UI): the declaration stays in its own card; the buttons move to the standard pinned bar below */}
+          <Card className="px-4 py-3">
             <label className="flex max-w-2xl cursor-pointer items-start gap-2.5">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={confirmed} onChange={(e) => (setConfirmed(e.target.checked), setErrors((x) => ({ ...x, confirmed: undefined })))} />
-              <span className={`text-[12.5px] leading-snug ${errors.confirmed ? 'text-danger-600' : 'text-ink-soft'}`}>I certify that all uploaded identity and registration files have been cross-verified with original documents and are authentic copies.</span>
+              <span className={`text-body leading-snug ${errors.confirmed ? 'text-danger-600' : 'text-ink-soft'}`}>I certify that all uploaded identity and registration files have been cross-verified with original documents and are authentic copies.</span>
             </label>
-            <span className="flex flex-wrap shrink-0 items-center gap-2">
-              {busy ? <span className="text-[12px] text-muted">{busy}</span> : null}
-              <Button variant="secondary" icon="x" onClick={() => navigate('/kyc')} disabled={!!busy}>
-                Cancel
-              </Button>
-              <Button icon="send" loading={!!busy} disabled={!allow('Create')} onClick={submit}>
-                Upload & submit for verification
-              </Button>
-            </span>
           </Card>
+          <div className={FORM_BAR}>
+            <Button variant="danger-outline" icon="x" onClick={() => navigate('/franchise/kyc')} disabled={!!busy}>
+              Cancel
+            </Button>
+            {busy ? <span className="text-label text-muted">{busy}</span> : null}
+            <Button icon="send" loading={!!busy} disabled={!allow('Create')} onClick={submit}>
+              Upload & submit for verification
+            </Button>
+          </div>
         </div>
 
         <Card className="h-fit overflow-hidden">
@@ -295,7 +297,7 @@ function KycUpload() {
             title="Recent KYC cases"
             icon="history"
             action={
-              <Button size="sm" variant="secondary" icon="listChecks" onClick={() => navigate('/kyc/verification')}>
+              <Button size="sm" variant="brand-outline" icon="listChecks" onClick={() => navigate('/franchise/kyc')}>
                 View full queue
               </Button>
             }
@@ -304,7 +306,7 @@ function KycUpload() {
             loading={recent.loading && !recent.data}
             rows={recent.data ?? []}
             rowKey={(c: KycCase) => c.caseId}
-            onRowClick={(c: KycCase) => navigate(`/kyc/verification/${encodeURIComponent(c.caseId)}`)}
+            onRowClick={(c: KycCase) => navigate(`/franchise/kyc/${encodeURIComponent(c.caseId)}`)}
             minWidth={340}
             skeletonRows={3}
             empty={<EmptyState icon="inbox" title={recent.error ? 'Could not load recent cases' : 'No KYC cases yet'} description={recent.error ?? undefined} />}
@@ -315,10 +317,10 @@ function KycUpload() {
                 cell: (c: KycCase) => (
                   <span className="block">
                     <span className="block font-medium tabular-nums">{c.caseId}</span>
-                    <span className="block max-w-[10rem] truncate text-[11px] text-muted">
+                    <span className="block max-w-[10rem] truncate text-caption text-muted">
                       {c.applicant} · {c.franchiseId ?? '—'}
                     </span>
-                    <span className="block max-w-[10rem] truncate text-[11px] text-muted">{c.region}</span>
+                    <span className="block max-w-[10rem] truncate text-caption text-muted">{c.region}</span>
                   </span>
                 ),
               },
@@ -345,13 +347,13 @@ function KycUpload() {
               >
                 Upload another
               </Button>
-              <Button icon="arrowRight" onClick={() => navigate(`/kyc/verification/${encodeURIComponent(done.caseId)}`)}>
+              <Button variant="brand-outline" icon="arrowRight" onClick={() => navigate(`/franchise/kyc/${encodeURIComponent(done.caseId)}`)}>
                 Open in verification queue
               </Button>
             </>
           }
         >
-          <p className="text-[13px] text-ink-soft">
+          <p className="text-body text-ink-soft">
             Case <b className="tabular-nums">{done.caseId}</b> is <Badge tone="info">Under verification</Badge>.
           </p>
           {done.warnings.length ? (
@@ -389,17 +391,17 @@ function DropSlot({ slot, file, onPick, onRemove }: { slot: (typeof SLOTS)[numbe
       }}
     >
       <input ref={ref} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => (take(e.target.files?.[0]), (e.target.value = ''))} />
-      <p className="text-[13px] font-medium text-ink">
+      <p className="text-body font-medium text-ink">
         {slot.title}
         {slot.required ? <span className="text-danger-600"> *</span> : null}
       </p>
-      <p className="mb-2 text-[11px] text-muted">{slot.hint}</p>
+      <p className="mb-2 text-caption text-muted">{slot.hint}</p>
       {file ? (
-        <span className="flex items-center gap-2 text-[12px]">
+        <span className="flex items-center gap-2 text-label">
           <span className="min-w-0 flex-1 truncate" title={file.name}>
             {file.name} <span className="text-muted">({Math.round(file.size / 1024)} KB)</span>
           </span>
-          <Button size="sm" variant="ghost" icon="x" onClick={onRemove}>
+          <Button size="sm" variant="danger-outline" icon="x" onClick={onRemove}>
             Remove
           </Button>
         </span>

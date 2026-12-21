@@ -19,7 +19,7 @@ const enc = encodeURIComponent
 function Foot({ onClose, onSave, label, busy, tone }: { onClose: () => void; onSave: () => void; label: string; busy: boolean; tone?: 'danger' }) {
   return (
     <>
-      <Button variant="secondary" onClick={onClose} disabled={busy}>
+      <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
         Cancel
       </Button>
       <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={busy} onClick={onSave}>
@@ -273,14 +273,14 @@ export function AddActionDialog({ c, onClose, onDone, prefill = '' }: Props & { 
             type="file"
             multiple
             accept="image/*,.pdf"
-            className="block w-full text-[12px] text-ink-soft file:mr-2 file:h-7 file:rounded-md file:border file:border-line file:bg-paper file:px-2 file:text-xs"
+            className="block w-full text-label text-ink-soft file:mr-2 file:h-7 file:rounded-md file:border file:border-line file:bg-paper file:px-2 file:text-xs"
             onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 10))}
           />
         </Field>
         <Field className="sm:col-span-2" label="Proposed fix" hint="Optional." htmlFor="act-fix">
           <Input id="act-fix" maxLength={1000} value={fix} onChange={(e: Change) => setFix(e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-[13px] text-ink sm:col-span-2">
+        <label className="flex items-center gap-2 text-body text-ink sm:col-span-2">
           <input type="checkbox" checked={withTask} onChange={(e) => setWithTask(e.target.checked)} /> Create linked follow-up task
         </label>
         {withTask ? (
@@ -515,7 +515,7 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant="secondary" loading={busy && tried === 'progress'} disabled={busy} onClick={progress}>
@@ -568,7 +568,7 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
         <Field className="sm:col-span-2" label="What was done" required htmlFor="res-note" error={tried === 'resolve' && bad.note ? 'Describe the resolution (at least 3 characters)' : undefined}>
           <Textarea id="res-note" rows={3} maxLength={2000} value={note} invalid={tried === 'resolve' && bad.note} onChange={(e: Change) => setNote(e.target.value)} placeholder="Resolution, tests completed and complainant confirmation" />
         </Field>
-        <label className="flex items-center gap-2 text-[13px] text-ink sm:col-span-2">
+        <label className="flex items-center gap-2 text-body text-ink sm:col-span-2">
           <input type="checkbox" checked={evidence} onChange={(e) => setEvidence(e.target.checked)} /> Restoration evidence recorded
         </label>
       </div>
@@ -621,10 +621,10 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="danger-soft" disabled={busy || !!maker || !note.trim()} title={maker ?? (!note.trim() ? 'Write why the resolution is returned' : 'Send back to the owner as Open')} onClick={sendBack}>
+          <Button variant="edit-outline" disabled={busy || !!maker || !note.trim()} title={maker ?? (!note.trim() ? 'Write why the resolution is returned' : 'Send back to the owner as Open')} onClick={sendBack}>
             Return to owner
           </Button>
           <Button loading={busy} disabled={blockers.length > 0} title={blockers.join(' · ') || undefined} onClick={save}>
@@ -635,14 +635,14 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
     >
       <div className="grid gap-3">
         {error ? <Alert>{error}</Alert> : null}
-        {c.resolution?.note ? <p className="rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-soft">{c.resolution.note}</p> : null}
+        {c.resolution?.note ? <p className="rounded-lg bg-sunken px-3 py-2 text-body text-ink-soft">{c.resolution.note}</p> : null}
         <Field label="Complaint closure date" required htmlFor="cl-redressal" error={!redressal ? 'Record the complaint closure date' : undefined}>
           <Input id="cl-redressal" type="date" max={istDay(nowMs())} value={redressal} invalid={!redressal} onChange={(e: Change) => setRedressal(e.target.value)} />
         </Field>
-        <label className="flex items-center gap-2 text-[13px] text-ink">
+        <label className="flex items-center gap-2 text-body text-ink">
           <input type="checkbox" checked={hd} onChange={(e) => setHd(e.target.checked)} /> HD Team validation complete
         </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink">
+        <label className="flex items-center gap-2 text-body text-ink">
           <input type="checkbox" checked={fr} onChange={(e) => setFr(e.target.checked)} /> FR sign-off received
         </label>
         <Field label="Closure remark" required={needNote} htmlFor="cl-note">
@@ -714,7 +714,7 @@ export function SubmitDialog({ c, onClose, onDone }: Props) {
         <Field label="FLM status">
           <div role="radiogroup" aria-label="FLM status" className="flex h-8 flex-wrap items-center gap-4">
             {(['Done', 'Not Done'] as const).map((o) => (
-              <label key={o} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <label key={o} className="flex cursor-pointer items-center gap-2 text-body text-ink">
                 <input type="radio" name="sb-flm" checked={flm === o} onChange={() => setFlm(o)} className="h-4 w-4 accent-brand-600" />
                 {o}
               </label>
@@ -722,7 +722,7 @@ export function SubmitDialog({ c, onClose, onDone }: Props) {
           </div>
         </Field>
         <Field label="Email subject" hint="Generated">
-          <p className="flex min-h-8 items-center text-[13px] text-ink-soft tabular-nums">{c.title}</p>
+          <p className="flex min-h-8 items-center text-body text-ink-soft tabular-nums">{c.title}</p>
         </Field>
         <Field className="sm:col-span-2" label="Issue remark" htmlFor="sb-details">
           <Textarea id="sb-details" rows={3} maxLength={4000} value={details} onChange={(e: Change) => setDetails(e.target.value)} />

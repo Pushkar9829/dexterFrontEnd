@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { logPayout, monthLabel } from '@/data/payout'
 import { actor, buildView, emptyFilters, fyOfMonth, optionLists, useModel, type Filters, type VerticalSel } from '@/pages/payout/overview/compute'
 import { REPORTS, type ReportGroup } from '@/pages/payout/overview/reportDefs'
-import { Badge, Button, Card, CardHeader, Input, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Button, Card, CardHeader, Input, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { AreaTabs, NoteLine, PayoutDataNotice } from './shared'
 import { BAR, ResultTable, RowSel } from './table'
@@ -24,7 +24,7 @@ export function ReportCatalogue({ group = '' }: { group?: string }) {
           <ul className="divide-y divide-line">
             {REPORTS.filter((r) => r.group === g).map((r) => (
               <li key={r.id}>
-                <Link to={`/finance/payouts/reports?r=${r.id}`} className="flex items-center gap-2 px-4 py-2 text-[13px] text-ink-soft hover:bg-brand-50/50 hover:text-brand-700">
+                <Link to={`/finance/payouts/reports?r=${r.id}`} className="flex items-center gap-2 px-4 py-2 text-body text-ink-soft hover:bg-brand-50/50 hover:text-brand-700">
                   <Icon name="chart" size={14} className="shrink-0 text-brand-600" />
                   {r.name}
                 </Link>
@@ -57,12 +57,12 @@ export default function Reports() {
   const smfs = vertical === 'Business Model' ? opts.smfBm : vertical === 'Franchise Model' ? opts.smfFr : [...new Set([...opts.smfFr, ...opts.smfBm])].sort()
 
   return (
-    <div data-fill={report ? true : undefined} className={report ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
+    <div data-fill={report ? true : undefined} data-crisp-page className={`${report ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'} ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/reports" />
       <PayoutDataNotice />
       {!report ? (
         <>
-          <PageHeader
+          <PageHeader info="Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log."
             title="Payout reports"
             meta={<Badge>{REPORTS.length} reports</Badge>}
             singleLine
@@ -72,9 +72,6 @@ export default function Reports() {
               </span>
             }
           />
-          <p className="-mt-2 mb-2 truncate text-[12px] text-muted" title="Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.">
-            Franchise Model, Business Model and Consolidated reports generated from payout records. Every export is recorded in the payout audit log.
-          </p>
           {id ? <NoteLine tone="warning" text={`Report “${id}” does not exist. Pick one from the catalogue.`} /> : null}
           <ReportCatalogue group={vf} />
         </>
@@ -93,7 +90,7 @@ export default function Reports() {
             <Input value={f.atm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atm')(e.target.value)} placeholder="ATM ID / Site ID" aria-label="ATM ID / Site ID" title="ATM ID / Site ID" />
             <RowSel label="Master franchise" value={f.mf} onChange={set('mf')} options={mfs} all="All master franchises" />
             <RowSel label="Super MF" value={f.smf} onChange={set('smf')} options={smfs} all="All super MFs" />
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={() => { setF(fresh()); setVf('') }}>Reset</Button>
+            <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => { setF(fresh()); setVf('') }}>Reset</Button>
           </Card>
           {data?.note ? <NoteLine tone="warning" text={data.note} /> : null}
           {data ? (

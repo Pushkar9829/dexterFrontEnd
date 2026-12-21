@@ -11,7 +11,7 @@ import { downloadCsv } from '@/lib/export'
 import { toast } from '@/components/ui/Toast'
 import { apiEnabled, finDelete } from '@/data/financeApi'
 import { PAYOUT_STATUSES, maskAcc, payoutAccCfg, payoutStore, type PayoutRecord } from '@/data/financePayout'
-import { Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, Input, LinkButton, Modal, PageHeader, Pagination, Select } from '~/ds/ui'
+import { PIN_ACTIONS, CRISP_SCOPE, Badge, Button, Card, ConfirmDialog, DataTable, DetailList, EmptyState, Input, LinkButton, Modal, PageHeader, Pagination, Select } from '~/ds/ui'
 import { AreaTabs, FILTER_ROW, PayoutDataNotice, dateTime } from './shared'
 
 type Filters = { atmId: string; loiCode: string; panName: string; panNo: string; bankName: string; status: string; accNo: string; ifsc: string }
@@ -103,7 +103,7 @@ export default function PayoutData() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
       <PageHeader
@@ -131,7 +131,7 @@ export default function PayoutData() {
           <RowIn label="Account no." value={draft.accNo} onChange={set('accNo')} placeholder="Account no." />
           <RowIn label="IFSC" value={draft.ifsc} onChange={set('ifsc')} placeholder="IFSC" />
           <span className="!min-w-0 !flex-none flex gap-1">
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button>
+            <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>Reset</Button>
             <Button size="sm" icon="search" onClick={search}>Search</Button>
           </span>
         </div>
@@ -140,7 +140,7 @@ export default function PayoutData() {
           rowKey={(r: PayoutRecord) => r.id}
           onRowClick={(r: PayoutRecord) => setView(r)}
           minWidth={1500}
-          empty={<EmptyState icon={anyApplied ? 'search' : 'fileText'} title="No records found" description={isReport ? 'No matching payout records found for the applied report filters.' : 'Try adjusting your filters.'} action={anyApplied ? <Button variant="secondary" size="sm" onClick={reset}>Reset filters</Button> : null} />}
+          empty={<EmptyState icon={anyApplied ? 'search' : 'fileText'} title="No records found" description={isReport ? 'No matching payout records found for the applied report filters.' : 'Try adjusting your filters.'} action={anyApplied ? <Button variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null} />}
           columns={[
             { key: 'sn', header: 'S.N.', cell: (r: PayoutRecord) => <span className="text-muted tabular-nums">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
             { key: 'atm', header: 'ATM ID', cell: (r: PayoutRecord) => <span className="font-semibold whitespace-nowrap text-brand-700">{r.atmId || '—'}</span> },
@@ -155,11 +155,12 @@ export default function PayoutData() {
             { key: 'st', header: 'Status', cell: (r: PayoutRecord) => <Badge tone={tone(r.status)} dot>{r.status || 'Active'}</Badge> },
             {
               key: 'act',
-              header: '',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: PayoutRecord) => (
                 <span className="flex gap-1">
-                  <Button variant="ghost" size="icon-sm" icon="eye" aria-label={`View ${r.id}`} title="View record" onClick={() => setView(r)} />
-                  {!isReport ? <Button variant="ghost" size="icon-sm" icon="trash" aria-label={`Delete ${r.id}`} title="Delete" onClick={() => setDel(r)} /> : null}
+                  <Button variant="brand-outline" size="sm" icon="eye" aria-label={`View ${r.id}`} title="View record" onClick={() => setView(r)}>View</Button>
+                  {!isReport ? <Button variant="danger-outline" size="sm" icon="trash" aria-label={`Delete ${r.id}`} title="Delete" onClick={() => setDel(r)}>Delete</Button> : null}
                 </span>
               ),
             },

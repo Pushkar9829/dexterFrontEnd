@@ -11,7 +11,7 @@ import { useBeneficiaryAccounts, type BeneficiaryAccount } from '@/data/payout'
 import { useCompanySettings } from '../finance/company'
 import { ACCOUNT_STATUSES, BENEFICIARY_TYPES, accountInForce, accountKey, kycOf, me, paymentEligible } from '@/pages/payout/accounts/model'
 import { toast } from '@/components/ui/Toast'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -110,7 +110,7 @@ export default function Accounts() {
       cell: (a: BeneficiaryAccount) => (
         <span className="block">
           <span className="block font-medium text-ink">{a.name}</span>
-          <span className="block text-[11px] text-muted">
+          <span className="block text-caption text-muted">
             {a.beneficiaryType} · {a.beneficiaryId} · {a.id}
           </span>
         </span>
@@ -142,7 +142,7 @@ export default function Accounts() {
       cell: (a: BeneficiaryAccount) => (
         <span className="block">
           <span className="block font-medium text-ink">{a.name}</span>
-          <span className="block text-[11px] text-muted">
+          <span className="block text-caption text-muted">
             {a.beneficiaryType} · {a.beneficiaryId} · {a.id}
           </span>
         </span>
@@ -154,14 +154,14 @@ export default function Accounts() {
     { key: 'ifsc', header: 'IFSC', cell: (a: BeneficiaryAccount) => <span className="font-mono text-xs whitespace-nowrap">{a.ifsc}</span> },
     { key: 'eff', header: 'Effective from', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{dateOnly(a.effectiveFrom)}</span> },
     { key: 'kyc', header: 'KYC', cell: (a: BeneficiaryAccount) => kycOf(a.beneficiaryType, a.beneficiaryId).status },
-    { key: 'maker', header: 'Maker', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.maker}{a.maker === user ? <span className="ml-1 text-[11px] text-warning-700">(you)</span> : null}</span> },
+    { key: 'maker', header: 'Maker', cell: (a: BeneficiaryAccount) => <span className="whitespace-nowrap">{a.maker}{a.maker === user ? <span className="ml-1 text-caption text-warning-700">(you)</span> : null}</span> },
     {
       key: 'act',
       header: '',
       align: 'right',
       cell: (a: BeneficiaryAccount) => (
         <span className="flex justify-end gap-1">
-          <LinkButton to={`${BASE}/${a.id}`} size="sm" variant="ghost">
+          <LinkButton to={`${BASE}/${a.id}`} size="sm" variant="brand-outline">
             Details
           </LinkButton>
           <Button size="sm" variant="secondary" disabled={!can('Approve', role)} onClick={() => setReviewId(a.id)}>
@@ -173,7 +173,7 @@ export default function Accounts() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
       <PageHeader
@@ -211,7 +211,7 @@ export default function Accounts() {
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className={FILTER_ROW}>
-          <Tabs
+          <Tabs chips
             className="!min-w-0 !flex-none"
             inline
             value={queue ? 'approvals' : 'beneficiaries'}
@@ -349,7 +349,7 @@ export function ReviewDialog({ acc, onClose }: { acc: BeneficiaryAccount; onClos
           <Button variant="secondary" onClick={onClose}>
             Back
           </Button>
-          <Button variant="danger-soft" icon="x" disabled={self || busy} onClick={() => act(false)}>
+          <Button variant="danger-outline" icon="x" disabled={self || busy} onClick={() => act(false)}>
             Reject
           </Button>
           <Button variant="success" icon="check" disabled={self} loading={busy} onClick={() => act(true)}>
@@ -361,9 +361,9 @@ export function ReviewDialog({ acc, onClose }: { acc: BeneficiaryAccount; onClos
       <div className="space-y-3">
         {self ? <Alert tone="error">You made this change, so another user must approve or reject it (maker-checker).</Alert> : null}
         <div className="overflow-hidden rounded-lg border border-line">
-          <table className="w-full text-left text-[13px]">
+          <table className="w-full text-left text-body">
             <thead>
-              <tr className="bg-brand-50 text-[11px] font-semibold text-brand-800">
+              <tr className="bg-brand-50 text-caption font-semibold text-brand-800">
                 <th className="px-3 py-1.5">Field</th>
                 <th className="px-3 py-1.5">Current (in force)</th>
                 <th className="px-3 py-1.5">Proposed</th>
@@ -392,7 +392,7 @@ export function ReviewDialog({ acc, onClose }: { acc: BeneficiaryAccount; onClos
             {kyc.pan ? ` · KYC PAN ${kyc.pan}` : ''}
             {kyc.pan && kyc.pan !== acc.pan ? ' (differs from the entered PAN)' : ''}
           </p>
-          <label className="flex items-center gap-2 text-[13px] text-ink">
+          <label className="flex items-center gap-2 text-body text-ink">
             <input type="checkbox" checked={kycOk} onChange={(e) => setKycOk(e.target.checked)} />
             KYC verified: PAN and bank proof match the beneficiary
           </label>
@@ -441,7 +441,7 @@ function LookupDialog({ open, accounts, onClose }: { open: boolean; accounts: Be
           {hit ? (
             <Alert tone="success" title={`${hit.id} · ${hit.bank}`}>
               {maskAccount(hit.accountNo)} · {hit.ifsc} · effective {dateOnly(hit.effectiveFrom)} · {hit.status} · {paymentEligible(hit) ? 'payment-eligible' : hit.status !== 'Active' ? 'not active' : 'KYC pending'}
-              <LinkButton to={`${BASE}/${hit.id}`} variant="secondary" size="sm" className="mt-2">
+              <LinkButton to={`${BASE}/${hit.id}`} variant="brand-outline" size="sm" className="mt-2">
                 Open account
               </LinkButton>
             </Alert>

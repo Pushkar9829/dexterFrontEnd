@@ -1,0 +1,77 @@
+// 21.12.2026 (client): pages moved to addresses that match their breadcrumbs (Projects, Operations). Access rules
+// (routeBlock, and the access catalogue served by the backend) still name the old paths, so every access check reads a
+// new address as its old one — each role keeps exactly the access it had. Old addresses redirect to the new ones.
+
+/**
+ * Old → new address, checked in order (first match wins). `exact` moves only that exact address (its sub-pages are
+ * covered by other rows). Unexact rows move the address and everything under it, e.g. /operations/tds/report.
+ */
+export const MOVES: { from: string; to: string; exact?: boolean }[] = [
+  // Projects
+  { from: '/master-data/sites', to: '/projects/site-master' },
+  { from: '/master-data/engineers', to: '/projects/engineer-mapping' },
+  { from: '/master-data/managers', to: '/projects/manager-mapping' },
+  { from: '/master-data/tis', to: '/projects/tis-register' },
+  { from: '/franchise/apna-app', to: '/projects/apna-app' },
+  // Operations
+  { from: '/cbr', to: '/operations/cbr-overview', exact: true },
+  { from: '/cbr/consolidated', to: '/operations/cbr-overview' },
+  { from: '/cbr/replenishment', to: '/operations/cbr-register' },
+  { from: '/operations/cbr/replenishment', to: '/operations/cbr-register' },
+  { from: '/operations/cbr', to: '/operations/cbr-overview', exact: true },
+  { from: '/operations/wla-indent', to: '/operations/axis-indent' },
+  // EOD (consolidated report / overview) now opens at /operations/eod itself; the other EOD pages keep their sub-paths
+  { from: '/operations/eod/overview', to: '/operations/eod', exact: true },
+  { from: '/operations/eod/monthly', to: '/operations/monthly-eod' },
+  { from: '/operations/eod/crm', to: '/operations/crm-eod-request' },
+  { from: '/operations/crm-eod', to: '/operations/crm-eod-request' },
+  { from: '/operations/eod/history', to: '/operations/crm-eod-request/history' },
+  { from: '/operations/eod/record', to: '/operations/crm-eod-request/record' },
+  { from: '/operations/eod/exceptions', to: '/operations/crm-eod-request/exceptions' },
+  { from: '/operations/cash-loading', to: '/operations/cash-loading-overview', exact: true },
+  { from: '/operations/cash-loading/overview', to: '/operations/cash-loading-overview' },
+  { from: '/operations/cash-loading/register', to: '/operations/cash-loading-register' },
+  { from: '/operations/cash-loading', to: '/operations/cash-loading-register' },
+  { from: '/operations/txn-data', to: '/operations/transaction-data' },
+  { from: '/operations/wla-statement', to: '/operations/wla-statements' },
+  { from: '/operations/bank-statement', to: '/operations/wla-statements' },
+  { from: '/operations/tds', to: '/operations/tds-letters' },
+  { from: '/operations/calling', to: '/operations/calling-module' },
+  { from: '/operations/non-txn', to: '/operations/non-txn-sites-penalty' },
+  { from: '/operations/dms', to: '/operations/dms-database' },
+  { from: '/operations/hamp', to: '/operations/hamp-report', exact: true },
+  { from: '/operations/reconciliation/failed-txns', to: '/operations/failed-txns-dispute' },
+  { from: '/operations/reconciliation/charge-back', to: '/operations/charge-back-dispute' },
+  { from: '/operations/daak', to: '/operations/postal-courier' },
+]
+
+const matches = (path: string, base: string, exact?: boolean) =>
+  exact ? path === base : path === base || path.startsWith(`${base}/`)
+
+/** For links and redirects: /master-data/sites/SIT-1 → /projects/site-master/SIT-1 (other paths unchanged). */
+export function toNewPath(path: string): string {
+  const [p, rest = ''] = splitQuery(path)
+  for (const m of MOVES) if (matches(p, m.from, m.exact)) return m.to + p.slice(m.from.length) + rest
+  return path
+}
+
+// New → old for access checks: one old address per new one (a move of a whole tree first), longest new address
+// first. A new address reached only by exact moves maps back only exactly (/operations/eod, not /operations/eod/otc/x).
+const BACK = (() => {
+  const seen = new Map<string, { from: string; exact: boolean }>()
+  for (const m of MOVES) if (!m.exact && !seen.has(m.to)) seen.set(m.to, { from: m.from, exact: false })
+  for (const m of MOVES) if (m.exact && !seen.has(m.to)) seen.set(m.to, { from: m.from, exact: true })
+  return [...seen.entries()].sort((a, b) => b[0].length - a[0].length)
+})()
+
+/** For access checks: /projects/site-master/SIT-1 → /master-data/sites/SIT-1 (other paths unchanged). */
+export function toAccessPath(path: string): string {
+  const [p, rest = ''] = splitQuery(path)
+  for (const [to, b] of BACK) if (matches(p, to, b.exact)) return b.from + p.slice(to.length) + rest
+  return path
+}
+
+function splitQuery(path: string): [string, string] {
+  const i = path.search(/[?#]/)
+  return i < 0 ? [path, ''] : [path.slice(0, i), path.slice(i)]
+}

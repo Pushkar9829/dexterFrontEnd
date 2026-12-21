@@ -88,7 +88,7 @@ export default function SiteRecord() {
       <PageHeader
         breadcrumbs={[
           { label: 'Legal documents', to: link('/legal') },
-          { label: 'Sites', to: link('/legal/data') },
+          { label: 'Legal sites', to: link('/legal/data') },
         ]}
         title={site.location ? `${site.siteId} · ${site.location}` : site.siteId}
         meta={<StatusPill status={r.compliance} />}
@@ -131,7 +131,7 @@ export default function SiteRecord() {
             <div className="grid gap-4">
               <Card className="px-4 py-3.5">
                 <p className="text-xs font-medium text-muted">Legal readiness</p>
-                <p className="mt-0.5 text-[22px] leading-7 font-semibold text-ink tabular-nums">
+                <p className="mt-0.5 text-stat leading-7 font-semibold text-ink tabular-nums">
                   {r.approved} of {r.total} approved
                 </p>
                 <div className="mt-2 h-1.5 rounded-full bg-sunken">
@@ -148,14 +148,14 @@ export default function SiteRecord() {
                 return (
                   <Card key={k} className="flex flex-col px-4 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-ink">{DOC_META[k].short}</span>
+                      <span className="text-body font-semibold text-ink">{DOC_META[k].short}</span>
                       <span className="text-xs text-muted tabular-nums">{d?.version ?? ''}</span>
                     </div>
                     <div className="mt-1.5">{d ? <StatusPill status={d.status} /> : <Badge>Not started</Badge>}</div>
                     <p className="mt-2 flex-1 text-xs text-ink-soft">{d ? cardNote(d) : 'No original shared or signed copy uploaded yet.'}</p>
                     {d ? (
                       <span className="mt-2 border-t border-line pt-2">
-                        <LinkButton to={link(docPath(d))} size="sm" variant="secondary" icon="eye">
+                        <LinkButton to={link(docPath(d))} size="sm" variant="brand-outline" icon="eye">
                           Open document
                         </LinkButton>
                       </span>
@@ -184,7 +184,7 @@ export default function SiteRecord() {
                   }
                 />
                 {pending.length ? (
-                  <ol className="space-y-1.5 px-4 py-3 text-[13px]">
+                  <ol className="space-y-1.5 px-4 py-3 text-body">
                     {pending.map((d, i) => (
                       <li key={d.docId}>
                         <Link to={link(docPath(d))} className="text-ink hover:text-brand-700">
@@ -194,11 +194,11 @@ export default function SiteRecord() {
                     ))}
                   </ol>
                 ) : (
-                  <p className="px-4 py-3 text-[13px] text-muted">Nothing is pending with {signatory}.</p>
+                  <p className="px-4 py-3 text-body text-muted">Nothing is pending with {signatory}.</p>
                 )}
               </Card>
             </div>
-            <p className="text-[11px] text-muted">ATM mapping does not imply legal approval. All dates in IST.</p>
+            <p className="text-caption text-muted">ATM mapping does not imply legal approval. All dates in IST.</p>
           </div>
         }
         documents={
@@ -211,7 +211,7 @@ export default function SiteRecord() {
               minWidth={980}
               empty={<EmptyState icon="fileText" title="No legal documents for this site" description={a.create ? 'Share the LOI original to start the sequence.' : undefined} />}
               columns={[
-                { key: 'd', header: 'Document', cell: (d: LegalDoc) => <span className="block"><span className="block font-medium text-ink">{DOC_META[d.kind].title}{!DOC_META[d.kind].required ? <span className="ml-1 text-[11px] font-normal text-muted">Optional</span> : null}</span><span className="text-[11px] text-muted tabular-nums">{d.docId}</span></span> },
+                { key: 'd', header: 'Document', cell: (d: LegalDoc) => <span className="block"><span className="block font-medium text-ink">{DOC_META[d.kind].title}{!DOC_META[d.kind].required ? <span className="ml-1 text-caption font-normal text-muted">Optional</span> : null}</span><span className="text-caption text-muted tabular-nums">{d.docId}</span></span> },
                 { key: 'v', header: 'Version', cell: (d: LegalDoc) => <span className="tabular-nums">{d.version}</span> },
                 { key: 's', header: 'Status', cell: (d: LegalDoc) => <StatusPill status={d.status} /> },
                 { key: 'vs', header: 'Versions', cell: (d: LegalDoc) => <span className="text-xs">{d.versions.map((v) => v.version + (v.superseded ? ' (superseded)' : '')).join(', ')}</span> },
@@ -283,13 +283,13 @@ export default function SiteRecord() {
             {fr ? null : <Card>
               <CardHeader title="Linked records" icon="layers" />
               <div className="flex flex-col gap-2 p-3">
-                <LinkButton to={link(`/master-data/sites/${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/projects/site-master/${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
                   Site master record
                 </LinkButton>
                 <LinkButton to={link(`/projects/active?q=${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
                   Project record
                 </LinkButton>
-                <LinkButton to={link(`/cbr/consolidated?site=${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/operations/cbr-overview?site=${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
                   Consolidated datewise CBR
                 </LinkButton>
                 <LinkButton to={link(`/franchise/master-data/${enc(site.frId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
@@ -390,7 +390,7 @@ function Registers({ cheques, pvc, others, link }: { cheques: ChequeRec[]; pvc: 
           minWidth={760}
           empty={<EmptyState icon="folder" title="No other documents for this site" />}
           columns={[
-            { key: 't', header: 'Document', cell: (o: OtherRec) => <span className="block"><span className="block font-medium text-ink">{o.docTitle}</span><span className="text-[11px] text-muted">{o.category} · {o.otherId}</span></span> },
+            { key: 't', header: 'Document', cell: (o: OtherRec) => <span className="block"><span className="block font-medium text-ink">{o.docTitle}</span><span className="text-caption text-muted">{o.category} · {o.otherId}</span></span> },
             { key: 'r', header: 'Reference', cell: (o: OtherRec) => o.docRefNumber || '—' },
             { key: 'e', header: 'Expires', cell: (o: OtherRec) => day(o.expiryDate) },
             { key: 's', header: 'Status', cell: (o: OtherRec) => <StatusPill status={o.status} /> },
@@ -475,7 +475,7 @@ function SignatoryModal({ open, site, onClose, onDone }: { open: boolean; site: 
       description={`Signs the legal documents of ${site.siteId}${site.franchiseName ? ` · ${site.franchiseName}` : ''}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

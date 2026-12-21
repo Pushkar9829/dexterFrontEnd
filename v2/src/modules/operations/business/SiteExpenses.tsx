@@ -6,6 +6,7 @@
 // maker-checker and the approval limit, record payment, mark Due in demo mode).
 // URL: `?atm=` (searched site), `?month=` (history month), `?open=ATM|yyyy-mm` (detail dialog).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { apiCreateExpenses, apiDecideExpenses, apiEnabled, apiPayExpense } from '@/data/payoutApi'
 import { uploadFile } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
@@ -16,7 +17,7 @@ import { EXPENSE_HEADS, businessStore, fromPaise, logPayout, monthLabel, pid, su
 import {
   SEED_MAKER, actor, bmLocal, checkerBlock, clearDraft, effectiveStatus, fyOf, getDraft, parseRupees, rollupStatus, rupeesInput, saveDraft, today, useBmLocal, type ExpenseSubmission, type FileRef,
 } from '@/pages/payout/business/bmStore'
-import { CRISP_CARD, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, FORM_BAR, PIN_ACTIONS, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, Modal, SearchInput, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useUrlFilters } from '~/lib/listState'
 import { MiniTable, fmtSize, onSelect } from '../shared'
@@ -38,7 +39,11 @@ function checkSite(q: string, bmAtms: string[]): { site: Site | null; err: strin
   return { site: s, err: mapped ? '' : `ATM ${s.atmId} is a BM site but has no BM Site Master mapping yet: expenses can be recorded, P&L needs the mapping.` }
 }
 
-export default function SiteExpenses() {
+// 19.12.2026 (client): the page is the Site expense history; '+ Add site expense' opens the entry form on its own page
+// (/operations/site-expenses/new) — site search, expenses, bills, declaration — and returns to the history after submit.
+export default function SiteExpenses({ mode }: { mode?: 'new' } = {}) {
+  const isNew = mode === 'new'
+  const navigate = useNavigate()
   const b = useBusiness()
   const sites = useSites()
   const rules = useFinanceRules()
@@ -104,9 +109,22 @@ export default function SiteExpenses() {
   }
 
   return (
-    <OpsFrame title="Site expenses" crumb="Site expenses" meta={<Badge tone="info">Business Model</Badge>}>
+    <OpsFrame
+      title={isNew ? 'New site expense' : 'Site expenses'}
+      crumb="Site expenses"
+      meta={<Badge tone="info">Business Model</Badge>}
+      actions={
+        isNew ? undefined : (
+          <Button size="sm" icon="plus" onClick={() => navigate(`/operations/site-expenses/new${site ? `?atm=${encodeURIComponent(site.atmId)}` : ''}`)}>
+            Add site expense
+          </Button>
+        )
+      }
+    >
+      {isNew ? (
+        <>
       <Card className={CRISP_CARD}>
-        <CardHeader title="Site / ATM details" />
+        <CardHeader title="Site / ATM details" icon="atm" />
         <div className="grid items-start gap-4 p-3 lg:grid-cols-[minmax(280px,1fr)_2.5fr]">
           <Field label="ATM ID" required error={siteErr && !site ? siteErr : undefined} hint={siteErr && site ? siteErr : undefined}>
             <div className="flex gap-2">
@@ -122,7 +140,7 @@ export default function SiteExpenses() {
             </div>
           </Field>
           <DetailList
-            className="rounded-lg border border-line sm:grid sm:grid-cols-4 sm:divide-y-0"
+            className="rounded-lg border border-line sm:grid sm:grid-cols-4 sm:divide-y-0 [&>div]:grid-cols-1! [&>div]:gap-0.5!"
             items={[
               { label: 'Site ID', value: site?.siteId },
               { label: 'Site name', value: site?.location },
@@ -132,7 +150,7 @@ export default function SiteExpenses() {
           />
         </div>
         {siteErr && site ? (
-          <Alert tone="warning" className="mx-3 mb-3 !py-1.5 text-[12px]">
+          <Alert tone="warning" className="mx-3 mb-3 !py-1.5 text-label">
             <span className="block truncate" title={siteErr}>
               {siteErr}
             </span>
@@ -140,14 +158,23 @@ export default function SiteExpenses() {
         ) : null}
       </Card>
 
-      <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} />
-
+      <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} onDone={() => navigate('/operations/site-expenses')} />
+        </>
+      ) : (
       <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
         <CardHeader
           title="Site expense history"
           description={site ? `ATM ${site.atmId}` : 'All Business Model sites: search an ATM to narrow'}
           action={
             <div className="flex items-center gap-2">
+              <SearchInput
+                className="w-56 min-w-40 shrink"
+                value={atmQuery}
+                onChange={(v: string) => (setAtmQuery(v), v ? null : clearSite())}
+                onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && search()}
+                placeholder="Search ATM ID (Enter)"
+                aria-label="Search ATM ID"
+              />
               <Select className="w-36!" aria-label="Expense month" value={values.month} onChange={onSelect((month) => update({ month, atm: values.atm, open: '' }))}>
                 <option value="">All months</option>
                 {histMonths.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
@@ -161,7 +188,7 @@ export default function SiteExpenses() {
         {(() => {
           const note = rules.expenseApprovalLimit === null ? 'The expense approval limit is pending Finance: any authorised approver (not the submitter) can approve.' : `Monthly totals above ${rs(rules.expenseApprovalLimit)} need Super Admin / Admin approval.`
           return (
-            <p className={`shrink-0 truncate border-b border-line px-4 py-1.5 text-[12px] ${rules.expenseApprovalLimit === null ? 'bg-warning-50 text-warning-700' : 'bg-info-50 text-info-700'}`} title={note}>
+            <p className={`shrink-0 truncate border-b border-line px-4 py-1.5 text-label ${rules.expenseApprovalLimit === null ? 'bg-warning-50 text-warning-700' : 'bg-info-50 text-info-700'}`} title={note}>
               {note}
             </p>
           )
@@ -184,7 +211,7 @@ export default function SiteExpenses() {
               cell: (h: Hist) => (
                 <span className="flex items-center gap-1 whitespace-nowrap">
                   <StatusTag status={h.status} />
-                  {h.pending > 0 && h.status !== 'Recorded' ? <span className="text-[11px] text-info-700">{h.pending} awaiting approval</span> : null}
+                  {h.pending > 0 && h.status !== 'Recorded' ? <span className="text-caption text-info-700">{h.pending} awaiting approval</span> : null}
                 </span>
               ),
             },
@@ -196,7 +223,7 @@ export default function SiteExpenses() {
               ...PIN_ACTIONS,
               cell: (h: Hist) => (
                 <span className="flex gap-1 whitespace-nowrap">
-                  <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${h.atmId} ${h.month}`} onClick={() => update({ open: h.key, atm: values.atm, month: values.month })}>
+                  <Button size="sm" icon="eye" aria-label={`View ${h.atmId} ${h.month}`} onClick={() => update({ open: h.key, atm: values.atm, month: values.month })} variant="brand-outline">
                     View
                   </Button>
                   <Button size="sm" variant="secondary" icon="download" aria-label={`Download ${h.atmId} ${h.month}`} onClick={() => downloadGroup(h.atmId, h.month)}>
@@ -207,8 +234,9 @@ export default function SiteExpenses() {
             },
           ]}
         />
-        {!site && history.length > 30 ? <p className="truncate border-t border-line px-4 py-1.5 text-[12px] text-muted">Showing the latest 30 of {history.length}. Use Export for the full list or search an ATM.</p> : null}
+        {!site && history.length > 30 ? <p className="truncate border-t border-line px-4 py-1.5 text-label text-muted">Showing the latest 30 of {history.length}. Use Export for the full list or search an ATM.</p> : null}
       </Card>
+      )}
 
       {values.open ? <ExpenseGroupModal key={values.open} groupKey={values.open} limit={rules.expenseApprovalLimit} onClose={() => update({ open: '', atm: values.atm, month: values.month }, { replace: true })} /> : null}
     </OpsFrame>
@@ -216,7 +244,7 @@ export default function SiteExpenses() {
 }
 
 /** Entry form for the searched site (remounted per site / search, so a saved draft is restored on search). */
-function ExpenseEntry({ site }: { site: Site | null }) {
+function ExpenseEntry({ site, onDone }: { site: Site | null; onDone?: () => void }) {
   const b = useBusiness()
   const toast = useToast()
   const draft0 = site ? getDraft<Draft>(`expense-${site.atmId}`) : undefined
@@ -227,6 +255,8 @@ function ExpenseEntry({ site }: { site: Site | null }) {
   const [entry, setEntry] = useState<Entry>(EMPTY_ENTRY)
   const [entryErr, setEntryErr] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<string | null>(null)
+  // 19.12.2026 (client): the expense row form opens from '+ Add expense' (and a row's Edit) in a pop-up
+  const [entryOpen, setEntryOpen] = useState(false)
   const [rows, setRows] = useState<Row[]>(draft0?.rows ?? [])
   const [bills, setBills] = useState<FileRef[]>(draft0?.bills ?? [])
   const [declaration, setDeclaration] = useState(draft0?.declaration ?? false)
@@ -267,14 +297,29 @@ function ExpenseEntry({ site }: { site: Site | null }) {
     }
     if (entry.billNo.trim() && rows.some((r) => r.id !== editing && r.billNo.trim().toLowerCase() === entry.billNo.trim().toLowerCase())) e.billNo = 'Bill / reference number already added'
     setEntryErr(e)
-    if (Object.keys(e).length) return
+    if (Object.keys(e).length) return false
     const row: Row = { id: editing ?? pid('ER'), head: entry.head as ExpenseHead, date: entry.date, description: entry.description.trim() || `${entry.head} – ${monthLabel(month)}`, billNo: entry.billNo.trim(), amount, mode: entry.mode, document: rows.find((r) => r.id === editing)?.document }
     setRows((rs) => (editing ? rs.map((r) => (r.id === editing ? row : r)) : [...rs, row]))
     setEditing(null)
     setEntry(EMPTY_ENTRY)
+    return true
+  }
+  const openNew = () => {
+    setEditing(null)
+    setEntry(EMPTY_ENTRY)
+    setEntryErr({})
+    setEntryOpen(true)
+  }
+  const closeEntry = () => {
+    setEntryOpen(false)
+    setEditing(null)
+    setEntry(EMPTY_ENTRY)
+    setEntryErr({})
   }
   const editRow = (r: Row) => {
     setEditing(r.id)
+    setEntryErr({})
+    setEntryOpen(true)
     setEntry({ head: r.head, date: r.date, amount: rupeesInput(r.amount), mode: r.mode, billNo: r.billNo, description: r.description })
   }
 
@@ -331,6 +376,7 @@ function ExpenseEntry({ site }: { site: Site | null }) {
     setBusy(false)
     toast.success(`${exps.length} expense(s) for ${site.atmId} submitted: ${inrP(total)}`)
     resetForm()
+    onDone?.()
   }
 
   const set = (k: keyof Entry) => (v: string) => setEntry((x) => ({ ...x, [k]: v }))
@@ -343,59 +389,19 @@ function ExpenseEntry({ site }: { site: Site | null }) {
         icon="fileText"
         description={category ? `Applicable heads for ${category.code} · ${category.name}: ${category.expenseRules.join(', ')}` : undefined}
         action={
-          <Button size="sm" variant="secondary" icon={editing ? 'check' : 'plus'} disabled={off} onClick={addRow}>
-            {editing ? 'Update expense' : 'Add expense'}
+          <Button size="sm" variant="brand-outline" icon="plus" disabled={off} onClick={openNew}>
+            Add expense
           </Button>
         }
       />
       <div className="space-y-4 p-4">
         {formErr.site ? <Alert tone="error">{formErr.site}</Alert> : null}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
-          <Field label="Expense month" required error={entryErr.month ?? formErr.month}>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,260px)_1fr] sm:items-end">
+          <Field label="Expense month" required error={formErr.month}>
             <Input type="month" value={month} max={today().slice(0, 7)} disabled={off} onChange={onSelect(setMonth)} />
           </Field>
-          <Field label="Expense date" required error={entryErr.date}>
-            <Input type="date" value={entry.date} disabled={off} onChange={onSelect(set('date'))} />
-          </Field>
-          <Field label="Expense category" required error={entryErr.head}>
-            <Select value={entry.head} disabled={off} onChange={onSelect(set('head'))}>
-              <option value="">Select</option>
-              {EXPENSE_HEADS.map((h) => <option key={h}>{h}</option>)}
-            </Select>
-          </Field>
-          <Field label="Amount" required error={entryErr.amount}>
-            <RupeeInput value={entry.amount} disabled={off} invalid={!!entryErr.amount} onChange={set('amount')} />
-          </Field>
-          <Field label="Payment mode" required error={entryErr.mode}>
-            <Select value={entry.mode} disabled={off} onChange={onSelect(set('mode'))}>
-              <option value="">Select</option>
-              {MODES.map((m) => <option key={m}>{m}</option>)}
-            </Select>
-          </Field>
-          <Field label="Bill / reference no." error={entryErr.billNo}>
-            <Input value={entry.billNo} disabled={off} onChange={onSelect(set('billNo'))} />
-          </Field>
-          <Field label="Purpose / description">
-            <Input value={entry.description} disabled={off} onChange={onSelect(set('description'))} />
-          </Field>
+          <p className="pb-2 text-label text-muted">Every expense added below must fall in this month.</p>
         </div>
-        {editing ? (
-          <p className="text-[12px] text-warning-700">
-            Editing an expense row: press “Update expense” to save, or{' '}
-            <button
-              type="button"
-              className="underline"
-              onClick={() => {
-                setEditing(null)
-                setEntry(EMPTY_ENTRY)
-              }}
-            >
-              cancel edit
-            </button>
-            .
-          </p>
-        ) : null}
-
         <div className="overflow-hidden rounded-lg border border-line">
           <MiniTable
             heads={['S.No.', 'Expense category', 'Expense date', 'Purpose / description', 'Bill / reference no.', 'Amount', 'Payment mode', 'Documents', 'Action']}
@@ -416,7 +422,7 @@ function ExpenseEntry({ site }: { site: Site | null }) {
                   </button>
                 </span>
               ) : (
-                <label key="d" className="cursor-pointer text-[12px] font-medium text-brand-700 underline">
+                <label key="d" className="cursor-pointer text-label font-medium text-brand-700 underline">
                   Attach
                   <input
                     type="file"
@@ -434,7 +440,7 @@ function ExpenseEntry({ site }: { site: Site | null }) {
                 </label>
               ),
               <span key="x" className="flex gap-1">
-                <Button size="sm" variant="secondary" icon="edit" aria-label="Edit" onClick={() => editRow(r)}>
+                <Button size="sm" variant="edit-outline" icon="edit" aria-label="Edit" onClick={() => editRow(r)}>
                   Edit
                 </Button>
                 <Button
@@ -456,47 +462,95 @@ function ExpenseEntry({ site }: { site: Site | null }) {
             ])}
           />
         </div>
-        {formErr.rows ? <p className="text-[12px] text-danger-700">{formErr.rows}</p> : null}
+        {formErr.rows ? <p className="text-label text-danger-700">{formErr.rows}</p> : null}
 
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <Field label="Upload bills and payment documents (multiple)" error={formErr.bills}>
             <MultiFileDrop files={bills} onChange={setBills} onError={(m) => toast.error(m)} />
           </Field>
           <div className="flex items-center justify-between rounded-lg border border-brand-100 bg-brand-50 px-5 py-4">
-            <span className="text-[13px] font-semibold text-ink">Total expense amount</span>
-            <span className="text-xl font-semibold text-ink tabular-nums">{inrP(total)}</span>
+            <span className="text-body font-semibold text-ink">Total expense amount</span>
+            <span className="text-page font-semibold text-ink tabular-nums">{inrP(total)}</span>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-line pt-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <label className="flex items-start gap-2 text-[13px] text-ink">
-              <input type="checkbox" className="mt-0.5" checked={declaration} onChange={(e) => setDeclaration(e.target.checked)} />
-              <span>
-                <b>Site expense declaration</b>: I hereby declare that the above expenses are true and incurred for the ATM site as per bills and company policy.
-              </span>
-            </label>
-            {formErr.declaration ? <p className="mt-1 text-[12px] text-danger-700">{formErr.declaration}</p> : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={saveDraftNow}>
-              Save draft
-            </Button>
-            <Button loading={busy} onClick={() => void submit()}>
-              Submit
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                resetForm()
-                toast.info('Entry cleared')
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
+        <div className="border-t border-line pt-4">
+          <label className="flex items-start gap-2 text-body text-ink">
+            <input type="checkbox" className="mt-0.5" checked={declaration} onChange={(e) => setDeclaration(e.target.checked)} />
+            <span>
+              <b>Site expense declaration</b>: I hereby declare that the above expenses are true and incurred for the ATM site as per bills and company policy.
+            </span>
+          </label>
+          {formErr.declaration ? <p className="mt-1 text-label text-danger-700">{formErr.declaration}</p> : null}
+        </div>
+        {/* 19.12.2026 (client): one form format — Cancel left, Save draft / Submit right, pinned to the bottom */}
+        <div className={FORM_BAR}>
+          <Button
+            size="sm"
+            variant="danger-outline"
+            icon="x"
+            onClick={() => {
+              resetForm()
+              if (onDone) onDone()
+              else toast.info('Entry cleared')
+            }}
+          >
+            Cancel
+          </Button>
+          <Button size="sm" variant="brand-outline" icon="file" onClick={saveDraftNow}>
+            Save draft
+          </Button>
+          <Button size="sm" icon="send" loading={busy} onClick={() => void submit()}>
+            Submit
+          </Button>
         </div>
       </div>
+      <Modal
+        open={entryOpen}
+        onClose={closeEntry}
+        size="lg"
+        icon="fileText"
+        title={editing ? 'Edit expense' : 'Add expense'}
+        description={month ? `Expense month: ${monthLabel(month)}${category ? ` · applicable heads for ${category.code}: ${category.expenseRules.join(', ')}` : ''}` : 'Choose the expense month on the page first.'}
+        footer={
+          <>
+            <Button variant="danger-outline" icon="x" onClick={closeEntry}>
+              Cancel
+            </Button>
+            <Button icon={editing ? 'check' : 'plus'} onClick={() => addRow() && setEntryOpen(false)}>
+              {editing ? 'Update expense' : 'Add expense'}
+            </Button>
+          </>
+        }
+      >
+        {entryErr.month ? <Alert tone="error" className="mb-3">{entryErr.month}</Alert> : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Expense date" required error={entryErr.date}>
+            <Input type="date" value={entry.date} onChange={onSelect(set('date'))} />
+          </Field>
+          <Field label="Expense category" required error={entryErr.head}>
+            <Select value={entry.head} onChange={onSelect(set('head'))}>
+              <option value="">Select</option>
+              {EXPENSE_HEADS.map((h) => <option key={h}>{h}</option>)}
+            </Select>
+          </Field>
+          <Field label="Amount" required error={entryErr.amount}>
+            <RupeeInput value={entry.amount} invalid={!!entryErr.amount} onChange={set('amount')} />
+          </Field>
+          <Field label="Payment mode" required error={entryErr.mode}>
+            <Select value={entry.mode} onChange={onSelect(set('mode'))}>
+              <option value="">Select</option>
+              {MODES.map((m) => <option key={m}>{m}</option>)}
+            </Select>
+          </Field>
+          <Field label="Bill / reference no." error={entryErr.billNo}>
+            <Input value={entry.billNo} onChange={onSelect(set('billNo'))} />
+          </Field>
+          <Field label="Purpose / description">
+            <Input value={entry.description} onChange={onSelect(set('description'))} />
+          </Field>
+        </div>
+      </Modal>
     </Card>
   )
 }
@@ -533,10 +587,10 @@ function MultiFileDrop({ files, onChange, onError, accept = '.pdf,.jpg,.jpeg,.pn
         }}
         className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-line-strong bg-paper px-4 py-4 text-center hover:border-brand-200 hover:bg-brand-50/50"
       >
-        <span className="text-[13px] font-medium text-ink">
+        <span className="text-body font-medium text-ink">
           Drop files here or <span className="text-brand-700 underline">browse</span>
         </span>
-        <span className="text-[11px] text-muted">PDF, JPG, JPEG, PNG · multiple files allowed (max {maxMb} MB each)</span>
+        <span className="text-caption text-muted">PDF, JPG, JPEG, PNG · multiple files allowed (max {maxMb} MB each)</span>
         <input
           ref={ref}
           type="file"
@@ -553,7 +607,7 @@ function MultiFileDrop({ files, onChange, onError, accept = '.pdf,.jpg,.jpeg,.pn
       {files.length ? (
         <ul className="mt-2 flex flex-wrap gap-2">
           {files.map((f) => (
-            <li key={f.name} className="flex items-center gap-2 rounded-md border border-line bg-paper px-2 py-1 text-[12px]">
+            <li key={f.name} className="flex items-center gap-2 rounded-md border border-line bg-paper px-2 py-1 text-label">
               <span className="max-w-[200px] truncate">{f.name}</span>
               <span className="text-muted">{fmtSize(f.size)}</span>
               <button type="button" aria-label={`Remove ${f.name}`} className="text-danger-600" onClick={() => onChange(files.filter((x) => x.name !== f.name))}>
@@ -656,7 +710,7 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
           </Field>
           {recorded.length > 0 ? (
             <div className="flex flex-col items-end gap-2">
-              {block ? <span className="max-w-[460px] text-right text-[12px] text-warning-700">{block}</span> : null}
+              {block ? <span className="max-w-[460px] text-right text-label text-warning-700">{block}</span> : null}
               <div className="flex flex-wrap gap-2">
                 <Button variant="danger" icon="x" disabled={!!block} loading={busy === 'Rejected'} onClick={() => void decide('Rejected')}>
                   Reject {recorded.length}
@@ -667,7 +721,7 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
               </div>
             </div>
           ) : (
-            <span className="text-[12px] text-muted">No expenses awaiting approval.</span>
+            <span className="text-label text-muted">No expenses awaiting approval.</span>
           )}
         </div>
       }

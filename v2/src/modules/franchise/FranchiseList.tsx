@@ -56,7 +56,7 @@ const appRow = (a: PendingApp): FrRow => ({
   atmId: a.form?.existingAtmId || undefined,
   f: { frId: a.appId, siteNumber: a.form?.siteNumber, name: a.form?.franchiseName || a.applicantName, tier: APP_TIER[a.type] ?? 'Franchise', city: a.city ?? '', state: a.state ?? '', contactMobile: a.form?.contactNumber, contactEmail: a.form?.email ?? a.applicantEmail, status: a.status, kyc: a.status === 'Under review' ? 'Awaiting admin approval' : a.kycStatus === 'Approved' ? 'Verified' : a.kycStatus === 'Resubmission requested' ? 'Pending' : 'In review', updatedAt: a.submittedAt, appGst: { appId: a.appId, status: a.kycStatus === 'Approved' && a.gst?.status === 'Uploaded' ? 'Verified' : a.gst?.status ?? 'Pending', gstin: a.gst?.gstin } } as unknown as ApiFranchise,
 })
-const hrefOf = (r: FrRow) => (r.app ? `/onboarding/applications/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
+const hrefOf = (r: FrRow) => (r.app ? `/franchise/registrations/${encodeURIComponent(r.f.frId)}` : `/franchise/master-data/${encodeURIComponent(r.f.frId)}`)
 const atmRows = (list: ApiFranchise[]): FrRow[] =>
   list.flatMap((f) => (f.sites?.length ? f.sites.map((s) => ({ f, atmId: s.atmId, siteId: s.siteId, site: s, key: `${f.frId}:${s.siteId}` })) : [{ f, key: f.frId }]))
 /** MF column: the parent franchise group (Dexter India when mapped directly to the company). */
@@ -252,7 +252,7 @@ export default function FranchiseList() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {total === 1 ? 'franchise' : 'franchises'}
           </p>
           <span className="flex-1" />
@@ -357,10 +357,10 @@ export default function FranchiseList() {
                   if (r.siteId)
                     return (
                       <span className="block whitespace-nowrap tabular-nums">
-                        <Link to={`/master-data/sites/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="text-brand-700 hover:underline">
+                        <Link to={`/projects/site-master/${encodeURIComponent(r.siteId)}`} onClick={(e) => e.stopPropagation()} className="text-brand-700 hover:underline">
                           {r.siteId}
                         </Link>
-                        <span className={`block font-mono text-[11.5px] ${r.atmId ? 'text-ink' : 'text-muted'}`}>{r.atmId || 'NA'}</span>
+                        <span className={`block font-mono text-label ${r.atmId ? 'text-ink' : 'text-muted'}`}>{r.atmId || 'NA'}</span>
                       </span>
                     )
                   // client 09.12.2026: the Site ID entered on the registration form, before the site record exists
@@ -368,7 +368,7 @@ export default function FranchiseList() {
                   return planned ? (
                     <span className="block whitespace-nowrap tabular-nums text-ink" title="From the registration form — the site is created with Start site installation">
                       {planned}
-                      <span className="block text-[11px] text-muted">Not created yet</span>
+                      <span className="block text-caption text-muted">Not created yet</span>
                     </span>
                   ) : (
                     <span className="text-muted">—</span>
@@ -385,7 +385,7 @@ export default function FranchiseList() {
                     <Link to={hrefOf({ f, ...r })} className="block truncate font-medium text-ink hover:text-brand-700" title={f.name}>
                       {f.name}
                     </Link>
-                    {r.app ? <span className="block text-[11px] whitespace-nowrap text-muted">Application · not approved yet</span> : f.code ? <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
+                    {r.app ? <span className="block text-caption whitespace-nowrap text-muted">Application · not approved yet</span> : f.code ? <span className="block text-caption whitespace-nowrap text-muted tabular-nums">{f.code}</span> : null}
                   </span>
                 ),
               },
@@ -398,7 +398,7 @@ export default function FranchiseList() {
               // client 10.12.2026: the project cash-live date sits in the front grid
               { key: 'cashLiveDate', group: 'Contact', header: 'Project Cash Live Date', cell: (r: FrRow) => (r.site?.cashLiveDate ? <span className="whitespace-nowrap tabular-nums text-warning-700">{fmtDate(r.site.cashLiveDate)}</span> : noVal) },
               { key: 'kyc', group: 'Franchise', header: 'KYC', cell: ({ f }: FrRow) => <span className="whitespace-nowrap"><ToneBadge map={FR_KYC_TONE} value={f.kyc} /></span> },
-              { key: 'gst', group: 'Franchise', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <><GstBadge status={f.appGst.status} />{f.appGst.status === 'Verified' && (f.appGst as { via?: string }).via ? <span className="block text-[11px] text-muted">with KYC approval</span> : null}</> : <span className="text-muted">—</span>}</span> },
+              { key: 'gst', group: 'Franchise', header: 'GST', cell: ({ f }: FrRow) => <span className="whitespace-nowrap">{f.appGst ? <><GstBadge status={f.appGst.status} />{f.appGst.status === 'Verified' && (f.appGst as { via?: string }).via ? <span className="block text-caption text-muted">with KYC approval</span> : null}</> : <span className="text-muted">—</span>}</span> },
               { key: 'status', group: 'Franchise', header: 'Status', cell: ({ f, app }: FrRow) => <span className="whitespace-nowrap">{app ? <Badge tone={String(f.status) === 'KYC pending' ? 'info' : 'warning'} dot>{f.status}</Badge> : <ToneBadge map={NETWORK_TONE} value={f.status} />}</span> },
               { key: 'overall', header: 'Overall status', group: 'Franchise', cell: (r: FrRow) => { const l = r.siteId ? lc.get(r.siteId) : undefined; return l ? <span className="whitespace-nowrap"><LifecycleStatus s={l.status} /></span> : noVal } },
               stepCol(lc, 'onboarding', 'Registration & KYC', 'Franchise'),
@@ -508,7 +508,7 @@ function ColumnChooser({ cols, hidden, onChange, onClose }: { cols: ColInfo[]; h
           const on = inGroup.filter((c) => !hidden.includes(c.key)).length
           return (
             <div key={g}>
-              <label className="mb-1.5 flex items-center gap-2 border-b border-line pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+              <label className="mb-1.5 flex items-center gap-2 border-b border-line pb-1 text-caption font-semibold tracking-wide text-muted uppercase">
                 <input
                   type="checkbox"
                   checked={on === inGroup.length}
@@ -522,7 +522,7 @@ function ColumnChooser({ cols, hidden, onChange, onClose }: { cols: ColInfo[]; h
               </label>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
                 {inGroup.map((c) => (
-                  <label key={c.key} className="flex items-center gap-2 text-[13px] text-ink">
+                  <label key={c.key} className="flex items-center gap-2 text-body text-ink">
                     <input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => onChange(hidden.includes(c.key) ? hidden.filter((k) => k !== c.key) : [...hidden, c.key])} />
                     {c.label}
                   </label>

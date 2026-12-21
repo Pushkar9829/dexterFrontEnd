@@ -57,7 +57,7 @@ export function NcrMarkModal({ open, onClose, initialSiteId, initialDate }: { op
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} disabled={!siteId} onClick={() => void save()}>

@@ -120,16 +120,6 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
           ...(rec ? [{ label: rec.docTitle, to: `${OTHER_BASE}/${enc(rec.otherId)}` }] : []),
         ]}
         title={rec ? 'Edit document' : 'New legal document'}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(rec ? `${OTHER_BASE}/${enc(rec.otherId)}` : OTHER_BASE)} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
-              {rec ? 'Save changes' : 'Record document'}
-            </Button>
-          </>
-        }
       />
       <ViewOnlyNote />
       {locked ? <Alert tone="info" className="mb-3">Verified documents are locked: only the status can be changed.</Alert> : rec && !canFields && canStatus ? <Alert tone="info" className="mb-3">Your role can change the status only.</Alert> : null}
@@ -208,7 +198,7 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
             )}
             {rec ? (
               <Field label="Verified By Staff" htmlFor="od-verified-by" hint="Recorded when another person verifies the document.">
-                <div id="od-verified-by" className="flex h-8 items-center text-[13px] text-ink">
+                <div id="od-verified-by" className="flex h-8 items-center text-body text-ink">
                   {rec.verifiedBy || '—'}
                 </div>
               </Field>
@@ -226,6 +216,15 @@ function OtherFormBody({ rec }: { rec: OtherRec | null }) {
               </Field>
             </div>
           </div>
+        </Card>
+        {/* 19.12.2026: Cancel / save pinned to the bottom while the sections scroll (as the HR forms' bottom bar) */}
+        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+          <Button size="sm" icon="x" onClick={() => navigate(rec ? `${OTHER_BASE}/${enc(rec.otherId)}` : OTHER_BASE)} disabled={busy} variant="danger-outline">
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
+            {rec ? 'Save changes' : 'Record document'}
+          </Button>
         </Card>
       </div>
     </form>

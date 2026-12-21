@@ -156,7 +156,7 @@ export default function CbrDatabase() {
     toast.success(`CBR database downloaded (${entries.length} entries, ${rows.length} rows)`)
   }
 
-  const th = 'border-r border-b border-line bg-brand-50 px-3 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-brand-700'
+  const th = 'border-r border-b border-line bg-brand-50 px-3 py-2 text-center text-caption font-semibold whitespace-nowrap text-brand-700'
   const td = 'border-r border-b border-line px-3 py-1.5 whitespace-nowrap tabular-nums'
   const busy = (load.loading && !list.length) || (!xs.loaded && !xs.error)
 
@@ -217,7 +217,7 @@ export default function CbrDatabase() {
             <Button className="flex-1" size="sm" icon="search" onClick={search}>
               Search
             </Button>
-            <Button className="flex-1" size="sm" variant="secondary" icon="refresh" onClick={reset}>
+            <Button className="flex-1" size="sm" variant="edit-outline" icon="refresh" onClick={reset}>
               Reset
             </Button>
           </div>
@@ -232,8 +232,8 @@ export default function CbrDatabase() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-ink">CBR database{values.atm ? ` – ATM ${values.atm}` : ''}</h2>
-          <span className="text-[12px] text-muted">
+          <h2 className="text-body font-semibold text-ink">CBR database{values.atm ? ` – ATM ${values.atm}` : ''}</h2>
+          <span className="text-label text-muted">
             Entries: <b className="tabular-nums text-ink">{entries.length}</b> · Rows: <b className="tabular-nums text-ink">{rows.length}</b>
           </span>
         </div>
@@ -245,11 +245,11 @@ export default function CbrDatabase() {
           <EmptyState
             icon={filtered ? 'search' : 'database'}
             title={filtered ? 'No CBR entries match your filters.' : 'No CBR entries yet'}
-            action={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Reset filters</Button> : null}
+            action={filtered ? <Button variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null}
           />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 3600 }}>
+            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3600 }}>
               <thead>
                 <tr>
                   {HEADERS.map((h) => (
@@ -268,7 +268,7 @@ export default function CbrDatabase() {
                         type="button"
                         className="font-medium text-brand-700 hover:underline"
                         title={`View ${r.rec.id} (${r.rec.locked ? 'approved and locked' : statusLabel(r.rec.status)})`}
-                        onClick={() => navigate(`/cbr/replenishment?record=${encodeURIComponent(r.rec.id)}&source=report`)}
+                        onClick={() => navigate(`/operations/cbr-register?record=${encodeURIComponent(r.rec.id)}&source=report`)}
                       >
                         {r.rec.atmId}
                       </button>

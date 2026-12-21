@@ -145,23 +145,24 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 /** Horizontal workflow steps: done / current / failed. */
 export function Stepper({ stages, current, done, failedAt }: { stages: readonly string[]; current: number; done?: boolean; failedAt?: number }) {
   return (
-    <ol className="flex flex-wrap gap-x-1 gap-y-2 px-4 py-3">
+    // 20.12.2026 (UI): one row that scrolls sideways instead of wrapping onto a second line
+    <ol className="flex flex-nowrap items-center gap-x-1 overflow-x-auto px-4 py-3">
       {stages.map((s, i) => {
         const failed = failedAt === i
         const complete = done || i < current
         const active = !done && i === current && !failed
         return (
-          <li key={s} className="flex min-w-0 items-center gap-1.5">
+          <li key={s} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
             <span
               className={cx(
-                'grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums',
+                'grid h-6 w-6 shrink-0 place-items-center rounded-full text-caption font-semibold tabular-nums',
                 failed ? 'bg-danger-600 text-white' : complete ? 'bg-success-600 text-white' : active ? 'bg-brand-600 text-white' : 'bg-sunken text-muted',
               )}
             >
               {failed ? '!' : complete ? '✓' : i + 1}
             </span>
-            <span className={cx('text-[12px]', active ? 'font-semibold text-ink' : failed ? 'font-medium text-danger-600' : complete ? 'text-ink-soft' : 'text-muted')}>{s}</span>
-            {i < stages.length - 1 ? <span className="mx-1 hidden h-px w-5 bg-line sm:block" /> : null}
+            <span className={cx('text-label', active ? 'font-semibold text-ink' : failed ? 'font-medium text-danger-600' : complete ? 'text-ink-soft' : 'text-muted')}>{s}</span>
+            {i < stages.length - 1 ? <span className="mx-1 h-px w-5 shrink-0 bg-line" /> : null}
           </li>
         )
       })}
@@ -172,13 +173,13 @@ export function Stepper({ stages, current, done, failedAt }: { stages: readonly 
 /** Activity log, newest first. */
 export function ActivityLog({ log }: { log?: LogEntry[] }) {
   const rows = [...(log ?? [])].reverse()
-  if (!rows.length) return <p className="px-4 py-3 text-[13px] text-muted">No activity recorded.</p>
+  if (!rows.length) return <p className="px-4 py-3 text-body text-muted">No activity recorded.</p>
   return (
     <ol className="divide-y divide-line">
       {rows.map((l, i) => (
-        <li key={`${l.at}-${i}`} className="px-4 py-2 text-[13px]">
+        <li key={`${l.at}-${i}`} className="px-4 py-2 text-body">
           <span className="text-ink">{l.text}</span>
-          <span className="block text-[11px] text-muted">
+          <span className="block text-caption text-muted">
             {l.at ? fmtDateTime(l.at) : '—'} · {l.by || '—'}
           </span>
         </li>
@@ -190,7 +191,7 @@ export function ActivityLog({ log }: { log?: LogEntry[] }) {
 /** Checkbox row used for checklists. */
 export function CheckRow({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className={cx('flex items-center gap-2 rounded-md border border-line px-3 py-2 text-[13px]', disabled ? 'opacity-60' : 'cursor-pointer hover:bg-surface')}>
+    <label className={cx('flex items-center gap-2 rounded-md border border-line px-3 py-2 text-body', disabled ? 'opacity-60' : 'cursor-pointer hover:bg-surface')}>
       <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className="text-ink">{label}</span>
     </label>

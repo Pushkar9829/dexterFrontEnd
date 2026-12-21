@@ -233,7 +233,7 @@ function DashboardView({ tier }: { tier: Tier }) {
             </Alert>
           ) : null}
           <Card className="mb-3 flex flex-wrap items-center gap-3 px-4 py-2.5">
-            <span className="text-[12px] font-medium text-ink">{tier === 'Franchise' ? 'Mapping' : `Scope (${short})`}</span>
+            <span className="text-label font-medium text-ink">{tier === 'Franchise' ? 'Mapping' : `Scope (${short})`}</span>
             <Select className="min-w-64" value={scope} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ scope: e.target.value === 'all' ? '' : e.target.value })} aria-label="Scope">
               <option value="all">{tier === 'Franchise' ? 'All franchises' : `All ${short}s (${rows.length})`}</option>
               {scopeOptions.map((o) => (
@@ -243,11 +243,11 @@ function DashboardView({ tier }: { tier: Tier }) {
               ))}
             </Select>
             {scope !== 'all' && tier !== 'Franchise' ? (
-              <Link to={`/franchise/network/${encodeURIComponent(scope)}`} className="text-[12px] font-medium text-brand-700 hover:underline">
+              <Link to={`/franchise/network/${encodeURIComponent(scope)}`} className="text-label font-medium text-brand-700 hover:underline">
                 Open profile
               </Link>
             ) : null}
-            {load.loading ? <span className="text-[12px] text-muted">Refreshing…</span> : null}
+            {load.loading ? <span className="text-label text-muted">Refreshing…</span> : null}
           </Card>
 
           <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -258,7 +258,7 @@ function DashboardView({ tier }: { tier: Tier }) {
 
           <Card className="flex flex-col overflow-hidden">
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-              <span className="mr-auto text-[13px] font-semibold text-ink">
+              <span className="mr-auto text-body font-semibold text-ink">
                 Per-{short} breakdown <Badge>{filtered.length}</Badge>
               </span>
               <SearchInput className="w-full sm:w-60" value={search.draft} onChange={search.onChange} placeholder={`${short} code, name, ID, parent…`} aria-label="Search" />

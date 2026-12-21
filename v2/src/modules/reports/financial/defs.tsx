@@ -302,7 +302,7 @@ function withVariance(key: string, dmsKey: string) {
     return (
       <span className="inline-flex items-center justify-end gap-2">
         {r[dmsKey] !== '' && r[dmsKey] != null && diff !== 0 && (
-          <span title="Physical balance differs from DMS balance" className="rounded bg-warning-50 px-1.5 py-0.5 text-[11px] font-semibold text-warning-700">
+          <span title="Physical balance differs from DMS balance" className="rounded bg-warning-50 px-1.5 py-0.5 text-caption font-semibold text-warning-700">
             Variance {diff > 0 ? '+' : '−'}
             {inr(Math.abs(diff))}
           </span>

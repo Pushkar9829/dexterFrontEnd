@@ -85,7 +85,7 @@ export default function EmployeeRecord() {
               Print
             </Button>
             {canDelete ? (
-              <Button variant="ghost" size="sm" icon="trash" onClick={askDelete}>
+              <Button variant="danger-outline" size="sm" icon="trash" onClick={askDelete}>
                 Delete
               </Button>
             ) : null}
@@ -95,7 +95,7 @@ export default function EmployeeRecord() {
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button size="sm" icon="edit" onClick={() => navigate(`/onboarding/users/${encodeURIComponent(emp.id)}/edit`)}>
+              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => navigate(`/onboarding/users/${encodeURIComponent(emp.id)}/edit`)}>
                 Edit
               </Button>
             ) : null}
@@ -108,8 +108,8 @@ export default function EmployeeRecord() {
           <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName} size={48} />}
-              <div className="min-w-0 text-[12px]">
-                <p className="truncate text-[13px] font-semibold text-ink">{emp.fullName}</p>
+              <div className="min-w-0 text-label">
+                <p className="truncate text-body font-semibold text-ink">{emp.fullName}</p>
                 <p className="truncate text-muted">{emp.designation || '—'}</p>
                 <p className="text-muted tabular-nums">{emp.employeeCode}</p>
               </div>
@@ -249,7 +249,7 @@ export default function EmployeeRecord() {
           ) : history.data?.history?.length ? (
             <ul className="divide-y divide-line">
               {[...history.data.history].reverse().map((h, i) => (
-                <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-[13px]">
+                <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-body">
                   <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
                   <span className="min-w-0 flex-1">
                     {h.action}
@@ -275,7 +275,7 @@ export default function EmployeeRecord() {
           size="sm"
           footer={
             <>
-              <Button variant="secondary" onClick={() => setStatusTo(null)}>
+              <Button variant="danger-outline" icon="x" onClick={() => setStatusTo(null)}>
                 Cancel
               </Button>
               <Button variant={statusTo === 'Active' ? 'primary' : 'danger'} onClick={() => changeStatus(statusTo)}>
@@ -284,7 +284,7 @@ export default function EmployeeRecord() {
             </>
           }
         >
-          <p className="text-[13px] text-ink-soft">{statusTo === 'Active' ? 'Activating a new record also creates the employee in the hierarchy.' : 'The employee is marked inactive.'}</p>
+          <p className="text-body text-ink-soft">{statusTo === 'Active' ? 'Activating a new record also creates the employee in the hierarchy.' : 'The employee is marked inactive.'}</p>
         </Modal>
       ) : null}
       {deleting ? (
@@ -313,7 +313,7 @@ function SubTable<T extends { id: string }>({ title, rows, cols }: { title: stri
       {rows.length ? (
         <DataTable rows={rows} rowKey={(r: T) => r.id} minWidth={600} columns={cols.map(([header, cell], i) => ({ key: String(i), header, cell: (r: T) => cell(r) || '—' }))} />
       ) : (
-        <p className="px-4 pb-3 text-[13px] text-subtle">None added</p>
+        <p className="px-4 pb-3 text-body text-subtle">None added</p>
       )}
     </div>
   )

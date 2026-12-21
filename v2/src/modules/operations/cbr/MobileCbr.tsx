@@ -34,8 +34,8 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
     <Card className="overflow-hidden">
       <div className="flex items-start justify-between gap-3 bg-brand-700 px-4 py-3 text-white">
         <div>
-          <div className="text-[12px] text-white/80">Date</div>
-          <div className="mt-1 text-[12px] text-white/70">{cur.fundingType}</div>
+          <div className="text-label text-white/80">Date</div>
+          <div className="mt-1 text-label text-white/70">{cur.fundingType}</div>
         </div>
         <div className="flex items-center gap-2">
           {!editing ? (
@@ -52,10 +52,10 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
               }}
             />
           ) : null}
-          <div className="text-[17px] font-semibold">{dotDate(cur.date)}</div>
+          <div className="text-page font-semibold">{dotDate(cur.date)}</div>
         </div>
       </div>
-      <div className="flex justify-between bg-sunken px-4 py-1.5 text-[11px] text-muted">
+      <div className="flex justify-between bg-sunken px-4 py-1.5 text-caption text-muted">
         <span>
           S.N. <span className="ml-2">Details</span>
         </span>
@@ -65,7 +65,7 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
         {fields.map((f, i) => {
           const highlight = f.key === 'closingWla' || f.key === 'loadingAmount'
           let value: React.ReactNode
-          if (f.key === 'atmId') value = <span className="text-[16px] font-bold text-brand-700">{cur.atmId}</span>
+          if (f.key === 'atmId') value = <span className="text-title font-bold text-brand-700">{cur.atmId}</span>
           else if (f.key === 'closingWla') value = <Value v={calc.closingWla} />
           else if (f.key === 'difference') value = <Value v={calc.difference} />
           else if (editing)
@@ -85,11 +85,11 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
           }
           return (
             <li key={f.key} className={`flex items-start gap-3 border-t border-line px-4 py-3 ${highlight ? 'bg-brand-50/70' : ''}`}>
-              <span className="w-5 shrink-0 text-[12px] text-muted">{i + 1}</span>
-              <span className={`min-w-0 flex-1 text-[13px] leading-5 ${highlight || f.key === 'atmId' ? 'font-semibold' : ''}`}>
+              <span className="w-5 shrink-0 text-label text-muted">{i + 1}</span>
+              <span className={`min-w-0 flex-1 text-body leading-5 ${highlight || f.key === 'atmId' ? 'font-semibold' : ''}`}>
                 {f.label}
                 {f.computed ? (
-                  <span className="block text-[11px] font-normal text-muted">
+                  <span className="block text-caption font-normal text-muted">
                     {f.key === 'closingWla'
                       ? 'Auto · Opening + Fund given − Withdrawal'
                       : cur.fundingType === 'WLA account'
@@ -98,14 +98,14 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 text-right text-[15px] leading-5 font-semibold tabular-nums">{value}</span>
+              <span className="shrink-0 text-right text-title leading-5 font-semibold tabular-nums">{value}</span>
             </li>
           )
         })}
       </ol>
       {editing ? (
         <div className="flex gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" className="flex-1" onClick={() => setEditing(false)}>
+          <Button variant="danger-outline" icon="x" className="flex-1" onClick={() => setEditing(false)}>
             Cancel
           </Button>
           <Button className="flex-1" onClick={save}>
@@ -129,7 +129,7 @@ export default function MobileCbr() {
     <div className="flex flex-col gap-3 pb-8">
       <PageHeader
         title="Daily CBR (mobile)"
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Datewise CBR', to: '/cbr/consolidated' }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Datewise CBR', to: '/operations/cbr-overview' }]}
         meta={<Badge tone="warning">Demo only</Badge>}
         actions={
           <Select
@@ -160,7 +160,7 @@ export default function MobileCbr() {
         This view shows sample daily CBR entries kept in this browser. Changes are saved only on this device and never reach the CBR Master.
       </Alert>
       <div className="mx-auto w-full max-w-[420px] space-y-3">
-        <p className="text-[12px] text-muted">
+        <p className="text-label text-muted">
           {recs.length} ATM record{recs.length === 1 ? '' : 's'} on {dotDate(date) || '—'}
         </p>
         {recs.length ? (
@@ -170,8 +170,8 @@ export default function MobileCbr() {
             <EmptyState icon="smartphone" title="No daily CBR entries" />
           </Card>
         )}
-        <p className="text-[11px] leading-relaxed text-muted">Blank values are kept as supplied, not zero. Negative differences are shown in red.</p>
-        <p className="text-[11px] leading-relaxed text-muted">
+        <p className="text-caption leading-relaxed text-muted">Blank values are kept as supplied, not zero. Negative differences are shown in red.</p>
+        <p className="text-caption leading-relaxed text-muted">
           Assumed formulas, needs client confirmation: Closing balance in WLA = Opening + Fund given by HPY − Withdrawal; Loading amount difference = expected funding (WLA: Fund given by HPY · Axis: 1st lot + 2nd lot) − Loading amount.
         </p>
       </div>

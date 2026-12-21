@@ -146,7 +146,7 @@ function SheetList({ header, onNew, onOpen }: { header: Header; onNew: () => voi
       )}
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'forecast' : 'forecasts'}
           </p>
           <span className="flex-1" />
@@ -196,7 +196,7 @@ function SheetList({ header, onNew, onOpen }: { header: Header; onNew: () => voi
                 cell: (r: SheetRow) => (
                   <span className="block whitespace-nowrap">
                     <span className="block font-mono font-medium">{r.atmId}</span>
-                    <span className="block text-[11px] text-muted" title={r.source === 'ALF' ? r.id : `${r.id} · SF cash forecast made before the rename`}>
+                    <span className="block text-caption text-muted" title={r.source === 'ALF' ? r.id : `${r.id} · SF cash forecast made before the rename`}>
                       {r.source === 'ALF' ? r.id : `${r.id} · older SF`}
                     </span>
                   </span>
@@ -371,7 +371,7 @@ function AlfForm({ rec, header, onSaved, onCancel }: { rec?: AlfFc; header: Head
           </div>
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" onClick={onCancel} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
           <Button icon="check" loading={busy} onClick={() => void save()}>
@@ -489,7 +489,7 @@ function AlfView({ id, header, onEdit, onDone }: { id: string; header: Header; o
             ]}
           />
           {r.log?.length ? (
-            <ul className="space-y-1 border-t border-line px-4 py-2 text-[12px] text-muted">
+            <ul className="space-y-1 border-t border-line px-4 py-2 text-label text-muted">
               {[...r.log].reverse().slice(0, 8).map((l, i) => (
                 <li key={i}>
                   <span className="text-ink">{l.text}</span> · {l.by} · {new Date(l.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}

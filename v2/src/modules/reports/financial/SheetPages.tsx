@@ -76,7 +76,7 @@ function SheetList({ def }: { def: ReportDef }) {
     virtual: true,
     width: 100,
     render: (r) => (
-      <LinkButton to={`${base}/${enc(r.id)}${search}`} variant="secondary" size="sm" icon="eye">
+      <LinkButton to={`${base}/${enc(r.id)}${search}`} variant="brand-outline" size="sm" icon="eye">
         View
       </LinkButton>
     ),
@@ -226,7 +226,7 @@ function SheetRecord({ def, recordId }: { def: ReportDef; recordId: string }) {
               title="Record not found"
               description="It may have been removed from this sheet."
               action={
-                <Link to={back} className="text-[13px] font-medium text-brand-700 hover:underline">
+                <Link to={back} className="text-body font-medium text-brand-700 hover:underline">
                   Back to {def.label}
                 </Link>
               }

@@ -7,6 +7,14 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Type scale (docs/ui-design-system.md): six sizes, one job each. Never write text-[Npx] in a screen. */
+  --text-caption: 11px; /* table headers, badges, hints */
+  --text-label: 12px; /* field labels, meta lines, small buttons (text-xs is the same size) */
+  --text-body: 13px; /* table cells, values, inputs, buttons */
+  --text-title: 15px; /* card and popup titles */
+  --text-page: 18px; /* record and page headings */
+  --text-stat: 22px; /* KPI numbers */
+
   --color-ink: #101828;
   --color-ink-soft: #344054;
   --color-muted: #667085;
@@ -218,6 +226,10 @@ input.no-spin { -moz-appearance: textfield; }
 .bg-canvas:has([data-crisp-page]) {
   background-color: #eef2f8;
 }
+
+/* 19.12.2026 (client): pinned breadcrumb header — same colour as the page behind it so rows scroll under it unseen */
+header[data-page-header] { background-color: var(--color-canvas); }
+[data-crisp-page] header[data-page-header] { background-color: #eef2f8; }
 
 /* 19.12.2026 (format scan): one table header and one card-title size on every cleaned-up page */
 @layer utilities {

@@ -132,7 +132,7 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
       cell: (b: Broadcast) => (
         <span className="block max-w-[24rem]">
           <span className="block truncate font-medium text-ink">{b.title}</span>
-          <span className="block truncate text-[12px] text-muted">
+          <span className="block truncate text-label text-muted">
             {b.broadcastId} · {b.type}
           </span>
         </span>
@@ -145,7 +145,7 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
       key: 'when',
       header: 'When',
       cell: (b: Broadcast) => (
-        <span className="block whitespace-nowrap text-[12px] text-ink-soft tabular-nums">
+        <span className="block whitespace-nowrap text-label text-ink-soft tabular-nums">
           {b.publishedAt ? `Published ${fmtDateTime(b.publishedAt)}` : b.scheduledFor ? `For ${fmtDateTime(b.scheduledFor)}` : b.submittedAt ? `Submitted ${fmtDateTime(b.submittedAt)}` : `Created ${fmtDateTime(b.createdAt)}`}
           <span className="block text-muted">by {b.createdByName}</span>
         </span>
@@ -179,14 +179,14 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
             <Button size="sm" variant="danger-soft" icon="x" aria-label="Reject" onClick={() => setDecide({ ids: [b.broadcastId], decision: 'Reject' })} />
           </span>
         ) : b.status === 'Pending Approval' && isOwnBroadcast(b) ? (
-          <span className="text-[12px] text-muted">Yours: another approver decides</span>
+          <span className="text-label text-muted">Yours: another approver decides</span>
         ) : canChangeSchedule(b) ? (
           // approved / scheduled, not yet published: POST /:id/reschedule | /:id/cancel (author or Broadcast › Approve)
           <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
             <Button size="sm" variant="ghost" icon="calendar" onClick={() => setSched({ b, action: 'reschedule' })}>
               Reschedule
             </Button>
-            <Button size="sm" variant="ghost" icon="ban" onClick={() => setSched({ b, action: 'cancel' })}>
+            <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setSched({ b, action: 'cancel' })}>
               Cancel
             </Button>
           </span>

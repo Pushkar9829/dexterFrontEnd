@@ -136,7 +136,7 @@ export default function DocumentRecord() {
         meta={<StatusPill status={doc.status} />}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="eye" loading={busy === 'view'} onClick={() => view()}>
+            <Button variant="brand-outline" size="sm" icon="eye" loading={busy === 'view'} onClick={() => view()}>
               View
             </Button>
             {/* client 14.12.2026: no download option for legal documents (view only). */}
@@ -185,7 +185,7 @@ export default function DocumentRecord() {
                   </Button>
                 ) : null}
                 {a.reject ? (
-                  <Button size="sm" variant="danger-soft" icon="x" onClick={() => setReview('Rejected')}>
+                  <Button size="sm" variant="danger-outline" icon="x" onClick={() => setReview('Rejected')}>
                     Reject
                   </Button>
                 ) : null}
@@ -294,7 +294,7 @@ export default function DocumentRecord() {
                         <Icon name={st.s === 'done' ? 'check' : st.s === 'alert' ? 'alertTriangle' : 'clock'} size={13} />
                       </span>
                       <span>
-                        <span className="block text-[13px] font-medium text-ink">{st.title}</span>
+                        <span className="block text-body font-medium text-ink">{st.title}</span>
                         <span className="block text-xs text-muted">{st.sub}</span>
                       </span>
                     </li>
@@ -303,7 +303,7 @@ export default function DocumentRecord() {
               </Card>
               <Card>
                 <CardHeader title="Instructions sent to the franchisee" icon="message" />
-                <div className="space-y-2 px-4 py-3 text-[13px]">
+                <div className="space-y-2 px-4 py-3 text-body">
                   <p className="text-ink">{doc.instructions || '—'}</p>
                   {!canSubmit ? <p className="text-xs text-muted">No reminder needed: {doc.status === 'Approved' ? 'document approved' : 'submission under review'}.</p> : null}
                 </div>
@@ -322,7 +322,7 @@ export default function DocumentRecord() {
         }
         history={fr ? null : <EventsCard events={events} exportName={`${doc.docId}-history`} initialVersion={params.get('version') ?? ''} docLabel={m.short} />}
       />
-      <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted">
+      <p className="mt-3 flex items-center gap-1.5 text-caption text-muted">
         <Icon name="shield" size={12} /> Every view, download, upload, share and review decision is recorded. Original files cannot be overwritten.
       </p>
 
@@ -415,11 +415,11 @@ function FilesTab({ doc, onView, canDownload, params, showHistory }: { doc: Lega
               header: 'Actions',
               cell: (v: DocVersion) => (
                 <span className="flex gap-1 whitespace-nowrap">
-                  <Button size="sm" variant="secondary" icon="eye" onClick={() => onView(v)}>
+                  <Button size="sm" icon="eye" onClick={() => onView(v)} variant="brand-outline">
                     View
                   </Button>
                   {showHistory ? (
-                    <LinkButton to={historyLink(v.version)} size="sm" variant="secondary" icon="history">
+                    <LinkButton to={historyLink(v.version)} size="sm" variant="brand-outline" icon="history">
                       History
                     </LinkButton>
                   ) : null}
@@ -437,7 +437,7 @@ function FilesTab({ doc, onView, canDownload, params, showHistory }: { doc: Lega
           minWidth={980}
           empty={<EmptyState icon="file" title="Signed version not uploaded yet" description="Waiting for the franchisee's submission from the mobile app, or a workspace upload." />}
           columns={[
-            { key: 'id', header: 'Upload', cell: (u: SignedUpload) => <span className="block"><span className="block max-w-[16rem] truncate font-medium text-ink" title={u.file}>{u.file}</span><span className="text-[11px] text-muted tabular-nums">{u.uploadId} · {u.version}</span></span> },
+            { key: 'id', header: 'Upload', cell: (u: SignedUpload) => <span className="block"><span className="block max-w-[16rem] truncate font-medium text-ink" title={u.file}>{u.file}</span><span className="text-caption text-muted tabular-nums">{u.uploadId} · {u.version}</span></span> },
             { key: 'sz', header: 'Size', align: 'right', cell: (u: SignedUpload) => <span className="tabular-nums">{sizeLabel(u.sizeKb)}</span> },
             { key: 'by', header: 'Uploaded by', cell: (u: SignedUpload) => <span className="block text-xs"><span className="block text-ink">{u.by || '—'}</span><span className="text-muted">{fmtDateTime(u.uploadedAt)} · {u.source ?? 'Workspace'}</span></span> },
             {
@@ -494,8 +494,8 @@ function CourierTab({ doc, canEdit, onAdd, onUpdate }: { doc: LegalDoc; canEdit:
         minWidth={980}
         empty={<EmptyState icon="truck" title="No courier entries" description={canEdit ? 'Record a dispatch when the originals are sent.' : 'Dispatches of the originals show up here.'} />}
         columns={[
-          { key: 'd', header: 'Direction', cell: (c: CourierEntry) => <span className="block"><span className="block font-medium text-ink">{c.direction}</span><span className="text-[11px] text-muted tabular-nums">{c.courierId}</span></span> },
-          { key: 'c', header: 'Courier / AWB', cell: (c: CourierEntry) => <span className="block"><span className="block text-ink">{c.courier}</span><span className="text-[11px] text-muted tabular-nums">{c.awb}</span></span> },
+          { key: 'd', header: 'Direction', cell: (c: CourierEntry) => <span className="block"><span className="block font-medium text-ink">{c.direction}</span><span className="text-caption text-muted tabular-nums">{c.courierId}</span></span> },
+          { key: 'c', header: 'Courier / AWB', cell: (c: CourierEntry) => <span className="block"><span className="block text-ink">{c.courier}</span><span className="text-caption text-muted tabular-nums">{c.awb}</span></span> },
           { key: 'at', header: 'Dispatched', cell: (c: CourierEntry) => <span className="block text-xs"><span className="block">{day(c.dispatchedAt)}</span><span className="text-muted">{c.by}</span></span> },
           { key: 's', header: 'Status', cell: (c: CourierEntry) => <StatusPill status={c.status} /> },
           { key: 'dl', header: 'Delivered', cell: (c: CourierEntry) => <span className="block text-xs"><span className="block">{day(c.deliveredAt)}</span>{c.receivedBy ? <span className="text-muted">{c.receivedBy}</span> : null}</span> },

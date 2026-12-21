@@ -40,7 +40,7 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 | Inner dividers | — | `#e5e9f0` |
 
 - **Section colours** (the `tile` in `shell/nav.ts`, e.g. Identity & Access red, System Configuration grey) appear **only** in the breadcrumb chip, the sidebar icon, section boxes and the coloured top strip of settings cards. Never use them on buttons, tabs, table headers or selected rows.
-- **Blue means "main / selected"; red means "risky"; grey means "everything else."** Do not invent other meanings.
+- **Blue means main, open or selected; amber means edit; green means approve; red means cancel or risky; white / grey means neutral tools.** Do not invent other meanings.
 
 ### Type
 - **Font:** Inter (`font-sans`). Monospace (`font-mono`) only for IDs, keys and codes.
@@ -48,12 +48,16 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 
   | Use | Size / weight |
   |---|---|
-  | Page title (in breadcrumb) | 12.5px / 600 |
-  | Main record heading | 16px / 700 |
-  | Card title | **15px / 700** |
-  | Body, table cells | **13px** |
-  | Small text: hints, meta, chips | 12px |
-  | Table headers and section labels | **11px / 700, UPPERCASE**, letter-spacing 0.05em, `ink-soft` |
+  | KPI numbers (`text-stat`) | 22px / 700 |
+  | Record and page headings (`text-page`) | 18px / 700 |
+  | Card and popup titles (`text-title`) | **15px / 700** |
+  | Body, table cells, inputs, page name in the breadcrumb (`text-body`) | **13px / 400**, breadcrumb 600 |
+  | Field labels, meta lines, small buttons (`text-label`, same size as `text-xs`) | 12px / 500 |
+  | Table headers (UPPERCASE, 700, `ink-soft`), badges, hints (`text-caption`) | 11px |
+
+- **These six are the only sizes.** Nothing under 11px, no half sizes, and never `text-[Npx]` in a screen. The values live in one place: `v2/src/index.css`.
+- To change the font for the whole app, change `--font-sans` in `v2/src/index.css` and the font link in `v2/index.html`.
+- The franchisee phone app (`modules/franchiseApp`, `mobile/`) and the sign-in pages keep their own sizes.
 
 ### Shape and spacing
 | Thing | Radius |
@@ -169,9 +173,12 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 ### Colour = meaning
 | Variant | Use for |
 |---|---|
-| `primary` (blue) | The **one** main action: Add, Save / Apply changes, Approve, Resolve, Run |
-| `secondary` (white) | Everything ordinary: Refresh, Edit, View, Preview, Export CSV, Discard, Filters |
-| `danger-outline` (white, red outline) | **Risky actions**: Deactivate, Reject, Block, Disable, End session, Remove, Restore |
+| `primary` (solid blue) | The **one** main action: Add / New, Save, Submit, and the final "yes" in a popup |
+| `brand-outline` (blue outline) | Open, View, History, Details, Save draft |
+| `edit-outline` (amber outline) | Edit, Change, Reset, Replace, Reassign, Reopen, Return / Request correction |
+| `success-outline` (green outline) | Approve, Verify, Activate, Accept, Resolve on a page or row |
+| `danger-outline` (red outline) | Cancel and Discard (icon `x`), Delete, Remove, Reject, Deactivate, Block, Disable, End session, Restore a backup |
+| `secondary` (white) | Neutral tools: Refresh, Filters, Columns, Export CSV, Print, Download, Previous / Next |
 | `danger` (solid red) | Only the final "yes" inside a danger confirm dialog |
 | `ghost` | Avoid in new UI (low contrast) |
 
@@ -186,6 +193,9 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 
 ## 8. Forms and save bars
 
+- **Form pages** end with the pinned bottom bar (`FORM_BAR`): Cancel on the left, then Reset, Save draft and Submit on the right. All are `md` (32px).
+- **Popups:** Cancel (red outline, ×) and then the main button, bottom right.
+
 - Every input has a **label** (`Field`) above it; placeholders are examples, not labels.
 - Inputs and selects are 32px tall with 8px radius at 13px. Checkboxes use `accent-brand-600`.
 - **Choice lists** (roles, levels): bordered chips with the checkbox inside. A ticked chip turns `brand-50` with brand text.
@@ -194,7 +204,7 @@ Wording that is not a field or column name (placeholders, counts, help text, but
   ```
   You have unapplied changes.        [× Discard changes] [Save draft] [✓ Apply changes]
   ```
-  - All three buttons are `md` with icons; Apply is primary.
+  - All three buttons are `md` with icons: Discard is red outline, Save draft blue outline, Apply primary.
   - A saved draft shows a warning `Alert` naming who saved it and when.
 - Risky saves ask for a **reason** (`ReasonDialog`, at least 3 characters).
 
@@ -205,9 +215,9 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 - **Left list:**
   - width 18rem (`lg:grid-cols-[18rem_1fr]`);
   - a search at the top, then rows with a divider between each;
-  - group labels 10.5px bold uppercase.
+  - group labels 11px bold uppercase.
 - **Selected item:** `bg-brand-50`, `text-brand-800`, and a 3px brand bar on the left (`shadow-[inset_3px_0_0_var(--color-brand-600)]`). This is the same in every split view.
-- **Right side:** the record heading (16px bold) with ID and role tags, then one card per part.
+- **Right side:** the record heading (18px bold) with ID and role tags, then one card per part.
 - Each column scrolls on its own; nothing scrolls inside a card unless that card is a long table.
 
 ---
@@ -255,7 +265,7 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 - [ ] Cards: 14px corners, crisp border and shadow; 15px bold titles; top strip only on settings forms.
 - [ ] Table headers are grey, 11px, bold, uppercase; Actions is last, pinned, and hidden when the viewer can't act.
 - [ ] Toolbar: count, then search (240px), Filters, view chips, Columns, Export CSV, on one line.
-- [ ] Buttons: 28px (32px in save bars), icons on all; blue = main, white = normal, red outline = risky.
+- [ ] Buttons: 28px (32px in save bars), icons on all; solid blue = main, blue outline = open, amber = edit, green = approve, red = cancel / risky, white = tools.
 - [ ] Tabs and switches use the grey chip look; `Segmented neutral`.
 - [ ] Selected list items are brand-50 with a left bar.
 - [ ] No field, field order, column name or flow changed without the owner's yes.

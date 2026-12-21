@@ -16,7 +16,7 @@ import {
   PLAN_STATUSES, activeVersionOf, blankPlan, codeTaken, currentUser, latestByCode, nextPlanCode, nextVersionFrom, planKey, planTotal, stepIssues, validateDetails, validateValidity,
   versionsOf, withHistory, type PlanX,
 } from '@/pages/payout/plans/model'
-import { Alert, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, LinkButton, Loading, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { apiEnabled, plansLoader } from '@/data/payoutApi'
 import { AreaTabs, PayoutDataNotice, Status, inr, type SelectEvent } from './shared'
@@ -99,7 +99,7 @@ function Wizard({ code }: { code?: string }) {
             action={
               <span className="flex gap-2">
                 <LinkButton to={BASE} variant="secondary" size="sm" icon="list">Plan list</LinkButton>
-                {init.kind === 'blocked' && codeTaken(init.code, plans) ? <LinkButton to={`${BASE}/${init.code}`} size="sm" icon="eye">View plan</LinkButton> : null}
+                {init.kind === 'blocked' && codeTaken(init.code, plans) ? <LinkButton variant="brand-outline" to={`${BASE}/${init.code}`} size="sm" icon="eye">View plan</LinkButton> : null}
               </span>
             }
           />
@@ -196,13 +196,14 @@ function Wizard({ code }: { code?: string }) {
 
   const isVersion = init.kind === 'version'
   return (
-    <div className="flex flex-col gap-4">
+    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
       <div ref={top} className="scroll-mt-4">
         <AreaTabs current="/finance/payouts/plans" />
         <PayoutDataNotice />
         <PageHeader
           title={init.kind === 'new' ? 'Create plan' : `Edit plan · ${plan.code} v${plan.version}`}
           breadcrumbs={[{ label: 'Payout plans', to: BASE }]}
+          info={SUBS[step]}
           meta={<Status value={plan.status} />}
           actions={
             <>
@@ -211,7 +212,6 @@ function Wizard({ code }: { code?: string }) {
             </>
           }
         />
-        <p className="-mt-2 text-xs text-muted">{SUBS[step]}</p>
       </div>
 
       {isVersion ? (
@@ -257,23 +257,22 @@ function Wizard({ code }: { code?: string }) {
         </>
       ) : null}
 
-      <Card className="sticky bottom-0 z-10 p-3">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {saved ? (
-            <span className="mr-auto text-xs text-muted">
-              Saved as {plan.code} v{plan.version} · {plan.status}
-            </span>
-          ) : null}
+      <div className={FORM_BAR}>
           {step === 0 ? (
-            <Button variant="secondary" disabled={busy} onClick={() => navigate(BASE)}>
+            <Button icon="x" disabled={busy} onClick={() => navigate(BASE)} variant="danger-outline">
               Cancel
             </Button>
           ) : (
-            <Button variant="secondary" icon="chevronLeft" disabled={busy} onClick={() => go(step - 1)}>
+            <Button icon="chevronLeft" disabled={busy} onClick={() => go(step - 1)} variant="danger-outline">
               Back
             </Button>
           )}
-          <Button variant="secondary" icon="file" loading={busy} onClick={saveDraft}>
+          {saved ? (
+            <span className="text-xs text-muted">
+              Saved as {plan.code} v{plan.version} · {plan.status}
+            </span>
+          ) : null}
+          <Button icon="file" loading={busy} onClick={saveDraft} variant="brand-outline">
             Save draft
           </Button>
           {step < 3 ? (
@@ -285,10 +284,7 @@ function Wizard({ code }: { code?: string }) {
               Submit for approval
             </Button>
           )}
-        </div>
-      </Card>
-
-      <PlanListCard highlight={plan.code} />
+      </div>
     </div>
   )
 }
@@ -309,9 +305,9 @@ function Stepper({ step, reachable, onStep, issues }: { step: number; reachable:
                 onClick={() => onStep(i)}
                 aria-current={active ? 'step' : undefined}
                 title={!ok ? 'Finish the earlier steps first' : undefined}
-                className={`flex h-10 items-center gap-2 rounded-md px-3 text-[13px] font-medium transition-colors ${active ? 'bg-brand-600 text-white' : 'text-ink hover:bg-sunken'} ${ok ? '' : 'cursor-not-allowed opacity-50'}`}
+                className={`flex h-10 items-center gap-2 rounded-md px-3 text-body font-medium transition-colors ${active ? 'bg-brand-600 text-white' : 'text-ink hover:bg-sunken'} ${ok ? '' : 'cursor-not-allowed opacity-50'}`}
               >
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] ${active ? 'border-white bg-white text-brand-700' : done ? 'border-success-600 bg-success-600 text-white' : 'border-line-strong text-ink-soft'}`}>
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-caption ${active ? 'border-white bg-white text-brand-700' : done ? 'border-success-600 bg-success-600 text-white' : 'border-line-strong text-ink-soft'}`}>
                   {done ? <Icon name="check" size={12} /> : i + 1}
                 </span>
                 <span className="whitespace-nowrap">{l}</span>
@@ -368,7 +364,7 @@ function PlanListCard({ highlight }: { highlight?: string }) {
         action={
           <span className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" icon="download" onClick={exportCsv}>Download</Button>
-            <Button variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button>
+            <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>Reset</Button>
           </span>
         }
       />
@@ -395,7 +391,7 @@ function PlanListCard({ highlight }: { highlight?: string }) {
             cell: (p: PayoutPlan) => (
               <span className={`block ${highlight === p.code ? 'font-semibold text-brand-700' : ''}`}>
                 <span className="block">{p.name || <span className="text-muted">Untitled draft</span>}</span>
-                <span className="block text-[11px] text-muted tabular-nums">{p.code} · v{p.version}</span>
+                <span className="block text-caption text-muted tabular-nums">{p.code} · v{p.version}</span>
               </span>
             ),
           },
@@ -412,7 +408,7 @@ function PlanListCard({ highlight }: { highlight?: string }) {
               return (
                 <span className="flex flex-col items-start gap-0.5">
                   <Status value={p.status} />
-                  {active ? <span className="text-[11px] text-success-700">v{active.version} active</span> : null}
+                  {active ? <span className="text-caption text-success-700">v{active.version} active</span> : null}
                 </span>
               )
             },

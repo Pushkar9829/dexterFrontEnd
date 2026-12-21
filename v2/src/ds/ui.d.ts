@@ -15,6 +15,7 @@ export const Card: any
 export const CardHeader: any
 export const CrispSection: any
 export const CRISP_CARD: string
+export const FORM_BAR: string
 export const PageHeader: any
 export const StatCard: any
 export const ErrorState: any

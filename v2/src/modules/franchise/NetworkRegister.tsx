@@ -160,10 +160,10 @@ function RegisterForm({ tier, existing, missing }: { tier: ApiReg['tier']; exist
       <RegSections tier={tier} form={form} set={set} errors={errors} systemId={reg?.code ?? 'Given by the server on approval'} disabled={locked || !!busy} regRef={reg?.regId} />
 
       <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
-        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(-1)} disabled={!!busy}>
+        <Button icon="arrowLeft" onClick={() => navigate(-1)} disabled={!!busy} variant="danger-outline">
           Back
         </Button>
-        <Button variant="secondary" icon="file" onClick={saveDraft} loading={busy === 'draft'} disabled={locked || busy === 'submit'}>
+        <Button icon="file" onClick={saveDraft} loading={busy === 'draft'} disabled={locked || busy === 'submit'} variant="brand-outline">
           Save draft
         </Button>
         <Button icon="send" onClick={submit} loading={busy === 'submit'} disabled={locked || busy === 'draft'}>

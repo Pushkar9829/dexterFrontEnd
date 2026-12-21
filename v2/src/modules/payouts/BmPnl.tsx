@@ -85,7 +85,7 @@ export default function BmPnl() {
       key: h,
       header: `${String(9 + i).padStart(2, '0')} ${h === 'Electricity Bill' ? 'Electricity' : h === 'Staff Expenses' ? 'Staff' : h}`,
       right: true,
-      cell: (r) => (r.pnl.missing.includes(h) ? <span className="text-[11px] font-semibold text-subtle">Missing</span> : <Money p={r.pnl.heads[h]} />),
+      cell: (r) => (r.pnl.missing.includes(h) ? <span className="text-caption font-semibold text-subtle">Missing</span> : <Money p={r.pnl.heads[h]} />),
       footer: <Money p={totals.heads[h]} />,
     })),
     { key: 'tot', header: '15 Total expenses', right: true, cell: (r) => <Money p={r.pnl.total} />, footer: <Money p={totals.total} /> },
@@ -93,7 +93,7 @@ export default function BmPnl() {
     { key: 'mar', header: '17 Margin', right: true, cell: (r) => (r.pnl.received ? `${r.pnl.margin}%` : '—'), footer: margin },
     { key: 'eps', header: '18 Expense payment', cell: (r) => <ExpBadge status={r.expenseStatus} /> },
     { key: 'rec', header: '19 Reconciliation', cell: (r) => <Badge tone={RECON_TONE[r.recon] ?? 'neutral'}>{r.recon}</Badge> },
-    { key: 'act', header: '20 Action', cell: (r) => <Button variant="secondary" size="sm" icon="eye" onClick={() => setOpen(r.site.code)}>View</Button> },
+    { key: 'act', header: '20 Action', cell: (r) => <Button variant="brand-outline" size="sm" icon="eye" onClick={() => setOpen(r.site.code)}>View</Button> },
   ]
 
   const exportRegister = () =>
@@ -156,7 +156,7 @@ export default function BmPnl() {
         <StripItem label="Outstanding liabilities" value={inrP(totals.outstanding, 0)} warn={totals.outstanding > 0} title="Unpaid approved / due / overdue" />
       </Strip>
 
-      <Tabs
+      <Tabs chips
         className="mb-0! shrink-0"
         value={view}
         onChange={(v: View) => setView(v)}
@@ -180,7 +180,7 @@ export default function BmPnl() {
           toolbar={
             <>
               <SearchInput className="w-64 shrink-0" value={q} onChange={setQ} placeholder="ATM, site, MF, code…" aria-label="Search BM sites" />
-              <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title="Missing mandatory expense ⇒ Incomplete (never Profitable)">Missing mandatory expense ⇒ Incomplete (never Profitable)</span>
+              <span className="min-w-0 flex-1 truncate text-label text-muted" title="Missing mandatory expense ⇒ Incomplete (never Profitable)">Missing mandatory expense ⇒ Incomplete (never Profitable)</span>
               <Button className="shrink-0" variant="secondary" size="sm" icon="download" onClick={exportRegister} disabled={!rows.length}>Export CSV</Button>
             </>
           }
@@ -202,7 +202,7 @@ function AccrualView({ rows, totals, month }: { rows: PnlRow[]; totals: { receiv
     return rows.filter((r) => !s || `${r.site.atmId} ${r.site.mf}`.toLowerCase().includes(s))
   }, [rows, q])
   const cols: GCol<PnlRow>[] = [
-    { key: 'atm', header: 'ATM / site', cell: (r) => <span className="block whitespace-nowrap"><span className="block font-semibold">{r.site.atmId}</span><span className="block text-[11px] text-muted">{r.site.mf}</span></span>, footer: 'Total' },
+    { key: 'atm', header: 'ATM / site', cell: (r) => <span className="block whitespace-nowrap"><span className="block font-semibold">{r.site.atmId}</span><span className="block text-caption text-muted">{r.site.mf}</span></span>, footer: 'Total' },
     { key: 'rec', header: 'Payout (accrual)', right: true, cell: (r) => <Money p={r.pnl.received} />, footer: <Money p={totals.received} /> },
     { key: 'acc', header: 'Accrued expenses', right: true, cell: (r) => <Money p={r.pnl.total} />, footer: <Money p={totals.total} /> },
     { key: 'op', header: 'Operating P&L', right: true, cell: (r) => <Money p={r.pnl.net} className="font-semibold" />, footer: <Money p={totals.net} /> },
@@ -286,8 +286,8 @@ function Consolidation({ rows, level, shareRule, totalNet, month }: { rows: PnlR
     ...EXPENSE_HEADS.map((h): GCol<Group> => ({ key: h, header: h, right: true, cell: (g) => <Money p={g.heads[h]} /> })),
     { key: 't', header: 'Total expenses', right: true, cell: (g) => <Money p={g.total} />, footer: <Money p={sumP(groups.map((g) => g.total))} /> },
     { key: 'n', header: 'BM operating net', right: true, cell: (g) => <Money p={g.net} className="font-semibold" />, footer: <Money p={sumNet} /> },
-    { key: 'f', header: 'Loss / incomplete', cell: (g) => <span className="text-[12px] whitespace-nowrap">{g.loss} loss · {g.incomplete} incomplete</span> },
-    { key: 'share', header: `Contractual ${who} share`, cell: () => (shareRule ? <span className="text-[12px]">{shareRule} <span className="text-subtle">(calculated separately)</span></span> : <Badge tone="warning">Pending Finance rule</Badge>) },
+    { key: 'f', header: 'Loss / incomplete', cell: (g) => <span className="text-label whitespace-nowrap">{g.loss} loss · {g.incomplete} incomplete</span> },
+    { key: 'share', header: `Contractual ${who} share`, cell: () => (shareRule ? <span className="text-label">{shareRule} <span className="text-subtle">(calculated separately)</span></span> : <Badge tone="warning">Pending Finance rule</Badge>) },
   ]
   const ok = sumNet === totalNet && sumSites === rows.length
   return (

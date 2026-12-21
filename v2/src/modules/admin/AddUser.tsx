@@ -94,7 +94,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
         <Alert tone="warning" title="Shown only once">
           Give this temporary password to {done.name}. They must change it at their first sign-in.
         </Alert>
-        <p className="mt-3 select-all rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-[15px] tracking-wide text-ink">{done.password}</p>
+        <p className="mt-3 select-all rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-title tracking-wide text-ink">{done.password}</p>
       </Modal>
     )
 
@@ -107,7 +107,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="userPlus" onClick={save} loading={busy} disabled={busy}>

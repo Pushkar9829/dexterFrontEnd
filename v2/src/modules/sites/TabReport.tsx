@@ -78,10 +78,10 @@ function Journey({ stages }: { stages: Stage[] }) {
           <li key={s.label} className="relative flex w-28 flex-col items-center text-center">
             {i > 0 ? <span className="absolute top-2.5 right-1/2 h-0.5 w-full bg-line" aria-hidden="true" /> : null}
             <span className={`relative z-[1] mb-1.5 h-5 w-5 rounded-full border-2 border-white shadow ${STAGE_TONE[s.state] ?? 'bg-slate-300'}`} aria-hidden="true" />
-            <span className="text-[12px] font-semibold text-ink">{s.label}</span>
+            <span className="text-label font-semibold text-ink">{s.label}</span>
             <span className="mt-0.5"><Status s={s.state} /></span>
-            <span className="mt-0.5 text-[11px] text-muted tabular-nums">{s.at ? dDate(s.at) : '—'}</span>
-            {s.note ? <span className="mt-0.5 line-clamp-2 px-1 text-[10.5px] text-muted" title={s.note}>{s.note}</span> : null}
+            <span className="mt-0.5 text-caption text-muted tabular-nums">{s.at ? dDate(s.at) : '—'}</span>
+            {s.note ? <span className="mt-0.5 line-clamp-2 px-1 text-caption text-muted" title={s.note}>{s.note}</span> : null}
           </li>
         ))}
       </ol>
@@ -93,7 +93,7 @@ function Journey({ stages }: { stages: Stage[] }) {
 function Section({ title, count, children, open = true }: { title: string; count?: number; children: ReactNode; open?: boolean }) {
   return (
     <details open={open} className="group rounded-xl border border-line bg-white shadow-xs print:break-inside-avoid">
-      <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] font-semibold text-ink">
+      <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-line px-4 py-2.5 text-body font-semibold text-ink">
         <span className="text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
         {title}
         {count != null ? <Badge>{count}</Badge> : null}
@@ -153,7 +153,7 @@ export function ReportTab({ siteId, part = 'report' }: { siteId: string; part?: 
           columns={[
             { key: 'at', header: 'Date & time', className: 'whitespace-nowrap', cell: (t: TimelineItem) => <span className="tabular-nums text-muted">{dTime(t.at)}</span> },
             { key: 'group', header: 'Module', className: 'whitespace-nowrap', cell: (t: TimelineItem) => <Badge>{t.group}</Badge> },
-            { key: 'action', header: 'What happened', cell: (t: TimelineItem) => <span className="block max-w-md">{t.action}{t.module !== t.group ? <span className="block text-[11px] text-muted">{t.module}</span> : null}</span> },
+            { key: 'action', header: 'What happened', cell: (t: TimelineItem) => <span className="block max-w-md">{t.action}{t.module !== t.group ? <span className="block text-caption text-muted">{t.module}</span> : null}</span> },
             { key: 'actor', header: 'By', className: 'whitespace-nowrap', cell: (t: TimelineItem) => <Val v={t.actor} /> },
             { key: 'detail', header: 'Details', cell: (t: TimelineItem) => <span className="block max-w-md text-muted">{t.detail ?? '—'}</span> },
             { key: 'ref', header: 'Reference', className: 'whitespace-nowrap', cell: (t: TimelineItem) => <span className="tabular-nums text-muted">{t.ref ?? '—'}</span> },
@@ -226,9 +226,9 @@ export function ReportTab({ siteId, part = 'report' }: { siteId: string; part?: 
         }
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          {l ? <span className="text-[12px] text-muted">LOI: {l.loiStage} · CLF: {l.clfStage}</span> : null}
-          <span className="text-[12px] text-muted">Tasks: {r.tasks.filter((t) => !['Completed', 'Closed', 'Cancelled'].includes(t.status)).length} open of {r.tasks.length}</span>
-          <span className="ml-auto text-[12px] text-muted">{r.timeline.length} history entries</span>
+          {l ? <span className="text-label text-muted">LOI: {l.loiStage} · CLF: {l.clfStage}</span> : null}
+          <span className="text-label text-muted">Tasks: {r.tasks.filter((t) => !['Completed', 'Closed', 'Cancelled'].includes(t.status)).length} open of {r.tasks.length}</span>
+          <span className="ml-auto text-label text-muted">{r.timeline.length} history entries</span>
         </div>
         <Journey stages={journey(r)} />
       </Panel>

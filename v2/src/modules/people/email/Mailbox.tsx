@@ -245,7 +245,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
           {allow('Create') ? (
             <Link
               to={composeHref()}
-              className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-brand-100 px-5 text-[14px] font-medium text-brand-900 shadow-sm transition hover:shadow-md"
+              className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-brand-100 px-5 text-body font-medium text-brand-900 shadow-sm transition hover:shadow-md"
             >
               <Icon name="edit" size={18} />
               Compose
@@ -261,13 +261,13 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                     type="button"
                     onClick={() => goFolder(f.value)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex h-8 w-full items-center gap-4 rounded-r-full pr-3 pl-5 text-left text-[13px] transition ${
+                    className={`flex h-8 w-full items-center gap-4 rounded-r-full pr-3 pl-5 text-left text-body transition ${
                       active ? 'bg-brand-100 font-semibold text-brand-900' : `text-ink-soft hover:bg-sunken ${count ? 'font-semibold text-ink' : ''}`
                     }`}
                   >
                     <Icon name={FOLDER_ICON[f.value]} size={16} />
                     <span className="flex-1">{f.label}</span>
-                    {count ? <span className="text-[12px] tabular-nums">{count}</span> : null}
+                    {count ? <span className="text-label tabular-nums">{count}</span> : null}
                   </button>
                 </li>
               )
@@ -285,7 +285,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                 onChange={(e) => search.onChange(e.target.value)}
                 placeholder="Search mail"
                 aria-label="Search mail"
-                className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted"
+                className="h-full min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-muted"
               />
               {search.draft ? (
                 <IconBtn icon="x" label="Clear search" onClick={() => search.reset()} />
@@ -365,7 +365,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                       </Select>
                     </OptionRow>
                     <OptionRow label="Attachments">
-                      <label className="flex h-9 items-center gap-2 text-[13px] text-ink-soft">
+                      <label className="flex h-9 items-center gap-2 text-body text-ink-soft">
                         <Switch checked={!!values.att} onChange={(v: boolean) => update({ att: v ? '1' : '' })} label="Has attachments" />
                         Has attachment
                       </label>
@@ -392,14 +392,14 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
           {chips.length ? (
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {chips.map((c) => (
-                <span key={c.key} className="flex h-7 items-center gap-1 rounded-lg border border-line bg-paper pr-1 pl-2.5 text-[12px] text-ink-soft">
+                <span key={c.key} className="flex h-7 items-center gap-1 rounded-lg border border-line bg-paper pr-1 pl-2.5 text-label text-ink-soft">
                   {c.label}
                   <button type="button" aria-label={`Remove ${c.label}`} onClick={c.clear} className="rounded-full p-0.5 text-muted hover:bg-sunken hover:text-ink">
                     <Icon name="x" size={12} />
                   </button>
                 </span>
               ))}
-              <button type="button" onClick={clearAll} className="px-1 text-[12px] font-medium text-brand-700 hover:underline">
+              <button type="button" onClick={clearAll} className="px-1 text-label font-medium text-brand-700 hover:underline">
                 Clear all
               </button>
             </div>
@@ -442,14 +442,14 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                       <IconBtn icon="clock" label="Follow-up" disabled={!!busy} onClick={followUpSelected} />
                     </>
                   ) : null}
-                  <span className="ml-2 text-[12px] text-muted">
+                  <span className="ml-2 text-label text-muted">
                     {busy ? 'Working…' : `${selected.length} selected`}
                   </span>
                 </>
               ) : (
                 <IconBtn icon="refresh" label="Refresh" onClick={() => list.reload()} />
               )}
-              <span className="ml-auto flex items-center gap-1 text-[12px] text-muted">
+              <span className="ml-auto flex items-center gap-1 text-label text-muted">
                 {total ? (
                   <span className="px-2 tabular-nums">
                     <span className="text-ink-soft">
@@ -483,18 +483,18 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                     role="tab"
                     aria-selected={active}
                     onClick={() => update({ tab: c.value, unread: '' })}
-                    className={`relative flex h-12 min-w-36 shrink-0 items-center gap-3 px-4 text-[13px] font-medium transition hover:bg-sunken ${active ? 'text-brand-700' : 'text-muted'}`}
+                    className={`relative flex h-12 min-w-36 shrink-0 items-center gap-3 px-4 text-body font-medium transition hover:bg-sunken ${active ? 'text-brand-700' : 'text-muted'}`}
                   >
                     <Icon name={c.icon} size={17} />
                     {c.label}
-                    {c.count ? <span className="rounded-full bg-brand-600 px-1.5 text-[11px] leading-[18px] text-white tabular-nums">{c.count}</span> : null}
+                    {c.count ? <span className="rounded-full bg-brand-600 px-1.5 text-caption leading-[18px] text-white tabular-nums">{c.count}</span> : null}
                     {active ? <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-brand-600" /> : null}
                   </button>
                 )
               })}
             </div>
             {tab === 'assigned' || tab === 'mentions' ? (
-              <p className="shrink-0 border-b border-line px-4 py-1 text-[11px] text-muted">
+              <p className="shrink-0 border-b border-line px-4 py-1 text-caption text-muted">
                 {tab === 'assigned' ? 'Mail where you are in To, or that was assigned to you.' : 'Mail that mentions you as @first-name or by your full name.'}
               </p>
             ) : null}
@@ -545,7 +545,7 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                     <li
                       key={m.mailId}
                       onClick={() => openMail(m)}
-                      className={`group relative flex h-10 cursor-pointer items-center gap-1 border-b border-line pr-3 pl-2 text-[13px] hover:z-10 hover:shadow-[inset_1px_0_0_var(--color-line),inset_-1px_0_0_var(--color-line),0_1px_3px_rgba(15,23,42,0.18)] ${
+                      className={`group relative flex h-10 cursor-pointer items-center gap-1 border-b border-line pr-3 pl-2 text-body hover:z-10 hover:shadow-[inset_1px_0_0_var(--color-line),inset_-1px_0_0_var(--color-line),0_1px_3px_rgba(15,23,42,0.18)] ${
                         sel ? 'bg-brand-50' : unread ? 'bg-paper' : 'bg-sunken/60'
                       }`}
                     >
@@ -594,16 +594,16 @@ function MailList({ routeFolder }: { routeFolder: 'inbox' | 'sent' | 'drafts' })
                           <Link
                             to={caseHref(link.refId)}
                             onClick={(e) => e.stopPropagation()}
-                            className="rounded border border-line bg-paper px-1.5 text-[11px] leading-[18px] text-brand-700 tabular-nums hover:underline"
+                            className="rounded border border-line bg-paper px-1.5 text-caption leading-[18px] text-brand-700 tabular-nums hover:underline"
                           >
                             {link.refId}
                           </Link>
                         ) : null}
-                        {m.department && !compact ? <span className="rounded bg-sunken px-1.5 text-[11px] leading-[18px] text-muted">{m.department}</span> : null}
+                        {m.department && !compact ? <span className="rounded bg-sunken px-1.5 text-caption leading-[18px] text-muted">{m.department}</span> : null}
                         {m.attachments?.length ? <Icon name="file" size={14} className="text-muted" aria-label={`${m.attachments.length} attachments`} /> : null}
                       </span>
                       {/* date, replaced by quick actions on hover (as in Gmail) */}
-                      <span className={`w-20 shrink-0 text-right text-[12px] tabular-nums ${unread ? 'font-bold text-ink' : 'text-muted'} ${canEdit || canDelete ? 'group-hover:hidden' : ''}`}>
+                      <span className={`w-20 shrink-0 text-right text-label tabular-nums ${unread ? 'font-bold text-ink' : 'text-muted'} ${canEdit || canDelete ? 'group-hover:hidden' : ''}`}>
                         {shortDate(folder === 'scheduled' && m.scheduledAt ? m.scheduledAt : m.at)}
                       </span>
                       {canEdit || canDelete ? (
@@ -683,7 +683,7 @@ function IconBtn({ icon, label, onClick, disabled, active }: { icon: string; lab
 
 function OptionRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid grid-cols-[7rem_1fr] items-center gap-3 text-[13px] text-ink-soft">
+    <label className="grid grid-cols-[7rem_1fr] items-center gap-3 text-body text-ink-soft">
       <span>{label}</span>
       {children}
     </label>

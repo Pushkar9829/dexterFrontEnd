@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { COMPANY, TEAM_LEADERS, type ParentKind } from '@/data/network'
 import { HANDOVER_KINDS, patchExitMeta, portExtraStore, saveExitDraft, type ExitDraft } from '@/pages/franchise/transfer/model'
-import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate } from '~/lib/dates'
@@ -141,13 +141,13 @@ function ExitForm() {
   return (
     <div data-crisp-page className={`max-w-[1100px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
+        info="Admin raises the exit; Super Admin approves (§25). One flow for SMF, MF and FR."
         title="New exit request"
         breadcrumbs={[
           { label: 'Franchise exits', to: '/franchise/exits' },
           ...(party && frParam === party.frId ? [{ label: party.name, to: `/franchise/master-data/${encodeURIComponent(party.frId)}?tab=exits` }] : []),
         ]}
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">Admin raises the exit; Super Admin approves (§25). One flow for SMF, MF and FR.</p>
       {!canCreate ? (
         <Alert tone="warning" className="mb-3" title="You cannot raise exit requests">
           Raising an exit needs Franchise › Create. You can fill the form and save a draft.
@@ -235,7 +235,7 @@ function ExitForm() {
                 )}
               </Field>
             </div>
-            <p className="px-4 pb-4 text-[12px] text-muted">
+            <p className="px-4 pb-4 text-label text-muted">
               Moves on exit: {children.slice(0, 8).map((k) => k.name).join(', ')}
               {children.length > 8 ? ` and ${children.length - 8} more` : ''}
             </p>
@@ -255,14 +255,15 @@ function ExitForm() {
               <Input value={remark} maxLength={300} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRemark(e.target.value)} />
             </Field>
           </div>
-          <p className="px-4 pb-4 text-[12px] text-muted">The exit checklist (settlement cleared, documents returned, NOC issued) is completed on the request page before approval.</p>
+          <p className="px-4 pb-4 text-label text-muted">The exit checklist (settlement cleared, documents returned, NOC issued) is completed on the request page before approval.</p>
         </Card>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Link to={party && frParam === party.frId ? `/franchise/master-data/${encodeURIComponent(party.frId)}?tab=exits` : '/franchise/exits'} className="text-sm text-brand-700 hover:underline">
-            Back
-          </Link>
-          <Button variant="secondary" icon="file" disabled={busy} onClick={() => (saveExitDraft(draftValue()), toast.success('Draft saved', 'It will be restored next time you open this form.'))}>
+        {/* 20.12.2026 (UI): one action bar: Cancel (red outline, goes where Back went), Save draft (brand outline), Submit */}
+        <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="x" onClick={() => navigate(party && frParam === party.frId ? `/franchise/master-data/${encodeURIComponent(party.frId)}?tab=exits` : '/franchise/exits')}>
+            Cancel
+          </Button>
+          <Button variant="brand-outline" icon="file" disabled={busy} onClick={() => (saveExitDraft(draftValue()), toast.success('Draft saved', 'It will be restored next time you open this form.'))}>
             Save draft
           </Button>
           <Button icon="arrowRight" loading={busy} disabled={!canCreate} onClick={submit}>

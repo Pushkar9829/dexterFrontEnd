@@ -1,4 +1,4 @@
-// Monthly EOD (CRM) (`/operations/eod/monthly?tab=ffm|sf`) — client 14.12.2026: "two types of monthly EOD – FFM || SF",
+// Monthly EOD (CRM) (`/operations/monthly-eod?tab=ffm|sf`) — client 14.12.2026: "two types of monthly EOD – FFM || SF",
 // laid out as Sumit's MonthlyEodList: Full Funding (FFM) / Self Funding (SF) toggle, "… Sites EOD Consolidated Report",
 // Filter card (Month & Year, Site ID, ATM ID, Franchise Name, State + Search / Add Filter Option / Download / Reset),
 // the yellow-header balance table and "Add Monthly EOD Record". A record is the month's balance positions of one
@@ -126,7 +126,7 @@ export default function MonthlyEod() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info={`View consolidated EOD data for ${fundLabel(funding)} sites with date-wise details. ${BUSINESS_CLOSE_NOTE}`}
         title={`${sitesTitle(funding)} EOD Consolidated Report`}
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'Monthly EOD' }]}
@@ -157,7 +157,7 @@ export default function MonthlyEod() {
                     role="tab"
                     aria-selected={on}
                     onClick={() => switchTab(x.key)}
-                    className={`h-7 rounded-md px-3 text-[12.5px] font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+                    className={`h-7 rounded-md px-3 text-body font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
                   >
                     {x.label}
                   </button>
@@ -168,14 +168,6 @@ export default function MonthlyEod() {
           </>
         }
       />
-      {(() => {
-        const note = `View consolidated EOD data for ${fundLabel(funding)} sites with date-wise details. ${BUSINESS_CLOSE_NOTE}`
-        return (
-          <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title={note}>
-            {note}
-          </p>
-        )
-      })()}
       {loadState === 'loading' ? <Alert tone="info" className="mb-2 shrink-0">Loading Monthly EOD for {monthLabel(month)}…</Alert> : null}
       {loadState === 'error' ? <Alert tone="error" className="mb-2 shrink-0">Could not load Monthly EOD for {monthLabel(month)}.</Alert> : null}
 
@@ -238,7 +230,7 @@ export default function MonthlyEod() {
                 Export CSV
               </Button>
             ) : null}
-            <Button variant="secondary" size="sm" icon="x" onClick={reset}>
+            <Button variant="edit-outline" size="sm" icon="x" onClick={reset}>
               Reset
             </Button>
           </div>
@@ -288,7 +280,7 @@ export default function MonthlyEod() {
           title={`${sitesTitle(funding)} EOD Consolidated Report – ${monthLabel(month)}`}
           action={
             <span className="flex items-center gap-3">
-              <span className="text-[12.5px] whitespace-nowrap text-muted">
+              <span className="text-body whitespace-nowrap text-muted">
                 Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
               </span>
               <Select
@@ -353,7 +345,7 @@ export default function MonthlyEod() {
               headerClassName: `${YELLOW} ${PIN_ACTIONS.headerClassName}`,
               cell: (r: MonthlyRow) => (
                 <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <Button size="sm" variant="secondary" icon="eye" title="View" onClick={() => update({ open: r.id, page: cur })}>
+                  <Button size="sm" icon="eye" title="View" onClick={() => update({ open: r.id, page: cur })} variant="brand-outline">
                     View
                   </Button>
                   {canEdit && !r.meta.verifiedBy ? (
@@ -361,7 +353,7 @@ export default function MonthlyEod() {
                       {hasBalances(r) ? 'Edit' : 'Add'}
                     </Button>
                   ) : null}
-                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? <Button size="sm" variant="danger-outline" icon="trash" title="Delete Record" onClick={() => setDelRow(r)}>Delete</Button> : null}
+                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? <Button size="sm" icon="trash" title="Delete Record" onClick={() => setDelRow(r)} variant="danger-outline">Delete</Button> : null}
                 </span>
               ),
             },
@@ -480,11 +472,11 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
               })()}
             />
           ) : (
-            <p className="px-4 py-3 text-[13px] text-muted">No balances recorded for this month yet.</p>
+            <p className="px-4 py-3 text-body text-muted">No balances recorded for this month yet.</p>
           )}
         </Card>
         {row.status === 'Month open' ? <Alert tone="info">{monthLabel(CURRENT_MONTH)} is still running. Verification opens after month end.</Alert> : null}
-        <label className="flex items-center gap-2 text-[13px]">
+        <label className="flex items-center gap-2 text-body">
           <input type="checkbox" checked={onlyMismatch} onChange={(e) => setOnlyMismatch(e.target.checked)} className="accent-brand-600" /> Show only mismatch / corrected days
         </label>
         <div className="max-h-[360px] overflow-auto rounded-lg border border-line">
@@ -515,7 +507,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
                 key: 'note',
                 header: 'Note',
                 cell: (d: MonthlyRow['days'][number]) => (
-                  <span className="block max-w-[200px] text-[11px] whitespace-normal text-muted">
+                  <span className="block max-w-[200px] text-caption whitespace-normal text-muted">
                     {d.mismatch ? <span className="font-semibold text-danger-700">Mismatch</span> : null}
                     {d.corrected ? <span className="block">Corrected by {d.corrected.by}</span> : null}
                     {d.accepted ? <span className="block text-success-700">Accepted: {d.accepted.reason}</span> : null}
@@ -529,11 +521,11 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
                 cell: (d: MonthlyRow['days'][number]) =>
                   canFix && !row.meta.verifiedBy && (d.mismatch || d.corrected) ? (
                     <span className="flex gap-1">
-                      <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
+                      <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
                         Correct
                       </Button>
                       {d.mismatch ? (
-                        <Button size="sm" icon="check" onClick={() => setEdit({ date: d.date, mode: 'accept' })}>
+                        <Button variant="success-outline" size="sm" icon="check" onClick={() => setEdit({ date: d.date, mode: 'accept' })}>
                           Accept Δ
                         </Button>
                       ) : null}
@@ -564,7 +556,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
                   </div>
                 </>
               ) : (
-                <p className="text-[13px] text-muted">{row.meta.verifiedBy ? 'Verified months are locked.' : 'View only for your role.'}</p>
+                <p className="text-body text-muted">{row.meta.verifiedBy ? 'Verified months are locked.' : 'View only for your role.'}</p>
               )}
             </div>
           </Card>
@@ -575,7 +567,7 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
             </div>
           </Card>
         </div>
-        <p className="text-[11px] text-muted">The source is read-only here; corrections change the Monthly EOD declaration, never the {row.source}.</p>
+        <p className="text-caption text-muted">The source is read-only here; corrections change the Monthly EOD declaration, never the {row.source}.</p>
       </div>
       {edit ? <FixModal key={`${edit.date}-${edit.mode}`} row={row} date={edit.date} mode={edit.mode} onClose={() => setEdit(null)} /> : null}
       {balOpen ? <RecordModal row={row} funding={row.funding} month={row.month} onClose={() => setBalOpen(false)} /> : null}
@@ -611,7 +603,7 @@ function FixModal({ row, date, mode, onClose }: { row: MonthlyRow; date: string;
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save</Button>
         </>
       }
@@ -698,7 +690,7 @@ function HistoryModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }
     <Modal open size="2xl" title={`Monthly EOD history · ${row.atmId}`} description={`${row.franchiseName} · ${row.siteId} · ${fundTypeLabel(row.funding, row.machineType)} · newest first`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
       <div className="max-h-[65vh] overflow-auto rounded-lg border border-line">
         {items === null ? (
-          <p className="px-4 py-6 text-center text-[13px] text-muted">Loading…</p>
+          <p className="px-4 py-6 text-center text-body text-muted">Loading…</p>
         ) : (
           <DataTable
             rows={items}
@@ -714,7 +706,7 @@ function HistoryModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }
                 header: 'Attachments',
                 headerClassName: YELLOW,
                 cell: (h: H) => (
-                  <span className="flex flex-col gap-0.5 text-[12px]">
+                  <span className="flex flex-col gap-0.5 text-label">
                     {h.balances.attachmentFileId || h.balances.attachmentFileName ? <StoredFileLink fileId={h.balances.attachmentFileId} name={h.balances.attachmentFileName} /> : null}
                     {h.balances.counterFileId || h.balances.counterFileName ? (
                       <span className="whitespace-nowrap">
@@ -726,7 +718,7 @@ function HistoryModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }
                   </span>
                 ),
               },
-              { key: 'rem', header: 'Remarks', headerClassName: YELLOW, cell: (h: H) => <span className="block max-w-[14rem] text-[12px] whitespace-normal text-muted">{h.balances.remarks || '—'}</span> },
+              { key: 'rem', header: 'Remarks', headerClassName: YELLOW, cell: (h: H) => <span className="block max-w-[14rem] text-label whitespace-normal text-muted">{h.balances.remarks || '—'}</span> },
               { key: 'sign', header: 'Sign-off', headerClassName: YELLOW, cell: (h: H) => (h.approvedBy ? <Badge tone="success">Approved</Badge> : h.verifiedBy ? <Badge tone="info">Verified</Badge> : <span className="text-subtle">—</span>) },
             ]}
           />
@@ -929,7 +921,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
     onClose()
   }
   const head = (t: string, sub?: string) => (
-    <p className="text-[12px] font-semibold tracking-wide text-brand-700 uppercase">
+    <p className="text-label font-semibold tracking-wide text-brand-700 uppercase">
       {t}
       {sub ? <span className="ml-1 font-medium tracking-normal text-muted normal-case">{sub}</span> : null}
     </p>
@@ -939,10 +931,10 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
       {slot.file || slot.fileId || slot.name ? (
         <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5">
           <span className="min-w-0">
-            <span className="block truncate text-[13px] font-medium text-ink" title={slot.file?.name ?? slot.name}>
+            <span className="block truncate text-body font-medium text-ink" title={slot.file?.name ?? slot.name}>
               {slot.file?.name ?? slot.name ?? 'Document'}
             </span>
-            <span className="text-[11px] text-muted">{slot.file ? `${fmtSize(slot.file.size)} · not submitted yet` : 'Saved with the record'}</span>
+            <span className="text-caption text-muted">{slot.file ? `${fmtSize(slot.file.size)} · not submitted yet` : 'Saved with the record'}</span>
           </span>
           <span className="flex shrink-0 gap-1">
             {slot.file ? (
@@ -954,7 +946,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
           </span>
         </div>
       ) : locked ? (
-        <p className="text-[13px] text-muted">—</p>
+        <p className="text-body text-muted">—</p>
       ) : (
         <BigDrop hint="PDF, JPG or PNG" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onFile={(file) => setSlot({ file })} />
       )}
@@ -969,7 +961,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} disabled={locked} onClick={() => void save()}>{existing ? 'Update Record' : 'Save Record'}</Button>
         </>
       }
@@ -1030,7 +1022,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
           </Alert>
         ) : null}
         {head(`B. Opening Balance Position`, `(${d.openingDate} @ 11:00 PM)`)}
-        {carried ? <p className="-mt-2 text-[12px] text-muted">{carried}</p> : null}
+        {carried ? <p className="-mt-2 text-label text-muted">{carried}</p> : null}
         <div className="grid gap-3 sm:grid-cols-3">
           {num('openDms', 'Machine Balance as per DMS', 'e.g. 500000')}
           {num('openPhys', 'Physical Balance as per FR EOD', 'e.g. 500000')}
@@ -1094,12 +1086,12 @@ function DeleteRecordModal({ row, onClose }: { row: MonthlyRow; onClose: () => v
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button variant="danger" loading={busy} onClick={() => void del()}>Delete</Button>
         </>
       }
     >
-      <p className="text-[13px] text-ink-soft">The balance positions entered for this ATM and month are removed. The daily EOD data and the reconciliation are not touched.</p>
+      <p className="text-body text-ink-soft">The balance positions entered for this ATM and month are removed. The daily EOD data and the reconciliation are not touched.</p>
       {err ? <Alert tone="error" className="mt-2">{err}</Alert> : null}
     </Modal>
   )

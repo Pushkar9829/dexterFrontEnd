@@ -112,7 +112,7 @@ export default function GstInvoiceReport() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader title="GST invoice data" singleLine breadcrumbs={[REPORTS_CRUMB, { label: 'GST invoice data' }]} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={() => inv.reload()}>Refresh</Button>} />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. GST invoices of the franchise vendors with tax breakup, bank details and payment (UTR) status.</p>
+      <p className="-mt-1 mb-2 shrink-0 truncate text-label text-muted">View only. GST invoices of the franchise vendors with tax breakup, bank details and payment (UTR) status.</p>
 
       <Card className="mb-3 shrink-0">
         <CardHeader icon="filter" tone="brand" title="Filter" />
@@ -150,7 +150,7 @@ export default function GstInvoiceReport() {
           <Button variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={download}>
             Export CSV
           </Button>
-          <Button variant="secondary" size="sm" icon="x" onClick={reset}>
+          <Button variant="edit-outline" size="sm" icon="x" onClick={reset}>
             Reset
           </Button>
         </div>
@@ -192,7 +192,7 @@ export default function GstInvoiceReport() {
                 ...PIN_ACTIONS,
                 cell: (x: Row) => (
                   <span className="flex gap-1 whitespace-nowrap">
-                    <Button size="sm" variant="secondary" icon="eye" onClick={() => open(x.r)}>
+                    <Button size="sm" icon="eye" onClick={() => open(x.r)} variant="brand-outline">
                       View
                     </Button>
                     {fileOf(x.r) ? (

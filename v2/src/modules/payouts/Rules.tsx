@@ -9,7 +9,7 @@ import { useRole } from '@/lib/rbac'
 import { accessCan } from '@/lib/access'
 import { toast } from '@/components/ui/Toast'
 import { actor, inr2, rs } from '@/pages/payout/overview/compute'
-import { Alert, Badge, Button, Field, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Field, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { AreaTabs, PayoutDataNotice, dateTime, NoteLine } from './shared'
 import { FIn, FSel, XTable, type XCol, type XFilter } from './table'
 
@@ -111,7 +111,7 @@ function EditRule({ k, rules, onClose }: { k: Key; rules: FinanceRules; onClose:
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button onClick={save} loading={busy}>Save rule</Button>
         </>
       }
@@ -127,7 +127,7 @@ function EditRule({ k, rules, onClose }: { k: Key; rules: FinanceRules; onClose:
         {isNum ? <FIn label={kind.t === 'money' ? 'Amount (₹)' : kind.t === 'pct' ? 'Percentage (%)' : 'Rates (%)'} value={val} onChange={setVal} placeholder={k === 'tdsRates' ? '0, 1, 2, 5, 10, 18' : 'Leave empty to keep it pending'} /> : null}
         <FIn label="Approval reference / reason" required value={reason} onChange={setReason} placeholder="e.g. CFO approval mail dated …" />
         {err ? <Alert tone="error">{err}</Alert> : null}
-        <p className="text-[12px] text-muted">Affects: {AFFECTS[k]}. Money is stored in paise. Clearing the value puts the rule back to “Pending Finance decision”.</p>
+        <p className="text-label text-muted">Affects: {AFFECTS[k]}. Money is stored in paise. Clearing the value puts the rule back to “Pending Finance decision”.</p>
       </div>
     </Modal>
   )
@@ -150,7 +150,7 @@ export default function Rules() {
       {
         label: 'Action',
         value: () => '',
-        cell: (r) => (canEdit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(r.k)}>Set value</Button> : <span className="text-[12px] text-muted">View only</span>),
+        cell: (r) => (canEdit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(r.k)}>Set value</Button> : <span className="text-label text-muted">View only</span>),
       },
     ],
     [canEdit],
@@ -158,18 +158,15 @@ export default function Rules() {
   const filters = useMemo<XFilter<Row>[]>(() => [{ label: 'Status', get: (r) => (r.value === null ? 'Pending' : 'Set') }], [])
   const pending = pendingRuleCount(rules)
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="" />
       <PayoutDataNotice />
-      <PageHeader
+      <PageHeader info="Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded."
         title="Finance sign-off rules"
         singleLine
         breadcrumbs={[{ label: 'Payouts', to: '/finance/payouts' }]}
         meta={pending ? <Badge tone="warning">{pending} of {Object.keys(RULE_LABELS).length} pending</Badge> : <Badge tone="success">All set</Badge>}
       />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title="Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded.">
-        Open business rules that Finance and Management must resolve before the production calculation engine is final. Kept configurable, never hard-coded.
-      </p>
       {pending ? (
         <NoteLine
           tone="warning"
@@ -189,7 +186,7 @@ export default function Rules() {
         minWidth={820}
         onExport={(n) => logPayout({ by: actor(), area: 'Finance Rules', ref: 'Rules', action: `Exported ${n} rows (CSV)` })}
       />
-      <p className="mt-1.5 shrink-0 truncate text-[12px] text-muted">
+      <p className="mt-1.5 shrink-0 truncate text-label text-muted">
         Last updated by {rules.updatedBy} on {dateTime(rules.updatedAt)}. Only Admin and Finance can set values; every change is logged with before / after values.
       </p>
       {edit ? <EditRule key={edit} k={edit} rules={rules} onClose={() => setEdit(null)} /> : null}

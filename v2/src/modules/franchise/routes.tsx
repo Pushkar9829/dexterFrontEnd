@@ -1,6 +1,13 @@
 import { Fragment, lazy, type ReactNode } from 'react'
-import { Navigate, Route, useParams } from 'react-router-dom'
+import { MovedRedirect } from '~/lib/MovedRedirect'
+import { Navigate, Route, useLocation, useParams } from 'react-router-dom'
 import { TIER_SLUG } from './shared'
+
+/** An old address that moved: same rest of the path and the same ?query on the new base. */
+function Moved({ from, to }: { from: string; to: string }) {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={`${to}${pathname.slice(from.length)}${search}${hash}`} replace />
+}
 
 // Franchise & onboarding (v2). Same paths as the current app. v2 screens: franchise list / record / dossier / SD,
 // transfers (list, history, record, new), exits (list, record, new), network dashboards, hierarchy, Apna app,
@@ -66,9 +73,13 @@ export const routes = (
     <Route path="/franchise/exits/:id" element={<KeyedBy param="id"><ExitRecord /></KeyedBy>} />
     <Route path="/franchise/dashboard/:tier" element={<KeyedBy param="tier"><NetworkDashboard /></KeyedBy>} />
     <Route path="/franchise/hierarchy" element={<Hierarchy />} />
-    <Route path="/franchise/apna-app" element={<ApnaAppList />} />
-    <Route path="/franchise/apna-app/new" element={<ApnaAppRecord />} />
-    <Route path="/franchise/apna-app/:id" element={<KeyedBy param="id"><ApnaAppRecord /></KeyedBy>} />
+    <Route path="/projects/apna-app" element={<ApnaAppList />} />
+    <Route path="/projects/apna-app/new" element={<ApnaAppRecord />} />
+    <Route path="/projects/apna-app/:id" element={<KeyedBy param="id"><ApnaAppRecord /></KeyedBy>} />
+    {/* 21.12.2026: old address redirects to /projects/apna-app (lib/pathAlias). */}
+    <Route path="/franchise/apna-app" element={<MovedRedirect />} />
+    <Route path="/franchise/apna-app/new" element={<MovedRedirect />} />
+    <Route path="/franchise/apna-app/:id" element={<MovedRedirect />} />
     <Route path="/franchise/onboarding">
       <Route index element={<NetworkOnboarding />} />
       <Route path="approvals" element={<NetworkApprovals />} />
@@ -76,16 +87,24 @@ export const routes = (
     <Route path="/franchise/register/:tier" element={<KeyedBy param="tier"><NetworkRegister /></KeyedBy>} />
     <Route path="/franchise/network/:frId" element={<KeyedBy param="frId"><NetworkProfile /></KeyedBy>} />
 
-    <Route path="/onboarding" element={<Navigate to="/onboarding/applications" replace />} />
-    <Route path="/onboarding/applications" element={<Applications />} />
-    <Route path="/onboarding/applications/:appId" element={<ApplicationRoute />} />
-    {/* The current "Approvals" page showed hard-coded sample rows; real approvals are the applications waiting for a decision. */}
-    <Route path="/onboarding/approvals" element={<Navigate to="/onboarding/applications?tab=Under%20review" replace />} />
+    {/* 21.12.2026 (client): registrations and KYC live under /franchise like the breadcrumb (Franchise Network › …).
+        The old /onboarding/applications and /kyc addresses (emails, bookmarks, old links) redirect, keeping the record ID and ?query. */}
+    <Route path="/franchise/registrations" element={<Applications />} />
+    <Route path="/franchise/registrations/:appId" element={<ApplicationRoute />} />
+    <Route path="/franchise/kyc" element={<KycQueue />} />
+    <Route path="/franchise/kyc/upload" element={<KycUpload />} />
+    <Route path="/franchise/kyc/:caseId" element={<KeyedBy param="caseId"><KycCasePage /></KeyedBy>} />
 
-    <Route path="/kyc" element={<KycQueue />} />
-    <Route path="/kyc/upload" element={<KycUpload />} />
-    <Route path="/kyc/verification" element={<KycQueue />} />
-    <Route path="/kyc/verification/:caseId" element={<KeyedBy param="caseId"><KycCasePage /></KeyedBy>} />
+    <Route path="/onboarding" element={<Navigate to="/franchise/registrations" replace />} />
+    {/* exact paths, not /* splats: the classic app mounts these same paths and an exact path outranks a splat */}
+    <Route path="/onboarding/applications" element={<Moved from="/onboarding/applications" to="/franchise/registrations" />} />
+    <Route path="/onboarding/applications/:appId" element={<Moved from="/onboarding/applications" to="/franchise/registrations" />} />
+    {/* The current "Approvals" page showed hard-coded sample rows; real approvals are the applications waiting for a decision. */}
+    <Route path="/onboarding/approvals" element={<Navigate to="/franchise/registrations?tab=Under%20review" replace />} />
+    <Route path="/kyc" element={<Moved from="/kyc" to="/franchise/kyc" />} />
+    <Route path="/kyc/upload" element={<Moved from="/kyc" to="/franchise/kyc" />} />
+    <Route path="/kyc/verification" element={<Moved from="/kyc/verification" to="/franchise/kyc" />} />
+    <Route path="/kyc/verification/:caseId" element={<Moved from="/kyc/verification" to="/franchise/kyc" />} />
 
     <Route path="/onboarding/users" element={<Employees />} />
     <Route path="/onboarding/users/new">
@@ -98,8 +117,8 @@ export const routes = (
 
 export const nav = [
   { path: '/franchise', label: 'Master data', icon: 'building', group: 'Franchise', keywords: 'network tiers smf mf fr dossier sd master data database registration' },
-  { path: '/onboarding/applications', label: 'Franchise registrations', icon: 'userPlus', group: 'Franchise', keywords: 'applications onboarding registration approvals wizard network smf mf fr method a b apna app field app' },
-  { path: '/kyc', label: 'KYC queue', icon: 'checkCircle', group: 'Franchise', keywords: 'kyc verification documents pan aadhaar upload' },
+  { path: '/franchise/registrations', label: 'Franchise registrations', icon: 'userPlus', group: 'Franchise', keywords: 'applications onboarding registration approvals wizard network smf mf fr method a b apna app field app' },
+  { path: '/franchise/kyc', label: 'KYC queue', icon: 'checkCircle', group: 'Franchise', keywords: 'kyc verification documents pan aadhaar upload' },
   { path: '/franchise/transfers', label: 'Franchise mapping', icon: 'arrowLeftRight', group: 'Franchise', keywords: 'franchise transfers portability noc transfer history remap parent mapping' },
   { path: '/franchise/exits', label: 'Franchise exits', icon: 'logOut', group: 'Franchise', keywords: 'exit hand over network close franchise' },
 ]

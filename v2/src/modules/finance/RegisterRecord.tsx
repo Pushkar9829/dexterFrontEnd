@@ -180,39 +180,14 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
     }
   }
 
-  const title = mode === 'create' ? `New ${cfg.singular.toLowerCase()}` : mode === 'edit' ? `Edit ${rec!.recordId}` : `Correct ${rec!.recordId}`
+  // 19.12.2026: 'New CLF payment' / 'New GST mapping' — acronyms keep their capitals in the title and breadcrumb
+  const lowerWords = (t: string) => t.split(' ').map((w) => (/^[A-Z0-9/&().-]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ')
+  const title = mode === 'create' ? `New ${lowerWords(cfg.singular)}` : mode === 'edit' ? `Edit ${rec!.recordId}` : `Edit ${rec!.recordId}`
   return (
     <div data-crisp-page className={`flex flex-col pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={crumbs(cfg, false)}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => (onCancel ? onCancel() : navigate(cfg.list))}>
-              Cancel
-            </Button>
-            <Button variant="secondary" size="sm" icon="refresh" disabled={!!busy || uploading} onClick={reset} title={mode === 'create' ? 'Clear the form' : 'Back to the saved values'}>
-              Reset
-            </Button>
-            {cfg.key === 'gst-invoices' ? (
-              <Button variant="secondary" size="sm" icon="eye" onClick={preview}>
-                Preview invoice
-              </Button>
-            ) : null}
-            {cfg.key === 'gst-mappings' ? <GstDossier data={value.data} /> : null}
-            {cfg.key === 'ac-change-requests' || cfg.key === 'payout-accounts' || cfg.key === 'gst-mappings' ? <EmailButton kind={cfg.key} data={value.data} atmId={value.atmId} /> : null}
-            {allowed ? (
-              <Button variant="secondary" size="sm" loading={busy === 'draft'} disabled={!!busy || uploading} onClick={() => save(false)} title={uploading ? 'Wait for the upload to finish' : undefined}>
-                Save draft
-              </Button>
-            ) : null}
-            {allowed && canSubmit ? (
-              <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy || uploading} onClick={askReview} title={uploading ? 'Wait for the upload to finish' : undefined}>
-                {rec && (rec.status === 'Submitted' || rec.status === 'Verified') ? 'Review and save' : 'Review and submit'}
-              </Button>
-            ) : null}
-          </>
-        }
       />
       {uploading ? (
         <Alert tone="info" className="mb-4" title="Uploading">
@@ -253,6 +228,34 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
         </Alert>
       ) : null}
       <RecordForm key={formKey} cfg={cfg} value={value} onChange={setValue} errors={errors} refId={rec?.recordId} onUploading={setUploading} />
+      {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
+      <Card className="sticky bottom-0 z-10 mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+        <Button icon="x" onClick={() => (onCancel ? onCancel() : navigate(cfg.list))} variant="danger-outline">
+          Cancel
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button icon="refresh" disabled={!!busy || uploading} onClick={reset} title={mode === 'create' ? 'Clear the form' : 'Back to the saved values'} variant="edit-outline">
+            Reset
+          </Button>
+          {cfg.key === 'gst-invoices' ? (
+            <Button variant="brand-outline" icon="eye" onClick={preview}>
+              Preview invoice
+            </Button>
+          ) : null}
+          {cfg.key === 'gst-mappings' ? <GstDossier data={value.data} /> : null}
+          {cfg.key === 'ac-change-requests' || cfg.key === 'payout-accounts' || cfg.key === 'gst-mappings' ? <EmailButton kind={cfg.key} data={value.data} atmId={value.atmId} /> : null}
+          {allowed ? (
+            <Button icon="file" loading={busy === 'draft'} disabled={!!busy || uploading} onClick={() => save(false)} title={uploading ? 'Wait for the upload to finish' : undefined} variant="brand-outline">
+              Save draft
+            </Button>
+          ) : null}
+          {allowed && canSubmit ? (
+            <Button icon="send" loading={busy === 'submit'} disabled={!!busy || uploading} onClick={askReview} title={uploading ? 'Wait for the upload to finish' : undefined}>
+              {rec && (rec.status === 'Submitted' || rec.status === 'Verified') ? 'Review and save' : 'Review and submit'}
+            </Button>
+          ) : null}
+        </div>
+      </Card>
       <Modal
         open={review}
         onClose={() => setReview(false)}
@@ -311,10 +314,10 @@ function GstDossier({ data }: { data: Record<string, any> }) {
   const [open, setOpen] = useState(false)
   const row = (n: number, label: string, v: unknown, mono = false) => (
     <div>
-      <p className="text-[11px] text-muted">
+      <p className="text-caption text-muted">
         {n}. {label}
       </p>
-      <p className={`text-sm font-medium text-ink ${mono ? 'font-mono' : ''}`}>{v ? String(v) : '—'}</p>
+      <p className={`text-body font-medium text-ink ${mono ? 'font-mono' : ''}`}>{v ? String(v) : '—'}</p>
     </div>
   )
   return (
@@ -325,8 +328,8 @@ function GstDossier({ data }: { data: Record<string, any> }) {
       <Modal open={open} onClose={() => setOpen(false)} title={`Franchise GST Registration Dossier: ${data.gstin || 'Unregistered'}`} size="lg" footer={<Button onClick={() => setOpen(false)}>Close Dossier</Button>}>
         <div className="rounded-lg border-2 border-ink p-5">
           <div className="border-b border-line pb-3 text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
-            <p className="mt-1 text-lg font-bold text-ink">Form GST REG-06</p>
+            <p className="text-caption font-semibold uppercase tracking-wide text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
+            <p className="mt-1 text-page font-bold text-ink">Form GST REG-06</p>
             <p className="text-xs text-brand-700">Registration Certificate under Goods and Services Tax Act</p>
           </div>
           <div className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 sm:grid-cols-2">
@@ -407,10 +410,10 @@ function EmailButton({ kind, data, atmId }: { kind: string; data: Record<string,
         description="Opens your mail program with this summary; attach the documents there. Nothing is sent from here."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button icon="mail" disabled={!/^\S+@\S+\.\S+$/.test(to.trim())} onClick={() => ((window.location.href = href), setOpen(false))}>
+            <Button variant="brand-outline" icon="mail" disabled={!/^\S+@\S+\.\S+$/.test(to.trim())} onClick={() => ((window.location.href = href), setOpen(false))}>
               Open in mail
             </Button>
           </>
@@ -440,9 +443,9 @@ function Reg06Modal({ r, open, onClose }: { r: FinRec; open: boolean; onClose: (
   const d = r.data
   return (
     <Modal open={open} onClose={onClose} size="lg" title={`GST registration: ${d.gstin ?? 'unregistered'}`} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
-      <div className="rounded-md border border-line p-4 text-[13px]">
-        <p className="text-center text-[11px] text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
-        <p className="text-center text-base font-semibold text-ink">Form GST REG-06</p>
+      <div className="rounded-md border border-line p-4 text-body">
+        <p className="text-center text-caption text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
+        <p className="text-center text-title font-semibold text-ink">Form GST REG-06</p>
         <p className="mb-3 text-center text-xs text-muted">Registration certificate under the Goods and Services Tax Act</p>
         <DetailList
           items={[
@@ -537,7 +540,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
   }
   const printBtn =
     cfg.key === 'gst-invoices' ? (
-      <Button variant="secondary" size="sm" icon="printer" onClick={print}>
+      <Button variant="brand-outline" size="sm" icon="printer" onClick={print}>
         View / print invoice
       </Button>
     ) : isMapping ? (
@@ -559,7 +562,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         </Button>
       ) : null}
       {(editable || pendingEdit) && allow('Edit') ? (
-        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('edit')} title={pendingEdit ? 'Correct it before the Admin approval; it goes back to the first check' : undefined}>
+        <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setMode('edit')} title={pendingEdit ? 'Correct it before the Admin approval; it goes back to the first check' : undefined}>
           Edit
         </Button>
       ) : null}
@@ -569,21 +572,21 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         </Button>
       ) : null}
       {sr.can && canReject ? (
-        <Button variant="secondary" size="sm" onClick={() => setDialog('reject')}>
+        <Button variant="danger-outline" size="sm" onClick={() => setDialog('reject')}>
           Reject
         </Button>
       ) : null}
       {sr.can && (sr.stage === 'verify' || allow('Approve')) ? (
-        <Button size="sm" icon="check" disabled={notVerified} title={notVerified ? 'The GST certificate is not verified yet' : undefined} onClick={() => setDialog('approve')}>
+        <Button variant="success-outline" size="sm" icon="check" disabled={notVerified} title={notVerified ? 'The GST certificate is not verified yet' : undefined} onClick={() => setDialog('approve')}>
           {sr.stage === 'verify' ? 'Verify' : 'Approve'}
         </Button>
       ) : null}
       {isSd && r.data.refundRequest && allow('Approve') && r.data.refundRequest.by !== me ? (
         <>
-          <Button variant="secondary" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
+          <Button variant="danger-outline" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
             Reject refund
           </Button>
-          <Button size="sm" icon="check" loading={busy === 'refund-approve'} onClick={() => act('refund-approve', () => post<FinRec>(`${path}/refund/approve`, {}), `${r.recordId} refund approved`)}>
+          <Button variant="success-outline" size="sm" icon="check" loading={busy === 'refund-approve'} onClick={() => act('refund-approve', () => post<FinRec>(`${path}/refund/approve`, {}), `${r.recordId} refund approved`)}>
             Approve refund
           </Button>
         </>
@@ -599,8 +602,9 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         </Button>
       ) : null}
       {r.status === 'Approved' && allow('Edit') ? (
-        <Button variant="secondary" size="sm" icon="edit" onClick={() => setMode('correct')}>
-          Correct
+        // 19.12.2026 (client): 'Edit' (was 'Correct'); an approved record still opens a correction version for approval
+        <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setMode('correct')} title="Opens a new version of the approved record; it goes for approval again">
+          Edit
         </Button>
       ) : null}
     </>
@@ -608,7 +612,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
 
   const ext = r.ext ?? {}
   return (
-    <div className="flex flex-col pb-6">
+    <div data-crisp-page className={`flex flex-col pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.recordId}
         breadcrumbs={crumbs(cfg, report)}
@@ -627,7 +631,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         }
         actions={actions}
       />
-      {cfg.summary ? <p className="-mt-1 mb-3 text-[13px] text-muted">{cfg.summary(r)}</p> : null}
+      {cfg.summary ? <p className="-mt-1 mb-3 text-body text-muted">{cfg.summary(r)}</p> : null}
 
       <div className="mb-3 flex flex-col gap-2">
         {r.status === 'Rejected' && r.rejectReason ? (
@@ -695,7 +699,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
                           {show(f, rr)}
                           <Badge tone="warning">Overridden</Badge>
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-muted">
+                        <span className="mt-0.5 block text-caption text-muted">
                           Calculated {ov.computed == null ? '—' : inr(ov.computed)} · {ov.reason}
                           {ov.byName ? ` · ${ov.byName}` : ''}
                           {ov.at ? ` · ${fmtDateTime(ov.at)}` : ''}
@@ -761,7 +765,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         description={sr.stage === 'verify' ? 'Finance verification: the record then goes to an Admin for the final approval.' : cfg.key === 'gst-invoices' ? 'Approval locks the invoice and generates the e-invoice (IRN).' : 'Approval locks the record; later changes go through a correction.'}
         footer={
           <>
-            <Button variant="secondary" onClick={closeDialog}>
+            <Button variant="danger-outline" icon="x" onClick={closeDialog}>
               Cancel
             </Button>
             <Button icon="check" loading={busy === 'approve'} onClick={() => act('approve', () => post<FinRec>(`${path}/${sr.stage === 'verify' ? 'verify' : 'approve'}`, text.trim() ? { note: text.trim() } : {}), sr.stage === 'verify' ? `${r.recordId} verified — sent to Admin` : `${r.recordId} approved`)}>
@@ -781,7 +785,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         description={dialog === 'dispute' ? 'The deposit is marked Disputed as a new version; the reason is kept.' : 'The maker sees this reason and can correct and resubmit.'}
         footer={
           <>
-            <Button variant="secondary" onClick={closeDialog}>
+            <Button variant="danger-outline" icon="x" onClick={closeDialog}>
               Cancel
             </Button>
             <Button
@@ -812,7 +816,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         description={`Deposit ${inr(r.data.amount)}. The refund request goes to a second approver; once approved it is recorded as a new version and audited.`}
         footer={
           <>
-            <Button variant="secondary" onClick={closeDialog}>
+            <Button variant="danger-outline" icon="x" onClick={closeDialog}>
               Cancel
             </Button>
             <Button
@@ -896,7 +900,7 @@ function History({ cfg, id }: { cfg: Register; id: string }) {
           empty={<EmptyState icon="history" title="No activity yet" />}
           columns={[
             { key: 'at', header: 'When', cell: (t: { at: string }) => <span className="whitespace-nowrap">{fmtDateTime(t.at)}</span> },
-            { key: 'action', header: 'Action', cell: (t: { action: string; note?: string }) => <span className="block"><span className="block text-ink">{t.action}</span>{t.note ? <span className="block text-[11px] text-muted">{t.note}</span> : null}</span> },
+            { key: 'action', header: 'Action', cell: (t: { action: string; note?: string }) => <span className="block"><span className="block text-ink">{t.action}</span>{t.note ? <span className="block text-caption text-muted">{t.note}</span> : null}</span> },
             { key: 'by', header: 'By', cell: (t: { byName?: string; by?: string }) => t.byName ?? t.by ?? '—' },
           ]}
         />
@@ -910,7 +914,7 @@ function History({ cfg, id }: { cfg: Register; id: string }) {
               const b = flat(chain[i + 1].data)
               const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
               return (
-                <div key={old.version} className="px-4 py-3 text-[13px]">
+                <div key={old.version} className="px-4 py-3 text-body">
                   <p className="font-medium text-ink">
                     Version {old.version} · {old.status} · replaced {fmtDateTime(old.replacedAt)}
                   </p>

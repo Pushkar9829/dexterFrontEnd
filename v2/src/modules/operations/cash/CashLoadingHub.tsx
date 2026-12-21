@@ -21,7 +21,7 @@ const CASH_LOADING_TILES: CashLoadingTileConfig[] = [
   {
     title: 'OVERVIEW',
     sub: 'Review consolidated cash replenishment metrics, terminal vault balances, dispense totals, and register overview.',
-    to: '/operations/cash-loading/overview',
+    to: '/operations/cash-loading-overview',
     Icon: FileSpreadsheet,
     theme: 'blue',
     tag: 'Register Analytics',
@@ -31,7 +31,7 @@ const CASH_LOADING_TILES: CashLoadingTileConfig[] = [
   {
     title: 'CASH LOADING REGISTER',
     sub: 'Access the consolidated cash loading register, verify machine balances, and create new cash loading entries.',
-    to: '/operations/cash-loading/register',
+    to: '/operations/cash-loading-register',
     Icon: Banknote,
     theme: 'amber',
     tag: 'Cash Ops & Vault',
@@ -48,8 +48,8 @@ export default function CashLoadingHub({ register }: { register: ReactNode }) {
       <SectionTrail />
 
       <div className="mb-5 sm:mb-6 pt-1">
-        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">Cash Loading Module</h1>
-        <p className="mt-1 text-[13px] text-muted">
+        <h1 className="text-stat sm:text-stat font-bold tracking-tight text-ink">Cash Loading Module</h1>
+        <p className="mt-1 text-body text-muted">
           Choose between the Self Funding (SF) system overview report and the consolidated cash loading register.
         </p>
       </div>

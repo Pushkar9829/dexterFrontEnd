@@ -82,7 +82,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
         actions={
           <>
             {editable ? (
-              <LinkButton to={`/hrms/expenses/${encodeURIComponent(c.claimNo)}/edit`} variant="secondary" size="sm" icon="edit">
+              <LinkButton to={`/hrms/expenses/${encodeURIComponent(c.claimNo)}/edit`} variant="edit-outline" size="sm" icon="edit">
                 Edit claim
               </LinkButton>
             ) : null}
@@ -97,14 +97,14 @@ function ClaimView({ claimNo }: { claimNo: string }) {
               </Button>
             ) : null}
             {canDecide ? (
-              <Button size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
+              <Button variant="success-outline" size="sm" icon="check" onClick={() => setDecide({ claim: c, decision: 'Approved' })}>
                 Approve {c.stage} stage
               </Button>
             ) : null}
           </>
         }
       />
-      {c.status === 'Pending' && own ? <p className="-mt-2 text-[12px] text-muted">This is your claim: approvers decide it, never the claimant.</p> : null}
+      {c.status === 'Pending' && own ? <p className="-mt-2 text-label text-muted">This is your claim: approvers decide it, never the claimant.</p> : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -136,7 +136,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
                   cell: (i: ClaimItem) => (
                     <span className="block">
                       <span className="block text-ink">{i.travelMode || i.category}</span>
-                      {field && i.route ? <span className="block text-[11px] text-muted">{i.route}{i.km != null ? ` · ${i.km} km` : ''}</span> : null}
+                      {field && i.route ? <span className="block text-caption text-muted">{i.route}{i.km != null ? ` · ${i.km} km` : ''}</span> : null}
                     </span>
                   ),
                 },
@@ -166,9 +166,9 @@ function ClaimView({ claimNo }: { claimNo: string }) {
             {chain.map(({ stage, a, state }) => (
               <li key={stage} className="flex items-start justify-between gap-3 px-4 py-2.5">
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-medium text-ink">{stage}</span>
+                  <span className="block text-body font-medium text-ink">{stage}</span>
                   {a ? (
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-caption text-muted">
                       {a.by} · {fmtDateTime(a.at)}
                       {a.remark ? ` · ${a.remark}` : ''}
                     </span>
@@ -180,7 +180,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
               </li>
             ))}
           </ol>
-          <p className="border-t border-line px-4 py-2 text-[11px] text-muted">The Admin stage needs an Admin; Finance needs Finance or Admin. One person cannot sign two stages.</p>
+          <p className="border-t border-line px-4 py-2 text-caption text-muted">The Admin stage needs an Admin; Finance needs Finance or Admin. One person cannot sign two stages.</p>
         </Card>
       </div>
 

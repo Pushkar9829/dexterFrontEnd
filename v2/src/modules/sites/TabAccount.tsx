@@ -206,7 +206,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
               action={
                 approver ? (
                   <span className="flex shrink-0 gap-1.5">
-                    <Button size="sm" variant="danger-soft" disabled={stlBusy} onClick={() => setStlReject({ remark: '', error: '' })}>
+                    <Button size="sm" variant="danger-outline" disabled={stlBusy} onClick={() => setStlReject({ remark: '', error: '' })}>
                       Reject
                     </Button>
                     <Button size="sm" variant="success" loading={stlBusy} onClick={() => void decideStl('Approved')}>
@@ -249,7 +249,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
           rows={site.accountHistory}
           rowKey={(h: Hist) => `${h.accountNo}-${h.replacedOn}-${site.accountHistory.indexOf(h)}`}
           minWidth={980}
-          empty={<p className="px-4 py-4 text-[13px] text-muted">No earlier accounts. History appears here when the account is changed.</p>}
+          empty={<p className="px-4 py-4 text-body text-muted">No earlier accounts. History appears here when the account is changed.</p>}
           columns={[
             { key: 'type', header: 'Account type', cell: (h: Hist) => catName(cats, 'settlementTypes', h.type) },
             { key: 'bank', header: 'Bank', cell: (h: Hist) => h.bank },
@@ -272,7 +272,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
         onClose={() => accBusy !== 'save' && setForm(null)}
         footer={
           <>
-            <Button variant="secondary" disabled={accBusy === 'save'} onClick={() => setForm(null)}>
+            <Button variant="danger-outline" icon="x" disabled={accBusy === 'save'} onClick={() => setForm(null)}>
               Cancel
             </Button>
             <Button icon="check" loading={accBusy === 'save'} disabled={accBusy === 'save'} onClick={save}>
@@ -324,7 +324,7 @@ function AccountPanel({ site, edit }: { site: Site; edit: boolean }) {
         onClose={() => setStlReq(null)}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setStlReq(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setStlReq(null)}>
               Cancel
             </Button>
             <Button loading={stlBusy} onClick={() => void submitStlReq()}>
@@ -422,7 +422,7 @@ function PayoutPanel({ site, edit }: { site: Site; edit: boolean }) {
         edit ? (
           form ? (
             <>
-              <Button size="sm" variant="secondary" onClick={() => (setForm(null), setErrors({}))}>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => (setForm(null), setErrors({}))}>
                 Cancel
               </Button>
               <Button size="sm" icon="check" loading={busy} onClick={save}>
@@ -467,7 +467,7 @@ function PayoutPanel({ site, edit }: { site: Site; edit: boolean }) {
             action={
               approver ? (
                 <span className="flex shrink-0 gap-1.5">
-                  <Button size="sm" variant="danger-soft" disabled={busy} onClick={() => setRejecting({ remark: '', error: '' })}>
+                  <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => setRejecting({ remark: '', error: '' })}>
                     Reject
                   </Button>
                   <Button size="sm" variant="success" loading={busy} onClick={() => void decide('Approved')}>
@@ -499,7 +499,7 @@ export function RemarkModal({ open, title, description, value, onChange, onConfi
       dismissible={!busy}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={() => onChange(null)}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => onChange(null)}>
             Cancel
           </Button>
           <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={busy} onClick={onConfirm}>

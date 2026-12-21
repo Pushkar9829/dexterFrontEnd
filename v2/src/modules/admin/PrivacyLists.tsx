@@ -59,7 +59,7 @@ export function GrievancesPage() {
   const real = p.grievances.filter((g) => !g.draft)
   const status = (g: Grievance) => (g.draft ? 'Draft' : g.status)
   const columns: Col<Grievance>[] = [
-    { key: 'id', header: 'Complaint', cell: (g) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{g.id}</span>, csv: (g) => g.id },
+    { key: 'id', header: 'Complaint', cell: (g) => <span className="font-mono text-label font-medium whitespace-nowrap text-ink">{g.id}</span>, csv: (g) => g.id },
     { key: 'at', header: 'Registered', cell: (g) => <span className="whitespace-nowrap text-muted">{fmtDT(g.createdAt)}</span>, csv: (g) => fmtDT(g.createdAt) },
     {
       key: 'who',
@@ -67,7 +67,7 @@ export function GrievancesPage() {
       cell: (g) => (
         <span className="block">
           <span className="block whitespace-nowrap text-ink">{g.complainant.name}</span>
-          <span className="block text-[11px] text-muted">{g.source}</span>
+          <span className="block text-caption text-muted">{g.source}</span>
         </span>
       ),
       csv: (g) => g.complainant.name,
@@ -75,7 +75,7 @@ export function GrievancesPage() {
     { key: 'cat', header: 'Category', cell: (g) => <span className="whitespace-nowrap">{g.category || '—'}</span>, csv: (g) => g.category },
     { key: 'subj', header: 'Subject', cell: (g) => <span className="block max-w-[16rem] truncate text-ink-soft" title={g.subject}>{g.subject}</span>, csv: (g) => g.subject },
     { key: 'pri', header: 'Priority', cell: (g) => <Badge tone={PRIO_TONE[g.priority]}>{g.priority}</Badge>, csv: (g) => g.priority },
-    { key: 'dept', header: 'Assigned to', cell: (g) => <span className="block max-w-[14rem] truncate text-[12px] whitespace-nowrap text-ink-soft" title={`${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}`}>{g.department || 'Unassigned'}{g.officer ? ` · ${g.officer}` : ''}</span>, csv: (g) => `${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}` },
+    { key: 'dept', header: 'Assigned to', cell: (g) => <span className="block max-w-[14rem] truncate text-label whitespace-nowrap text-ink-soft" title={`${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}`}>{g.department || 'Unassigned'}{g.officer ? ` · ${g.officer}` : ''}</span>, csv: (g) => `${g.department || 'Unassigned'}${g.officer ? ` · ${g.officer}` : ''}` },
     {
       key: 'st',
       header: 'Status',
@@ -153,7 +153,7 @@ export function BreachesPage() {
   const reportState = (b: Breach) => (b.draft ? 'Draft' : b.boardDetailed ? 'Detailed report sent' : boardDeadline(b, hours) < now ? 'Report overdue' : 'Report pending')
   const realB = p.breaches.filter((b) => !b.draft)
   const columns: Col<Breach>[] = [
-    { key: 'id', header: 'Incident', cell: (b) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{b.id}</span>, csv: (b) => b.id },
+    { key: 'id', header: 'Incident', cell: (b) => <span className="font-mono text-label font-medium whitespace-nowrap text-ink">{b.id}</span>, csv: (b) => b.id },
     {
       key: 'title',
       header: 'Title',
@@ -162,14 +162,14 @@ export function BreachesPage() {
           <span className="block max-w-[18rem] truncate font-medium text-ink" title={b.title}>
             {b.title}
           </span>
-          <span className="block text-[11px] text-muted">{b.source}</span>
+          <span className="block text-caption text-muted">{b.source}</span>
         </span>
       ),
       csv: (b) => b.title,
     },
     { key: 'det', header: 'Detected', cell: (b) => <span className="whitespace-nowrap text-muted">{fmtDT(b.detectedAt)}</span>, csv: (b) => fmtDT(b.detectedAt) },
     { key: 'sev', header: 'Severity', cell: (b) => <Badge tone={b.severity === 'Critical' || b.severity === 'High' ? 'danger' : b.severity === 'Medium' ? 'warning' : 'info'}>{b.severity}</Badge>, csv: (b) => b.severity },
-    { key: 'types', header: 'Affected data', cell: (b) => <span className="block max-w-[14rem] truncate text-[12px] text-ink-soft" title={b.dataTypes.join(', ')}>{b.dataTypes.join(', ')}</span>, csv: (b) => b.dataTypes.join(', ') },
+    { key: 'types', header: 'Affected data', cell: (b) => <span className="block max-w-[14rem] truncate text-label text-ink-soft" title={b.dataTypes.join(', ')}>{b.dataTypes.join(', ')}</span>, csv: (b) => b.dataTypes.join(', ') },
     { key: 'users', header: 'Affected users', align: 'right', cell: (b) => <span className="tabular-nums">{b.affectedUsers.length}</span>, csv: (b) => String(b.affectedUsers.length) },
     { key: 'st', header: 'Status', cell: (b) => <Badge tone={B_TONE[b.draft ? 'Draft' : b.status]} dot>{b.draft ? 'Draft' : b.status}</Badge>, csv: (b) => (b.draft ? 'Draft' : b.status) },
     { key: 'board', header: 'Board report', cell: (b) => <span className={reportState(b) === 'Report overdue' ? 'font-medium whitespace-nowrap text-danger-700' : 'whitespace-nowrap text-muted'}>{reportState(b)}</span>, csv: reportState },
@@ -217,7 +217,7 @@ export function BreachesPage() {
             ]}
           />
           <p
-            className="mb-2 truncate rounded-md border border-line bg-warning-50 px-3 py-1.5 text-[12px] text-warning-700"
+            className="mb-2 truncate rounded-md border border-line bg-warning-50 px-3 py-1.5 text-label text-warning-700"
             title={`DPDP Rules 2025, Rule 7: tell affected people and the Data Protection Board without delay, and send the detailed report to the Board within ${hours} hours of becoming aware (unless the Board allows more time in writing).`}
           >
             <b>Rule 7:</b> tell affected people and the Board without delay; detailed report to the Board within {hours} hours of becoming aware.
@@ -248,7 +248,7 @@ export function RightsPage() {
   const [creating, setCreating] = useState(false)
   const [open, setOpen] = useState<RightsRequest | null>(null)
   const columns: Col<RightsRequest>[] = [
-    { key: 'id', header: 'Request', cell: (r) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{r.id}</span>, csv: (r) => r.id },
+    { key: 'id', header: 'Request', cell: (r) => <span className="font-mono text-label font-medium whitespace-nowrap text-ink">{r.id}</span>, csv: (r) => r.id },
     { key: 'at', header: 'Received', cell: (r) => <span className="whitespace-nowrap text-muted">{fmtDT(r.createdAt)}</span>, csv: (r) => fmtDT(r.createdAt) },
     {
       key: 'who',
@@ -256,7 +256,7 @@ export function RightsPage() {
       cell: (r) => (
         <span className="block">
           <span className="block text-ink">{r.principal}</span>
-          <span className="block text-[11px] text-muted">{r.principalRef} · {r.source}</span>
+          <span className="block text-caption text-muted">{r.principalRef} · {r.source}</span>
         </span>
       ),
       csv: (r) => `${r.principal} ${r.principalRef}`,
@@ -363,7 +363,7 @@ function RightsDialog({ r, onClose }: { r: RightsRequest | null; onClose: () => 
       footer={
         canUpdate ? (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="danger-outline" icon="x" onClick={onClose}>
               Cancel
             </Button>
             <Button onClick={submit}>Update request</Button>
@@ -376,7 +376,7 @@ function RightsDialog({ r, onClose }: { r: RightsRequest | null; onClose: () => 
       }
     >
       <div className="space-y-3">
-        <p className="rounded-md bg-sunken px-3 py-2 text-[13px] text-ink">{r.details}</p>
+        <p className="rounded-md bg-sunken px-3 py-2 text-body text-ink">{r.details}</p>
         {r.nominee ? <Alert tone="info">Nominee: {r.nominee.name} ({r.nominee.relation}), {r.nominee.contact}</Alert> : null}
         {r.response && !canUpdate ? <Alert tone="success">Response: {r.response}</Alert> : null}
         {canUpdate ? (
@@ -394,7 +394,7 @@ function RightsDialog({ r, onClose }: { r: RightsRequest | null; onClose: () => 
             </Field>
           </>
         ) : null}
-        <div className="scrollbar-thin max-h-40 overflow-y-auto rounded-md border border-line px-3 py-2 text-[12px]">
+        <div className="scrollbar-thin max-h-40 overflow-y-auto rounded-md border border-line px-3 py-2 text-label">
           {r.history.map((h, i) => (
             <div key={`${h.at}-${i}`} className="py-0.5 text-muted">
               {fmtDT(h.at)} · <span className="text-ink">{h.action}</span> · {h.actor}
@@ -475,7 +475,7 @@ function NewRightsRequest({ open, onClose }: { open: boolean; onClose: () => voi
       description="Record a request received by email, letter or phone. It starts in identity verification."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={submit}>Record request</Button>

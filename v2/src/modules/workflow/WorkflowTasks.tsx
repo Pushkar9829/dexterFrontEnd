@@ -225,7 +225,7 @@ export default function WorkflowTasks() {
             </Button>
           ) : null}
           <span className="!min-w-0 !flex-none flex items-center gap-2">
-            <span className="text-[12px] whitespace-nowrap text-muted tabular-nums">
+            <span className="text-label whitespace-nowrap text-muted tabular-nums">
               {rows.length.toLocaleString('en-IN')} {filtered ? 'matching' : 'tasks'}
             </span>
             {cols.picker}
@@ -359,7 +359,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
     <>
       {canEdit && open && mode !== 'view' ? (
         <>
-          <Button variant="secondary" disabled={busy} onClick={() => switchMode('view')}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => switchMode('view')}>Cancel</Button>
           <Button icon={mode === 'reassign' ? 'user' : 'checkCircle'} loading={busy} onClick={mode === 'reassign' ? reassign : complete}>
             {mode === 'reassign' ? 'Save reassignment' : 'Mark completed'}
           </Button>
@@ -370,7 +370,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
           {canEdit && open ? (
             <>
               {task.status === 'Pending' ? <Button variant="secondary" icon="play" loading={busy} onClick={start}>Start</Button> : null}
-              <Button variant="secondary" icon="user" disabled={busy} onClick={() => switchMode('reassign')}>Reassign</Button>
+              <Button variant="edit-outline" icon="user" disabled={busy} onClick={() => switchMode('reassign')}>Reassign</Button>
               <Button icon="checkCircle" disabled={busy} onClick={() => switchMode('complete')}>Complete</Button>
             </>
           ) : null}
@@ -409,7 +409,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge s={task.status} />
             <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge>
-            <LinkButton to={screenFor(task.module)} variant="ghost" size="sm" iconRight="externalLink">Open {task.module}</LinkButton>
+            <LinkButton to={screenFor(task.module)} variant="brand-outline" size="sm" iconRight="externalLink">Open {task.module}</LinkButton>
           </div>
           <DetailList
             items={[
@@ -427,7 +427,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
             ]}
           />
           <div>
-            <p className="mb-2 text-sm font-semibold text-ink">Linked emails ({linked.length})</p>
+            <p className="mb-2 text-body font-semibold text-ink">Linked emails ({linked.length})</p>
             {linked.length === 0 ? (
               <p className="text-xs text-muted">No emails linked to this task.</p>
             ) : (
@@ -436,13 +436,13 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
                   <li key={m.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <div className="min-w-0">
                       <div className="truncate font-medium text-ink">{m.subject}</div>
-                      <div className="text-[11px] text-muted">
+                      <div className="text-caption text-muted">
                         {m.id} · {m.templateCode} v{m.templateVersion} · {fmtDT(m.at)} · {m.to.join(', ') || 'no recipient'}
                       </div>
                     </div>
                     <span className="flex shrink-0 items-center gap-2">
                       <StatusBadge s={m.status} />
-                      <Button variant="ghost" size="sm" onClick={() => setMail(m)}>View</Button>
+                      <Button variant="brand-outline" size="sm" onClick={() => setMail(m)}>View</Button>
                     </span>
                   </li>
                 ))}
@@ -450,13 +450,13 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
             )}
           </div>
           <div>
-            <p className="mb-2 text-sm font-semibold text-ink">History</p>
+            <p className="mb-2 text-body font-semibold text-ink">History</p>
             {task.history.length ? (
               <ol className="space-y-2 border-l-2 border-line pl-4 text-xs">
                 {[...task.history].reverse().map((x, i) => (
                   <li key={`${x.at}-${i}`}>
                     <div className="text-ink">{x.text}</div>
-                    <div className="text-[11px] text-muted">
+                    <div className="text-caption text-muted">
                       {fmtDT(x.at)} · {x.by}
                     </div>
                   </li>
@@ -466,7 +466,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
               <p className="text-xs text-muted">No history yet.</p>
             )}
           </div>
-          <p className="text-[11px] text-muted">
+          <p className="text-caption text-muted">
             Full activity:{' '}
             <Link to="/setup/workflow-audit" className="font-semibold text-brand-700 hover:underline">
               Workflow audit log
@@ -565,7 +565,7 @@ function SimulateDialog({ h, onClose }: { h: HierarchyState; onClose: () => void
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button icon="send" loading={busy} onClick={fire}>Fire event</Button>
         </>
       }

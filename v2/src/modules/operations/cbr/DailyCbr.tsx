@@ -1,4 +1,4 @@
-// Daily CBR (`/cbr/consolidated/daily/:recordId`). Ids of the new flow (CBR-…, CL-…) open the live record from the
+// Daily CBR (`/operations/cbr-overview/daily/:recordId`). Ids of the new flow (CBR-…, CL-…) open the live record from the
 // CBR Master / Cash Loading Master (the same record page as the registers, with its actions and gates). Older ids
 // (`<siteId>-<yyyymmdd>`) open the denomination-wise daily CBR from `/cbr/daily` (dailyStore / saveDaily): edit
 // quantities and header fields, locked-day controlled correction, print, previous / next day, denomination search,
@@ -40,7 +40,7 @@ function DailyCbrPage({ recordId }: { recordId: string }) {
     if ((/^CBR-/i.test(recordId) && cbrLoad.loading) || (/^CL-/i.test(recordId) && clLoad.loading)) return <Loading label={`Loading ${recordId}…`} />
     return <LegacyDailyCbr recordId={recordId} />
   }
-  const back = `/cbr/consolidated?kind=${kindParam(hit.kind)}&site=${hit.rec.siteId}`
+  const back = `/operations/cbr-overview?kind=${kindParam(hit.kind)}&site=${hit.rec.siteId}`
   const base = registerOf(hit.kind === 'CBR' ? 'cbr' : 'cl')
   const reg = { ...base, listPath: back, crumbs: [{ label: hit.kind === 'CBR' ? 'CBR register' : 'Cash loading register', to: base.listPath }, { label: `Datewise ${hit.kind === 'CBR' ? 'CBR' : 'cash loading'}`, to: back }] }
   return <CashRecordPage reg={reg} id={hit.rec.id} />
@@ -48,10 +48,10 @@ function DailyCbrPage({ recordId }: { recordId: string }) {
 
 function GroupTable({ groups, d, editing, onQty, denoFilter, hiddenDenos }: { groups: GroupKey[]; d: DailyCbr; editing: boolean; onQty: (g: GroupKey, i: number, v: string) => void; denoFilter: string; hiddenDenos: Set<number> }) {
   const idxs = DENOS.map((_, i) => i).filter((i) => !hiddenDenos.has(DENOS[i]) && (!denoFilter || String(DENOS[i]).includes(denoFilter)))
-  const th = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+  const th = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
   return (
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-[13px]">
+      <table className="w-full min-w-[640px] table-fixed border-collapse text-body">
         <colgroup>
           <col className="w-32" />
           {groups.map((g) => [<col key={`${g}q`} />, <col key={`${g}a`} />])}
@@ -65,7 +65,7 @@ function GroupTable({ groups, d, editing, onQty, denoFilter, hiddenDenos }: { gr
               </th>
             ))}
           </tr>
-          <tr className="text-[11px] text-muted">
+          <tr className="text-caption text-muted">
             <th className="border-b border-line px-3 py-1.5 text-left font-normal">Deno</th>
             {groups.map((g) => [
               <th key={`${g}q`} className="border-b border-l border-line px-3 py-1.5 text-right font-normal">Qty</th>,
@@ -137,7 +137,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
     })
 
   if (!saved && load.loading) return <Loading label="Loading daily CBR…" />
-  if (!saved) return <Navigate to="/cbr/consolidated" replace />
+  if (!saved) return <Navigate to="/operations/cbr-overview" replace />
   const site = getSite(saved.siteId)
   if (!site)
     return (
@@ -223,7 +223,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
       { label: 'EOD time', value: d.eodTime, key: 'eodTime' },
     ],
   ]
-  const dayLink = (x?: DailyCbr) => (x ? reportLink(`/cbr/consolidated/daily/${x.id}`, isReport) : '#')
+  const dayLink = (x?: DailyCbr) => (x ? reportLink(`/operations/cbr-overview/daily/${x.id}`, isReport) : '#')
   const navBtn = (x: DailyCbr | undefined, label: string, icon: string) =>
     x && !editing ? (
       <LinkButton to={dayLink(x)} variant="secondary" size="sm" icon={icon} aria-label={label} title={label} />
@@ -235,9 +235,9 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
     <div data-crisp-page className={`flex flex-col gap-3 pb-8 ${CRISP_SCOPE}`}>
       <PrintStyle landscape />
       <div className="no-print">
-        <PageHeader
+        <PageHeader info="Denomination-wise cash movements, balances and switch counter for the selected record."
           title="Daily CBR"
-          breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Datewise CBR', to: reportLink(`/cbr/consolidated?site=${site.siteId}`, isReport) }]}
+          breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Datewise CBR', to: reportLink(`/operations/cbr-overview?site=${site.siteId}`, isReport) }]}
           meta={
             <>
               <Badge>{d.atmId}</Badge>
@@ -251,7 +251,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
               {navBtn(next, 'Next day', 'chevronRight')}
               {editing ? (
                 <>
-                  <Button variant="secondary" size="sm" onClick={() => { setEditing(false); setDraft(null) }}>
+                  <Button variant="danger-outline" icon="x" size="sm" onClick={() => { setEditing(false); setDraft(null) }}>
                     Cancel
                   </Button>
                   <Button size="sm" icon="check" loading={busy && !lockPrompt} onClick={() => void save()}>
@@ -264,7 +264,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
                     Print report
                   </Button>
                   {!isReport ? (
-                    <Button size="sm" icon="edit" onClick={() => { setDraft(saved); setEditing(true) }}>
+                    <Button variant="edit-outline" size="sm" icon="edit" onClick={() => { setDraft(saved); setEditing(true) }}>
                       Edit
                     </Button>
                   ) : null}
@@ -273,7 +273,6 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
             </>
           }
         />
-        <p className="-mt-2 mb-3 text-[13px] text-muted">Denomination-wise cash movements, balances and switch counter for the selected record.</p>
         <Card>
           <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 py-3">
             {[
@@ -284,8 +283,8 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
               { label: 'Model', value: site.model },
             ].map((i) => (
               <div key={i.label} className="min-w-0 sm:min-w-36">
-                <div className="text-[11px] text-muted">{i.label}</div>
-                <div className="mt-0.5 text-[13px] font-medium break-words text-ink">{i.value}</div>
+                <div className="text-caption text-muted">{i.label}</div>
+                <div className="mt-0.5 text-body font-medium break-words text-ink">{i.value}</div>
               </div>
             ))}
           </div>
@@ -301,8 +300,8 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
           <div>
-            <h2 className="text-[15px] font-semibold tracking-tight text-ink">MONEY SPOT ATM DAILY CBR</h2>
-            <p className="mt-0.5 text-[12px] text-muted">
+            <h2 className="text-title font-semibold tracking-tight text-ink">MONEY SPOT ATM DAILY CBR</h2>
+            <p className="mt-0.5 text-label text-muted">
               Daily detail report · all cash movement and balance fields · {d.atmId} · {day(d.date)}
               {d.updatedBy ? ` · Edited by ${d.updatedBy}` : ''}
             </p>
@@ -314,11 +313,11 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
           <div key={ri} className={`grid grid-cols-2 gap-4 border-t border-line px-4 py-3 ${ri === 0 ? 'bg-sunken/60 md:grid-cols-4' : 'md:grid-cols-5'}`}>
             {row.map((m) => (
               <div key={m.label} className="min-w-0">
-                <div className="text-[11px] text-muted">{m.label}</div>
+                <div className="text-caption text-muted">{m.label}</div>
                 {editing && m.key ? (
                   <Input aria-label={m.label} className="mt-1" value={m.value} placeholder={m.key === 'eodTime' ? 'HH:MM' : ''} onChange={onSelect((v) => setMeta(m.key!, v))} />
                 ) : (
-                  <div className="mt-0.5 truncate text-[13px] font-medium">{m.value || <span className="text-muted">—</span>}</div>
+                  <div className="mt-0.5 truncate text-body font-medium">{m.value || <span className="text-muted">—</span>}</div>
                 )}
               </div>
             ))}
@@ -326,8 +325,8 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
         ))}
 
         <div className="no-print flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-          <span className="text-[13px] font-semibold">Daily CBR register</span>
-          <span className="text-[11px] text-muted">1 ATM · 5 denominations</span>
+          <span className="text-body font-semibold">Daily CBR register</span>
+          <span className="text-caption text-muted">1 ATM · 5 denominations</span>
           <SearchInput className="w-full sm:w-56" value={deno} onChange={(v: string) => setDeno(v.replace(/\D/g, ''))} placeholder="Search denomination" aria-label="Search denomination" />
           <div className="relative ml-auto flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" icon="filter" onClick={() => setPanel(panel === 'filters' ? null : 'filters')}>
@@ -348,15 +347,15 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
                 </Button>
               }
             >
-              <div className="mb-1.5 text-[11px] text-muted">{panel === 'filters' ? 'Show denominations' : 'Show balance groups'}</div>
+              <div className="mb-1.5 text-caption text-muted">{panel === 'filters' ? 'Show denominations' : 'Show balance groups'}</div>
               {panel === 'filters'
                 ? DENOS.map((dn) => (
-                    <label key={dn} className="flex items-center gap-2 rounded px-1.5 py-1 text-[13px] hover:bg-sunken">
+                    <label key={dn} className="flex items-center gap-2 rounded px-1.5 py-1 text-body hover:bg-sunken">
                       <input type="checkbox" checked={!hiddenDenos.has(dn)} onChange={() => toggle(setHiddenDenos, dn)} />₹{dn}
                     </label>
                   ))
                 : (Object.keys(GROUPS) as GroupKey[]).map((g) => (
-                    <label key={g} className="flex items-center gap-2 rounded px-1.5 py-1 text-[13px] hover:bg-sunken">
+                    <label key={g} className="flex items-center gap-2 rounded px-1.5 py-1 text-body hover:bg-sunken">
                       <input type="checkbox" checked={!hiddenGroups.has(g)} onChange={() => toggle(setHiddenGroups, g)} />
                       {GROUPS[g]}
                     </label>
@@ -367,7 +366,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
 
         {BANDS.slice(0, 2).map((b) => (
           <div key={b.title}>
-            <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-brand-50/60 px-4 py-1.5 text-[11px]">
+            <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-brand-50/60 px-4 py-1.5 text-caption">
               <span className="font-semibold text-brand-700">{b.title}</span>
               <span className="text-muted">Same ATM · Sr. no. {d.srNo} · five denominations + total</span>
             </div>
@@ -377,12 +376,12 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
 
         <div className="grid border-t border-line lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="border-line lg:border-r">
-            <div className="bg-brand-50/60 px-4 py-1.5 text-[11px] font-semibold text-brand-700">Switch counter</div>
+            <div className="bg-brand-50/60 px-4 py-1.5 text-caption font-semibold text-brand-700">Switch counter</div>
             {!hiddenGroups.has('switch') ? <GroupTable groups={['switch']} d={d} editing={editing} onQty={onQty} denoFilter={deno} hiddenDenos={hiddenDenos} /> : null}
           </div>
           <div>
-            <div className="bg-brand-50/60 px-4 py-1.5 text-[11px] font-semibold text-brand-700">Remarks</div>
-            <div className="p-4 text-[13px]">
+            <div className="bg-brand-50/60 px-4 py-1.5 text-caption font-semibold text-brand-700">Remarks</div>
+            <div className="p-4 text-body">
               {editing ? (
                 <Field label="Remarks">
                   <Textarea rows={4} value={d.remarks} onChange={onSelect((v) => setMeta('remarks', v))} placeholder="Add remarks for this ATM" />
@@ -393,22 +392,22 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
                 <p className="text-muted">No remarks supplied for ATM sr. no. {d.srNo}.</p>
               )}
               <div className="mt-4 font-semibold">Reading this report</div>
-              <p className="mt-1 text-[12px] text-muted">Qty and Amount are shown separately for each balance group. Denominations repeat across bands for continuity; these are not additional ATM records.</p>
-              <p className="mt-1.5 text-[12px] text-muted">
+              <p className="mt-1 text-label text-muted">Qty and Amount are shown separately for each balance group. Denominations repeat across bands for continuity; these are not additional ATM records.</p>
+              <p className="mt-1.5 text-label text-muted">
                 — is a blank source cell, not zero. Amount = denomination × qty and the Total row is calculated. The switch counter is the host's expected balance (it does not know about overage / shortage found at the EOD count).
               </p>
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-sunken/60 px-4 py-2 text-[11px] text-muted">
+        <div className="flex flex-wrap justify-between gap-2 border-t border-line bg-sunken/60 px-4 py-2 text-caption text-muted">
           <span>
             Opening total {grp(amountOf(d.groups.opening))} · Closing total {grp(amountOf(d.groups.closing))}
           </span>
           <span>Site-level report · {site.siteId}</span>
         </div>
       </Card>
-      <p className="no-print text-[11px] text-muted">
-        <Link to={reportLink(`/cbr/consolidated?site=${site.siteId}`, isReport)} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
+      <p className="no-print text-caption text-muted">
+        <Link to={reportLink(`/operations/cbr-overview?site=${site.siteId}`, isReport)} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
           <Icon name="arrowLeft" size={12} /> Back to datewise CBR
         </Link>{' '}
         · Record {dmy(d.date)} · {d.id}
@@ -422,7 +421,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
           onClose={() => setLockPrompt(null)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setLockPrompt(null)}>
+              <Button variant="danger-outline" icon="x" onClick={() => setLockPrompt(null)}>
                 Cancel
               </Button>
               <Button

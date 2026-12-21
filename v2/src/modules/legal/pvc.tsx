@@ -263,7 +263,7 @@ export function CertUploadDialog({ open, title, description, onClose, send, onDo
       description={description}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           {allowDraft ? (

@@ -44,8 +44,8 @@ function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }
                 <Icon name={t.icon} size={18} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-ink group-hover:text-brand-700">{t.title}</p>
-                <p className="mt-0.5 text-[11px] text-muted">{t.tag}</p>
+                <p className="text-body font-semibold text-ink group-hover:text-brand-700">{t.title}</p>
+                <p className="mt-0.5 text-caption text-muted">{t.tag}</p>
               </div>
             </div>
             <p className="mt-2.5 text-xs leading-5 text-ink-soft">{t.sub}</p>
@@ -67,7 +67,7 @@ export default function SetupHome() {
   return (
     <div className="space-y-4">
       <PageHeader title="Setup" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup' }]} />
-      <p className="-mt-2 text-[13px] text-muted">SLA rules and complaint types (view only) and notifications.</p>
+      <p className="-mt-2 text-body text-muted">SLA rules and complaint types (view only) and notifications.</p>
       <TileGrid tiles={tiles} />
     </div>
   )
@@ -77,7 +77,7 @@ export function EscalationMatrixHub() {
   return (
     <div className="space-y-4">
       <PageHeader title="Escalation matrix" breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Escalation matrix' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Manage incident resolution tiers, reporting lines and organizational hierarchy.</p>
+      <p className="-mt-2 text-body text-muted">Manage incident resolution tiers, reporting lines and organizational hierarchy.</p>
       <TileGrid
         narrow
         tiles={[{ title: 'Hierarchy', sub: 'Configure multi-level escalation hierarchy, incident routing and operational contacts.', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Escalation tiers · Contacts', action: 'Edit hierarchy' }]}
@@ -90,7 +90,7 @@ export function BusinessSettingsHub() {
   return (
     <div className="space-y-4">
       <PageHeader title="Business settings" breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Business settings' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Manage corporate parameters, organization units and operational controls.</p>
+      <p className="-mt-2 text-body text-muted">Manage corporate parameters, organization units and operational controls.</p>
       <TileGrid
         narrow
         tiles={[{ title: 'Organization unit', sub: 'Manage corporate departments, branch divisions and regional hierarchy.', to: '/setup/business-settings/org-unit', icon: 'building', tag: 'Corporate tree · Divisions', action: 'Manage units' }]}

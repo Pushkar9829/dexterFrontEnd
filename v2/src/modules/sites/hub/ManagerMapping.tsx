@@ -74,7 +74,7 @@ function SiteWise({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
     return sites.filter((x) => (mgr === 'all' || x.manager?.managerId === mgr) && (dept === 'all' || x.manager?.department === dept) && (!s || `${x.siteId} ${x.atmId} ${frName(x.frId)} ${x.manager?.name ?? ''} ${x.manager?.empCode ?? ''}`.toLowerCase().includes(s)))
   }, [sites, q, mgr, dept, frName])
   const cols: Col<Site>[] = [
-    { key: 's', header: 'Assigned site', render: (x) => <Link to={`/master-data/sites/${encodeURIComponent(x.siteId)}`} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
+    { key: 's', header: 'Assigned site', render: (x) => <Link to={`/projects/site-master/${encodeURIComponent(x.siteId)}`} className="font-medium text-brand-700 hover:underline">{x.siteId}</Link> },
     { key: 'a', header: 'ATM ID', render: (x) => x.atmId },
     { key: 'f', header: 'Franchise', render: (x) => frName(x.frId) },
     { key: 'id', header: 'Manager ID', render: (x) => x.manager?.managerId ?? '—' },
@@ -85,7 +85,7 @@ function SiteWise({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
     { key: 'd', header: 'Department', render: (x) => x.manager?.department ?? '—' },
     { key: 'dt', header: 'Mapping date', render: (x) => fmtDate(x.manager?.mappedOn) },
     { key: 'r', header: 'Reporting manager', render: (x) => x.manager?.reportingManager ?? '—' },
-    { key: 'x', header: 'Action', render: (x) => <Button size="sm" variant="secondary" icon="edit" disabled={!rights.project} onClick={() => onChange(x.atmId)}>Change</Button> },
+    { key: 'x', header: 'Action', render: (x) => <Button size="sm" variant="edit-outline" icon="edit" disabled={!rights.project} onClick={() => onChange(x.atmId)}>Change</Button> },
   ]
   return (
     <DataTable

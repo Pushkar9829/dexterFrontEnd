@@ -70,7 +70,7 @@ export default function PvcPolicy() {
     }
   }
   const sw = (label: string, k: keyof Policy, hint?: string) => (
-    <div className="flex items-center justify-between gap-3 py-2 text-[13px]">
+    <div className="flex items-center justify-between gap-3 py-2 text-body">
       <span>
         <span className="block text-ink">{label}</span>
         {hint ? <span className="text-xs text-muted">{hint}</span> : null}
@@ -81,7 +81,7 @@ export default function PvcPolicy() {
   const checks = (items: [string, string][], value: string[], onChange: (v: string[]) => void, locked = ro) => (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {items.map(([v, label]) => (
-        <label key={v} className="flex items-center gap-2 text-[13px]">
+        <label key={v} className="flex items-center gap-2 text-body">
           <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={locked} checked={value.includes(v)} onChange={() => onChange(toggle(value, v))} />
           {label}
         </label>
@@ -92,14 +92,14 @@ export default function PvcPolicy() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
+        breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
         title="Police Verification Report (PVC) policy"
         meta={f.updatedAt ? <span className="truncate text-xs text-muted">Last changed {when(f.updatedAt)}{f.updatedBy ? ` by ${f.updatedBy}` : ''}</span> : null}
         actions={can.admin ? <Button size="sm" icon="check" loading={busy} onClick={save}>Save policy</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/policy" />
       {ro ? (
-        <Alert tone="info" className="mb-2 shrink-0 !py-1 text-[12px]">
+        <Alert tone="info" className="mb-2 shrink-0 !py-1 text-label">
           <span className="block truncate" title="View only: the PVC policy is changed by Super Admin and Admin.">
             View only: the PVC policy is changed by Super Admin and Admin.
           </span>
@@ -116,7 +116,7 @@ export default function PvcPolicy() {
             {sw('Policy active', 'active')}
             {sw('PVC mandatory', 'mandatory', 'Off = nobody is required to hold a PVC')}
             <div className="py-2">
-              <p className="mb-1.5 text-[13px] text-ink">Applicable person types</p>
+              <p className="mb-1.5 text-body text-ink">Applicable person types</p>
               {checks(PERSON_TYPES.map((t) => [t, t]), f.applicablePersonTypes, (v) => set('applicablePersonTypes', v))}
               <p className="mt-1 text-xs text-muted">New persons of these types are PVC-mandatory; management can change it per person.</p>
             </div>
@@ -145,7 +145,7 @@ export default function PvcPolicy() {
           <div className="divide-y divide-line px-4 pb-2">
             {sw('Compliance blocking enabled', 'blockingEnabled', 'Off = warnings only')}
             {LEVEL_ROWS.map(([k, label]) => (
-              <div key={k} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <div key={k} className="flex items-center justify-between gap-3 py-2 text-body">
                 <span className="text-ink">{label}</span>
                 <Select className="w-36" value={f.levels[k]} disabled={ro} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('levels', { ...f.levels, [k]: e.target.value })} aria-label={label}>
                   {LEVELS.map((l) => (
@@ -155,7 +155,7 @@ export default function PvcPolicy() {
               </div>
             ))}
             <div className="py-2">
-              <p className="mb-1.5 text-[13px] text-ink">Operations stopped at “Restricted” (“Hard block” stops all of them)</p>
+              <p className="mb-1.5 text-body text-ink">Operations stopped at “Restricted” (“Hard block” stops all of them)</p>
               {checks(OPERATIONS, f.restrictedOperations, (v) => set('restrictedOperations', v))}
             </div>
           </div>
@@ -163,22 +163,22 @@ export default function PvcPolicy() {
         <Card>
           <CardHeader title="Who verifies, approves and overrides" icon="key" description="Submitter, verifier and approver must be three different people" />
           {rolesManaged ? (
-            <Alert tone="info" className="mx-4 mb-1 text-[12px]">
+            <Alert tone="info" className="mx-4 mb-1 text-label">
               Managed in <Link className="font-medium text-brand-700 underline" to="/identity-and-access/access-control?tab=chains&chain=legal.pvc.policy">Access control › Approval chains</Link>: with the new access engine the Super Admin sets the verifier, approver and override roles there (chain “PVC certificate — PVC policy roles”). The lists below are the stored legacy lists (read-only).
             </Alert>
           ) : null}
           <div className="divide-y divide-line px-4 pb-2">
             <div className="py-2">
-              <p className="mb-1.5 text-[13px] font-medium text-ink">Verifier roles (also need Legal Approve)</p>
+              <p className="mb-1.5 text-body font-medium text-ink">Verifier roles (also need Legal Approve)</p>
               {roleChecks('verifierRoles')}
             </div>
             <div className="py-2">
-              <p className="mb-1.5 text-[13px] font-medium text-ink">Final approval roles (management)</p>
+              <p className="mb-1.5 text-body font-medium text-ink">Final approval roles (management)</p>
               {roleChecks('approverRoles')}
             </div>
             {sw('Management override allowed', 'overrideAllowed')}
             <div className="py-2">
-              <p className="mb-1.5 text-[13px] font-medium text-ink">Override roles</p>
+              <p className="mb-1.5 text-body font-medium text-ink">Override roles</p>
               {roleChecks('overrideRoles')}
             </div>
             <Field label="Longest override (days)" htmlFor="pp-ovr" className="py-2">

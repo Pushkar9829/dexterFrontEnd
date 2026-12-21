@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Site } from '@/data/network'
 import { frNameOf } from '@/data/wlaStatements'
-import { Button, Card, CardHeader, Field, Input, Textarea } from '~/ds/ui'
+import { FORM_BAR, Button, Card, CardHeader, Field, Input, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useApi } from '~/lib/useApi'
 import { siteAccounts } from '~/modules/finance/lookup'
@@ -43,8 +43,8 @@ export function FetchedBoxes({ items, cols = 5 }: { items: Box[]; cols?: 3 | 4 |
             <Icon name={b.icon ?? 'info'} size={15} />
           </span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-medium text-muted">{b.label}</span>
-            <span className="block truncate text-[13px] font-semibold text-ink" title={b.value ?? undefined}>
+            <span className="block text-caption font-medium text-muted">{b.label}</span>
+            <span className="block truncate text-body font-semibold text-ink" title={b.value ?? undefined}>
               {b.value || <span className="font-normal text-subtle">—</span>}
             </span>
           </span>
@@ -84,18 +84,18 @@ export function AtmSearch({ sites, value, onChange, onPick, pickedSiteId, disabl
                     onPick(s)
                     setOpen(false)
                   }}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12.5px] hover:bg-brand-50 ${s.siteId === pickedSiteId ? 'bg-brand-50 font-semibold text-brand-700' : 'text-ink'}`}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-body hover:bg-brand-50 ${s.siteId === pickedSiteId ? 'bg-brand-50 font-semibold text-brand-700' : 'text-ink'}`}
                 >
                   <span className="min-w-0 truncate">
                     <span className="font-semibold">{s.atmId}</span>
                     <span className="text-subtle"> · </span>
                     <span className="text-muted">{frNameOf(s.frId)}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-subtle">{s.siteId}</span>
+                  <span className="shrink-0 text-caption text-subtle">{s.siteId}</span>
                 </button>
               ))
             ) : (
-              <p className="px-3 py-2 text-[12.5px] text-muted">No matching ATM found</p>
+              <p className="px-3 py-2 text-body text-muted">No matching ATM found</p>
             )}
           </div>
         ) : null}
@@ -135,8 +135,8 @@ export function BigDrop({ hint, onFile, accept }: { hint: string; onFile: (f: Fi
       <span className="mb-2 grid h-11 w-11 place-items-center rounded-full bg-brand-50 text-brand-600">
         <Icon name="file" size={22} />
       </span>
-      <span className="text-[14px] font-semibold text-ink">Click to upload or drag and drop</span>
-      <span className="mt-1 text-[12px] text-muted">{hint}</span>
+      <span className="text-body font-semibold text-ink">Click to upload or drag and drop</span>
+      <span className="mt-1 text-label text-muted">{hint}</span>
       <input
         ref={ref}
         type="file"
@@ -183,17 +183,17 @@ export function DocsCard({ docs, onRemovePicked, onView, onViewAll, onViewPicked
         action={
           <span className="flex items-center gap-2">
             {onViewAll ? (
-              <Button size="sm" variant="secondary" icon="eye" disabled={!saved && !picked} title={saved || picked ? 'Open the uploaded document (view only)' : 'Nothing uploaded for this ATM and month yet'} onClick={saved ? onViewAll : onViewPicked}>
+              <Button size="sm" variant="brand-outline" icon="eye" disabled={!saved && !picked} title={saved || picked ? 'Open the uploaded document (view only)' : 'Nothing uploaded for this ATM and month yet'} onClick={saved ? onViewAll : onViewPicked}>
                 View Uploaded Documents
               </Button>
             ) : null}
-            <span className="text-[12px] font-semibold text-brand-700">Uploaded Documents ({docs.length})</span>
+            <span className="text-label font-semibold text-brand-700">Uploaded Documents ({docs.length})</span>
           </span>
         }
       />
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-left text-[12.5px]">
-          <thead className="bg-sunken/50 text-[11px] font-semibold tracking-wide text-muted uppercase">
+        <table className="w-full min-w-[640px] text-left text-body">
+          <thead className="bg-sunken/50 text-caption font-semibold tracking-wide text-muted uppercase">
             <tr>
               {['S.No.', 'File Name', 'Uploaded On', 'Uploaded By', 'Size', 'Action'].map((h) => (
                 <th key={h} className={`px-4 py-2 ${h === 'Action' || h === 'S.No.' ? 'text-center' : ''}`}>
@@ -242,8 +242,8 @@ export function DocsCard({ docs, onRemovePicked, onView, onViewAll, onViewPicked
 /** Back on the left, Submit on the right, under the last card. */
 export function FormFooter({ onBack, onSubmit, busy, submitLabel = 'Submit', extra }: { onBack: () => void; onSubmit: () => void; busy?: boolean; submitLabel?: string; extra?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <Button variant="secondary" icon="arrowLeft" onClick={onBack}>
+    <div className={FORM_BAR}>
+      <Button icon="arrowLeft" onClick={onBack} variant="danger-outline">
         Back
       </Button>
       <span className="flex items-center gap-2">

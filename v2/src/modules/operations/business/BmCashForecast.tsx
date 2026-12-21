@@ -266,7 +266,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
     >
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length}</span> {rows.length === 1 ? 'forecast' : 'forecasts'}
           </p>
           <span className="flex-1" />
@@ -314,16 +314,16 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
             Export CSV
           </Button>
         </div>
-        {dateErr ? <p className="shrink-0 border-b border-line bg-danger-50 px-3 py-1 text-[12px] text-danger-700">{dateErr}</p> : null}
+        {dateErr ? <p className="shrink-0 border-b border-line bg-danger-50 px-3 py-1 text-label text-danger-700">{dateErr}</p> : null}
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-1.5 whitespace-nowrap">
-          <span className="text-[13px] font-semibold text-ink">Daily {kind} forecast list</span>
-          <span className="ml-auto text-[12px] text-muted">{sel.size} selected</span>
+          <span className="text-body font-semibold text-ink">Daily {kind} forecast list</span>
+          <span className="ml-auto text-label text-muted">{sel.size} selected</span>
           <Button size="sm" variant="secondary" icon="send" loading={busy === 'Submitted'} onClick={() => void bulk('Submitted')}>
             Submit
           </Button>
           {canDecide ? (
             <>
-              <Button size="sm" variant="secondary" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
+              <Button size="sm" variant="success-outline" icon="check" loading={busy === 'Approved'} onClick={() => void bulk('Approved')}>
                 Approve
               </Button>
               <Button size="sm" variant="danger-outline" icon="x" loading={busy === 'Rejected'} onClick={() => void bulk('Rejected')}>
@@ -356,7 +356,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
               header: 'Actions',
               ...PIN_ACTIONS,
               cell: (r: ForecastRow) => (
-                <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted' || r.status === 'Approved'} onClick={() => edit(r)}>
+                <Button size="sm" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted' || r.status === 'Approved'} onClick={() => edit(r)} variant="edit-outline">
                   Edit
                 </Button>
               ),
@@ -417,7 +417,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
               {craOptions.map((c) => <option key={c.value} value={c.value} disabled={c.inactive && c.value !== entry.cra}>{c.label}</option>)}
             </Select>
           </Field>
-          <div className="grid grid-cols-4 gap-2 text-[12px] sm:col-span-2">
+          <div className="grid grid-cols-4 gap-2 text-label sm:col-span-2">
             <span><span className="text-muted">State</span> <span className="block truncate text-ink">{entryBm?.state ?? entrySite?.state ?? '—'}</span></span>
             <span><span className="text-muted">City</span> <span className="block truncate text-ink">{entryBm?.city ?? entrySite?.district ?? '—'}</span></span>
             <span><span className="text-muted">Bank</span> <span className="block truncate text-ink">{entrySite?.account?.bank ?? (entry.atmId ? 'Axis Bank' : '—')}</span></span>

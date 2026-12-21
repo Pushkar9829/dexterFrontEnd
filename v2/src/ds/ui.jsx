@@ -10,7 +10,7 @@ import { toneOf } from "../shell/sectionTone";
 /* ---------- Form controls ---------- */
 
 /* `min-w-0`: a control in a flex row shrinks with the row instead of pushing it wider than the card. */
-const controlBase = "w-full min-w-0 rounded-lg border bg-paper text-[13px] text-ink shadow-[0_1px_0_rgb(15_23_42/0.02)] outline-none transition placeholder:text-subtle disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted";
+const controlBase = "w-full min-w-0 rounded-lg border bg-paper text-body text-ink shadow-[0_1px_0_rgb(15_23_42/0.02)] outline-none transition placeholder:text-subtle disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted";
 const controlTone = (invalid) => (invalid
   ? "border-danger-600/60 focus:border-danger-600 focus:ring-2 focus:ring-danger-600/15"
   : "border-line hover:border-line-strong focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20");
@@ -52,11 +52,11 @@ export function Field({ label, hint, error, required = false, htmlFor, className
       ) : null}
       {control}
       {error ? (
-        <p id={messageId} className="mt-1 flex items-center gap-1 text-[11px] text-danger-700" role="alert">
+        <p id={messageId} className="mt-1 flex items-center gap-1 text-caption text-danger-700" role="alert">
           <Icon name="alertCircle" size={12} />
           {error}
         </p>
-      ) : hint ? <p id={messageId} className="mt-1 text-[11px] text-muted">{hint}</p> : null}
+      ) : hint ? <p id={messageId} className="mt-1 text-caption text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -72,12 +72,12 @@ export function PhoneInput({ value, onChange, invalid = false, id, autoFocus, di
         disabled && "bg-sunken",
       )}
     >
-      <span className="flex items-center gap-1.5 border-r border-line bg-sunken px-2.5 text-[13px] text-muted">
+      <span className="flex items-center gap-1.5 border-r border-line bg-sunken px-2.5 text-body text-muted">
         {COUNTRY_CODE}
       </span>
       <input
         id={id}
-        className="w-full bg-transparent px-2.5 text-[13px] tracking-wide text-ink tabular-nums outline-none placeholder:text-subtle disabled:text-muted"
+        className="w-full bg-transparent px-2.5 text-body tracking-wide text-ink tabular-nums outline-none placeholder:text-subtle disabled:text-muted"
         inputMode="numeric"
         autoComplete="tel-national"
         maxLength={10}
@@ -122,14 +122,19 @@ const buttonVariants = {
   "danger-soft": "border border-danger-600/20 bg-danger-50 text-danger-700 hover:bg-danger-600/15",
   // 18.12.2026 button standard: risky actions (Deactivate, Reject, Block) — white with a red outline.
   "danger-outline": "border border-danger-600/35 bg-paper text-danger-700 shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:bg-danger-50",
+  // 19.12.2026 row-action colour code (client): Open / View = blue outline, Edit = amber outline, Verify / Approve /
+  // Mark paid = green outline, Delete / Reject / Return = red outline (danger-outline); Print / Download stay grey.
+  "success-outline": "border border-success-600/35 bg-paper text-success-700 shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:bg-success-50",
+  "brand-outline": "border border-brand-600/30 bg-paper text-brand-700 shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:bg-brand-50",
+  "edit-outline": "border border-warning-600/40 bg-paper text-warning-700 shadow-[0_1px_0_rgb(15_23_42/0.03)] hover:bg-warning-50",
   success: "border border-success-700/20 bg-success-600 text-white shadow-sm hover:bg-success-700",
   ghost: "border border-transparent text-ink-soft hover:bg-sunken hover:text-ink",
 };
 
 const buttonSizes = {
   sm: "h-7 gap-1 rounded-md px-2 text-xs",
-  md: "h-8 gap-1.5 rounded-lg px-3 text-[13px]",
-  lg: "h-9 gap-2 rounded-lg px-4 text-[13px]",
+  md: "h-8 gap-1.5 rounded-lg px-3 text-body",
+  lg: "h-9 gap-2 rounded-lg px-4 text-body",
   icon: "h-8 w-8 rounded-lg",
   "icon-sm": "h-7 w-7 rounded-md",
 };
@@ -189,7 +194,7 @@ export function Alert({ tone = "error", title, children, action, onDismiss, clas
   const style = alertTones[tone] || alertTones.error;
   return (
     /* Below `sm` an action that does not fit beside the text drops under it instead of squeezing the text. */
-    <div className={cx("flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-[13px] sm:flex-nowrap", style.box, className)} role={tone === "error" ? "alert" : "status"}>
+    <div className={cx("flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-body sm:flex-nowrap", style.box, className)} role={tone === "error" ? "alert" : "status"}>
       <Icon name={style.icon} size={15} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1 break-words max-sm:basis-48">
         {title ? <p className="font-semibold">{title}</p> : null}
@@ -233,7 +238,7 @@ const dotTones = {
 
 export function Badge({ tone = "neutral", dot = false, className = "", children }) {
   return (
-    <span data-tone={badgeTones[tone] ? tone : "neutral"} className={cx("inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-medium whitespace-nowrap ring-1 ring-inset", badgeTones[tone] || badgeTones.neutral, className)}>
+    <span data-tone={badgeTones[tone] ? tone : "neutral"} className={cx("inline-flex items-center gap-1 rounded-full px-1.5 py-px text-caption font-medium whitespace-nowrap ring-1 ring-inset", badgeTones[tone] || badgeTones.neutral, className)}>
       {dot ? <span className={cx("h-1.5 w-1.5 rounded-full", dotTones[tone] || dotTones.neutral)} /> : null}
       {children}
     </span>
@@ -256,7 +261,7 @@ export function Avatar({ name = "", size = 32, className = "" }) {
   return (
     <span
       className={cx("inline-grid shrink-0 place-items-center rounded-full font-semibold", avatarTones[hash % avatarTones.length], className)}
-      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.38)) }}
+      style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.38)) }}
       aria-hidden="true"
     >
       {initials}
@@ -297,7 +302,10 @@ function toneFor(title) {
 /** 18.12.2026: an Actions column kept in view at the right edge (same as Address master). Spread into a DataTable column. */
 export const PIN_ACTIONS = { className: "sticky right-0 z-[5] bg-white shadow-[inset_1px_0_0_#dfe5ee] group-hover/row:bg-brand-50", headerClassName: "right-0 z-30 shadow-[inset_1px_0_0_#dfe5ee]" };
 /** 18.12.2026: crisp look for everything inside a page area — cards, white card headers, grey table headers, no horizontal scrollbar. */
-export const CRISP_SCOPE = "[&_section]:!rounded-[14px] [&_section]:!border-[#cdd5e1] [&_section]:!shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] [&_section>div:first-child]:!bg-white [&_section>div:first-child]:!border-[#e5e9f0] [&_section>div:first-child]:rounded-t-[14px] [&_thead_th]:!border-[#dfe5ee] [&_thead_th]:!bg-[#f4f6fa] [&_thead_th]:!text-[11px] [&_thead_th]:!font-bold [&_thead_th]:!tracking-wider [&_thead_th]:!text-ink-soft [&_thead_th]:!uppercase [&_.scrollbar-thin]:no-hscrollbar";
+export const CRISP_SCOPE = "[&_section]:!rounded-[14px] [&_section]:!border-[#cdd5e1] [&_section]:!shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] [&_section>div:first-child]:!bg-white [&_section>div:first-child]:!border-[#e5e9f0] [&_section>div:first-child]:rounded-t-[14px] [&_thead_th]:!border-[#dfe5ee] [&_thead_th]:!bg-[#f4f6fa] [&_thead_th]:!text-caption [&_thead_th]:!font-bold [&_thead_th]:!tracking-wider [&_thead_th]:!text-ink-soft [&_thead_th]:!uppercase [&_.scrollbar-thin]:no-hscrollbar";
+// 19.12.2026 (client): one form format — Back / Cancel on the left, save actions on the right, pinned to the bottom
+// while the form scrolls. Put it on the row that holds the form's buttons.
+export const FORM_BAR = "sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-[14px] border border-[#cdd5e1] bg-paper p-3 shadow-[0_-6px_18px_-12px_rgb(15_23_42/0.35)] [&>*:first-child]:mr-auto";
 export const CRISP_CARD = "rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]!";
 const CrispSectionContext = createContext(null);
 export function CrispSection({ tone, icon, badge, children }) {
@@ -322,8 +330,8 @@ export function CardHeader({ title, description, action, icon, tone, className =
           <Icon name={crisp.icon || icon || "layers"} size={17} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold break-words text-ink">{title}</h2>
-          {description ? <p className="text-[12px] text-muted">{description}</p> : null}
+          <h2 className="text-title font-bold break-words text-ink">{title}</h2>
+          {description ? <p className="text-label text-muted">{description}</p> : null}
         </div>
         {crisp.badge || null}
         {action ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 [&>div]:flex-wrap [&>span]:flex-wrap">{action}</div> : null}
@@ -339,7 +347,7 @@ export function CardHeader({ title, description, action, icon, tone, className =
           </span>
         ) : null}
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 data-card-title className="min-w-0 text-[13px] font-semibold break-words text-ink sm:shrink-0">{title}</h2>
+          <h2 data-card-title className="min-w-0 text-body font-semibold break-words text-ink sm:shrink-0">{title}</h2>
           {description ? <p className="truncate text-xs text-muted">{description}</p> : null}
         </div>
       </div>
@@ -379,11 +387,13 @@ export function PageHeader({ title, breadcrumbs, actions, meta, info, singleLine
     </>
   ) : null;
   return (
-    <header className="mb-4 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+    // 19.12.2026 (client): the breadcrumb header stays pinned at the top while the page scrolls (page-coloured backing
+    // from data-page-header in index.css; pulled up over the shell's top padding so nothing shows above it).
+    <header data-page-header className="sticky -top-4 z-20 -mt-4 mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pt-4 pb-2 lg:-top-5 lg:-mt-5 lg:pt-5">
       <div className="max-w-full min-w-0">
         {/* 18.12.2026 (client pick, arrow steps): the section in its solid colour, each level an arrow step, then the
             page itself (the page heading) tinted, its "i" and any status badges right after it. */}
-        <nav aria-label="Breadcrumb" style={{ "--c": tone }} className="flex max-w-full min-w-0 flex-wrap items-center gap-y-1.5 text-[12.5px] font-semibold">
+        <nav aria-label="Breadcrumb" style={{ "--c": tone }} className="flex max-w-full min-w-0 flex-wrap items-center gap-y-1.5 text-body font-semibold">
           {trail.map((crumb, i) => (
             <Link
               key={crumb.label}
@@ -401,7 +411,7 @@ export function PageHeader({ title, breadcrumbs, actions, meta, info, singleLine
           <h1
             aria-current="page"
             className={cx(
-              "inline-flex h-8 max-w-[32rem] min-w-0 items-center bg-[color-mix(in_srgb,var(--c)_14%,white)] pr-5 text-[12.5px] font-semibold text-[color-mix(in_srgb,var(--c)_80%,black)] [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)]",
+              "inline-flex h-8 max-w-[32rem] min-w-0 items-center bg-[color-mix(in_srgb,var(--c)_14%,white)] pr-5 text-body font-semibold text-[color-mix(in_srgb,var(--c)_80%,black)] [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%,11px_50%)]",
               trail.length ? "pl-6" : "rounded-l-lg pl-3.5 [clip-path:polygon(0_0,calc(100%-11px)_0,100%_50%,calc(100%-11px)_100%,0_100%)]",
               solid && !trail.length && "!bg-[var(--c)] !text-white",
             )}
@@ -437,7 +447,7 @@ export function Segmented({ value, onChange, options, label, className = "", neu
       aria-label={label}
       style={tone ? { "--c": tone } : undefined}
       className={cx(
-        "inline-flex shrink-0 gap-0.5 self-start rounded-[10px] border p-[3px] text-[12.5px] font-semibold",
+        "inline-flex shrink-0 gap-0.5 self-start rounded-[10px] border p-[3px] text-body font-semibold",
         tone ? "border-[color-mix(in_srgb,var(--c)_22%,white)] bg-[color-mix(in_srgb,var(--c)_8%,white)]" : "border-line bg-[#e6ebf2]",
         className,
       )}
@@ -500,8 +510,8 @@ export function PageInfo({ title, children, heading = "About this page", align =
         <Icon name="info" size={13} strokeWidth={2.2} />
       </button>
       {open ? (
-        <div id={id} role="dialog" aria-label={`About ${title}`} className={cx("absolute top-full z-30 mt-2 w-[min(420px,80vw)] rounded-xl border border-line bg-paper p-3.5 text-left text-[13px] leading-relaxed font-normal text-ink shadow-pop", align === "right" ? "right-0" : "left-0")}>
-          <div className="mb-1.5 flex items-center gap-2 text-[11px] font-bold tracking-wider text-muted uppercase">
+        <div id={id} role="dialog" aria-label={`About ${title}`} className={cx("absolute top-full z-30 mt-2 w-[min(420px,80vw)] rounded-xl border border-line bg-paper p-3.5 text-left text-body leading-relaxed font-normal text-ink shadow-pop", align === "right" ? "right-0" : "left-0")}>
+          <div className="mb-1.5 flex items-center gap-2 text-caption font-bold tracking-wider text-muted uppercase">
             <Icon name="info" size={12} /> {heading}
           </div>
           {children}
@@ -533,8 +543,8 @@ export function StatCard({ label, value, hint, icon, to, tone, loading = false }
         <p className="min-w-0 text-xs font-medium break-words text-muted">{label}</p>
         {icon ? <span className={cx("grid h-7 w-7 place-items-center rounded-md", toneClass)}><Icon name={icon} size={14} /></span> : null}
       </div>
-      {loading ? <Skeleton className="mt-1 h-7 w-14" /> : <p className="mt-0.5 text-[22px] leading-7 font-semibold tracking-tight [overflow-wrap:anywhere] text-ink tabular-nums">{value ?? "—"}</p>}
-      {hint ? <div className="mt-1 text-[11px] break-words text-muted">{loading ? <Skeleton className="h-3.5 w-28" /> : hint}</div> : null}
+      {loading ? <Skeleton className="mt-1 h-7 w-14" /> : <p className="mt-0.5 text-stat leading-7 font-semibold tracking-tight [overflow-wrap:anywhere] text-ink tabular-nums">{value ?? "—"}</p>}
+      {hint ? <div className="mt-1 text-caption break-words text-muted">{loading ? <Skeleton className="h-3.5 w-28" /> : hint}</div> : null}
     </>
   );
   const className = "group block min-w-0 rounded-lg border border-line bg-paper p-3.5 shadow-card transition";
@@ -549,8 +559,8 @@ export function ErrorState({ title = "Could not load this", message, onRetry, cl
       <span className="grid h-10 w-10 place-items-center rounded-full bg-danger-50 text-danger-600">
         <Icon name="alertTriangle" size={20} />
       </span>
-      <p className="mt-3 text-sm font-semibold text-ink">{title}</p>
-      {message ? <p className="mt-1 max-w-sm text-[13px] break-words text-muted">{message}</p> : null}
+      <p className="mt-3 text-body font-semibold text-ink">{title}</p>
+      {message ? <p className="mt-1 max-w-sm text-body break-words text-muted">{message}</p> : null}
       {onRetry ? <Button className="mt-4" size="sm" variant="secondary" icon="refresh" onClick={onRetry}>Try again</Button> : null}
     </div>
   );
@@ -562,7 +572,7 @@ export function EmptyState({ icon = "inbox", title, description, action, classNa
       <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-50 text-brand-600 ring-4 ring-brand-50/50">
         <Icon name={icon} size={18} />
       </span>
-      <p className="mt-3 text-[13px] font-semibold text-ink">{title}</p>
+      <p className="mt-3 text-body font-semibold text-ink">{title}</p>
       {description ? <p className="mt-1 max-w-sm text-xs break-words text-muted">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -575,7 +585,7 @@ export function DetailList({ items, className = "" }) {
       {items.filter(Boolean).map((item) => (
         <div key={item.label} className="grid grid-cols-1 gap-0.5 px-4 py-2 sm:grid-cols-[150px_1fr] sm:gap-3">
           <dt className="text-xs text-muted">{item.label}</dt>
-          <dd className="min-w-0 text-[13px] break-words text-ink">{item.value ?? <span className="text-subtle">—</span>}</dd>
+          <dd className="min-w-0 text-body break-words text-ink">{item.value ?? <span className="text-subtle">—</span>}</dd>
         </div>
       ))}
     </dl>
@@ -652,8 +662,8 @@ export function Modal({ open = true, title, description, onClose, children, foot
               </span>
             ) : null}
             <div className="min-w-0">
-              <h2 id={titleId} className={cx("font-semibold break-words text-ink", icon ? "text-[19px] font-bold" : "text-base")}>{title}</h2>
-              {description ? <p className={cx("text-muted", icon ? "mt-0.5 text-[13px] leading-5" : "mt-1 text-sm leading-6")}>{description}</p> : null}
+              <h2 id={titleId} className={cx("font-semibold break-words text-ink", icon ? "text-page font-bold" : "text-title")}>{title}</h2>
+              {description ? <p className={cx("text-muted", icon ? "mt-0.5 text-body leading-5" : "mt-1 text-body leading-6")}>{description}</p> : null}
             </div>
           </div>
           {dismissible ? (
@@ -663,7 +673,7 @@ export function Modal({ open = true, title, description, onClose, children, foot
           ) : null}
         </div>
         {/* Tall content scrolls inside the dialog; the title and the buttons stay on screen. */}
-        {children ? <div className={cx("scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pb-1 text-sm text-ink-soft", icon ? "pt-2" : "pt-4")}>{children}</div> : null}
+        {children ? <div className={cx("scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 pb-1 text-body text-ink-soft", icon ? "pt-2" : "pt-4")}>{children}</div> : null}
         {footer ? <div className={cx("mt-5 flex shrink-0 flex-col-reverse gap-2 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:justify-end", icon ? "border-[#e5e9f0] bg-[#f6f8fb]" : "border-line bg-sunken/60")}>{footer}</div> : <div className="h-6 shrink-0" />}
       </div>
     </div>,
@@ -683,7 +693,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel = "Confir
       footer={(
         <>
           {/* Destructive dialogs focus Cancel so Enter cannot confirm by accident. */}
-          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus={tone === "danger" ? true : undefined}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy} data-autofocus={tone === "danger" ? true : undefined}>Cancel</Button>
           <Button variant={tone === "danger" ? "danger" : "primary"} loading={busy} onClick={onConfirm} data-autofocus={tone === "danger" ? undefined : true}>{confirmLabel}</Button>
         </>
       )}
@@ -745,18 +755,18 @@ export function DataTable({ columns, rows, rowKey, loading = false, empty, onRow
       else bands.push({ group: column.group, span: 1, index });
     });
   }
-  const headClass = (column, index, top) => cx("sticky z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800", top, column.sticky && "z-30", edge(index), column.align === "right" && "text-right", column.headerClassName);
+  const headClass = (column, index, top) => cx("sticky z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-caption font-semibold whitespace-nowrap text-brand-800", top, column.sticky && "z-30", edge(index), column.align === "right" && "text-right", column.headerClassName);
 
   return (
     <div className="scrollbar-thin min-h-0 w-full max-w-full min-w-0 flex-1 overflow-auto">
-      <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth: tableMin }}>
+      <table className="w-full border-separate border-spacing-0 text-left text-body" style={{ minWidth: tableMin }}>
         <thead>
           {hasGroups ? (
             <>
               <tr>
                 {bands.map((band) =>
                   band.group ? (
-                    <th key={`g-${band.index}`} scope="colgroup" colSpan={band.span} className="sticky top-0 z-10 h-7 border-b border-l border-brand-100 bg-brand-100/80 px-4 py-1 text-center text-[10px] font-semibold tracking-wide whitespace-nowrap text-brand-800 uppercase backdrop-blur">
+                    <th key={`g-${band.index}`} scope="colgroup" colSpan={band.span} className="sticky top-0 z-10 h-7 border-b border-l border-brand-100 bg-brand-100/80 px-4 py-1 text-center text-caption font-semibold tracking-wide whitespace-nowrap text-brand-800 uppercase backdrop-blur">
                       {band.group}
                     </th>
                   ) : (
@@ -898,7 +908,7 @@ export function PersonCell({ name, secondary, to }) {
 
 export function Loading({ label = "Loading…" }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-muted">
+    <div className="flex items-center justify-center gap-2 py-16 text-body text-muted">
       <Spinner />
       {label}
     </div>

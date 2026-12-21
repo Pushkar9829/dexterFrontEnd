@@ -80,7 +80,7 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
       <Panel
         title={`Installation ${r.id}`}
         icon="wrench"
-        action={<LinkButton to={withReport(`/projects/installation/${enc(r.id)}`, isReport)} size="sm" iconRight="arrowRight">Open installation</LinkButton>}
+        action={<LinkButton variant="brand-outline" to={withReport(`/projects/installation/${enc(r.id)}`, isReport)} size="sm" iconRight="arrowRight">Open installation</LinkButton>}
       >
         <Facts
           items={[
@@ -104,8 +104,8 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
               const st = stageState(r, s.key)
               return (
                 <li key={s.key} className="rounded-lg border border-line px-2.5 py-2">
-                  <p className="text-[11px] text-muted">Stage {s.n}</p>
-                  <p className="truncate text-[13px] font-medium text-ink" title={s.label}>{s.short}</p>
+                  <p className="text-caption text-muted">Stage {s.n}</p>
+                  <p className="truncate text-body font-medium text-ink" title={s.label}>{s.short}</p>
                   <span className="mt-1 inline-block">
                     <Status s={st === 'Correction' ? 'Correction Requested' : st} />
                   </span>

@@ -306,7 +306,7 @@ export default function CompanySettingsPage() {
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-4 sm:grid-cols-2">
             {text('sacCode', 'SAC / HSN code', { required: true, max: 8 })}
             <Field label="Confirmed by finance" htmlFor="cs-hsn" hint={form.hsnConfirmed ? 'Confirmed' : 'Not confirmed: a warning shows until it is'}>
-              <span className="flex h-8 items-center gap-2 text-[13px]">
+              <span className="flex h-8 items-center gap-2 text-body">
                 <Switch id="cs-hsn" disabled={ro} checked={form.hsnConfirmed} onChange={(c: boolean) => set('hsnConfirmed', c)} label="Confirmed by finance" />
                 {form.hsnConfirmed ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Not confirmed</Badge>}
               </span>
@@ -332,7 +332,7 @@ export default function CompanySettingsPage() {
             rows={form.bankAccounts.map((a, i) => ({ a, i }))}
             rowKey={(r: { i: number }) => String(r.i)}
             minWidth={860}
-            empty={<p className="p-4 text-[13px] text-muted">No company accounts. Payout runs cannot be released without one.</p>}
+            empty={<p className="p-4 text-body text-muted">No company accounts. Payout runs cannot be released without one.</p>}
             columns={[
               {
                 key: 'name',
@@ -357,7 +357,7 @@ export default function CompanySettingsPage() {
                 header: 'Account number',
                 cell: ({ a, i }: { a: CompanyAccount; i: number }) =>
                   ro ? (
-                    <span className="font-mono text-[13px]">{a.maskedAccountNo ?? maskAccountNo(a.accountNo)}</span>
+                    <span className="font-mono text-body">{a.maskedAccountNo ?? maskAccountNo(a.accountNo)}</span>
                   ) : (
                     <Input aria-label={`Account ${i + 1} number`} className="font-mono" inputMode="numeric" invalid={!!errors[`bankAccounts.${i}.accountNo`]} value={a.accountNo} maxLength={18} onChange={(e: Ev) => setAcc(i, { accountNo: e.target.value.replace(/\D/g, '') })} />
                   ),
@@ -431,12 +431,12 @@ export default function CompanySettingsPage() {
         {canEdit ? (
           <Card className={cx('sticky bottom-0 z-10 shrink-0', CRISP_CARD)}>
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <p className="min-w-0 flex-1 text-[12px] text-muted">{dirty ? 'You have unapplied changes.' : 'No unapplied changes.'}</p>
+              <p className="min-w-0 flex-1 text-label text-muted">{dirty ? 'You have unapplied changes.' : 'No unapplied changes.'}</p>
               <div className="flex shrink-0 flex-wrap gap-2">
-                <Button variant="secondary" icon="x" disabled={(!dirty && !draft) || busy} onClick={discard}>
+                <Button variant="danger-outline" icon="x" disabled={(!dirty && !draft) || busy} onClick={discard}>
                   Discard changes
                 </Button>
-                <Button variant="secondary" icon="fileText" disabled={!dirty || busy} onClick={saveDraft}>
+                <Button icon="fileText" disabled={!dirty || busy} onClick={saveDraft} variant="brand-outline">
                   Save draft
                 </Button>
                 <Button icon="check" disabled={!dirty} loading={busy} onClick={ask}>

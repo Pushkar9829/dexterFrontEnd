@@ -108,7 +108,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
         </Button>
       ) : null}
       {t.status === 'Waiting/Blocked' && edit ? (
-        <Button size="sm" icon="play" loading={busy === 'resume'} disabled={!!busy || openBlockers.length > 0} title={openBlockers.length ? closeBlock : undefined} onClick={() => run('resume').catch(() => undefined)}>
+        <Button variant="edit-outline" size="sm" icon="play" loading={busy === 'resume'} disabled={!!busy || openBlockers.length > 0} title={openBlockers.length ? closeBlock : undefined} onClick={() => run('resume').catch(() => undefined)}>
           Resume work
         </Button>
       ) : null}
@@ -120,7 +120,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
       {/* v1 gate: Tasks › Approve (guardAct on approve / return); the named approver without that right cannot decide */}
       {t.status === 'Pending Approval' && allow('Approve') && !isAssignee ? (
         <>
-          <Button size="sm" variant="danger-soft" icon="arrowLeft" disabled={!!busy} onClick={() => setNoteFor('return')}>
+          <Button size="sm" variant="edit-outline" icon="arrowLeft" disabled={!!busy} onClick={() => setNoteFor('return')}>
             Return for rework
           </Button>
           <Button size="sm" variant="success" icon="shield" disabled={!!busy || !!t.approved} onClick={() => setNoteFor('approve')}>
@@ -160,7 +160,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
         actions={
           <>
             {allow('Assign') && t.status !== 'Closed' ? (
-              <Button variant="secondary" size="sm" icon="users" onClick={() => setReassign(true)}>
+              <Button variant="edit-outline" size="sm" icon="users" onClick={() => setReassign(true)}>
                 Reassign
               </Button>
             ) : null}
@@ -175,8 +175,8 @@ function TaskRecord({ taskId }: { taskId: string }) {
 
       <Card>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <span className="text-[13px] text-muted tabular-nums">{t.taskId}</span>
-          {entityNode ? <span className="text-[13px]">{entityNode}</span> : null}
+          <span className="text-body text-muted tabular-nums">{t.taskId}</span>
+          {entityNode ? <span className="text-body">{entityNode}</span> : null}
           <ol className="flex flex-wrap items-center gap-1.5" aria-label="Lifecycle">
             {LIFECYCLE.map((s, i) => {
               const at = LIFECYCLE.indexOf(t.status === 'Waiting/Blocked' ? 'In Progress' : t.status)
@@ -193,18 +193,18 @@ function TaskRecord({ taskId }: { taskId: string }) {
           </ol>
           <span className="ml-auto flex items-center gap-2">
             <Badge tone={slaTone(t.sla)}>{slaLine(t.sla)}</Badge>
-            <span className="text-[12px] text-muted">
+            <span className="text-label text-muted">
               Target {t.tatHours}h · due {fmtDateTime(t.dueAt)}
             </span>
           </span>
         </div>
         <SlaBar t={t} />
         {actions ? <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5">
-          <span className="text-[12px] font-medium text-muted">Next step</span>
+          <span className="text-label font-medium text-muted">Next step</span>
           {actions}
-          {closeBlock && (t.status === 'In Progress' || t.status === 'Pending Approval') ? <span className="text-[12px] text-muted">{closeBlock}</span> : null}
+          {closeBlock && (t.status === 'In Progress' || t.status === 'Pending Approval') ? <span className="text-label text-muted">{closeBlock}</span> : null}
         </div> : (
-          <div className="border-t border-line px-4 py-2.5 text-[12px] text-success-700">
+          <div className="border-t border-line px-4 py-2.5 text-label text-success-700">
             Closed {t.closedAt ? fmtDateTime(t.closedAt) : ''} · {slaLine(t.sla)}
           </div>
         )}
@@ -375,8 +375,8 @@ function EvidencePanel({ t, canEdit, onChange }: { t: TaskDetail; canEdit: boole
           className={`mx-4 mt-3 flex flex-col items-center rounded-lg border-2 border-dashed px-4 py-4 text-center ${drag ? 'border-brand-500 bg-brand-50' : 'border-line bg-sunken'}`}
         >
           <Icon name="download" size={18} className="rotate-180 text-brand-700" />
-          <p className="mt-1 text-[13px] font-medium text-ink">Drag files here or browse to upload</p>
-          <p className="text-[11px] text-muted">PDF, DOCX, XLSX, JPG, PNG · up to {MAX_MB} MB per file</p>
+          <p className="mt-1 text-body font-medium text-ink">Drag files here or browse to upload</p>
+          <p className="text-caption text-muted">PDF, DOCX, XLSX, JPG, PNG · up to {MAX_MB} MB per file</p>
           <Button className="mt-2" size="sm" variant="secondary" icon="plus" loading={busy} onClick={() => file.current?.click()}>
             Browse files
           </Button>
@@ -385,7 +385,7 @@ function EvidencePanel({ t, canEdit, onChange }: { t: TaskDetail; canEdit: boole
       {errors.length ? (
         <div className="mx-4 mt-2 grid gap-1">
           {errors.map((er) => (
-            <p key={er} className="flex items-center gap-1 text-[12px] text-danger-700">
+            <p key={er} className="flex items-center gap-1 text-label text-danger-700">
               <Icon name="alertCircle" size={12} /> {er}
             </p>
           ))}
@@ -403,7 +403,7 @@ function EvidencePanel({ t, canEdit, onChange }: { t: TaskDetail; canEdit: boole
             cell: (e: Evidence) => (
               <span className="block">
                 <span className="block font-medium text-ink">{e.name}</span>
-                <span className="block text-[11px] text-muted">
+                <span className="block text-caption text-muted">
                   {e.label} · {e.type} · {fmtBytes(e.size)}
                 </span>
               </span>
@@ -482,10 +482,10 @@ function CommentsPanel({ t, onChange }: { t: TaskDetail; onChange: () => void })
       <ol className="divide-y divide-line">
         {(t.comments ?? []).map((c) => (
           <li key={c.commentId} className="px-4 py-2.5">
-            <p className="text-[12px] text-muted">
+            <p className="text-label text-muted">
               <span className="font-medium text-ink">{c.by}</span> · {c.role} · {fmtDateTime(c.at)}
             </p>
-            <p className="mt-0.5 text-[13px] whitespace-pre-wrap text-ink">
+            <p className="mt-0.5 text-body whitespace-pre-wrap text-ink">
               {splitMentions(c.text, names).map((part, i) =>
                 part.mention ? (
                   <span key={i} className="rounded bg-brand-50 px-1 font-medium text-brand-700">
@@ -498,7 +498,7 @@ function CommentsPanel({ t, onChange }: { t: TaskDetail; onChange: () => void })
             </p>
           </li>
         ))}
-        {!t.comments?.length ? <li className="px-4 py-6 text-center text-[13px] text-muted">No comments yet.</li> : null}
+        {!t.comments?.length ? <li className="px-4 py-6 text-center text-body text-muted">No comments yet.</li> : null}
       </ol>
       <div className="grid gap-2 border-t border-line px-4 py-3">
         <div className="relative">
@@ -530,10 +530,10 @@ function CommentsPanel({ t, onChange }: { t: TaskDetail; onChange: () => void })
                     aria-selected={i === hi}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(p.name)}
-                    className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] ${i === hi ? 'bg-brand-50 text-brand-800' : 'hover:bg-sunken'}`}
+                    className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-body ${i === hi ? 'bg-brand-50 text-brand-800' : 'hover:bg-sunken'}`}
                   >
                     <span className="font-medium">{p.name}</span>
-                    <span className="ml-auto truncate text-[11px] text-muted">{p.designation ?? p.department ?? ''}</span>
+                    <span className="ml-auto truncate text-caption text-muted">{p.designation ?? p.department ?? ''}</span>
                   </button>
                 </li>
               ))}
@@ -585,7 +585,7 @@ function DependenciesPanel({ t }: { t: TaskDetail }) {
             cell: (r: Row) => (
               <Link to={`/tasks/my/${encodeURIComponent(r.taskId)}`} className="block hover:text-brand-700">
                 <span className="block font-medium tabular-nums">{r.taskId}</span>
-                <span className="block text-[12px] text-ink-soft">{r.title}</span>
+                <span className="block text-label text-ink-soft">{r.title}</span>
               </Link>
             ),
           },
@@ -605,10 +605,10 @@ function HistoryPanel({ t }: { t: TaskDetail }) {
         <ol className="divide-y divide-line">
           {items.map((a, i) => (
             <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_minmax(0,1fr)]">
-              <span className="text-[12px] text-muted tabular-nums">{fmtDateTime(a.at)}</span>
+              <span className="text-label text-muted tabular-nums">{fmtDateTime(a.at)}</span>
               <span>
-                <span className="block text-[13px] font-medium text-ink">{a.title}</span>
-                <span className="block text-[12px] text-ink-soft">{a.detail}</span>
+                <span className="block text-body font-medium text-ink">{a.title}</span>
+                <span className="block text-label text-ink-soft">{a.detail}</span>
               </span>
             </li>
           ))}
@@ -661,7 +661,7 @@ function ReminderDialog({ open, t, onClose, onDone }: { open: boolean; t: TaskDe
       description={`${t.taskId} · ${slaLine(t.sla)}. The reminder is logged on the task; the SLA keeps running.`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="bell" loading={busy} disabled={!opts.length} onClick={send}>
@@ -707,9 +707,9 @@ function SlaBar({ t }: { t: TaskDetail }) {
         : 'The SLA clock runs from creation and never pauses.'
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line px-4 py-2.5">
-      <span className="min-w-0 flex-1 text-[12px] text-muted">{note}</span>
+      <span className="min-w-0 flex-1 text-label text-muted">{note}</span>
       <span className="w-full sm:w-72">
-        <span className="flex justify-between text-[11px] text-ink-soft tabular-nums">
+        <span className="flex justify-between text-caption text-ink-soft tabular-nums">
           <span>{pct}% of SLA consumed</span>
           <span>{s.closed ? slaLine(s) : `Due ${fmtDateTime(t.dueAt)}`}</span>
         </span>
@@ -731,14 +731,14 @@ function RiskCard({ t }: { t: TaskDetail }) {
     <Card>
       <CardHeader title="Risk (rule-based)" description="Chance of breaching the SLA" icon="alertTriangle" />
       <div className="flex items-center gap-4 px-4 pb-4">
-        <span className="text-[28px] leading-none font-semibold text-ink tabular-nums">{closed ? '—' : r}</span>
+        <span className="text-stat leading-none font-semibold text-ink tabular-nums">{closed ? '—' : r}</span>
         <span className="min-w-0 flex-1">
           <Badge tone={tone}>{closed ? 'Closed' : riskBand(r)}</Badge>
-          <span className="mt-1.5 block text-[12px] text-ink-soft">{riskDrivers(t).join(' · ')}.</span>
-          {action ? <span className="mt-1 block text-[12px] font-medium text-brand-700">{action}</span> : null}
+          <span className="mt-1.5 block text-label text-ink-soft">{riskDrivers(t).join(' · ')}.</span>
+          {action ? <span className="mt-1 block text-label font-medium text-brand-700">{action}</span> : null}
         </span>
       </div>
-      <p className="border-t border-line px-4 py-2 text-[11px] text-muted">Score = 62 × share of SLA used + priority (Critical 18, High 10, Medium 4) + waiting 12 / awaiting approval 8, capped 5–97.</p>
+      <p className="border-t border-line px-4 py-2 text-caption text-muted">Score = 62 × share of SLA used + priority (Critical 18, High 10, Medium 4) + waiting 12 / awaiting approval 8, capped 5–97.</p>
     </Card>
   )
 }

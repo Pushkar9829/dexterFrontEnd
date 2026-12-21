@@ -162,7 +162,7 @@ export default function ComplaintRecord() {
               </Button>
             ) : null}
             {open && rights.edit ? (
-              <Button variant="secondary" size="sm" icon="edit" onClick={() => setDialog('edit')}>
+              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setDialog('edit')}>
                 Edit details
               </Button>
             ) : null}
@@ -182,7 +182,7 @@ export default function ComplaintRecord() {
               </Button>
             ) : null}
             {c.status === 'Resolved' && canCrmCheck ? (
-              <Button size="sm" icon="check" disabled={!!closeWhy} title={closeWhy ?? undefined} onClick={() => setDialog('close')}>
+              <Button variant="success-outline" size="sm" icon="check" disabled={!!closeWhy} title={closeWhy ?? undefined} onClick={() => setDialog('close')}>
                 Verify and close
               </Button>
             ) : null}
@@ -196,14 +196,14 @@ export default function ComplaintRecord() {
       />
 
       <Card className="mb-3 px-4 py-3">
-        <h2 className="text-[15px] font-semibold text-ink">{c.title}</h2>
-        <p className="mt-1 text-[13px] text-muted">
+        <h2 className="text-title font-semibold text-ink">{c.title}</h2>
+        <p className="mt-1 text-body text-muted">
           {c.atmId} · {c.franchiseName || c.frId} · {c.category} / {c.subcategory} · Received {fmtDateTime(c.receivedAt)} ({timeAgo(c.receivedAt)}) · Owner {c.ownerName ?? 'not assigned'} · {c.department} · Docket {c.docket}
           {c.flm ? ` · FLM ${c.flm}` : ''}
         </p>
         <TicketLine c={c} canEdit={!!apiEnabled && rights.edit} onSaved={rec.reload} />
         {c.evidenceGeo?.length ? (
-          <p className="mt-1 text-[12px] text-muted">
+          <p className="mt-1 text-label text-muted">
             Evidence GPS:{' '}
             {c.evidenceGeo.map((g, i) => (
               <a key={i} className="mr-2 text-brand-700 hover:underline" href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank" rel="noreferrer" title={`Captured ${fmtDateTime(g.at)}`}>
@@ -454,7 +454,7 @@ function OverviewTab({ c, local, level, now, asset, canEdit, canReopen, onDialog
       <ComplainantCard c={c} />
 
       <Card>
-        <CardHeader title="Site and franchise" icon="atm" action={masterAccess(role) !== 'none' && c.siteId ? <Link className="text-xs font-medium text-brand-700 hover:underline" to={rep(`/master-data/sites/${enc(c.siteId)}`, isReport)}>Open site</Link> : undefined} />
+        <CardHeader title="Site and franchise" icon="atm" action={masterAccess(role) !== 'none' && c.siteId ? <Link className="text-xs font-medium text-brand-700 hover:underline" to={rep(`/projects/site-master/${enc(c.siteId)}`, isReport)}>Open site</Link> : undefined} />
         <DetailList
           items={[
             { label: 'ATM ID', value: <span className="tabular-nums">{c.atmId}</span> },
@@ -542,11 +542,11 @@ function Timeline({ c }: { c: ApiComplaint }) {
           <li key={i} className="flex gap-3 px-4 py-2.5">
             <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-ink">
+              <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
                 {it.title}
                 {it.kind ? <Badge tone={KIND_TONE[it.kind] ?? 'neutral'}>{it.kind}</Badge> : null}
               </p>
-              {it.body ? <p className="mt-0.5 text-[13px] whitespace-pre-wrap text-ink-soft">{it.body}</p> : null}
+              {it.body ? <p className="mt-0.5 text-body whitespace-pre-wrap text-ink-soft">{it.body}</p> : null}
               {it.files?.length ? (
                 <p className="mt-0.5 flex flex-wrap gap-2 text-xs">
                   {it.files.map((f, j) => (
@@ -556,7 +556,7 @@ function Timeline({ c }: { c: ApiComplaint }) {
                   ))}
                 </p>
               ) : null}
-              <p className="mt-0.5 text-[11px] text-muted">
+              <p className="mt-0.5 text-caption text-muted">
                 {fmtDateTime(it.at)} · {it.by}
               </p>
             </div>
@@ -612,7 +612,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
           }
         />
         {!canTasks ? (
-          <p className="px-4 py-4 text-[13px] text-muted">Your role cannot view tasks.</p>
+          <p className="px-4 py-4 text-body text-muted">Your role cannot view tasks.</p>
         ) : tasks.error ? (
           <ErrorState message={tasks.error} onRetry={tasks.reload} />
         ) : (
@@ -622,7 +622,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
             rowKey={(t: WfTask) => t.taskId}
             minWidth={760}
             skeletonRows={2}
-            empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No tasks linked to this complaint.</p>}
+            empty={<p className="px-4 py-6 text-center text-body text-muted">No tasks linked to this complaint.</p>}
             columns={[
               {
                 key: 't',
@@ -632,7 +632,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
                     <span className="block max-w-[26rem] truncate font-medium text-ink" title={t.title}>
                       {t.title}
                     </span>
-                    <Link to={`/tasks/my/${enc(t.taskId)}`} className="block text-[11px] text-brand-700 tabular-nums hover:underline">
+                    <Link to={`/tasks/my/${enc(t.taskId)}`} className="block text-caption text-brand-700 tabular-nums hover:underline">
                       {t.taskId}
                     </Link>
                   </span>
@@ -682,7 +682,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
       <Card className="flex flex-col overflow-hidden">
         <CardHeader title="Emails" icon="mail" description="Sent by the workflow for this complaint" />
         {!canEmail ? (
-          <p className="px-4 py-4 text-[13px] text-muted">Your role cannot view the email log.</p>
+          <p className="px-4 py-4 text-body text-muted">Your role cannot view the email log.</p>
         ) : emails.error ? (
           <ErrorState message={emails.error} onRetry={emails.reload} />
         ) : (
@@ -692,7 +692,7 @@ function Work({ c, local, rights, now, onDialog }: { c: ApiComplaint; local?: Co
             rowKey={(e: Email) => e.emailId}
             minWidth={700}
             skeletonRows={2}
-            empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No emails sent for this complaint yet.</p>}
+            empty={<p className="px-4 py-6 text-center text-body text-muted">No emails sent for this complaint yet.</p>}
             columns={[
               {
                 key: 's',
@@ -761,7 +761,7 @@ function AssetHistory({ c, asset, rights, onDialog }: { c: ApiComplaint; asset: 
           rows={others}
           rowKey={(x: ApiComplaint) => x.complaintId}
           minWidth={720}
-          empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No other complaints for {c.atmId}.</p>}
+          empty={<p className="px-4 py-6 text-center text-body text-muted">No other complaints for {c.atmId}.</p>}
           columns={[
             {
               key: 'id',
@@ -769,7 +769,7 @@ function AssetHistory({ c, asset, rights, onDialog }: { c: ApiComplaint; asset: 
               cell: (x: ApiComplaint) => (
                 <Link to={rep(`${BASE}/${enc(x.complaintId)}`, isReport)} className="block hover:text-brand-700">
                   <span className="block max-w-[24rem] truncate font-medium text-ink">{x.title}</span>
-                  <span className="block text-[11px] text-muted tabular-nums">
+                  <span className="block text-caption text-muted tabular-nums">
                     {x.complaintId} · {fmtDate(x.receivedAt)}
                   </span>
                 </Link>
@@ -806,7 +806,7 @@ function AssetHistory({ c, asset, rights, onDialog }: { c: ApiComplaint; asset: 
           rows={maintenance}
           rowKey={(m: Asset['maintenance'][number]) => m.maintenanceId}
           minWidth={700}
-          empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No maintenance tasks for this ATM.</p>}
+          empty={<p className="px-4 py-6 text-center text-body text-muted">No maintenance tasks for this ATM.</p>}
           columns={[
             {
               key: 't',
@@ -814,7 +814,7 @@ function AssetHistory({ c, asset, rights, onDialog }: { c: ApiComplaint; asset: 
               cell: (m: Asset['maintenance'][number]) => (
                 <span className="block">
                   <span className="block font-medium text-ink">{m.title}</span>
-                  <span className="block text-[11px] text-muted">
+                  <span className="block text-caption text-muted">
                     {m.maintenanceId}
                     {m.source ? ` · ${m.source}` : ''}
                   </span>
@@ -903,12 +903,12 @@ function TicketLine({ c, canEdit, onSaved }: { c: ApiComplaint; canEdit: boolean
     }
   }
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-body">
       <span className="text-muted">Ticket no.</span>
       {c.ticketNo ? <Badge tone="success">{c.ticketNo}</Badge> : <Badge tone={c.ticketAlertAt ? 'danger' : 'warning'}>{c.ticketAlertAt ? 'Not received in 4 h — send a reminder' : 'Awaited (3–5 h)'}</Badge>}
       {canEdit && c.status === 'Open' ? (
         <span className="flex items-center gap-1.5">
-          <input value={v} onChange={(e) => setV(e.target.value)} placeholder={c.ticketNo ? 'Change ticket no.' : 'Enter ticket no.'} className="h-8 w-44 rounded-md border border-line px-2 text-[13px]" aria-label="Ticket number" />
+          <input value={v} onChange={(e) => setV(e.target.value)} placeholder={c.ticketNo ? 'Change ticket no.' : 'Enter ticket no.'} className="h-8 w-44 rounded-md border border-line px-2 text-body" aria-label="Ticket number" />
           <Button size="sm" variant="secondary" loading={busy} disabled={v.trim().length < 2} onClick={() => void save()}>
             Save
           </Button>

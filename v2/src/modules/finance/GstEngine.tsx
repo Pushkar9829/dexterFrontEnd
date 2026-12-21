@@ -192,7 +192,7 @@ export function GstMonthlyRun() {
         {(() => {
           const note = `${preview.data ? `Payout Management has ${preview.data.rows} approved line(s) for ${monthLabel(month)} (${preview.data.franchises} franchise(s), ${inr(preview.data.amount)} taxable).` : preview.loading ? 'Checking the payout data…' : ''} Each row is checked for site / ATM, franchise, period, approved GST mapping, GSTIN, PAN, amount and duplicates; clean rows become invoices waiting for the franchise's signed copy.`.trim()
           return (
-            <p className="mt-2 truncate text-[12px] text-muted" title={note}>
+            <p className="mt-2 truncate text-label text-muted" title={note}>
               {note}
             </p>
           )
@@ -204,7 +204,7 @@ export function GstMonthlyRun() {
           className="shrink-0 !py-1.5"
           action={
             last.exceptions ? (
-              <Link className="shrink-0 text-[12px] whitespace-nowrap text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
+              <Link className="shrink-0 text-label whitespace-nowrap text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
                 Open the exceptions
               </Link>
             ) : null
@@ -240,7 +240,7 @@ export function GstMonthlyRun() {
               { key: 'gen', header: 'Invoices', align: 'right', cell: (r: Run) => r.generated },
               { key: 'ex', header: 'Exceptions', align: 'right', cell: (r: Run) => (r.exceptions ? <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${r.runId}`}>{r.exceptions}</Link> : 0) },
               { key: 'sk', header: 'Skipped', align: 'right', cell: (r: Run) => r.skipped },
-              { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block whitespace-nowrap"><span className="block">{r.byName}</span><span className="block text-[11px] text-muted">{fmtDateTime(r.createdAt)}</span></span> },
+              { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block whitespace-nowrap"><span className="block">{r.byName}</span><span className="block text-caption text-muted">{fmtDateTime(r.createdAt)}</span></span> },
               { key: 'files', header: 'Files', cell: (r: Run) => (
                 <span className="flex gap-2">
                   {r.payoutFileId ? <button type="button" className="text-brand hover:underline" onClick={() => openFile(r.payoutFileId!).catch((e) => toast.error('Cannot open', errText(e)))}>Payout file</button> : null}
@@ -285,7 +285,7 @@ export function GstExceptions() {
     <Shell tabKey="gst-exceptions" title="Exceptions" meta={c ? <Badge tone={c.Open ? 'warning' : 'neutral'}>{c.Open ?? 0} open</Badge> : null} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> exceptions
           </p>
           <span className="flex-1" />
@@ -313,21 +313,21 @@ export function GstExceptions() {
             empty={<EmptyState icon="checkCircle" title="No exceptions" description="Every checked row became an invoice." />}
             minWidth={1000}
             columns={[
-              { key: 'id', header: 'Exception', cell: (r: Exc) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.excId}</span><span className="block text-[11px] text-muted">{r.runId}</span></span> },
+              { key: 'id', header: 'Exception', cell: (r: Exc) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.excId}</span><span className="block text-caption text-muted">{r.runId}</span></span> },
               { key: 'm', header: 'Month', cell: (r: Exc) => <span className="whitespace-nowrap">{monthLabel(r.month)}</span> },
-              { key: 'site', header: 'ATM / franchise', cell: (r: Exc) => <span className="block"><span className="block whitespace-nowrap tabular-nums">{r.atmId}</span><span className="block max-w-48 truncate text-[11px] text-muted" title={r.frName ?? r.frId ?? ''}>{r.frName ?? r.frId ?? ''}</span></span> },
+              { key: 'site', header: 'ATM / franchise', cell: (r: Exc) => <span className="block"><span className="block whitespace-nowrap tabular-nums">{r.atmId}</span><span className="block max-w-48 truncate text-caption text-muted" title={r.frName ?? r.frId ?? ''}>{r.frName ?? r.frId ?? ''}</span></span> },
               { key: 'amt', header: 'Amount', align: 'right', cell: (r: Exc) => <span className="whitespace-nowrap tabular-nums">{r.row.amount !== undefined ? inr(r.row.amount) : '—'}</span> },
               { key: 'iss', header: 'Failed checks', cell: (r: Exc) => (
                 <span className="block space-y-0.5">
                   {r.issues.map((i, n) => (
-                    <span key={n} className="block text-[12px]"><span className="font-medium">{i.kind}</span> <span className="text-muted">— {i.detail}</span></span>
+                    <span key={n} className="block text-label"><span className="font-medium">{i.kind}</span> <span className="text-muted">— {i.detail}</span></span>
                   ))}
                 </span>
               ) },
               { key: 'st', header: 'Status', cell: (r: Exc) => (
                 <span className="block">
                   <Badge tone={tone(r.status)}>{r.status}</Badge>
-                  {r.resolution ? <span className="mt-0.5 block text-[11px] text-muted">{r.resolution.byName}: {r.resolution.reason}{r.resolution.invoiceId ? ` → ${r.resolution.invoiceId}` : ''}</span> : null}
+                  {r.resolution ? <span className="mt-0.5 block text-caption text-muted">{r.resolution.byName}: {r.resolution.reason}{r.resolution.invoiceId ? ` → ${r.resolution.invoiceId}` : ''}</span> : null}
                 </span>
               ) },
               { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Exc) => r.status !== 'Open' ? (r.resolution?.invoiceId ? invLink(r.resolution.invoiceId) : null) : (
@@ -348,7 +348,7 @@ export function GstExceptions() {
         description={acting?.action === 'recheck' ? 'Runs the checks again (after the GST mapping or payout was fixed). A clean row becomes an invoice.' : acting?.action === 'override' ? 'Generates the invoice despite the failed checks. A missing site or an existing invoice cannot be overridden.' : 'Closes the exception without an invoice.'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setActing(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" onClick={() => setActing(null)}>Cancel</Button>
             <Button variant={acting?.action === 'dismiss' ? 'danger' : 'primary'} loading={busy} disabled={reason.trim().length < 5} onClick={submit}>
               {acting?.action === 'recheck' ? 'Re-check' : acting?.action === 'override' ? 'Override and generate' : 'Dismiss'}
             </Button>
@@ -430,7 +430,7 @@ export function GstPayments() {
     >
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> invoices
           </p>
           <span className="flex-1" />
@@ -451,15 +451,15 @@ export function GstPayments() {
             empty={<EmptyState icon="wallet" title="No approved GST invoices" description="Payments are recorded once an invoice is approved." />}
             minWidth={1100}
             columns={[
-              { key: 'id', header: 'Invoice', cell: (r: PayRow) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-[11px] text-muted">{r.data.invoiceNumber}</span></span> },
-              { key: 'm', header: 'Month / ATM', cell: (r: PayRow) => <span className="block whitespace-nowrap"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-[11px] text-muted tabular-nums">{r.atmId}</span></span> },
+              { key: 'id', header: 'Invoice', cell: (r: PayRow) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-caption text-muted">{r.data.invoiceNumber}</span></span> },
+              { key: 'm', header: 'Month / ATM', cell: (r: PayRow) => <span className="block whitespace-nowrap"><span className="block">{monthLabel(r.data.month)}</span><span className="block text-caption text-muted tabular-nums">{r.atmId}</span></span> },
               { key: 'fr', header: 'Franchisee', cell: (r: PayRow) => <span className="block max-w-56 truncate" title={r.data.franchiseeName ?? r.frId}>{r.data.franchiseeName ?? r.frId}</span> },
               { key: 'net', header: 'Net payable', align: 'right', cell: (r: PayRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.pay.net)}</span> },
               { key: 'paid', header: 'Paid', align: 'right', cell: (r: PayRow) => <span className="whitespace-nowrap tabular-nums">{inr(r.pay.paid)}</span> },
               { key: 'out', header: 'Outstanding', align: 'right', cell: (r: PayRow) => <span className="font-medium whitespace-nowrap tabular-nums">{inr(r.pay.outstanding)}</span> },
-              { key: 'st', header: 'Payment', cell: (r: PayRow) => <span className="block"><Badge tone={tone(r.pay.status)}>{r.pay.status}</Badge>{r.pay.reconciled ? <span className="mt-0.5 block text-[11px] text-muted">Reconciled{r.pay.reconciledBy ? ` · ${r.pay.reconciledBy}` : ''}{r.pay.reconciledAt ? ` · ${day(r.pay.reconciledAt)}` : ''}</span> : null}</span> },
+              { key: 'st', header: 'Payment', cell: (r: PayRow) => <span className="block"><Badge tone={tone(r.pay.status)}>{r.pay.status}</Badge>{r.pay.reconciled ? <span className="mt-0.5 block text-caption text-muted">Reconciled{r.pay.reconciledBy ? ` · ${r.pay.reconciledBy}` : ''}{r.pay.reconciledAt ? ` · ${day(r.pay.reconciledAt)}` : ''}</span> : null}</span> },
               { key: 'list', header: 'Payments (UTR)', cell: (r: PayRow) => (
-                <span className="block space-y-0.5 text-[12px]">
+                <span className="block space-y-0.5 text-label">
                   {r.payments.map((p) => (
                     <span key={p.paymentId} className={`flex items-center gap-1.5 ${p.voided ? 'text-subtle line-through' : ''}`} title={p.voided ? `Reversed by ${p.voided.byName}: ${p.voided.reason}` : p.note}>
                       <span className="whitespace-nowrap tabular-nums">{day(p.date)} · {inr(p.amount)} · {p.utr || '—'}</span>
@@ -482,7 +482,7 @@ export function GstPayments() {
         description={open ? `Outstanding ${inr(open.pay.outstanding)} of ${inr(open.pay.net)}. Partial payments are allowed; the status and reconciliation follow the payments.` : ''}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" onClick={() => setOpen(null)}>Cancel</Button>
             <Button icon="wallet" loading={busy} disabled={!form.amount || form.amount > (open?.pay.outstanding ?? 0) || !utrOk || !form.date} onClick={save}>
               Record payment
             </Button>
@@ -514,7 +514,7 @@ export function GstPayments() {
         description="The payment stays in the history, struck through; paid, outstanding and reconciliation are recalculated."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setReversing(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" onClick={() => setReversing(null)}>Cancel</Button>
             <Button variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={reverse}>Reverse payment</Button>
           </>
         }
@@ -555,10 +555,10 @@ export function GstDispatchLog() {
     <Shell tabKey="gst-dispatch" title="Dispatch log" exportQuery={{ month }} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>Refresh</Button>}>
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(list.data?.items?.length ?? 0).toLocaleString('en-IN')}</span> dispatches
           </p>
-          <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title="The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.">
+          <span className="min-w-0 flex-1 truncate text-label text-muted" title="The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.">
             The approved invoice is e-mailed automatically with the “GST Invoice Approved” template (Setup › Templates); a copy is kept in the approver's Sent mail.
           </span>
           <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatus(e.target.value)} aria-label="Status">
@@ -577,12 +577,12 @@ export function GstDispatchLog() {
             empty={<EmptyState icon="mail" title="No GST e-mails yet" description="Invoices are e-mailed when an Admin approves them." />}
             minWidth={1100}
             columns={[
-              { key: 'id', header: 'Dispatch', cell: (r: Dispatch) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.dispatchId}</span><span className="block text-[11px] text-muted">{r.trigger === 'Auto' ? 'Automatic' : `Re-send${r.retryCount ? ` #${r.retryCount}` : ''}`}</span></span> },
-              { key: 'inv', header: 'Invoice', cell: (r: Dispatch) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-[11px] text-muted">v{r.version} · {r.atmId} · {monthLabel(r.month)}</span></span> },
-              { key: 'to', header: 'To / CC', cell: (r: Dispatch) => <span className="block max-w-56 text-[12px]"><span className="block truncate" title={r.to.join(', ')}>{r.to.join(', ') || '—'}</span><span className="block truncate text-muted" title={r.cc.join(', ')}>CC {r.cc.join(', ') || '—'}</span></span> },
-              { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block max-w-72 text-[12px]"><span className="block truncate" title={r.subject}>{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
-              { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-[11px] text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-[11px] text-muted">{r.reason}</span> : null}</span> },
-              { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-[12px] whitespace-nowrap"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
+              { key: 'id', header: 'Dispatch', cell: (r: Dispatch) => <span className="block whitespace-nowrap"><span className="block font-medium tabular-nums">{r.dispatchId}</span><span className="block text-caption text-muted">{r.trigger === 'Auto' ? 'Automatic' : `Re-send${r.retryCount ? ` #${r.retryCount}` : ''}`}</span></span> },
+              { key: 'inv', header: 'Invoice', cell: (r: Dispatch) => <span className="block whitespace-nowrap">{invLink(r.recordId)}<span className="block text-caption text-muted">v{r.version} · {r.atmId} · {monthLabel(r.month)}</span></span> },
+              { key: 'to', header: 'To / CC', cell: (r: Dispatch) => <span className="block max-w-56 text-label"><span className="block truncate" title={r.to.join(', ')}>{r.to.join(', ') || '—'}</span><span className="block truncate text-muted" title={r.cc.join(', ')}>CC {r.cc.join(', ') || '—'}</span></span> },
+              { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block max-w-72 text-label"><span className="block truncate" title={r.subject}>{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
+              { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-caption text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-caption text-muted">{r.reason}</span> : null}</span> },
+              { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-label whitespace-nowrap"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
               { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
             ]}
           />
@@ -595,7 +595,7 @@ export function GstDispatchLog() {
         description="Refused while a send is in progress or within 10 minutes of the last one."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setResending(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" onClick={() => setResending(null)}>Cancel</Button>
             <Button icon="send" loading={busy} disabled={reason.trim().length < 5} onClick={resend}>Re-send</Button>
           </>
         }

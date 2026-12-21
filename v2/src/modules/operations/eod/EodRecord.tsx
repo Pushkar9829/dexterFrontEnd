@@ -77,24 +77,24 @@ export default function EodRecordPage() {
             {r.stage === 'Exception Review' && rights.verify ? (
               <>
                 <Button size="sm" icon="check" onClick={() => setDialog('clear')}>Clear exception</Button>
-                <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('exReturn')}>Return to franchise</Button>
+                <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('exReturn')}>Return to franchise</Button>
               </>
             ) : null}
             {r.stage === 'Pending Verification' && canChain(chain, 'Verify', rights.verify) ? (
-              <Button size="sm" icon="listChecks" onClick={() => setDialog('verify')}>Verify and generate docket</Button>
+              <Button variant="success-outline" size="sm" icon="listChecks" onClick={() => setDialog('verify')}>Verify and generate docket</Button>
             ) : null}
             {r.stage === 'Pending Verification' && canChain(chain, ['Verify', 'Approve'], rights.verify) ? (
-              <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>Return for correction</Button>
+              <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('return')}>Return for correction</Button>
             ) : null}
             {['Pending Verification', 'Exception Review', 'Docket Generated', 'OTC Generated', 'Vault Opened'].includes(r.stage) && canChain(chain, ['Verify', 'Approve'], rights.verify) ? (
-              <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>Reject Request</Button>
+              <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setDialog('reject')}>Reject Request</Button>
             ) : null}
             {r.stage === 'Vault Opened' && (rights.create || rights.edit) ? (
               <Button size="sm" icon="shield" disabled={miss.length > 0} title={miss.length ? `Missing ${miss.join(', ')}` : undefined} onClick={() => setDialog('cash')}>
                 Acknowledge cash (on behalf)
               </Button>
             ) : null}
-            {r.stage === 'Cash Acknowledged' && canChain(chain, 'Approve', rights.approve) ? <Button size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
+            {r.stage === 'Cash Acknowledged' && canChain(chain, 'Approve', rights.approve) ? <Button variant="success-outline" size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
             {r.stage === 'Approved' && apiEnabled && rights.approve && !own ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>Controlled correction</Button> : null}
             <EmailButton r={r} />
           </>
@@ -130,7 +130,7 @@ export default function EodRecordPage() {
                     value: (
                       <span className="flex flex-col gap-0.5">
                         {r.cbrRecord ? (
-                          <Link className="text-brand-700 hover:underline" to={`${r.cbrRecord.ledger === 'CBR' ? '/cbr/replenishment' : '/operations/cash-loading/register'}?record=${encodeURIComponent(r.cbrRecord.recordId)}`}>
+                          <Link className="text-brand-700 hover:underline" to={`${r.cbrRecord.ledger === 'CBR' ? '/operations/cbr-register' : '/operations/cash-loading-register'}?record=${encodeURIComponent(r.cbrRecord.recordId)}`}>
                             Available &amp; Attached · {r.cbrRecord.recordId} ({r.cbrRecord.status})
                           </Link>
                         ) : (
@@ -234,7 +234,7 @@ export default function EodRecordPage() {
               ]}
             />
             {r.otcLinkToken && !r.otc ? (
-              <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[13px]">
+              <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-body">
                 <span className="text-ink-soft">OTC link issued {when(r.otcLinkIssuedAt)}:</span>
                 <code className="rounded bg-sunken px-1.5 py-0.5 text-xs">{otcUrl}</code>
                 <Button size="sm" variant="secondary" icon="copy" onClick={() => (void navigator.clipboard?.writeText(`${location.origin}${otcUrl}`), toast.success('OTC link copied'))}>
@@ -271,7 +271,7 @@ export default function EodRecordPage() {
                 e.verifiedBy ? `${e.verifiedBy} · ${when(e.verifiedAt)}` : <span key="p" className="text-warning-700">Pending</span>,
                 e.approvedBy ? `${e.approvedBy} · ${when(e.approvedAt)}` : '—',
                 !e.verifiedBy && rights.verify ? (
-                  <Button key="v" size="sm" variant="secondary" onClick={() => void verifyEventAsync(r.id, e.id).then((err) => (!err ? toast.success(`Opening #${e.seq} verified`) : !apiEnabled ? toast.error(err) : undefined))}>
+                  <Button key="v" size="sm" variant="success-outline" onClick={() => void verifyEventAsync(r.id, e.id).then((err) => (!err ? toast.success(`Opening #${e.seq} verified`) : !apiEnabled ? toast.error(err) : undefined))}>
                     Verify
                   </Button>
                 ) : null,
@@ -287,12 +287,12 @@ export default function EodRecordPage() {
                   { label: 'Amount', value: inr(r.cash.amount) },
                   { label: 'Acknowledged by', value: `${r.cash.by} · ${when(r.cash.at)}` },
                   { label: 'Acknowledgement', value: `${r.cash.ack.lang} · ${r.cash.ack.version}` },
-                  { label: 'History entry', value: r.historyRef ? <Link className="text-brand-700 hover:underline" to={`/operations/eod/history?${new URLSearchParams({ ...(r.historyRef.ledger === 'CBR History' ? {} : { ledger: r.historyRef.ledger }), q: r.id })}`}>{r.historyRef.ledger} · {r.historyRef.entryId}</Link> : null },
+                  { label: 'History entry', value: r.historyRef ? <Link className="text-brand-700 hover:underline" to={`/operations/crm-eod-request/history?${new URLSearchParams({ ...(r.historyRef.ledger === 'CBR History' ? {} : { ledger: r.historyRef.ledger }), q: r.id })}`}>{r.historyRef.ledger} · {r.historyRef.entryId}</Link> : null },
                   { label: 'Remarks', value: r.cash.remarks || null },
                 ]}
               />
             ) : (
-              <p className="px-4 py-3 text-[13px] text-muted">Not acknowledged yet. On acknowledgement the request is written to the {ledgerOf(r.funding)} straight away.</p>
+              <p className="px-4 py-3 text-body text-muted">Not acknowledged yet. On acknowledgement the request is written to the {ledgerOf(r.funding)} straight away.</p>
             )}
           </Section>
 
@@ -307,9 +307,9 @@ export default function EodRecordPage() {
               {[...r.log].reverse().map((l, i) => (
                 <li key={`${l.at}-${i}`} className="flex gap-2.5">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
-                  <div className="min-w-0 text-[13px]">
+                  <div className="min-w-0 text-body">
                     <div className="text-ink">{l.text}</div>
-                    <div className="text-[11px] text-muted">
+                    <div className="text-caption text-muted">
                       {when(l.at)} · {l.by}
                     </div>
                   </div>
@@ -321,7 +321,7 @@ export default function EodRecordPage() {
 
         <div className="flex flex-col gap-4">
           <Section title="Mandatory record check" description="OTC and vault opening time are needed on every EOD">
-            <ul className="space-y-1.5 px-4 py-3 text-[13px]">
+            <ul className="space-y-1.5 px-4 py-3 text-body">
               {(
                 [
                   ['OTC on record', !!r.otc],
@@ -364,7 +364,7 @@ export default function EodRecordPage() {
       </div>
 
       <div>
-        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate('/operations/eod/crm')}>
+        <Button variant="secondary" icon="arrowLeft" onClick={() => navigate('/operations/crm-eod-request')}>
           Back
         </Button>
       </div>
@@ -428,7 +428,7 @@ function Steps({ current, failedAt }: { current: number; failedAt?: number }) {
         const tone = failed ? 'bg-danger-50 text-danger-700 ring-danger-600/20' : done ? 'bg-success-50 text-success-700 ring-success-600/20' : now ? 'bg-brand-50 text-brand-700 ring-brand-600/30' : 'bg-sunken text-muted ring-line'
         return (
           <li key={s} className="flex items-center gap-1">
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tone}`}>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium ring-1 ring-inset ${tone}`}>
               <span className="tabular-nums">{i + 1}</span> {s}
             </span>
             {i < FLOW_STEPS.length - 1 ? <Icon name="chevronRight" size={12} className="text-subtle" /> : null}
@@ -474,7 +474,7 @@ function CorrectDialog({ r, onClose }: { r: EodRecord; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Save correction</Button>
         </>
       }
@@ -570,7 +570,7 @@ function ActionDialog({ r, kind, onClose }: { r: EodRecord; kind: Exclude<Dialog
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button variant={kind === 'reject' ? 'danger' : 'primary'} loading={busy} disabled={!!m.required && !text.trim()} onClick={() => void save()}>
             {m.button}
           </Button>
@@ -609,7 +609,7 @@ function ActionDialog({ r, kind, onClose }: { r: EodRecord; kind: Exclude<Dialog
                 {money('actualCash')}
               </Field>
               <Field label="Difference">
-                <p className={`flex h-8 items-center text-[13px] font-medium ${diff == null ? 'text-muted' : diff < 0 ? 'text-danger-700' : diff > 0 ? 'text-warning-700' : 'text-success-700'}`}>
+                <p className={`flex h-8 items-center text-body font-medium ${diff == null ? 'text-muted' : diff < 0 ? 'text-danger-700' : diff > 0 ? 'text-warning-700' : 'text-success-700'}`}>
                   {diff == null ? '—' : `${signedInr(diff)} ${diff < 0 ? 'shortage' : diff > 0 ? 'overage' : 'nil'}`}
                 </p>
               </Field>

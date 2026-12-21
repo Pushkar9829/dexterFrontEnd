@@ -127,7 +127,7 @@ function SampleMonthlyTxns() {
     toast.success(`Exported Monthly TXN Report (${cfg.label}) to CSV`)
   }
 
-  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
   const td = 'border-r border-b border-line px-3 py-2 whitespace-nowrap'
 
   return (
@@ -151,11 +151,11 @@ function SampleMonthlyTxns() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">View transaction count and amount for each ATM with date-wise details.</p>
+      <p className="-mt-2 mb-3 text-body text-muted">View transaction count and amount for each ATM with date-wise details.</p>
       <SampleBanner>The ATM list and the daily TXN count / amount are generated in the browser. There is no server source for this report yet; do not use these figures.</SampleBanner>
 
       <Card className="mb-3 p-4">
-        <p className="mb-3 text-[13px] text-muted">Use these filters to generate the monthly TXN report.</p>
+        <p className="mb-3 text-body text-muted">Use these filters to generate the monthly TXN report.</p>
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <div ref={monthRef}>
             <Field label="Month & Year" required>
@@ -200,7 +200,7 @@ function SampleMonthlyTxns() {
           </Field>
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>
+          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
             Reset
           </Button>
           <Button size="sm" icon="search" onClick={search}>
@@ -211,8 +211,8 @@ function SampleMonthlyTxns() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-ink">TXN Data Report - {cfg.label}</h2>
-          <span className="text-[12px] text-muted">
+          <h2 className="text-body font-semibold text-ink">TXN Data Report - {cfg.label}</h2>
+          <span className="text-label text-muted">
             Total Records: <b className="text-ink tabular-nums">{filtered.length}</b>
           </span>
         </div>
@@ -220,7 +220,7 @@ function SampleMonthlyTxns() {
           <EmptyState icon="search" title="No transaction records found matching your filters." />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 900 + dates.length * 85 }}>
+            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 900 + dates.length * 85 }}>
               <thead>
                 <tr className="text-center">
                   <th className={th}>S.N.</th>
@@ -270,7 +270,7 @@ function SampleMonthlyTxns() {
                     <tr key={`${rec.atmId}-amt`} className="hover:bg-brand-50/30">
                       <td className={`${td} bg-sunken font-medium`}>TXN Amount</td>
                       {vals.map((v, d) => (
-                        <td key={d} className={`${td} text-center text-[11px] text-ink-soft tabular-nums`}>
+                        <td key={d} className={`${td} text-center text-caption text-ink-soft tabular-nums`}>
                           {v.amount}
                         </td>
                       ))}
@@ -345,7 +345,7 @@ function ServerMonthlyTxns() {
     downloadCsv(`Monthly_TXNs_Report_${label.replace(/\s+/g, '_')}`, headers, out)
     toast.success(`Exported Monthly TXN Report (${label}) to CSV`)
   }
-  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
   const td = 'border-r border-b border-line px-3 py-2 whitespace-nowrap'
   const opt = (xs: string[]) => xs.map((x) => <option key={x}>{x}</option>)
 
@@ -370,7 +370,7 @@ function ServerMonthlyTxns() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">Transaction count and amount for each ATM, day by day, from the Transaction Data register.</p>
+      <p className="-mt-2 mb-3 text-body text-muted">Transaction count and amount for each ATM, day by day, from the Transaction Data register.</p>
       {out && out.totals.unverifiedDays > 0 ? (
         <Alert tone="info" className="mb-3">
           {out.totals.unverifiedDays} ATM-day{out.totals.unverifiedDays > 1 ? 's are' : ' is'} still pending verification and included below. Records returned for correction are left out.
@@ -378,7 +378,7 @@ function ServerMonthlyTxns() {
       ) : null}
 
       <Card className="mb-3 p-4">
-        <p className="mb-3 text-[13px] text-muted">Use these filters to generate the monthly TXN report.</p>
+        <p className="mb-3 text-body text-muted">Use these filters to generate the monthly TXN report.</p>
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           <div ref={monthRef}>
             <Field label="Month & Year" required>
@@ -421,7 +421,7 @@ function ServerMonthlyTxns() {
           </Field>
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>
+          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
             Reset
           </Button>
           <Button size="sm" icon="search" onClick={search}>
@@ -432,9 +432,9 @@ function ServerMonthlyTxns() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-ink">TXN Data Report - {label}</h2>
+          <h2 className="text-body font-semibold text-ink">TXN Data Report - {label}</h2>
           {out ? (
-            <span className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
+            <span className="flex flex-wrap items-center gap-3 text-label text-muted">
               <span>
                 Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
               </span>
@@ -457,7 +457,7 @@ function ServerMonthlyTxns() {
           <EmptyState icon="search" title="No transaction records found matching your filters." />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 900 + dates.length * 85 }}>
+            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 900 + dates.length * 85 }}>
               <thead>
                 <tr className="text-center">
                   {['S.N.', 'ATM ID', 'Model', 'Cash Live Date', 'Site ID'].map((h) => (
@@ -510,7 +510,7 @@ function ServerMonthlyTxns() {
                   <tr key={`${r.atmId}-amt`} className="hover:bg-brand-50/30">
                     <td className={`${td} bg-sunken font-medium`}>TXN Amount</td>
                     {r.amountsPaise.map((a, d) => (
-                      <td key={d} className={`${td} text-center text-[11px] text-ink-soft tabular-nums`}>
+                      <td key={d} className={`${td} text-center text-caption text-ink-soft tabular-nums`}>
                         {a === null ? '-' : rupees(a)}
                       </td>
                     ))}

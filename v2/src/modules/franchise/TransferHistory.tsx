@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
@@ -33,7 +33,6 @@ export default function TransferHistoryPage() {
 }
 
 function TransferHistory() {
-  const navigate = useNavigate()
   const toast = useToast()
   const { values, page, update, clear } = useUrlFilters(FILTERS)
   const [limit, setLimit] = usePageSize(25)
@@ -134,14 +133,9 @@ function TransferHistory() {
         ]}
         singleLine
         actions={
-          <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
-              Refresh
-            </Button>
-            <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/transfers')}>
-              Back
-            </Button>
-          </>
+          <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+            Refresh
+          </Button>
         }
       />
       <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.">
@@ -150,7 +144,7 @@ function TransferHistory() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(filtered.length).toLocaleString('en-IN')}</span> {(filtered.length) === 1 ? 'transfer' : 'transfers'}
           </p>
           <span className="flex-1" />
@@ -248,7 +242,7 @@ function TransferHistory() {
                 header: 'Actions',
                 ...PIN_ACTIONS,
                 cell: ({ t }: { t: ApiTransfer }) => (
-                  <Button size="sm" variant="secondary" icon="history" onClick={() => setOpen(t)}>
+                  <Button size="sm" variant="brand-outline" icon="history" onClick={() => setOpen(t)}>
                     View history
                   </Button>
                 ),
@@ -267,11 +261,11 @@ function TransferHistory() {
 const IdName = ({ id, name }: { id?: string; name?: string }) => (
   <span className="block">
     <span className="block font-medium whitespace-nowrap tabular-nums">{id || '—'}</span>
-    <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={name}>{name}</span>
+    <span className="block max-w-[12rem] truncate text-caption text-muted" title={name}>{name}</span>
   </span>
 )
 const SmfMf = ({ smf, mf }: { smf?: string; mf?: string }) => (
-  <span className="block max-w-[12rem] text-[12px]">
+  <span className="block max-w-[12rem] text-label">
     <span className="block truncate" title={smf}>SMF: {smf ?? '—'}</span>
     <span className="block truncate" title={mf}>MF: {mf ?? '—'}</span>
   </span>
@@ -289,14 +283,14 @@ function OwnershipModal({ t, onClose }: { t: ApiTransfer; onClose: () => void })
         <div className="space-y-4">
           {data.data.map(([id, f]) => (
             <div key={id}>
-              <p className="mb-1.5 text-[13px] font-semibold text-ink">
+              <p className="mb-1.5 text-body font-semibold text-ink">
                 {f?.name ?? nameFrom({}, id)} <span className="font-normal text-muted">({f?.code ?? id})</span>
               </p>
               {f ? (
                 f.mappingHistory?.length ? (
                   <ol className="space-y-1.5 border-l-2 border-line pl-3">
                     {f.mappingHistory.map((h, i) => (
-                      <li key={h.id ?? i} className="text-[12px]">
+                      <li key={h.id ?? i} className="text-label">
                         <span className="font-medium">
                           {h.from ? `${h.from.name ?? h.from.id} → ` : ''}
                           {h.to?.name ?? h.to?.id}
@@ -311,10 +305,10 @@ function OwnershipModal({ t, onClose }: { t: ApiTransfer; onClose: () => void })
                     ))}
                   </ol>
                 ) : (
-                  <p className="text-[12px] text-muted">No mapping changes recorded.</p>
+                  <p className="text-label text-muted">No mapping changes recorded.</p>
                 )
               ) : (
-                <p className="text-[12px] text-muted">Not a network node (e.g. Team Leader), or not visible to your role.</p>
+                <p className="text-label text-muted">Not a network node (e.g. Team Leader), or not visible to your role.</p>
               )}
             </div>
           ))}

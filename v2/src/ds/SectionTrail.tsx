@@ -9,7 +9,7 @@ export function SectionTrail() {
   const section = useContext(PageTrailContext)
   if (!section) return null
   return (
-    <div className="flex items-center gap-1.5 text-[13px] text-muted">
+    <div className="flex items-center gap-1.5 text-body text-muted">
       <Link to={section.to} className="hover:text-brand-700">
         {section.label}
       </Link>

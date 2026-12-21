@@ -35,7 +35,7 @@ function liveFigures(s: OpsSources, now: number) {
 
 function Finding({ severity, children }: { severity: string; children: ReactNode }) {
   return (
-    <li className="flex gap-2 text-[13px] text-ink-soft">
+    <li className="flex gap-2 text-body text-ink-soft">
       <Badge tone={SEV_TONE[severity] ?? 'neutral'} className="mt-0.5 shrink-0">
         {severity}
       </Badge>
@@ -90,7 +90,7 @@ function ServerOverview() {
           Could not load the server overview: {err}
         </Alert>
       ) : null}
-      {!data && busy ? <p className="text-[13px] text-muted">Loading…</p> : null}
+      {!data && busy ? <p className="text-body text-muted">Loading…</p> : null}
       {data ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -109,7 +109,7 @@ function ServerOverview() {
               ))}
             </ul>
           ) : null}
-          <details className="mt-3 text-[13px]">
+          <details className="mt-3 text-body">
             <summary className="cursor-pointer font-medium text-brand-700">{data.facts.length} rule facts</summary>
             <ul className="mt-2 space-y-1">
               {data.facts.map((f) => (
@@ -166,7 +166,7 @@ function EmailAssist({ s }: { s: OpsSources }) {
         </datalist>
       </div>
       {tpl ? (
-        <div className="rounded-md border border-violet-200 bg-paper p-2.5 text-[12px]">
+        <div className="rounded-md border border-violet-200 bg-paper p-2.5 text-label">
           <div className="font-semibold text-ink">{fill(tpl.subject)}</div>
           <pre className="mt-1 font-sans whitespace-pre-wrap text-ink-soft">{fill(tpl.body)}</pre>
           <p className="mt-2 text-violet-700">
@@ -199,12 +199,12 @@ function PostalSearch({ s }: { s: OpsSources }) {
       <Input aria-label="Search postal records" placeholder="Docket, AWB, sender, document, ATM…" value={q} onChange={onSelect(setQ)} />
       <ul className="mt-2 space-y-1">
         {hits.map((h) => (
-          <li key={h.id} className="text-[12px] text-ink-soft">
+          <li key={h.id} className="text-label text-ink-soft">
             <span className="font-medium text-ink">{h.id}</span>{' '}
             · {h.dir} · {h.text}
           </li>
         ))}
-        {q.trim().length >= 2 && hits.length === 0 ? <li className="text-[12px] text-muted">No incoming / outgoing document matches.</li> : null}
+        {q.trim().length >= 2 && hits.length === 0 ? <li className="text-label text-muted">No incoming / outgoing document matches.</li> : null}
       </ul>
     </div>
   )
@@ -282,10 +282,10 @@ export default function AiOverview() {
   const summary = `Today: ${live.cbrPending} CBR records awaiting workflow action and ${live.uploadsMissing} franchise CBR uploads missing (last 7 days); ${live.routine + live.audit + live.monthly} EOD items pending; ${live.field + live.cb} disputes open; ${live.overdue} tasks overdue. ${byKey('cbr').findings.length + byKey('cl').findings.length} cash-difference observations need review.`
   const fromAnalysis = (k: string) => {
     const a = byKey(k)
-    return { no: a.no, title: a.title, example: a.example, body: <p className="text-[13px] text-ink-soft">{a.summary}</p>, count: a.findings.length, key: a.key }
+    return { no: a.no, title: a.title, example: a.example, body: <p className="text-body text-ink-soft">{a.summary}</p>, count: a.findings.length, key: a.key }
   }
   const caps: { no: number; title: string; example: string; body: ReactNode; count?: number; key?: string }[] = [
-    { no: 1, title: 'AI overview', example: "Today's operations summary", body: <p className="text-[13px] text-ink-soft">{summary}</p> },
+    { no: 1, title: 'AI overview', example: "Today's operations summary", body: <p className="text-body text-ink-soft">{summary}</p> },
     ...(['cbr', 'cl', 'alf', 'eod', 'txn', 'dispute', 'complaint', 'task'] as const).map(fromAnalysis),
     { no: 10, title: 'Email assistance', example: 'Draft email based on approved template', body: <EmailAssist s={s} /> },
     { no: 11, title: 'Postal search', example: 'Search incoming / outgoing document records', body: <PostalSearch s={s} /> },
@@ -320,11 +320,11 @@ export default function AiOverview() {
           caption="Across operations (task management)"
           extra={
             canEscalate ? (
-              <button type="button" onClick={escalateNow} className="text-[11px] font-medium text-brand-700 hover:underline">
+              <button type="button" onClick={escalateNow} className="text-caption font-medium text-brand-700 hover:underline">
                 Run escalation rules
               </button>
             ) : (
-              <span className="text-[11px] text-muted" title="Running escalation rules sends real escalation emails and is limited to Super Admin / Admin.">
+              <span className="text-caption text-muted" title="Running escalation rules sends real escalation emails and is limited to Super Admin / Admin.">
                 Escalation rules: Super Admin / Admin only
               </span>
             )
@@ -341,7 +341,7 @@ export default function AiOverview() {
         onClose={() => setEscConfirm(false)}
         onConfirm={() => void runServerEscalations()}
       >
-        <p className="text-[13px] text-ink-soft">
+        <p className="text-body text-ink-soft">
           Every overdue task that qualifies is marked <b>Overdue</b>, moved up the escalation ladder, and <b>real escalation emails and notifications are sent</b> to the next person in the hierarchy. This cannot be undone.
         </p>
       </ConfirmDialog>
@@ -354,16 +354,16 @@ export default function AiOverview() {
                 {f.text}
               </Finding>
             ))}
-            {byKey('cbr').findings.length + byKey('cl').findings.length === 0 ? <li className="text-[13px] text-muted">No unusual difference found.</li> : null}
+            {byKey('cbr').findings.length + byKey('cl').findings.length === 0 ? <li className="text-body text-muted">No unusual difference found.</li> : null}
           </ul>
         </Panel>
         <Panel kind="ai" title="EOD exceptions" sub="Sites with repeated EOD exceptions (rule failures, returns, audit differences, monthly mismatches)">
           {repeatEod.length === 0 ? (
-            <p className="text-[13px] text-muted">No site has repeated EOD exceptions.</p>
+            <p className="text-body text-muted">No site has repeated EOD exceptions.</p>
           ) : (
             <ul className="space-y-1.5">
               {repeatEod.slice(0, 6).map(([atm, n]) => (
-                <li key={atm} className="text-[13px] text-ink-soft">
+                <li key={atm} className="text-body text-ink-soft">
                   <b className="font-mono">{atm}</b> · {n} exceptions: review FR feeding / counter process
                 </li>
               ))}
@@ -380,7 +380,7 @@ export default function AiOverview() {
                   {f.text}
                 </Finding>
               ))}
-            {byKey('dispute').findings.length === 0 ? <li className="text-[13px] text-muted">No open dispute needs follow-up.</li> : null}
+            {byKey('dispute').findings.length === 0 ? <li className="text-body text-muted">No open dispute needs follow-up.</li> : null}
           </ul>
         </Panel>
         <Panel kind="ai" title="Task intelligence" sub="Pending tasks by department and hierarchy level" flush>
@@ -400,17 +400,17 @@ export default function AiOverview() {
             return (
               <div key={c.no} className="rounded-lg border border-violet-200 bg-paper p-3">
                 <div className="flex items-start gap-2">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-50 text-[11px] font-bold text-violet-700">{c.no}</span>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-violet-50 text-caption font-bold text-violet-700">{c.no}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold text-ink">{c.title}</div>
-                    <div className="text-[11px] text-muted">{c.example}</div>
+                    <div className="text-body font-semibold text-ink">{c.title}</div>
+                    <div className="text-caption text-muted">{c.example}</div>
                   </div>
                   {c.count != null ? <Badge tone={c.count ? 'violet' : 'neutral'}>{c.count}</Badge> : null}
                 </div>
                 <div className="mt-2">{c.body}</div>
                 {a && a.findings.length > 0 ? (
                   <>
-                    <button type="button" onClick={() => setOpenKey(expanded ? null : a.key)} className="mt-2 flex items-center gap-1 text-[12px] font-medium text-brand-700 hover:underline">
+                    <button type="button" onClick={() => setOpenKey(expanded ? null : a.key)} className="mt-2 flex items-center gap-1 text-label font-medium text-brand-700 hover:underline">
                       <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={13} /> {expanded ? 'Hide' : 'Show'} observations
                     </button>
                     {expanded ? (
@@ -437,7 +437,7 @@ export default function AiOverview() {
       </Panel>
 
       <Panel kind="live" title="AI output log" sub="Model / version, analysis period, inputs read and outputs produced, kept for audit" flush>
-        <p className="px-4 pt-3 text-[12px] text-muted">
+        <p className="px-4 pt-3 text-label text-muted">
           Current view: {period}. Use “Refresh analysis” to record a run. The log is kept in this browser only (not saved to the server), as in the current app.
         </p>
         <MiniTable

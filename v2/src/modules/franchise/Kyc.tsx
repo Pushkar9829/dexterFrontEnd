@@ -109,7 +109,7 @@ export function KycQueue() {
         meta={
           total != null ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              {counts?.open ? <Badge tone="warning">{counts.open.toLocaleString('en-IN')} awaiting check</Badge> : null}
+              {counts?.open ? <Badge tone="info">{counts.open.toLocaleString('en-IN')} awaiting check</Badge> : null}
               {counts?.resubmit ? <Badge tone="danger">{counts.resubmit.toLocaleString('en-IN')} resubmission requested</Badge> : null}
             </span>
           ) : null
@@ -121,7 +121,7 @@ export function KycQueue() {
               Refresh
             </Button>
             {allow('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/kyc/upload')}>
+              <Button variant="brand-outline" size="sm" icon="plus" onClick={() => navigate('/franchise/kyc/upload')}>
                 Open KYC case
               </Button>
             ) : null}
@@ -129,7 +129,7 @@ export function KycQueue() {
         }
       />
       {mockMode ? (
-        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-label">
           <span className="block truncate" title="No backend is connected: these are the demo KYC cases kept in this browser.">
             No backend is connected: these are the demo KYC cases kept in this browser.
           </span>
@@ -137,7 +137,7 @@ export function KycQueue() {
       ) : null}
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {(total ?? 0) === 1 ? 'case' : 'cases'}
           </p>
           <span className="flex-1" />
@@ -173,7 +173,7 @@ export function KycQueue() {
             loading={loading}
             rows={rows}
             rowKey={(c: KycCase) => c.caseId}
-            onRowClick={(c: KycCase) => navigate(`/kyc/verification/${encodeURIComponent(c.caseId)}`)}
+            onRowClick={(c: KycCase) => navigate(`/franchise/kyc/${encodeURIComponent(c.caseId)}`)}
             minWidth={1000}
             empty={
               <EmptyState
@@ -199,10 +199,10 @@ export function KycQueue() {
                 header: 'Case',
                 cell: (c: KycCase) => (
                   <span className="block">
-                    <Link to={`/kyc/verification/${encodeURIComponent(c.caseId)}`} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
+                    <Link to={`/franchise/kyc/${encodeURIComponent(c.caseId)}`} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {c.caseId}
                     </Link>
-                    <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={c.loi || undefined}>{c.loi || '—'}</span>
+                    <span className="block max-w-[14rem] truncate text-caption text-muted" title={c.loi || undefined}>{c.loi || '—'}</span>
                   </span>
                 ),
               },
@@ -214,7 +214,7 @@ export function KycQueue() {
                     <span className="block max-w-[18rem] truncate text-ink" title={c.applicant}>
                       {c.applicant}
                     </span>
-                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{c.franchiseId ?? c.applicationId ?? '—'}</span>
+                    <span className="block text-caption whitespace-nowrap text-muted tabular-nums">{c.franchiseId ?? c.applicationId ?? '—'}</span>
                   </span>
                 ),
               },
@@ -227,9 +227,9 @@ export function KycQueue() {
                   const up = (c.docs ?? []).filter((d) => d.versions?.length).length
                   const ok = (c.docs ?? []).filter((d) => d.review?.status === 'Verified').length
                   return (
-                    <span className="block text-[12px] whitespace-nowrap">
+                    <span className="block text-label whitespace-nowrap">
                       <span className="block">{up} of {KYC_DOCS.length} uploaded</span>
-                      <span className="block text-[11px] text-muted">{ok} verified</span>
+                      <span className="block text-caption text-muted">{ok} verified</span>
                     </span>
                   )
                 },
@@ -261,7 +261,7 @@ export function KycCasePage() {
   if (c.error && !c.data)
     return (
       <div>
-        <PageHeader title={id} breadcrumbs={[{ label: 'KYC queue', to: '/kyc' }]} />
+        <PageHeader title={id} breadcrumbs={[{ label: 'KYC queue', to: '/franchise/kyc' }]} />
         <ErrorState message={c.error} onRetry={c.reload} />
       </div>
     )
@@ -269,7 +269,7 @@ export function KycCasePage() {
   const k = c.data
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title={k.applicant} breadcrumbs={[{ label: 'KYC queue', to: '/kyc' }]} meta={<ToneBadge map={KYC_TONE} value={k.status} label={KYC_LABEL[k.status]} />} />
+      <PageHeader title={k.applicant} breadcrumbs={[{ label: 'KYC queue', to: '/franchise/kyc' }]} meta={<ToneBadge map={KYC_TONE} value={k.status} label={KYC_LABEL[k.status]} />} />
       <p className="-mt-2 mb-3 flex flex-wrap gap-x-2 text-xs text-muted">
         <span className="tabular-nums">{k.caseId}</span>
         {k.franchiseId ? (
@@ -283,7 +283,7 @@ export function KycCasePage() {
         {k.applicationId ? (
           <span>
             · Application{' '}
-            <Link className="text-brand-700 hover:underline" to={`/onboarding/applications/${encodeURIComponent(k.applicationId)}`}>
+            <Link className="text-brand-700 hover:underline" to={`/franchise/registrations/${encodeURIComponent(k.applicationId)}`}>
               {k.applicationId}
             </Link>
           </span>
@@ -515,7 +515,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
           {k.applicationId ? (
             <>
               {' '}
-              <Link className="font-medium underline" to={`/onboarding/applications/${encodeURIComponent(k.applicationId)}`}>
+              <Link className="font-medium underline" to={`/franchise/registrations/${encodeURIComponent(k.applicationId)}`}>
                 {k.applicationId}
               </Link>
             </>
@@ -534,8 +534,8 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card className="h-fit overflow-hidden">
           <div className="border-b border-line px-4 py-2.5">
-            <p className="text-[13px] font-semibold text-ink">Documents</p>
-            <p className="text-[12px] text-muted">Click one to review it</p>
+            <p className="text-body font-semibold text-ink">Documents</p>
+            <p className="text-label text-muted">Click one to review it</p>
           </div>
           <ul className="p-1.5">
             {KYC_DOCS.map((t) => {
@@ -553,8 +553,8 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
                       <Icon name={x.icon} size={15} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-ink">{t}</span>
-                      <span className="block text-[11.5px] text-muted">
+                      <span className="block truncate text-body font-medium text-ink">{t}</span>
+                      <span className="block text-label text-muted">
                         {x.label}
                         {!KYC_REQUIRED_DOCS.includes(t) ? ' · optional' : ''}
                       </span>
@@ -570,19 +570,19 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="text-[15px] font-semibold text-ink">{sel}</span>
+              <span className="text-title font-semibold text-ink">{sel}</span>
               <Badge tone={s.tone} dot>
                 {s.label}
               </Badge>
-              {latest ? <span className="text-[12px] text-muted">v{latest.v}</span> : null}
+              {latest ? <span className="text-label text-muted">v{latest.v}</span> : null}
             </span>
             {latest ? (
-              <Button size="sm" variant="secondary" icon="eye" onClick={() => open(sel, latest)}>
+              <Button size="sm" variant="brand-outline" icon="eye" onClick={() => open(sel, latest)}>
                 Open large
               </Button>
             ) : null}
             {canUpload && !mockMode && k.status !== 'Approved' ? (
-              <Button size="sm" variant="secondary" icon="file" loading={busy === `up-${sel}`} onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
+              <Button size="sm" variant="edit-outline" icon="file" loading={busy === `up-${sel}`} onClick={() => (setUploadFor(sel), fileRef.current?.click())}>
                 {latest ? 'Replace' : 'Upload'}
               </Button>
             ) : null}
@@ -597,35 +597,35 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
             </Button>
             <span className="flex-1" />
             {!latest ? (
-              <span className="text-[12px] text-muted">Upload the document to review it</span>
+              <span className="text-label text-muted">Upload the document to review it</span>
             ) : !reviewOpen ? (
-              <span className="text-[12px] text-muted">{awaitingAdmin ? 'Opens after admin approval' : 'Case is closed for review'}</span>
+              <span className="text-label text-muted">{awaitingAdmin ? 'Opens after admin approval' : 'Case is closed for review'}</span>
             ) : !canReview ? (
-              <span className="text-[12px] text-muted">Needs Onboarding › Edit or Approve</span>
+              <span className="text-label text-muted">Needs Onboarding › Edit or Approve</span>
             ) : null}
             {can && st !== 'Rejected' ? (
-              <Button variant="secondary" icon="x" onClick={() => setDocReject({ type: sel, reason: '', error: '' })}>
+              <Button variant="danger-outline" icon="x" onClick={() => setDocReject({ type: sel, reason: '', error: '' })}>
                 Reject
               </Button>
             ) : null}
             {can && sel === 'PAN Card' && st !== 'Verified' ? (
-              <Button variant="secondary" icon="sparkles" loading={busy === 'verify'} onClick={verify}>
+              <Button variant="success-outline" icon="sparkles" loading={busy === 'verify'} onClick={verify}>
                 Verify via API
               </Button>
             ) : null}
             {can && st !== 'Verified' ? (
-              <Button icon="check" loading={busy === `rev-${sel}`} onClick={() => void verifyAndNext(sel)}>
+              <Button variant="success-outline" icon="check" loading={busy === `rev-${sel}`} onClick={() => void verifyAndNext(sel)}>
                 {nextToReview(sel) ? 'Verify & next' : 'Verify'}
               </Button>
             ) : null}
           </div>
           {st === 'Rejected' && rv ? (
-            <div className="mx-4 mt-3 rounded-md border border-danger-600/30 bg-danger-50 px-3 py-2 text-[13px] text-danger-700">
+            <div className="mx-4 mt-3 rounded-md border border-danger-600/30 bg-danger-50 px-3 py-2 text-body text-danger-700">
               <strong>Rejected:</strong> “{rv.reason}” · {rv.by}
               {rv.at ? `, ${fmtDateTime(rv.at)}` : ''} — waiting for a new upload.
             </div>
           ) : st === 'Verified' && rv ? (
-            <div className="mx-4 mt-3 rounded-md bg-success-50 px-3 py-2 text-[13px] text-success-700">
+            <div className="mx-4 mt-3 rounded-md bg-success-50 px-3 py-2 text-body text-success-700">
               <strong>{rv.method === 'API' ? 'Verified via API' : 'Verified'}</strong> by {rv.by}
               {rv.at ? `, ${fmtDateTime(rv.at)}` : ''}
             </div>
@@ -638,7 +638,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
               name={latest?.file}
               className="h-[440px]"
               empty={
-                <span className="flex flex-col items-center gap-2 px-6 text-center text-[13px] text-muted">
+                <span className="flex flex-col items-center gap-2 px-6 text-center text-body text-muted">
                   <Icon name="file" size={28} />
                   {latest ? 'This version was recorded by name only.' : `${sel} has not been uploaded yet.`}
                   {!latest && canUpload && !mockMode && k.status !== 'Approved' ? (
@@ -651,10 +651,10 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
             />
             <div className="flex flex-col gap-3">
               <div>
-                <p className="mb-1.5 flex items-center text-[11px] font-semibold tracking-wide text-muted uppercase">
+                <p className="mb-1.5 flex items-center text-caption font-semibold tracking-wide text-muted uppercase">
                   <span className="flex-1">Check it against</span>
                   {!locked && canReview ? (
-                    <button type="button" className="text-[12px] font-medium tracking-normal text-brand-700 normal-case hover:underline" onClick={() => setEditing(true)}>
+                    <button type="button" className="text-label font-medium tracking-normal text-brand-700 normal-case hover:underline" onClick={() => setEditing(true)}>
                       Edit details
                     </button>
                   ) : null}
@@ -662,23 +662,23 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
                 <dl className="space-y-2 rounded-md bg-surface px-3 py-2.5">
                   {compare.map((c) => (
                     <div key={c.label}>
-                      <dt className="text-[11.5px] text-muted">{c.label}</dt>
-                      <dd className="text-[13px] font-medium break-words text-ink">{c.value || '—'}</dd>
+                      <dt className="text-label text-muted">{c.label}</dt>
+                      <dd className="text-body font-medium break-words text-ink">{c.value || '—'}</dd>
                     </div>
                   ))}
                 </dl>
-                <p className="mt-2 flex gap-1.5 text-[12px] text-muted">
+                <p className="mt-2 flex gap-1.5 text-label text-muted">
                   <Icon name="info" size={13} />
                   <span>{hint[sel]}</span>
                 </p>
               </div>
               {sel === 'PAN Card' ? (
-                <div className="rounded-md border border-line px-3 py-2.5 text-[12.5px]">
+                <div className="rounded-md border border-line px-3 py-2.5 text-body">
                   <p className="mb-1 font-semibold text-ink">Identity check (PAN API)</p>
                   {k.api ? (
                     <p className="text-ink-soft">
                       PAN {k.api.panStatus ? k.api.panStatus.toLowerCase() : 'active'} · name match <strong className="text-ink">{k.api.nameMatch}%</strong>
-                      <span className="block text-[11.5px] text-muted">{fmtDateTime(k.api.at)}</span>
+                      <span className="block text-label text-muted">{fmtDateTime(k.api.at)}</span>
                     </p>
                   ) : (
                     <p className="text-muted">Not run yet.</p>
@@ -686,7 +686,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
                 </div>
               ) : null}
               {versions.length > 1 ? (
-                <details className="text-[12px]">
+                <details className="text-label">
                   <summary className="cursor-pointer text-muted hover:text-ink">Earlier versions ({versions.length - 1})</summary>
                   <ul className="mt-1.5 space-y-1">
                     {versions.slice(1).map((v) => (
@@ -700,7 +700,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
                   </ul>
                 </details>
               ) : latest ? (
-                <p className="text-[12px] text-muted">
+                <p className="text-label text-muted">
                   Uploaded by {latest.by} · {fmtDateTime(latest.at)}
                 </p>
               ) : null}
@@ -715,8 +715,8 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         <Card className={allChecked && canDecide ? 'ring-2 ring-success-600/30' : ''}>
           <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold text-ink">{allChecked ? 'All documents verified — ready to approve' : 'Finish the document check to approve'}</p>
-              <p className={`text-[12.5px] ${allChecked ? 'text-muted' : 'text-warning-700'}`}>
+              <p className="text-body font-semibold text-ink">{allChecked ? 'All documents verified — ready to approve' : 'Finish the document check to approve'}</p>
+              <p className={`text-body ${allChecked ? 'text-muted' : 'text-warning-700'}`}>
                 {!canDecide
                   ? 'Approving needs Onboarding › Approve.'
                   : allChecked
@@ -726,10 +726,10 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
             </div>
             <Input className="lg:w-72" value={note} maxLength={1000} disabled={!canReview} placeholder="Note (optional)" onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)} onBlur={saveNote} aria-label="Reviewer note" />
             <div className="flex gap-2">
-              <Button variant="secondary" disabled={!canDecide} onClick={() => (setReason(''), setReasonError(''), setRejecting(true))}>
+              <Button variant="edit-outline" icon="arrowLeft" disabled={!canDecide} onClick={() => (setReason(''), setReasonError(''), setRejecting(true))}>
                 Ask to fix
               </Button>
-              <Button icon="check" disabled={!canDecide || !allChecked} onClick={() => setApproving(true)}>
+              <Button variant="success-outline" icon="check" disabled={!canDecide || !allChecked} onClick={() => setApproving(true)}>
                 Approve KYC
               </Button>
             </div>
@@ -739,13 +739,13 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
 
       {k.history?.length ? (
         <details className="rounded-lg border border-line bg-paper">
-          <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-[13px] font-medium text-ink-soft">
+          <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-body font-medium text-ink-soft">
             <Icon name="history" size={15} />
             Case history <span className="text-muted">({k.history.length})</span>
           </summary>
           <ul className="divide-y divide-line border-t border-line">
             {[...k.history].reverse().map((h, i) => (
-              <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-[13px]">
+              <li key={i} className="flex flex-wrap gap-x-3 px-4 py-2 text-body">
                 <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="text-ink">{h.action}</span>
@@ -768,7 +768,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setApproving(false)} disabled={!!busy}>
+            <Button variant="danger-outline" icon="x" onClick={() => setApproving(false)} disabled={!!busy}>
               Cancel
             </Button>
             <Button icon="check" loading={busy === 'approve'} onClick={() => decide(true)}>
@@ -777,7 +777,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
           </>
         }
       >
-        <p className="text-[13px] text-ink-soft">The case is locked after approval and the franchise KYC becomes Verified.</p>
+        <p className="text-body text-ink-soft">The case is locked after approval and the franchise KYC becomes Verified.</p>
       </Modal>
       <Modal
         open={!!docReject}
@@ -786,7 +786,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         onClose={busy ? undefined : () => setDocReject(null)}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setDocReject(null)} disabled={!!busy}>
+            <Button variant="danger-outline" icon="x" onClick={() => setDocReject(null)} disabled={!!busy}>
               Cancel
             </Button>
             <Button
@@ -821,7 +821,7 @@ export function KycReview({ k, onChange, onDecided }: { k: KycCase; onChange: (k
         onClose={busy ? undefined : () => setRejecting(false)}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRejecting(false)} disabled={!!busy}>
+            <Button variant="danger-outline" icon="x" onClick={() => setRejecting(false)} disabled={!!busy}>
               Cancel
             </Button>
             <Button variant="danger" loading={busy === 'reject'} onClick={() => decide(false)}>
@@ -895,7 +895,7 @@ function DetailsModal({ fields, onClose, onSave }: { fields: KycCase['fields']; 
       onClose={busy ? undefined : onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={save}>

@@ -9,19 +9,19 @@ import { linkGate } from './access'
 export type SwitchItem = { to: string; label: string }
 
 export const REGISTRATION_PAGES: SwitchItem[] = [
-  { to: '/onboarding/applications', label: 'Applications' },
+  { to: '/franchise/registrations', label: 'Applications' },
   { to: '/franchise/onboarding', label: 'Network registrations' },
-  { to: '/franchise/apna-app', label: 'Apna app' },
+  { to: '/projects/apna-app', label: 'Apna app' },
 ]
 
 export const EOD_PAGES: SwitchItem[] = [
-  { to: '/operations/eod', label: 'EOD requests' },
-  { to: '/operations/eod/history', label: 'EOD history' },
+  { to: '/operations/crm-eod-request', label: 'EOD requests' },
+  { to: '/operations/crm-eod-request/history', label: 'EOD history' },
 ]
 
 export const TDS_PAGES: SwitchItem[] = [
   { to: '/finance/tds-compliance', label: 'TDS compliance' },
-  { to: '/operations/tds', label: 'TDS letters' },
+  { to: '/operations/tds-letters', label: 'TDS letters' },
 ]
 
 /** Items this role can open (the current page always stays). */

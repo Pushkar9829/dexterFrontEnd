@@ -47,7 +47,7 @@ function TicketRecord() {
       <div>
         <PageHeader title={ticketNo} breadcrumbs={[{ label: 'Support tickets', to: '/user/tickets' }]} />
         <ErrorState title="Ticket not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
-        <p className="mt-3 text-center text-[13px]">
+        <p className="mt-3 text-center text-body">
           <Link to="/user/tickets" className="text-brand-700 hover:underline">
             Back to tickets
           </Link>
@@ -93,7 +93,7 @@ function TicketRecord() {
     <ul className="mt-1.5 flex flex-wrap gap-1.5">
       {items.map((a) => (
         <li key={a.fileId}>
-          <button type="button" onClick={() => void download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px] hover:border-brand-300 hover:text-brand-700">
+          <button type="button" onClick={() => void download(a)} className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-label hover:border-brand-300 hover:text-brand-700">
             <Icon name="file" size={13} />
             <span className="max-w-[14rem] truncate">{a.name}</span>
             <span className="text-muted">{fileSize(a.size)}</span>
@@ -151,7 +151,7 @@ function TicketRecord() {
               </Button>
             ) : null}
             {can.reopen && !can.changeStatus ? (
-              <Button variant="secondary" size="sm" icon="refresh" onClick={() => setStatusDlg({ to: 'Open', reasonRequired: true, title: 'Reopen this ticket' })} disabled={!!busy}>
+              <Button variant="edit-outline" size="sm" icon="refresh" onClick={() => setStatusDlg({ to: 'Open', reasonRequired: true, title: 'Reopen this ticket' })} disabled={!!busy}>
                 Reopen
               </Button>
             ) : null}
@@ -180,7 +180,7 @@ function TicketRecord() {
           <Card>
             <CardHeader title={t.subject} icon="ticket" />
             <div className="px-4 pb-4">
-              {t.description ? <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink-soft">{t.description}</p> : <p className="text-[13px] text-subtle">No description.</p>}
+              {t.description ? <p className="text-body leading-relaxed whitespace-pre-wrap text-ink-soft">{t.description}</p> : <p className="text-body text-subtle">No description.</p>}
               {ticketFiles.length ? <AttachmentList items={ticketFiles} /> : null}
             </div>
           </Card>
@@ -193,19 +193,19 @@ function TicketRecord() {
                   const atts = c.attachments.map((id) => byId.get(id)).filter((a): a is Attachment => !!a)
                   return (
                     <div key={c.commentId} className={`rounded-lg border px-3 py-2 ${c.internal ? 'border-warning-200 bg-warning-50/60' : c.staff ? 'border-brand-100 bg-brand-50/40' : 'border-line'}`}>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-label">
                         <span className="font-medium text-ink">{c.authorName}</span>
                         <span className="text-muted">{c.staff ? 'Support desk' : 'Requester'}</span>
                         {c.internal ? <Badge tone="warning">Internal note</Badge> : null}
                         <span className="ml-auto text-muted">{fmtDateTime(c.at)}</span>
                       </div>
-                      <p className="mt-1 text-[13px] whitespace-pre-wrap text-ink-soft">{c.text}</p>
+                      <p className="mt-1 text-body whitespace-pre-wrap text-ink-soft">{c.text}</p>
                       {atts.length ? <AttachmentList items={atts} /> : null}
                     </div>
                   )
                 })
               ) : (
-                <p className="text-[13px] text-subtle">No replies yet.</p>
+                <p className="text-body text-subtle">No replies yet.</p>
               )}
 
               {can.comment ? (
@@ -214,7 +214,7 @@ function TicketRecord() {
                   <AttachmentPicker value={files} onChange={setFiles} onBusy={setUploading} disabled={busy === 'reply'} />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {can.internalNote ? (
-                      <span className="flex items-center gap-2 text-[12px] text-ink-soft">
+                      <span className="flex items-center gap-2 text-label text-ink-soft">
                         <Switch checked={internal} onChange={setInternal} label="Internal note (desk only)" id="t-internal" />
                         Internal note (desk only)
                       </span>
@@ -227,7 +227,7 @@ function TicketRecord() {
                   </div>
                 </div>
               ) : t.status === 'Closed' ? (
-                <p className="border-t border-line pt-3 text-[12px] text-muted">Closed tickets take no replies{can.reopen ? ' — reopen it to continue.' : '.'}</p>
+                <p className="border-t border-line pt-3 text-label text-muted">Closed tickets take no replies{can.reopen ? ' — reopen it to continue.' : '.'}</p>
               ) : null}
             </div>
           </Card>
@@ -258,7 +258,7 @@ function TicketRecord() {
             <CardHeader title="History" icon="history" />
             <ol className="space-y-2 px-4 pb-4">
               {[...t.history].reverse().map((h, i) => (
-                <li key={i} className="text-[12px]">
+                <li key={i} className="text-label">
                   <span className="font-medium text-ink">{h.action}</span>
                   {h.from || h.to ? (
                     <span className="text-ink-soft">
@@ -324,7 +324,7 @@ function StatusDialog({ title, from, to, reasonRequired, busy, onClose, onConfir
       dismissible={!busy}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button onClick={confirm} loading={busy}>
@@ -351,7 +351,7 @@ function AssignDialog({ current, agents, loading, busy, onClose, onConfirm }: { 
       dismissible={!busy}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button onClick={() => onConfirm(userId, note.trim())} loading={busy} disabled={userId === current}>

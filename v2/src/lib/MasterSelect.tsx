@@ -51,7 +51,7 @@ export function MasterSelect({ masterKey, value, onChange, placeholder = 'Select
       <div className={`flex items-center gap-1.5 ${className ?? ''}`}>
         <Input value={label} autoFocus placeholder={`New ${info?.title.toLowerCase() ?? 'value'}`} onChange={(e: { target: { value: string } }) => setLabel(e.target.value)} onKeyDown={(e: { key: string }) => e.key === 'Enter' && save()} />
         <Button size="sm" loading={busy} onClick={save} disabled={!label.trim()}>Add</Button>
-        <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+        <Button size="sm" variant="danger-outline" icon="x" onClick={() => setAdding(false)}>Cancel</Button>
       </div>
     )
   return (

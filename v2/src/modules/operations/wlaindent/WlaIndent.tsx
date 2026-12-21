@@ -1,4 +1,4 @@
-// Axis Indent (`/operations/wla-indent`, client spec "Final Draft for Web CRM – 14.11.2026": dedicated page & database).
+// Axis Indent (`/operations/axis-indent`, client spec "Final Draft for Web CRM – 14.11.2026": dedicated page & database).
 // Renamed from "WLA Indent" (UAT WhatsApp 17.12.2026) — user-facing text only: the route, API /wla-indents and the
 // Operations matrix module key 'WLA Indent' stay. Cash indents per ATM and Indent Date with ₹100 / ₹200 / ₹500 note
 // counts. Flow: Save (Draft) → View → Submit (Raised) → Finance review / Admin approval → Operations issue → withdrawal.
@@ -69,7 +69,7 @@ const TONE: Record<Status, string> = { Draft: 'neutral', Raised: 'warning', Appr
 const rs = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
 const ddmmyyyy = (iso?: string) => (iso ? iso.split('-').reverse().join('-') : '—')
 const notesTotal = (d: Denoms) => (d.d100 * 100 + d.d200 * 200 + d.d500 * 500) * 100
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider text-ink-soft uppercase whitespace-nowrap'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-caption font-bold tracking-wider text-ink-soft uppercase whitespace-nowrap'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 
 export default function WlaIndentPage() {
@@ -136,7 +136,7 @@ export default function WlaIndentPage() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Axis cash indents per ATM: save, view, submit; Finance reviews, Admin approves, Operations records the issue and the withdrawal."
         title={INDENT_LABEL}
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: INDENT_LABEL }]}
@@ -148,7 +148,7 @@ export default function WlaIndentPage() {
               </Button>
               {canCreate ? (
                 <>
-                  <Button variant="secondary" size="sm" icon="edit" onClick={() => setByAtm(true)}>
+                  <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setByAtm(true)}>
                     Edit by ATM ID
                   </Button>
                   <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
@@ -160,7 +160,6 @@ export default function WlaIndentPage() {
           ) : null
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">Axis cash indents per ATM: save, view, submit; Finance reviews, Admin approves, Operations records the issue and the withdrawal.</p>
       {!apiEnabled ? (
         <Alert tone="info">Axis indents are kept on the server. Connect the backend (VITE_API_URL) to use this page.</Alert>
       ) : (
@@ -181,7 +180,7 @@ export default function WlaIndentPage() {
                 update({ q: draft.trim(), atm: atmDraft.trim().toUpperCase() })
               }}
             >
-              <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+              <p className="shrink-0 text-body whitespace-nowrap text-muted">
                 <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> {data?.total === 1 ? 'indent' : 'indents'}
               </p>
               {loading ? <Spinner size={14} /> : null}
@@ -252,7 +251,7 @@ export default function WlaIndentPage() {
               <ErrorState message={error} onRetry={reload} />
             ) : (
               <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-                <table className="w-full min-w-[1400px] border-collapse text-[13px]">
+                <table className="w-full min-w-[1400px] border-collapse text-body">
                   <thead className="sticky top-0 z-10">
                     <tr>
                       {cols.map((c) => (
@@ -281,7 +280,7 @@ export default function WlaIndentPage() {
                         <td colSpan={cols.length} className="py-12 text-center">
                           <Icon name="send" size={28} className="mx-auto mb-2 text-subtle" />
                           <p className="font-medium text-ink-soft">{filtersOn ? 'No matching indents' : 'No Axis indents yet'}</p>
-                          <p className="mt-0.5 text-[12px] text-muted">{canCreate && !filtersOn ? 'Use “New indent” to raise one.' : 'Try other filters.'}</p>
+                          <p className="mt-0.5 text-label text-muted">{canCreate && !filtersOn ? 'Use “New indent” to raise one.' : 'Try other filters.'}</p>
                         </td>
                       </tr>
                     ) : (
@@ -386,10 +385,10 @@ function EditByAtm({ onClose, onOpen }: { onClose: () => void; onOpen: (r: WlaIn
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void go()}>
+          <Button variant="brand-outline" loading={busy} onClick={() => void go()}>
             Open indent
           </Button>
         </>
@@ -501,7 +500,7 @@ function IndentForm({ row, wlas, onClose, onSaved, onSwitch }: { row: WlaIndentR
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button variant={row ? 'primary' : 'secondary'} loading={busy} onClick={() => void save(false)}>
@@ -562,7 +561,7 @@ function IndentForm({ row, wlas, onClose, onSaved, onSwitch }: { row: WlaIndentR
           <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} />
         </Field>
         <Field label="Documents" className="sm:col-span-2" hint={docs.length ? `${docs.length} attached` : 'Optional (PDF / image)'}>
-          <input type="file" aria-label="Attach a document" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} className="block w-full text-[13px]" />
+          <input type="file" aria-label="Attach a document" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} className="block w-full text-body" />
         </Field>
       </div>
     </Modal>
@@ -647,7 +646,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
               Close
             </Button>
             {can.create && (s === 'Draft' || s === 'Rejected') ? (
-              <Button variant="secondary" icon="edit" onClick={() => onEdit(r)}>
+              <Button variant="edit-outline" icon="edit" onClick={() => onEdit(r)}>
                 Edit
               </Button>
             ) : null}
@@ -678,10 +677,10 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             <Badge tone={TONE[r.status]} dot>
               {r.status}
             </Badge>
-            {r.rejectReason && r.status === 'Rejected' ? <span className="text-[12px] text-rose-700">Rejected: {r.rejectReason}</span> : null}
+            {r.rejectReason && r.status === 'Rejected' ? <span className="text-label text-rose-700">Rejected: {r.rejectReason}</span> : null}
           </div>
           {r.status === 'Raised' ? <ChainSignoffs chain={WLA} refId={r.indentId} data={signoff.signoffs} /> : null}
-          {r.status === 'Raised' && signoff.reason ? <p className="text-[12px] text-muted">{signoff.reason}</p> : null}
+          {r.status === 'Raised' && signoff.reason ? <p className="text-label text-muted">{signoff.reason}</p> : null}
           <Card>
             <DetailList
               items={[
@@ -707,7 +706,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
           </Card>
           {act ? (
             <Card className="space-y-2 p-3">
-              <p className="text-[13px] font-semibold text-ink">{{ review: 'Finance review', approve: 'Approve indent', reject: 'Reject indent', issue: 'Record issue', withdraw: 'Record withdrawal', revise: 'Revise the requested amount' }[act]}</p>
+              <p className="text-body font-semibold text-ink">{{ review: 'Finance review', approve: 'Approve indent', reject: 'Reject indent', issue: 'Record issue', withdraw: 'Record withdrawal', revise: 'Revise the requested amount' }[act]}</p>
               {act === 'revise' ? (
                 <Field label="Revised requested amount (₹)" required hint="The issued amount cannot exceed it">
                   <Input inputMode="decimal" value={amount} onChange={onSelect((v) => setAmount(v.replace(/[^\d.]/g, '')))} />
@@ -732,7 +731,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
                 </Field>
               )}
               <div className="flex justify-end gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setAct(null)}>
+                <Button variant="danger-outline" icon="x" size="sm" onClick={() => setAct(null)}>
                   Cancel
                 </Button>
                 <Button size="sm" variant={act === 'reject' ? 'danger' : 'primary'} loading={busy} onClick={() => void confirm()}>
@@ -742,8 +741,8 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
             </Card>
           ) : null}
           <Card className="p-3">
-            <p className="mb-2 text-[12px] font-semibold tracking-wide text-muted uppercase">History</p>
-            <ol className="space-y-1.5 text-[12.5px]">
+            <p className="mb-2 text-label font-semibold tracking-wide text-muted uppercase">History</p>
+            <ol className="space-y-1.5 text-body">
               {(r.history ?? [])
                 .slice()
                 .reverse()

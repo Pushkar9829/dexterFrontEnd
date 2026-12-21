@@ -13,15 +13,15 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'Cash and ATM',
     items: [
       // client 14.12.2026: every sub-box directly here, in sequence (no box opens more boxes)
-      { to: '/cbr/consolidated', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
-      { to: '/cbr/replenishment', label: 'CBR', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
+      { to: '/operations/cbr-overview', label: 'CBR overview', icon: 'banknote', sub: 'Datewise consolidated cash balance reports.' },
+      { to: '/operations/cbr-register', label: 'CBR', icon: 'refresh', sub: 'Replenishment cycles, indents and loading schedules.' },
       // client spec 14.11.2026
-      { to: '/operations/wla-indent', label: 'Axis Indent', icon: 'send', sub: 'Axis cash indents with denominations: save, submit, approve, issue and withdraw.' },
-      { to: '/operations/eod/overview', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
-      { to: '/operations/eod/monthly', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
-      { to: '/operations/eod/crm', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },
-      { to: '/operations/cash-loading/overview', label: 'Cash loading overview', icon: 'truck', sub: 'Self funding (SF) CBR and counter verification.' },
-      { to: '/operations/cash-loading/register', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
+      { to: '/operations/axis-indent', label: 'Axis Indent', icon: 'send', sub: 'Axis cash indents with denominations: save, submit, approve, issue and withdraw.' },
+      { to: '/operations/eod', label: 'EOD consolidated report / overview', icon: 'listChecks', sub: 'Datewise consolidated CBR balances and daily cash movements.' },
+      { to: '/operations/monthly-eod', label: 'Monthly EOD', icon: 'calendar', sub: 'Full calendar month EOD submissions.' },
+      { to: '/operations/crm-eod-request', label: 'CRM EOD request', icon: 'smartphone', sub: 'Cash recycler machine EOD clearances and requests.' },
+      { to: '/operations/cash-loading-overview', label: 'Cash loading overview', icon: 'truck', sub: 'Self funding (SF) CBR and counter verification.' },
+      { to: '/operations/cash-loading-register', label: 'Cash loading register', icon: 'wallet', sub: 'Maintain cash loading records and transactions.' },
       { to: '/operations/bm-cash-forecast', label: 'BM cash forecast', icon: 'trendingUp', sub: 'Daily BM site cash forecast and required revised indent.' },
       // client UAT 16.12.2026: "SF Forecast" renamed "ALF Forecast" and merged with the ALF register tile (one module)
       { to: '/operations/alf-forecast', label: 'ALF Forecast', icon: 'trendingUp', sub: 'ALF form → view → submit → email; SF daily forecast, approvals and the ALF register (disbursal and recovery).' },
@@ -31,25 +31,25 @@ const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: 'Statements and data',
     items: [
-      { to: '/operations/wla-statement', label: 'WLA statement', icon: 'fileText', sub: 'View and manage WLA statement records.' },
-      { to: '/operations/tds', label: 'TDS letters', icon: 'file', sub: 'Manage TDS letters and related documents.' },
-      { to: '/operations/txn-data', label: 'Transaction data', icon: 'database', sub: 'Track transaction dates and manage records.' },
+      { to: '/operations/wla-statements', label: 'WLA statement', icon: 'fileText', sub: 'View and manage WLA statement records.' },
+      { to: '/operations/tds-letters', label: 'TDS letters', icon: 'file', sub: 'Manage TDS letters and related documents.' },
+      { to: '/operations/transaction-data', label: 'Transaction data', icon: 'database', sub: 'Track transaction dates and manage records.' },
       { to: '/operations/rp-rolls', label: 'RP rolls', icon: 'printer', sub: 'Receipt paper roll requests and stock.' },
       { to: '/operations/hamp-report', label: 'HAMP report', icon: 'chart', sub: 'HAMP report.' },
       // client UAT 16.12.2026
-      { to: '/operations/calling', label: 'Calling Module', icon: 'phone', sub: 'Track franchisee / site calling, status, follow-up and final remarks.' },
+      { to: '/operations/calling-module', label: 'Calling Module', icon: 'phone', sub: 'Track franchisee / site calling, status, follow-up and final remarks.' },
       // client spec 14.11.2026
-      { to: '/operations/non-txn', label: 'Non-TXN Sites & Penalty', icon: 'ban', sub: 'Zero-transaction ATM days from Daily TXN, complaint dockets, monthly penalties with approval, final and AI reports.' },
-      { to: '/operations/dms', label: 'DMS Database', icon: 'database', sub: 'Daily DMS dispense, ICD, disputes, indents and 11 PM cash balance per ATM; Franchisee ATM Report e-mail.' },
+      { to: '/operations/non-txn-sites-penalty', label: 'Non-TXN Sites & Penalty', icon: 'ban', sub: 'Zero-transaction ATM days from Daily TXN, complaint dockets, monthly penalties with approval, final and AI reports.' },
+      { to: '/operations/dms-database', label: 'DMS Database', icon: 'database', sub: 'Daily DMS dispense, ICD, disputes, indents and 11 PM cash balance per ATM; Franchisee ATM Report e-mail.' },
     ],
   },
   {
     title: 'Service',
     items: [
       { to: '/operations/complaints', label: 'Complaints', icon: 'message', sub: 'View, manage and resolve customer complaints.' },
-      { to: '/operations/reconciliation/failed-txns', label: 'Failed txns dispute', icon: 'alertTriangle', sub: 'Customer disputes for failed ATM cash withdrawals and reversals.' },
-      { to: '/operations/reconciliation/charge-back', label: 'Charge back dispute', icon: 'refresh', sub: 'Charge-back notifications raised by issuing banks.' },
-      { to: '/operations/daak', label: 'Postal and courier', icon: 'mail', sub: 'Manage daak (mail) records and related activities.' },
+      { to: '/operations/failed-txns-dispute', label: 'Failed txns dispute', icon: 'alertTriangle', sub: 'Customer disputes for failed ATM cash withdrawals and reversals.' },
+      { to: '/operations/charge-back-dispute', label: 'Charge back dispute', icon: 'refresh', sub: 'Charge-back notifications raised by issuing banks.' },
+      { to: '/operations/postal-courier', label: 'Postal and courier', icon: 'mail', sub: 'Manage daak (mail) records and related activities.' },
       { to: '/operations/franchise-uploads', label: 'Franchise uploads', icon: 'image', sub: 'Site photos, documents and KYC sent from the franchise app: verify, approve or reject.' },
     ],
   },
@@ -68,8 +68,7 @@ export default function OperationsHome() {
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !routeGate(i.to, role)) })).filter((g) => g.items.length)
   return (
     <div className="space-y-3">
-      <PageHeader title="Operations" />
-      <p className="-mt-2 text-[13px] text-muted">Day-to-day operations, transactions and service activities.</p>
+      <PageHeader info="Day-to-day operations, transactions and service activities." title="Operations" />
       <div className="grid gap-3 lg:grid-cols-2">
         {groups.map((g) => (
           <Card key={g.title}>
@@ -82,8 +81,8 @@ export default function OperationsHome() {
                       <Icon name={i.icon} size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-medium text-ink">{i.label}</span>
-                      <span className="block text-[12px] text-muted">{i.sub}</span>
+                      <span className="block text-body font-medium text-ink">{i.label}</span>
+                      <span className="block text-label text-muted">{i.sub}</span>
                     </span>
                     <Icon name="chevronRight" size={14} className="mt-2 shrink-0 text-subtle" />
                   </Link>

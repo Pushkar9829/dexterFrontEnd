@@ -149,7 +149,7 @@ export default function FranchiseUploadsPage() {
       />
 
       {!canReview ? (
-        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-[12px]">
+        <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-label">
           <span className="block truncate" title="View only. CRM, Operations and Admin users verify franchise uploads.">
             View only. CRM, Operations and Admin users verify franchise uploads.
           </span>
@@ -158,7 +158,7 @@ export default function FranchiseUploadsPage() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(total ?? 0).toLocaleString('en-IN')}</span> {total === 1 ? 'upload' : 'uploads'}
           </p>
           <span className="flex-1" />
@@ -210,7 +210,7 @@ export default function FranchiseUploadsPage() {
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
                     <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{u.uploadId}</span>
-                    <span className="block text-[11px] whitespace-nowrap text-muted" title={fmtDateTime(u.uploadedAt)}>
+                    <span className="block text-caption whitespace-nowrap text-muted" title={fmtDateTime(u.uploadedAt)}>
                       {timeAgo(u.uploadedAt)}
                     </span>
                   </span>
@@ -222,7 +222,7 @@ export default function FranchiseUploadsPage() {
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
                     <span className="block max-w-[14rem] truncate font-medium text-ink" title={u.franchiseName}>{u.franchiseName}</span>
-                    <span className="block max-w-[14rem] truncate text-[11px] whitespace-nowrap text-muted" title={`${u.frId} · ${u.uploadedByName}`}>
+                    <span className="block max-w-[14rem] truncate text-caption whitespace-nowrap text-muted" title={`${u.frId} · ${u.uploadedByName}`}>
                       {u.frId} · {u.uploadedByName}
                     </span>
                   </span>
@@ -235,7 +235,7 @@ export default function FranchiseUploadsPage() {
                   u.siteId ? (
                     <span className="block whitespace-nowrap tabular-nums">
                       <span className="block">{u.siteId}</span>
-                      <span className="block text-[11px] text-muted">{u.atmId}</span>
+                      <span className="block text-caption text-muted">{u.atmId}</span>
                     </span>
                   ) : (
                     <span className="text-subtle">—</span>
@@ -247,7 +247,7 @@ export default function FranchiseUploadsPage() {
                 cell: (u: FranchiseUpload) => (
                   <span className="block">
                     <span className="block font-medium whitespace-nowrap text-ink">{what(u)}</span>
-                    <span className="block max-w-[14rem] truncate text-[11px] text-muted">{u.title || u.docNumber || ''}</span>
+                    <span className="block max-w-[14rem] truncate text-caption text-muted">{u.title || u.docNumber || ''}</span>
                   </span>
                 ),
               },
@@ -255,7 +255,7 @@ export default function FranchiseUploadsPage() {
                 key: 'file',
                 header: 'File',
                 cell: (u: FranchiseUpload) => (
-                  <button type="button" className="inline-flex max-w-[12rem] items-center gap-1 truncate text-[13px] text-brand-700 hover:underline" onClick={() => void fetchFile(u)} title={u.file.name}>
+                  <button type="button" className="inline-flex max-w-[12rem] items-center gap-1 truncate text-body text-brand-700 hover:underline" onClick={() => void fetchFile(u)} title={u.file.name}>
                     {u.file.name}
                   </button>
                 ),
@@ -268,7 +268,7 @@ export default function FranchiseUploadsPage() {
                     <Badge tone={TONE[u.status]} dot>
                       {u.status === 'Pending Verification' ? 'To review' : u.status}
                     </Badge>
-                    {u.reviewedByName ? <span className="mt-0.5 block max-w-[12rem] truncate text-[11px] text-muted" title={`${u.reviewedByName}${u.reviewRemark ? ` · ${u.reviewRemark}` : ''}`}>{u.reviewedByName}{u.reviewRemark ? ` · ${u.reviewRemark}` : ''}</span> : null}
+                    {u.reviewedByName ? <span className="mt-0.5 block max-w-[12rem] truncate text-caption text-muted" title={`${u.reviewedByName}${u.reviewRemark ? ` · ${u.reviewRemark}` : ''}`}>{u.reviewedByName}{u.reviewRemark ? ` · ${u.reviewRemark}` : ''}</span> : null}
                   </span>
                 ),
               },
@@ -279,15 +279,15 @@ export default function FranchiseUploadsPage() {
                 cell: (u: FranchiseUpload) =>
                   u.status === 'Pending Verification' && canReview ? (
                     <span className="flex gap-1 whitespace-nowrap">
-                      <Button size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject', u })}>
+                      <Button size="sm" icon="x" onClick={() => setAct({ kind: 'reject', u })} variant="danger-outline">
                         Reject
                       </Button>
-                      <Button size="sm" icon="check" onClick={() => setAct({ kind: 'approve', u })}>
+                      <Button size="sm" icon="check" onClick={() => setAct({ kind: 'approve', u })} variant="success-outline">
                         Approve
                       </Button>
                     </span>
                   ) : u.reviewedAt ? (
-                    <span className="text-[11px] whitespace-nowrap text-muted">{fmtDateTime(u.reviewedAt)}</span>
+                    <span className="text-caption whitespace-nowrap text-muted">{fmtDateTime(u.reviewedAt)}</span>
                   ) : null,
               },
             ]}
@@ -310,7 +310,7 @@ export default function FranchiseUploadsPage() {
               </Button>
               {open.status === 'Pending Verification' && canReview ? (
                 <>
-                  <Button variant="danger-soft" icon="x" onClick={() => (setAct({ kind: 'reject', u: open }), setOpen(null))}>
+                  <Button variant="danger-outline" icon="x" onClick={() => (setAct({ kind: 'reject', u: open }), setOpen(null))}>
                     Reject
                   </Button>
                   <Button icon="check" onClick={() => (setAct({ kind: 'approve', u: open }), setOpen(null))}>
@@ -393,7 +393,7 @@ function ReviewDialog({ act, onClose, onDone }: { act: Act; onClose: () => void;
       description={`${act.u.franchiseName} · ${what(act.u)} · ${act.u.file.name}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant={reject ? 'danger' : 'primary'} loading={busy} onClick={save}>

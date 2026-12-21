@@ -191,7 +191,7 @@ export default function RpRollsList() {
       {(() => {
         const note = `Manage RP roll dispatch, courier and delivery details.${!apiEnabled ? ' Sample data — not saved to the server: without a server connection this register is a demo sheet kept in this browser only.' : ''}`
         return (
-          <div className="-mt-1 mb-2 flex shrink-0 items-center gap-3 text-[12px]">
+          <div className="-mt-1 mb-2 flex shrink-0 items-center gap-3 text-label">
             <p className={`min-w-0 flex-1 truncate ${apiEnabled ? 'text-muted' : 'text-warning-700'}`} title={note}>
               {note}
             </p>
@@ -200,7 +200,7 @@ export default function RpRollsList() {
       })()}
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -268,7 +268,7 @@ export default function RpRollsList() {
               { key: 'addr', header: head('Delivery Address', 'frAddressWithPin'), cell: (r: RpRollRecord) => <span className="block max-w-64 truncate" title={r.frAddressWithPin}>{r.frAddressWithPin}</span> },
               { key: 'disp', header: head('Dispatch Date', 'dispatchDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchDate}</span> },
               { key: 'courier', header: head('Logistic Name', 'dispatchedViaCourierName'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.dispatchedViaCourierName}</span> },
-              { key: 'docket', header: head('Docket No.', 'docketNo'), cell: (r: RpRollRecord) => <span className="font-mono text-[12px] whitespace-nowrap">{r.docketNo}</span> },
+              { key: 'docket', header: head('Docket No.', 'docketNo'), cell: (r: RpRollRecord) => <span className="font-mono text-label whitespace-nowrap">{r.docketNo}</span> },
               { key: 'del', header: head('Delivery Date', 'deliveryStatusDate'), cell: (r: RpRollRecord) => <span className="whitespace-nowrap">{r.deliveryStatusDate}</span> },
               { key: 'status', header: head('Current Status', 'status'), cell: (r: RpRollRecord) => <DeliveryBadge status={statusOf(r)} /> },
               {
@@ -277,19 +277,19 @@ export default function RpRollsList() {
                 ...PIN_ACTIONS,
                 cell: (r: RpRollRecord) => (
                   <span className="inline-flex gap-1 whitespace-nowrap">
-                    <Button size="sm" variant="secondary" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={(e: React.MouseEvent) => (e.stopPropagation(), setViewing(r))}>
+                    <Button size="sm" icon="eye" aria-label={`View ${r.atmId}`} title="View dispatch details" onClick={(e: React.MouseEvent) => (e.stopPropagation(), setViewing(r))} variant="brand-outline">
                       View
                     </Button>
                     {apiEnabled ? (
-                      <Button size="sm" variant="secondary" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.docketNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setFilling(r))}>
+                      <Button size="sm" icon="edit" aria-label={`Fill dispatch ${r.atmId}`} title={r.source === 'Franchise App' && !r.docketNo ? 'Fill the dispatch for this franchise request' : 'Edit dispatch details'} onClick={(e: React.MouseEvent) => (e.stopPropagation(), setFilling(r))} variant="edit-outline">
                         Edit
                       </Button>
                     ) : (
-                      <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit in the entry form" onClick={(e: React.MouseEvent) => (e.stopPropagation(), navigate(editPath(r)))}>
+                      <Button size="sm" icon="edit" aria-label={`Edit ${r.atmId}`} title="Edit in the entry form" onClick={(e: React.MouseEvent) => (e.stopPropagation(), navigate(editPath(r)))} variant="edit-outline">
                         Edit
                       </Button>
                     )}
-                    <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={(e: React.MouseEvent) => (e.stopPropagation(), askDelete(r))}>
+                    <Button size="sm" icon="trash" aria-label={`Delete ${r.atmId}`} title="Delete record" onClick={(e: React.MouseEvent) => (e.stopPropagation(), askDelete(r))} variant="danger-outline">
                       Delete
                     </Button>
                   </span>
@@ -354,7 +354,7 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" icon="edit" onClick={onEdit}>
+          <Button variant="edit-outline" icon="edit" onClick={onEdit}>
             Edit in entry form
           </Button>
           <Button onClick={onClose}>Close</Button>
@@ -399,7 +399,7 @@ function EmailModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button icon="send" onClick={send}>Send report</Button>
         </>
       }
@@ -412,7 +412,7 @@ function EmailModal({ onClose }: { onClose: () => void }) {
         <Field label="Additional notes / remarks">
           <Textarea rows={3} value={notes} onChange={onSelect(setNotes)} placeholder="Dispatch notes, recipient instructions or references…" />
         </Field>
-        <p className="text-[12px] text-muted">The consolidated RP rolls CSV and active dispatches would be attached to this email.</p>
+        <p className="text-label text-muted">The consolidated RP rolls CSV and active dispatches would be attached to this email.</p>
       </div>
     </Modal>
   )
@@ -458,7 +458,7 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
               {result.created.length} of {result.total} row(s) saved{result.errors.length ? `, ${result.errors.length} with errors (not saved)` : ''}.
             </Alert>
             {result.errors.length ? (
-              <ul className="max-h-56 space-y-1 overflow-auto rounded-lg border border-line p-2 text-[12px]">
+              <ul className="max-h-56 space-y-1 overflow-auto rounded-lg border border-line p-2 text-label">
                 {result.errors.map((e) => (
                   <li key={e.line}>
                     <b className="tabular-nums">Row {e.line}</b>: {e.message}
@@ -478,8 +478,8 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
                 setFile(f)
               }}
             />
-            <p className="text-[12px] text-muted">Required per row: ATM ID, Logistic Name, Docket No. and Dispatch Date (POD Number and Machine Type optional; machine type defaults from the Site Master). Franchise, state and PIN come from the Site Master.</p>
-            <div className="flex items-center justify-between text-[12px] text-muted">
+            <p className="text-label text-muted">Required per row: ATM ID, Logistic Name, Docket No. and Dispatch Date (POD Number and Machine Type optional; machine type defaults from the Site Master). Franchise, state and PIN come from the Site Master.</p>
+            <div className="flex items-center justify-between text-label text-muted">
               <span>Need the standard template?</span>
               <Button size="sm" variant="secondary" icon="download" onClick={onSample}>Download sample CSV</Button>
             </div>
@@ -561,7 +561,7 @@ function DeleteModal({ record, onClose }: { record: RpRollRecord; onClose: () =>
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button variant="danger" loading={busy} onClick={() => void submit()}>Delete</Button>
         </>
       }
@@ -612,7 +612,7 @@ function FillDispatchModal({ record, onClose, onSaved }: { record: RpRollRecord;
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button icon="send" loading={busy} onClick={() => void save()}>Save dispatch</Button>
         </>
       }

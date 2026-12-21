@@ -75,7 +75,7 @@ export function DocViewer({ doc, onClose }: { doc: Doc; onClose: () => void }) {
               Fit
             </Button>
           </span>
-          <Button variant="secondary" icon="externalLink" disabled={!file} onClick={() => file && window.open(file.url, '_blank', 'noopener')}>
+          <Button variant="brand-outline" icon="externalLink" disabled={!file} onClick={() => file && window.open(file.url, '_blank', 'noopener')}>
             Open in new tab
           </Button>
           <Button onClick={onClose}>Close</Button>
@@ -97,7 +97,7 @@ export function DocViewer({ doc, onClose }: { doc: Doc; onClose: () => void }) {
         ) : file.kind === 'pdf' ? (
           <iframe title={doc.title} src={`${file.url}#toolbar=0&view=FitH`} className="block border-0" style={{ width: `${pct}%`, height: `${pct}%` }} />
         ) : (
-          <div className="grid h-full place-items-center p-6 text-center text-[13px] text-muted">
+          <div className="grid h-full place-items-center p-6 text-center text-body text-muted">
             This file type ({file.type || 'unknown'}) cannot be shown here. Use “Open in new tab”.
           </div>
         )}
@@ -114,7 +114,7 @@ function Watermark({ text }: { text: string }) {
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden select-none">
       <div className="absolute -inset-1/2 flex rotate-[-30deg] flex-wrap content-start gap-x-16 gap-y-14 opacity-[0.13]">
         {Array.from({ length: 60 }, (_, i) => (
-          <span key={i} className="text-sm font-semibold whitespace-nowrap text-ink">
+          <span key={i} className="text-body font-semibold whitespace-nowrap text-ink">
             {text}
           </span>
         ))}

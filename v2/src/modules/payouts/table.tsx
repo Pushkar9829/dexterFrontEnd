@@ -88,7 +88,7 @@ export function XTable<T>({
       {title && !fill ? <CardHeader title={title} description={description} /> : null}
       <div className={fill ? 'flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2' : 'flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2'}>
         {title && fill ? (
-          <span className="max-w-[22rem] min-w-0 shrink truncate text-[13px] font-semibold text-ink" title={typeof description === 'string' ? description : undefined}>
+          <span className="max-w-[22rem] min-w-0 shrink truncate text-body font-semibold text-ink" title={typeof description === 'string' ? description : undefined}>
             {title}
           </span>
         ) : null}
@@ -106,16 +106,16 @@ export function XTable<T>({
         ) : null}
         <div className={fill ? 'ml-auto flex shrink-0 items-center gap-2' : 'ml-auto flex flex-wrap items-center gap-2'}>
           {toolbar}
-          <Button variant="secondary" size="sm" icon="download" onClick={download} title="Download the filtered rows as CSV">Download</Button>
+          <Button variant="secondary" size="sm" icon="download" onClick={download} title="Download the filtered rows as CSV">Export CSV</Button>
         </div>
       </div>
       {slice.length ? (
         <div className={fill ? 'scrollbar-thin min-h-0 flex-1 overflow-auto' : 'scrollbar-thin min-h-0 overflow-auto'}>
-          <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth }}>
+          <table className="w-full border-separate border-spacing-0 text-left text-body" style={{ minWidth }}>
             <thead>
               <tr>
                 {cols.map((c) => (
-                  <th key={c.label} scope="col" className={`sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800 ${isNumeric(c.kind) ? 'text-right' : ''}`}>
+                  <th key={c.label} scope="col" className={`sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800 ${isNumeric(c.kind) ? 'text-right' : ''}`}>
                     {c.label}
                   </th>
                 ))}
@@ -189,7 +189,7 @@ export function RowSel({ label, value, onChange, options, all }: { label: string
 /** Label / value pairs in two columns (drill-down dialogs). */
 export function Kv({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-body sm:grid-cols-2">
       {items.map(([k, v]) => (
         <div key={k} className="flex justify-between gap-3 border-b border-line py-1">
           <dt className="text-muted">{k}</dt>
@@ -253,8 +253,8 @@ export function FileField({ label, value, onChange, accept, maxMb = 5, required,
         <div className="flex items-center gap-3 rounded-lg border border-success-600/20 bg-success-50 px-3 py-2">
           <Icon name="checkCircle" size={16} className="shrink-0 text-success-600" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium text-ink">{value.name}</div>
-            <div className={`text-[11px] ${value.error ? 'text-danger-700' : 'text-muted'}`}>{fmtSize(value.size)} · {value.uploading ? 'Uploading…' : value.error ? `Upload failed: ${value.error}` : 'Uploaded'}</div>
+            <div className="truncate text-body font-medium text-ink">{value.name}</div>
+            <div className={`text-caption ${value.error ? 'text-danger-700' : 'text-muted'}`}>{fmtSize(value.size)} · {value.uploading ? 'Uploading…' : value.error ? `Upload failed: ${value.error}` : 'Uploaded'}</div>
           </div>
           {!disabled ? <Button variant="ghost" size="icon-sm" icon="x" onClick={() => onChange(null)} aria-label="Remove file" /> : null}
         </div>
@@ -267,12 +267,12 @@ export function FileField({ label, value, onChange, accept, maxMb = 5, required,
           onKeyDown={(e) => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ref.current?.click() } }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (!disabled) take(e.dataTransfer.files?.[0]) }}
-          className={`flex items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-[13px] ${disabled ? 'cursor-not-allowed border-line bg-sunken opacity-70' : 'cursor-pointer border-line-strong bg-paper hover:border-brand-200 hover:bg-brand-50/50'}`}
+          className={`flex items-center gap-3 rounded-lg border border-dashed px-3 py-2 text-body ${disabled ? 'cursor-not-allowed border-line bg-sunken opacity-70' : 'cursor-pointer border-line-strong bg-paper hover:border-brand-200 hover:bg-brand-50/50'}`}
         >
           <Icon name="file" size={16} className="shrink-0 text-brand-600" />
           <span className="min-w-0">
             <span className="block font-medium text-ink">Click to upload or drag a file</span>
-            <span className="block text-[11px] text-muted">{accept ? `${accept.replace(/\./g, '').replace(/,/g, ', ').toUpperCase()} · ` : ''}max {maxMb} MB</span>
+            <span className="block text-caption text-muted">{accept ? `${accept.replace(/\./g, '').replace(/,/g, ', ').toUpperCase()} · ` : ''}max {maxMb} MB</span>
           </span>
           <input ref={ref} type="file" className="sr-only" accept={accept} disabled={disabled} onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
         </div>
@@ -293,13 +293,13 @@ export function GridTable<T>({ cols, rows, rowKey, onRowClick, footer = false, m
   const pages = Math.max(1, Math.ceil(rows.length / limit))
   const cur = Math.min(page, pages)
   const slice = rows.slice((cur - 1) * limit, cur * limit)
-  const th = 'sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+  const th = 'sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
   return (
     <Card className={fill ? 'flex min-h-60 min-w-0 flex-1 flex-col overflow-hidden' : 'flex min-w-0 flex-col overflow-hidden'}>
       {toolbar ? <div className={fill ? 'flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2' : 'flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2'}>{toolbar}</div> : null}
       {rows.length ? (
         <div className={fill ? 'scrollbar-thin min-h-0 flex-1 overflow-auto' : 'scrollbar-thin min-h-0 overflow-auto'}>
-          <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth }}>
+          <table className="w-full border-separate border-spacing-0 text-left text-body" style={{ minWidth }}>
             <thead>
               <tr>
                 {cols.map((c) => (

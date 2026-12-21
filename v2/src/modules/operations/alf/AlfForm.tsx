@@ -14,7 +14,7 @@ import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { onSelect, todayIso } from '../shared'
 
-const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading' }, { label: 'ALF register', to: '/operations/alf' }]
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading-overview' }, { label: 'ALF register', to: '/operations/alf' }]
 
 export default function AlfForm() {
   const [params] = useSearchParams()
@@ -73,7 +73,7 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
       <>
         {header}
         <Card className="p-6">
-          <EmptyState icon="lock" title="Can no longer be edited" description={`${existing.id} is ${existing.status}.`} action={<LinkButton to={`/operations/alf?record=${existing.id}`} variant="secondary" size="sm">Open the request</LinkButton>} />
+          <EmptyState icon="lock" title="Can no longer be edited" description={`${existing.id} is ${existing.status}.`} action={<LinkButton to={`/operations/alf?record=${existing.id}`} variant="brand-outline" size="sm">Open the request</LinkButton>} />
         </Card>
       </>
     )
@@ -95,27 +95,9 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
       <PageHeader
         title={title}
         breadcrumbs={[...CRUMBS, { label: editId ?? 'New request' }]}
+        info="Request → CRM / Ops verification → submit for email → disbursement → cash loading mapping → recovery / adjustment → closed."
         meta={<Badge tone="warning">Self Funding only</Badge>}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => navigate('/operations/alf')}>
-              Cancel
-            </Button>
-            <Button variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={() => void save('draft', false, false)}>
-              Save draft
-            </Button>
-            <Button variant={onBehalf ? 'primary' : 'secondary'} icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => void save('submit', true, false)}>
-              {onBehalf ? 'Submit on behalf of franchise' : 'Submit (authorised user)'}
-            </Button>
-            {!onBehalf ? (
-              <Button icon="send" loading={busy === 'fr'} disabled={!!busy} onClick={() => void save('fr', true, true)}>
-                Submit as franchise
-              </Button>
-            ) : null}
-          </>
-        }
       />
-      <p className="text-[12px] text-muted">Request → CRM / Ops verification → submit for email → disbursement → cash loading mapping → recovery / adjustment → closed.</p>
 
       <Card>
         <CardHeader title="Site and franchise" description="From the masters" />
@@ -186,6 +168,25 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
           <Field label="Remarks" className="sm:col-span-2">
             <Textarea rows={2} value={remarks} onChange={onSelect(setRemarks)} />
           </Field>
+        </div>
+      </Card>
+      {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
+      <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+        <Button icon="x" onClick={() => navigate('/operations/alf')} variant="danger-outline">
+          Cancel
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={() => void save('draft', false, false)} variant="brand-outline">
+            Save draft
+          </Button>
+          <Button variant={onBehalf ? 'primary' : 'secondary'} icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => void save('submit', true, false)}>
+            {onBehalf ? 'Submit on behalf of franchise' : 'Submit (authorised user)'}
+          </Button>
+          {!onBehalf ? (
+            <Button icon="send" loading={busy === 'fr'} disabled={!!busy} onClick={() => void save('fr', true, true)}>
+              Submit as franchise
+            </Button>
+          ) : null}
         </div>
       </Card>
     </div>

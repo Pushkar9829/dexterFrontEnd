@@ -79,7 +79,7 @@ function cellOf(c: SheetCol, r: Row): ReactNode {
       return (
         <span className="block whitespace-normal">
           {v}
-          {t !== null ? <span className="block text-[10px] text-muted">= {inr(t)}</span> : null}
+          {t !== null ? <span className="block text-caption text-muted">= {inr(t)}</span> : null}
         </span>
       )
     }
@@ -122,7 +122,7 @@ function ColumnFilter({ c, ctx }: { c: SheetCol; ctx: Ctx }) {
   const ref = useOutside(true, () => ctx.setOpenFilter(null), `[data-colfilter="${c.key}"]`)
   return (
     <div ref={ref} className="absolute top-full right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-paper p-2.5 text-left font-normal shadow-lg">
-      <div className="mb-1.5 text-[11px] text-muted">Filter · {c.label}</div>
+      <div className="mb-1.5 text-caption text-muted">Filter · {c.label}</div>
       <Input
         autoFocus
         aria-label={`Filter ${c.label}`}
@@ -158,10 +158,10 @@ function BandTable({ band, lead, start, rows, ctx }: { band: SheetBand; lead: Sh
   const narrow = (c: SheetCol) => c.key === 'sn'
   return (
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0 text-[12px] text-ink">
+      <table className="w-full border-separate border-spacing-0 text-label text-ink">
         <thead>
           {groups.length ? (
-            <tr className="text-[11px]">
+            <tr className="text-caption">
               {groups.map((g, i) => (
                 <th key={i} colSpan={g.span} className={`border-b border-line px-2.5 py-1.5 text-left font-normal ${i % 2 ? 'bg-brand-50 text-brand-700' : 'bg-sunken text-muted'}`}>
                   {g.label ? (
@@ -174,7 +174,7 @@ function BandTable({ band, lead, start, rows, ctx }: { band: SheetBand; lead: Sh
               ))}
             </tr>
           ) : null}
-          <tr className="bg-sunken text-[10px] leading-5 text-muted">
+          <tr className="bg-sunken text-caption leading-5 text-muted">
             {cols.map((x) => (
               <th key={x.c.key} className="border-r border-b border-line text-center font-normal last:border-r-0">
                 {x.l}
@@ -190,15 +190,15 @@ function BandTable({ band, lead, start, rows, ctx }: { band: SheetBand; lead: Sh
               return (
                 <th
                   key={c.key}
-                  className={`relative border-r border-b border-line text-left text-[11px] font-semibold last:border-r-0 ${ctx.cards ? 'py-2.5' : 'py-2'} ${narrow(c) ? 'px-2' : 'px-2.5'} ${isNum(c) ? 'text-right' : ''}`}
+                  className={`relative border-r border-b border-line text-left text-caption font-semibold last:border-r-0 ${ctx.cards ? 'py-2.5' : 'py-2'} ${narrow(c) ? 'px-2' : 'px-2.5'} ${isNum(c) ? 'text-right' : ''}`}
                   style={{ minWidth: narrow(c) ? 48 : (c.width ?? 140) }}
                 >
                   <div className="flex items-start gap-1">
                     <div className="min-w-0 leading-snug whitespace-normal">
-                      {!band.groupRow && c.group ? <div className="mb-0.5 text-[10px] font-semibold text-brand-700">{c.group}</div> : null}
+                      {!band.groupRow && c.group ? <div className="mb-0.5 text-caption font-semibold text-brand-700">{c.group}</div> : null}
                       <div className={ctx.cards ? 'text-ink' : 'text-brand-800'}>{c.label}</div>
                       {c.hi ? (
-                        <div lang="hi" className="mt-1 text-[10px] font-normal text-muted">
+                        <div lang="hi" className="mt-1 text-caption font-normal text-muted">
                           {c.hi}
                         </div>
                       ) : null}
@@ -261,7 +261,7 @@ function BandTable({ band, lead, start, rows, ctx }: { band: SheetBand; lead: Sh
 
 function BandHeader({ band, range, right }: { band: SheetBand; range: string; right?: string }) {
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-brand-50/60 px-3.5 py-2 text-[11px]">
+    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-brand-50/60 px-3.5 py-2 text-caption">
       <span className="font-semibold text-brand-700">{band.title}</span>
       <span className="text-muted">{[band.pre, `Source columns ${range}`, band.extra].filter(Boolean).join(' · ')}</span>
       {right ? <span className="text-muted sm:ml-auto">{right}</span> : null}
@@ -383,8 +383,8 @@ export function Sheet({
   const toolbarEl = (label: string) => (
     <div ref={panelRef} className="relative flex min-h-12 flex-wrap items-center gap-2 border-b border-line bg-paper px-3.5 py-2">
       <Icon name="list" size={15} className="text-brand-600" />
-      <span className="text-[13px] font-semibold text-ink">{label}</span>
-      {countLabel ? <span className="text-[12px] text-muted">{countLabel}</span> : null}
+      <span className="text-body font-semibold text-ink">{label}</span>
+      {countLabel ? <span className="text-label text-muted">{countLabel}</span> : null}
       <SearchInput
         className="w-full sm:w-60"
         value={query}
@@ -411,14 +411,14 @@ export function Sheet({
       </div>
       {panel === 'filters' ? (
         <div className="absolute top-full right-4 z-30 mt-1 w-72 rounded-lg border border-line bg-paper p-3 shadow-lg">
-          <div className="mb-2 text-[11px] font-semibold text-muted">Filters</div>
-          {filterPanel ? <div className="flex flex-col gap-2">{filterPanel}</div> : <p className="text-[12px] text-muted">Use search to filter this report.</p>}
+          <div className="mb-2 text-caption font-semibold text-muted">Filters</div>
+          {filterPanel ? <div className="flex flex-col gap-2">{filterPanel}</div> : <p className="text-label text-muted">Use search to filter this report.</p>}
         </div>
       ) : null}
       {panel === 'columns' ? (
         <div className="absolute top-full right-4 z-30 mt-1 max-h-80 w-64 overflow-y-auto rounded-lg border border-line bg-paper p-2 shadow-lg">
           {[...lead, ...bands.flatMap((b) => b.cols)].map((c, i) => (
-            <label key={c.key + i} className="flex items-center gap-2 rounded px-2 py-1.5 text-[13px] hover:bg-sunken">
+            <label key={c.key + i} className="flex items-center gap-2 rounded px-2 py-1.5 text-body hover:bg-sunken">
               <input
                 type="checkbox"
                 checked={!hidden.has(c.key)}
@@ -459,7 +459,7 @@ export function Sheet({
           <section key={b.title} className="overflow-hidden rounded-xl border border-line bg-paper">
             <BandHeader band={b} range={rangeOf(b, i)} right={bandRight?.(b, i)} />
             {showToolbar(i) ? toolbarEl(b.toolbarTitle ?? title) : null}
-            <div className="flex min-h-8 items-center justify-between gap-2 border-b border-line px-3.5 py-1.5 text-[11px] text-muted">
+            <div className="flex min-h-8 items-center justify-between gap-2 border-b border-line px-3.5 py-1.5 text-caption text-muted">
               <span className="font-semibold text-ink-soft">
                 {processed.length} {noun}
               </span>
@@ -467,10 +467,10 @@ export function Sheet({
             </div>
             <BandTable band={b} lead={i === 0 || repeatLead ? lead : []} start={starts[i]} rows={visible} ctx={ctx} />
             {emptyBlock}
-            <div className="border-t border-line px-3.5 py-2 text-[11px] text-muted">
+            <div className="border-t border-line px-3.5 py-2 text-caption text-muted">
               All {processed.length} {noun} visible · Blank cells preserved
             </div>
-            {b.footer ? <div className="border-t border-line bg-sunken/60 px-3.5 py-2 text-[11px] text-muted">{b.footer}</div> : null}
+            {b.footer ? <div className="border-t border-line bg-sunken/60 px-3.5 py-2 text-caption text-muted">{b.footer}</div> : null}
           </section>
         ))}
       </div>
@@ -483,7 +483,7 @@ export function Sheet({
           {!hideBandHeader ? <BandHeader band={b} range={rangeOf(b, i)} right={bandRight?.(b, i)} /> : null}
           {showToolbar(i) ? toolbarEl(b.toolbarTitle ?? title) : null}
           {i === 0 && strip ? (
-            <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-b border-line bg-brand-50/60 px-3.5 py-1.5 text-[11px]">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-b border-line bg-brand-50/60 px-3.5 py-1.5 text-caption">
               <span className="font-semibold text-brand-700">{strip.left}</span>
               <span className="text-muted">{strip.right}</span>
             </div>
@@ -506,7 +506,7 @@ export function Sheet({
         />
       ) : null}
       {footer ? (
-        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/60 px-3.5 py-1.5 text-[11px] text-muted">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/60 px-3.5 py-1.5 text-caption text-muted">
           <span>{footer.left}</span>
           <span className="text-brand-700">{footer.right}</span>
         </div>

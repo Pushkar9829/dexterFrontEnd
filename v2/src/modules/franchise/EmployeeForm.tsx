@@ -134,7 +134,7 @@ function NotFound({ error, onRetry }: { error?: string | null; onRetry?: () => v
             title="Employee record not found"
             description="It may have been deleted, or the link is wrong."
             action={
-              <Link to="/onboarding/users" className="text-[13px] text-brand-700 hover:underline">
+              <Link to="/onboarding/users" className="text-body text-brand-700 hover:underline">
                 Back to employees
               </Link>
             }
@@ -311,7 +311,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
   const submitLabel = isNew ? 'Submit for approval' : 'Save changes'
   const actions = (
     <>
-      <Button variant="secondary" size="sm" icon="x" onClick={() => navigate('/onboarding/users')}>
+      <Button variant="danger-outline" size="sm" icon="x" onClick={() => navigate('/onboarding/users')}>
         Cancel
       </Button>
       <Button variant="secondary" size="sm" icon="checkCircle" onClick={onValidate}>
@@ -360,8 +360,8 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
           <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName || 'New employee'} size={48} />}
-              <div className="min-w-0 text-[12px]">
-                <p className="truncate text-[13px] font-semibold text-ink">{emp.fullName || 'New employee'}</p>
+              <div className="min-w-0 text-label">
+                <p className="truncate text-body font-semibold text-ink">{emp.fullName || 'New employee'}</p>
                 <p className="truncate text-muted">{emp.designation || '—'}</p>
                 <p className="text-muted tabular-nums">{codeShown(emp.employeeCode)}</p>
               </div>
@@ -432,13 +432,13 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
                   {emp.photoUrl ? 'Replace' : 'Upload photo'}
                 </Button>
                 {emp.photoUrl ? (
-                  <Button size="sm" variant="ghost" onClick={() => set('photoUrl', '')}>
+                  <Button size="sm" variant="danger-outline" onClick={() => set('photoUrl', '')}>
                     Remove
                   </Button>
                 ) : null}
               </div>
-              <span className="text-[11px] text-muted">JPG, PNG (max 2 MB)</span>
-              {apiEnabled ? <span className="text-[11px] text-warning-700">Kept in this browser only; the photo is not sent to the server.</span> : null}
+              <span className="text-caption text-muted">JPG, PNG (max 2 MB)</span>
+              {apiEnabled ? <span className="text-caption text-warning-700">Kept in this browser only; the photo is not sent to the server.</span> : null}
             </div>
           </div>
         </Card>
@@ -508,7 +508,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
               <Field label="Residential / communication address" className="sm:col-span-3">
                 <Textarea rows={2} value={emp.residentialAddress} onChange={text('residentialAddress')} placeholder="Enter residential / communication address" />
               </Field>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-brand-700 sm:col-span-3">
+              <label className="flex cursor-pointer items-center gap-2 text-body font-medium text-brand-700 sm:col-span-3">
                 <input type="checkbox" checked={emp.sameAsPermanent} onChange={(e) => set('sameAsPermanent', e.target.checked)} className="h-4 w-4 accent-brand-600" />
                 Communication address same as permanent address
               </label>
@@ -618,7 +618,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             <Field label="Live tracking">
               <div className="flex h-8 items-center gap-2">
                 <Switch checked={emp.liveTracking} onChange={(v: boolean) => set('liveTracking', v)} label="Live tracking" />
-                <span className="text-[13px] text-ink">{emp.liveTracking ? 'Enabled' : 'Disabled'}</span>
+                <span className="text-body text-ink">{emp.liveTracking ? 'Enabled' : 'Disabled'}</span>
               </div>
             </Field>
             <Field label="Skills" className="sm:col-span-2 xl:col-span-4">
@@ -635,7 +635,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
                   value=""
                   aria-label="Add skill"
                   onChange={(e) => e.target.value && !emp.skills.includes(e.target.value) && set('skills', [...emp.skills, e.target.value])}
-                  className="h-6 min-w-[120px] flex-1 bg-transparent text-[12px] text-muted outline-none"
+                  className="h-6 min-w-[120px] flex-1 bg-transparent text-label text-muted outline-none"
                 >
                   <option value="">+ Add skill…</option>
                   {skillOpts.filter((s) => !emp.skills.includes(s.value)).map((s) => (
@@ -771,7 +771,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
                   placeholder="************5678"
                   className="pr-9"
                 />
-                <button type="button" aria-label={showAccount ? 'Hide account number' : 'Show account number'} onClick={() => setShowAccount((v) => !v)} className="absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-medium text-brand-700 hover:underline">
+                <button type="button" aria-label={showAccount ? 'Hide account number' : 'Show account number'} onClick={() => setShowAccount((v) => !v)} className="absolute top-1/2 right-2 -translate-y-1/2 text-caption font-medium text-brand-700 hover:underline">
                   {showAccount ? 'Hide' : 'Show'}
                 </button>
               </div>
@@ -801,14 +801,14 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 560px))' }} />
         {/* Bottom action bar (as the current form). 19.12.2026: pinned to the bottom while the sections scroll, as Security policy's save bar */}
         <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-          <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/onboarding/users')}>
+          <Button size="sm" icon="arrowLeft" onClick={() => navigate('/onboarding/users')} variant="danger-outline">
             Back to staff list
           </Button>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" size="sm" icon="checkCircle" onClick={onValidate}>
               Validate form
             </Button>
-            <Button variant="secondary" size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft}>
+            <Button size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft} variant="brand-outline">
               Save draft
             </Button>
             <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={onSubmit}>

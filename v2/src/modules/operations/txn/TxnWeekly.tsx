@@ -71,7 +71,7 @@ export default function TxnWeekly({ records }: { records: TxnRecord[] }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-end gap-2 border-b border-line px-3 py-2 text-[12px] [&>label]:min-w-[8rem] [&>label]:flex-1">
+      <div className="flex shrink-0 flex-wrap items-end gap-2 border-b border-line px-3 py-2 text-label [&>label]:min-w-[8rem] [&>label]:flex-1">
         <label className="grid gap-1">
           <span className="font-medium text-muted">Week Start Date</span>
           <Input type="date" value={start} onChange={onSelect((v) => (setWs(v), setPage(1)))} />
@@ -98,18 +98,18 @@ export default function TxnWeekly({ records }: { records: TxnRecord[] }) {
             </Select>
           </label>
         ))}
-        <Button size="sm" variant="secondary" icon="x" className="!flex-none" onClick={reset}>
+        <Button size="sm" variant="edit-outline" icon="x" className="!flex-none" onClick={reset}>
           Reset
         </Button>
       </div>
-      <p className="shrink-0 border-b border-line bg-sunken/40 px-3 py-1.5 text-[12px] font-semibold text-ink">
+      <p className="shrink-0 border-b border-line bg-sunken/40 px-3 py-1.5 text-label font-semibold text-ink">
         TXNs Data History - Weekly Report{days.length ? ` (${dm(days[0])} - ${dm(days[6])})` : ''}
       </p>
       {!shown.length ? (
         <EmptyState icon="database" title="No transaction records for this week" description="Pick another week or clear the filters." />
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full min-w-[1000px] border-collapse text-[12px]">
+          <table className="w-full min-w-[1000px] border-collapse text-label">
             <thead className="sticky top-0 z-10 bg-brand-700 text-white">
               <tr>
                 <th className={`${th} w-12 text-center`}>S.N.</th>
@@ -119,7 +119,7 @@ export default function TxnWeekly({ records }: { records: TxnRecord[] }) {
                 {days.map((d) => (
                   <th key={d} className={`${th} text-center`}>
                     <span className="block">{dm(d)}</span>
-                    <span className="block text-[10.5px] font-normal opacity-80">{weekday(d)}</span>
+                    <span className="block text-caption font-normal opacity-80">{weekday(d)}</span>
                   </th>
                 ))}
               </tr>
@@ -133,7 +133,7 @@ export default function TxnWeekly({ records }: { records: TxnRecord[] }) {
                       <>
                         <td rowSpan={PARTICULARS.length} className={`${td} text-center align-top text-muted tabular-nums`}>{(page - 1) * limit + ai + 1}</td>
                         <td rowSpan={PARTICULARS.length} className={`${td} align-top`}>
-                          <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => navigate(`/operations/txn-data?tab=records&q=${encodeURIComponent(atmId)}`)}>
+                          <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => navigate(`/operations/transaction-data?tab=records&q=${encodeURIComponent(atmId)}`)}>
                             {atmId}
                           </button>
                         </td>

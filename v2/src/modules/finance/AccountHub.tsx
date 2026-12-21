@@ -12,8 +12,8 @@ const ACR = '/finance/settlement-bank/ac-change-request'
 function Section({ title, note, links, tag }: { title: string; note: string; links: NavLink[]; tag: string }) {
   return (
     <section className="mb-6">
-      <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
-      <p className="mb-3 text-[12px] text-muted">{note}</p>
+      <h2 className="text-body font-semibold uppercase tracking-wide text-muted">{title}</h2>
+      <p className="mb-3 text-label text-muted">{note}</p>
       <HubTiles links={links} tag={tag} />
     </section>
   )
@@ -22,7 +22,7 @@ function Section({ title, note, links, tag }: { title: string; note: string; lin
 export function SettlementAccountHub() {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Settlement account" meta={<span className="text-[12px] text-muted">Linked with the Site Master</span>} />
+      <PageHeader title="Settlement account" meta={<span className="text-label text-muted">Linked with the Site Master</span>} />
       <Section
         title="New account mapping"
         note="Enter the ATM ID; site, franchisee and address come from the Site Master. On approval the site's settlement account is updated."
@@ -59,7 +59,7 @@ export function SettlementAccountHub() {
 export function PayoutAccountHub() {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Payout account" meta={<span className="text-[12px] text-muted">Linked with the Site Master</span>} />
+      <PageHeader title="Payout account" meta={<span className="text-label text-muted">Linked with the Site Master</span>} />
       <Section
         title="New account mapping"
         note="Pick the beneficiary from the masters and, for a site-specific account, the ATM ID from the Site Master."

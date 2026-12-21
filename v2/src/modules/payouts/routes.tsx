@@ -47,6 +47,7 @@ export const routes = (
     <Route path="/finance/payouts/monthly/:batchId" element={<RunRecord />} />
     <Route path="/finance/payouts/plans" element={<Plans />} />
     <Route path="/finance/payouts/plans/mapping" element={<PlanMapping />} />
+    <Route path="/finance/payouts/plans/mapping/new" element={<PlanMapping mode="new" />} />
     {/* plan wizard: layout + index form so these outrank the current app's routes at the same paths; "new" is a static
         segment and so outranks ":code" */}
     <Route path="/finance/payouts/plans/new">

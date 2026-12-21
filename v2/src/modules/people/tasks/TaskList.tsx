@@ -223,7 +223,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
           tone="warning"
           className="mb-3 mt-1 shrink-0"
           action={
-            <LinkButton to={`/tasks/my/${encodeURIComponent(alertTask.taskId)}`} variant="secondary" size="sm" iconRight="arrowRight">
+            <LinkButton to={`/tasks/my/${encodeURIComponent(alertTask.taskId)}`} variant="brand-outline" size="sm" iconRight="arrowRight">
               Open task
             </LinkButton>
           }
@@ -305,7 +305,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
 
         <SelectionBar count={selected.length} onClear={() => setSelected([])}>
           {canAssign ? (
-            <Button size="sm" variant="secondary" icon="users" onClick={() => setReassigning(selected)}>
+            <Button size="sm" variant="edit-outline" icon="users" onClick={() => setReassigning(selected)}>
               Reassign
             </Button>
           ) : null}
@@ -348,12 +348,12 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
                     <span className="block max-w-[26rem] truncate font-medium text-ink" title={t.title}>
                       {t.title}
                     </span>
-                    <span className="block max-w-[26rem] truncate text-[11px] text-muted tabular-nums">
+                    <span className="block max-w-[26rem] truncate text-caption text-muted tabular-nums">
                       {t.taskId}
                       {t.entityLabel ? ` · ${t.entityLabel}` : ''}
                     </span>
                     {t.expectedOutcome ? (
-                      <span className="block max-w-[26rem] truncate text-[11px] text-muted" title={`Expected outcome: ${t.expectedOutcome}`}>
+                      <span className="block max-w-[26rem] truncate text-caption text-muted" title={`Expected outcome: ${t.expectedOutcome}`}>
                         Outcome: {t.expectedOutcome}
                       </span>
                     ) : null}
@@ -368,7 +368,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
                 cell: (t: Task) => (
                   <span className="block whitespace-nowrap" title={`Due ${fmtDateTime(t.dueAt)} · target ${t.tatHours}h`}>
                     <Badge tone={slaTone(t.sla)}>{slaLine(t.sla)}</Badge>
-                    <span className="mt-0.5 block text-[11px] text-muted">Due {fmtDateTime(t.dueAt)}</span>
+                    <span className="mt-0.5 block text-caption text-muted">Due {fmtDateTime(t.dueAt)}</span>
                   </span>
                 ),
               },
@@ -394,7 +394,7 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
                 align: 'right',
                 cell: (t: Task) =>
                   canAssign && t.status !== 'Closed' ? (
-                    <Button size="sm" variant="ghost" icon="users" onClick={() => setReassigning([t.taskId])}>
+                    <Button size="sm" variant="edit-outline" icon="users" onClick={() => setReassigning([t.taskId])}>
                       Reassign
                     </Button>
                   ) : null,
@@ -481,7 +481,7 @@ export function ReassignDialog({ ids, onClose, onDone }: { ids: string[] | null;
       description="The new assignee is notified. The original SLA is kept."
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

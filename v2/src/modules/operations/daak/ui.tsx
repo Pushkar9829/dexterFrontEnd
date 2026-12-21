@@ -12,7 +12,7 @@ import { useMasterOptions } from '~/lib/masters'
 import { Icon } from '~/ds/icons'
 import { MiniTable, when } from '../shared'
 
-export const BASE = '/operations/daak'
+export const BASE = '/operations/postal-courier'
 export const rupees = (n: number | string) => `₹${Number(n || 0).toLocaleString('en-IN')}`
 export const fmtDt = (iso?: string) => (iso ? when(iso) : '—')
 
@@ -90,7 +90,7 @@ export function FilePick({ label, onPick, accept, disabled, multiple }: { label:
 
 export function FileChip({ name, sub }: { name: string; sub?: string }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-sunken px-2 py-1 text-[12px]">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-sunken px-2 py-1 text-label">
       <Icon name="fileText" size={13} className="shrink-0 text-brand-600" />
       <span className="truncate">{name}</span>
       {sub ? <span className="shrink-0 text-muted">· {sub}</span> : null}
@@ -101,8 +101,8 @@ export function FileChip({ name, sub }: { name: string; sub?: string }) {
 export function Info({ k, children, className = '' }: { k: string; children?: ReactNode; className?: string }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <div className="text-[11px] text-muted">{k}</div>
-      <div className="mt-0.5 text-[13px] break-words text-ink">{children || '—'}</div>
+      <div className="text-caption text-muted">{k}</div>
+      <div className="mt-0.5 text-body break-words text-ink">{children || '—'}</div>
     </div>
   )
 }
@@ -110,7 +110,7 @@ export function Info({ k, children, className = '' }: { k: string; children?: Re
 /** Common audit fields + modifications + document history (v1 AuditPanel). */
 export function AuditPanel({ trail }: { trail: AuditTrail }) {
   const row = (k: string, v?: string, at?: string) => (
-    <div key={k} className="flex justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-0">
+    <div key={k} className="flex justify-between gap-3 border-b border-line py-1.5 text-body last:border-0">
       <span className="text-muted">{k}</span>
       <span className="text-right text-ink">{v ? `${v}${at ? ` · ${fmtDt(at)}` : ''}` : '—'}</span>
     </div>
@@ -126,7 +126,7 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
       </div>
       {trail.modifications.length ? (
         <div className="overflow-hidden rounded-lg border border-line">
-          <div className="border-b border-line bg-sunken px-4 py-1.5 text-[12px] font-semibold text-ink">Modifications (old → new, reason)</div>
+          <div className="border-b border-line bg-sunken px-4 py-1.5 text-label font-semibold text-ink">Modifications (old → new, reason)</div>
           <MiniTable
             heads={['When / by', 'Field', 'Old', 'New', 'Reason']}
             empty=""
@@ -142,8 +142,8 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
       ) : null}
       {trail.documents.length ? (
         <div>
-          <div className="mb-1 text-[12px] font-semibold text-ink">Document upload / replacement history</div>
-          <ul className="space-y-1 text-[12px]">
+          <div className="mb-1 text-label font-semibold text-ink">Document upload / replacement history</div>
+          <ul className="space-y-1 text-label">
             {trail.documents.map((d, i) => (
               <li key={`${d.at}-${d.name}-${i}`} className="flex items-center gap-1.5">
                 <Icon name="file" size={12} className="text-muted" />
@@ -175,7 +175,7 @@ export function TagPicker({ value, onChange, disabled }: { value: string[]; onCh
             disabled={disabled}
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== t) : [...value, t])}
-            className={`rounded-full border px-2.5 py-0.5 text-[12px] transition ${on ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700' : 'border-line bg-paper text-ink-soft hover:border-brand-200'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
+            className={`rounded-full border px-2.5 py-0.5 text-label transition ${on ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700' : 'border-line bg-paper text-ink-soft hover:border-brand-200'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
           >
             {label.get(t) ?? t}
           </button>
@@ -194,7 +194,7 @@ export function TagPicker({ value, onChange, disabled }: { value: string[]; onCh
           }}
           aria-label="Custom tag"
           placeholder="+ custom tag ↵"
-          className="h-6 w-32 rounded-full border border-dashed border-line-strong bg-paper px-2.5 text-[12px] outline-none focus:border-brand-500"
+          className="h-6 w-32 rounded-full border border-dashed border-line-strong bg-paper px-2.5 text-label outline-none focus:border-brand-500"
         />
       ) : null}
     </div>
@@ -213,8 +213,8 @@ export function StatusTiles<T extends string>({ statuses, count, value, onPick }
           onClick={() => onPick(value === s ? '' : s)}
           className={`min-w-28 rounded-lg border px-3 py-1.5 text-left transition ${value === s ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-line-strong'}`}
         >
-          <div className="text-[11px] text-muted">{s}</div>
-          <div className="text-base font-semibold text-ink tabular-nums">{count(s)}</div>
+          <div className="text-caption text-muted">{s}</div>
+          <div className="text-title font-semibold text-ink tabular-nums">{count(s)}</div>
         </button>
       ))}
     </div>
@@ -224,7 +224,7 @@ export function StatusTiles<T extends string>({ statuses, count, value, onPick }
 export const Tags = ({ tags }: { tags: string[] }) => (
   <div className="flex max-w-40 flex-wrap gap-1">
     {tags.map((t) => (
-      <span key={t} className="rounded bg-sunken px-1.5 text-[11px] text-ink-soft">
+      <span key={t} className="rounded bg-sunken px-1.5 text-caption text-ink-soft">
         {t}
       </span>
     ))}
@@ -337,7 +337,7 @@ export function ComboAdd({ label, required, options, value, onChange, onAdd, add
           <Icon name="chevronDown" size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
         )}
         {open ? (
-          <ul id={`${id}-list`} role="listbox" className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-line bg-paper py-1 text-[13px] shadow-lg">
+          <ul id={`${id}-list`} role="listbox" className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-line bg-paper py-1 text-body shadow-lg">
             {list.map((o, i) => (
               <li
                 key={o}

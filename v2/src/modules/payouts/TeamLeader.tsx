@@ -14,7 +14,7 @@ import { can, useRole } from '@/lib/rbac'
 import { inrP, logPayout, nowIso, tlStore, toPaise, useFinanceRules, useTl, type TlRule } from '@/data/payout'
 import { TEAM_LEADERS, siteByAtm, useSites } from '@/data/network'
 import { franchiseSites, isBmSite, me, metaOf, newRuleId, ruleStatus, tlConflicts, tlMetaStore, tlReporting, valueLabel, type TlMeta } from '@/pages/payout/accounts/model'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad, type SelectEvent, FILTER_ROW } from './shared'
@@ -24,18 +24,18 @@ import { decideTlRuleOn } from './actions'
 const BASE = '/finance/payouts/team-leader'
 
 /** `fill`: list screens — the page stays put and only the table rows scroll. */
-export function TlFrame({ current, title, meta, actions, breadcrumbs, fill = false, children }: { current?: 'rules' | 'calc'; title: string; meta?: React.ReactNode; actions?: React.ReactNode; breadcrumbs?: { label: string; to: string }[]; fill?: boolean; children: React.ReactNode }) {
+export function TlFrame({ current, title, info, meta, actions, breadcrumbs, fill = false, children }: { current?: 'rules' | 'calc'; title: string; info?: string; meta?: React.ReactNode; actions?: React.ReactNode; breadcrumbs?: { label: string; to: string }[]; fill?: boolean; children: React.ReactNode }) {
   const navigate = useNavigate()
   return (
-    <div data-fill={fill || undefined} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
+    <div data-fill={fill || undefined} data-crisp-page className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'} ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/team-leader" />
       <PayoutDataNotice />
+      <PageHeader title={title} info={info} meta={meta} actions={actions} breadcrumbs={breadcrumbs} singleLine={fill} />
       {current ? (
-        <div className={fill ? 'mb-2 shrink-0' : 'mb-3'}>
-          <Tabs inline value={current} onChange={(v: string) => v !== current && navigate(v === 'calc' ? `${BASE}/calculation` : BASE)} tabs={[{ value: 'rules', label: 'Sharing rules' }, { value: 'calc', label: 'Monthly calculation' }]} />
+        <div className="mb-3 shrink-0">
+          <Tabs chips className="!mb-0" value={current} onChange={(v: string) => v !== current && navigate(v === 'calc' ? `${BASE}/calculation` : BASE)} tabs={[{ value: 'rules', label: 'Sharing rules' }, { value: 'calc', label: 'Monthly calculation' }]} />
         </div>
       ) : null}
-      <PageHeader title={title} meta={meta} actions={actions} breadcrumbs={breadcrumbs} singleLine={fill} />
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-2' : 'space-y-3'}>{children}</div>
     </div>
   )
@@ -91,7 +91,7 @@ export function TlRules() {
         </>
       }
     >
-      <p className="-mt-2 shrink-0 truncate text-[12px] text-muted" title="Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.">
+      <p className="-mt-2 shrink-0 truncate text-label text-muted" title="Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.">
         Franchise Model sites only — Business Model site profit is never shared with team leaders. Historical versions are kept.
       </p>
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
@@ -111,7 +111,7 @@ export function TlRules() {
             {[...new Set(rules.map((r) => r.tlName))].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
           {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFStatus(''); setFType(''); setFTl('') })}>Clear</Button> : null}
-          <span className="!min-w-0 !flex-none text-[12px] whitespace-nowrap text-muted">{rows.length} of {rules.length} rules</span>
+          <span className="!min-w-0 !flex-none text-label whitespace-nowrap text-muted">{rows.length} of {rules.length} rules</span>
         </div>
         <DataTable
           loading={loading && !rules.length}
@@ -122,7 +122,7 @@ export function TlRules() {
           empty={<EmptyState icon={filtered ? 'search' : 'users'} title={filtered ? 'No rules match' : 'No TL sharing rules yet'} />}
           columns={[
             { key: 'id', header: 'Rule ID', cell: (r: TlRule) => <Link to={`${BASE}/${r.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.id}</Link> },
-            { key: 'tl', header: 'Team leader', cell: (r: TlRule) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.tlName}</span><span className="block text-[11px] text-muted">{r.tlId}</span></span> },
+            { key: 'tl', header: 'Team leader', cell: (r: TlRule) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.tlName}</span><span className="block text-caption text-muted">{r.tlId}</span></span> },
             { key: 'mf', header: 'Reporting MF / SMF', cell: (r: TlRule) => <span className="block max-w-[260px] truncate" title={r.reportingMf}>{r.reportingMf}</span> },
             { key: 'sites', header: 'Sites', align: 'right', cell: (r: TlRule) => r.siteAtmIds.length },
             { key: 'type', header: 'Type', cell: (r: TlRule) => r.type },
@@ -172,15 +172,15 @@ function TlRulePage({ id, fromId }: { id: string; fromId: string }) {
 }
 
 function History({ items }: { items: { at: string; by: string; action: string; detail?: string }[] }) {
-  if (!items.length) return <p className="text-[13px] text-muted">No history yet.</p>
+  if (!items.length) return <p className="text-body text-muted">No history yet.</p>
   return (
     <ol className="space-y-2.5">
       {items.map((h, i) => (
-        <li key={`${h.at}-${i}`} className="flex gap-3 text-[13px]">
+        <li key={`${h.at}-${i}`} className="flex gap-3 text-body">
           <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
           <div>
             <div className="font-medium text-ink">{h.action}</div>
-            <div className="text-[12px] text-muted">{dateTime(h.at)} · {h.by}</div>
+            <div className="text-label text-muted">{dateTime(h.at)} · {h.by}</div>
             {h.detail ? <div className="mt-0.5 text-ink-soft">{h.detail}</div> : null}
           </div>
         </li>
@@ -246,7 +246,7 @@ function TlRuleView({ rule, meta }: { rule: TlRule; meta: TlMeta }) {
               label: `Assigned franchise sites (${rule.siteAtmIds.length})`,
               value: (
                 <span className="flex flex-wrap gap-1.5">
-                  {rule.siteAtmIds.map((a) => <span key={a} className="rounded-md border border-line bg-sunken px-2 py-0.5 font-mono text-[11px]">{a}</span>)}
+                  {rule.siteAtmIds.map((a) => <span key={a} className="rounded-md border border-line bg-sunken px-2 py-0.5 font-mono text-caption">{a}</span>)}
                 </span>
               ),
             },
@@ -262,7 +262,7 @@ function TlRuleView({ rule, meta }: { rule: TlRule; meta: TlMeta }) {
           <CardHeader title="Other mappings for this team leader" description="Historical mappings and effective dates are preserved." />
           <div className="p-4">
             {versions.length ? (
-              <ul className="space-y-2 text-[13px]">
+              <ul className="space-y-2 text-body">
                 {versions.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center gap-2">
                     <Link to={`${BASE}/${v.id}`} className="font-medium text-brand-700 hover:underline">{v.id}</Link>
@@ -272,7 +272,7 @@ function TlRuleView({ rule, meta }: { rule: TlRule; meta: TlMeta }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted">No other mappings.</p>
+              <p className="text-body text-muted">No other mappings.</p>
             )}
           </div>
         </Card>
@@ -285,7 +285,7 @@ function TlRuleView({ rule, meta }: { rule: TlRule; meta: TlMeta }) {
         footer={
           <>
             <Button variant="secondary" onClick={() => setDlg(false)}>Back</Button>
-            <Button variant="danger-soft" icon="x" disabled={self || busy} onClick={() => act(false)}>Reject</Button>
+            <Button variant="danger-outline" icon="x" disabled={self || busy} onClick={() => act(false)}>Reject</Button>
             <Button variant="success" icon="check" disabled={self} loading={busy} onClick={() => act(true)}>Approve</Button>
           </>
         }
@@ -403,8 +403,7 @@ function TlRuleForm({ rule, meta, source }: { rule?: TlRule; meta?: TlMeta; sour
 
   const blocked = !can(rule ? 'Edit' : 'Create', role)
   return (
-    <TlFrame title={rule ? `Edit ${rule.id}` : source ? `Revise ${source.id}` : 'New TL sharing rule'} breadcrumbs={[{ label: 'TL sharing rules', to: BASE }]} meta={rule ? <Status value={ruleStatus(rule, meta ?? { maker: '', history: [] })} /> : null}>
-      <p className="-mt-2 text-[13px] text-muted">Assign franchise sites and the share. The share % / amount is a Finance decision — never defaulted.</p>
+    <TlFrame title={rule ? `Edit ${rule.id}` : source ? `Revise ${source.id}` : 'New TL sharing rule'} breadcrumbs={[{ label: 'TL sharing rules', to: BASE }]} info="Assign franchise sites and the share. The share % / amount is a Finance decision — never defaulted." meta={rule ? <Status value={ruleStatus(rule, meta ?? { maker: '', history: [] })} /> : null}>
       {blocked ? <Alert tone="warning">Your role ({role}) cannot create or edit TL rules.</Alert> : null}
       {source ? <Alert tone="info">Revising {source.id}. The current rule stays in force until this version is approved, then it is closed and kept in history.</Alert> : null}
       {rule?.status === 'Rejected' ? <Alert tone="warning">Rejected: {[...(meta?.history ?? [])].reverse().find((h) => h.action === 'Rejected')?.detail ?? '—'}. Correct and resubmit.</Alert> : null}
@@ -434,7 +433,7 @@ function TlRuleForm({ rule, meta, source }: { rule?: TlRule; meta?: TlMeta; sour
           {matches.length > 0 ? (
             <ul className="scrollbar-thin mt-2 max-h-56 overflow-y-auto rounded-lg border border-line">
               {matches.map((s) => (
-                <li key={s.atmId} className="flex items-center justify-between border-b border-line px-3 py-1.5 text-[13px] last:border-0">
+                <li key={s.atmId} className="flex items-center justify-between border-b border-line px-3 py-1.5 text-body last:border-0">
                   <span><b className="font-mono">{s.atmId}</b> · {s.siteId} · {s.district}, {s.state} · {s.siteType}</span>
                   <Button variant="ghost" size="sm" icon="plus" onClick={() => setF((p) => ({ ...p, sites: [...p.sites, s.atmId] }))}>Add</Button>
                 </li>
@@ -443,14 +442,14 @@ function TlRuleForm({ rule, meta, source }: { rule?: TlRule; meta?: TlMeta; sour
           ) : null}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {f.sites.map((a) => (
-              <span key={a} className="inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-2 py-0.5 font-mono text-[11px]">
+              <span key={a} className="inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-2 py-0.5 font-mono text-caption">
                 {a}
                 <button type="button" aria-label={`Remove ${a}`} className="text-muted hover:text-danger-700" onClick={() => setF((p) => ({ ...p, sites: p.sites.filter((x) => x !== a) }))}><Icon name="x" size={12} /></button>
               </span>
             ))}
-            {!f.sites.length ? <span className="text-[13px] text-muted">No sites assigned.</span> : null}
+            {!f.sites.length ? <span className="text-body text-muted">No sites assigned.</span> : null}
           </div>
-          {shown.sites ? <p className="mt-1.5 text-[12px] text-danger-700" role="alert">{shown.sites}</p> : null}
+          {shown.sites ? <p className="mt-1.5 text-label text-danger-700" role="alert">{shown.sites}</p> : null}
         </div>
       </Card>
 
@@ -464,7 +463,7 @@ function TlRuleForm({ rule, meta, source }: { rule?: TlRule; meta?: TlMeta; sour
             <Field label="Profit sharing type" required error={shown.type}>
               <div className="flex h-8 items-center gap-4" role="radiogroup" aria-label="Profit sharing type">
                 {(['Percentage', 'Fixed'] as const).map((t) => (
-                  <label key={t} className="flex items-center gap-1.5 text-[13px] text-ink">
+                  <label key={t} className="flex items-center gap-1.5 text-body text-ink">
                     <input type="radio" name="tl-type" className="accent-brand-600" checked={f.type === t} onChange={() => set('type', t)} />
                     {t}
                   </label>
@@ -479,12 +478,13 @@ function TlRuleForm({ rule, meta, source }: { rule?: TlRule; meta?: TlMeta; sour
             </Field>
           </div>
         </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(-1)} disabled={busy}>Back</Button>
-          <Button variant="secondary" icon="file" onClick={() => save(false)} disabled={blocked || busy}>Save draft</Button>
+        
+      </Card>
+      <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(-1)} disabled={busy}>Back</Button>
+          <Button variant="brand-outline" icon="file" onClick={() => save(false)} disabled={blocked || busy}>Save draft</Button>
           <Button icon="send" onClick={() => save(true)} disabled={blocked} loading={busy}>Submit</Button>
         </div>
-      </Card>
     </TlFrame>
   )
 }

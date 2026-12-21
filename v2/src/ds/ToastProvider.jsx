@@ -46,8 +46,8 @@ export function ToastProvider({ children }) {
               <div key={toast.id} className="pointer-events-auto flex w-full max-w-sm animate-slide-in items-start gap-3 rounded-lg border border-line bg-paper px-4 py-3 shadow-pop">
                 <Icon name={tone.icon} size={18} className={cx("mt-px", tone.color)} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium text-ink">{toast.title}</p>
-                  {toast.description ? <p className="mt-0.5 text-[13px] text-muted">{toast.description}</p> : null}
+                  <p className="text-body font-medium text-ink">{toast.title}</p>
+                  {toast.description ? <p className="mt-0.5 text-body text-muted">{toast.description}</p> : null}
                 </div>
                 <button type="button" className="-m-1 rounded-md p-1 text-subtle hover:text-ink" onClick={() => dismiss(toast.id)} aria-label="Dismiss notification">
                   <Icon name="x" size={14} />

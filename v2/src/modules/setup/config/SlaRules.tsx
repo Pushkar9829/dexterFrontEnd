@@ -251,7 +251,7 @@ export default function SlaRules() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
         Define service level agreements, turnaround targets, warning thresholds and penalty triggers.
         {apiEnabled ? ' A rule linked to a workflow module sets the due time of that module’s new workflow tasks; overdue tasks are escalated by the escalation matrix.' : null}
         {' These SLA rules are final and view only.'}
@@ -327,7 +327,7 @@ export default function SlaRules() {
         onClose={() => (busy ? undefined : setForm(null))}
         footer={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
             <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create rule'}</Button>
           </>
         }

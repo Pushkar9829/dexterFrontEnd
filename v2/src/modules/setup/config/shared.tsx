@@ -71,8 +71,8 @@ export function IconAction({ icon, label, onClick, danger = false }: { icon: str
 export function Fact({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? 'sm:col-span-2' : ''}>
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="mt-0.5 text-[13px] break-words text-ink">{children || <span className="text-subtle">—</span>}</dd>
+      <dt className="text-caption text-muted">{label}</dt>
+      <dd className="mt-0.5 text-body break-words text-ink">{children || <span className="text-subtle">—</span>}</dd>
     </div>
   )
 }

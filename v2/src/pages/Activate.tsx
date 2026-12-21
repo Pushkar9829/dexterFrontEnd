@@ -85,7 +85,7 @@ export default function Activate() {
       {state.k === 'loading' ? (
         <div className="flex flex-col items-center py-12 text-center" role="status" aria-live="polite">
           <LoaderCircle size={28} className="animate-spin text-[#0066FF]" />
-          <p className="mt-3 text-[13px] font-medium text-slate-500">Checking your activation link…</p>
+          <p className="mt-3 text-body font-medium text-slate-500">Checking your activation link…</p>
         </div>
       ) : state.k === 'error' ? (
         <div>
@@ -99,7 +99,7 @@ export default function Activate() {
                 Try again
               </Button>
             ) : null}
-            <Link to="/login" className="inline-flex items-center gap-1 px-2 py-2 text-[13px] font-semibold text-[#0066FF] hover:underline">
+            <Link to="/login" className="inline-flex items-center gap-1 px-2 py-2 text-body font-semibold text-[#0066FF] hover:underline">
               Go to sign in <ArrowRight size={14} />
             </Link>
           </div>
@@ -111,24 +111,24 @@ export default function Activate() {
           <span className="mx-auto grid h-[70px] w-[70px] place-items-center rounded-full bg-emerald-50 text-emerald-700">
             <Check size={28} strokeWidth={1.6} />
           </span>
-          <h1 className="mt-5 text-[24px] font-black tracking-tight text-[#0B2A6B]">Activation complete</h1>
-          <p className="mt-2 text-[14px] text-slate-500">
+          <h1 className="mt-5 text-stat font-black tracking-tight text-[#0B2A6B]">Activation complete</h1>
+          <p className="mt-2 text-body text-slate-500">
             {state.result.companyName || 'Your registration'} ({TIER_LABEL[state.result.tier] ?? state.result.tier}) is activated. Reference {state.result.regId}.
           </p>
           {state.result.requiredDocs.length ? (
             <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
-              <div className="text-[12.5px] font-bold text-[#0B2A6B]">Next: KYC documents</div>
-              <p className="mt-1 text-[12px] text-slate-500">Share these documents with your Dexter India contact so they can verify them and send the registration for approval.</p>
+              <div className="text-body font-bold text-[#0B2A6B]">Next: KYC documents</div>
+              <p className="mt-1 text-label text-slate-500">Share these documents with your Dexter India contact so they can verify them and send the registration for approval.</p>
               <ul className="mt-2 space-y-1">
                 {state.result.requiredDocs.map((d) => (
-                  <li key={d} className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
+                  <li key={d} className="flex items-center gap-2 text-body font-medium text-slate-700">
                     <ShieldCheck size={14} className="shrink-0 text-[#0066FF]" /> {d}
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <p className="mt-6 text-[11px] text-slate-400">This link has now been used and will not work again.</p>
+          <p className="mt-6 text-caption text-slate-400">This link has now been used and will not work again.</p>
         </div>
       )}
     </AuthLayout>
@@ -145,8 +145,8 @@ function ReadyView({ peek, busy, error, onRedeem }: { peek: Peek; busy: boolean;
           <Building2 size={20} />
         </span>
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-bold text-[#0B2A6B]">{peek.companyName || 'Franchise registration'}</div>
-          <div className="text-[12px] text-slate-500">
+          <div className="truncate text-title font-bold text-[#0B2A6B]">{peek.companyName || 'Franchise registration'}</div>
+          <div className="text-label text-slate-500">
             {TIER_LABEL[peek.tier] ?? peek.tier} · Reference {peek.regId}
           </div>
         </div>
@@ -169,7 +169,7 @@ function ReadyView({ peek, busy, error, onRedeem }: { peek: Peek; busy: boolean;
           {busy ? 'Activating…' : 'Activate registration'}
         </Button>
       )}
-      <p className="mt-4 text-center text-[11.5px] text-slate-400">
+      <p className="mt-4 text-center text-label text-slate-400">
         Not expecting this? Ignore the link. It expires on its own. <Link to="/login" className="font-semibold text-[#0066FF] hover:underline">Staff sign in</Link>
       </p>
     </div>

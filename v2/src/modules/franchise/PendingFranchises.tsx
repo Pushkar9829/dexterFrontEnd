@@ -85,15 +85,15 @@ export function PendingFranchises({ tier, q, page, limit, onPage, onLimit, canDe
             cell: (r: PendingFr) =>
               canDecide ? (
                 <span className="flex justify-end gap-1.5">
-                  <Button size="sm" onClick={() => open(r, true)}>
+                  <Button variant="success-outline" size="sm" onClick={() => open(r, true)}>
                     Approve
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => open(r, false)}>
+                  <Button size="sm" variant="edit-outline" onClick={() => open(r, false)}>
                     Return
                   </Button>
                 </span>
               ) : (
-                <Link to={`/franchise/network/${encodeURIComponent(r.frId)}`} className="text-[13px] text-brand-700 hover:underline">
+                <Link to={`/franchise/network/${encodeURIComponent(r.frId)}`} className="text-body text-brand-700 hover:underline">
                   Open
                 </Link>
               ),
@@ -110,7 +110,7 @@ export function PendingFranchises({ tier, q, page, limit, onPage, onLimit, canDe
         description={act.approve ? 'The franchise becomes Active. The decision and reason are audit-logged.' : 'The franchise goes back to Draft with your reason.'}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAct(null)} disabled={busy}>
+            <Button variant="danger-outline" icon="x" onClick={() => setAct(null)} disabled={busy}>
               Cancel
             </Button>
             <Button variant={act.approve ? 'primary' : 'danger'} loading={busy} onClick={() => void decide()}>

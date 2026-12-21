@@ -246,7 +246,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
             ) : null}
             {preApproval ? (
               <>
-                <Button variant="danger-soft" size="sm" icon="x" disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
+                <Button variant="danger-outline" size="sm" icon="x" disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
                 <Button variant="success" size="sm" icon="check" disabled={!!(signoff.reason ?? block)} title={signoff.reason ?? block ?? undefined} onClick={() => setDialog('approve')}>
@@ -265,7 +265,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         <Alert tone="warning" className="mb-3" title="Cannot approve yet">
           {block}
           {batch.type === 'Auto Reconciliation' && unresolved > 0 ? (
-            <LinkButton to="/finance/payouts/monthly/new?mode=auto" variant="secondary" size="sm" className="mt-2">
+            <LinkButton to="/finance/payouts/monthly/new?mode=auto" variant="success-outline" size="sm" className="mt-2">
               Resolve {unresolved} mismatch{unresolved === 1 ? '' : 'es'}
             </LinkButton>
           ) : null}
@@ -278,7 +278,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
       ) : null}
 
       {preApproval ? <ChainSignoffs className="mb-3" chain={PB} refId={batch.id} data={signoff.signoffs} /> : null}
-      <Tabs value={tab} onChange={setTab} tabs={tabs} />
+      <Tabs chips value={tab} onChange={setTab} tabs={tabs} />
 
       {tab === 'summary' ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -317,7 +317,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 icon="banknote"
                 description={batch.status === 'On Hold' ? 'The run is on hold. Release the hold to continue payment.' : 'Payment status of every line, net after approved adjustments.'}
                 action={
-                  <Button variant="secondary" size="sm" iconRight="arrowRight" onClick={() => setTab('release')}>
+                  <Button variant="brand-outline" size="sm" iconRight="arrowRight" onClick={() => setTab('release')}>
                     Open release & UTR
                   </Button>
                 }
@@ -337,7 +337,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                       {label}
                       <Badge tone={release[k].n ? tone : 'neutral'}>{release[k].n.toLocaleString('en-IN')}</Badge>
                     </span>
-                    <span className="mt-1 block text-[15px] font-semibold text-ink tabular-nums">{inr(release[k].amt)}</span>
+                    <span className="mt-1 block text-title font-semibold text-ink tabular-nums">{inr(release[k].amt)}</span>
                   </div>
                 ))}
               </div>
@@ -430,8 +430,8 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 },
               },
               { key: 'na', header: 'Net after adjustment', align: 'right', cell: (l: PayoutLine) => <span className="font-semibold tabular-nums">{inr(l.net + adjOf(l.id, ext.adjustments))}</span> },
-              { key: 'pan', header: 'PAN', cell: (l: PayoutLine) => <span className="font-mono text-[11px]">{l.pan || '—'}</span> },
-              { key: 'utr', header: 'UTR', cell: (l: PayoutLine) => <span className="font-mono text-[11px]">{ext.release[l.id]?.utr ?? l.utr ?? '—'}</span> },
+              { key: 'pan', header: 'PAN', cell: (l: PayoutLine) => <span className="font-mono text-caption">{l.pan || '—'}</span> },
+              { key: 'utr', header: 'UTR', cell: (l: PayoutLine) => <span className="font-mono text-caption">{ext.release[l.id]?.utr ?? l.utr ?? '—'}</span> },
               { key: 'ovr', header: 'Override', cell: (l: PayoutLine) => (l.overriddenBy ? <Badge tone="warning">{l.overriddenBy}</Badge> : '—') },
             ]}
           />
@@ -478,7 +478,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                         <Button size="sm" variant="success" icon="check" disabled={adjBusy} onClick={() => void decide(a, 'Approved')}>
                           Approve
                         </Button>
-                        <Button size="sm" variant="danger-soft" icon="x" disabled={adjBusy} onClick={() => setAdjReject({ a, remark: '', error: '' })}>
+                        <Button size="sm" variant="danger-outline" icon="x" disabled={adjBusy} onClick={() => setAdjReject({ a, remark: '', error: '' })}>
                           Reject
                         </Button>
                       </span>
@@ -509,7 +509,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
             {trailItems.map((t) => (
               <li key={t.id} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-3">
                 <span className="text-xs text-muted">{dateTime(t.at)}</span>
-                <span className="text-[13px]">
+                <span className="text-body">
                   <span className="font-medium text-ink">{t.action}</span>
                   <span className="text-muted"> · {t.by}</span>
                   {t.note ? <span className="block text-xs text-ink-soft">{t.note}</span> : null}
@@ -519,7 +519,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
             {batch.checker && !trail.some((t) => t.action === 'Approved' || t.action === 'Rejected') ? (
               <li className="grid gap-0.5 px-4 py-2 sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-3">
                 <span className="text-xs text-muted">—</span>
-                <span className="text-[13px]">
+                <span className="text-body">
                   <span className="font-medium text-ink">Checked</span>
                   <span className="text-muted"> · {batch.checker}</span>
                 </span>
@@ -547,7 +547,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         description={dialog === 'adjust' ? 'Records a traceable correction beside the line. The line itself stays as approved.' : batch.name}
         footer={
           <>
-            <Button variant="secondary" onClick={close}>
+            <Button variant="danger-outline" icon="x" onClick={close}>
               Cancel
             </Button>
             <Button variant={dialog === 'adjust' ? 'primary' : 'danger'} loading={busy === 'dialog'} onClick={() => void confirmDialog()}>
@@ -569,7 +569,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 </Select>
               </Field>
               <Field label="Entry type">
-                <Tabs
+                <Tabs chips
                   inline
                   value={adjKind}
                   onChange={(v: Adjustment['kind']) => (setAdjKind(v), setError(''))}
@@ -601,7 +601,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         description={adjReject ? `${adjReject.a.atmId}: ${inr(adjReject.a.before)} → ${inr(adjReject.a.after)} · ${adjReject.a.reason}` : undefined}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setAdjReject(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setAdjReject(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={adjBusy} onClick={() => adjReject && void decide(adjReject.a, 'Rejected', adjReject.remark)}>

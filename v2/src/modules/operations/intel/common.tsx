@@ -49,7 +49,7 @@ export function IntelFrame({ title, active, sub, meta, actions, fill, children }
           ) : undefined
         }
       />
-      {sub ? <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">{sub}</p> : null}
+      {sub ? <p className="-mt-2 mb-3 shrink-0 text-body text-muted">{sub}</p> : null}
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>{children}</div>
     </div>
   )
@@ -83,7 +83,7 @@ export function Panel({ title, sub, action, kind, children, className = '', flus
           ) : undefined
         }
       />
-      {sub ? <p className="border-b border-line px-4 py-2 text-[12px] text-muted">{sub}</p> : null}
+      {sub ? <p className="border-b border-line px-4 py-2 text-label text-muted">{sub}</p> : null}
       <div className={flush ? '' : 'p-4'}>{children}</div>
     </Card>
   )
@@ -98,8 +98,8 @@ export function Figure({ label, value, caption, to, tone = 'navy', extra }: { la
         <span className="text-xs font-medium text-muted">{label}</span>
         <SourceTag kind="live" />
       </div>
-      <div className={`mt-1 text-[22px] leading-7 font-semibold tabular-nums ${FIG_TONE[tone]}`}>{value}</div>
-      {caption ? <div className="mt-1 text-[11px] text-muted">{caption}</div> : null}
+      <div className={`mt-1 text-stat leading-7 font-semibold tabular-nums ${FIG_TONE[tone]}`}>{value}</div>
+      {caption ? <div className="mt-1 text-caption text-muted">{caption}</div> : null}
     </>
   )
   const cls = 'block h-full rounded-lg border border-line bg-paper p-3.5 shadow-card transition'

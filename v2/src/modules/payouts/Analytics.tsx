@@ -28,7 +28,7 @@ import {
   ALERT_TRIGGER, BM_LINK, EXAMPLE_QUERIES, MONTHLY_LINK, askAi, bmFeatures, buildAlerts, franchiseFeatures, mfLink, reconInsights,
   type AiAlert, type AiAnswer, type Feature, type Finding,
 } from '@/pages/payout/overview/ai'
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, LinkButton, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, Field, Input, LinkButton, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { AreaTabs, NoteLine, PayoutDataNotice } from './shared'
@@ -121,11 +121,11 @@ export default function Analytics() {
   const moreN = moreKeys.filter((x) => draft[x]).length
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-crisp-page className={`flex flex-col gap-3 ${CRISP_SCOPE}`}>
       <div>
         <AreaTabs current="/finance/payouts/analytics" />
         <PayoutDataNotice />
-        <PageHeader
+        <PageHeader info={subtitle}
           title="Payout analytics & reconciliation"
           singleLine
           breadcrumbs={[{ label: 'Payouts', to: '/finance/payouts' }]}
@@ -138,7 +138,6 @@ export default function Analytics() {
             </>
           }
         />
-        <p className="-mt-2 truncate text-xs text-muted" title={subtitle}>{subtitle}</p>
       </div>
 
       {/* global filters §4.1 — dynamic per vertical; the main ones on one line, the rest in "More filters" */}
@@ -170,7 +169,7 @@ export default function Analytics() {
           <FSel label="Reconciliation status" value={draft.reconStatus} onChange={set('reconStatus')} options={dv === 'Business Model' ? ['Matched', 'Pending'] : ['Matched', 'Variance', 'Pending']} />
         </div>
         {dv === 'Consolidated' ? (
-          <p className="mt-3 text-[11px] text-muted">Consolidated view: Franchise-only filters (batch, franchisee, team leader, payout status, FR category) exclude Business model records, and BM-only filters exclude Franchise records — verticals are never cross-included.</p>
+          <p className="mt-3 text-caption text-muted">Consolidated view: Franchise-only filters (batch, franchisee, team leader, payout status, FR category) exclude Business model records, and BM-only filters exclude Franchise records — verticals are never cross-included.</p>
         ) : null}
       </Modal>
 
@@ -184,7 +183,7 @@ export default function Analytics() {
       ) : null}
 
       {/* 12 KPIs §4.2 — kept as separate figures, never merged; one slim strip */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-[12px] whitespace-nowrap text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-label whitespace-nowrap text-muted">
         <Kpi n="01" label="Total active sites" value={k.frSites + k.bmSites} caption={`${k.frSites} FR + ${k.bmSites} BM`} onClick={() => setTab('consolidated')} />
         <Kpi n="02" label="Franchise model sites" value={isFr ? k.frSites : '—'} caption="Sites with payout records" to={frReg} />
         <Kpi n="03" label="Business model sites" value={isBm ? k.bmSites : '—'} caption="Active BM sites" onClick={() => setTab('business')} />
@@ -199,7 +198,7 @@ export default function Analytics() {
         <Kpi n="12" label="Reconciliation variance" value={inr0(sumP(k.variance.map((r) => r.maxAbs)))} caption={`${k.variance.length} ATMs unresolved`} tone={k.variance.length ? 'amber' : 'green'} onClick={() => setTab('recon')} />
       </div>
 
-      <Tabs tabs={TABS.map((t) => ({ ...t }))} value={tab} onChange={(t: Tab) => setTab(t)} />
+      <Tabs chips tabs={TABS.map((t) => ({ ...t }))} value={tab} onChange={(t: Tab) => setTab(t)} />
       {tab === 'consolidated' ? <ConsolidatedSection m={m} v={v} month={f.month} onAnalyze={goAi} /> : null}
       {tab === 'franchise' ? isFr ? <FranchiseSection m={m} v={v} month={f.month} /> : <Empty text="Business vertical filter is set to Business model." /> : null}
       {tab === 'business' ? isBm ? <BusinessSection v={v} /> : <Empty text="Business vertical filter is set to Franchise model." /> : null}
@@ -209,7 +208,7 @@ export default function Analytics() {
       {tab === 'mis' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <LinkButton to="/finance/payouts/reports" variant="secondary" size="sm" icon="listChecks">Open MIS &amp; reports</LinkButton>
+            <LinkButton to="/finance/payouts/reports" variant="brand-outline" size="sm" icon="listChecks">Open MIS &amp; reports</LinkButton>
             <LinkButton to="/finance/payouts/rules" variant="secondary" size="sm" icon="settings">Finance sign-off rules</LinkButton>
             <LinkButton to="/finance/payouts/audit" variant="secondary" size="sm" icon="history">Payout audit log</LinkButton>
           </div>
@@ -262,7 +261,7 @@ function ChartBox({ title, sub, empty, children }: { title: string; sub?: string
   )
 }
 function Empty({ text }: { text: string }) {
-  return <Card className="py-12 text-center text-sm text-muted">{text}</Card>
+  return <Card className="py-12 text-center text-body text-muted">{text}</Card>
 }
 function Provisional({ children }: { children: ReactNode }) {
   return <Alert tone="warning">{children}</Alert>
@@ -305,8 +304,8 @@ function ReconTable({ rows, onAnalyze }: { rows: FrRow[]; onAnalyze?: () => void
         value: () => '',
         cell: (r) => (
           <span className="flex items-center gap-1">
-            <Button size="icon-sm" variant="ghost" onClick={() => setOpen(r)} aria-label={`View ${r.atmId}`} title="View calculation">
-              <Icon name="eye" size={14} />
+            <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setOpen(r)} aria-label={`View ${r.atmId}`} title="View calculation">
+              View
             </Button>
             {r.recon !== 'Matched' ? (
               <Link to={MONTHLY_LINK} className="rounded p-1 text-brand-700 hover:bg-sunken" aria-label={`Correct ${r.atmId}`} title="Correct / resolve in Monthly Payout">
@@ -380,7 +379,7 @@ function InsightsPanel({ m, v, month }: { m: Model; v: View; month: string }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11px] text-muted">Fixed rules over the loaded records; they never change any figure.</p>
+      <p className="mt-3 text-caption text-muted">Fixed rules over the loaded records; they never change any figure.</p>
     </Panel>
   )
 }
@@ -434,7 +433,7 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-xs">
               <thead>
-                <tr className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+                <tr className="bg-brand-50 text-left text-caption font-semibold text-brand-800">
                   <th className="px-2.5 py-2">Particulars</th>
                   <th className="px-2.5 py-2 text-right">Manual payout</th>
                   <th className="px-2.5 py-2 text-right">File-based payout</th>
@@ -464,11 +463,11 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[11px] text-muted">Variance formulas §9.5: Manual − Auto, File − Auto. Click an ATM below to trace each figure to its source line.</p>
+          <p className="mt-2 text-caption text-muted">Variance formulas §9.5: Manual − Auto, File − Auto. Click an ATM below to trace each figure to its source line.</p>
         </Panel>
         <Panel title="Payout distribution" icon="chart">
           {sumP(donut.map((x) => x.value)) ? (
-            <Donut data={donut} format={money} center={<div><div className="text-[13px] font-semibold text-ink">{inr0(s.auto.net)}</div><div className="text-[10px] text-muted">Auto payout</div></div>} />
+            <Donut data={donut} format={money} center={<div><div className="text-body font-semibold text-ink">{inr0(s.auto.net)}</div><div className="text-caption text-muted">Auto payout</div></div>} />
           ) : (
             <p className="py-10 text-center text-xs text-muted">No Franchise payout records.</p>
           )}
@@ -480,7 +479,7 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-xs">
             <thead>
-              <tr className="bg-brand-50 text-left text-[11px] font-semibold text-brand-800">
+              <tr className="bg-brand-50 text-left text-caption font-semibold text-brand-800">
                 <th className="px-3 py-2">Metric</th>
                 <th className="px-3 py-2">Franchise model</th>
                 <th className="px-3 py-2">Business model</th>
@@ -611,7 +610,7 @@ function BmPnlTable({ rows }: { rows: BmRow[] }) {
       { label: 'Margin', kind: 'pct', value: (r) => r.pnl.margin },
       { label: 'Expense payment', value: (r) => (r.pnl.outstanding ? `Outstanding ${inr0(r.pnl.outstanding)}` : 'Paid') },
       { label: 'Status', kind: 'status', value: (r) => r.pnl.status },
-      { label: 'Action', value: () => '', cell: (r) => <Button size="icon-sm" variant="ghost" onClick={() => setOpen(r)} aria-label={`View ${r.site.atmId}`}><Icon name="eye" size={14} /></Button> },
+      { label: 'Action', value: () => '', cell: (r) => <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setOpen(r)} aria-label={`View ${r.site.atmId}`}>View</Button> },
     ],
     [],
   )
@@ -625,7 +624,7 @@ function BmPnlTable({ rows }: { rows: BmRow[] }) {
           title={`${open.site.atmId} · ${open.site.code}`}
           description={`${ml(open.month)} · ${open.categoryName} · MF ${open.site.mf}`}
           onClose={() => setOpen(null)}
-          footer={<Link to={BM_LINK} className="text-[13px] font-medium text-brand-700 hover:underline">Open in Business model</Link>}
+          footer={<Link to={BM_LINK} className="text-body font-medium text-brand-700 hover:underline">Open in Business model</Link>}
         >
           <div className="max-h-[60vh] space-y-3 overflow-y-auto">
             <Pill s={open.pnl.status} />
@@ -643,7 +642,7 @@ function BmPnlTable({ rows }: { rows: BmRow[] }) {
                 ['Missing mandatory heads', open.pnl.missing.join(', ') || 'None'],
               ]}
             />
-            <p className="text-[11px] text-muted">Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner share − Other (§6.5). Rent already deducted at source is not deducted again.</p>
+            <p className="text-caption text-muted">Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner share − Other (§6.5). Rent already deducted at source is not deducted again.</p>
             {open.rentRisk ? <Provisional>Rent deducted at source AND recorded as an expense — potential double deduction.</Provisional> : null}
           </div>
         </Modal>
@@ -716,7 +715,7 @@ function PnlSection({ m, v }: { m: Model; v: View }) {
           </span>
         ))}
       </Strip>
-      <p className="text-[11px] text-muted">§12.3 — operating profitability is shown separately from available cash; accrual vs cash treatment {rules.expenseAccounting ? `is "${rules.expenseAccounting}"` : 'is pending Finance decision §21-10'}.</p>
+      <p className="text-caption text-muted">§12.3 — operating profitability is shown separately from available cash; accrual vs cash treatment {rules.expenseAccounting ? `is "${rules.expenseAccounting}"` : 'is pending Finance decision §21-10'}.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartBox title="Business model profit vs loss" empty={!d.trend.length}>
           <Bars data={d.trend} x="month" format={money} series={[{ key: 'profit', name: 'Profit (profitable sites)', color: C.green }, { key: 'loss', name: 'Loss (loss-making sites)', color: C.red }]} />
@@ -764,7 +763,7 @@ function ReconSection({ m, v, month, onAnalyze }: { m: Model; v: View; month: st
           <HBars data={d.bm} y="name" series={[{ key: 'value', name: 'Sites', color: C.navy }]} />
         </ChartBox>
       </div>
-      <p className="text-[11px] text-muted">Tolerance: {tol === null ? 'pending Finance decision §21-14 (exact match applied)' : inr2(tol)}. Payouts with unresolved critical mismatch are never released automatically.</p>
+      <p className="text-caption text-muted">Tolerance: {tol === null ? 'pending Finance decision §21-14 (exact match applied)' : inr2(tol)}. Payouts with unresolved critical mismatch are never released automatically.</p>
       <ReconTable rows={v.fr} onAnalyze={onAnalyze} />
     </div>
   )
@@ -778,14 +777,14 @@ function FeatureCard({ f }: { f: Feature }) {
   return (
     <div className={`rounded-lg border border-l-4 border-line bg-paper p-3.5 ${FEATURE_BORDER[f.tone]}`}>
       <div className="flex items-center gap-2">
-        <h4 className="text-[13px] font-semibold text-ink">{f.title}</h4>
-        <span className="text-[10.5px] text-muted">{f.spec}</span>
+        <h4 className="text-body font-semibold text-ink">{f.title}</h4>
+        <span className="text-caption text-muted">{f.spec}</span>
       </div>
       <p className="mt-1.5 text-xs text-ink-soft">{f.summary}</p>
       {refs.length ? (
         <ul className="mt-2 space-y-1">
           {refs.map((r, i) => (
-            <li key={`${r.ref}-${i}`} className="flex gap-2 text-[11.5px]">
+            <li key={`${r.ref}-${i}`} className="flex gap-2 text-label">
               {r.to ? <Link to={r.to} className="shrink-0 font-semibold text-brand-700 hover:underline">{r.ref}</Link> : <span className="shrink-0 font-semibold">{r.ref}</span>}
               <span className="text-muted">{r.detail}</span>
             </li>
@@ -793,11 +792,11 @@ function FeatureCard({ f }: { f: Feature }) {
         </ul>
       ) : null}
       {f.refs.length > 3 ? (
-        <button type="button" onClick={() => setMore((x) => !x)} className="mt-1 text-[11px] font-semibold text-brand-700">
+        <button type="button" onClick={() => setMore((x) => !x)} className="mt-1 text-caption font-semibold text-brand-700">
           {more ? 'Show less' : `Show all ${f.refs.length}`}
         </button>
       ) : null}
-      <p className="mt-2 text-[11px] text-violet-800">
+      <p className="mt-2 text-caption text-violet-800">
         <span className="font-semibold">Recommended action:</span> {f.action}
       </p>
     </div>
@@ -822,7 +821,7 @@ function Ask({ m, v, month, alerts }: { m: Model; v: View; month: string; alerts
       </form>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {EXAMPLE_QUERIES.map((x) => (
-          <button key={x} type="button" onClick={() => ask(x)} className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] text-violet-800 hover:bg-violet-100">
+          <button key={x} type="button" onClick={() => ask(x)} className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-caption text-violet-800 hover:bg-violet-100">
             {x}
           </button>
         ))}
@@ -931,7 +930,7 @@ function AlertsTable({ alerts, rv }: { alerts: AiAlert[]; rv: AlertReviews }) {
               <Button size="sm" variant="danger-soft" icon="x" onClick={() => openAct(r, 'Dismissed')}>Dismiss</Button>
             </span>
           ) : (
-            <span className="text-[11px] text-muted">{reviews[r.id] ? reviews[r.id].by : 'View only'}</span>
+            <span className="text-caption text-muted">{reviews[r.id] ? reviews[r.id].by : 'View only'}</span>
           ),
       },
     ],
@@ -984,13 +983,13 @@ function AlertsTable({ alerts, rv }: { alerts: AiAlert[]; rv: AlertReviews }) {
           onClose={() => setActing(null)}
           footer={
             <>
-              <Button variant="secondary" disabled={saving} onClick={() => setActing(null)}>Cancel</Button>
+              <Button variant="danger-outline" icon="x" disabled={saving} onClick={() => setActing(null)}>Cancel</Button>
               <Button variant={acting.status === 'Dismissed' ? 'danger' : 'primary'} loading={saving} onClick={() => void save()}>{acting.status === 'Acknowledged' ? 'Acknowledge' : 'Dismiss'}</Button>
             </>
           }
         >
           <p className="text-xs text-ink-soft">{acting.a.detail}</p>
-          <p className="mt-2 text-[11.5px] text-muted">Reviewing an alert only records your decision. It does not approve, hold, release or modify any payout, account or rule — take any corrective action in the source module.</p>
+          <p className="mt-2 text-label text-muted">Reviewing an alert only records your decision. It does not approve, hold, release or modify any payout, account or rule — take any corrective action in the source module.</p>
           <Field label="Review note" required={acting.status === 'Dismissed'} error={err} className="mt-3">
             <Textarea rows={3} maxLength={300} value={note} invalid={!!err} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => { setNote(e.target.value); setErr('') }} />
           </Field>
@@ -1017,14 +1016,14 @@ function Insights({ m, v, month }: { m: Model; v: View; month: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Icon name="sparkles" size={18} className="text-violet-600" />
-        <h2 className="text-lg font-semibold text-ink">Rule-based financial insights</h2>
+        <h2 className="text-page font-semibold text-ink">Rule-based financial insights</h2>
         <Badge tone="violet">Rule-based · read-only</Badge>
         <span className="ml-auto text-xs text-muted">
           {open} open alerts of {alerts.length}
         </span>
       </div>
       <RulesNotice />
-      <Tabs tabs={INSIGHT_TABS.map((t) => ({ ...t, count: t.value === 'alerts' ? open : undefined }))} value={tab} onChange={setTab} />
+      <Tabs chips tabs={INSIGHT_TABS.map((t) => ({ ...t, count: t.value === 'alerts' ? open : undefined }))} value={tab} onChange={setTab} />
       {tab === 'fr' ? <div className="grid gap-3 lg:grid-cols-2">{fr.map((x) => <FeatureCard key={x.key} f={x} />)}</div> : null}
       {tab === 'bm' ? <div className="grid gap-3 lg:grid-cols-2">{bm.map((x) => <FeatureCard key={x.key} f={x} />)}</div> : null}
       {tab === 'ask' ? <Ask m={m} v={v} month={month} alerts={alerts} /> : null}

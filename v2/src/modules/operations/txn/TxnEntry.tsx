@@ -1,4 +1,4 @@
-// Transaction data entry and import (`/operations/txn-data/new`, `/daily`): manual entry with the Site Master
+// Transaction data entry and import (`/operations/transaction-data/new`, `/daily`): manual entry with the Site Master
 // lookup and the CSV import (validate rows, preview, import valid rows) — same calls as the current page.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -20,10 +20,10 @@ export default function TxnEntry() {
   const { values, update } = useUrlFilters(['tab'] as const)
   const tab = values.tab === 'import' ? 'import' : 'manual'
   if (!rights.create) return <NoAccess what="entering transaction data" />
-  const done = () => navigate('/operations/txn-data')
+  const done = () => navigate('/operations/transaction-data')
   return (
     <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
-      <PageHeader title="Daily TXN Data" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data', to: '/operations/txn-data' }, { label: 'Daily TXN Data' }]} />
+      <PageHeader title="Daily TXN Data" breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Transaction data', to: '/operations/transaction-data' }, { label: 'Daily TXN Data' }]} />
       <Tabs chips value={tab} onChange={(v: string) => update({ tab: v === 'manual' ? '' : v }, { replace: true })} tabs={[{ value: 'manual', label: 'Manual entry' }, { value: 'import', label: 'Import file' }]} />
       {tab === 'manual' ? <ManualEntry onDone={done} /> : <ImportFile onDone={done} />}
     </div>
@@ -194,21 +194,21 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
           tone="brand"
           title="Transaction History"
           action={
-            <label className="flex items-center gap-2 text-[12px] text-muted">
+            <label className="flex items-center gap-2 text-label text-muted">
               Up to
               <Input type="date" max={todayIso()} value={upTo} onChange={onSelect((v) => v && setUpTo(v))} className="h-8 w-40" />
             </label>
           }
         />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-[12px]">
+          <table className="w-full min-w-[720px] border-collapse text-label">
             <thead>
               <tr className="bg-brand-700 text-white">
                 <th className="min-w-[240px] px-4 py-2 text-left font-semibold">Particulars</th>
                 {dates.map((d) => (
                   <th key={d} className="min-w-[130px] px-3 py-2 text-center font-semibold whitespace-nowrap">
                     {dotted(d)}
-                    {saved.has(d) ? <span className="block text-[10px] font-normal opacity-80">saved · {saved.get(d)!.verification}</span> : null}
+                    {saved.has(d) ? <span className="block text-caption font-normal opacity-80">saved · {saved.get(d)!.verification}</span> : null}
                   </th>
                 ))}
               </tr>
@@ -218,7 +218,7 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
                 <tr key={p.key} className={`border-t border-line ${p.calc ? 'bg-sunken' : ''}`}>
                   <td className="bg-brand-50 px-4 py-2 font-semibold whitespace-nowrap text-brand-700">
                     {p.label}
-                    {p.calc ? <span className="ml-1.5 text-[10px] font-normal text-muted">auto</span> : null}
+                    {p.calc ? <span className="ml-1.5 text-caption font-normal text-muted">auto</span> : null}
                   </td>
                   {dates.map((d) => (
                     <td key={d} className="px-2 py-1.5 text-center">
@@ -244,7 +244,7 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
         busy={busy}
         submitLabel="Save Daily TXN"
         extra={
-          <Button variant="secondary" icon="download" disabled={busy} onClick={saveDraft}>
+          <Button variant="brand-outline" icon="file" disabled={busy} onClick={saveDraft}>
             Save Draft
           </Button>
         }
@@ -308,7 +308,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
           <Field label="File content">
             <Textarea
               rows={8}
-              className="font-mono text-[12px]"
+              className="font-mono text-label"
               value={text}
               onChange={onSelect((v) => {
                 setText(v)
@@ -349,7 +349,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
                 key: 'res',
                 header: 'Result',
                 cell: (r: ImportRow) =>
-                  r.errors.length ? <span className="text-[12px] whitespace-normal text-danger-700">{r.errors.join('; ')}</span> : <Badge tone="success">OK</Badge>,
+                  r.errors.length ? <span className="text-label whitespace-normal text-danger-700">{r.errors.join('; ')}</span> : <Badge tone="success">OK</Badge>,
               },
             ]}
           />

@@ -225,7 +225,7 @@ export function ComplaintTypePanel() {
         )}
         {filtered.length ? <Pagination page={pageNo} limit={limit} total={filtered.length} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
       </Card>
-      <p className="mt-2 shrink-0 text-[12px] text-muted">
+      <p className="mt-2 shrink-0 text-label text-muted">
         Inactive types are not offered for new complaints. Existing complaints keep the category and type they were raised with (nothing is deleted or rewritten).
         {' This master is final and view only.'}
       </p>
@@ -238,7 +238,7 @@ export function ComplaintTypePanel() {
         onClose={() => (busy ? undefined : setForm(null))}
         footer={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
             <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add type'}</Button>
           </>
         }
@@ -297,7 +297,7 @@ export default function ComplaintTypes() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader title="Complaint Type Master" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'Complaint Type Master' }]} />
-      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
         Category and complaint type offered when a complaint is raised (web and franchise app), whether FLM is asked first, the department it routes to and the engineer to call.
       </p>
       <ComplaintTypePanel />

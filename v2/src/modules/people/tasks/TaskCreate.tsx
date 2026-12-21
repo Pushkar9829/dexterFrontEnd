@@ -210,7 +210,7 @@ export default function TaskCreate() {
             <CardHeader title="Due date and SLA" icon="clock" />
             <div className="grid gap-3 p-4">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[12px] text-muted">Due in</span>
+                <span className="text-label text-muted">Due in</span>
                 {PRESETS.map((h) => (
                   <Button key={h} size="sm" variant="secondary" onClick={() => set('due', toLocalInput(Date.now() + h * 3600_000))}>
                     {presetLabel(h)}
@@ -221,7 +221,7 @@ export default function TaskCreate() {
                 <Field label="Due (IST)" required htmlFor="tc-due" error={errors.due}>
                   <Input id="tc-due" type="datetime-local" value={f.due} onChange={(e: InputEv) => set('due', e.target.value)} />
                 </Field>
-                <div className="self-end pb-2 text-[13px] text-ink-soft">
+                <div className="self-end pb-2 text-body text-ink-soft">
                   {tatHours ? (
                     <>
                       Target TAT <span className="font-semibold text-ink tabular-nums">{tatHours}h</span> · {fmtDateTime(new Date(dueMs).toISOString())}
@@ -279,14 +279,14 @@ export default function TaskCreate() {
             {files.length ? (
               <ul className="divide-y divide-line">
                 {files.map((file, i) => (
-                  <li key={`${file.name}-${i}`} className="flex items-center justify-between gap-2 px-4 py-2 text-[13px]">
+                  <li key={`${file.name}-${i}`} className="flex items-center justify-between gap-2 px-4 py-2 text-body">
                     <span className="truncate">{file.name}</span>
                     <Button size="sm" variant="ghost" icon="x" aria-label={`Remove ${file.name}`} onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} />
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="px-4 py-4 text-[13px] text-muted">No files added.</p>
+              <p className="px-4 py-4 text-body text-muted">No files added.</p>
             )}
           </Card>
         </div>
@@ -306,10 +306,10 @@ export default function TaskCreate() {
                   }}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-medium text-ink">{t.label}</span>
+                    <span className="text-body font-medium text-ink">{t.label}</span>
                     <Badge tone="neutral">{t.hours}h</Badge>
                   </span>
-                  <span className="mt-0.5 block text-[12px] text-muted">
+                  <span className="mt-0.5 block text-label text-muted">
                     {t.dept} · {t.priority}
                   </span>
                 </button>

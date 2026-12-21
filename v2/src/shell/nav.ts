@@ -54,14 +54,14 @@ export const NAV: NavGroup[] = [
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
     homes: ['/projects', '/master-data'],
     links: [
-      c('/master-data/sites', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
+      c('/projects/site-master', 'Site master', 'atm', 'site master atm id tis engineer mapping'),
       // 17.12.2026: the System Configuration › Master data box is gone; its pages sit next to the data they map
-      c('/master-data/engineers', 'Engineer mapping', 'wrench', 'engineer mapping atm id site master data'),
-      c('/master-data/managers', 'Manager / RM mapping', 'user', 'manager rm relationship manager mapping site master data'),
-      c('/master-data/tis', 'TIS register', 'fileText', 'tis register photos verification remarks master data'),
+      c('/projects/engineer-mapping', 'Engineer mapping', 'wrench', 'engineer mapping atm id site master data'),
+      c('/projects/manager-mapping', 'Manager / RM mapping', 'user', 'manager rm relationship manager mapping site master data'),
+      c('/projects/tis-register', 'TIS register', 'fileText', 'tis register photos verification remarks master data'),
       { ...c('/projects/installation', 'Site installation', 'wrench', 'readiness activation'), also: ['/projects/site-readiness'] },
       // client 10.12.2026: Apna App registration moves back to the Project department (out of Franchise Network)
-      c('/franchise/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app project'),
+      c('/projects/apna-app', 'Apna App registration', 'smartphone', 'apna app registration user id password field app project'),
     ],
   },
   {
@@ -70,8 +70,8 @@ export const NAV: NavGroup[] = [
     tile: 'bg-orange-500',
     links: [
       c('/franchise', 'Master data', 'building', 'network tiers hierarchy transfers exits'),
-      { ...c('/onboarding/applications', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
-      c('/kyc', 'KYC', 'checkCircle', 'verification documents'),
+      { ...c('/franchise/registrations', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
+      c('/franchise/kyc', 'KYC', 'checkCircle', 'verification documents'),
       c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
       c('/master-data/staff', 'Staff / team mapping', 'users', 'staff team mapping smf mf team leader direct company parent master data'),
     ],
@@ -84,38 +84,38 @@ export const NAV: NavGroup[] = [
     homes: ['/operations'],
     links: [
       // client 14.12.2026 (4:34 / 4:43 pm): no box opens more boxes — every sub-box sits on Operations, kept together in sequence.
-      { ...c('/cbr/consolidated', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports'), also: ['/operations/cbr', '/cbr'] },
-      c('/cbr/replenishment', 'CBR', 'refresh', 'cbr cash replenishment management register indent cash loading schedule'),
+      { ...c('/operations/cbr-overview', 'CBR overview', 'banknote', 'cbr register consolidated datewise cash balance reports') },
+      c('/operations/cbr-register', 'CBR', 'refresh', 'cbr cash replenishment management register indent cash loading schedule'),
       // client spec 14.11.2026: WLA Indent (Operations matrix module WLA Indent, gated in opsGates)
-      c('/operations/wla-indent', 'Axis Indent', 'send', 'axis indent wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
-      { ...c('/operations/eod/overview', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'), also: ['/operations/eod'] },
-      c('/operations/eod/monthly', 'Monthly EOD', 'calendar', 'eod monthly month end'),
-      { ...c('/operations/eod/crm', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'), also: ['/operations/crm-eod'] },
-      { ...c('/operations/cash-loading/overview', 'Cash loading overview', 'truck', 'cash loading self funding sf overview'), also: ['/operations/cash-loading'] },
-      c('/operations/cash-loading/register', 'Cash loading register', 'wallet', 'cash loading register cra'),
+      c('/operations/axis-indent', 'Axis Indent', 'send', 'axis indent wla indent cash request hpy issued withdrawn withdrawal denominations 100 200 500 reference'),
+      c('/operations/eod', 'EOD consolidated report / overview', 'clock', 'eod end of day consolidated overview'),
+      c('/operations/monthly-eod', 'Monthly EOD', 'calendar', 'eod monthly month end'),
+      c('/operations/crm-eod-request', 'CRM EOD request', 'smartphone', 'eod crm cash recycler request'),
+      c('/operations/cash-loading-overview', 'Cash loading overview', 'truck', 'cash loading self funding sf overview'),
+      c('/operations/cash-loading-register', 'Cash loading register', 'wallet', 'cash loading register cra'),
       // client 14.12.2026 (4:33 pm): BM Cash Forecast + SF Cash Forecast (one page, BM / SF / FFM / ALF tabs)
       c('/operations/bm-cash-forecast', 'BM cash forecast', 'trendingUp', 'indent bm ffm forecast projection'),
       // client UAT 16.12.2026: SF cash forecast renamed ALF Forecast and merged with the ALF register (one module)
       { ...c('/operations/alf-forecast', 'ALF Forecast', 'trendingUp', 'alf additional loading fund self funding sf forecast indent register disburse recovery mapping'), also: ['/operations/alf', '/operations/sf-cash-forecast'] },
-      c('/operations/txn-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
-      { ...c('/operations/wla-statement', 'WLA statements', 'fileText', 'statement'), also: ['/operations/bank-statement'] },
+      c('/operations/transaction-data', 'Transaction data', 'arrowLeftRight', 'txn data'),
+      c('/operations/wla-statements', 'WLA statements', 'fileText', 'statement'),
       // client 14.12.2026: TDS letters box in Operations, as in Sumit's OperationsHub (WLA statement → TDS letters → TXN data)
-      c('/operations/tds', 'TDS letters', 'file', 'tds letters certificates 194n form 16a'),
+      c('/operations/tds-letters', 'TDS letters', 'file', 'tds letters certificates 194n form 16a'),
       c('/operations/rp-rolls', 'RP rolls', 'printer', 'receipt paper'),
       // client 14.12.2026: HAMP report as an Operations box (Sumit's OperationsHub); moved from Reports
-      { ...c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'), also: ['/operations/hamp'] },
+      c('/operations/hamp-report', 'HAMP report', 'chart', 'hamp'),
       // client UAT 16.12.2026: Calling Module (Operations matrix module Calling, gated in opsGates)
-      c('/operations/calling', 'Calling Module', 'phone', 'calling calls call status follow up next calling date spoc franchisee site summary'),
+      c('/operations/calling-module', 'Calling Module', 'phone', 'calling calls call status follow up next calling date spoc franchisee site summary'),
       // client spec 14.11.2026: Non-TXN Sites & Penalty (Operations matrix module Penalty, gated in opsGates)
-      c('/operations/non-txn', 'Non-TXN Sites & Penalty', 'ban', 'non txn non transaction zero transaction sites penalty docket complaint ai report final penalty approval'),
+      c('/operations/non-txn-sites-penalty', 'Non-TXN Sites & Penalty', 'ban', 'non txn non transaction zero transaction sites penalty docket complaint ai report final penalty approval'),
       // client UAT 16.12.2026: DMS Database (Operations matrix module DMS, gated in opsGates; edits Super Admin / Admin)
-      c('/operations/dms', 'DMS Database', 'database', 'dms dispense icd customer deposit recon switch dispute refund indent withdrawn cash balance 11 pm franchisee atm report ffmodel email'),
+      c('/operations/dms-database', 'DMS Database', 'database', 'dms dispense icd customer deposit recon switch dispute refund indent withdrawn cash balance 11 pm franchisee atm report ffmodel email'),
       // UAT 05.12.2026 (web §4): Service Desk merged into ATM Operations — one place for every ATM operations page.
       c('/operations/complaints', 'Complaints', 'message', 'tickets sla escalation docket'),
       // client 14.12.2026 (4:11 / 4:19 pm): the two Reconciliation boxes sit directly on Operations (no Reconciliation box).
-      { ...c('/operations/reconciliation/failed-txns', 'Failed txns dispute', 'alertTriangle', 'failed transactions disputes atm reversals reconciliation'), also: ['/operations/reconciliation'] },
-      c('/operations/reconciliation/charge-back', 'Charge back dispute', 'refresh', 'chargeback charge-backs disputes issuing bank reconciliation settlement'),
-      c('/operations/daak', 'Postal & courier', 'send', 'daak mail dispatch'),
+      { ...c('/operations/failed-txns-dispute', 'Failed txns dispute', 'alertTriangle', 'failed transactions disputes atm reversals reconciliation'), also: ['/operations/reconciliation'] },
+      c('/operations/charge-back-dispute', 'Charge back dispute', 'refresh', 'chargeback charge-backs disputes issuing bank reconciliation settlement'),
+      c('/operations/postal-courier', 'Postal & courier', 'send', 'daak mail dispatch'),
     ],
   },
   {
@@ -265,7 +265,7 @@ export function matchLink<G extends NavGroup>(groups: G[], pathname: string): { 
   let best: { group: G; link: NavLink; len: number } | null = null
   for (const group of groups)
     for (const link of group.links) {
-      // The most specific match wins: /master-data/sites (Sites) beats the /master-data prefix of Master data.
+      // The most specific match wins: /projects/site-master (Sites) beats the /master-data prefix of Master data.
       for (const to of link.end ? [link.to] : [link.to, ...(link.also ?? [])]) {
         const hit = link.end ? pathname === to : pathname === to || pathname.startsWith(`${to === '/' ? '' : to}/`)
         if (hit && (!best || to.length > best.len)) best = { group, link, len: to.length }

@@ -249,7 +249,7 @@ export default function OperationsDashboard() {
             {srv.error}. Tasks, field visits, vendor and spare dependencies below are empty until they load.
           </Alert>
         ) : srv.loading ? (
-          <p className="mb-3 text-[11.5px] text-muted">Loading tasks, field visits, vendor and spare dependencies…</p>
+          <p className="mb-3 text-label text-muted">Loading tasks, field visits, vendor and spare dependencies…</p>
         ) : null
       ) : (
         <Alert tone="warning" title="Demo data — not saved to the server" className="mb-3">
@@ -364,7 +364,7 @@ export default function OperationsDashboard() {
               />
             )
           })}
-          <p className="mt-2 text-[11px] leading-4 text-muted">
+          <p className="mt-2 text-caption leading-4 text-muted">
             {d.pendingVisits.length
               ? `${cap(words(d.pendingVisits.length))} pending visit${d.pendingVisits.length > 1 ? 's are' : ' is'} included in your ${words(ext)} external dependencies.`
               : 'No visits are waiting on confirmation.'}{' '}

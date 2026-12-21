@@ -13,6 +13,7 @@ const EscalationHierarchy = lazy(() => import('./config/EscalationHierarchy'))
 const OrgUnitList = lazy(() => import('./config/OrgUnitList'))
 const ComplaintTypes = lazy(() => import('./config/ComplaintTypes'))
 const Masters = lazy(() => import('./config/Masters'))
+const DesignSystem = lazy(() => import('./config/DesignSystem'))
 
 const EmailTemplates = lazy(() => import('./workflow/EmailTemplates'))
 const EmailTemplateForm = lazy(() => import('./workflow/EmailTemplateForm'))
@@ -35,6 +36,8 @@ export const routes = (
     {/* Masters: every dropdown list (generalises Master Data › Categories, which now redirects here). */}
     <Route path="/system-configuration/masters" element={<Masters />} />
     <Route path="/setup/masters" element={<Moved />} />
+    {/* 21.12.2026: living style guide (docs/ui-design-system.md). Opened by address only, not in the menu. */}
+    <Route path="/system-configuration/design-system" element={<DesignSystem />} />
 
     <Route path="/setup/email-templates" element={<EmailTemplates />} />
     <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />

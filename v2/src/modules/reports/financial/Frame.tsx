@@ -27,7 +27,7 @@ export const ViewOnly = () => <Badge tone="info">View-only report mode</Badge>
 
 export function InfoNote({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex gap-2.5 rounded-lg border border-brand-100 bg-brand-50/60 px-3.5 py-3 text-[12px]">
+    <div className="flex gap-2.5 rounded-lg border border-brand-100 bg-brand-50/60 px-3.5 py-3 text-label">
       <Icon name="info" size={15} className="mt-px shrink-0 text-brand-600" />
       <div>
         <div className="font-semibold text-ink">{title}</div>
@@ -42,13 +42,13 @@ export function SourceEntries({ sub, groups, foot }: { sub: string; groups: { la
   return (
     <section className="rounded-lg border border-line bg-paper px-3.5 py-3.5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-[13px] font-semibold text-ink">Source reference entries</h3>
-        <span className="text-[11px] text-muted">{sub}</span>
+        <h3 className="text-body font-semibold text-ink">Source reference entries</h3>
+        <span className="text-caption text-muted">{sub}</span>
       </div>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         {groups.map((g) => (
           <div key={g.label}>
-            <div className="mb-2 text-[11px] font-semibold text-ink">
+            <div className="mb-2 text-caption font-semibold text-ink">
               {g.label} · {g.values.length} entries
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -59,7 +59,7 @@ export function SourceEntries({ sub, groups, foot }: { sub: string; groups: { la
           </div>
         ))}
       </div>
-      {foot ? <p className="mt-3 text-[11px] text-muted">{foot}</p> : null}
+      {foot ? <p className="mt-3 text-caption text-muted">{foot}</p> : null}
     </section>
   )
 }
@@ -107,7 +107,7 @@ export function FinancialFrame({
   return (
     <div className="min-w-0 pb-6">
       <PageHeader title="Financial Report" breadcrumbs={[REPORTS_CRUMB, { label: 'Financial Report' }]} />
-      <p className="-mt-2 mb-2 text-[13px] text-muted">{sub}</p>
+      <p className="-mt-2 mb-2 text-body text-muted">{sub}</p>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line">
         <nav className="scrollbar-thin -mb-px flex min-w-0 gap-1 overflow-x-auto" aria-label="Financial reports">
           {tabs.map((t) => (
@@ -116,7 +116,7 @@ export function FinancialFrame({
               to={`/reports/financial/${t.slug}`}
               end={false}
               className={({ isActive }) =>
-                `shrink-0 border-b-2 px-3 py-2 text-[13px] font-medium whitespace-nowrap transition ${isActive ? 'border-brand-600 text-brand-700' : 'border-transparent text-muted hover:text-ink'}`
+                `shrink-0 border-b-2 px-3 py-2 text-body font-medium whitespace-nowrap transition ${isActive ? 'border-brand-600 text-brand-700' : 'border-transparent text-muted hover:text-ink'}`
               }
             >
               {t.label}
@@ -127,11 +127,11 @@ export function FinancialFrame({
       </div>
       <div className="mb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[16px] font-semibold text-ink">{name}</h2>
+          <h2 className="text-title font-semibold text-ink">{name}</h2>
           {chip ? <Badge tone="brand">{chip}</Badge> : null}
         </div>
         {meta || metaRight ? (
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-label text-muted">
             <span>{meta}</span>
             {metaRight ? <span className="flex items-center gap-2">{metaRight}</span> : null}
           </div>
@@ -140,7 +140,7 @@ export function FinancialFrame({
       {banner ? <div className="mb-3">{banner}</div> : null}
       {children}
       {notes ? <div className="mt-4 space-y-3">{notes}</div> : null}
-      <div className="mt-4 flex flex-wrap justify-between gap-2 text-[11px] text-muted">
+      <div className="mt-4 flex flex-wrap justify-between gap-2 text-caption text-muted">
         <span>{footerLeft}</span>
         {footerRight ? <span>{footerRight}</span> : null}
       </div>
@@ -153,7 +153,7 @@ export function AttachLink({ row, onView }: { row: Row; onView: (a: Attachment) 
   const att = parseAttachment(row.attached)
   if (!att) return <span className="text-muted">Not attached</span>
   return (
-    <button type="button" onClick={() => onView(att)} title={att.name} className="flex max-w-full items-center gap-1 text-[12px] font-medium text-brand-700 hover:underline">
+    <button type="button" onClick={() => onView(att)} title={att.name} className="flex max-w-full items-center gap-1 text-label font-medium text-brand-700 hover:underline">
       <Icon name="file" size={12} className="shrink-0" /> <span className="truncate">{att.name}</span>
     </button>
   )
@@ -172,7 +172,7 @@ export function AttachmentModal({ file, onClose }: { file: Attachment; onClose: 
       footer={
         <>
           {file.dataUrl ? (
-            <a href={file.dataUrl} download={file.name} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-paper px-3 text-[13px] font-medium hover:bg-sunken">
+            <a href={file.dataUrl} download={file.name} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-paper px-3 text-body font-medium hover:bg-sunken">
               <Icon name="download" size={15} /> Download
             </a>
           ) : null}
@@ -184,10 +184,10 @@ export function AttachmentModal({ file, onClose }: { file: Attachment; onClose: 
         <img src={file.dataUrl} alt={file.name} className="mx-auto max-h-[60vh] rounded-lg border border-line" />
       ) : file.dataUrl?.startsWith('data:application/pdf') ? (
         <object data={file.dataUrl} type="application/pdf" className="h-[60vh] w-full rounded-lg border border-line">
-          <p className="p-4 text-[13px] text-muted">PDF preview is not supported in this browser — use Download.</p>
+          <p className="p-4 text-body text-muted">PDF preview is not supported in this browser — use Download.</p>
         </object>
       ) : (
-        <div className="flex items-center gap-3 rounded-lg border border-line bg-sunken px-4 py-5 text-[13px]">
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-sunken px-4 py-5 text-body">
           <Icon name="fileText" size={26} className="text-brand-600" />
           <div>
             <div className="font-semibold text-ink">{file.name}</div>

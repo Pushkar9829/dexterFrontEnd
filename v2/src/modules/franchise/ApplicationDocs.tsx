@@ -30,15 +30,15 @@ export function GstSummary({ gst, appId }: { gst?: Partial<AppGst> & { appId?: s
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <GstBadge status={gst?.status ?? 'Pending'} />
-      {gst?.status === 'Verified' && gst.via ? <span className="text-[11px] text-muted">with {gst.via}</span> : null}
-      {gst?.gstin ? <span className="font-mono text-[12px] text-ink">{gst.gstin}</span> : null}
+      {gst?.status === 'Verified' && gst.via ? <span className="text-caption text-muted">with {gst.via}</span> : null}
+      {gst?.gstin ? <span className="font-mono text-label text-ink">{gst.gstin}</span> : null}
       {gst?.fileId ? (
-        <button type="button" className="text-[12px] text-brand-700 hover:underline" onClick={() => openFile(gst.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+        <button type="button" className="text-label text-brand-700 hover:underline" onClick={() => openFile(gst.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
           {gst.name || 'Certificate'}
         </button>
-      ) : gst?.name ? <span className="text-[12px] text-ink-soft">{gst.name}</span> : null}
+      ) : gst?.name ? <span className="text-label text-ink-soft">{gst.name}</span> : null}
       {id ? (
-        <Link to={`/onboarding/applications/${encodeURIComponent(id)}`} className="text-[12px] text-muted hover:text-brand-700 hover:underline">
+        <Link to={`/franchise/registrations/${encodeURIComponent(id)}`} className="text-label text-muted hover:text-brand-700 hover:underline">
           {gst?.status === 'Verified' ? 'Application' : gst?.status === 'Uploaded' ? 'Verify on application' : 'Upload on application'}
         </Link>
       ) : null}
@@ -100,7 +100,7 @@ export function AppDocuments({ appId, form }: { appId: string; form: Record<stri
       />
       {rows.length ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-[13px]">
+          <table className="w-full min-w-[720px] text-body">
             <thead className="bg-sunken/60 text-left text-xs text-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Document name</th>
@@ -115,7 +115,7 @@ export function AppDocuments({ appId, form }: { appId: string; form: Record<stri
                 <tr key={`${d.fileId ?? d.name}-${i}`}>
                   <td className="max-w-[260px] truncate px-4 py-2 font-medium text-ink" title={d.name}>
                     {d.name}
-                    {d.size ? <span className="ml-1.5 text-[11px] font-normal text-muted">{fmtSize(d.size)}</span> : null}
+                    {d.size ? <span className="ml-1.5 text-caption font-normal text-muted">{fmtSize(d.size)}</span> : null}
                   </td>
                   <td className="px-3 py-2 text-ink-soft">{d.type}</td>
                   <td className="px-3 py-2">
@@ -123,12 +123,12 @@ export function AppDocuments({ appId, form }: { appId: string; form: Record<stri
                   </td>
                   <td className="px-3 py-2 text-ink-soft">
                     {d.uploadedAt ? fmtDate(d.uploadedAt) : '—'}
-                    {d.uploadedBy ? <span className="block text-[11px] text-muted">{d.uploadedBy}</span> : null}
+                    {d.uploadedBy ? <span className="block text-caption text-muted">{d.uploadedBy}</span> : null}
                   </td>
                   <td className="px-3 py-2">
                     {d.fileId ? (
                       <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" icon="eye" onClick={() => openFile(d.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
+                        <Button size="sm" variant="brand-outline" icon="eye" onClick={() => openFile(d.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
                           View
                         </Button>
                         <Button size="sm" variant="ghost" icon="download" onClick={() => downloadFile(d.fileId!, d.name).catch((e) => toast.error('Could not download the file', message(e)))}>
@@ -136,7 +136,7 @@ export function AppDocuments({ appId, form }: { appId: string; form: Record<stri
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-[12px] text-muted">Name only (file not stored)</span>
+                      <span className="text-label text-muted">Name only (file not stored)</span>
                     )}
                   </td>
                 </tr>
@@ -194,13 +194,13 @@ export function GstCard({ appId, gst, formGstin, onChanged }: { appId: string; g
         </div>
       ) : null}
       {!apiEnabled ? (
-        <p className="border-t border-line px-4 py-2 text-[12px] text-muted">GST upload and verification need the server.</p>
+        <p className="border-t border-line px-4 py-2 text-label text-muted">GST upload and verification need the server.</p>
       ) : (
         <div className="space-y-3 border-t border-line px-4 py-3">
           {status === 'Uploaded' && allow('Approve') ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] text-muted">Admin: check the certificate, then</span>
-              <Button size="sm" icon="check" loading={busy === 'verify'} disabled={!!busy} onClick={() => run('verify', () => post(`/onboarding/applications/${enc}/gst/verify`, { approve: true }), 'GST certificate verified')}>
+              <span className="text-label text-muted">Admin: check the certificate, then</span>
+              <Button variant="success-outline" size="sm" icon="check" loading={busy === 'verify'} disabled={!!busy} onClick={() => run('verify', () => post(`/onboarding/applications/${enc}/gst/verify`, { approve: true }), 'GST certificate verified')}>
                 Verify GST
               </Button>
               <Button size="sm" variant="secondary" icon="x" disabled={!!busy} onClick={() => setRejecting(true)}>
@@ -220,7 +220,7 @@ export function GstCard({ appId, gst, formGstin, onChanged }: { appId: string; g
                 <Button size="sm" icon="file" loading={busy === 'upload'} disabled={!file || !!busy} onClick={() => run('upload', () => post(`/onboarding/applications/${enc}/gst`, { fileId: file?.fileId, name: file!.name, gstin: gstin || undefined }), 'GST certificate uploaded — waiting for admin verification')}>
                   Save GST certificate
                 </Button>
-                <span className="ml-2 text-[11px] text-muted">GST can be added any time — before or after approval.</span>
+                <span className="ml-2 text-caption text-muted">GST can be added any time — before or after approval.</span>
               </div>
             </div>
           ) : null}

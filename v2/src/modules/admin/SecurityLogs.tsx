@@ -16,7 +16,7 @@ const asCols = <T,>(cols: { key: string; header: React.ReactNode; cell: (r: T) =
 /** One slim line of "label value" policy facts (no wrapping; the full text is in the tooltip). */
 function Strip({ items }: { items: { label: string; value: React.ReactNode; tone?: string }[] }) {
   return (
-    <p className="mb-2 flex shrink-0 items-center gap-3 overflow-hidden text-[12px] whitespace-nowrap text-muted" title={items.map((i) => `${i.label}: ${typeof i.value === 'string' || typeof i.value === 'number' ? i.value : ''}`).join(' · ')}>
+    <p className="mb-2 flex shrink-0 items-center gap-3 overflow-hidden text-label whitespace-nowrap text-muted" title={items.map((i) => `${i.label}: ${typeof i.value === 'string' || typeof i.value === 'number' ? i.value : ''}`).join(' · ')}>
       {items.map((i) => (
         <span key={i.label} className="inline-flex shrink-0 items-center gap-1.5">
           {i.label}
@@ -29,7 +29,7 @@ function Strip({ items }: { items: { label: string; value: React.ReactNode; tone
 
 /** One truncated muted note line; the full text is in the tooltip. */
 const Note = ({ text }: { text: string }) => (
-  <p className="mb-2 shrink-0 truncate text-[12px] text-muted" title={text}>
+  <p className="mb-2 shrink-0 truncate text-label text-muted" title={text}>
     {text}
   </p>
 )
@@ -116,7 +116,7 @@ export function SessionsPage() {
       align: 'right',
       cell: (s) =>
         s.status === 'Terminated' ? (
-          <span className="text-[11px] whitespace-nowrap text-muted">Ended</span>
+          <span className="text-caption whitespace-nowrap text-muted">Ended</span>
         ) : (
           <span className="flex justify-end gap-1 whitespace-nowrap">
             <Button size="sm" variant="danger-outline" icon="power" onClick={() => setTarget({ kind: 'one', s })}>
@@ -227,7 +227,7 @@ export function AlertsPage() {
       cell: (a) => (
         <span className="block">
           <span className="block font-medium whitespace-nowrap text-ink">{a.kind}</span>
-          <span className="block font-mono text-[11px] whitespace-nowrap text-muted">{a.id}</span>
+          <span className="block font-mono text-caption whitespace-nowrap text-muted">{a.id}</span>
         </span>
       ),
       csv: (a) => `${a.kind} (${a.id})`,
@@ -239,14 +239,14 @@ export function AlertsPage() {
       cell: (a) => (
         <Link to={USER(a.accountId)} className="block hover:text-brand-700">
           <span className="block whitespace-nowrap text-ink">{a.name}</span>
-          <span className="block text-[11px] whitespace-nowrap text-muted">Account {accountStatus(a.accountId)?.toLowerCase() ?? 'unknown'}</span>
+          <span className="block text-caption whitespace-nowrap text-muted">Account {accountStatus(a.accountId)?.toLowerCase() ?? 'unknown'}</span>
         </Link>
       ),
       csv: (a) => a.name,
     },
     { key: 'detail', header: 'Detail', cell: (a) => <span className="block max-w-[22rem] truncate text-ink-soft" title={a.detail}>{a.detail}</span>, csv: (a) => a.detail },
     { key: 'sev', header: 'Severity', cell: (a) => <Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge>, csv: (a) => a.severity },
-    { key: 'notified', header: 'Notified', cell: (a) => <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={a.notified.join(', ')}>{a.notified.join(', ')}</span>, csv: (a) => a.notified.join(', ') },
+    { key: 'notified', header: 'Notified', cell: (a) => <span className="block max-w-[12rem] truncate text-caption text-muted" title={a.notified.join(', ')}>{a.notified.join(', ')}</span>, csv: (a) => a.notified.join(', ') },
     { key: 'st', header: 'Status', cell: (a) => <Badge tone={ALERT_TONE[a.status]} dot>{a.status}</Badge>, csv: (a) => a.status },
     {
       key: 'act',
@@ -260,7 +260,7 @@ export function AlertsPage() {
             </Button>
           ) : null}
           {a.status !== 'Resolved' ? (
-            <Button size="sm" icon="check" onClick={() => setAct({ kind: 'resolve', a })}>
+            <Button variant="success-outline" size="sm" icon="check" onClick={() => setAct({ kind: 'resolve', a })}>
               Resolve
             </Button>
           ) : null}
@@ -343,10 +343,10 @@ export function AuditPage() {
       cell: (r) => <span className="block max-w-[16rem] truncate text-ink" title={r.action}>{r.action}</span>,
       csv: (r) => r.action,
     },
-    { key: 'target', header: 'Target', cell: (r) => <span className="block max-w-[14rem] truncate text-[12px] font-medium text-ink-soft" title={r.target}>{r.target || '—'}</span>, csv: (r) => r.target },
+    { key: 'target', header: 'Target', cell: (r) => <span className="block max-w-[14rem] truncate text-label font-medium text-ink-soft" title={r.target}>{r.target || '—'}</span>, csv: (r) => r.target },
     { key: 'detail', header: 'Detail', cell: (r) => <span className="block max-w-[24rem] truncate text-ink-soft" title={r.detail}>{r.detail || '—'}</span>, csv: (r) => r.detail },
-    { key: 'ip', header: 'IP', cell: (r) => <span className="font-mono text-[11px] whitespace-nowrap text-muted">{r.ip || '—'}</span>, csv: (r) => r.ip },
-    { key: 'id', header: 'Event ID', cell: (r) => <span className="font-mono text-[11px] whitespace-nowrap text-muted">{r.id}</span>, csv: (r) => r.id },
+    { key: 'ip', header: 'IP', cell: (r) => <span className="font-mono text-caption whitespace-nowrap text-muted">{r.ip || '—'}</span>, csv: (r) => r.ip },
+    { key: 'id', header: 'Event ID', cell: (r) => <span className="font-mono text-caption whitespace-nowrap text-muted">{r.id}</span>, csv: (r) => r.id },
   ]
   return (
     <ClientList

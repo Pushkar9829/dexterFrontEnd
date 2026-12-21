@@ -71,7 +71,7 @@ export default function ApplicationRecord() {
   if (app.error && !app.data)
     return (
       <div>
-        <PageHeader title={id} breadcrumbs={[{ label: 'Applications', to: '/onboarding/applications' }]} />
+        <PageHeader title={id} breadcrumbs={[{ label: 'Applications', to: '/franchise/registrations' }]} />
         <ErrorState message={app.error} onRetry={app.reload} />
       </div>
     )
@@ -140,7 +140,7 @@ export default function ApplicationRecord() {
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={a.applicantName}
-        breadcrumbs={[{ label: 'Applications', to: '/onboarding/applications' }]}
+        breadcrumbs={[{ label: 'Applications', to: '/franchise/registrations' }]}
         meta={
           <>
             <ToneBadge map={APP_TONE} value={a.status} />
@@ -157,27 +157,27 @@ export default function ApplicationRecord() {
                   </Button>
                 ) : null}
                 {allow('Edit') ? (
-                  <Button size="sm" icon="edit" onClick={() => setWizard(true)}>
+                  <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setWizard(true)}>
                     Resume draft
                   </Button>
                 ) : (
-                  <Button variant="secondary" size="sm" icon="eye" onClick={() => setWizard(true)}>
+                  <Button variant="brand-outline" size="sm" icon="eye" onClick={() => setWizard(true)}>
                     View draft
                   </Button>
                 )}
               </>
             ) : (
-              <Button variant="secondary" size="sm" icon="eye" onClick={() => setWizard(true)}>
+              <Button variant="brand-outline" size="sm" icon="eye" onClick={() => setWizard(true)}>
                 View full form
               </Button>
             )}
             {a.status === 'Rejected' && allow('Edit') ? (
-              <Button variant="secondary" size="sm" icon="refresh" loading={busy === 'reopen'} onClick={() => setConfirm({ key: 'reopen', title: 'Reopen for review', text: 'The application goes back to Under review.', label: 'Reopen', run: () => setStatusTo('Under review', 'Reopened') })}>
+              <Button variant="edit-outline" size="sm" icon="refresh" loading={busy === 'reopen'} onClick={() => setConfirm({ key: 'reopen', title: 'Reopen for review', text: 'The application goes back to Under review.', label: 'Reopen', run: () => setStatusTo('Under review', 'Reopened') })}>
                 Reopen for review
               </Button>
             ) : null}
             {a.status === 'KYC pending' && allow('Edit') ? (
-              <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setConfirm({ key: 'return', title: 'Return to review', text: 'The application goes back to Under review. The KYC case stays open.', label: 'Return to review', run: () => setStatusTo('Under review', 'Returned to review') })}>
+              <Button variant="edit-outline" size="sm" icon="arrowLeft" onClick={() => setConfirm({ key: 'return', title: 'Return to review', text: 'The application goes back to Under review. The KYC case stays open.', label: 'Return to review', run: () => setStatusTo('Under review', 'Returned to review') })}>
                 Return to review
               </Button>
             ) : null}
@@ -185,28 +185,28 @@ export default function ApplicationRecord() {
               <Badge tone="amber">You created this application — another user approves it</Badge>
             ) : null}
             {(a.status === 'Under review' || a.status === 'KYC pending') && decide('Reject') ? (
-              <Button variant="secondary" size="sm" icon="x" onClick={() => setReasonFor('reject')}>
+              <Button variant="danger-outline" size="sm" icon="x" onClick={() => setReasonFor('reject')}>
                 Reject
               </Button>
             ) : null}
             {a.status === 'Under review' && decide('Approve') ? (
-              <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setReasonFor('return')}>
+              <Button variant="edit-outline" size="sm" icon="arrowLeft" onClick={() => setReasonFor('return')}>
                 Return for correction
               </Button>
             ) : null}
             {a.status === 'Under review' && decide('Approve') ? (
-              <Button size="sm" icon="check" onClick={() => setConfirm(adminApprove)}>
+              <Button variant="success-outline" size="sm" icon="check" onClick={() => setConfirm(adminApprove)}>
                 Verify &amp; approve
               </Button>
             ) : null}
             {apiEnabled && (a.status === 'KYC pending' || a.status === 'Approved') && a.type === 'Franchise' && !a.network?.siteIds?.length && allow('Edit') ? (
               // client 09.12.2026: site installation is started in Projects › Site installation
-              <Button variant="secondary" size="sm" icon="building" onClick={() => navigate(`/projects/installation/new?site=${encodeURIComponent(typeof f.siteNumber === 'string' ? f.siteNumber : '')}`)}>
+              <Button variant="brand-outline" size="sm" icon="building" onClick={() => navigate(`/projects/installation/new?site=${encodeURIComponent(typeof f.siteNumber === 'string' ? f.siteNumber : '')}`)}>
                 Start site installation
               </Button>
             ) : null}
             {a.status === 'KYC pending' && decide('Approve') ? (
-              <Button size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: a.network?.frId ? `Final approval. Franchise ${a.network.frId}${a.network.siteIds?.length ? ` and site ${a.network.siteIds.join(', ')}` : ''} already exist from the site installation.` : 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
+              <Button variant="success-outline" size="sm" icon="check" disabled={!kycApproved} onClick={() => setConfirm({ key: 'approve', title: 'Approve application', text: a.network?.frId ? `Final approval. Franchise ${a.network.frId}${a.network.siteIds?.length ? ` and site ${a.network.siteIds.join(', ')}` : ''} already exist from the site installation.` : 'The franchise (and, for a unit franchise with Site ID and ATM ID, its site) is created in the network with status Pending Approval.', label: 'Approve', run: () => decision('Approved') })}>
                 Approve
               </Button>
             ) : null}
@@ -235,7 +235,7 @@ export default function ApplicationRecord() {
           title={a.network.installation.installId ? 'Site installation in progress (KYC continues in parallel)' : 'Site created — installation locked until the LOI is verified'}
         >
           Site{' '}
-          <Link className="font-medium underline" to={`/master-data/sites/${encodeURIComponent(a.network.installation.siteId)}`}>
+          <Link className="font-medium underline" to={`/projects/site-master/${encodeURIComponent(a.network.installation.siteId)}`}>
             {a.network.installation.siteId}
           </Link>{' '}
           · ATM {a.network.installation.atmId} · franchise{' '}
@@ -347,11 +347,11 @@ export default function ApplicationRecord() {
                 { label: 'Sourced by', value: str(f.sourcedBy) ? `${f.sourcedBy}${f.sourcedByCode ? ` · ${f.sourcedByType ?? ''} ${f.sourcedByCode}` : ''}` : undefined },
                 { label: 'GST / MSME', value: str(f.gstMsmeType) },
                 { label: 'Sourcing code', value: str(f.sourcingCode) },
-                { label: 'KYC case', value: a.kycCaseId ? <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(a.kycCaseId)}`}>{a.kycCaseId}</Link> : 'Opens when the application is submitted' },
+                { label: 'KYC case', value: a.kycCaseId ? <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(a.kycCaseId)}`}>{a.kycCaseId}</Link> : 'Opens when the application is submitted' },
               ]}
             />
             <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2">
-              <Button size="sm" variant="secondary" icon="eye" onClick={() => setWizard(true)}>
+              <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setWizard(true)}>
                 {a.status === 'Draft' && allow('Edit') ? 'Resume the form' : 'See every section of the form'}
               </Button>
               <LinkButton to="?tab=documents" size="sm" variant="secondary" icon="file">
@@ -374,7 +374,7 @@ export default function ApplicationRecord() {
               description={a.status === 'Under review' ? 'Approving the application (Verify & approve) opens its KYC case for verification.' : 'The KYC case opens when the application is submitted.'}
               action={
                 a.status === 'Under review' && allow('Approve') ? (
-                  <Button size="sm" onClick={() => setConfirm(adminApprove)}>
+                  <Button variant="success-outline" size="sm" icon="check" onClick={() => setConfirm(adminApprove)}>
                     Verify &amp; approve
                   </Button>
                 ) : null
@@ -390,7 +390,7 @@ export default function ApplicationRecord() {
             <p className="mb-3 flex items-center gap-2 text-xs text-muted">
               <ToneBadge map={KYC_TONE} value={kycCase.status} label={KYC_LABEL[kycCase.status]} />
               Case{' '}
-              <Link className="text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(kycCase.caseId)}`}>
+              <Link className="text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(kycCase.caseId)}`}>
                 {kycCase.caseId}
               </Link>
             </p>
@@ -405,7 +405,7 @@ export default function ApplicationRecord() {
           {a.history?.length ? (
             <ul className="divide-y divide-line">
               {[...a.history].reverse().map((h, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[13px]">
+                <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-body">
                   <span className="w-32 shrink-0 text-muted">{fmtDateTime(h.at)}</span>
                   <span className="flex items-center gap-1">
                     {h.from ? <ToneBadge map={APP_TONE} value={h.from} dot={false} /> : null}
@@ -430,7 +430,7 @@ export default function ApplicationRecord() {
           size="sm"
           footer={
             <>
-              <Button variant="secondary" onClick={() => setConfirm(null)} disabled={!!busy}>
+              <Button variant="danger-outline" icon="x" onClick={() => setConfirm(null)} disabled={!!busy}>
                 Cancel
               </Button>
               <Button loading={busy === confirm.key} onClick={() => act(confirm.key, confirm.run, `${confirm.label} · ${a.appId}`)}>
@@ -439,7 +439,7 @@ export default function ApplicationRecord() {
             </>
           }
         >
-          <p className="text-[13px] text-ink-soft">{confirm.text}</p>
+          <p className="text-body text-ink-soft">{confirm.text}</p>
         </Modal>
       ) : null}
       {reasonFor === 'reject' ? (
@@ -470,7 +470,7 @@ export default function ApplicationRecord() {
               else deleteApplication(a.appId, r)
               toast.success(`Draft ${a.appId} deleted`)
               if (apiEnabled) void applicationLoader.reload()
-              navigate('/onboarding/applications')
+              navigate('/franchise/registrations')
             } catch (e) {
               toast.error('Could not delete the draft', message(e))
             } finally {

@@ -180,7 +180,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           {own ? makerBlock('Maker-checker: you raised / submitted this dispute. Another CRM executive must verify it.') : null}
           <div className="flex flex-wrap gap-2">
             {cVerify ? (
-              <Button size="sm" icon="checkCircle" disabled={own} loading={busy} onClick={() => void run(() => verifyFtdAsync(r.id), apiEnabled ? 'Verified, sent to Operations for processing' : 'Verified, sent for Admin approval')}>
+              <Button variant="success-outline" size="sm" icon="checkCircle" disabled={own} loading={busy} onClick={() => void run(() => verifyFtdAsync(r.id), apiEnabled ? 'Verified, sent to Operations for processing' : 'Verified, sent for Admin approval')}>
                 {apiEnabled ? 'Verify, send for processing' : 'Verify and submit for approval'}
               </Button>
             ) : null}
@@ -190,7 +190,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {apiEnabled && cReject ? (
-              <Button size="sm" variant="secondary" icon="ban" disabled={own || busy} onClick={() => setAsk(askReject())}>
+              <Button size="sm" variant="danger-outline" icon="ban" disabled={own || busy} onClick={() => setAsk(askReject())}>
                 Reject
               </Button>
             ) : null}
@@ -215,7 +215,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
+              <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
@@ -239,7 +239,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           ) : null}
           <div className="flex flex-wrap gap-2">
             {cApprove ? (
-              <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), 'Approved, record locked')}>
+              <Button variant="success-outline" size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), 'Approved, record locked')}>
                 Approve
               </Button>
             ) : null}
@@ -249,7 +249,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setAsk(askReturn())}>
+              <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
@@ -267,7 +267,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           <Button size="sm" icon="mail" loading={busy} disabled={!r.recipient.email} onClick={() => void run(() => sendFtdToBankAsync(r.id), `Sent to ${r.recipient.name}`)}>
             Send to bank
           </Button>
-          {!r.recipient.email ? <p className="text-[11.5px] text-warning-700">No recipient email on the dispute. An Admin correction must add one.</p> : null}
+          {!r.recipient.email ? <p className="text-label text-warning-700">No recipient email on the dispute. An Admin correction must add one.</p> : null}
         </div>
       ) : (
         <p className="text-xs text-muted">Approved, awaiting dispatch to the bank.</p>
@@ -279,7 +279,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           {blocked ? makerBlock('Maker-checker: you raised or verified this dispute and cannot approve it.') : null}
           <div className="flex flex-wrap gap-2">
             {cApprove ? (
-              <Button size="sm" icon="mail" disabled={blocked} loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), `Approved, email sent to ${r.recipient.name}`)}>
+              <Button variant="success-outline" size="sm" icon="mail" disabled={blocked} loading={busy} onClick={() => void run(() => approveFtdAsync(r.id), `Approved, email sent to ${r.recipient.name}`)}>
                 Approve and trigger email
               </Button>
             ) : null}
@@ -289,7 +289,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="secondary" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
+              <Button size="sm" variant="edit-outline" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
@@ -303,7 +303,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
       return (
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-2 rounded-lg border border-line p-3">
-            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">Bank / recipient response</p>
+            <p className="flex items-center gap-1.5 text-body font-semibold text-ink">Bank / recipient response</p>
             <Field label="From" htmlFor="ftd-resp-from">
               <MasterSelect id="ftd-resp-from" masterKey="ftdResponseFrom" value={respFrom} onChange={(v) => v && setRespFrom(v as ResponseFrom)} fallback={RESPONSE_FROM} />
             </Field>
@@ -312,7 +312,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </Field>
             <div className="flex items-center gap-2">
               <FilePick label={respFile ? 'Replace attachment' : 'Attach reply'} onPick={(f) => setRespFile(f[0])} />
-              {respFile ? <span className="truncate text-[11px] text-muted">{respFile.name}</span> : null}
+              {respFile ? <span className="truncate text-caption text-muted">{respFile.name}</span> : null}
             </div>
             <Button
               size="sm"
@@ -329,7 +329,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           </div>
           {!apiEnabled ? (
             <div className="space-y-2 rounded-lg border border-line p-3">
-              <p className="text-[13px] font-semibold text-ink">Follow-up task</p>
+              <p className="text-body font-semibold text-ink">Follow-up task</p>
               <Field label="Follow-up action" htmlFor="ftd-fu-note">
                 <Input id="ftd-fu-note" value={fuNote} onChange={(e: InputEv) => setFuNote(e.target.value)} />
               </Field>
@@ -357,7 +357,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </div>
           ) : null}
           <div className="space-y-2 rounded-lg border border-line p-3 md:col-span-2">
-            <p className="text-[13px] font-semibold text-ink">Resolution</p>
+            <p className="text-body font-semibold text-ink">Resolution</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <Field label="Outcome" htmlFor="ftd-outcome">
                 <MasterSelect id="ftd-outcome" masterKey="ftdOutcomes" value={outcome} onChange={setOutcome} fallback={FTD_OUTCOMES} />
@@ -406,13 +406,13 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
         }
         actions={
           FTD_EDITABLE.includes(r.status) && (crm || own) ? (
-            <LinkButton size="sm" variant="secondary" icon="edit" to={rep(`${FTD_BASE}/${encodeURIComponent(r.id)}/edit`)}>
+            <LinkButton size="sm" variant="edit-outline" icon="edit" to={rep(`${FTD_BASE}/${encodeURIComponent(r.id)}/edit`)}>
               Edit
             </LinkButton>
           ) : null
         }
       />
-      <p className="mb-2 text-[13px] text-muted">
+      <p className="mb-2 text-body text-muted">
         {r.atmId} · {r.franchiseName} · {rupees(r.amount)} · raised via {r.raisedVia} by {r.raisedBy}
       </p>
       <SignedInAs hint="Maker ≠ verifier ≠ approver" />
@@ -446,11 +446,11 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               <Info k="Amount">{rupees(r.amount)}</Info>
               <Info k="Customer">
                 {r.customerName}
-                <div className="text-[11px] text-muted">{r.customerMobile}</div>
+                <div className="text-caption text-muted">{r.customerMobile}</div>
               </Info>
               <Info k="Bank / IFSC">
                 {r.bankName}
-                <div className="text-[11px] text-muted">{r.ifscCode}</div>
+                <div className="text-caption text-muted">{r.ifscCode}</div>
               </Info>
               <Info k="Account No">{r.accountNo}</Info>
               <Info k="Card Details">{r.cardDetails}</Info>
@@ -458,7 +458,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               <Info k="TXN Slip">{r.txnSlipName}</Info>
               <Info k="Recipient (email)" className="sm:col-span-2">
                 {r.recipient.name}
-                <div className="text-[11px] text-muted">{r.recipient.email}</div>
+                <div className="text-caption text-muted">{r.recipient.email}</div>
               </Info>
               <Info k="Remarks" className="sm:col-span-2 lg:col-span-4">
                 {r.remarks}
@@ -503,7 +503,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                   <div key={x.id} className="rounded-md border border-line px-3 py-2 text-xs">
                     <b>{x.from}</b> · {fmtDt(x.at)} · recorded by {x.by}
                     <div className="text-ink-soft">{x.text}</div>
-                    {x.attachment ? <div className="text-[11px] text-muted">Attachment: {x.attachment}</div> : null}
+                    {x.attachment ? <div className="text-caption text-muted">Attachment: {x.attachment}</div> : null}
                   </div>
                 ))}
                 {r.followUps.map((f) => {
@@ -550,7 +550,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               {(r.emailsSent ?? []).map((m, i) => (
                 <div key={`${m.at}-${i}`} className="rounded-md bg-sunken px-2.5 py-1.5">
                   {m.subject}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     → {m.to.join(', ')} · {fmtDt(m.at)} · {m.ok ? 'Sent' : 'Failed'}
                   </div>
                 </div>
@@ -558,7 +558,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               {emails.map((m) => (
                 <div key={m.id} className="rounded-md bg-sunken px-2.5 py-1.5">
                   {m.subject}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {m.templateCode} v{m.templateVersion} → {m.to.join(', ') || '—'} · {m.status}
                   </div>
                 </div>
@@ -566,7 +566,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               {tasks.map((t) => (
                 <div key={t.id} className="rounded-md border border-line px-2.5 py-1.5">
                   {t.title}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {t.id} · {t.assignedTo} · due {fmtDt(t.dueAt)} · <b>{t.status}</b>
                   </div>
                 </div>

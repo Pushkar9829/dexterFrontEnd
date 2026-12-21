@@ -44,6 +44,9 @@ const MODULE_PAGES: { prefix: string; module: string }[] = [
   { prefix: '/finance', module: 'Finance' },
   { prefix: '/operations/site-expenses', module: 'Finance' },
   { prefix: '/legal', module: 'Legal' },
+  // 21.12.2026: registrations and KYC moved under /franchise (old addresses redirect)
+  { prefix: '/franchise/registrations', module: 'Onboarding' },
+  { prefix: '/franchise/kyc', module: 'Onboarding' },
   { prefix: '/onboarding/applications', module: 'Onboarding' },
   { prefix: '/kyc', module: 'Onboarding' },
   { prefix: '/franchise', module: 'Franchise' },

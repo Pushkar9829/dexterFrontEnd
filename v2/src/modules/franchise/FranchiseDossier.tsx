@@ -124,9 +124,9 @@ function FranchiseDossier() {
       <div>
         <PageHeader title="Dossier" breadcrumbs={back} />
         {d.forbidden ? (
-          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise" className="text-sm text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : notFound ? (
-          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise" className="text-sm text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : (
           <ErrorState message={d.error} onRetry={fr.reload} />
         )}
@@ -207,7 +207,7 @@ function FranchiseDossier() {
               Export CSV
             </Button>
             {canEdit && f.status !== 'Exited' ? (
-              <Button size="sm" icon="edit" onClick={() => setEditing(true)}>
+              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
                 Edit details
               </Button>
             ) : null}
@@ -242,11 +242,11 @@ function FranchiseDossier() {
               <DataTable
                 rows={p.items}
                 rowKey={(s: Site) => s.siteId}
-                onRowClick={(s: Site) => navigate(`/master-data/sites/${encodeURIComponent(s.siteId)}`)}
+                onRowClick={(s: Site) => navigate(`/projects/site-master/${encodeURIComponent(s.siteId)}`)}
                 minWidth={760}
                 empty={<EmptyState icon="inbox" title="No sites for this franchise" />}
                 columns={[
-                  { key: 'site', header: 'Site', cell: (s: Site) => <span className="block"><span className="block font-medium tabular-nums">{s.siteId}</span><span className="block text-[11px] text-muted tabular-nums">{s.atmId ?? '—'}</span></span> },
+                  { key: 'site', header: 'Site', cell: (s: Site) => <span className="block"><span className="block font-medium tabular-nums">{s.siteId}</span><span className="block text-caption text-muted tabular-nums">{s.atmId ?? '—'}</span></span> },
                   { key: 'loc', header: 'Location', cell: (s: Site) => <span className="block max-w-[20rem] truncate" title={s.location}>{s.location ?? '—'}</span> },
                   { key: 'area', header: 'District / state', cell: (s: Site) => [s.district, s.state].filter(Boolean).join(', ') || '—' },
                   { key: 'type', header: 'Type', cell: (s: Site) => s.siteType ?? '—' },
@@ -268,7 +268,7 @@ function FranchiseDossier() {
                 minWidth={760}
                 empty={<EmptyState icon="inbox" title="No legal documents for this franchise" />}
                 columns={[
-                  { key: 'doc', header: 'Document', cell: (d: LegalDoc) => <span className="block"><span className="block font-medium">{d.kind}</span><span className="block text-[11px] text-muted tabular-nums">{d.docId}</span></span> },
+                  { key: 'doc', header: 'Document', cell: (d: LegalDoc) => <span className="block"><span className="block font-medium">{d.kind}</span><span className="block text-caption text-muted tabular-nums">{d.docId}</span></span> },
                   { key: 'site', header: 'Site', cell: (d: LegalDoc) => <span className="tabular-nums">{d.siteId}{d.atmId ? ` · ${d.atmId}` : ''}</span> },
                   { key: 'ver', header: 'Version', cell: (d: LegalDoc) => d.version || '—' },
                   { key: 'due', header: 'Due', cell: (d: LegalDoc) => (d.dueDate ? fmtDate(d.dueDate) : '—') },
@@ -299,7 +299,7 @@ function FranchiseDossier() {
                 minWidth={760}
                 empty={<EmptyState icon="inbox" title="No security deposits recorded" />}
                 columns={[
-                  { key: 'id', header: 'Record', cell: (d: Deposit) => <span className="block"><span className="block font-medium tabular-nums">{d.recordId}</span><span className="block text-[11px] text-muted">{d.data.receiptNo ?? ''}</span></span> },
+                  { key: 'id', header: 'Record', cell: (d: Deposit) => <span className="block"><span className="block font-medium tabular-nums">{d.recordId}</span><span className="block text-caption text-muted">{d.data.receiptNo ?? ''}</span></span> },
                   { key: 'site', header: 'Site', cell: (d: Deposit) => <span className="tabular-nums">{d.siteId ?? '—'}{d.atmId ? ` · ${d.atmId}` : ''}</span> },
                   { key: 'cat', header: 'Category', cell: (d: Deposit) => d.data.depositCategory ?? '—' },
                   { key: 'paid', header: 'Paid', cell: (d: Deposit) => <span className="whitespace-nowrap">{d.data.paymentDate ? fmtDate(d.data.paymentDate) : '—'}{d.data.paymentType ? ` · ${d.data.paymentType}` : ''}</span> },
@@ -325,7 +325,7 @@ function FranchiseDossier() {
                   minWidth={760}
                   empty={<EmptyState icon="inbox" title="No transfers for this franchise" />}
                   columns={[
-                    { key: 'id', header: 'Transfer', cell: (t: Transfer) => <span className="block"><span className="block font-medium tabular-nums">{t.transferId}</span><span className="block text-[11px] text-muted">{t.type} · {t.scope}</span></span> },
+                    { key: 'id', header: 'Transfer', cell: (t: Transfer) => <span className="block"><span className="block font-medium tabular-nums">{t.transferId}</span><span className="block text-caption text-muted">{t.type} · {t.scope}</span></span> },
                     { key: 'ft', header: 'From → to', cell: (t: Transfer) => <span className="block max-w-[22rem] truncate">{parentText(t.current)} → {parentText(t.next)}</span> },
                     { key: 'on', header: 'Requested', cell: (t: Transfer) => fmtDate(t.requestedOn) },
                     { key: 'eff', header: 'Effective', cell: (t: Transfer) => (t.effectiveDate ? fmtDate(t.effectiveDate) : '—') },
@@ -454,7 +454,7 @@ function ApplicationSection({ res, reload, isMaster }: { res: Res<App | null> | 
                 title="Application"
                 icon="fileText"
                 action={
-                  <Link className="text-sm text-brand-700 hover:underline" to={`/onboarding/applications/${encodeURIComponent(a.appId)}`}>
+                  <Link className="text-body text-brand-700 hover:underline" to={`/franchise/registrations/${encodeURIComponent(a.appId)}`}>
                     Open the application
                   </Link>
                 }
@@ -514,7 +514,7 @@ function KycSection({ res, reload, f }: { res: Res<KycCase[]> | null; reload: ()
                     title="Latest KYC case"
                     icon="checkCircle"
                     action={
-                      <Link className="text-sm text-brand-700 hover:underline" to={`/kyc/verification/${encodeURIComponent(k.caseId)}`}>
+                      <Link className="text-body text-brand-700 hover:underline" to={`/franchise/kyc/${encodeURIComponent(k.caseId)}`}>
                         Open the case
                       </Link>
                     }
@@ -552,7 +552,7 @@ function KycSection({ res, reload, f }: { res: Res<KycCase[]> | null; reload: ()
                 <DataTable
                   rows={cases}
                   rowKey={(c: KycCase) => c.caseId}
-                  onRowClick={(c: KycCase) => navigate(`/kyc/verification/${encodeURIComponent(c.caseId)}`)}
+                  onRowClick={(c: KycCase) => navigate(`/franchise/kyc/${encodeURIComponent(c.caseId)}`)}
                   minWidth={600}
                   columns={[
                     { key: 'case', header: 'Case', cell: (c: KycCase) => <span className="tabular-nums">{c.caseId}</span> },

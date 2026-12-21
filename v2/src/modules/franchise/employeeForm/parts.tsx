@@ -114,7 +114,7 @@ export function Radios<T extends string>({ name, value, options, onChange, disab
   return (
     <div role="radiogroup" className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
       {options.map((o) => (
-        <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+        <label key={o.value} className="flex cursor-pointer items-center gap-2 text-body text-ink">
           <input type="radio" name={name} checked={value === o.value} disabled={disabled} onChange={() => onChange(o.value)} className="h-4 w-4 accent-brand-600" />
           {o.label}
         </label>
@@ -125,7 +125,7 @@ export function Radios<T extends string>({ name, value, options, onChange, disab
 
 /** Editable child table (education / experience / training): rows with edit and delete. */
 export function RowsTable<T extends { id: string }>({ rows, cols, empty, onEdit, onDelete, minWidth = 720 }: { rows: T[]; cols: [string, (r: T, i: number) => ReactNode][]; empty: string; onEdit: (r: T) => void; onDelete: (r: T) => void; minWidth?: number }) {
-  if (!rows.length) return <p className="px-4 py-6 text-center text-[13px] text-subtle">{empty}</p>
+  if (!rows.length) return <p className="px-4 py-6 text-center text-body text-subtle">{empty}</p>
   return (
     <DataTable
       rows={rows}
@@ -140,10 +140,10 @@ export function RowsTable<T extends { id: string }>({ rows, cols, empty, onEdit,
           ...PIN_ACTIONS,
           cell: (r: T) => (
             <span className="flex gap-1 whitespace-nowrap">
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => onEdit(r)}>
+              <Button size="sm" icon="edit" onClick={() => onEdit(r)} variant="edit-outline">
                 Edit
               </Button>
-              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => onDelete(r)}>
+              <Button size="sm" icon="trash" onClick={() => onDelete(r)} variant="danger-outline">
                 Delete
               </Button>
             </span>
@@ -161,7 +161,7 @@ export function RowsTable<T extends { id: string }>({ rows, cols, empty, onEdit,
 function DialogFooter({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
   return (
     <>
-      <Button variant="secondary" onClick={onClose}>
+      <Button variant="danger-outline" icon="x" onClick={onClose}>
         Cancel
       </Button>
       <Button onClick={onSave}>Save record</Button>

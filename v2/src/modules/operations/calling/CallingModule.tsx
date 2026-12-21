@@ -1,4 +1,4 @@
-// Calling Module (`/operations/calling`, client UAT 16.12.2026): track franchisee / site calls for a Date of Calling.
+// Calling Module (`/operations/calling-module`, client UAT 16.12.2026): track franchisee / site calls for a Date of Calling.
 // Tiles (Total Records · Connected · Not Connected · Follow-up) for the selected date, a "Due follow-ups" view (rows whose
 // Next Calling Date is the selected date), "+ Add ATM" (ATM ID search → SPOC / FR name / mobile filled by the server
 // from the HAMP report source and the Site Master), and a table S.N. | SPOC | ATM ID | FR NAME | Mobile | Purpose / Topic |
@@ -57,7 +57,7 @@ const STATUS_CLASS: Record<string, string> = {
   Connected: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
   'Not Connected': 'border-rose-200 bg-rose-50/70 text-rose-800',
 }
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-center text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 const TD = 'border-r border-line px-3 py-2 text-center last:border-r-0'
 const ddmmyyyy = (iso: string) => (iso ? iso.split('-').reverse().join('-') : '')
 
@@ -144,7 +144,7 @@ export default function CallingModule() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Track franchisee / site calling, status, follow-up and final remarks."
         title="Calling Module"
         singleLine
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Calling Module' }]}
@@ -163,7 +163,6 @@ export default function CallingModule() {
           ) : null
         }
       />
-      <p className="-mt-3 text-[13px] text-muted">Track franchisee / site calling, status, follow-up and final remarks.</p>
 
       {!apiEnabled ? (
         <Alert tone="info">The Calling Module keeps its records on the server. Connect the backend (VITE_API_URL) to use it.</Alert>
@@ -205,7 +204,7 @@ export default function CallingModule() {
                 applyFilter()
               }}
             >
-              <p className="flex shrink-0 items-center gap-1.5 text-[13px] whitespace-nowrap text-muted" title={scope}>
+              <p className="flex shrink-0 items-center gap-1.5 text-body whitespace-nowrap text-muted" title={scope}>
                 <span className="font-semibold text-ink tabular-nums">{(data?.total ?? 0).toLocaleString('en-IN')}</span> {due ? 'due' : 'calls'}
                 {loading ? <Spinner size={14} /> : null}
               </p>
@@ -266,7 +265,7 @@ export default function CallingModule() {
               <ErrorState message={error} onRetry={reload} />
             ) : (
               <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
-                <table className="w-full min-w-[1100px] border-collapse text-[13px]">
+                <table className="w-full min-w-[1100px] border-collapse text-body">
                   <thead className="sticky top-0 z-10">
                     <tr>
                       {COLS.map((c) => (
@@ -295,14 +294,14 @@ export default function CallingModule() {
                         <td colSpan={COLS.length} className="py-12 text-center">
                           <Icon name="phone" size={28} className="mx-auto mb-2 text-subtle" />
                           <p className="font-medium text-ink-soft">{filtersOn ? 'No matching records' : due ? 'No follow-ups due on this date' : 'No calls recorded yet'}</p>
-                          <p className="mt-0.5 text-[12px] text-muted">{canCreate && !due && !filtersOn ? 'Use “Add ATM” to add a site to the calling list.' : 'Try another date or reset the filter.'}</p>
+                          <p className="mt-0.5 text-label text-muted">{canCreate && !due && !filtersOn ? 'Use “Add ATM” to add a site to the calling list.' : 'Try another date or reset the filter.'}</p>
                         </td>
                       </tr>
                     ) : (
                       items.map((r) => (
                         <tr key={r.callId} className={`transition-colors hover:bg-brand-50/50 ${r.sn % 2 === 0 ? 'bg-canvas' : 'bg-paper'}`}>
                           <td className={`${TD} font-semibold text-ink-soft tabular-nums`}>{r.sn}</td>
-                          <td className={`${TD} text-[12.5px] whitespace-nowrap text-ink-soft tabular-nums`}>{r.doc || r.date}</td>
+                          <td className={`${TD} text-body whitespace-nowrap text-ink-soft tabular-nums`}>{r.doc || r.date}</td>
                           <td className={`${TD} font-medium text-ink-soft`}>{r.spoc || '—'}</td>
                           <td className={`${TD} font-mono font-semibold text-ink`}>
                             {r.atmId}
@@ -314,7 +313,7 @@ export default function CallingModule() {
                               disabled={!canEdit}
                               onChange={(e) => void save(r, { siteType: e.target.value as CallRow['siteType'] }, 'Site type updated')}
                               aria-label={`Site type for ${r.atmId}`}
-                              className="w-full max-w-[90px] cursor-pointer rounded-lg border border-line bg-paper px-2 py-1 text-[12px] font-semibold text-ink-soft focus:ring-1 focus:ring-brand-500 focus:outline-none disabled:cursor-default"
+                              className="w-full max-w-[90px] cursor-pointer rounded-lg border border-line bg-paper px-2 py-1 text-label font-semibold text-ink-soft focus:ring-1 focus:ring-brand-500 focus:outline-none disabled:cursor-default"
                             >
                               <option value="">—</option>
                               {SITE_TYPES.map((s) => (
@@ -324,7 +323,7 @@ export default function CallingModule() {
                               ))}
                             </select>
                           </td>
-                          <td className={`${TD} font-mono text-[12.5px] whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
+                          <td className={`${TD} font-mono text-body whitespace-nowrap text-ink-soft`}>{r.mobile || '—'}</td>
                           <td className={`${TD} text-ink-soft`}>{purposeLabel(r.purpose)}</td>
                           <td className={TD}>
                             <select
@@ -332,7 +331,7 @@ export default function CallingModule() {
                               disabled={!canEdit}
                               onChange={(e) => void save(r, { callStatus: e.target.value as CallRow['callStatus'] }, 'Call status updated')}
                               aria-label={`Call status for ${r.atmId}`}
-                              className={`w-full max-w-[150px] cursor-pointer rounded-lg border px-2 py-1 text-[12px] font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none disabled:cursor-default ${STATUS_CLASS[r.callStatus] ?? 'border-line bg-paper text-ink-soft'}`}
+                              className={`w-full max-w-[150px] cursor-pointer rounded-lg border px-2 py-1 text-label font-semibold focus:ring-1 focus:ring-brand-500 focus:outline-none disabled:cursor-default ${STATUS_CLASS[r.callStatus] ?? 'border-line bg-paper text-ink-soft'}`}
                             >
                               <option value="">Select</option>
                               {CALL_STATUSES.map((s) => (
@@ -355,7 +354,7 @@ export default function CallingModule() {
                 </table>
               </div>
             )}
-            <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
+            <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 text-label text-muted">
               <span>
                 Showing <b className="font-semibold text-ink">{items.length}</b> of <b className="font-semibold text-ink">{data?.total ?? 0}</b> records
               </span>
@@ -383,7 +382,7 @@ export default function CallingModule() {
 function NextDateCell({ row, disabled, onSave }: { row: CallRow; disabled: boolean; onSave: (v: string) => void }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <label className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-medium ${disabled ? 'text-ink-soft' : 'cursor-pointer text-ink-soft hover:bg-sunken'}`} title={disabled ? undefined : 'Pick the next calling date'}>
+      <label className={`relative inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-body font-medium ${disabled ? 'text-ink-soft' : 'cursor-pointer text-ink-soft hover:bg-sunken'}`} title={disabled ? undefined : 'Pick the next calling date'}>
         <Icon name="calendar" size={13} className="text-brand-600" />
         <span className={row.nextCallingDate ? '' : 'text-subtle'}>{row.nextCallingDate ? ddmmyyyy(row.nextCallingDate) : 'Calender'}</span>
         {disabled ? null : (
@@ -410,7 +409,7 @@ function NextDateCell({ row, disabled, onSave }: { row: CallRow; disabled: boole
 function SummaryCell({ row, disabled, onSave }: { row: CallRow; disabled: boolean; onSave: (v: string) => void }) {
   const [v, setV] = useState(row.callSummary)
   const commit = () => v.trim() !== row.callSummary && onSave(v.trim())
-  if (disabled) return <span className="text-[12.5px] text-ink-soft">{row.callSummary || '—'}</span>
+  if (disabled) return <span className="text-body text-ink-soft">{row.callSummary || '—'}</span>
   return (
     <Input
       value={v}
@@ -477,7 +476,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void submit()}>
@@ -514,7 +513,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           </Select>
         </Field>
         {site && !fill ? (
-          <p className="flex items-center gap-2 self-end text-[12px] text-muted">
+          <p className="flex items-center gap-2 self-end text-label text-muted">
             <Spinner size={12} /> Fetching site details…
           </p>
         ) : null}

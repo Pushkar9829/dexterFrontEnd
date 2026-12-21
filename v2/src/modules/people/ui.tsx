@@ -61,7 +61,7 @@ export function DecisionDialog({
       description={description}
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant={tone} loading={busy} onClick={submit}>
@@ -82,7 +82,7 @@ export function DecisionDialog({
 export function SelectionBar({ count, onClear, children }: { count: number; onClear: () => void; children: ReactNode }) {
   if (!count) return null
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
       <span className="font-medium text-brand-800">{count} selected</span>
       {children}
       <Button size="sm" variant="ghost" icon="x" onClick={onClear}>

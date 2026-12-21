@@ -78,7 +78,7 @@ export default function PvcCompliance() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
+        breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
         title="Police Verification Report (PVC) compliance"
         meta={d ? <Badge tone={d.rate >= 95 ? 'success' : d.rate >= 80 ? 'warning' : 'danger'}>{d.rate.toFixed(2)}% compliant</Badge> : null}
         singleLine
@@ -88,15 +88,15 @@ export default function PvcCompliance() {
       <Card className="mb-3 grid shrink-0 grid-cols-6 divide-x divide-line overflow-hidden xl:grid-cols-12">
         {kpis.map((k) => (
           <Link key={k.label} to={k.to} title={k.hint ? `${k.label} · ${k.hint}` : k.label} className="min-w-0 px-2.5 py-1.5 transition hover:bg-sunken">
-            <span className="block truncate text-[11px] text-muted">{k.label}</span>
-            <span className={`block text-[15px] leading-5 font-semibold tabular-nums ${k.value && k.tone ? toneText[k.tone] : 'text-ink'}`}>{loading ? '—' : (k.value ?? '—')}</span>
+            <span className="block truncate text-caption text-muted">{k.label}</span>
+            <span className={`block text-title leading-5 font-semibold tabular-nums ${k.value && k.tone ? toneText[k.tone] : 'text-ink'}`}>{loading ? '—' : (k.value ?? '—')}</span>
           </Link>
         ))}
       </Card>
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
         <Card className="self-start">
           <CardHeader title="Expiry report" icon="calendar" description="Approved PVCs by days left" />
-          <ul className="divide-y divide-line text-[13px]">
+          <ul className="divide-y divide-line text-body">
             {(['0-7', '8-15', '16-30', '31-60', 'expired'] as const).map((b) => (
               <li key={b} className="flex items-center justify-between px-4 py-1.5">
                 <span className="text-ink-soft">{b === 'expired' ? 'Expired' : `${b} days`}</span>

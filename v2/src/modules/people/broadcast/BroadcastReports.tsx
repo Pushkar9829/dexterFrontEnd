@@ -112,7 +112,7 @@ function Reports() {
   }
 
   const columns = [
-    { key: 'id', header: 'ID', cell: (b: Broadcast) => <span className="font-mono text-[12px] text-brand-700">{b.broadcastId}</span> },
+    { key: 'id', header: 'ID', cell: (b: Broadcast) => <span className="font-mono text-label text-brand-700">{b.broadcastId}</span> },
     { key: 'title', header: 'Title', cell: (b: Broadcast) => <span className="block max-w-xs truncate font-medium text-ink">{b.title}</span> },
     { key: 'type', header: 'Type', cell: (b: Broadcast) => b.type },
     { key: 'aud', header: 'Audience', cell: (b: Broadcast) => <span className="block max-w-[200px] truncate">{b.audienceLabel}</span> },
@@ -172,7 +172,7 @@ function Reports() {
           <div className="grid gap-3 lg:grid-cols-3">
             <Card>
               <CardHeader title="Channels used" description="Published announcements per channel" icon="send" />
-              <div className="p-4">{published.length ? <BarList items={channels} /> : <p className="text-[13px] text-muted">No published announcements in this range.</p>}</div>
+              <div className="p-4">{published.length ? <BarList items={channels} /> : <p className="text-body text-muted">No published announcements in this range.</p>}</div>
             </Card>
             <Card className="lg:col-span-2">
               <CardHeader title="Department performance" description="Published announcements reaching each department" icon="users" />
@@ -206,7 +206,7 @@ function Reports() {
               description="Delivery and acknowledgement per announcement"
               icon="chart"
               action={
-                <LinkButton to={`${B}/all`} size="sm" variant="ghost" iconRight="arrowRight">
+                <LinkButton to={`${B}/all`} size="sm" variant="brand-outline" iconRight="arrowRight">
                   View all in the list
                 </LinkButton>
               }

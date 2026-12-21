@@ -17,7 +17,7 @@ import { DataTable, FilterSelect, FormActions, HubLoad, MiniTable, PageShell, Pa
 type Tab = 'assign' | 'engineers' | 'unmapped' | 'history'
 const DRAFT = 'engineer-mapping'
 type Ev = { target: { value: string } }
-const siteLink = (id: string) => `/master-data/sites/${encodeURIComponent(id)}`
+const siteLink = (id: string) => `/projects/site-master/${encodeURIComponent(id)}`
 
 export default function EngineerMapping() {
   return (
@@ -197,7 +197,7 @@ function EngineerWise({ sites, frName }: { sites: Site[]; frName: (id: string) =
     { key: 't', header: 'Type', render: (r) => r.type },
     { key: 's', header: 'Sites mapped', render: (r) => <b>{r.sites.length}</b> },
     { key: 'st', header: 'States', render: (r) => [...new Set(r.sites.map((s) => s.state))].join(', ') || '—' },
-    { key: 'a', header: 'Action', render: (r) => <Button size="sm" variant="secondary" icon="eye" disabled={!r.sites.length} onClick={() => setView(r)}>View sites</Button> },
+    { key: 'a', header: 'Action', render: (r) => <Button size="sm" variant="brand-outline" icon="eye" disabled={!r.sites.length} onClick={() => setView(r)}>View sites</Button> },
   ]
   return (
     <>

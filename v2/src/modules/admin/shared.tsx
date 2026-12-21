@@ -148,7 +148,7 @@ export function ClientList<T>(p: ListProps<T>) {
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
           {/* 19.12.2026 (design system): the count leads the toolbar, as on every other list */}
           {p.rows ? (
-            <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+            <p className="shrink-0 text-body whitespace-nowrap text-muted">
               <span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? all.length.toLocaleString('en-IN') : `${rows.length.toLocaleString('en-IN')} of ${all.length.toLocaleString('en-IN')}`}</span> {all.length === 1 ? p.noun[0] : p.noun[1]}
             </p>
           ) : null}
@@ -181,7 +181,7 @@ export function ClientList<T>(p: ListProps<T>) {
               ))}
               {p.dateOf ? (
                 <FilterField label="Date">
-                  <span className="flex items-center gap-1 text-[12px] text-muted">
+                  <span className="flex items-center gap-1 text-label text-muted">
                     <Input type="date" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
                     to
                     <Input type="date" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
@@ -220,7 +220,7 @@ export function ClientList<T>(p: ListProps<T>) {
             </Select>
           ))}
           {p.dateOf ? (
-            <span className="!min-w-0 !flex-none flex items-center gap-1 text-[12px] text-muted">
+            <span className="!min-w-0 !flex-none flex items-center gap-1 text-label text-muted">
               <Input type="date" className="w-[8.5rem]!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" title="From date" />
               –
               <Input type="date" className="w-[8.5rem]!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" title="To date" />
@@ -254,7 +254,7 @@ export function ClientList<T>(p: ListProps<T>) {
           </Select>
         ))}
         {p.dateOf ? (
-          <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
+          <span className="flex flex-wrap items-center gap-1 text-label text-muted">
             <Input type="date" className="w-36!" value={values.from} max={values.to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ from: e.target.value })} aria-label="From date" />
             to
             <Input type="date" className="w-36!" value={values.to} min={values.from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ to: e.target.value })} aria-label="To date" />
@@ -306,7 +306,7 @@ export function ClientList<T>(p: ListProps<T>) {
   return (
     <div data-fill data-crisp-page={p.crisp ? '' : undefined} className="flex min-h-0 flex-1 flex-col">
       {header}
-      {p.error && p.rows?.length ? <p className="mb-2 text-[12px] text-danger-700">Some data could not be loaded: {p.error}</p> : null}
+      {p.error && p.rows?.length ? <p className="mb-2 text-label text-danger-700">Some data could not be loaded: {p.error}</p> : null}
       {p.banner}
       {card}
     </div>
@@ -369,7 +369,7 @@ export function LocalList<T>(p: {
     <Card className="overflow-hidden">
       {p.crisp ? (
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="text-[13px] text-muted">
+          <p className="text-body text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered ? `${rows.length} of ${p.rows.length}` : p.rows.length}</span> {p.rows.length === 1 ? p.noun[0] : p.noun[1]}
           </p>
           <span className="flex-1" />
@@ -546,7 +546,7 @@ export function ReasonDialog({
       description={description}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus={danger ? true : undefined}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy} data-autofocus={danger ? true : undefined}>
             Cancel
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} loading={busy} onClick={submit}>
@@ -577,7 +577,7 @@ export function Facts({ items }: { items: { label: string; value: ReactNode; ton
   return (
     <div className="mb-3 flex shrink-0 flex-wrap gap-2">
       {items.map((i) => (
-        <span key={i.label} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 py-1 text-[12px] text-muted">
+        <span key={i.label} className="inline-flex items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 py-1 text-label text-muted">
           {i.label}
           <Badge tone={i.tone ?? 'neutral'}>{i.value}</Badge>
         </span>

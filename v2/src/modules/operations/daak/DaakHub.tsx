@@ -1,7 +1,7 @@
-// Postal & courier (`/operations/daak`, `/operations/daak/:sub`): six tabs — dashboard, inward dak, outward dak,
+// Postal & courier (`/operations/postal-courier`, `/operations/postal-courier/:sub`): six tabs — dashboard, inward dak, outward dak,
 // address master, linked expenses, cheques in custody. Same data layer as the current hub (`@/data/daakData`,
 // daakLoader → /courier/* in API mode) and the same rights (canManageDak: Postal / Courier Executive or Admin;
-// approve: Admin). The tab comes from the path (`/operations/daak/inward`) or `?tab=` with the old aliases
+// approve: Admin). The tab comes from the path (`/operations/postal-courier/inward`) or `?tab=` with the old aliases
 // (register / received → inward, sent → outward, branch → dashboard, addresses → address-master), as before.
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -58,7 +58,7 @@ function Dashboard() {
           <CardHeader title="Inward by status" />
           <ul className="space-y-2 px-4 py-3">
             {INWARD_STATUSES.map((s) => (
-              <li key={s} className="flex items-center justify-between text-[13px]">
+              <li key={s} className="flex items-center justify-between text-body">
                 <Link to={`${BASE}/inward?status=${encodeURIComponent(s)}`}>
                   <Badge tone={inwardTone(s)} dot>{s}</Badge>
                 </Link>
@@ -71,7 +71,7 @@ function Dashboard() {
           <CardHeader title="Outward by delivery status" />
           <ul className="space-y-2 px-4 py-3">
             {DELIVERY_STATUSES.map((s) => (
-              <li key={s} className="flex items-center justify-between text-[13px]">
+              <li key={s} className="flex items-center justify-between text-body">
                 <Link to={`${BASE}/outward?status=${encodeURIComponent(s)}`}>
                   <Badge tone={deliveryTone(s)} dot>{s}</Badge>
                 </Link>
@@ -83,19 +83,19 @@ function Dashboard() {
         <Card>
           <CardHeader title="Recent movement" />
           {recent.length ? (
-            <ul className="space-y-2 px-4 py-3 text-[13px]">
+            <ul className="space-y-2 px-4 py-3 text-body">
               {recent.map((h, i) => (
                 <li key={`${h.ref}-${h.at}-${i}`}>
                   <b className="text-brand-700">{h.ref}</b> · {h.action}
                   {h.to ? <> → {h.to}</> : null}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {fmtDt(h.at)} · {h.by}
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-3 text-[13px] text-muted">No movement yet.</p>
+            <p className="px-4 py-3 text-body text-muted">No movement yet.</p>
           )}
         </Card>
       </div>
@@ -109,11 +109,11 @@ function Cheques() {
   return (
     <div className="space-y-3">
       {apiEnabled ? (
-        <p className="truncate text-[12px] text-muted" title="Every cheque record maintains a direct, auditable linkage back to its originating physical Dak consignment. Link a cheque from the inward dak record (Link cheque).">
+        <p className="truncate text-label text-muted" title="Every cheque record maintains a direct, auditable linkage back to its originating physical Dak consignment. Link a cheque from the inward dak record (Link cheque).">
           Every cheque record maintains a direct, auditable linkage back to its originating physical Dak consignment. Link a cheque from the inward dak record (<b>Link cheque</b>). Total Registered Cheques: <b>{cheques.length}</b>
         </p>
       ) : (
-        <p className="truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700" title="Demo mode: cheques in custody start from a built-in sample list; cheques linked from an inward dak are added to it in this browser.">
+        <p className="truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-label text-warning-700" title="Demo mode: cheques in custody start from a built-in sample list; cheques linked from an inward dak are added to it in this browser.">
           <b>Sample data (demo mode).</b> Cheques in custody start from a built-in sample list; cheques linked from an inward dak (<b>Link cheque</b>) are added here. Total Registered Cheques: <b>{cheques.length}</b>
         </p>
       )}
@@ -124,13 +124,13 @@ function Cheques() {
           minWidth={960}
           empty={<EmptyState icon="landmark" title="No cheques in custody" />}
           columns={[
-            { key: 'chq', header: 'Cheque ID', cell: (c: ChequeRecord) => (<><div className="font-semibold">{c.chequeId}</div><div className="text-[11px] text-muted">{c.linkType}</div></>) },
-            { key: 'no', header: 'Cheque No. & Date', cell: (c: ChequeRecord) => (<><div className="font-semibold tabular-nums">#{c.chequeNumber}</div><div className="text-[11px] text-muted">{c.chequeDate || '—'}</div></>) },
-            { key: 'party', header: 'Party & Franchisee ID', cell: (c: ChequeRecord) => (<>{c.partyName}<div className="text-[11px] text-muted">{[c.franchiseeId, c.atmId].filter(Boolean).join(' · ') || '—'}</div></>) },
-            { key: 'bank', header: 'Bank & Branch', cell: (c: ChequeRecord) => (<>{c.bankName}<div className="text-[11px] text-muted">{c.branchName || '—'}</div></>) },
+            { key: 'chq', header: 'Cheque ID', cell: (c: ChequeRecord) => (<><div className="font-semibold">{c.chequeId}</div><div className="text-caption text-muted">{c.linkType}</div></>) },
+            { key: 'no', header: 'Cheque No. & Date', cell: (c: ChequeRecord) => (<><div className="font-semibold tabular-nums">#{c.chequeNumber}</div><div className="text-caption text-muted">{c.chequeDate || '—'}</div></>) },
+            { key: 'party', header: 'Party & Franchisee ID', cell: (c: ChequeRecord) => (<>{c.partyName}<div className="text-caption text-muted">{[c.franchiseeId, c.atmId].filter(Boolean).join(' · ') || '—'}</div></>) },
+            { key: 'bank', header: 'Bank & Branch', cell: (c: ChequeRecord) => (<>{c.bankName}<div className="text-caption text-muted">{c.branchName || '—'}</div></>) },
             { key: 'amt', header: 'Amount (₹)', align: 'right', cell: (c: ChequeRecord) => <span className="font-semibold tabular-nums">{rupees(c.amount)}</span> },
-            { key: 'st', header: 'Verification & Custodian', cell: (c: ChequeRecord) => (<><Badge tone={c.verificationStatus === 'Discrepancy' ? 'danger' : c.verificationStatus === 'Verified' ? 'success' : 'warning'} dot>{c.verificationStatus}</Badge><div className="mt-0.5 text-[11px] text-muted">{c.custodian}{c.vaultLocation ? ` · ${c.vaultLocation}` : ''}</div>{c.notes ? <div className="max-w-56 truncate text-[11px] text-muted" title={c.notes}>{c.notes}</div> : null}</>) },
-            { key: 'rec', header: 'Originating Dak Link', cell: (c: ChequeRecord) => (<><Link to={`${BASE}/inward?open=${encodeURIComponent(c.originatingDakId)}`} className="text-brand-700 hover:underline">Dak: {c.originatingDakId}</Link><div className="text-[11px] text-muted">Docket: {c.originatingDocket || '—'} ({c.courier}) · {c.receivedDate}</div></>) },
+            { key: 'st', header: 'Verification & Custodian', cell: (c: ChequeRecord) => (<><Badge tone={c.verificationStatus === 'Discrepancy' ? 'danger' : c.verificationStatus === 'Verified' ? 'success' : 'warning'} dot>{c.verificationStatus}</Badge><div className="mt-0.5 text-caption text-muted">{c.custodian}{c.vaultLocation ? ` · ${c.vaultLocation}` : ''}</div>{c.notes ? <div className="max-w-56 truncate text-caption text-muted" title={c.notes}>{c.notes}</div> : null}</>) },
+            { key: 'rec', header: 'Originating Dak Link', cell: (c: ChequeRecord) => (<><Link to={`${BASE}/inward?open=${encodeURIComponent(c.originatingDakId)}`} className="text-brand-700 hover:underline">Dak: {c.originatingDakId}</Link><div className="text-caption text-muted">Docket: {c.originatingDocket || '—'} ({c.courier}) · {c.receivedDate}</div></>) },
           ]}
         />
       </Card>
@@ -152,6 +152,7 @@ export default function DaakHub() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Postal & courier"
+        info="Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense. Maker-checker is enforced by the server."
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Postal & courier' }]}
         singleLine
         meta={!canManageDak(u) ? <span title="Postal / Courier Executive or Admin manages records"><Badge tone="warning">View only</Badge></span> : null}
@@ -161,20 +162,14 @@ export default function DaakHub() {
           </Button>
         }
       />
-      <div className="mb-2 flex shrink-0 items-center gap-3 text-[12px] text-muted">
-        <span className="min-w-0 flex-1 truncate" title="Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.">
-          Complete digital record of inward and outgoing dak — receipt, custody, storage, dispatch, delivery and courier expense.
-        </span>
-        <span className="shrink-0">
-          <SignedInAs hint="Neha Sharma = Postal / Courier Executive · Meera Iyer = Admin approver" />
-        </span>
-      </div>
+      {/* 21.12.2026 (client): the line under the breadcrumb is removed; its text is in the (i). Demo data keeps the persona picker. */}
+      {apiEnabled ? null : <div className="mb-2 shrink-0"><SignedInAs hint="Neha Sharma = Postal / Courier Executive · Meera Iyer = Admin approver" /></div>}
       {apiEnabled && load.error ? (
         <Alert className="mb-2 shrink-0" action={<Button size="sm" variant="secondary" icon="refresh" onClick={() => void daakLoader.reload()}>Retry</Button>}>
           Could not load from the server: {load.error}
         </Alert>
       ) : null}
-      {apiEnabled && load.loading && !load.error ? <p className="mb-2 shrink-0 text-[12px] text-muted">Loading from the server…</p> : null}
+      {apiEnabled && load.loading && !load.error ? <p className="mb-2 shrink-0 text-label text-muted">Loading from the server…</p> : null}
       <Tabs chips value={tab} onChange={(v: string) => v !== tab && navigate(v === 'dashboard' ? BASE : `${BASE}/${v}`)} tabs={TABS.map((t) => ({ ...t }))} className="mb-3 shrink-0" />
       {tab === 'inward' || tab === 'outward' ? (
         <>

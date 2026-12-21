@@ -179,7 +179,7 @@ export default function ComposeDialog() {
         f ? (
           <>
             {draftId && allow('Delete') ? (
-              <Button variant="ghost" icon="trash" className="mr-auto" loading={busy === 'discard'} disabled={!!busy} onClick={discard}>
+              <Button variant="danger-outline" icon="trash" className="mr-auto" loading={busy === 'discard'} disabled={!!busy} onClick={discard}>
                 Discard draft
               </Button>
             ) : null}
@@ -237,7 +237,7 @@ export default function ComposeDialog() {
             <Textarea id="cm-body" rows={10} value={f.body} onChange={(e: TextEv) => set({ body: e.target.value })} />
           </Field>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <span className="text-[12px] text-muted">Rule-based writing help:</span>
+            <span className="text-label text-muted">Rule-based writing help:</span>
             <Button size="sm" variant="secondary" icon="check" onClick={() => set({ body: fixGrammar(f.body) })} disabled={!f.body.trim()}>
               Fix spelling
             </Button>
@@ -280,7 +280,7 @@ export default function ComposeDialog() {
                 Attach files
               </Button>
               {f.attachments.map((a, i) => (
-                <span key={`${a.name}-${i}`} className="flex items-center gap-1 rounded-md border border-line bg-sunken px-2 py-1 text-[12px] text-ink-soft">
+                <span key={`${a.name}-${i}`} className="flex items-center gap-1 rounded-md border border-line bg-sunken px-2 py-1 text-label text-ink-soft">
                   {a.name} · {fmtBytes(a.size)}
                   <button type="button" aria-label={`Remove ${a.name}`} className="text-muted hover:text-ink" onClick={() => set({ attachments: f.attachments.filter((_, j) => j !== i) })}>
                     ×

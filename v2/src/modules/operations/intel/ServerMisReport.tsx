@@ -74,7 +74,7 @@ export function ServerMisReport({ def }: { def: ReportDef }) {
         ) : null}
         <Input type="date" className="w-36!" aria-label="From date" title="From" value={from} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setFrom(e.target.value), setPage(1))} />
         <Input type="date" className="w-36!" aria-label="To date" title="To" value={to} onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setTo(e.target.value), setPage(1))} />
-        <span className="ml-auto text-[12px] text-muted">{d ? `${d.total.toLocaleString('en-IN')} rows · page ${d.page} of ${Math.max(1, d.pages)}` : ''}</span>
+        <span className="ml-auto text-label text-muted">{d ? `${d.total.toLocaleString('en-IN')} rows · page ${d.page} of ${Math.max(1, d.pages)}` : ''}</span>
       </div>
       {r.error ? <Alert className="m-3">{r.error}</Alert> : null}
       {needFunding ? (
@@ -82,11 +82,11 @@ export function ServerMisReport({ def }: { def: ReportDef }) {
       ) : d ? (
         <>
           <div className="scrollbar-thin max-h-[60vh] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-left text-[13px]" style={{ minWidth: Math.max(760, d.cols.length * 120) }}>
+            <table className="w-full border-separate border-spacing-0 text-left text-body" style={{ minWidth: Math.max(760, d.cols.length * 120) }}>
               <thead>
                 <tr>
                   {d.cols.map((c) => (
-                    <th key={c.key} className="sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800">
+                    <th key={c.key} className="sticky top-0 z-10 border-b border-brand-100 bg-brand-50 px-4 py-2 text-caption font-semibold whitespace-nowrap text-brand-800">
                       {c.label}
                     </th>
                   ))}
@@ -109,7 +109,7 @@ export function ServerMisReport({ def }: { def: ReportDef }) {
           {d.total ? <Pagination page={page} limit={limit} total={d.total} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
         </>
       ) : (
-        <p className="px-4 py-6 text-[13px] text-muted">{r.loading ? 'Loading…' : ''}</p>
+        <p className="px-4 py-6 text-body text-muted">{r.loading ? 'Loading…' : ''}</p>
       )}
     </Panel>
   )

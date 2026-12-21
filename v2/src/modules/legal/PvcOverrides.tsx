@@ -23,7 +23,7 @@ export default function PvcOverrides() {
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
+        breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
         title="Police Verification Report (PVC) overrides"
         meta={
           list.data ? (

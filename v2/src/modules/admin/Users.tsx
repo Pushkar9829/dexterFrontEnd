@@ -40,7 +40,7 @@ export function UsersList() {
       cell: (a) => (
         <span className="block whitespace-nowrap">
           <span className="block text-ink-soft">{a.mfaMethod}</span>
-          <span className={a.mfaEnrolled ? 'block text-[11px] text-success-700' : 'block text-[11px] text-warning-700'}>{a.mfaEnrolled ? 'Enrolled' : 'Not enrolled'}</span>
+          <span className={a.mfaEnrolled ? 'block text-caption text-success-700' : 'block text-caption text-warning-700'}>{a.mfaEnrolled ? 'Enrolled' : 'Not enrolled'}</span>
         </span>
       ),
       csv: (a) => `${a.mfaMethod} · ${a.mfaEnrolled ? 'Enrolled' : 'Not enrolled'}`,
@@ -234,7 +234,7 @@ export function UserRecord() {
       >
         <div className="space-y-3">
           <div className="flex items-center gap-2 rounded-lg border border-line bg-sunken px-3 py-2.5">
-            <code className="flex-1 font-mono text-[15px] font-semibold tracking-wide text-ink select-all">{oneTime}</code>
+            <code className="flex-1 font-mono text-title font-semibold tracking-wide text-ink select-all">{oneTime}</code>
             <Button
               size="sm"
               variant="secondary"
@@ -289,7 +289,7 @@ function RecordBody(p: {
             { key: 'actor', header: 'By', cell: (e: { actor: string }) => <span className="font-medium text-ink">{e.actor}</span> },
             { key: 'action', header: 'Action', cell: (e: { action: string }) => e.action },
             { key: 'detail', header: 'Detail', cell: (e: { detail?: string }) => <span className="text-ink-soft">{e.detail ?? '—'}</span> },
-            { key: 'ip', header: 'IP', cell: (e: { ip?: string }) => <span className="font-mono text-[11px] text-muted">{e.ip || '—'}</span> },
+            { key: 'ip', header: 'IP', cell: (e: { ip?: string }) => <span className="font-mono text-caption text-muted">{e.ip || '—'}</span> },
           ]}
         />
       </Card>
@@ -337,7 +337,7 @@ function RightsTab(p: { role: Role; perms: string[]; scope?: string; employeeId?
           description="Global action rights, data scope and Master Data access come from the role"
           icon="key"
           action={
-            <LinkButton to={`/identity-and-access/access-control?tab=users&user=${encodeURIComponent(p.acc.id)}`} size="sm" variant="secondary" icon="externalLink">
+            <LinkButton to={`/identity-and-access/access-control?tab=users&user=${encodeURIComponent(p.acc.id)}`} size="sm" variant="edit-outline" icon="externalLink">
               Edit in Access control
             </LinkButton>
           }
@@ -458,15 +458,15 @@ export function deviceColumns(nameOf: (id: string) => string) {
       cell: (d: Device) => (
         <span className="block">
           <span className="block max-w-[16rem] truncate font-medium text-ink" title={d.model}>{d.model}</span>
-          <span className="block font-mono text-[11px] whitespace-nowrap text-muted">{d.id}</span>
+          <span className="block font-mono text-caption whitespace-nowrap text-muted">{d.id}</span>
         </span>
       ),
     },
     // 19.12.2026: opens the user's record, as on Sessions, Login history and Alerts
     { key: 'user', header: 'User', cell: (d: Device) => <Link to={`/identity-and-access/users-access/${encodeURIComponent(d.accountId)}`} className="whitespace-nowrap text-ink hover:text-brand-700">{nameOf(d.accountId)}</Link> },
     { key: 'pf', header: 'Platform', cell: (d: Device) => d.platform },
-    { key: 'imei', header: 'IMEI', cell: (d: Device) => <span className="font-mono text-[11px] whitespace-nowrap">{maskedImei(d)}</span> },
-    { key: 'sid', header: 'Secure identifier', cell: (d: Device) => <span className="block max-w-[12rem] truncate font-mono text-[11px]" title={d.deviceIdentifier}>{d.deviceIdentifier}</span> },
+    { key: 'imei', header: 'IMEI', cell: (d: Device) => <span className="font-mono text-caption whitespace-nowrap">{maskedImei(d)}</span> },
+    { key: 'sid', header: 'Secure identifier', cell: (d: Device) => <span className="block max-w-[12rem] truncate font-mono text-caption" title={d.deviceIdentifier}>{d.deviceIdentifier}</span> },
     { key: 'att', header: 'Attestation', cell: (d: Device) => <Badge tone={d.attestation === 'Passed' ? 'success' : d.attestation === 'Failed' ? 'danger' : 'neutral'}>{d.attestation}</Badge> },
     { key: 'root', header: 'Rooted', cell: (d: Device) => (d.rooted ? <Badge tone="danger">Yes</Badge> : <span className="text-muted">No</span>) },
     { key: 'st', header: 'Status', cell: (d: Device) => <Badge tone={DEVICE_TONE[d.status]} dot>{d.status}</Badge> },
@@ -476,7 +476,7 @@ export function deviceColumns(nameOf: (id: string) => string) {
       cell: (d: Device) => (
         <span className="block whitespace-nowrap text-muted">
           {fmtDT(d.registeredAt)}
-          <span className="block text-[11px]">Seen {fmtDT(d.lastSeenAt)}</span>
+          <span className="block text-caption">Seen {fmtDT(d.lastSeenAt)}</span>
         </span>
       ),
     },
@@ -487,7 +487,7 @@ export function DeviceButtons({ d, blockRooted, onAct }: { d: Device; blockRoote
   if (d.status === 'Pending Approval')
     return (
       <span className="flex justify-end gap-1 whitespace-nowrap">
-        <Button size="sm" icon="check" disabled={d.rooted && blockRooted} title={d.rooted ? 'Rooted device: blocked by policy' : undefined} onClick={() => onAct('approve')}>
+        <Button variant="success-outline" size="sm" icon="check" disabled={d.rooted && blockRooted} title={d.rooted ? 'Rooted device: blocked by policy' : undefined} onClick={() => onAct('approve')}>
           Approve
         </Button>
         <Button size="sm" variant="danger-outline" icon="x" onClick={() => onAct('reject')}>
@@ -563,7 +563,7 @@ function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
 
 export function sessionColumns(withUser: boolean) {
   return [
-    { key: 'id', header: 'Session', cell: (s: ActiveSession) => <span className="font-mono text-[12px] font-medium whitespace-nowrap text-ink">{s.id}</span> },
+    { key: 'id', header: 'Session', cell: (s: ActiveSession) => <span className="font-mono text-label font-medium whitespace-nowrap text-ink">{s.id}</span> },
     ...(withUser
       ? [
           {
@@ -572,7 +572,7 @@ export function sessionColumns(withUser: boolean) {
             cell: (s: ActiveSession) => (
               <Link to={`${BASE}/${encodeURIComponent(s.accountId)}`} className="block hover:text-brand-700">
                 <span className="block font-medium whitespace-nowrap text-ink">{s.name}</span>
-                <span className="block text-[11px] whitespace-nowrap text-muted">{s.accountId} · {s.role}</span>
+                <span className="block text-caption whitespace-nowrap text-muted">{s.accountId} · {s.role}</span>
               </Link>
             ),
           },
@@ -584,7 +584,7 @@ export function sessionColumns(withUser: boolean) {
       cell: (s: ActiveSession) => (
         <span className="block">
           <span className="block max-w-[14rem] truncate text-ink-soft" title={s.device}>{s.device}</span>
-          <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={s.browser}>{s.browser}</span>
+          <span className="block max-w-[14rem] truncate text-caption text-muted" title={s.browser}>{s.browser}</span>
         </span>
       ),
     },
@@ -593,8 +593,8 @@ export function sessionColumns(withUser: boolean) {
       header: 'IP and location',
       cell: (s: ActiveSession) => (
         <span className="block">
-          <span className="block font-mono text-[12px] whitespace-nowrap">{s.ip || '—'}</span>
-          <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={s.location}>{s.location}</span>
+          <span className="block font-mono text-label whitespace-nowrap">{s.ip || '—'}</span>
+          <span className="block max-w-[14rem] truncate text-caption text-muted" title={s.location}>{s.location}</span>
         </span>
       ),
     },
@@ -654,7 +654,7 @@ export function loginColumns(withUser: boolean) {
             cell: (l: LoginEvent) => (
               <Link to={`${BASE}/${encodeURIComponent(l.accountId)}`} className="block hover:text-brand-700">
                 <span className="block font-medium whitespace-nowrap text-ink">{l.name}</span>
-                <span className="block text-[11px] whitespace-nowrap text-muted">{l.accountId}</span>
+                <span className="block text-caption whitespace-nowrap text-muted">{l.accountId}</span>
               </Link>
             ),
           },
@@ -667,13 +667,13 @@ export function loginColumns(withUser: boolean) {
       header: 'IP and location',
       cell: (l: LoginEvent) => (
         <span className="block">
-          <span className="block font-mono text-[12px] whitespace-nowrap">{l.ip || '—'}</span>
-          <span className="block max-w-[14rem] truncate text-[11px] text-muted" title={l.location}>{l.location}</span>
+          <span className="block font-mono text-label whitespace-nowrap">{l.ip || '—'}</span>
+          <span className="block max-w-[14rem] truncate text-caption text-muted" title={l.location}>{l.location}</span>
         </span>
       ),
     },
     { key: 'dev', header: 'Device', cell: (l: LoginEvent) => <span className="block max-w-[14rem] truncate text-ink-soft" title={l.device}>{l.device || '—'}</span> },
-    { key: 'sid', header: 'Session', cell: (l: LoginEvent) => <span className="font-mono text-[11px] whitespace-nowrap text-muted">{l.sessionId || '—'}</span> },
+    { key: 'sid', header: 'Session', cell: (l: LoginEvent) => <span className="font-mono text-caption whitespace-nowrap text-muted">{l.sessionId || '—'}</span> },
     {
       key: 'st',
       header: 'Status',
@@ -682,7 +682,7 @@ export function loginColumns(withUser: boolean) {
           <Badge tone={LOGIN_TONE[l.status] ?? 'neutral'} dot>
             {l.status}
           </Badge>
-          {l.reason ? <span className="mt-0.5 block max-w-[14rem] truncate text-[11px] text-muted" title={l.reason}>{l.reason}</span> : null}
+          {l.reason ? <span className="mt-0.5 block max-w-[14rem] truncate text-caption text-muted" title={l.reason}>{l.reason}</span> : null}
         </span>
       ),
     },

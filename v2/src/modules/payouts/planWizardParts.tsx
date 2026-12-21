@@ -19,7 +19,7 @@ export type StepProps = { plan: PlanX; set: (patch: Partial<PlanX>) => void; sho
 type Ev = { target: { value: string } }
 
 // ── inputs ─────────────────────────────────────────────────────────────────
-const cellInput = '!h-8 !px-2 !text-[12px]'
+const cellInput = '!h-8 !px-2 !text-label'
 
 /** Number input that keeps the typed text while focused (so "0." or "" can be typed) and reports parsed numbers. */
 export function NumInput({ value, onChange, allowEmpty, integer, placeholder, invalid, disabled, className = '', ariaLabel, id }: {
@@ -103,8 +103,8 @@ export function IssueList({ items, title = 'Fix these before continuing' }: { it
 // ── editable grid ─────────────────────────────────────────────────────────
 export type GridCol<T> = { key: string; head: string; group?: string; view: (r: T, i: number) => ReactNode; edit?: (draft: T, set: (d: T) => void, i: number) => ReactNode }
 type Editing<T> = { i: number; draft: T; isNew: boolean; error: string | null; before?: T[] }
-const th = 'border-r border-line px-2.5 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-ink-soft last:border-r-0'
-const td = 'border-r border-line px-2.5 py-1.5 text-center text-[12px] tabular-nums last:border-r-0'
+const th = 'border-r border-line px-2.5 py-2 text-center text-caption font-semibold whitespace-nowrap text-ink-soft last:border-r-0'
+const td = 'border-r border-line px-2.5 py-1.5 text-center text-label tabular-nums last:border-r-0'
 
 /** Table whose rows are edited one at a time; `rowErrors` are table-level checks (gaps / overlaps). */
 export function EditableGrid<T>({
@@ -318,7 +318,7 @@ export function StepDetails({ plan, set, show, errors, codeLocked }: Omit<StepPr
             <Field label="Eligibility criteria" required error={err('eligibility')}>
               <Textarea rows={3} value={plan.eligibility} maxLength={ELIGIBILITY_MAX} invalid={!!err('eligibility')} onBlur={touch('eligibility')} onChange={(e: Ev) => set({ eligibility: e.target.value })} placeholder="Who is eligible for this plan…" />
             </Field>
-            <p className={`mt-0.5 text-right text-[11px] ${plan.eligibility.length >= ELIGIBILITY_MAX ? 'text-danger-700' : 'text-muted'}`}>
+            <p className={`mt-0.5 text-right text-caption ${plan.eligibility.length >= ELIGIBILITY_MAX ? 'text-danger-700' : 'text-muted'}`}>
               {plan.eligibility.length}/{ELIGIBILITY_MAX}
             </p>
           </div>
@@ -343,15 +343,15 @@ export function StepDetails({ plan, set, show, errors, codeLocked }: Omit<StepPr
                 {GST_RATES.map((g) => <option key={g} value={g}>{g}%</option>)}
               </Select>
             </Field>
-            <div className="flex items-center justify-between rounded-md bg-sunken px-3 py-2 text-sm" title="GST on the upfront fee">
+            <div className="flex items-center justify-between rounded-md bg-sunken px-3 py-2 text-body" title="GST on the upfront fee">
               <span className="text-muted">GST amount (₹)</span>
               <span className="tabular-nums text-ink">{rs(t.gst)}</span>
             </div>
             <div className="flex items-center justify-between rounded-md bg-warning-50 px-3 py-2.5">
               <span className="font-semibold text-ink">Total investment (₹)</span>
-              <span className="text-lg font-bold tabular-nums text-ink">{rs(t.total)}</span>
+              <span className="text-page font-bold tabular-nums text-ink">{rs(t.total)}</span>
             </div>
-            <p className="text-[11px] text-muted">GST applies to the upfront fee. Total = Initial investment + GST.</p>
+            <p className="text-caption text-muted">GST applies to the upfront fee. Total = Initial investment + GST.</p>
             {!t.consistent && inv.initial > 0 ? (
               <Alert tone="warning">
                 Initial investment ({rs(inv.initial)}) ≠ Refundable deposit + Upfront fee ({rs(inv.refundableDeposit + inv.upfrontFee)}). Check the figures.
@@ -560,7 +560,7 @@ export function StepIncentives({ plan, set, show, onEditing }: StepProps) {
               {GUARANTEE_TYPES.map((g) => <option key={g}>{g}</option>)}
             </Select>
           </Field>
-          <label className="flex items-center gap-2 pb-2 text-sm font-medium text-ink">
+          <label className="flex items-center gap-2 pb-2 text-body font-medium text-ink">
             <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={plan.noFixedMonthlyGuarantee} onChange={(e) => ufToggle(e.target.checked)} />
             No fixed monthly guarantee (UF model)
           </label>
@@ -619,8 +619,8 @@ function Kv({ items }: { items: [string, ReactNode, boolean?][] }) {
     <dl className="grid gap-x-5 gap-y-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(([k, v, wide]) => (
         <div key={k} className={wide ? 'sm:col-span-2 lg:col-span-3' : undefined}>
-          <dt className="text-[11px] font-medium text-muted">{k}</dt>
-          <dd className="mt-0.5 text-sm break-words text-ink">{v || '—'}</dd>
+          <dt className="text-caption font-medium text-muted">{k}</dt>
+          <dd className="mt-0.5 text-body break-words text-ink">{v || '—'}</dd>
         </div>
       ))}
     </dl>
@@ -724,11 +724,11 @@ export function PlanSummary({ plan }: { plan: PlanX }) {
       <Card className="overflow-hidden">
         <CardHeader title="Rental / MG configuration" icon="banknote" />
         {plan.noFixedMonthlyGuarantee ? (
-          <p className="border-t border-line px-4 py-3 text-sm text-ink-soft">No fixed monthly guarantee (UF model) — Rental / MG slabs do not apply.</p>
+          <p className="border-t border-line px-4 py-3 text-body text-ink-soft">No fixed monthly guarantee (UF model) — Rental / MG slabs do not apply.</p>
         ) : (
           <>
             <Tbl heads={['#', 'Configuration type', 'Cash TXN slab from', 'Cash TXN slab to', 'Monthly rental / MG (₹)', 'Applicable to']} empty="No Rental / MG slabs." rows={plan.rentalMg.map((r, i) => [i + 1, r.kind, r.from, r.to ?? 'Above', r.amount === 0 ? '0 (NIL)' : rs(r.amount), r.applicableTo])} />
-            <p className="border-t border-line px-4 py-2 text-sm">
+            <p className="border-t border-line px-4 py-2 text-body">
               <span className="font-medium text-muted">Guarantee type:</span> {plan.guaranteeType}
             </p>
           </>

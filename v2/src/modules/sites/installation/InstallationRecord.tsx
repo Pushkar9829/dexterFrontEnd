@@ -73,8 +73,7 @@ function NewInstallation() {
 
   return (
     <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
-      <PageHeader title="New site installation" breadcrumbs={[{ label: 'Site master', to: '/master-data/sites' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
-      <p className="-mt-2 text-[13px] text-muted">Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here.</p>
+      <PageHeader title="New site installation" info="Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here." breadcrumbs={[{ label: 'Site master', to: '/projects/site-master' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
 
       <Card className="p-4">
         <form onSubmit={submit} className="relative flex flex-wrap items-end gap-2">
@@ -94,7 +93,7 @@ function NewInstallation() {
                       setQuery(s.site.siteId)
                       setSearched(s.site.siteId)
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] hover:bg-sunken"
+                    className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-body hover:bg-sunken"
                   >
                     <span className="font-medium text-ink">{s.site.siteId}</span>
                     <span className="truncate text-muted">
@@ -109,7 +108,7 @@ function NewInstallation() {
       </Card>
 
       {searched && !site && planned.app ? (
-        <PlannedSite key={planned.app.appId} app={planned.app} onStarted={(siteId, installId) => (installId ? navigate(`/projects/installation/${enc(installId)}`) : navigate(`/master-data/sites/${enc(siteId)}`))} />
+        <PlannedSite key={planned.app.appId} app={planned.app} onStarted={(siteId, installId) => (installId ? navigate(`/projects/installation/${enc(installId)}`) : navigate(`/projects/site-master/${enc(siteId)}`))} />
       ) : searched && !site && planned.loading ? (
         <Loading />
       ) : searched && !site ? (
@@ -170,7 +169,7 @@ function PlannedSite({ app, onStarted }: { app: PlannedApp; onStarted: (siteId: 
           { label: 'Site name', value: f.siteName || '—' },
           { label: 'Address', value: f.siteAddress || [app.city, app.state].filter(Boolean).join(', ') || '—' },
           { label: 'Franchise', value: app.network?.frId ? <Link className="text-brand-700 hover:underline" to={`/franchise/master-data/${enc(app.network.frId)}`}>{app.network.frId} · {app.applicantName}</Link> : app.applicantName },
-          { label: 'Application', value: <Link className="text-brand-700 hover:underline" to={`/onboarding/applications/${enc(app.appId)}`}>{app.appId} · {app.status}</Link> },
+          { label: 'Application', value: <Link className="text-brand-700 hover:underline" to={`/franchise/registrations/${enc(app.appId)}`}>{app.appId} · {app.status}</Link> },
         ]}
       />
       {open ? (
@@ -247,9 +246,9 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
             { label: 'Project Executive', value: p.executive },
           ]}
         />
-        <div className="flex flex-wrap gap-3 px-4 pb-1 text-[13px]">
+        <div className="flex flex-wrap gap-3 px-4 pb-1 text-body">
           <Link to={`/projects/active/${enc(p.id)}`} className="font-medium text-brand-700 hover:underline">Site Master record</Link>
-          <Link to={`/master-data/sites/${enc(site.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
+          <Link to={`/projects/site-master/${enc(site.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
         </div>
       </Section>
       <Section title="Start installation workflow" sub="Assignment & dates (Project Executive)">
@@ -258,12 +257,12 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
             <Alert tone="info">
               Installation <b>{running.id}</b> is already running for this site ({running.status}). Duplicate records are not allowed.
             </Alert>
-            <LinkButton to={`/projects/installation/${enc(running.id)}`}>Open existing installation</LinkButton>
+            <LinkButton variant="brand-outline" to={`/projects/installation/${enc(running.id)}`}>Open existing installation</LinkButton>
           </div>
         ) : closed ? (
           <Alert tone="info">This site is {row.lifecycle.toLowerCase()} in the Site Master. Restore it there before starting an installation.</Alert>
         ) : !canInstall('Start') ? (
-          <p className="text-[13px] text-muted">Starting an installation needs the Project Executive role (or Admin / Project Head).</p>
+          <p className="text-body text-muted">Starting an installation needs the Project Executive role (or Admin / Project Head).</p>
         ) : (
           <div className="space-y-3">
             <Field label="Project Executive" required>
@@ -284,7 +283,7 @@ function FoundSite({ row, onStarted }: { row: SiteMasterRow; onStarted: (id: str
             <Button className="w-full" loading={busy} onClick={() => void start()} disabled={busy || !exec || !crm || !target}>
               Start site installation
             </Button>
-            <p className="text-[11px] text-muted">The franchise sees the site in “My Sites” on the mobile app immediately; a readiness task is created for the CRM Executive.</p>
+            <p className="text-caption text-muted">The franchise sees the site in “My Sites” on the mobile app immediately; a readiness task is created for the CRM Executive.</p>
           </div>
         )}
       </Section>
@@ -341,7 +340,8 @@ function InstallationRecord({ id }: { id: string }) {
     <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
       <PageHeader
         title={r.siteId}
-        breadcrumbs={[{ label: 'Site master', to: link('/master-data/sites') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
+        info={[r.id, row.p.loiNumber, row.frName, `Admin approval: ${r.approval}`].filter(Boolean).join(' · ')}
+        breadcrumbs={[{ label: 'Site master', to: link('/projects/site-master') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
         meta={
           <>
             <Badge tone={toneOf(r.status)}>{r.status}</Badge>
@@ -351,21 +351,20 @@ function InstallationRecord({ id }: { id: string }) {
         actions={
           <>
             <LinkButton to="/mobile" variant="secondary" icon="smartphone" title="Same record in the franchise mobile app">Franchise app</LinkButton>
-            {canVerify ? <Button variant="secondary" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button> : null}
+            {canVerify ? <Button variant="edit-outline" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button> : null}
             {canEdit && canInstall('Submit') ? <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button> : null}
             {pendingAdmin && canInstall('Approve') && !isReport ? (
               <>
-                <Button variant="danger-soft" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
-                <Button icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
+                <Button variant="danger-outline" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
+                <Button variant="success-outline" icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
               </>
             ) : null}
             {r.locked && canInstall('Reopen') && !isReport ? (
-              <Button variant="secondary" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button>
+              <Button variant="edit-outline" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button>
             ) : null}
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">{[r.id, row.p.loiNumber, row.frName, `Admin approval: ${r.approval}`].filter(Boolean).join(' · ')}</p>
 
       <StatusBanner r={r} />
       <StageStepper r={r} active={stage} onPick={setPicked} />
@@ -387,7 +386,7 @@ const ST_TONE: Record<string, string> = { Complete: 'bg-success-600 text-white',
 function TisStage({ row, canEdit }: { row: SiteMasterRow; canEdit: boolean }) {
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-muted">Stage 2 · TIS details — saved on the site's TIS record (also shown in the site's TIS tab). It does not hold up the other stages.</p>
+      <p className="text-body text-muted">Stage 2 · TIS details — saved on the site's TIS record (also shown in the site's TIS tab). It does not hold up the other stages.</p>
       <TisTab site={row.site} edit={canEdit} />
     </div>
   )
@@ -407,13 +406,13 @@ function StageStepper({ r, active, onPick }: { r: InstallRecord; active: string;
             onClick={() => onPick(s.key)}
             className={`flex min-w-[150px] flex-1 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${active === s.key ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-brand-500/40'}`}
           >
-            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${ST_TONE[st] ?? 'bg-sunken text-muted'}`}>
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-caption font-semibold ${ST_TONE[st] ?? 'bg-sunken text-muted'}`}>
               {s.key === 'final' && r.locked ? <Icon name="lock" size={12} /> : st === 'Complete' ? <Icon name="check" size={12} /> : st === 'Correction' ? '!' : s.n}
             </span>
             <span className="min-w-0">
-              <span className="block text-[10px] font-semibold text-muted">Stage {s.n}</span>
-              <span className="block truncate text-[12px] font-semibold text-ink">{s.label}</span>
-              <span className="block text-[10px] text-muted">{st}</span>
+              <span className="block text-caption font-semibold text-muted">Stage {s.n}</span>
+              <span className="block truncate text-label font-semibold text-ink">{s.label}</span>
+              <span className="block text-caption text-muted">{st}</span>
             </span>
           </button>
         )
@@ -440,11 +439,11 @@ function ReviewCell({ e, canEdit, busy, onVerify, onCorrection }: { e: { crmRevi
   return (
     <div className="min-w-[150px]">
       <Badge tone={REVIEW_TONE[e.crmReview]}>{e.crmReview}</Badge>
-      {e.crmRemark ? <p className="mt-1 text-[11px] text-warning-700">{e.crmRemark}</p> : null}
+      {e.crmRemark ? <p className="mt-1 text-caption text-warning-700">{e.crmRemark}</p> : null}
       {canEdit ? (
-        <div className="mt-1 flex gap-2 text-[12px] font-medium">
-          {e.crmReview !== 'Verified' ? <button type="button" disabled={busy} onClick={onVerify} className="text-success-700 hover:underline disabled:opacity-50">Verify</button> : null}
-          <button type="button" disabled={busy} onClick={onCorrection} className="text-warning-700 hover:underline disabled:opacity-50">Request correction</button>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {e.crmReview !== 'Verified' ? <Button size="sm" variant="success-outline" icon="check" disabled={busy} onClick={onVerify}>Verify</Button> : null}
+          <Button size="sm" variant="edit-outline" icon="arrowLeft" disabled={busy} onClick={onCorrection}>Request correction</Button>
         </div>
       ) : null}
     </div>
@@ -488,13 +487,13 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
             { label: 'Master / Super Master', value: [row.hier.mf, row.hier.smf].filter(Boolean).join(' / ') || 'Direct' },
           ]}
         />
-        <div className="flex flex-wrap gap-3 px-4 pb-3 text-[13px]">
+        <div className="flex flex-wrap gap-3 px-4 pb-3 text-body">
           <Link to={`/projects/active/${enc(row.p.id)}`} className="font-medium text-brand-700 hover:underline">Site Master record</Link>
-          <Link to={`/master-data/sites/${enc(r.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
+          <Link to={`/projects/site-master/${enc(r.siteId)}`} className="font-medium text-brand-700 hover:underline">Master Data profile</Link>
         </div>
       </Card>
       <Card>
-        <CardHeader title="Assigned ownership" action={crm && !r.locked ? <Button size="sm" variant="secondary" icon="users" onClick={onReassign}>Reassign</Button> : undefined} />
+        <CardHeader title="Assigned ownership" action={crm && !r.locked ? <Button size="sm" variant="edit-outline" icon="users" onClick={onReassign}>Reassign</Button> : undefined} />
         <Facts
           cols={2}
           items={[
@@ -512,7 +511,7 @@ function InfoStage({ r, row, crm, onReassign }: { r: InstallRecord; row: SiteMas
   )
 }
 
-const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
+const TH = 'border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase'
 
 // Sumit 8d8afe2 SiteInstallationForm — "1. Site Readiness" and "2. ATM / Equipment Status": same labels, numbering and order.
 // Items stay keyed on the configurable checklist (Setup); "3. DB Box" keeps its data in the readiness stage of the record.
@@ -557,7 +556,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
       sub="Items are configurable in Setup. Each photo is linked to this item and Site ID. N/A items are excluded from completion %."
     >
       <div className="-m-4 overflow-x-auto">
-        <table className={`w-full ${stage === 'equipment' ? 'min-w-[1400px]' : 'min-w-[980px]'} text-[13px]`}>
+        <table className={`w-full ${stage === 'equipment' ? 'min-w-[1400px]' : 'min-w-[980px]'} text-body`}>
           <thead className="text-left">
             <tr>
               {['S.N.', stage === 'readiness' ? 'Particulars' : 'Equipment / asset', 'Status', ...(stage === 'equipment' ? ['Vendor', 'Delivery date', 'Installation date'] : []), 'Franchise remark', 'Photos', 'CRM review', 'Updated'].map((h) => (
@@ -575,8 +574,8 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                   <td className="px-3 py-2.5 text-muted">{i + 1}</td>
                   <td className="px-3 py-2.5 font-medium text-ink">
                     {label}
-                    {!it.mandatory ? <span className="ml-1 text-[11px] text-muted">(optional)</span> : null}
-                    {e.linked ? <div className="text-[11px] font-normal text-muted">Live from the {e.linked} (Site Master › TIS)</div> : null}
+                    {!it.mandatory ? <span className="ml-1 text-caption text-muted">(optional)</span> : null}
+                    {e.linked ? <div className="text-caption font-normal text-muted">Live from the {e.linked} (Site Master › TIS)</div> : null}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit ? (
@@ -639,10 +638,10 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
                       </td>
                     </>
                   ) : null}
-                  <td className="max-w-[180px] px-3 py-2.5 text-[12px] text-ink-soft">{e.franchiseRemark ?? '—'}</td>
+                  <td className="max-w-[180px] px-3 py-2.5 text-label text-ink-soft">{e.franchiseRemark ?? '—'}</td>
                   <td className="px-3 py-2.5">{it.photos !== 'None' ? <PhotoStrip r={r} stage={ds} itemKey={it.key} canReview={canEdit && canInstall('Verify')} canUpload={canEdit && canInstall('Upload')} /> : <span className="text-muted">—</span>}</td>
                   <td className="px-3 py-2.5"><ReviewCell e={e} canEdit={canEdit && canInstall('Verify')} busy={busy} onVerify={() => verify(r, ds, it.key)} onCorrection={() => onReview(ds, it.key, label)} /></td>
-                  <td className="px-3 py-2.5 text-[11px] whitespace-nowrap text-muted">
+                  <td className="px-3 py-2.5 text-caption whitespace-nowrap text-muted">
                     {e.updatedBy ?? '—'}
                     <div>{fmtDT(e.updatedAt)}</div>
                   </td>
@@ -739,7 +738,7 @@ function DocStage({ r }: { r: InstallRecord }) {
   return (
     <Section title="Stage 6 · Documentation & account status" sub="View only: LOI / Affidavit / Agreement (Legal), WLA / payout (Finance), GST (Onboarding) and Apna App update here from their own module">
       <div className="-m-4 overflow-x-auto">
-        <table className="w-full min-w-[720px] text-[13px]">
+        <table className="w-full min-w-[720px] text-body">
           <thead className="text-left">
             <tr>
               {['Field', 'Status', 'Handled in', 'Documents'].map((h) => (
@@ -754,10 +753,10 @@ function DocStage({ r }: { r: InstallRecord }) {
                 <tr key={d.key} className="align-top">
                   <td className="px-3 py-2.5 font-medium text-ink">
                     {d.label}
-                    {d.key === 'apnaApp' && <div className="mt-0.5 text-[11px] font-normal text-muted">After the first transaction — not needed to submit</div>}
+                    {d.key === 'apnaApp' && <div className="mt-0.5 text-caption font-normal text-muted">After the first transaction — not needed to submit</div>}
                   </td>
                   <td className="px-3 py-2.5"><Badge tone={toneOf(e.status)}>{e.status}</Badge></td>
-                  <td className="px-3 py-2.5 text-[12px] text-ink-soft">{e.linked ? `Live from ${e.linked}` : LINKED_DOC[d.key] ?? '—'}{e.value ? <div className="text-[11px] text-muted">{e.value}</div> : null}</td>
+                  <td className="px-3 py-2.5 text-label text-ink-soft">{e.linked ? `Live from ${e.linked}` : LINKED_DOC[d.key] ?? '—'}{e.value ? <div className="text-caption text-muted">{e.value}</div> : null}</td>
                   <td className="px-3 py-2.5"><PhotoStrip r={r} stage="documentation" itemKey={d.key} canReview={false} canUpload={false} /></td>
                 </tr>
               )
@@ -800,7 +799,7 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
             cols={2}
             items={[
               { label: 'Overall status (system-calculated)', value: <Badge tone={overall === 'Complete' ? 'success' : 'warning'}>{overall}</Badge> },
-              { label: 'Installation completion', value: <><Progress pct={comp.pct} /><span className="text-[11px] text-muted">{comp.done} of {comp.total} applicable items</span></> },
+              { label: 'Installation completion', value: <><Progress pct={comp.pct} /><span className="text-caption text-muted">{comp.done} of {comp.total} applicable items</span></> },
               { label: 'Submitted by', value: r.submittedBy },
               { label: 'Submitted date & time', value: fmtDT(r.submittedAt) },
               { label: 'Admin approval', value: <Badge tone={r.approval === 'Not Submitted' ? 'neutral' : toneOf(r.approval)}>{r.approval}</Badge> },
@@ -825,7 +824,7 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
         </Card>
         <Section title="Final checklist validation" sub="Must pass before the verified record can go to Admin">
           {issues.length ? (
-            <ul className="space-y-1.5 text-[13px]">
+            <ul className="space-y-1.5 text-body">
               {issues.map((x) => (
                 <li key={x} className="flex items-start gap-1.5 text-warning-700">
                   <Icon name="alertTriangle" size={13} className="mt-0.5 shrink-0" /> {x}
@@ -833,7 +832,7 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
               ))}
             </ul>
           ) : (
-            <p className="flex items-center gap-1.5 text-[13px] text-success-700">
+            <p className="flex items-center gap-1.5 text-body text-success-700">
               <Icon name="checkCircle" size={15} /> All mandatory stages complete, all photos reviewed, no open corrections.
             </p>
           )}
@@ -844,27 +843,27 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
 
       <Section title="Approved versions" sub="Each approval stores a version; a reopen never overwrites the approved version">
         {r.versions.length ? (
-          <ul className="space-y-1.5 text-[13px]">
+          <ul className="space-y-1.5 text-body">
             {r.versions.map((v, i) => (
               <li key={v.version} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sunken px-3 py-2">
                 <span>
                   <span className="font-semibold">v{v.version}</span> approved by {v.approvedBy} on {fmtDT(v.approvedAt)}
                   {v.remarks ? ` — ${v.remarks}` : ''}
-                  {v.reopenedAt ? <span className="block text-[12px] text-warning-700">Reopened by {v.reopenedBy} on {fmtDT(v.reopenedAt)}: {v.reopenReason}</span> : null}
+                  {v.reopenedAt ? <span className="block text-label text-warning-700">Reopened by {v.reopenedBy} on {fmtDT(v.reopenedAt)}: {v.reopenReason}</span> : null}
                 </span>
-                <Button size="sm" variant="secondary" icon="eye" onClick={() => onVersion(i)}>View snapshot</Button>
+                <Button size="sm" variant="brand-outline" icon="eye" onClick={() => onVersion(i)}>View snapshot</Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-[13px] text-muted">Not approved yet.</p>
+          <p className="text-body text-muted">Not approved yet.</p>
         )}
       </Section>
 
       <Section title="Submission, approval & action history" sub="Franchise, CRM and Admin actions — including photo delete / replace">
         {r.history.length ? (
           <div className="max-h-[360px] overflow-y-auto">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-body">
               <tbody className="divide-y divide-line">
                 {r.history.map((h) => (
                   <tr key={h.id} className="align-top">
@@ -879,7 +878,7 @@ function FinalStage({ r, canEdit, onVersion }: { r: InstallRecord; canEdit: bool
             </table>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">No actions recorded yet.</p>
+          <p className="text-body text-muted">No actions recorded yet.</p>
         )}
       </Section>
     </div>
@@ -908,7 +907,7 @@ function EngineersSection({ r, canEdit }: { r: InstallRecord; canEdit: boolean }
       {canEdit ? (
         <Input key={eng[k] ?? ''} defaultValue={eng[k] ?? ''} placeholder={placeholder} disabled={saving} onBlur={(e: Ev) => void save(k, e.target.value.trim())} />
       ) : (
-        <div className="text-[13px] text-ink">{eng[k] || '—'}</div>
+        <div className="text-body text-ink">{eng[k] || '—'}</div>
       )}
     </Field>
   )
@@ -1021,22 +1020,22 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button variant={m.danger ? 'danger' : 'primary'} onClick={() => void run()} loading={busy} disabled={disabled || busy}>{m.cta}</Button>
         </>
       }
     >
-      {err ? <p className="mb-3 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2 text-[13px] text-danger-700" role="alert">{err}</p> : null}
+      {err ? <p className="mb-3 rounded-lg border border-danger-600/20 bg-danger-50 px-3 py-2 text-body text-danger-700" role="alert">{err}</p> : null}
       {dialog.kind === 'submit' ? (
         <div className="mb-3">
           {issues.length ? (
-            <ul className="space-y-1 text-[13px] text-warning-700">
+            <ul className="space-y-1 text-body text-warning-700">
               {issues.map((x) => (
                 <li key={x} className="flex items-start gap-1.5"><Icon name="alertTriangle" size={13} className="mt-0.5 shrink-0" /> {x}</li>
               ))}
             </ul>
           ) : (
-            <p className="flex items-center gap-1.5 text-[13px] text-success-700"><Icon name="checkCircle" size={15} /> Validation passed. Overall status: Complete ({installCompletion(r).pct}%).</p>
+            <p className="flex items-center gap-1.5 text-body text-success-700"><Icon name="checkCircle" size={15} /> Validation passed. Overall status: Complete ({installCompletion(r).pct}%).</p>
           )}
         </div>
       ) : null}
@@ -1061,7 +1060,7 @@ function ActionDialog({ r, dialog, onClose }: { r: InstallRecord; dialog: Dialog
           <Textarea value={text} onChange={(e: Ev) => setText(e.target.value)} />
         </Field>
       ) : null}
-      {dialog.kind === 'approve' ? <p className="mt-2 text-[12px] text-muted">Syncs: Site Setup & Signage, Assets Delivery and 1st Transaction steps in the Site Master (only when the approved data is complete).</p> : null}
+      {dialog.kind === 'approve' ? <p className="mt-2 text-label text-muted">Syncs: Site Setup & Signage, Assets Delivery and 1st Transaction steps in the Site Master (only when the approved data is complete).</p> : null}
     </Modal>
   )
 }

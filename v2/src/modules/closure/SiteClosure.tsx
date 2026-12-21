@@ -9,10 +9,12 @@ import { useNavigate } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
 import { downloadAuthed } from '@/data/docsApi'
-import { Alert, Badge, Button, Card, DataTable, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, StatCard, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
+import { Tabs } from '~/ds/kit'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { useRights } from '../franchise/shared'
 import { NoAccess, onSelect, todayIso } from '../operations/shared'
 import { BASE, ddmmyyyy, inr, STATUS_TONE, type ChequeReturn, type Closure, type Meta, type Page } from './lib'
@@ -57,6 +59,12 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
   )
   const rows = list.data?.tab === tab ? list.data.page.items : []
   const rowsLoading = list.loading && list.data?.tab !== tab
+  const total = list.data?.tab === tab ? list.data.page.total : 0
+  const filtered = Boolean(values.q || values.status || values.from || values.to)
+  const clearAll = () => {
+    search.reset()
+    update({ q: '', status: '', from: '', to: '' })
+  }
   const s = summary.data
   const statuses = tab === 'cheques' ? (meta.data?.returnStatuses ?? []) : (meta.data?.statuses ?? [])
 
@@ -71,13 +79,13 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
   }
 
   const closureCols = [
-    { key: 'closureId', header: 'Closure ID', cell: (c: Closure) => <span className="font-mono text-[12px] font-semibold text-brand-700">{c.closureId}</span> },
-    { key: 'site', header: 'ATM / Site', cell: (c: Closure) => <div className="leading-tight"><div className="font-medium">{c.atmId || '—'}</div><div className="text-[11px] text-muted">{c.siteId}</div></div> },
-    { key: 'fr', header: 'Franchise', cell: (c: Closure) => <div className="leading-tight"><div>{c.franchiseName}</div><div className="text-[11px] text-muted">{c.frId} · {c.state}</div></div> },
+    { key: 'closureId', header: 'Closure ID', cell: (c: Closure) => <span className="font-mono text-label font-semibold text-brand-700">{c.closureId}</span> },
+    { key: 'site', header: 'ATM / Site', cell: (c: Closure) => <div className="leading-tight"><div className="font-medium">{c.atmId || '—'}</div><div className="text-caption text-muted">{c.siteId}</div></div> },
+    { key: 'fr', header: 'Franchise', cell: (c: Closure) => <div className="leading-tight"><div>{c.franchiseName}</div><div className="text-caption text-muted">{c.frId} · {c.state}</div></div> },
   ]
   const underCols = [
     ...closureCols,
-    { key: 'reason', header: 'Reason', cell: (c: Closure) => <span className="text-[12px]">{c.reason}</span> },
+    { key: 'reason', header: 'Reason', cell: (c: Closure) => <span className="text-label">{c.reason}</span> },
     { key: 'date', header: 'Closure date', cell: (c: Closure) => ddmmyyyy(c.closureDate) },
     { key: 'checks', header: 'Formalities', cell: (c: Closure) => `${c.checklist.filter((i) => i.done).length}/${c.checklist.length}` },
     { key: 'cheques', header: 'Cheques returned', cell: (c: Closure) => `${c.chequeReturns.filter((r) => r.status === 'Returned to FR').length}/${c.chequeReturns.length}` },
@@ -89,28 +97,28 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
     { key: 'out', header: 'Outstanding', align: 'right', cell: (c: Closure) => inr(c.fnf?.outstandingPaise) },
     { key: 'ded', header: 'Deductions', align: 'right', cell: (c: Closure) => inr(c.fnf?.deductionsPaise) },
     { key: 'net', header: 'Net FNF', align: 'right', cell: (c: Closure) => (c.fnf ? <span className={c.fnf.netPaise < 0 ? 'text-danger-700' : 'font-semibold'}>{inr(c.fnf.netPaise)}</span> : <span className="text-subtle">Not calculated</span>) },
-    { key: 'pay', header: 'Payment', cell: (c: Closure) => (c.payment ? <div className="leading-tight"><div>{ddmmyyyy(c.payment.date)} · {c.payment.mode}</div><div className="font-mono text-[11px] text-muted">{c.payment.utr || '—'}</div></div> : '—') },
+    { key: 'pay', header: 'Payment', cell: (c: Closure) => (c.payment ? <div className="leading-tight"><div>{ddmmyyyy(c.payment.date)} · {c.payment.mode}</div><div className="font-mono text-caption text-muted">{c.payment.utr || '—'}</div></div> : '—') },
     { key: 'status', header: 'Status', cell: (c: Closure) => <StatusCell c={c} /> },
   ]
   const returnCols = [
-    { key: 'closureId', header: 'Closure', cell: (r: ReturnRow) => <span className="font-mono text-[12px] font-semibold text-brand-700">{r.closureId}</span> },
-    { key: 'site', header: 'ATM / Franchise', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-medium">{r.atmId || r.siteId}</div><div className="text-[11px] text-muted">{r.franchiseName}</div></div> },
-    { key: 'cheque', header: 'Cheque', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-mono">{r.chequeNumber}</div><div className="text-[11px] text-muted">{r.bankName} · {r.chequeRecordId}</div></div> },
-    { key: 'dak', header: 'Dispatch ID / Tracking', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-mono text-[12px]">{r.dakId}</div><div className="text-[11px] text-muted">{r.courier} {r.awb}</div></div> },
-    { key: 'sent', header: 'Dak sent', cell: (r: ReturnRow) => <div className="leading-tight"><div>{ddmmyyyy(r.dispatchDate)}</div><div className="text-[11px] text-muted">{r.sentBy}{r.sentByCode ? ` (${r.sentByCode})` : ''}</div></div> },
+    { key: 'closureId', header: 'Closure', cell: (r: ReturnRow) => <span className="font-mono text-label font-semibold text-brand-700">{r.closureId}</span> },
+    { key: 'site', header: 'ATM / Franchise', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-medium">{r.atmId || r.siteId}</div><div className="text-caption text-muted">{r.franchiseName}</div></div> },
+    { key: 'cheque', header: 'Cheque', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-mono">{r.chequeNumber}</div><div className="text-caption text-muted">{r.bankName} · {r.chequeRecordId}</div></div> },
+    { key: 'dak', header: 'Dispatch ID / Tracking', cell: (r: ReturnRow) => <div className="leading-tight"><div className="font-mono text-label">{r.dakId}</div><div className="text-caption text-muted">{r.courier} {r.awb}</div></div> },
+    { key: 'sent', header: 'Dak sent', cell: (r: ReturnRow) => <div className="leading-tight"><div>{ddmmyyyy(r.dispatchDate)}</div><div className="text-caption text-muted">{r.sentBy}{r.sentByCode ? ` (${r.sentByCode})` : ''}</div></div> },
     { key: 'recv', header: 'Received by FR', cell: (r: ReturnRow) => ddmmyyyy(r.deliveredOn) },
     { key: 'status', header: 'Status', cell: (r: ReturnRow) => <Badge tone={STATUS_TONE[r.status]} dot>{r.status}</Badge> },
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-3">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Site Closure & FNF Settlement"
         singleLine
+        info="Site closure → cheque return → postal delivery → security deposit refund → full & final payment, in one linked record."
         breadcrumbs={[{ label: 'Projects', to: '/section/projects' }, { label: 'Site Closure & FNF' }]}
         actions={canInitiate ? <Button icon="plus" onClick={() => setInitiating(true)}>Initiate closure</Button> : null}
       />
-      <p className="-mt-3 text-[13px] text-muted">Site closure → cheque return → postal delivery → security deposit refund → full &amp; final payment, in one linked record.</p>
 
       <div className="grid shrink-0 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard label="Under Closure" value={s?.byStatus['Under Closure'] ?? 0} icon="clock" tone="warning" loading={!s} />
@@ -121,34 +129,41 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
         <StatCard label="Cheques in transit" value={s?.chequesInTransit} icon="truck" tone="info" loading={!s} hint="Sites with a dak on the way" />
       </div>
 
-      <div role="tablist" className="flex shrink-0 flex-wrap gap-1 border-b border-line">
-        {TABS.map((t, i) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => update({ tab: t.key === 'under' ? '' : t.key, status: '' })}
-            className={`-mb-px rounded-t-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors ${tab === t.key ? 'border-line border-b-paper bg-paper text-brand-700' : 'border-transparent text-muted hover:text-ink'}`}
-          >
-            {i + 1}. {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        chips
+        className="!mb-0 shrink-0"
+        tabs={TABS.map((t, i) => ({ value: t.key, label: `${i + 1}. ${t.label}` }))}
+        value={tab}
+        onChange={(v: string) => update({ tab: v === 'under' ? '' : v, status: '' })}
+      />
 
-      <Card className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          <SearchInput className="min-w-60 flex-1" value={search.draft} onChange={search.onChange} placeholder={tab === 'cheques' ? 'Search closure, ATM, franchise, cheque no., dispatch ID, tracking no.' : 'Search closure, ATM / Site ID, franchise, dak, cheque no.'} aria-label="Search" />
-          <Select className="w-48" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
+      <Card className={`flex min-h-0 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
+            <b className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</b> {tab === 'cheques' ? 'cheque records' : 'closures'}
+          </p>
+          <span className="min-w-0 flex-1" />
+          <Select className="w-44 shrink-0" value={values.status} onChange={onSelect((status) => update({ status }))} aria-label="Status">
             <option value="">All statuses</option>
             {statuses.map((x) => <option key={x}>{x}</option>)}
           </Select>
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder={tab === 'cheques' ? 'Search closure, ATM, franchise, cheque no., dispatch ID, tracking no.' : 'Search closure, ATM / Site ID, franchise, dak, cheque no.'} aria-label="Search" />
           {tab !== 'cheques' ? (
-            <>
-              <Input type="date" className="w-36" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Closure date from" title="Closure date from" />
-              <Input type="date" className="w-36" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Closure date to" title="Closure date to" />
-            </>
+            <FiltersButton count={(values.from ? 1 : 0) + (values.to ? 1 : 0)} onReset={() => update({ from: '', to: '' })}>
+              <FilterField label="Closure date from">
+                <Input type="date" value={values.from} max={values.to || undefined} onChange={onSelect((from) => update({ from }))} aria-label="Closure date from" />
+              </FilterField>
+              <FilterField label="Closure date to">
+                <Input type="date" value={values.to} min={values.from || undefined} onChange={onSelect((to) => update({ to }))} aria-label="Closure date to" />
+              </FilterField>
+            </FiltersButton>
           ) : null}
-          {canExport ? <Button variant="secondary" icon="download" onClick={exportCsv}>Export</Button> : null}
+          {filtered ? (
+            <Button className="shrink-0" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
+            </Button>
+          ) : null}
+          {canExport ? <Button className="shrink-0" variant="secondary" size="sm" icon="download" onClick={exportCsv}>Export CSV</Button> : null}
         </div>
         {list.error ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -158,7 +173,7 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
           <DataTable columns={tab === 'fnf' ? fnfCols : underCols} rows={rows as unknown as Closure[]} rowKey={(c: Closure) => c.closureId} loading={rowsLoading} onRowClick={(c: Closure) => navigate(`${BASE}/${c.closureId}`)} minWidth={1000} />
         )}
         <div className="border-t border-line p-2">
-          <Pagination page={page} limit={limit} total={list.data?.tab === tab ? list.data.page.total : 0} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
         </div>
       </Card>
 
@@ -171,7 +186,7 @@ function StatusCell({ c }: { c: Closure }) {
   return (
     <div className="flex flex-col items-start gap-0.5">
       <Badge tone={STATUS_TONE[c.status]} dot>{c.status}</Badge>
-      {c.approval?.status === 'Pending' ? <span className="text-[11px] text-warning-700">Awaiting final approval</span> : null}
+      {c.approval?.status === 'Pending' ? <span className="text-caption text-warning-700">Awaiting final approval</span> : null}
     </div>
   )
 }
@@ -230,7 +245,7 @@ function InitiateModal({ reasons, onClose, onDone }: { reasons: string[]; onClos
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button icon="logOut" loading={busy} disabled={!ok} onClick={submit}>Initiate closure</Button>
         </>
       }
@@ -240,7 +255,7 @@ function InitiateModal({ reasons, onClose, onDone }: { reasons: string[]; onClos
           <Input value={ref} onChange={onSelect(setRef)} placeholder="e.g. DX-UP-0012 or the Site ID" autoFocus />
         </Field>
         {preview ? (
-          <Card className="grid gap-x-4 gap-y-1 p-3 text-[13px] sm:grid-cols-2">
+          <Card className="grid gap-x-4 gap-y-1 p-3 text-body sm:grid-cols-2">
             <div><span className="text-muted">Site / ATM:</span> {preview.site.siteId} · {preview.site.atmId || '—'}</div>
             <div><span className="text-muted">Lifecycle:</span> {preview.site.lifecycle ?? '—'}</div>
             <div className="sm:col-span-2"><span className="text-muted">Location:</span> {preview.site.location}, {preview.site.district}, {preview.site.state}</div>

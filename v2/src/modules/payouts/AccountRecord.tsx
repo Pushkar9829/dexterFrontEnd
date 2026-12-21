@@ -20,7 +20,7 @@ import { apiCreateAccount, apiEnabled, fileBlock } from '@/data/payoutApi'
 import { useFranchises } from '@/data/franchises'
 import { ACC_RE, BENEFICIARY_TYPES, DOC_TYPES, IFSC_RE, PAN_RE, accountKey, beneficiaryName, beneficiaryOptions, duplicateOf, hierarchyOf, kycOf, me, nextAccountId, sitesFor, verticalForAtm } from '@/pages/payout/accounts/model'
 import { useCompanySettings } from '../finance/company'
-import { Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, Field, Input, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Badge, Button, Card, CardHeader, DetailList, EmptyState, Field, Input, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { Eligible, ReviewDialog } from './Accounts'
 import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, useFirstLoad } from './shared'
 import { FIn, FSel, FileField } from './table'
@@ -63,7 +63,7 @@ function fromRecord(a: BeneficiaryAccount, change: boolean): Form {
 
 function Frame({ title, meta, actions, children }: { title: string; meta?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col">
+    <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
       <PageHeader title={title} breadcrumbs={CRUMBS} meta={meta} actions={actions} />
@@ -171,7 +171,7 @@ function AccountView({ acc }: { acc: BeneficiaryAccount }) {
           <CardHeader title="Previous / other accounts" description="Old details are retained, never deleted." />
           <div className="p-4">
             {related.length ? (
-              <ul className="space-y-2 text-[13px]">
+              <ul className="space-y-2 text-body">
                 {related.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-2">
                     <Link to={`${BASE}/${r.id}`} className="font-semibold text-brand-700 hover:underline">{r.id}</Link>
@@ -181,7 +181,7 @@ function AccountView({ acc }: { acc: BeneficiaryAccount }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted">No other accounts.</p>
+              <p className="text-body text-muted">No other accounts.</p>
             )}
           </div>
         </Card>
@@ -192,15 +192,15 @@ function AccountView({ acc }: { acc: BeneficiaryAccount }) {
 }
 
 function History({ items }: { items: { at: string; by: string; action: string; detail?: string }[] }) {
-  if (!items.length) return <p className="text-[13px] text-muted">No history yet.</p>
+  if (!items.length) return <p className="text-body text-muted">No history yet.</p>
   return (
     <ol className="space-y-2.5">
       {items.map((h, i) => (
-        <li key={`${h.at}-${i}`} className="flex gap-3 text-[13px]">
+        <li key={`${h.at}-${i}`} className="flex gap-3 text-body">
           <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
           <div>
             <div className="font-medium text-ink">{h.action}</div>
-            <div className="text-[12px] text-muted">{dateTime(h.at)} · {h.by}</div>
+            <div className="text-label text-muted">{dateTime(h.at)} · {h.by}</div>
             {h.detail ? <div className="mt-0.5 text-ink-soft">{h.detail}</div> : null}
           </div>
         </li>
@@ -361,7 +361,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
   const blocked = !can(rec ? 'Edit' : 'Create', role)
   return (
     <Frame title={title} meta={rec ? <Status value={rec.status} /> : null}>
-      <p className="-mt-2 text-[13px] text-muted">All changes go to a checker; the current account stays in force until approval.</p>
+      <p className="-mt-2 text-body text-muted">All changes go to a checker; the current account stays in force until approval.</p>
       {rec?.status === 'Rejected' ? <Alert tone="warning">Rejected: {[...rec.history].reverse().find((x) => x.action === 'Rejected')?.detail ?? '—'}. Correct and resubmit.</Alert> : null}
       {source ? <Alert tone="info">Changing the account of <b>{source.name}</b>. Current: {source.bank} · {maskAccount(source.accountNo)} · {source.ifsc}. Re-enter the new account details.</Alert> : null}
       {blocked ? <Alert tone="warning">Your role ({role}) cannot create or edit beneficiary accounts.</Alert> : null}
@@ -436,12 +436,13 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
           <FSel label="Document type" required value={f.docType} options={docTypes} all="Select" onChange={(v) => set('docType', v)} error={err('docType')} />
           <FileField label="Upload" required value={f.doc} onChange={(v) => set('doc', v)} error={err('doc')} entity="PayoutBeneficiary" purpose="payout-beneficiary" accept=".pdf,.jpg,.jpeg,.png" maxMb={5} />
         </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(-1)} disabled={busy}>Back</Button>
-          <Button variant="secondary" icon="file" onClick={() => save(false)} disabled={blocked || busy}>Save draft</Button>
+        
+      </Card>
+      <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(-1)} disabled={busy}>Back</Button>
+          <Button variant="brand-outline" icon="file" onClick={() => save(false)} disabled={blocked || busy}>Save draft</Button>
           <Button icon="send" onClick={() => save(true)} disabled={blocked} loading={busy}>Submit</Button>
         </div>
-      </Card>
     </Frame>
   )
 }

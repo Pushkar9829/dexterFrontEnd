@@ -14,7 +14,7 @@ import { monthlyLoader } from '@/data/payoutApi'
 import { withPayoutData } from '@/pages/payout/PayoutShell'
 import { exportBatch, extStore } from '@/pages/payout/monthly/lib'
 import { toast } from '@/components/ui/Toast'
-import { Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { PIN_ACTIONS, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { AreaTabs, FILTER_ROW, LoadNotice, Status, dateOnly, inr, isFirstLoad, monthName, type SelectEvent } from './shared'
@@ -98,7 +98,7 @@ function RunList() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/monthly" />
       <LoadNotice state={state} />
       <PageHeader
@@ -198,7 +198,7 @@ function RunList() {
               cell: (b: PayoutBatch) => (
                 <span className="block max-w-72">
                   <span className="block truncate font-medium text-ink" title={b.name}>{b.name}</span>
-                  <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
+                  <span className="block text-caption whitespace-nowrap text-muted tabular-nums">
                     {b.id} · {verticalLabel(b.vertical)}
                   </span>
                 </span>
@@ -213,11 +213,11 @@ function RunList() {
             { key: 'status', header: 'Status', cell: (b: PayoutBatch) => <Status value={b.status} /> },
             {
               key: 'act',
-              header: '',
-              align: 'right',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (b: PayoutBatch) => (
-                <Button size="icon-sm" variant="ghost" disabled={!canDl || preparing === b.id} onClick={() => void download(b)} aria-label={`Download lines of ${b.name}`} title={canDl ? 'Download lines (CSV)' : 'Your role cannot download'}>
-                  <Icon name="download" size={14} />
+                <Button size="sm" variant="secondary" icon="download" disabled={!canDl || preparing === b.id} onClick={(e: React.MouseEvent) => { e.stopPropagation(); void download(b) }} aria-label={`Download lines of ${b.name}`} title={canDl ? 'Download lines (CSV)' : 'Your role cannot download'}>
+                  Export CSV
                 </Button>
               ),
             },

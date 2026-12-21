@@ -61,23 +61,23 @@ export const legalDocsCell = (l: LifecycleRow): Cell => {
 export function Stage({ label, value, sub }: { label: string; value?: ReactNode; sub?: string }) {
   return (
     <div className="min-w-[8.5rem] flex-1 rounded-lg border border-line bg-white px-3 py-2">
-      <p className="text-[10.5px] font-semibold tracking-wide text-muted uppercase">{label}</p>
-      <div className="mt-1">{value ?? <span className="text-[12px] text-subtle">Not started</span>}</div>
-      {sub ? <p className="mt-0.5 truncate text-[11px] text-muted" title={sub}>{sub}</p> : null}
+      <p className="text-caption font-semibold tracking-wide text-muted uppercase">{label}</p>
+      <div className="mt-1">{value ?? <span className="text-label text-subtle">Not started</span>}</div>
+      {sub ? <p className="mt-0.5 truncate text-caption text-muted" title={sub}>{sub}</p> : null}
     </div>
   )
 }
 
 /** A small table inside a site card. */
 function Mini({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
-  if (!rows.length) return <p className="px-4 py-3 text-[12.5px] text-muted">{empty}</p>
+  if (!rows.length) return <p className="px-4 py-3 text-body text-muted">{empty}</p>
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[12.5px]">
+      <table className="w-full text-left text-body">
         <thead>
           <tr className="border-b border-line bg-surface-2/60">
             {head.map((h) => (
-              <th key={h} className="px-3 py-1.5 text-[10.5px] font-semibold whitespace-nowrap text-muted uppercase">{h}</th>
+              <th key={h} className="px-3 py-1.5 text-caption font-semibold whitespace-nowrap text-muted uppercase">{h}</th>
             ))}
           </tr>
         </thead>
@@ -115,7 +115,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
           <span className="flex items-center gap-2">
             {l ? <LifecycleStatus s={l.status} /> : null}
             <Badge tone="neutral">{pct}% complete</Badge>
-            <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="text-[12px] font-medium text-brand-700 hover:underline print:hidden">
+            <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className="text-label font-medium text-brand-700 hover:underline print:hidden">
               Site page
             </Link>
           </span>
@@ -134,7 +134,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
 
       <div className="grid gap-0 lg:grid-cols-2 [&>section]:border-line lg:[&>section:nth-child(odd)]:border-r [&>section]:border-b">
         <section>
-          <p className="px-4 pt-3 text-[12px] font-semibold text-ink">Site & ATM</p>
+          <p className="px-4 pt-3 text-label font-semibold text-ink">Site & ATM</p>
           <DetailList
             items={[
               { label: 'Site ID · ATM ID', value: `${s.siteId} · ${s.atmId || 'Pending'}` },
@@ -148,7 +148,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
           />
         </section>
         <section>
-          <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-ink">Completion steps</p>
+          <p className="px-4 pt-3 pb-1 text-label font-semibold text-ink">Completion steps</p>
           <Mini
             head={['Step', 'Status', 'Updated']}
             empty="No steps recorded."
@@ -156,7 +156,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
           />
         </section>
         <section>
-          <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-ink">Legal documents</p>
+          <p className="px-4 pt-3 pb-1 text-label font-semibold text-ink">Legal documents</p>
           <Mini
             head={['Document', 'Status', 'Upload · verification', 'Record', 'Last change']}
             empty="No legal documents yet."
@@ -168,7 +168,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
           />
         </section>
         <section>
-          <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-ink">Finance records</p>
+          <p className="px-4 pt-3 pb-1 text-label font-semibold text-ink">Finance records</p>
           <Mini
             head={['Record', 'ID', 'Status', 'Maker', 'Verified', 'Approved']}
             empty="No finance records yet."
@@ -184,7 +184,7 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
           />
         </section>
         <section>
-          <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-ink">Installation</p>
+          <p className="px-4 pt-3 pb-1 text-label font-semibold text-ink">Installation</p>
           {ins ? (
             <DetailList
               items={[
@@ -198,11 +198,11 @@ export function SiteCard({ s, index, total }: { s: SiteReport; index: number; to
               ]}
             />
           ) : (
-            <p className="px-4 pb-3 text-[12.5px] text-muted">{l?.project === 'Locked' ? 'Locked until Legal verifies the signed LOI.' : 'No installation record yet.'}</p>
+            <p className="px-4 pb-3 text-body text-muted">{l?.project === 'Locked' ? 'Locked until Legal verifies the signed LOI.' : 'No installation record yet.'}</p>
           )}
         </section>
         <section>
-          <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-ink">Go-live & handover to Operations</p>
+          <p className="px-4 pt-3 pb-1 text-label font-semibold text-ink">Go-live & handover to Operations</p>
           <DetailList
             items={[
               { label: '1st transaction', value: l ? <CellBadge c={l.firstTxn} /> : undefined },
@@ -236,11 +236,11 @@ export function StatusHistory({ timeline: all, fileName, limit }: { timeline: Ti
       <Card className="overflow-hidden">
         <CardHeader title="Status history" icon="history" description={`${r.timeline.length} entries from the application, KYC, franchise, sites, legal, finance, installation and handover records`} action={<Button variant="ghost" size="sm" icon="download" onClick={exportCsv} className="print:hidden">Export CSV</Button>} />
         <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2 print:hidden">
-          <button type="button" onClick={() => setDept('')} className={`rounded-full border px-2.5 py-0.5 text-[12px] ${!dept ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line text-ink-soft'}`}>
+          <button type="button" onClick={() => setDept('')} className={`rounded-full border px-2.5 py-0.5 text-label ${!dept ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line text-ink-soft'}`}>
             All ({r.timeline.length})
           </button>
           {DEPTS.filter((x) => counts[x]).map((x) => (
-            <button key={x} type="button" onClick={() => setDept(x === dept ? '' : x)} className={`rounded-full border px-2.5 py-0.5 text-[12px] ${dept === x ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line text-ink-soft'}`}>
+            <button key={x} type="button" onClick={() => setDept(x === dept ? '' : x)} className={`rounded-full border px-2.5 py-0.5 text-label ${dept === x ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-line text-ink-soft'}`}>
               {x} ({counts[x]})
             </button>
           ))}
@@ -249,13 +249,13 @@ export function StatusHistory({ timeline: all, fileName, limit }: { timeline: Ti
         {shown.length ? (
           <ol className="divide-y divide-line">
             {shown.map((t, i) => (
-              <li key={`${t.at}-${i}`} className="grid grid-cols-[9.5rem_6.5rem_1fr] gap-3 px-4 py-2 text-[12.5px] max-md:grid-cols-1">
+              <li key={`${t.at}-${i}`} className="grid grid-cols-[9.5rem_6.5rem_1fr] gap-3 px-4 py-2 text-body max-md:grid-cols-1">
                 <span className="text-muted tabular-nums">{fmtDateTime(t.at)}</span>
                 <span><Badge tone={DEPT_TONE[t.dept] ?? 'neutral'}>{t.dept}</Badge></span>
                 <span className="min-w-0">
                   <span className="font-medium text-ink">{t.action}</span>
                   {t.detail ? <span className="text-ink-soft"> — {t.detail}</span> : null}
-                  <span className="block text-[11px] text-muted">
+                  <span className="block text-caption text-muted">
                     {t.ref}
                     {t.by ? ` · ${t.by}${t.role ? ` (${t.role})` : ''}` : ''}
                   </span>
@@ -264,7 +264,7 @@ export function StatusHistory({ timeline: all, fileName, limit }: { timeline: Ti
             ))}
           </ol>
         ) : (
-          <p className="px-4 py-6 text-center text-[12.5px] text-muted">No history matches.</p>
+          <p className="px-4 py-6 text-center text-body text-muted">No history matches.</p>
         )}
       </Card>
   )
@@ -322,11 +322,11 @@ export function SitesSummary({ r, onOpen }: { r: Report; onOpen: (siteId: string
         <EmptyState icon="atm" title="No site yet" description="The site is created with Start site installation in Projects › Site installation." />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[12.5px]">
+          <table className="w-full text-left text-body">
             <thead>
               <tr className="border-b border-line bg-surface-2/60">
                 {['Site / ATM', 'Location', 'Overall status', ...FLOW.map((x) => x.label), 'Open tasks'].map((h) => (
-                  <th key={h} className="px-3 py-2 text-[10.5px] font-semibold whitespace-nowrap text-muted uppercase">{h}</th>
+                  <th key={h} className="px-3 py-2 text-caption font-semibold whitespace-nowrap text-muted uppercase">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -337,7 +337,7 @@ export function SitesSummary({ r, onOpen }: { r: Report; onOpen: (siteId: string
                   <tr key={s.siteId} className="cursor-pointer border-b border-line last:border-0 hover:bg-brand-50/40" onClick={() => onOpen(s.siteId)}>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span className="block font-medium text-brand-700">{s.siteId}</span>
-                      <span className="block text-[11px] text-muted tabular-nums">ATM {s.atmId || 'not assigned yet'}</span>
+                      <span className="block text-caption text-muted tabular-nums">ATM {s.atmId || 'not assigned yet'}</span>
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap text-ink-soft">{[s.location, s.state].filter(Boolean).join(', ') || '—'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{l ? <LifecycleStatus s={l.status} /> : '—'}</td>

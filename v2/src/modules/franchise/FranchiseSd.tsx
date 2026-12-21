@@ -109,7 +109,7 @@ function FranchiseSd() {
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
               Export CSV
             </Button>
-            <Button variant="secondary" size="sm" icon="externalLink" onClick={() => navigate(register)}>
+            <Button variant="brand-outline" size="sm" icon="externalLink" onClick={() => navigate(register)}>
               Open SD register
             </Button>
             {allowFin('Create') ? (
@@ -151,13 +151,13 @@ function FranchiseSd() {
                 ),
               },
               { key: 'site', header: 'Site ID', cell: (r: SdRecord) => <span className="whitespace-nowrap">{r.siteId ?? '—'}</span> },
-              { key: 'atm', header: 'ATM ID', cell: (r: SdRecord) => <span className="font-mono text-[12px]">{r.atmId ?? '—'}</span> },
-              { key: 'fn', header: 'Franchisee', cell: (r: SdRecord) => <span className="block"><span className="block max-w-[12rem] truncate">{r.data.franchiseeName ?? '—'}</span><span className="block text-[11px] text-muted">{r.data.franchiseeNo}</span></span> },
+              { key: 'atm', header: 'ATM ID', cell: (r: SdRecord) => <span className="font-mono text-label">{r.atmId ?? '—'}</span> },
+              { key: 'fn', header: 'Franchisee', cell: (r: SdRecord) => <span className="block"><span className="block max-w-[12rem] truncate">{r.data.franchiseeName ?? '—'}</span><span className="block text-caption text-muted">{r.data.franchiseeNo}</span></span> },
               { key: 'live', header: 'Cash live', cell: (r: SdRecord) => <span className="whitespace-nowrap">{r.data.cashLiveDate ? fmtDate(r.data.cashLiveDate) : '—'}</span> },
               { key: 'hpy', header: 'HPY account', cell: (r: SdRecord) => r.data.hpyAccount ?? '—' },
               { key: 'pt', header: 'Payment type', cell: (r: SdRecord) => r.data.paymentType ?? '—' },
               { key: 'pd', header: 'Transaction date', cell: (r: SdRecord) => <span className="whitespace-nowrap">{(r.data.transactionDate ?? r.data.paymentDate) ? fmtDate((r.data.transactionDate ?? r.data.paymentDate)!) : '—'}{r.data.transferTime ? ` · ${r.data.transferTime}` : ''}</span> },
-              { key: 'txn', header: 'TXN number', cell: (r: SdRecord) => <span className="font-mono text-[12px]">{r.data.txnNumber ?? '—'}</span> },
+              { key: 'txn', header: 'TXN number', cell: (r: SdRecord) => <span className="font-mono text-label">{r.data.txnNumber ?? '—'}</span> },
               { key: 'amt', header: 'Amount', align: 'right', cell: (r: SdRecord) => <b className="tabular-nums">{rupees(r.data.amount)}</b> },
               { key: 'bank', header: 'FR bank', cell: (r: SdRecord) => r.data.frBankName ?? '—' },
               { key: 'holder', header: 'Account holder', cell: (r: SdRecord) => <span className="block max-w-[12rem] truncate">{r.data.accountHolder ?? '—'}</span> },

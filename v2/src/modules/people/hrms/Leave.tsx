@@ -90,16 +90,16 @@ export default function Leave() {
   const decisionCell = (r: LeaveReq | RegReq) => {
     if (r.status !== 'Pending')
       return r.decidedByName ? (
-        <span className="block max-w-[16rem] truncate text-[12px] text-muted" title={r.remark}>
+        <span className="block max-w-[16rem] truncate text-label text-muted" title={r.remark}>
           {r.decidedByName} · {fmtDay(r.decidedAt)}
           {r.remark ? ` · ${r.remark}` : ''}
         </span>
       ) : (
         <span className="text-subtle">—</span>
       )
-    if (isOwn(r)) return <span className="text-[12px] text-muted">Your request: another approver decides</span>
-    if (!approver) return <span className="text-[12px] text-muted">Awaiting approver</span>
-    return <span className="text-[12px] text-muted">Awaiting your decision</span>
+    if (isOwn(r)) return <span className="text-label text-muted">Your request: another approver decides</span>
+    if (!approver) return <span className="text-label text-muted">Awaiting approver</span>
+    return <span className="text-label text-muted">Awaiting your decision</span>
   }
   // 19.12.2026 (design system): Approve / Reject / Cancel sit together in the pinned Actions column
   const canDecide = (r: LeaveReq | RegReq) => r.status === 'Pending' && !isOwn(r) && !!approver
@@ -125,10 +125,10 @@ export default function Leave() {
           <span className="flex gap-1 whitespace-nowrap">
             {canDecide(r) ? (
               <>
-                <Button size="sm" icon="check" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Approved' })}>
+                <Button size="sm" icon="check" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Approved' })} variant="success-outline">
                   Approve
                 </Button>
-                <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Rejected' })}>
+                <Button size="sm" icon="x" onClick={() => setDecide({ kind, id: idOf(r), decision: 'Rejected' })} variant="danger-outline">
                   Reject
                 </Button>
               </>
@@ -214,7 +214,7 @@ export default function Leave() {
               Refresh
             </Button>
             {approver ? (
-              <label className="flex shrink-0 items-center gap-2 text-[13px] whitespace-nowrap text-ink-soft">
+              <label className="flex shrink-0 items-center gap-2 text-body whitespace-nowrap text-ink-soft">
                 <Switch checked={mine} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Only my requests" />
                 Only mine
               </label>
@@ -245,7 +245,7 @@ export default function Leave() {
           ]}
         />
       {balance.data ? (
-        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-label">
           <span className="text-muted">My balance · FY {balance.data.fy}</span>
           {balance.data.types.map((t) => (
             <span
@@ -263,7 +263,7 @@ export default function Leave() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{list.data?.total ?? 0}</span> {view === 'leave' ? (list.data?.total === 1 ? 'leave request' : 'leave requests') : list.data?.total === 1 ? 'regularisation' : 'regularisations'}
           </p>
           <span className="flex-1" />
@@ -369,7 +369,7 @@ function RequestDetails({ r, onClose }: { r: LeaveReq | RegReq | null; onClose: 
         ]}
       />
       {r.history?.length ? (
-        <ol className="mt-3 space-y-1.5 border-t border-line px-4 pt-3 text-[12px]">
+        <ol className="mt-3 space-y-1.5 border-t border-line px-4 pt-3 text-label">
           {r.history.map((h, i) => (
             <li key={i} className="flex gap-2">
               <span className="w-28 shrink-0 text-muted tabular-nums">{fmtDateTime(h.at)}</span>
@@ -427,7 +427,7 @@ function ApplyLeaveDialog({ open, onClose, onDone }: { open: boolean; onClose: (
       description="Days exclude Sundays; a half day is 0.5 day on a single date. Your approver is notified."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>
@@ -451,7 +451,7 @@ function ApplyLeaveDialog({ open, onClose, onDone }: { open: boolean; onClose: (
         <Field label="To" required htmlFor="lv-to">
           <Input id="lv-to" type="date" disabled={f.halfDay} min={f.from} value={to} onChange={(e: InputEv) => set({ to: e.target.value })} />
         </Field>
-        <label className="flex items-center gap-2 text-[13px] text-ink-soft sm:col-span-2">
+        <label className="flex items-center gap-2 text-body text-ink-soft sm:col-span-2">
           <Switch checked={f.halfDay} onChange={(v: boolean) => set({ halfDay: v })} label="Half day" />
           Half day
           <span className="ml-auto text-muted tabular-nums">{f.from && to >= f.from ? `${leaveDays(f.from, to, f.halfDay)} day(s)` : ''}</span>
@@ -510,7 +510,7 @@ function RegulariseDialog({ open, onClose, onDone }: { open: boolean; onClose: (
       description="For a past day you missed a punch on (not a leave day). One pending request per day."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

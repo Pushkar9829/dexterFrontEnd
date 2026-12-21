@@ -46,7 +46,7 @@ export function useTdsColumns({ rows, contacts, actions, onAtm }: { rows: TdsRow
       cell: (r: TdsRow) => (
         <span className="block max-w-[16rem]">
           <span className="block truncate text-ink" title={r.d.franchiseName}>{r.d.franchiseName || '—'}</span>
-          <span className="block truncate text-[11px] text-muted">{siteInfo(r.d.atmId).location || '—'}</span>
+          <span className="block truncate text-caption text-muted">{siteInfo(r.d.atmId).location || '—'}</span>
         </span>
       ),
     },
@@ -58,7 +58,7 @@ export function useTdsColumns({ rows, contacts, actions, onAtm }: { rows: TdsRow
       key: 'letter',
       header: 'TDS Letter',
       cell: (r: TdsRow) => (
-        <Button size="sm" variant="secondary" icon="eye" title={`${r.d.file.name} (view only)`} onClick={() => viewFile({ fileId: r.d.fileId, name: r.d.file.name }, () => openTdsAsync(r.d.id, 'View'))}>
+        <Button size="sm" variant="brand-outline" icon="eye" title={`${r.d.file.name} (view only)`} onClick={() => viewFile({ fileId: r.d.fileId, name: r.d.file.name }, () => openTdsAsync(r.d.id, 'View'))}>
           View
         </Button>
       ),

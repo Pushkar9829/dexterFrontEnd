@@ -158,7 +158,7 @@ export function AtmTable({ rows, onChange, readOnly, label }: { rows: AtmRow[]; 
   )
   return (
     <div className="overflow-x-auto rounded-lg border border-line">
-      <table className="w-full min-w-[780px] text-[13px]">
+      <table className="w-full min-w-[780px] text-body">
         <thead className="bg-sunken/60 text-left text-xs text-muted">
           <tr>
             <th className="w-12 px-2 py-2 text-center font-medium">Row</th>
@@ -208,7 +208,7 @@ export function CraAtms({ c }: { c: Ctx }) {
           <ChoiceF c={c} k="craCoverage" num={40} label="CRA Coverage" />
           <ComboF c={c} k="craAgency" num={41} label="CRA Agency Name" options={o.craAgencies} ph="Search or select CRA agency" emptyText="Not in the CRA agency master" />
           <div className="sm:col-span-2">
-            <p className="mb-1.5 text-[12px] font-medium text-ink">
+            <p className="mb-1.5 text-label font-medium text-ink">
               <span className="mr-1 text-subtle tabular-nums">42.</span>WLA ATM Settlement Account — Proposed Bank &amp; Branch
             </p>
             <div className="grid grid-cols-2 gap-x-5">
@@ -237,10 +237,10 @@ export function CraAtms({ c }: { c: Ctx }) {
                 error={c.errors.noNearbyAtmConfirmed}
                 onChange={(v) => c.set({ noNearbyAtmConfirmed: v === 'Yes' })}
               />
-              {f.noNearbyAtmConfirmed === false ? <p className="mt-1 text-[11px] text-danger-700">Not confirmed — the application cannot be submitted. If there is an ATM nearby, answer "Yes" above and enter it.</p> : null}
+              {f.noNearbyAtmConfirmed === false ? <p className="mt-1 text-caption text-danger-700">Not confirmed — the application cannot be submitted. If there is an ATM nearby, answer "Yes" above and enter it.</p> : null}
             </div>
           ) : (
-            <p className="text-[12px] text-muted">Answer Yes to enter the nearby ATMs (at least one row with distance), or No and confirm.</p>
+            <p className="text-label text-muted">Answer Yes to enter the nearby ATMs (at least one row with distance), or No and confirm.</p>
           )}
         </div>
       </Group>
@@ -249,7 +249,7 @@ export function CraAtms({ c }: { c: Ctx }) {
       </Group>
       <Group>
         <FileF c={c} k="signature" label="Franchise Signature Proof" accept="image/png,image/jpeg,application/pdf" maxMb={5} hint="PNG, JPG or PDF · Max 5 MB" className="max-w-md" />
-        <p className="mt-1 text-[11px] text-muted">Upload authorized signatory signature photocopy or digital sign.</p>
+        <p className="mt-1 text-caption text-muted">Upload authorized signatory signature photocopy or digital sign.</p>
       </Group>
     </div>
   )
@@ -262,7 +262,7 @@ export function Documents({ c }: { c: Ctx }) {
     <div className="space-y-4">
       <StepIntro num="05" title="Checklist for WLA Site" sub="Please review the document checklist and upload self-attested photocopies." info="All 8 statutory documents must be verified and marked prior to compliance clearance." />
       <Card className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-[13px]">
+        <table className="w-full min-w-[760px] text-body">
           <thead className="bg-sunken/60 text-left text-xs text-muted">
             <tr>
               <th className="px-3 py-2 font-medium">Document checklist</th>
@@ -280,7 +280,7 @@ export function Documents({ c }: { c: Ctx }) {
                       <span className="mr-1 text-subtle tabular-nums">{i + 1}.</span>
                       {doc}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-muted">{d.file ? `Uploaded: ${d.file.name} (${fmtSize(d.file.size)})` : 'Awaiting upload · Self-attested photocopy required'}</p>
+                    <p className="mt-0.5 text-caption text-muted">{d.file ? `Uploaded: ${d.file.name} (${fmtSize(d.file.size)})` : 'Awaiting upload · Self-attested photocopy required'}</p>
                   </td>
                   <td className="px-3 py-2.5">
                     <Pills options={['Yes', 'No'] as const} value={(d.status || '') as Exclude<YesNo, ''> | ''} disabled={c.readOnly} onChange={(v) => upd(i, { status: v })} />
@@ -308,9 +308,9 @@ export function Documents({ c }: { c: Ctx }) {
           {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? <TextF c={c} k="gstin" label="GSTIN" upper maxLength={15} ph="15-character GSTIN" /> : <div className="hidden sm:block" />}
           {c.form.gstMsmeType === 'GST' || c.form.gstMsmeType === 'Both' ? (
             <div>
-              <p className="mb-1.5 text-[12px] font-medium text-ink">GST Certificate</p>
+              <p className="mb-1.5 text-label font-medium text-ink">GST Certificate</p>
               <FileBox value={(c.form.documents[5]?.file ?? null) as WizFile} onChange={(f) => upd(5, { file: f, status: f ? 'Yes' : c.form.documents[5]?.status ?? '' })} accept="image/*,application/pdf" maxMb={5} hint="PDF/Image up to 5 MB" disabled={c.readOnly} appRef={c.appRef} />
-              <p className="mt-1 text-[11px] text-muted">Same file as checklist row 6. Not ready? Submit without it — GST can be uploaded later from the application record (status stays Pending).</p>
+              <p className="mt-1 text-caption text-muted">Same file as checklist row 6. Not ready? Submit without it — GST can be uploaded later from the application record (status stays Pending).</p>
             </div>
           ) : null}
           {c.form.gstMsmeType === 'MSME' || c.form.gstMsmeType === 'Both' ? (
@@ -319,7 +319,7 @@ export function Documents({ c }: { c: Ctx }) {
               <FileF c={c} k="msmeCertificate" label="MSME Certificate" accept="image/*,application/pdf" maxMb={5} hint="PDF/Image up to 5 MB" />
             </>
           ) : null}
-          {c.form.gstMsmeType === 'Not available' ? <p className="text-[12px] text-muted sm:col-span-2">GST can be uploaded after registration from the application record; it shows as Pending in Master Data and KYC until then.</p> : null}
+          {c.form.gstMsmeType === 'Not available' ? <p className="text-label text-muted sm:col-span-2">GST can be uploaded after registration from the application record; it shows as Pending in Master Data and KYC until then.</p> : null}
         </div>
       </Group>
       <Alert tone="info">
@@ -341,7 +341,7 @@ export function ImagesOffice({ c }: { c: Ctx }) {
           return (
             <div key={slot} className="rounded-lg border border-line p-2.5">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-[13px] font-medium text-ink" title={slot}>
+                <span className="min-w-0 truncate text-body font-medium text-ink" title={slot}>
                   <span className="mr-1 text-subtle tabular-nums">{i + 1}.</span>
                   {slot}
                 </span>
@@ -383,8 +383,8 @@ const join = (...xs: string[]) => (xs.some(Boolean) ? xs.map((x) => x || '—').
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-line bg-sunken/30 px-3 py-2">
-      <p className="text-[11px] text-muted">{label}</p>
-      <div className="mt-0.5 text-[13px] break-words">{children}</div>
+      <p className="text-caption text-muted">{label}</p>
+      <div className="mt-0.5 text-body break-words">{children}</div>
     </div>
   )
 }
@@ -399,7 +399,7 @@ function Section({ n, title, icon, f, onEdit, note, children }: { n: number; tit
         description={<Badge tone={TONE[st.tone]}>{st.label}</Badge>}
         action={
           onEdit ? (
-            <Button size="sm" variant="secondary" icon="edit" onClick={onEdit}>
+            <Button size="sm" variant="edit-outline" icon="edit" onClick={onEdit}>
               Edit section
             </Button>
           ) : null
@@ -420,7 +420,7 @@ export function Review({ form: f, status, onEdit }: { form: ApplicationForm; sta
   const imgs = f.images.filter(Boolean).length
   const photos = (f.applicantPhoto ? 1 : 0) + (f.signature ? 1 : 0)
   const atmFilled = (rows: AtmRow[]) => rows.filter((r) => r.atmId).length
-  const docPair = (a: number, b: number) => `${f.documents[a].file ? '✓ Uploaded' : 'Not uploaded'} / ${f.documents[b].file ? '✓ Uploaded' : 'Not uploaded'}`
+  const docPair = (a: number, b: number) => `${f.documents?.[a]?.file ? '✓ Uploaded' : 'Not uploaded'} / ${f.documents?.[b]?.file ? '✓ Uploaded' : 'Not uploaded'}`
   const edit = (n: number) => (onEdit ? () => onEdit(n) : undefined)
   const acct = f.accountNumber ? `••••${f.accountNumber.slice(-4)}` : ''
   return (

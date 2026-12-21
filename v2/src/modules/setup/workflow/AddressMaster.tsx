@@ -75,11 +75,11 @@ export default function AddressMaster() {
       cell: (a: Row) => (
         <div className="flex gap-1">
           {canEdit ? (
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(a)}>
+            <Button size="sm" icon="edit" onClick={() => setEdit(a)} variant="edit-outline">
               Edit
             </Button>
           ) : null}
-          <Button size="sm" variant="secondary" icon="history" onClick={() => setHist(a)}>
+          <Button size="sm" variant="brand-outline" icon="history" onClick={() => setHist(a)}>
             History
           </Button>
         </div>
@@ -114,7 +114,7 @@ export default function AddressMaster() {
         total={rows.length}
         description={`${rows.length.toLocaleString('en-IN')} ${rows.length === 1 ? 'address' : 'addresses'}`}
         pg={pg}
-        className="rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]! [&_thead_th]:border-[#dfe5ee] [&_thead_th]:bg-[#f4f6fa] [&_thead_th]:text-[11px] [&_thead_th]:font-bold [&_thead_th]:tracking-wider [&_thead_th]:text-ink-soft [&_thead_th]:uppercase [&_.scrollbar-thin]:no-hscrollbar"
+        className="rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]! [&_thead_th]:border-[#dfe5ee] [&_thead_th]:bg-[#f4f6fa] [&_thead_th]:text-caption [&_thead_th]:font-bold [&_thead_th]:tracking-wider [&_thead_th]:text-ink-soft [&_thead_th]:uppercase [&_.scrollbar-thin]:no-hscrollbar"
         action={
           <div className="flex flex-wrap items-center gap-2">
             <SearchInput className="w-60" value={q} onChange={setQ} placeholder="Search name, organisation, city, PIN" aria-label="Search" />
@@ -166,7 +166,7 @@ export default function AddressMaster() {
       {edit ? <AddressModal key={edit === 'new' ? 'new' : edit.id} addr={edit === 'new' ? undefined : edit} list={list} onSaved={server.reload} onClose={() => setEdit(null)} /> : null}
       {hist ? (
         <Modal open title="Address history" description={`${hist.id} · ${hist.organization}`} onClose={() => setHist(null)} size="xl" footer={<Button onClick={() => setHist(null)}>Close</Button>}>
-          <ul className="space-y-2 text-[12px]">
+          <ul className="space-y-2 text-label">
             <li className="rounded-lg border border-success-600/20 bg-success-50 p-3">
               <div className="font-semibold text-ink">Current · {hist.updatedAt ? fmtD(hist.updatedAt) : '—'}{hist.active ? '' : ' · Inactive'}</div>
               {addressSnapshot(hist)}
@@ -277,7 +277,7 @@ function AddressModal({ addr, list, onSaved, onClose }: { addr?: Row; list: Row[
       size="xl"
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button icon="check" loading={busy} onClick={() => void save()}>Save</Button>
         </>
       }
@@ -297,7 +297,7 @@ function AddressModal({ addr, list, onSaved, onClose }: { addr?: Row; list: Row[
             <Field label="Reason for change" required error={err.reason} htmlFor="adr-reason" className="sm:col-span-2">
               <Input id="adr-reason" invalid={!!err.reason} value={reason} placeholder="e.g. New office address" onChange={(e: { target: { value: string } }) => (setReason(val(e)), setErr((x) => ({ ...x, reason: undefined })))} />
             </Field>
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+            <label className="flex items-center gap-2 text-body sm:col-span-2">
               <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Active (inactive addresses are not offered in Outward Dak)
             </label>
           </>

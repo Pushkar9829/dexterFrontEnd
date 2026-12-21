@@ -23,7 +23,7 @@ export function QuickLinks({ links, className = '' }: { links: QuickLink[]; clas
   if (!shown.length) return null
   return (
     <nav aria-label="Related pages" className={`mb-3 flex shrink-0 flex-wrap items-center gap-1 ${className}`}>
-      <span className="mr-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Go to</span>
+      <span className="mr-1 text-caption font-semibold tracking-wide text-muted uppercase">Go to</span>
       {shown.map((l) => (
         <Link
           key={l.to}
@@ -58,14 +58,14 @@ export const FRANCHISE_LINKS: QuickLink[] = [
   { to: '/franchise/transfers', label: 'Franchise mapping' },
   { to: '/franchise/transfers/history', label: 'Mapping history' },
   { to: '/franchise/exits', label: 'Exits' },
-  { to: '/franchise/apna-app', label: 'Apna app registrations' },
+  { to: '/projects/apna-app', label: 'Apna app registrations' },
   { to: '/master-data', label: 'Site master' },
 ]
 export const ONBOARDING_LINKS: QuickLink[] = [
   { to: '/onboarding/users', label: 'Employees' },
   { to: '/franchise', label: 'Master data' },
-  { to: '/kyc', label: 'KYC queue' },
-  { to: '/kyc/upload', label: 'KYC upload' },
-  { to: '/onboarding/applications?tab=Under%20review', label: 'Approvals' },
+  { to: '/franchise/kyc', label: 'KYC queue' },
+  { to: '/franchise/kyc/upload', label: 'KYC upload' },
+  { to: '/franchise/registrations?tab=Under%20review', label: 'Approvals' },
   { to: '/setup', label: 'Setup' },
 ]

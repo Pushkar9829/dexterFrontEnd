@@ -1,4 +1,4 @@
-// TDS letters (`/operations/tds`): TDS Document Master, access audit log and visibility check, with the same data,
+// TDS letters (`/operations/tds-letters`): TDS Document Master, access audit log and visibility check, with the same data,
 // rights (§17 matrix + backend overrides), review / withdraw / replace actions and CSV export as the current page.
 import { useEffect, useMemo, useState } from 'react'
 import { PageSwitch, TDS_PAGES } from '~/shell/PageSwitch'
@@ -90,7 +90,7 @@ export default function TdsList() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="View and manage TDS letters uploaded by franchises for the selected month."
         title="TDS Letters – Monthly Upload Status"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'TDS Letters' }]}
         actions={
@@ -99,15 +99,14 @@ export default function TdsList() {
               Refresh
             </Button>
             {rights.create ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/operations/tds/upload')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/tds-letters/upload')}>
                 Upload TDS Letter
               </Button>
             ) : null}
           </>
         }
       />
-      <p className="-mt-2 mb-2 text-[13px] text-muted">View and manage TDS letters uploaded by franchises for the selected month.</p>
-      <PageSwitch items={TDS_PAGES} active="/operations/tds" />
+      <PageSwitch items={TDS_PAGES} active="/operations/tds-letters" />
 
       <Card className={`mb-3 shrink-0 ${CRISP_CARD}`}>
         <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and manage TDS letter records." />
@@ -176,12 +175,12 @@ export default function TdsList() {
             </Button>
           ) : null}
           <Button variant="secondary" size="sm" icon="search" onClick={() => update({ ...draft, month: draft.month === todayIso().slice(0, 7) ? '' : draft.month })}>Search</Button>
-          <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Reset</Button>
+          <Button variant="edit-outline" size="sm" icon="x" onClick={clearAll}>Reset</Button>
         </div>
       </Card>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
-        <CardHeader icon="fileText" tone="brand" title={`TDS Letters Upload Status – ${periodLabel(month)}`} action={<span className="text-[12px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
+        <CardHeader icon="fileText" tone="brand" title={`TDS Letters Upload Status – ${periodLabel(month)}`} action={<span className="text-label text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         <div className="shrink-0 border-b border-line px-3 pt-2">
           <Tabs
             chips
@@ -243,8 +242,8 @@ export default function TdsList() {
         {tab === 'visibility' ? (
           <div className="space-y-3 p-4">
             <div>
-              <p className="text-[13px] font-medium text-ink">What does a franchise see in its app?</p>
-              <p className="text-[12px] text-muted">Documents are filtered by the mapped franchise ID; nobody else can open them.</p>
+              <p className="text-body font-medium text-ink">What does a franchise see in its app?</p>
+              <p className="text-label text-muted">Documents are filtered by the mapped franchise ID; nobody else can open them.</p>
             </div>
             <Field label="Franchise Name" className="max-w-md">
               <Select value={values.probe} onChange={onSelect((probe) => update({ probe }, { replace: true }))}>
@@ -276,7 +275,7 @@ export default function TdsList() {
           title={`${acting.atmId || acting.franchiseName} · ${acting.id}`}
           footer={<Button variant="secondary" onClick={() => setActing(null)}>Close</Button>}
         >
-          <div className="space-y-3 text-[13px]">
+          <div className="space-y-3 text-body">
             <p className="text-muted">
               {acting.franchiseName} · {acting.status === 'Active' ? 'Uploaded' : acting.status} · {acting.file.name}
             </p>
@@ -287,7 +286,7 @@ export default function TdsList() {
                 </Button>
               ) : null}
               {rights.create || rights.verify ? (
-                <Button size="sm" variant="secondary" icon={acting.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(acting.status === 'Active' ? `/operations/tds/upload?replace=${acting.id}` : '/operations/tds/upload')}>
+                <Button size="sm" variant="secondary" icon={acting.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(acting.status === 'Active' ? `/operations/tds-letters/upload?replace=${acting.id}` : '/operations/tds-letters/upload')}>
                   {acting.status === 'Active' ? 'Replace' : 'Re-upload'}
                 </Button>
               ) : null}
@@ -326,7 +325,7 @@ function WithdrawModal({ d, onClose }: { d: TdsDoc; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button variant="danger" loading={busy} onClick={() => void save()}>Withdraw</Button>
         </>
       }
@@ -360,7 +359,7 @@ function ReviewModal({ d, onClose }: { d: TdsDoc; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button loading={busy} onClick={() => void save()}>Mark reviewed</Button>
         </>
       }

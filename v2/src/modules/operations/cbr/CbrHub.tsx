@@ -23,7 +23,7 @@ const CBR_TILES: CbrTileConfig[] = [
   {
     title: 'CBR OVERVIEW',
     sub: 'Review consolidated datewise cash balance reports, site reconciliation, and daily denomination logs.',
-    to: '/cbr/consolidated',
+    to: '/operations/cbr-overview',
     Icon: Landmark,
     theme: 'purple',
     tag: 'Cash Balancing',
@@ -34,7 +34,7 @@ const CBR_TILES: CbrTileConfig[] = [
   {
     title: 'CASH REPLENISHMENT MANAGEMENT',
     sub: 'Track ATM cash replenishment cycles, indent requests, cash loading schedules, and verification records.',
-    to: '/cbr/replenishment',
+    to: '/operations/cbr-register',
     Icon: Banknote,
     theme: 'emerald',
     tag: 'Replenishment Ops',
@@ -50,8 +50,8 @@ export default function CbrHub() {
       <SectionTrail />
 
       <div className="mb-5 sm:mb-6 pt-1">
-        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">CBR Module</h1>
-        <p className="mt-1 text-[13px] text-muted">
+        <h1 className="text-stat sm:text-stat font-bold tracking-tight text-ink">CBR Module</h1>
+        <p className="mt-1 text-body text-muted">
           Track cash balancing reports, site reconciliation, and cash replenishment operations in one place.
         </p>
       </div>

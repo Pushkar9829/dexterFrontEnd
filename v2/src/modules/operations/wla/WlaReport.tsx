@@ -1,4 +1,4 @@
-// MIS & Reports › WLA statement (`/operations/wla-statement/report`), client 14.12.2026: the WLA statement table as a
+// MIS & Reports › WLA statement (`/operations/wla-statements/report`), client 14.12.2026: the WLA statement table as a
 // report — view only. No upload, review, process, withdraw or replace here; the statement opens read-only and the
 // table downloads as CSV (opens in Excel) for follow-up.
 import { useMemo } from 'react'
@@ -43,7 +43,7 @@ export default function WlaReport() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="View only. Statements open read-only; download the MIS to follow up in Operations."
         title="WLA statement report"
         singleLine
         breadcrumbs={[REPORTS_CRUMB, { label: 'WLA statement' }]}
@@ -54,11 +54,10 @@ export default function WlaReport() {
           </Button>
         }
       />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted">View only. Statements open read-only; download the MIS to follow up in Operations.</p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'statement' : 'statements'}
           </p>
           <span className="flex-1" />

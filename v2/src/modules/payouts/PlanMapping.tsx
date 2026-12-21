@@ -7,7 +7,7 @@
 // characters — single or selected, with a report of the ones that could not be decided).
 // API mode: a new mapping is confirmed only after the server accepted it.
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from '@/components/ui/Toast'
 import { downloadCsv } from '@/lib/export'
 import { apiCreateMappings, apiEnabled } from '@/data/payoutApi'
@@ -17,11 +17,12 @@ import {
   BENEFICIARY_KINDS, BM_FRANCHISEE_MSG, EMPTY_MAP, activeVersionOf, beneficiaryName, buildMapping, categoriesFor, currentUser, entityOf, findSite, fmtDate, latestByCode,
   logPlanMapping, mappingApprovalBlock, mappingStatus, today, validateMapBasics, type BeneficiaryKind, type Entity, type Errors, type MapDraft, type MappingX,
 } from '@/pages/payout/plans/model'
-import { Alert, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, FORM_BAR, PIN_ACTIONS, Alert, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { AreaTabs, PayoutDataNotice, Status, type SelectEvent, FILTER_ROW } from './shared'
 import { FIn, FSel } from './table'
 import { decideMappings } from './actions'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
 type Mode = 'Individual' | 'Bulk' | 'Rule-based'
 const STATUSES = ['Pending Approval', 'Active', 'Rejected', 'Expired']
@@ -64,46 +65,66 @@ async function runMappings(d: MapDraft, sites: Site[], source: 'Bulk' | 'Rule-ba
   return { ok, created: created.map((m) => ({ atmId: m.atmId, id: m.id })), skipped }
 }
 
-export default function PlanMapping() {
+// 19.12.2026 (client): the page is the Mapping list; '+ Add mapping' opens the Individual / Bulk / Rule-based forms on
+// their own page (/finance/payouts/plans/mapping/new) and returns to the list when done or cancelled.
+export default function PlanMapping({ mode: page }: { mode?: 'new' } = {}) {
   const [mode, setMode] = useState<Mode>('Individual')
+  const navigate = useNavigate()
+  const back = () => navigate('/finance/payouts/plans/mapping')
+  if (page === 'new') {
+    return (
+      <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
+        <AreaTabs current="/finance/payouts/plans" />
+        <PayoutDataNotice />
+        <PageHeader
+          title="New plan mapping"
+          info="Map approved plan versions to ATM sites and beneficiaries, one site at a time, in bulk or by a rule. Every mapping goes to a checker."
+          breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }, { label: 'Site-wise plan mapping', to: '/finance/payouts/plans/mapping' }]}
+        />
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader title="Mapping type" icon="mapPin" />
+            <div className="px-4 py-3">
+              <Tabs chips className="!mb-0" value={mode} onChange={(v: Mode) => setMode(v)} tabs={[{ value: 'Individual', label: 'Individual mapping' }, { value: 'Bulk', label: 'Bulk mapping' }, { value: 'Rule-based', label: 'Rule-based mapping' }]} />
+              <p className="mt-2 text-label text-muted">
+                Only Active (approved) plan versions can be mapped; one plan per site, beneficiary and period; every mapping needs a checker. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites.
+              </p>
+            </div>
+          </Card>
+          {mode === 'Individual' ? <IndividualMapping onDone={back} /> : mode === 'Bulk' ? <BulkMapping onDone={back} /> : <RuleMapping onDone={back} />}
+        </div>
+      </div>
+    )
+  }
   return (
-    <div className="flex flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/plans" />
       <PayoutDataNotice />
       <PageHeader
         title="Site-wise plan mapping"
+        info="Map approved plan versions to ATM sites and beneficiaries. One plan per site, beneficiary and period; every mapping needs a checker. Only Active (approved) plan versions can be mapped and the version is stored on the mapping for historical calculations. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites."
         breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }]}
         actions={
           <>
-            <LinkButton to="/finance/payouts/plans/new" variant="secondary" size="sm" icon="plus">Create plan</LinkButton>
             <LinkButton to="/finance/payouts/plans" variant="secondary" size="sm" icon="list">Plan list</LinkButton>
+            <LinkButton to="/finance/payouts/plans/new" variant="secondary" size="sm" icon="plus">Create plan</LinkButton>
+            <LinkButton to="/finance/payouts/plans/mapping/new" size="sm" icon="plus">Add mapping</LinkButton>
           </>
         }
       />
-      <div className="space-y-3">
-        <div className="-mt-1 flex items-center gap-3">
-          <Tabs inline value={mode} onChange={(v: Mode) => setMode(v)} tabs={[{ value: 'Individual', label: 'Individual mapping' }, { value: 'Bulk', label: 'Bulk mapping' }, { value: 'Rule-based', label: 'Rule-based mapping' }]} />
-          <p
-            className="min-w-0 flex-1 truncate text-[12px] text-muted"
-            title="Map approved plan versions to ATM sites and beneficiaries. One plan per site, beneficiary and period; every mapping needs a checker. Only Active (approved) plan versions can be mapped and the version is stored on the mapping for historical calculations. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites."
-          >
-            Only Active (approved) plan versions can be mapped; one plan per site, beneficiary and period; every mapping needs a checker. Franchise Model and Business Model sites are never mixed; Franchisees cannot be mapped to BM sites.
-          </p>
-        </div>
-        {mode === 'Individual' ? <IndividualMapping /> : mode === 'Bulk' ? <BulkMapping /> : <RuleMapping />}
-        <MappingList />
-      </div>
+      <MappingList />
     </div>
   )
 }
 
 // ── shared pieces ─────────────────────────────────────────────────────────
-function StepLabel({ n, children, required }: { n: number; children: ReactNode; required?: boolean }) {
+// 19.12.2026 (design system): same label as every other form (Field): 12px, medium, ink-soft, red * when required.
+// `n` keeps the step order in the code only; the numbered circles are gone.
+function StepLabel({ children, required }: { n?: number; children: ReactNode; required?: boolean }) {
   return (
-    <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-ink">
-      <span className="inline-grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-[11px] font-bold text-white">{n}</span>
+    <div className="mb-1 block text-xs font-medium text-ink-soft">
       {children}
-      {required ? <span className="text-danger-600">*</span> : null}
+      {required ? <span className="ml-0.5 text-danger-600">*</span> : null}
     </div>
   )
 }
@@ -167,7 +188,7 @@ function BeneficiaryAndDates({ d, set, errors, names, n0 = 6 }: { d: MapDraft; s
     <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
       <div>
         <StepLabel n={n0} required>Applicable beneficiary</StepLabel>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Beneficiary">
+        <div className={`grid grid-cols-3 gap-2 ${names ? '' : 'md:mt-5'}`} role="radiogroup" aria-label="Beneficiary">
           {BENEFICIARY_KINDS.map((k) => {
             const blocked = d.vertical === 'Business Model' && k === 'Franchisee'
             const on = d.beneficiaryType === k
@@ -178,15 +199,15 @@ function BeneficiaryAndDates({ d, set, errors, names, n0 = 6 }: { d: MapDraft; s
                 role="radio"
                 aria-checked={on}
                 onClick={() => set({ beneficiaryType: k })}
-                className={`flex h-[52px] flex-col items-start justify-center rounded-lg border px-3 text-left text-[12px] transition-colors ${on ? (blocked ? 'border-danger-500 bg-danger-50' : 'border-brand-600 bg-brand-50') : 'border-line bg-surface hover:border-brand-300'} ${blocked ? 'text-muted' : 'text-ink'}`}
+                className={`flex ${names ? 'h-[52px]' : 'h-8'} flex-col items-start justify-center rounded-lg border px-3 text-left text-body transition-colors ${on ? (blocked ? 'border-danger-500 bg-danger-50' : 'border-brand-600 bg-brand-50 text-brand-800') : 'border-line bg-paper hover:border-brand-300'} ${blocked ? 'text-muted' : on ? '' : 'text-ink'}`}
               >
                 <span className="font-semibold">{k}</span>
-                {names ? <span className="w-full truncate text-[11px] text-muted">{blocked ? 'Not allowed for BM' : names[k] ?? 'Not in hierarchy'}</span> : null}
+                {names ? <span className="w-full truncate text-caption text-muted">{blocked ? 'Not allowed for BM' : names[k] ?? 'Not in hierarchy'}</span> : null}
               </button>
             )
           })}
         </div>
-        {errors.beneficiaryType ? <p className="mt-1.5 text-[12px] text-danger-700" role="alert">{errors.beneficiaryType}</p> : d.vertical === 'Business Model' ? <p className="mt-1.5 text-[11px] text-muted">{BM_FRANCHISEE_MSG}</p> : null}
+        {errors.beneficiaryType ? <p className="mt-1.5 text-label text-danger-700" role="alert">{errors.beneficiaryType}</p> : d.vertical === 'Business Model' ? <p className="mt-1.5 text-caption text-muted">{BM_FRANCHISEE_MSG}</p> : null}
       </div>
       <div>
         <StepLabel n={n0 + 1} required>Effective period</StepLabel>
@@ -221,13 +242,13 @@ function RunResultModal({ result, onClose }: { result: RunResult; onClose: () =>
         {result.created.length ? <Alert tone="success">{result.created.length} site(s) mapped and waiting for checker approval.</Alert> : null}
         {result.skipped.length ? (
           <div className="max-h-[340px] overflow-y-auto rounded-lg border border-line">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-label">
               <thead className="sticky top-0 bg-sunken text-left text-muted"><tr><th className="px-3 py-2">ATM ID</th><th className="px-3 py-2">Skipped because</th></tr></thead>
               <tbody>{result.skipped.map((s) => <tr key={s.atmId} className="border-t border-line"><td className="whitespace-nowrap px-3 py-1.5 font-medium">{s.atmId}</td><td className="px-3 py-1.5 text-ink-soft">{s.reason}</td></tr>)}</tbody>
             </table>
           </div>
         ) : (
-          <p className="text-[13px] text-muted">No sites were skipped.</p>
+          <p className="text-body text-muted">No sites were skipped.</p>
         )}
       </div>
     </Modal>
@@ -243,13 +264,13 @@ function EntityCard({ en }: { en: Entity }) {
   ]
   return (
     <div className="grid gap-x-6 gap-y-2 rounded-lg border border-line bg-sunken p-3 sm:grid-cols-2 lg:grid-cols-4">
-      {kv.map(([k, v]) => <div key={k}><div className="text-[11px] font-medium text-muted">{k}</div><div className="text-[13px] text-ink">{v}</div></div>)}
+      {kv.map(([k, v]) => <div key={k}><div className="text-caption font-medium text-muted">{k}</div><div className="text-body text-ink">{v}</div></div>)}
     </div>
   )
 }
 
 // ── Individual mapping ───────────────────────────────────────────────────
-function IndividualMapping() {
+function IndividualMapping({ onDone }: { onDone: () => void }) {
   const plans = usePlans()
   const { sites } = useSites()
   const { d, set, reset } = useDraft()
@@ -291,13 +312,20 @@ function IndividualMapping() {
     setSite(null)
     setQ('')
     setShow(false)
+    onDone()
   }
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader title="Individual site mapping" description="Map one ATM / site to an approved plan version. Each mapping goes to a checker." icon="mapPin" />
-      <div className="space-y-4 p-4">
+    <>
+    <Card>
+      <CardHeader title="Plan" description="Map one ATM / site to an approved plan version. Each mapping goes to a checker." icon="fileText" />
+      <div className="p-4">
         <PlanPicker d={d} set={set} errors={shownErrors} />
+      </div>
+    </Card>
+    <Card>
+      <CardHeader title="Site" icon="atm" />
+      <div className="space-y-4 p-4">
         <div>
           <StepLabel n={4} required>Search ATM ID / Site ID</StepLabel>
           <div className="flex flex-wrap items-start gap-2">
@@ -305,30 +333,36 @@ function IndividualMapping() {
               <Input list="atm-options" value={q} invalid={Boolean(searchErr)} placeholder="e.g. DXMH70007 or SITE-MH-0001" aria-label="ATM or Site ID" onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setQ(e.target.value); setSearchErr('') }} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && fetchSite()} />
             </Field>
             <datalist id="atm-options">{atmOptions.map((s) => <option key={s.atmId} value={s.atmId}>{s.siteId} · {s.district}</option>)}</datalist>
-            <Button icon="search" onClick={fetchSite}>Fetch details</Button>
+            <Button variant="secondary" icon="search" onClick={fetchSite}>Fetch details</Button>
           </div>
         </div>
         {en ? (
           <div>
             <StepLabel n={5}>Entity details (auto-fetched)</StepLabel>
             <EntityCard en={en} />
-            {siteIssue ? <p className="mt-1.5 text-[12px] text-danger-700">{siteIssue}</p> : null}
+            {siteIssue ? <p className="mt-1.5 text-label text-danger-700">{siteIssue}</p> : null}
           </div>
         ) : null}
+      </div>
+    </Card>
+    <Card>
+      <CardHeader title="Beneficiary and period" icon="users" />
+      <div className="space-y-4 p-4">
         <BeneficiaryAndDates d={d} set={set} errors={shownErrors} names={en ? { Franchisee: beneficiaryName(en, 'Franchisee'), MF: beneficiaryName(en, 'MF'), 'Super MF': beneficiaryName(en, 'Super MF') } : undefined} />
         {preview && 'error' in preview ? <IssueList items={[preview.error]} title="This mapping cannot be submitted" /> : null}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
-        <span className="mr-auto"><StepLabel n={8}>Submit for approval</StepLabel></span>
-        <Button variant="secondary" disabled={busy} onClick={() => { reset(); setSite(null); setQ(''); setShow(false); setSearchErr('') }}>Reset</Button>
-        <Button icon="send" loading={busy} onClick={submit}>Submit for approval</Button>
-      </div>
     </Card>
+    <div className={FORM_BAR}>
+      <Button variant="danger-outline" icon="x" disabled={busy} onClick={onDone}>Cancel</Button>
+      <Button variant="edit-outline" icon="refresh" disabled={busy} onClick={() => { reset(); setSite(null); setQ(''); setShow(false); setSearchErr('') }}>Reset</Button>
+      <Button icon="send" loading={busy} onClick={submit}>Submit for approval</Button>
+    </div>
+    </>
   )
 }
 
 // ── Bulk mapping ─────────────────────────────────────────────────────────
-function BulkMapping() {
+function BulkMapping({ onDone }: { onDone: () => void }) {
   const plans = usePlans()
   const { sites } = useSites()
   const { d, set } = useDraft()
@@ -368,12 +402,21 @@ function BulkMapping() {
   }
 
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <CardHeader title="Bulk mapping" description="Filter sites, select many and map them in one go. Each site is checked separately; clashes are skipped and reported." icon="listChecks" />
-      <div className="space-y-4 p-4">
+    <>
+    <Card>
+      <CardHeader title="Plan" description="Filter sites, select many and map them in one go. Each site is checked separately; clashes are skipped and reported." icon="fileText" />
+      <div className="p-4">
         <PlanPicker d={d} set={(p) => { set(p); setPicked(new Set()); setPage(1) }} errors={show ? errors : {}} />
+      </div>
+    </Card>
+    <Card>
+      <CardHeader title="Beneficiary and period" icon="users" />
+      <div className="p-4">
         <BeneficiaryAndDates d={d} set={set} errors={show ? errors : {}} n0={4} />
       </div>
+    </Card>
+    <Card className="flex flex-col overflow-hidden [&_.scrollbar-thin]:no-hscrollbar">
+      <CardHeader title="Sites" description={`${picked.size} selected · ${rows.length} matching`} icon="atm" />
       <div className={`${FILTER_ROW} border-t`}>
         <SearchInput className="!min-w-44 !flex-[1.6]" value={f.q} onChange={(v: string) => setFilter({ q: v })} placeholder="ATM / Site / city / MF" aria-label="Search sites" />
         <Select value={f.state} onChange={(e: SelectEvent) => setFilter({ state: e.target.value })} aria-label="State">
@@ -384,12 +427,10 @@ function BulkMapping() {
           <option value="">All site types</option>
           {types.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <label className="!min-w-0 !flex-none flex items-center gap-1.5 text-[13px] whitespace-nowrap text-ink">
+        <label className="!min-w-0 !flex-none flex items-center gap-1.5 text-body whitespace-nowrap text-ink">
           <input type="checkbox" className="accent-brand-600" checked={f.operational} onChange={(e) => setFilter({ operational: e.target.checked })} />
           Operational only
         </label>
-        <span className="!min-w-0 !flex-none text-[12px] whitespace-nowrap text-muted">{picked.size} selected · {rows.length} matching</span>
-        <Button className="!min-w-0 !flex-none" size="sm" icon="send" loading={busy} onClick={mapAll}>Map selected ({picked.size})</Button>
       </div>
       <DataTable
         rows={pageRows}
@@ -410,13 +451,18 @@ function BulkMapping() {
         ]}
       />
       {rows.length ? <Pagination page={page} limit={size} total={rows.length} onPage={setPage} onLimit={(n: number) => { setSize(n); setPage(1) }} limits={[10, 25, 50, 100]} /> : null}
-      {result ? <RunResultModal result={result} onClose={() => setResult(null)} /> : null}
     </Card>
+    <div className={FORM_BAR}>
+      <Button variant="danger-outline" icon="x" disabled={busy} onClick={onDone}>Cancel</Button>
+      <Button icon="send" loading={busy} onClick={mapAll}>Map selected ({picked.size})</Button>
+    </div>
+    {result ? <RunResultModal result={result} onClose={() => { setResult(null); if (result.created.length) onDone() }} /> : null}
+    </>
   )
 }
 
 // ── Rule-based mapping ───────────────────────────────────────────────────
-function RuleMapping() {
+function RuleMapping({ onDone }: { onDone: () => void }) {
   const plans = usePlans()
   const { sites } = useSites()
   const { d, set } = useDraft()
@@ -445,10 +491,16 @@ function RuleMapping() {
   }
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader title="Rule-based mapping" description="Map every site that matches a rule (e.g. all FFM sites in a state) to a plan. Each resulting mapping still goes through maker-checker." icon="sparkles" />
-      <div className="space-y-4 p-4">
+    <>
+    <Card>
+      <CardHeader title="Plan" description="Map every site that matches a rule (e.g. all FFM sites in a state) to a plan. Each resulting mapping still goes through maker-checker." icon="fileText" />
+      <div className="p-4">
         <PlanPicker d={d} set={set} errors={show ? errors : {}} />
+      </div>
+    </Card>
+    <Card>
+      <CardHeader title="Rule" icon="sparkles" />
+      <div className="p-4">
         <div>
           <StepLabel n={4} required>Rule</StepLabel>
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-sunken px-3 py-2.5">
@@ -464,21 +516,28 @@ function RuleMapping() {
               <option value="">Any district</option>
               {districts.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
-            <label className="flex items-center gap-1.5 text-[13px] text-ink">
+            <label className="flex items-center gap-1.5 text-body text-ink">
               <input type="checkbox" className="accent-brand-600" checked={rule.operational} onChange={(e) => setRule((r) => ({ ...r, operational: e.target.checked }))} />
               Operational sites only
             </label>
           </div>
-          <p className="mt-1.5 text-[13px] text-ink-soft"><b>{matched.length}</b> site(s) match: <span className="text-muted">{ruleText}</span></p>
-          {matched.length ? <p className="mt-0.5 text-[11px] text-muted">{matched.slice(0, 12).map((e) => e.site.atmId).join(', ')}{matched.length > 12 ? ` … +${matched.length - 12} more` : ''}</p> : null}
+          <p className="mt-1.5 text-body text-ink-soft"><b>{matched.length}</b> site(s) match: <span className="text-muted">{ruleText}</span></p>
+          {matched.length ? <p className="mt-0.5 text-caption text-muted">{matched.slice(0, 12).map((e) => e.site.atmId).join(', ')}{matched.length > 12 ? ` … +${matched.length - 12} more` : ''}</p> : null}
         </div>
+      </div>
+    </Card>
+    <Card>
+      <CardHeader title="Beneficiary and period" icon="users" />
+      <div className="p-4">
         <BeneficiaryAndDates d={d} set={set} errors={show ? errors : {}} n0={5} />
       </div>
-      <div className="flex justify-end border-t border-line px-4 py-3">
-        <Button icon="send" loading={busy} onClick={apply}>Apply rule ({matched.length})</Button>
-      </div>
-      {result ? <RunResultModal result={result} onClose={() => setResult(null)} /> : null}
     </Card>
+    <div className={FORM_BAR}>
+      <Button variant="danger-outline" icon="x" disabled={busy} onClick={onDone}>Cancel</Button>
+      <Button icon="send" loading={busy} onClick={apply}>Apply rule ({matched.length})</Button>
+    </div>
+    {result ? <RunResultModal result={result} onClose={() => { setResult(null); if (result.created.length) onDone() }} /> : null}
+    </>
   )
 }
 
@@ -551,38 +610,48 @@ function MappingList() {
   const reset = () => { setQ(''); setStatus(''); setVertical(''); setSource(''); setPage(1) }
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className={`flex min-h-0 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
       <CardHeader title="Mapping list" description={`${all.filter((m) => m.status === 'Pending Approval').length} waiting for approval`} icon="list" />
-      <div className={`${FILTER_ROW} border-t`}>
-        <Select value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
+      <div className="flex min-w-0 shrink-0 items-center gap-2 border-y border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+        <p className="shrink-0 text-body whitespace-nowrap text-muted">
+          {filtered ? <><b className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</b> of <b className="font-semibold text-ink tabular-nums">{all.length.toLocaleString('en-IN')}</b> mappings</> : <><b className="font-semibold text-ink tabular-nums">{all.length.toLocaleString('en-IN')}</b> mappings</>}
+        </p>
+        <span className="min-w-0 flex-1" />
+        <Select className="w-40 shrink-0" value={status} onChange={(e: SelectEvent) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
           <option value="">All status</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <SearchInput className="!min-w-44 !flex-[1.6]" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="ATM / Site / Plan / Beneficiary" aria-label="Search mappings" />
-        <Select value={vertical} onChange={(e: SelectEvent) => { setVertical(e.target.value); setPage(1) }} aria-label="Vertical">
-          <option value="">All business verticals</option>
-          {VERTICALS.map((v) => <option key={v} value={v}>{v}</option>)}
-        </Select>
-        <Select value={source} onChange={(e: SelectEvent) => { setSource(e.target.value); setPage(1) }} aria-label="Source">
-          <option value="">All sources</option>
-          {SOURCES.map((v) => <option key={v} value={v}>{v}</option>)}
-        </Select>
-        {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="refresh" onClick={reset}>Reset</Button> : null}
-        <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={exportCsv}>Download</Button>
+        <SearchInput className="w-60 min-w-36 shrink" value={q} onChange={(v: string) => { setQ(v); setPage(1) }} placeholder="Search ATM, site, plan, beneficiary" aria-label="Search mappings" />
+        <FiltersButton count={[vertical, source].filter(Boolean).length} onReset={() => { setVertical(''); setSource(''); setPage(1) }}>
+          <FilterField label="Business vertical">
+            <Select value={vertical} onChange={(e: SelectEvent) => { setVertical(e.target.value); setPage(1) }} aria-label="Vertical">
+              <option value="">All business verticals</option>
+              {VERTICALS.map((v) => <option key={v} value={v}>{v}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Source">
+            <Select value={source} onChange={(e: SelectEvent) => { setSource(e.target.value); setPage(1) }} aria-label="Source">
+              <option value="">All sources</option>
+              {SOURCES.map((v) => <option key={v} value={v}>{v}</option>)}
+            </Select>
+          </FilterField>
+        </FiltersButton>
+        {filtered ? <Button className="shrink-0" variant="edit-outline" size="sm" icon="refresh" onClick={reset}>Reset</Button> : null}
+        <Button className="shrink-0" variant="secondary" size="sm" icon="download" onClick={exportCsv}>Export CSV</Button>
       </div>
       {selected.length ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-50 px-3 py-2 text-[13px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-brand-50 px-3 py-2 text-body">
           <b>{selected.length}</b> pending mapping(s) selected
           <span className="flex-1" />
-          <Button variant="danger-soft" size="sm" icon="x" disabled={deciding} onClick={() => openReject(selected)}>Reject selected</Button>
-          <Button variant="success" size="sm" icon="check" loading={deciding} onClick={() => approve(selected)}>Approve selected</Button>
+          <Button variant="danger-outline" size="sm" icon="x" disabled={deciding} onClick={() => openReject(selected)}>Reject selected</Button>
+          <Button variant="success-outline" size="sm" icon="check" loading={deciding} onClick={() => approve(selected)}>Approve selected</Button>
         </div>
       ) : null}
       <DataTable
         rows={pageRows}
         rowKey={(m: MappingX) => m.id}
         minWidth={1400}
-        empty={<EmptyState icon={filtered ? 'search' : 'mapPin'} title={all.length ? 'No mappings match the filters.' : 'No site mappings yet — map a site above.'} />}
+        empty={<EmptyState icon={filtered ? 'search' : 'mapPin'} title={all.length ? 'No mappings match the filters.' : 'No site mappings yet. Use + Add mapping to map a site.'} />}
         columns={[
           { key: 'sel', header: <input type="checkbox" className="accent-brand-600" checked={allOn} onChange={toggleAll} disabled={!pendingRows.length} aria-label="Select all pending" />, cell: (m: MappingX) => (m.status === 'Pending Approval' ? <input type="checkbox" className="accent-brand-600" checked={picked.has(m.id)} onChange={() => toggle(m.id)} aria-label={`Select ${m.atmId}`} /> : null) },
           { key: 'sn', header: 'S.N.', cell: (m: MappingX) => <span className="text-muted tabular-nums">{(page - 1) * size + pageRows.indexOf(m) + 1}</span> },
@@ -602,13 +671,14 @@ function MappingList() {
           {
             key: 'act',
             header: 'Action',
+            ...PIN_ACTIONS,
             cell: (m: MappingX) => {
-              if (m.status !== 'Pending Approval') return <span className="text-[11px] text-muted">—</span>
+              if (m.status !== 'Pending Approval') return <span className="text-caption text-muted">—</span>
               const block = mappingApprovalBlock(m)
               return (
                 <span className="flex gap-1">
-                  <Button variant="ghost" size="icon-sm" icon="checkCircle" disabled={!!block || deciding} title={block ?? 'Approve'} aria-label={`Approve ${m.atmId}`} onClick={() => approve([m])} />
-                  <Button variant="ghost" size="icon-sm" icon="x" title="Reject" aria-label={`Reject ${m.atmId}`} disabled={deciding} onClick={() => openReject([m])} />
+                  <Button variant="success-outline" size="sm" icon="check" disabled={!!block || deciding} title={block ?? 'Approve'} aria-label={`Approve ${m.atmId}`} onClick={() => approve([m])}>Approve</Button>
+                  <Button variant="danger-outline" size="sm" icon="x" title="Reject" aria-label={`Reject ${m.atmId}`} disabled={deciding} onClick={() => openReject([m])}>Reject</Button>
                 </span>
               )
             },
@@ -624,7 +694,7 @@ function MappingList() {
         onClose={() => setRejecting(null)}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRejecting(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" onClick={() => setRejecting(null)}>Cancel</Button>
             <Button variant="danger" icon="x" loading={deciding} onClick={confirmReject}>Reject</Button>
           </>
         }
@@ -633,8 +703,8 @@ function MappingList() {
           <Textarea value={reason} maxLength={300} rows={3} invalid={Boolean(reasonErr)} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => { setReason(e.target.value); setReasonErr('') }} />
         </Field>
       </Modal>
-      <Modal open={Boolean(report)} size="lg" title={report?.title ?? ''} onClose={() => setReport(null)} footer={<Button onClick={() => setReport(null)}>OK</Button>}>
-        <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-soft">{report?.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <Modal open={Boolean(report)} size="lg" title={report?.title ?? ''} onClose={() => setReport(null)} footer={<Button icon="check" onClick={() => setReport(null)}>OK</Button>}>
+        <ul className="list-disc space-y-1 pl-5 text-body text-ink-soft">{report?.lines.map((l) => <li key={l}>{l}</li>)}</ul>
       </Modal>
     </Card>
   )

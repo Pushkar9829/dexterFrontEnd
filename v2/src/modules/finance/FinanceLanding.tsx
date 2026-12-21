@@ -37,7 +37,7 @@ const SECTIONS: Section[] = [
       { to: '/finance/payouts/mf', label: 'MF', desc: 'Management Framework (MF)', icon: 'layers', tone: 'emerald' },
       { to: '/finance/payouts/business', label: 'Business Model', desc: 'Manage business model & plan details', icon: 'briefcase', tone: 'amber' },
       { to: '/finance/payouts/team-leader', label: 'Team Leaders', desc: 'Team leader mapping & hierarchy', icon: 'users', tone: 'blue' },
-      { to: '/onboarding/applications', label: 'Site Sourcing', desc: 'Site identification, shortlisting & sourcing', icon: 'mapPin', tone: 'purple' },
+      { to: '/franchise/registrations', label: 'Site Sourcing', desc: 'Site identification, shortlisting & sourcing', icon: 'mapPin', tone: 'purple' },
     ],
   },
   {

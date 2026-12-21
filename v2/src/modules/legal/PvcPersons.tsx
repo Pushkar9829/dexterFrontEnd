@@ -52,7 +52,7 @@ export default function PvcPersons() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: '/legal' }]}
+        breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
         title="Police Verification Report (PVC) register"
         meta={
           list.data ? (
@@ -79,7 +79,7 @@ export default function PvcPersons() {
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/persons" />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'person' : 'persons'}
           </p>
           {values.frId ? (
@@ -152,7 +152,7 @@ export default function PvcPersons() {
                     <Link to={rec(r)} className="block max-w-[14rem] truncate font-medium text-ink hover:text-brand-700" title={r.name}>
                       {r.name}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">
                       {r.personId}
                       {r.employeeId ? ` · ${r.employeeId}` : ''}
                     </span>
@@ -172,7 +172,7 @@ export default function PvcPersons() {
                   return r.compliance.expiryDate ? (
                     <span className={`whitespace-nowrap ${d !== null && d < 0 ? 'font-medium text-danger-700' : d !== null && d <= 30 ? 'font-medium text-warning-700' : ''}`}>
                       {day(r.compliance.expiryDate)}
-                      <span className="block text-[11px] text-muted">{d !== null && d < 0 ? `expired ${daysLabel(d)}` : `${daysLabel(d)} left`}</span>
+                      <span className="block text-caption text-muted">{d !== null && d < 0 ? `expired ${daysLabel(d)}` : `${daysLabel(d)} left`}</span>
                     </span>
                   ) : (
                     <span className="text-subtle">—</span>
@@ -251,7 +251,7 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
       description="The PVC policy decides whether the person type is PVC-mandatory; management can change it per person."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="plus" loading={busy} onClick={submit}>
@@ -297,7 +297,7 @@ function NewPersonDialog({ open, onClose, onDone }: { open: boolean; onClose: ()
         <Field label="Mobile" htmlFor="np-mob">
           <Input id="np-mob" inputMode="numeric" value={mobile} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))} />
         </Field>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-[13px]">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-body">
           <span>
             <span className="block font-medium text-ink">PVC mandatory</span>
             <span className="text-xs text-muted">{mandatory === null ? 'From the policy for this person type' : mandatory ? 'Marked mandatory by management' : 'Marked not mandatory'}</span>

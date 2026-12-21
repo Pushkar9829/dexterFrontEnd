@@ -256,7 +256,7 @@ export function ViewOnlyNote() {
   if (!text) return null
   // One slim line (full text in the tooltip when it is cut).
   return (
-    <Alert tone="info" className="mb-2 shrink-0 !py-1 text-[12px]">
+    <Alert tone="info" className="mb-2 shrink-0 !py-1 text-label">
       <span className="block truncate" title={text}>
         {text}
       </span>
@@ -469,8 +469,8 @@ export function SiteDetailsPanel({ site }: { site: SiteInfo; siteLoi?: string })
     <dl className="mt-3 grid gap-x-4 gap-y-2 rounded-lg border border-line bg-sunken/40 px-3 py-2.5 grid-cols-2 sm:grid-cols-3" aria-label="Site details">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-[11px] font-medium text-muted">{label}</dt>
-          <dd className="break-words text-[13px] text-ink">
+          <dt className="text-caption font-medium text-muted">{label}</dt>
+          <dd className="break-words text-body text-ink">
             {value || <span className="text-subtle">—</span>}
           </dd>
         </div>
@@ -521,7 +521,7 @@ export function FilePicker({ id, files, onFiles, stored = [], onRemoveStored, mu
           <span className="text-xs text-muted">or drop {multiple ? 'files' : 'a file'} here</span>
         </div>
         {stored.length || files.length ? (
-          <ul className="mt-2 space-y-1 text-[13px]">
+          <ul className="mt-2 space-y-1 text-body">
             {stored.map((f, i) => (
               <li key={`s-${i}`} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-ink">{f.name}</span>
@@ -581,7 +581,7 @@ export function DeleteDialog({ open, what, onClose, onDelete }: { open: boolean;
       description="The record is hidden from the register and kept in the database with your reason (soft delete)."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy} data-autofocus>
             Cancel
           </Button>
           <Button variant="danger" loading={busy} onClick={submit}>
@@ -772,7 +772,7 @@ export function EventsCard({ events, exportName, showVersions = true, initialVer
             cell: (e: LegalEvent) => (
               <span className="block">
                 <span className="block text-ink">{e.actor || '—'}</span>
-                <span className="block text-[11px] text-muted">{e.role}</span>
+                <span className="block text-caption text-muted">{e.role}</span>
               </span>
             ),
           },
@@ -786,7 +786,7 @@ export function EventsCard({ events, exportName, showVersions = true, initialVer
                   {e.context || '—'}
                 </span>
                 {e.note ? (
-                  <span className="block truncate text-[11px] text-muted" title={e.note}>
+                  <span className="block truncate text-caption text-muted" title={e.note}>
                     “{e.note}”
                   </span>
                 ) : null}
@@ -799,7 +799,7 @@ export function EventsCard({ events, exportName, showVersions = true, initialVer
         ]}
       />
       {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={(n: number) => (setLimit(n), setPage(1))} /> : null}
-      <p className="border-t border-line px-4 py-2 text-[11px] text-muted">Events cannot be edited or deleted. Sharing recipients and review reasons stay attached to each event.</p>
+      <p className="border-t border-line px-4 py-2 text-caption text-muted">Events cannot be edited or deleted. Sharing recipients and review reasons stay attached to each event.</p>
     </Card>
   )
 }

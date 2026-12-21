@@ -59,7 +59,7 @@ const toHub = (r: SrvReq): StaffMapRequest => ({
 
 export default function StaffMapping() {
   return (
-    <PageShell refresh={['network', 'sites']} title="Staff / team mapping" sub="Every franchise is mapped under an SMF, an MF, a Team Leader or directly under the company (§8.6). Changes go through a request and approval; old mappings stay in history.">
+    <PageShell refresh={['network', 'sites']} title="Staff / team mapping" info="Every franchise is mapped under an SMF, an MF, a Team Leader or directly under the company (§8.6). Changes go through a request and approval; old mappings stay in history.">
       <HubLoad which={['network', 'sites']}>
         <Body />
       </HubLoad>
@@ -102,7 +102,7 @@ function Body() {
           }}
         />
       ) : null}
-      {apiEnabled && srv.error ? <p className="mb-3 text-[12px] text-danger-700">Mapping change requests not loaded: {srv.error}</p> : null}
+      {apiEnabled && srv.error ? <p className="mb-3 text-label text-danger-700">Mapping change requests not loaded: {srv.error}</p> : null}
       {tab === 'request' ? <RequestForm key={prefill ?? 'blank'} initialFr={prefill} requests={requests} frName={frName} onRaised={srv.reload} /> : null}
       {tab === 'approvals' ? <Approvals requests={requests} frName={frName} onDecided={srv.reload} loading={apiEnabled && srv.loading && !srv.data} /> : null}
       {tab === 'history' ? <History nodes={nodes} frName={frName} /> : null}
@@ -137,7 +137,7 @@ function Current({ nodes, requests, frMap, onChange }: { nodes: NetworkNode[]; r
   }, [all, q, tier, kind, approval])
   const cols: Col<CurRow>[] = [
     { key: 'c', header: 'Code', render: (r) => r.node.code },
-    { key: 'n', header: 'Franchise', render: (r) => <><div className="font-medium text-ink">{r.fr?.name ?? r.node.frId}</div><div className="text-[11px] text-muted">{r.node.frId}</div></> },
+    { key: 'n', header: 'Franchise', render: (r) => <><div className="font-medium text-ink">{r.fr?.name ?? r.node.frId}</div><div className="text-caption text-muted">{r.node.frId}</div></> },
     { key: 't', header: 'Tier', render: (r) => r.node.tier },
     { key: 's', header: 'Sites', render: (r) => r.sites },
     { key: 'k', header: 'Mapping type', render: (r) => kindLabel(r.node.parent.kind) },
@@ -151,8 +151,8 @@ function Current({ nodes, requests, frMap, onChange }: { nodes: NetworkNode[]; r
       header: 'Action',
       render: (r) => (
         <div className="flex gap-1.5">
-          <Button size="sm" variant="secondary" icon="history" onClick={() => setHist(r)}>History</Button>
-          <Button size="sm" variant="secondary" icon="edit" disabled={!rights.full || !!r.pending || r.node.tier === 'Super Master'} onClick={() => onChange(r.node.frId)}>Change</Button>
+          <Button size="sm" variant="brand-outline" icon="history" onClick={() => setHist(r)}>History</Button>
+          <Button size="sm" variant="edit-outline" icon="edit" disabled={!rights.full || !!r.pending || r.node.tier === 'Super Master'} onClick={() => onChange(r.node.frId)}>Change</Button>
         </div>
       ),
     },
@@ -186,7 +186,7 @@ function Current({ nodes, requests, frMap, onChange }: { nodes: NetworkNode[]; r
 }
 
 function HistoryTable({ history }: { history: MappingHistory[] }) {
-  if (!history.length) return <p className="text-[13px] text-muted">No mapping history recorded.</p>
+  if (!history.length) return <p className="text-body text-muted">No mapping history recorded.</p>
   return (
     <MiniTable headers={['Date', 'From', 'To', 'By', 'Approved by', 'Reason']}>
       {history.map((h) => (
@@ -296,7 +296,7 @@ function RequestForm({ initialFr, requests, frName, onRaised }: { initialFr: str
         <TextAreaField className="md:col-span-3" label="Reason" required value={f.reason} onChange={(e: Ev) => set('reason', e.target.value)} error={errors.reason} disabled={!rights.full} />
       </div>
       {node ? (
-        <p className="mt-3 text-[12px] text-muted">
+        <p className="mt-3 text-label text-muted">
           Franchise: <b className="text-ink">{frName(node.frId)}</b> · {node.tier} · {node.code}
         </p>
       ) : null}
@@ -373,20 +373,20 @@ function Approvals({ requests, frName, onDecided, loading }: { requests: StaffMa
 
   const cols: Col<StaffMapRequest>[] = [
     { key: 'id', header: 'Request', render: (r) => r.id },
-    { key: 'f', header: 'Franchise', render: (r) => <><div className="font-medium text-ink">{frName(r.frId)}</div><div className="text-[11px] text-muted">{r.frId}</div></> },
+    { key: 'f', header: 'Franchise', render: (r) => <><div className="font-medium text-ink">{frName(r.frId)}</div><div className="text-caption text-muted">{r.frId}</div></> },
     { key: 'from', header: 'Current parent', render: (r) => `${kindLabel(r.from.kind)} · ${r.from.name}` },
     { key: 'to', header: 'New parent', render: (r) => `${kindLabel(r.to.kind)} · ${r.to.name}` },
     { key: 'r', header: 'Reason', render: (r) => r.reason },
     { key: 'e', header: 'Effective', render: (r) => fmtDate(r.effectiveDate) },
     { key: 'b', header: 'Requested', render: (r) => `${r.requestedBy} · ${fmtDate(r.requestedAt)}` },
-    { key: 's', header: 'Status', render: (r) => <><Badge tone={r.status === 'Pending Approval' ? 'warning' : toneOf(r.status)}>{r.status}</Badge>{r.decidedBy ? <div className="mt-0.5 text-[11px] text-muted">{r.decidedBy}{r.remark ? ` — ${r.remark}` : ''}</div> : null}</> },
+    { key: 's', header: 'Status', render: (r) => <><Badge tone={r.status === 'Pending Approval' ? 'warning' : toneOf(r.status)}>{r.status}</Badge>{r.decidedBy ? <div className="mt-0.5 text-caption text-muted">{r.decidedBy}{r.remark ? ` — ${r.remark}` : ''}</div> : null}</> },
     {
       key: 'x',
       header: 'Action',
       render: (r) =>
         r.status === 'Pending Approval' ? (
           <div className="flex gap-1.5">
-            <Button size="sm" icon="checkCircle" disabled={!rights.admin} onClick={() => openDecide(r, 'Approved')}>Approve</Button>
+            <Button size="sm" variant="success-outline" icon="checkCircle" disabled={!rights.admin} onClick={() => openDecide(r, 'Approved')}>Approve</Button>
             <Button size="sm" variant="danger-outline" icon="x" disabled={!rights.admin} onClick={() => openDecide(r, 'Rejected')}>Reject</Button>
           </div>
         ) : (
@@ -420,7 +420,7 @@ function Approvals({ requests, frName, onDecided, loading }: { requests: StaffMa
           onClose={close}
           footer={
             <>
-              <Button variant="secondary" onClick={close} disabled={busy}>Back</Button>
+              <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>Cancel</Button>
               <Button variant={decide.action === 'Approved' ? 'primary' : 'danger'} loading={busy} onClick={() => void confirm()}>{decide.action === 'Approved' ? 'Approve' : 'Reject'}</Button>
             </>
           }

@@ -33,13 +33,13 @@ export function PendingApplicationsTable({ rows, loading, empty }: { rows: Pendi
       loading={loading}
       rows={rows}
       rowKey={(a: PendingApp) => a.appId}
-      onRowClick={(a: PendingApp) => navigate(`/onboarding/applications/${encodeURIComponent(a.appId)}`)}
+      onRowClick={(a: PendingApp) => navigate(`/franchise/registrations/${encodeURIComponent(a.appId)}`)}
       minWidth={820}
       empty={empty ?? <EmptyState icon="inbox" title="No applications waiting" description="Submitted applications appear here until they are approved or rejected." />}
       columns={[
         { key: 'id', header: 'Application', cell: (a: PendingApp) => <span className="whitespace-nowrap font-medium text-brand-700 tabular-nums">{a.appId}</span> },
         { key: 'name', header: 'Applicant', cell: (a: PendingApp) => <span className="block max-w-[14rem] truncate">{a.form?.franchiseName || a.applicantName}</span> },
-        { key: 'atm', header: 'ATM ID', cell: (a: PendingApp) => <span className="font-mono text-[12.5px]">{a.form?.existingAtmId || '—'}</span> },
+        { key: 'atm', header: 'ATM ID', cell: (a: PendingApp) => <span className="font-mono text-body">{a.form?.existingAtmId || '—'}</span> },
         { key: 'site', header: 'Site', cell: (a: PendingApp) => <span className="block max-w-[14rem] truncate text-ink-soft">{a.form?.siteName || '—'}</span> },
         { key: 'loc', header: 'Location', cell: (a: PendingApp) => <span className="whitespace-nowrap text-ink-soft">{[a.city, a.state].filter(Boolean).join(', ') || '—'}</span> },
         { key: 'type', header: 'Type', cell: (a: PendingApp) => <span className="whitespace-nowrap">{a.type}</span> },
@@ -59,10 +59,10 @@ export function PendingApplicationsBox({ title = 'Submitted applications' }: { t
   return (
     <Card className="mb-4 shrink-0 overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <span className="text-[14px] font-semibold">
+        <span className="text-body font-semibold">
           {title} <Badge tone="warning">{rows.length}</Badge>
         </span>
-        <Link to="/franchise/onboarding/approvals?tab=Applications" className="text-[13px] font-medium text-brand-700 hover:underline">
+        <Link to="/franchise/onboarding/approvals?tab=Applications" className="text-body font-medium text-brand-700 hover:underline">
           Open in Admin approvals
         </Link>
       </div>

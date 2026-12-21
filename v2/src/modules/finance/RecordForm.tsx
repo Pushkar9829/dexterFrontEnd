@@ -238,7 +238,7 @@ function SignedMoneyInput({ id, value, invalid, onChange }: { id: string; value:
   }
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-[13px] text-muted">₹</span>
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body text-muted">₹</span>
       <Input
         id={id}
         inputMode="decimal"
@@ -411,7 +411,7 @@ function Upload({ value, multiple, onChange, refId, docTypes: docFallback, docLi
       <div className="flex flex-col gap-3">
         <input ref={input} type="file" className="hidden" multiple={multiple} accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => pick(e.target.files)} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-[13px] font-medium text-ink">
+          <label className="flex flex-col gap-1 text-body font-medium text-ink">
             <span>Document Type <span className="text-danger-600">*</span></span>
             <Select aria-label="Document Type" value={docType} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDocType(e.target.value)}>
               {docTypes.map((t) => (
@@ -419,15 +419,15 @@ function Upload({ value, multiple, onChange, refId, docTypes: docFallback, docLi
               ))}
             </Select>
           </label>
-          <div className="flex flex-col gap-1 text-[13px] font-medium text-ink">
+          <div className="flex flex-col gap-1 text-body font-medium text-ink">
             <span>Upload Document <span className="text-danger-600">*</span></span>
             <Button variant="secondary" icon="file" loading={busy} onClick={() => input.current?.click()} disabled={!multiple && !!ids.length}>
               Choose file (JPG, PNG or PDF)
             </Button>
           </div>
         </div>
-        <p className="text-[13px] font-semibold text-ink">View Documents</p>
-        {ids.length ? <DocumentTable ids={ids} onRemove={remove} /> : <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-[12.5px] text-muted">No documents uploaded yet</p>}
+        <p className="text-body font-semibold text-ink">View Documents</p>
+        {ids.length ? <DocumentTable ids={ids} onRemove={remove} /> : <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-body text-muted">No documents uploaded yet</p>}
       </div>
     )
   return (
@@ -471,7 +471,7 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
     const star = <span className="text-danger-600">*</span>
     return (
       <div className="overflow-x-auto rounded-md border border-line">
-        <table className="w-full min-w-[640px] text-[13px]">
+        <table className="w-full min-w-[640px] text-body">
           <thead className="bg-brand-50 text-left">
             <tr>
               <th className="px-3 py-2 font-semibold">Person</th>
@@ -560,13 +560,19 @@ function InvoiceNumberBuilder({ value, fYear, invalid, onChange }: { value: stri
     }
   }
   return (
-    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_1.4fr]">
-      <Input aria-label="Invoice prefix" placeholder="Prefix, e.g. GST/26-27/" value={parts.prefix} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set({ ...parts, prefix: e.target.value.toUpperCase() })} />
-      <Input aria-label="Sequence number" placeholder="Sequence, e.g. 00142" inputMode="numeric" value={parts.seq} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set({ ...parts, seq: e.target.value.replace(/\D/g, '') })} />
-      <Button size="sm" variant="secondary" icon="refresh" loading={busy} onClick={nextNumber}>
-        Next number
-      </Button>
-      <Input id="f-invoiceNumber" aria-label="Invoice number" invalid={invalid} className="font-medium" value={value ?? ''} maxLength={16} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value.toUpperCase())} />
+    // 19.12.2026 (design system): prefix + sequence on one line, the full number with "Next number" under it, so
+    // nothing is cut off in a one-third-width form column.
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Input aria-label="Invoice prefix" placeholder="Prefix, e.g. GST/26-27/" value={parts.prefix} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set({ ...parts, prefix: e.target.value.toUpperCase() })} />
+        <Input aria-label="Sequence number" placeholder="Sequence, e.g. 00142" inputMode="numeric" value={parts.seq} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set({ ...parts, seq: e.target.value.replace(/\D/g, '') })} />
+      </div>
+      <div className="flex gap-2">
+        <Input id="f-invoiceNumber" aria-label="Invoice number" invalid={invalid} className="min-w-0 flex-1 font-medium" value={value ?? ''} maxLength={16} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value.toUpperCase())} />
+        <Button className="h-8 shrink-0" size="sm" variant="secondary" icon="refresh" loading={busy} onClick={nextNumber}>
+          Next number
+        </Button>
+      </div>
     </div>
   )
 }
@@ -818,7 +824,7 @@ export default function RecordForm({
       }
       case 'bool':
         return (
-          <span className="flex h-8 items-center gap-2 text-[13px]">
+          <span className="flex h-8 items-center gap-2 text-body">
             <Switch id={id} checked={!!v} onChange={(c: boolean) => set(f, c)} label={f.label} />
             {v ? 'Yes' : 'No'}
           </span>
@@ -871,7 +877,7 @@ export default function RecordForm({
       !f ? null : live ? (
         <>
           {control(f)}
-          {errors[f.key] ? <span className="mt-0.5 block text-[11px] text-danger-700">{errors[f.key]}</span> : null}
+          {errors[f.key] ? <span className="mt-0.5 block text-caption text-danger-700">{errors[f.key]}</span> : null}
         </>
       ) : (
         <Input disabled value="NA" aria-label={f.label} />
@@ -893,7 +899,7 @@ export default function RecordForm({
         />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-xs">
-            <thead className="bg-surface-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <thead className="bg-surface-2 text-caption font-semibold uppercase tracking-wide text-muted">
               <tr>
                 <th className="w-1/4 px-4 py-2.5">Particulars</th>
                 <th className="w-[37.5%] border-l border-line px-4 py-2.5">Existing</th>

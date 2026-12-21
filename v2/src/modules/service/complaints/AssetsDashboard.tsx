@@ -354,7 +354,7 @@ export default function AssetsDashboard() {
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Panel title="Downtime trend" description="Total hours across affected ATMs · daily" icon="chart">
           {d.trend.length ? <BarChart series={d.trend} height={150} format={(v: number) => `${Math.round(v)}h`} /> : <Empty>No days in range.</Empty>}
-          <p className="mt-2 text-[11px] text-muted">{Math.round(d.downtime)} hours in period · Daily total includes all incidents.</p>
+          <p className="mt-2 text-caption text-muted">{Math.round(d.downtime)} hours in period · Daily total includes all incidents.</p>
         </Panel>
         <Panel title="Component replacements" description={`${d.repl.length} completed · ${shortRange(filter)}`} icon="wrench">
           {d.replData.length === 0 ? <Empty>No replacements in this period.</Empty> : <BarList items={[...d.replData].sort((x, y) => y.value - x.value).slice(0, 5)} />}
@@ -374,7 +374,7 @@ export default function AssetsDashboard() {
               {d.down} assets need restoration
             </Badge>
           ) : null}
-          <p className="mt-3 text-[11px] text-muted">{apiEnabled ? 'Health here comes from open complaints: Down when an open complaint has the ATM down, Degraded with any other open complaint.' : 'Health combines heartbeat, open faults and engineer validation. Percentages are rounded.'}</p>
+          <p className="mt-3 text-caption text-muted">{apiEnabled ? 'Health here comes from open complaints: Down when an open complaint has the ATM down, Degraded with any other open complaint.' : 'Health combines heartbeat, open faults and engineer validation. Percentages are rounded.'}</p>
         </Panel>
       </div>
 
@@ -439,9 +439,9 @@ export default function AssetsDashboard() {
           {!pmTop ? <Empty>No assets need preventive maintenance in this period.</Empty> : null}
           {pmTop ? (
             <>
-              <p className="text-[13px] font-semibold text-ink">{PM_HEAD[pmTop.topCat] ?? PM_TASK[pmTop.topCat] ?? 'Inspect the asset'}</p>
+              <p className="text-body font-semibold text-ink">{PM_HEAD[pmTop.topCat] ?? PM_TASK[pmTop.topCat] ?? 'Inspect the asset'}</p>
               <p className="mt-2 text-xs leading-5 text-ink-soft">{pmBody(pmTop)}</p>
-              <p className="mt-3 flex flex-wrap gap-x-2 text-[11.5px]">
+              <p className="mt-3 flex flex-wrap gap-x-2 text-label">
                 {pmLinked ? (
                   <Link to={rep(`${BASE}/${encodeURIComponent(pmLinked.id)}`)} className="text-brand-700 hover:underline">
                     Linked complaint: {pmLinked.id}
@@ -456,7 +456,7 @@ export default function AssetsDashboard() {
               ) : null}
             </>
           ) : null}
-          {maint.length > 0 ? <p className="mt-2 text-[11px] text-muted">{maint.length} preventive task{maint.length > 1 ? 's' : ''} created · visible in each asset record.</p> : null}
+          {maint.length > 0 ? <p className="mt-2 text-caption text-muted">{maint.length} preventive task{maint.length > 1 ? 's' : ''} created · visible in each asset record.</p> : null}
         </Panel>
       </div>
 
@@ -477,7 +477,7 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
       <Popover label={rangeLabel(value)} icon="calendar" active width={300}>
         {(close) => (
           <div>
-            <p className="mb-1 px-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Presets</p>
+            <p className="mb-1 px-1 text-caption font-semibold tracking-wide text-muted uppercase">Presets</p>
             {RANGE_PRESETS.map((p) => (
               <button
                 key={p.label}
@@ -488,18 +488,18 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
                   setTo(p.to)
                   close()
                 }}
-                className={`flex w-full justify-between rounded px-2 py-1.5 text-left text-[13px] hover:bg-sunken ${value.from === p.from && value.to === p.to ? 'bg-brand-50 font-semibold text-brand-700' : ''}`}
+                className={`flex w-full justify-between rounded px-2 py-1.5 text-left text-body hover:bg-sunken ${value.from === p.from && value.to === p.to ? 'bg-brand-50 font-semibold text-brand-700' : ''}`}
               >
                 <span>{p.label}</span>
                 <span className="text-muted">{rangeLabel(p)}</span>
               </button>
             ))}
-            <p className="mt-3 mb-1 px-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Custom range</p>
+            <p className="mt-3 mb-1 px-1 text-caption font-semibold tracking-wide text-muted uppercase">Custom range</p>
             <div className="grid grid-cols-2 gap-2">
               <Input type="date" aria-label="From date" value={from} onChange={(e: InputEv) => setFrom(e.target.value)} />
               <Input type="date" aria-label="To date" value={to} onChange={(e: InputEv) => setTo(e.target.value)} />
             </div>
-            {bad ? <p className="mt-1 text-[11px] text-danger-700">Choose a valid range.</p> : null}
+            {bad ? <p className="mt-1 text-caption text-danger-700">Choose a valid range.</p> : null}
             <Button
               size="sm"
               className="mt-2 w-full"
@@ -518,7 +518,7 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
       <MultiPick allLabel="All states" noun="states" options={states.map((s) => ({ value: s }))} value={value.states} onChange={(next) => set({ states: next })} width={220} />
       {dirty ? (
         <Button
-          variant="secondary"
+          variant="edit-outline"
           size="sm"
           onClick={() => {
             filterStore.set(DEFAULT_FILTER)
@@ -570,7 +570,7 @@ function MaintenanceModal({ init, onClose, onCreate }: { init: { atmId: string; 
       size="lg"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={() => void save()}>

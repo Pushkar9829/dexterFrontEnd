@@ -34,7 +34,7 @@ export function ParentTaskPicker({ id, value, onChange }: { id?: string; value: 
 
   if (value)
     return (
-      <div className="flex h-8 items-center gap-2 rounded-md border border-line bg-paper px-2 text-[13px]">
+      <div className="flex h-8 items-center gap-2 rounded-md border border-line bg-paper px-2 text-body">
         <span className="min-w-0 flex-1 truncate">
           <span className="font-medium tabular-nums">{value}</span>
           {picked ? ` · ${picked.title}` : ''}
@@ -61,8 +61,8 @@ export function ParentTaskPicker({ id, value, onChange }: { id?: string; value: 
       />
       {open ? (
         <ul role="listbox" className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-paper p-1 shadow-md">
-          {loading && !items.length ? <li className="px-2 py-1.5 text-[12px] text-muted">Searching…</li> : null}
-          {!loading && !items.length ? <li className="px-2 py-1.5 text-[12px] text-muted">No open tasks match.</li> : null}
+          {loading && !items.length ? <li className="px-2 py-1.5 text-label text-muted">Searching…</li> : null}
+          {!loading && !items.length ? <li className="px-2 py-1.5 text-label text-muted">No open tasks match.</li> : null}
           {items.map((t) => (
             <li key={t.taskId}>
               <button
@@ -78,10 +78,10 @@ export function ParentTaskPicker({ id, value, onChange }: { id?: string; value: 
                 }}
                 className="block w-full rounded px-2 py-1.5 text-left hover:bg-sunken"
               >
-                <span className="block truncate text-[13px] text-ink">
+                <span className="block truncate text-body text-ink">
                   <span className="font-medium tabular-nums">{t.taskId}</span> · {t.title}
                 </span>
-                <span className="block truncate text-[11px] text-muted">
+                <span className="block truncate text-caption text-muted">
                   {STATUS_LABEL[t.status]} · {t.assignee?.name ?? 'Unassigned'} · {t.department}
                 </span>
               </button>

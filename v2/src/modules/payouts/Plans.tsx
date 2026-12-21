@@ -8,12 +8,12 @@ import { downloadCsv } from '@/lib/export'
 import { planMappingStore, usePlans, VERTICALS, type PayoutPlan } from '@/data/payout'
 import { activeVersionOf, latestByCode, PLAN_STATUSES, planKey, planTotal, versionsOf, type PlanX } from '@/pages/payout/plans/model'
 import { toast } from '@/components/ui/Toast'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, LinkButton, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { planActionOn } from './actions'
 import { usePendingReactivations } from './pendingReactivation'
-import { AreaTabs, PayoutDataNotice, Status, inr, labelOf, useFirstLoad, type SelectEvent, FILTER_ROW } from './shared'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
+import { AreaTabs, PayoutDataNotice, Status, inr, labelOf, useFirstLoad, type SelectEvent } from './shared'
 
 const FILTERS = ['q', 'status', 'vertical'] as const
 
@@ -64,7 +64,7 @@ export default function Plans() {
   }
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/plans" />
       <PayoutDataNotice />
       <PageHeader
@@ -78,9 +78,6 @@ export default function Plans() {
         singleLine
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
-              Export CSV
-            </Button>
             <LinkButton to="/finance/payouts/plans/mapping" variant="secondary" size="sm" icon="mapPin">
               Site-wise mapping{pendingMaps ? ` · ${pendingMaps} waiting` : ''}
             </LinkButton>
@@ -91,9 +88,13 @@ export default function Plans() {
         }
       />
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className={FILTER_ROW}>
-          <Select value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
+            {filtered || values.status ? <><b className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</b> of <b className="font-semibold text-ink tabular-nums">{base.length.toLocaleString('en-IN')}</b> plans</> : <><b className="font-semibold text-ink tabular-nums">{base.length.toLocaleString('en-IN')}</b> plans</>}
+          </p>
+          <span className="min-w-0 flex-1" />
+          <Select className="w-44 shrink-0" value={values.status} onChange={(e: SelectEvent) => update({ status: e.target.value })} aria-label="Status">
             <option value="">All statuses ({base.length})</option>
             {PLAN_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -101,20 +102,27 @@ export default function Plans() {
               </option>
             ))}
           </Select>
-          <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Plan name or code" aria-label="Search plans" />
-          <Select value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
-            <option value="">All verticals</option>
-            {VERTICALS.map((v) => (
-              <option key={v} value={v}>
-                {v === 'Business Model' ? 'Business model' : 'Franchise model'}
-              </option>
-            ))}
-          </Select>
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder="Search plan name or code" aria-label="Search plans" />
+          <FiltersButton count={values.vertical ? 1 : 0} onReset={() => update({ vertical: '' })}>
+            <FilterField label="Business vertical">
+              <Select value={values.vertical} onChange={(e: SelectEvent) => update({ vertical: e.target.value })} aria-label="Business vertical">
+                <option value="">All verticals</option>
+                {VERTICALS.map((v) => (
+                  <option key={v} value={v}>
+                    {v === 'Business Model' ? 'Business model' : 'Franchise model'}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+            <Button className="shrink-0" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
             </Button>
           ) : null}
+          <Button className="shrink-0" variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            Export CSV
+          </Button>
         </div>
 
         <DataTable
@@ -148,7 +156,7 @@ export default function Plans() {
               cell: (p: PayoutPlan) => (
                 <span className="block max-w-72">
                   <span className="block truncate font-medium text-ink" title={p.name}>{p.name || <span className="text-muted">Untitled draft</span>}</span>
-                  <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">
+                  <span className="block text-caption whitespace-nowrap text-muted tabular-nums">
                     {p.code} · v{p.version}
                   </span>
                 </span>
@@ -168,7 +176,7 @@ export default function Plans() {
                 return (
                   <span className="flex flex-col items-start gap-0.5">
                     <Status value={p.status} />
-                    {active ? <span className="text-[11px] text-success-700">v{active.version} active</span> : null}
+                    {active ? <span className="text-caption text-success-700">v{active.version} active</span> : null}
                     {rx ? (
                       <Badge tone="warning" title={`v${rx.version} · requested by ${rx.requestedByName}: ${rx.reason}. Waiting for a different approver; another request is not allowed.`}>
                         Re-activation pending{rx.version !== p.version ? ` · v${rx.version}` : ''}
@@ -180,22 +188,26 @@ export default function Plans() {
             },
             {
               key: 'act',
-              header: '',
-              align: 'right',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (p: PayoutPlan) => (
-                <span className="flex justify-end gap-1">
-                  <Button size="icon-sm" variant="ghost" disabled={p.status === 'Pending Approval'} onClick={() => navigate(`/finance/payouts/plans/${p.code}/edit`)} aria-label={`Edit ${p.code}`} title={editTitle(p)}>
-                    <Icon name="edit" size={14} />
+                <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                  <Button size="sm" variant="brand-outline" icon="eye" onClick={() => navigate(`/finance/payouts/plans/${p.code}?v=${p.version}`)} aria-label={`Open ${p.code}`}>
+                    Open
+                  </Button>
+                  <Button size="sm" variant="edit-outline" icon="edit" disabled={p.status === 'Pending Approval'} onClick={() => navigate(`/finance/payouts/plans/${p.code}/edit`)} aria-label={`Edit ${p.code}`} title={editTitle(p)}>
+                    Edit
                   </Button>
                   <Button
-                    size="icon-sm"
-                    variant="ghost"
+                    size="sm"
+                    variant="danger-outline"
+                    icon="trash"
                     disabled={p.status !== 'Draft'}
                     onClick={() => setToDelete(p)}
                     aria-label={`Delete ${p.code}`}
                     title={p.status === 'Draft' ? 'Delete draft' : 'Only draft plans can be deleted'}
                   >
-                    <Icon name="trash" size={14} />
+                    Delete
                   </Button>
                 </span>
               ),

@@ -103,22 +103,22 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
               </Button>
             ) : null}
             {rec.status === 'Pending Verification' && canVerify ? (
-              <Button size="sm" icon="shield" loading={busy} onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}>
+              <Button variant="success-outline" size="sm" icon="shield" loading={busy} onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}>
                 Verify
               </Button>
             ) : null}
             {rec.status === 'Pending Approval' && canApprove ? (
-              <Button size="sm" icon="lock" loading={busy} onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}>
+              <Button variant="success-outline" size="sm" icon="lock" loading={busy} onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}>
                 Approve and lock
               </Button>
             ) : null}
             {pending && canReturn ? (
-              <Button size="sm" variant="secondary" icon="arrowLeft" onClick={() => setDialog('return')}>
+              <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('return')}>
                 Return for correction
               </Button>
             ) : null}
             {pending && canReject ? (
-              <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setDialog('reject')}>
+              <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setDialog('reject')}>
                 Reject
               </Button>
             ) : null}
@@ -188,7 +188,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
     return (
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Status and approval trail">
-          <ol className="space-y-2 px-4 py-3 text-[13px]">
+          <ol className="space-y-2 px-4 py-3 text-body">
             {rec.statusLog.map((s, i) => (
               <li key={`${s.at}-${i}`} className="flex gap-2">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
@@ -275,7 +275,7 @@ function RecordTabs({ reg, rec, tasks, emails }: { reg: Register; rec: CashRecor
               <p className="border-t border-line px-4 py-2 text-xs whitespace-pre-line text-ink-soft">{ack.text}</p>
             </>
           ) : (
-            <p className="px-4 py-3 text-[13px] text-muted">Not acknowledged yet. The bilingual acknowledgement is taken on submit.</p>
+            <p className="px-4 py-3 text-body text-muted">Not acknowledged yet. The bilingual acknowledgement is taken on submit.</p>
           )}
         </Section>
       </div>
@@ -346,7 +346,7 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
           <div className="grid gap-3 border-b border-line px-4 py-3 sm:grid-cols-2">
             <div>
               <DropZone label="Upload supporting document" hint="Drop a file here or click to choose · max 5 MB" busy={busy} onFile={(file) => void act('Uploaded', { file })} />
-              {fileError ? <p className="mt-1 text-[11px] text-danger-700">{fileError}</p> : null}
+              {fileError ? <p className="mt-1 text-caption text-danger-700">{fileError}</p> : null}
             </div>
             {rec.locked ? (
               <Field label="Reason for the change" required hint="The record is approved and locked, so every document change needs a reason.">
@@ -365,7 +365,7 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
             when(d.at),
             editable ? (
               <span key="a" className="flex justify-end gap-1">
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
+                <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
                   Replace
                 </Button>
                 <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
@@ -409,7 +409,7 @@ function CorrectionModal({ reg, rec, onClose }: { reg: Register; rec: CashRecord
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button loading={busy} disabled={!reason.trim() || value === ''} onClick={() => void save()}>

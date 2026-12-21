@@ -103,7 +103,7 @@ export default function OtherList() {
       <ViewOnlyNote />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'document' : 'documents'}
           </p>
           <span className="flex-1" />
@@ -174,7 +174,7 @@ export default function OtherList() {
                     <Link to={rec(r)} className="block truncate font-medium text-ink hover:text-brand-700" title={r.docTitle}>
                       {r.docTitle}
                     </Link>
-                    <span className="block truncate text-[11px] text-muted">{r.category} · {r.otherId}</span>
+                    <span className="block truncate text-caption text-muted">{r.category} · {r.otherId}</span>
                   </span>
                 ),
               },
@@ -184,7 +184,7 @@ export default function OtherList() {
                 cell: (r: OtherRec) => (
                   <span className="block">
                     <span className="block whitespace-nowrap tabular-nums">{r.siteId}</span>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">ATM {r.atmId || 'pending'}</span>
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">ATM {r.atmId || 'pending'}</span>
                   </span>
                 ),
               },
@@ -195,7 +195,7 @@ export default function OtherList() {
                 cell: (r: OtherRec) => (
                   <span className="block max-w-[12rem]">
                     <span className="block truncate tabular-nums" title={r.docRefNumber}>{r.docRefNumber || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted" title={r.issuingAuthority}>{r.issuingAuthority}</span>
+                    <span className="block truncate text-caption text-muted" title={r.issuingAuthority}>{r.issuingAuthority}</span>
                   </span>
                 ),
               },
@@ -210,17 +210,17 @@ export default function OtherList() {
                 cell: (r: OtherRec) => (
                   <span className="flex gap-1 whitespace-nowrap" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                     {r.status === 'Pending Review' && a.approve ? (
-                      <LinkButton to={rec(r)} size="sm" variant="secondary" icon="checkCircle">
+                      <LinkButton to={rec(r)} size="sm" icon="checkCircle" variant="success-outline">
                         Verify
                       </LinkButton>
                     ) : null}
                     {a.edit && r.status !== 'Verified' ? (
-                      <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.otherId}`}>
+                      <LinkButton to={`${OTHER_BASE}/${enc(r.otherId)}/edit`} size="sm" icon="edit" aria-label={`Edit ${r.otherId}`} variant="edit-outline">
                         Edit
                       </LinkButton>
                     ) : null}
                     {a.remove ? (
-                      <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.otherId}`} onClick={() => setDeleting(r)}>
+                      <Button size="sm" icon="trash" aria-label={`Delete ${r.otherId}`} onClick={() => setDeleting(r)} variant="danger-outline">
                         Delete
                       </Button>
                     ) : null}

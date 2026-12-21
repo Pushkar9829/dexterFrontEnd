@@ -383,7 +383,7 @@ function SampleCbrMis() {
     toast.success(`Monthly CBR MIS report exported successfully (${format.toUpperCase()})`)
   }
 
-  const th = 'border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-warning-700'
+  const th = 'border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-caption font-semibold whitespace-nowrap text-warning-700'
   const sel = (k: keyof Filters, label: string, all: [string, string] | null, opts: string[]) => (
     <Field label={label} required={k === 'month'}>
       <Select value={values[k]} onChange={setNow(k)} aria-label={label}>
@@ -439,7 +439,7 @@ function SampleCbrMis() {
           {sel('status', 'Status', ['All Status', 'All Status'], STATUSES)}
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>
+          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
             Reset
           </Button>
           <Button size="sm" icon="search" onClick={search}>
@@ -450,8 +450,8 @@ function SampleCbrMis() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-ink">Monthly CBR MIS Report – October 2026</h2>
-          <span className="text-[12px] text-muted">
+          <h2 className="text-body font-semibold text-ink">Monthly CBR MIS Report – October 2026</h2>
+          <span className="text-label text-muted">
             Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
           </span>
         </div>
@@ -459,7 +459,7 @@ function SampleCbrMis() {
           <EmptyState icon="search" title="No CBR records match your filters." />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 3400 }}>
+            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3400 }}>
               <thead>
                 <tr>
                   {COLS.map((c) => (
@@ -493,7 +493,7 @@ function SampleCbrMis() {
         footer={
           <>
             <Button
-              variant="secondary"
+              variant="edit-outline"
               onClick={() => {
                 setExtra({ deno: 'All', minDisp: '' })
                 write({ deno: 'All', minDisp: '' })
@@ -638,7 +638,7 @@ function ServerCbrMis() {
     )
     toast.success(`Monthly CBR MIS report exported (${format.toUpperCase()})`)
   }
-  const th = 'border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-[11px] font-semibold whitespace-nowrap text-warning-700'
+  const th = 'border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-caption font-semibold whitespace-nowrap text-warning-700'
   const sel = (k: keyof SFilters, lbl: string, all: string, opts: (string | [string, string])[]) => (
     <Field label={lbl}>
       <Select value={values[k]} onChange={setNow(k)} aria-label={lbl}>
@@ -672,7 +672,7 @@ function ServerCbrMis() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-[13px] text-muted">From the daily denomination-wise CBR uploads; status from the CBR master record or the CRM EOD of the same date. Cash in cassettes, deposit and cash in hand are not captured in the daily CBR and show “-”.</p>
+      <p className="-mt-2 mb-3 text-body text-muted">From the daily denomination-wise CBR uploads; status from the CBR master record or the CRM EOD of the same date. Cash in cassettes, deposit and cash in hand are not captured in the daily CBR and show “-”.</p>
 
       <Card className="mb-3 p-4">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
@@ -698,7 +698,7 @@ function ServerCbrMis() {
           {sel('status', 'Status', 'All Status', out?.options.statuses ?? [])}
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" onClick={reset}>
+          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
             Reset
           </Button>
           <Button size="sm" icon="search" onClick={search}>
@@ -709,9 +709,9 @@ function ServerCbrMis() {
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-[14px] font-semibold text-ink">Monthly CBR MIS Report – {label}</h2>
+          <h2 className="text-body font-semibold text-ink">Monthly CBR MIS Report – {label}</h2>
           {out ? (
-            <span className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
+            <span className="flex flex-wrap items-center gap-3 text-label text-muted">
               <span>
                 Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
               </span>
@@ -732,7 +732,7 @@ function ServerCbrMis() {
           <EmptyState icon="search" title="No CBR records match your filters." />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[12px]" style={{ minWidth: 3600 }}>
+            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3600 }}>
               <thead>
                 <tr>
                   <th className={th}>S.N.</th>
@@ -768,7 +768,7 @@ function ServerCbrMis() {
         footer={
           <>
             <Button
-              variant="secondary"
+              variant="edit-outline"
               onClick={() => {
                 setExtra({ deno: '', minDisp: '' })
                 write({ deno: '', minDisp: '' })

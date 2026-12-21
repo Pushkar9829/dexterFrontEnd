@@ -211,7 +211,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
           The 24 h response window has passed and the response report is not submitted.
         </Alert>
       ) : null}
-      <p className="mb-2 text-[13px] text-muted">
+      <p className="mb-2 text-body text-muted">
         {r.source} case {r.caseRef || '—'} · ATM {r.atmId} · {r.franchiseName} · dispute {rupees(r.disputeAmount)} · received {fmtDt(r.receivedAt)}
       </p>
       <SignedInAs hint="Kiran Rao / Sunil Yadav = CRM Ops · Meera Iyer = Admin approver" />
@@ -243,7 +243,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                   Escalated (L{r.escalation.level}) {fmtDt(r.escalation.at)} — {r.escalation.note}
                 </Alert>
               ) : null}
-              {r.evidenceLate ? <p className="mb-2 text-[11.5px] text-danger-700">Evidence was submitted after the 24 h window.</p> : null}
+              {r.evidenceLate ? <p className="mb-2 text-label text-danger-700">Evidence was submitted after the 24 h window.</p> : null}
               {r.evidence ? (
                 <div className="space-y-2">
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -269,7 +269,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                 </>
               )}
               {r.priorEvidence.length > 0 ? (
-                <p className="mt-2 text-[11.5px] text-muted">
+                <p className="mt-2 text-label text-muted">
                   {r.priorEvidence.length} earlier submission(s) returned: {r.priorEvidence.map((p) => p.returnedReason).join('; ')}
                 </p>
               ) : null}
@@ -279,7 +279,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
           <Card>
             <CardHeader title="6 · CRM evidence verification" icon="search" />
             <div className="p-4">
-              <p className="mb-3 text-[11.5px] text-muted">
+              <p className="mb-3 text-label text-muted">
                 {r.fundingModel}: verify only against <b className="text-ink">{sourceLabel(r.fundingModel)}</b>. CBR and Cash Loading records never mix.
               </p>
               <div className="mb-3 space-y-2">
@@ -324,7 +324,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     <Button size="sm" variant="danger" disabled={busy || !r.dataVerified} onClick={() => void run(() => verifyCbEvidenceAsync(r.id, 'Mismatch', checkNote), 'Mismatch recorded', () => setCheckNote(''))}>
                       Mismatch
                     </Button>
-                    <Button size="sm" variant="secondary" icon="arrowLeft" disabled={busy} onClick={() => setReturning(true)}>
+                    <Button size="sm" variant="edit-outline" icon="arrowLeft" disabled={busy} onClick={() => setReturning(true)}>
                       Return evidence to franchise
                     </Button>
                   </div>
@@ -340,7 +340,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
             <div className="p-4">
               {r.report ? (
                 <div className="space-y-2 text-xs">
-                  <p className="text-[13px]">
+                  <p className="text-body">
                     <b>{r.report.decision}</b> — {r.report.summary}
                   </p>
                   <p className="text-muted">
@@ -359,11 +359,11 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                         </Field>
                         <div className="flex flex-wrap gap-2">
                           {signoff.hide ? null : (
-                            <Button size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveCbReportAsync(r.id, apprNote || undefined), 'Response approved, record locked', () => setApprNote(''))}>
+                            <Button variant="success-outline" size="sm" icon="checkCircle" loading={busy} onClick={() => void run(() => approveCbReportAsync(r.id, apprNote || undefined), 'Response approved, record locked', () => setApprNote(''))}>
                               Approve response
                             </Button>
                           )}
-                          <Button size="sm" variant="secondary" icon="arrowLeft" disabled={busy} onClick={() => setSendBack(true)}>
+                          <Button size="sm" variant="edit-outline" icon="arrowLeft" disabled={busy} onClick={() => setSendBack(true)}>
                             Send back to Finance
                           </Button>
                         </div>
@@ -395,7 +395,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     cbApprove ? (
                       <>
                         {r.report.preparedBy === u.name ? <Alert tone="error">Maker-checker: you prepared this report.</Alert> : null}
-                        <Button size="sm" icon="send" loading={busy} disabled={r.report.preparedBy === u.name} onClick={() => void run(() => approveCbReportAsync(r.id), `Report approved and submitted to ${r.source}`)}>
+                        <Button variant="success-outline" size="sm" icon="send" loading={busy} disabled={r.report.preparedBy === u.name} onClick={() => void run(() => approveCbReportAsync(r.id), `Report approved and submitted to ${r.source}`)}>
                           Approve and submit to {r.source}
                         </Button>
                       </>
@@ -494,10 +494,10 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                 </p>
               ) : (
                 <>
-                  <p className="mb-2 text-[11px] text-muted">From Setup: {schedules.map((s) => `${s.label.split('–')[1]?.trim() ?? s.label} ${s.perDay}/day @ ${s.times.join(', ')}`).join(' · ')}</p>
+                  <p className="mb-2 text-caption text-muted">From Setup: {schedules.map((s) => `${s.label.split('–')[1]?.trim() ?? s.label} ${s.perDay}/day @ ${s.times.join(', ')}`).join(' · ')}</p>
                   <div className="scrollbar-thin max-h-72 space-y-1 overflow-y-auto">
                     {visiblePlan.map((p) => (
-                      <div key={p.key} className="flex items-center gap-2 text-[11.5px]">
+                      <div key={p.key} className="flex items-center gap-2 text-label">
                         <Badge tone={p.audience === 'Franchise' ? 'violet' : 'info'}>{p.audience}</Badge>
                         <span className="tabular-nums">{fmtDt(p.slot)}</span>
                         <span className={`ml-auto font-semibold ${p.state === 'Sent' ? 'text-success-700' : p.state === 'Due' ? 'text-danger-700' : 'text-muted'}`}>
@@ -507,14 +507,14 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     ))}
                     {!visiblePlan.length ? <p className="text-xs text-muted">No reminders pending — responses complete.</p> : null}
                   </div>
-                  {plan.some((p) => p.state === 'Stopped') ? <p className="mt-2 text-[11px] text-muted">{plan.filter((p) => p.state === 'Stopped').length} slot(s) skipped: action already completed.</p> : null}
+                  {plan.some((p) => p.state === 'Stopped') ? <p className="mt-2 text-caption text-muted">{plan.filter((p) => p.state === 'Stopped').length} slot(s) skipped: action already completed.</p> : null}
                 </>
               )}
             </div>
           </Card>
           <Card>
             <CardHeader title="Site" icon="atm" />
-            <div className="p-4 text-[13px]">
+            <div className="p-4 text-body">
               <SiteLink atmId={r.atmId} siteId={r.siteId} />
             </div>
           </Card>
@@ -530,7 +530,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
               {emails.map((m) => (
                 <div key={m.id} className="rounded-md bg-sunken px-2.5 py-1.5">
                   {m.subject}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {m.templateCode} → {m.to.join(', ') || '—'} · {m.status}
                   </div>
                 </div>
@@ -538,7 +538,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
               {tasks.map((t) => (
                 <div key={t.id} className="rounded-md border border-line px-2.5 py-1.5">
                   {t.title}
-                  <div className="text-[11px] text-muted">
+                  <div className="text-caption text-muted">
                     {t.id} · {t.assignedTo} · due {fmtDt(t.dueAt)} · <b>{t.status}</b>
                   </div>
                 </div>
@@ -615,7 +615,7 @@ function DataVerification({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit:
           Email / file data ({r.intake.kind}
           {r.intake.fileName ? ` · ${r.intake.fileName}` : ''})
         </p>
-        <pre className="scrollbar-thin max-h-72 overflow-auto rounded-md border border-line bg-sunken p-3 text-[11.5px] whitespace-pre-wrap">{r.intake.raw || '—'}</pre>
+        <pre className="scrollbar-thin max-h-72 overflow-auto rounded-md border border-line bg-sunken p-3 text-label whitespace-pre-wrap">{r.intake.raw || '—'}</pre>
       </div>
       <div className="min-w-0">
         <p className="mb-1.5 text-xs font-semibold text-ink">AI extracted vs verified value</p>
@@ -684,7 +684,7 @@ function DataVerification({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit:
           </div>
         ) : null}
         {r.dataVerified ? (
-          <p className="mt-2 text-[11.5px] text-success-700">
+          <p className="mt-2 text-label text-success-700">
             Verified by {r.dataVerified.by} · {fmtDt(r.dataVerified.at)}
           </p>
         ) : null}
@@ -759,7 +759,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
         <Button size="sm" loading={busy} onClick={() => void submit()}>
           Submit evidence
         </Button>
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
+        <Button size="sm" variant="danger-outline" icon="x" disabled={busy} onClick={() => setOpen(false)}>
           Cancel
         </Button>
       </div>

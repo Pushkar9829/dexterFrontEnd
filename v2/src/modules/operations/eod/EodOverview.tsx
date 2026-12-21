@@ -86,7 +86,7 @@ export default function EodOverview() {
 
   return (
     <div data-crisp-page className={`flex flex-col gap-4 pb-8 ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Daily cash balance report upload status and physical counter clearance tracker across all ATMs."
         title="Consolidated Report / Overview"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }, { label: 'Consolidated Report / Overview' }]}
         actions={
@@ -94,13 +94,12 @@ export default function EodOverview() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
               Refresh
             </Button>
-            <LinkButton to="/cbr/consolidated" variant="secondary" size="sm" iconRight="arrowRight">
+            <LinkButton to="/operations/cbr-overview" variant="brand-outline" size="sm" iconRight="arrowRight">
               Open CBR Register
             </LinkButton>
           </>
         }
       />
-      <p className="-mt-2 text-[13px] text-muted">Daily cash balance report upload status and physical counter clearance tracker across all ATMs.</p>
 
       <Card className={CRISP_CARD}>
         <CardHeader icon="filter" tone="brand" title="Filter" description="Use below filters to search and view CBR EOD records." />
@@ -142,14 +141,14 @@ export default function EodOverview() {
         </div>
         <div className="flex items-center justify-end gap-2 px-4 pb-4">
           <Button size="sm" icon="search" onClick={() => (setApplied(draft), setPage(1))}>Search</Button>
-          <Button size="sm" variant="secondary" icon="x" onClick={() => (setDraft(EMPTY), setApplied(EMPTY), setPage(1))}>Reset</Button>
+          <Button size="sm" variant="edit-outline" icon="x" onClick={() => (setDraft(EMPTY), setApplied(EMPTY), setPage(1))}>Reset</Button>
           {rights.export ? (
             <span className="relative">
               <Button size="sm" variant="secondary" icon="download" onClick={() => setExportOpen((o) => !o)}>Export CSV</Button>
               {exportOpen ? (
                 <span className="absolute right-0 z-30 mt-1 flex w-48 flex-col rounded-lg border border-line bg-surface py-1 shadow-lg">
-                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => exportCsv(rows, 'cbr-eod-overview-filtered')}>Export Filtered ({rows.length})</button>
-                  <button type="button" className="px-3 py-1.5 text-left text-[12px] hover:bg-subtle" onClick={() => exportCsv(allRows, 'cbr-eod-overview-all')}>Export All ({allRows.length})</button>
+                  <button type="button" className="px-3 py-1.5 text-left text-label hover:bg-subtle" onClick={() => exportCsv(rows, 'cbr-eod-overview-filtered')}>Export Filtered ({rows.length})</button>
+                  <button type="button" className="px-3 py-1.5 text-left text-label hover:bg-subtle" onClick={() => exportCsv(allRows, 'cbr-eod-overview-all')}>Export All ({allRows.length})</button>
                 </span>
               ) : null}
             </span>
@@ -158,7 +157,7 @@ export default function EodOverview() {
       </Card>
 
       <Card className={`overflow-hidden ${CRISP_CARD}`}>
-        <CardHeader icon="fileText" tone="brand" title="Daily CBR EOD Upload Tracker" action={<span className="text-[12.5px] text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
+        <CardHeader icon="fileText" tone="brand" title="Daily CBR EOD Upload Tracker" action={<span className="text-body text-muted">Total Records: <strong className="text-ink">{rows.length}</strong></span>} />
         <DataTable
           rows={rows.slice((page - 1) * limit, page * limit)}
           rowKey={(r: Row) => r.id}
@@ -180,11 +179,11 @@ export default function EodOverview() {
               ...PIN_ACTIONS,
               cell: (r: Row) =>
                 r.uploaded ? (
-                  r.ref ? <LinkButton size="sm" variant="secondary" icon="eye" to={`/operations/eod/record/${r.ref}`}>✓ Verified</LinkButton> : <span className="text-[12px] font-semibold text-success-700">✓ Verified</span>
+                  r.ref ? <LinkButton size="sm" variant="secondary" icon="eye" to={`/operations/crm-eod-request/record/${r.ref}`}>✓ Verified</LinkButton> : <span className="text-label font-semibold text-success-700">✓ Verified</span>
                 ) : !rights.create ? (
                   '—'
                 ) : r.crm ? (
-                  <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/eod/crm/new">Raise EOD</LinkButton>
+                  <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/crm-eod-request/new">Raise EOD</LinkButton>
                 ) : (
                   <Button size="sm" onClick={() => setMark(r)}>Mark Uploaded</Button>
                 ),
@@ -195,7 +194,7 @@ export default function EodOverview() {
       </Card>
 
       <Card className={`overflow-hidden ${CRISP_CARD}`}>
-        <CardHeader icon="fileText" tone="brand" title="CBR Last Counter Cleared Status" action={<span className="text-[12px] text-muted">Monitoring {counters.length} registered ATMs</span>} />
+        <CardHeader icon="fileText" tone="brand" title="CBR Last Counter Cleared Status" action={<span className="text-label text-muted">Monitoring {counters.length} registered ATMs</span>} />
         <DataTable
           rows={counters}
           rowKey={(c: (typeof counters)[number]) => c.atmId}

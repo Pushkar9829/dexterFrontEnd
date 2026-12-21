@@ -24,7 +24,7 @@ function ForecastOnlyNotice() {
   return (
     <>
       <LoadNotice state={forecastLoader.use()} />
-      <p className="mb-2 shrink-0 truncate text-[12px] text-muted" title={`${PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.`}>
+      <p className="mb-2 shrink-0 truncate text-label text-muted" title={`${PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.`}>
         {PAYOUT_HIDDEN_NOTE} Site lists here come from the Site Master.
       </p>
     </>
@@ -70,7 +70,7 @@ export function StatusTag({ status }: { status: string }) {
 export function RupeeInput({ value, onChange, invalid, className = '', ...rest }: { value: string; onChange: (v: string) => void; invalid?: boolean; className?: string; placeholder?: string; disabled?: boolean; 'aria-label'?: string; id?: string }) {
   return (
     <div className={`relative ${className}`}>
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-[13px] text-muted">₹</span>
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body text-muted">₹</span>
       <Input inputMode="decimal" className="pl-6 text-right tabular-nums" value={value} invalid={invalid} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} {...rest} />
     </div>
   )
@@ -110,7 +110,7 @@ export function OpsFrame({ title, crumb, meta, actions, sub, fill = false, child
       {payout ? <PayoutDataNotice /> : <ForecastOnlyNotice />}
       <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} meta={meta} actions={actions} singleLine={fill} />
       {sub ? (
-        <p className={fill ? '-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted' : '-mt-2 mb-3 text-[13px] text-muted'} title={fill && typeof sub === 'string' ? sub : undefined}>
+        <p className={fill ? '-mt-1 mb-2 shrink-0 truncate text-label text-muted' : '-mt-2 mb-3 text-body text-muted'} title={fill && typeof sub === 'string' ? sub : undefined}>
           {sub}
         </p>
       ) : null}
@@ -144,7 +144,7 @@ export function selectColumn<T extends { id: string }>(rows: T[], sel: Set<strin
 /** Totals strip shown under a table (the current screens show these in a table footer row). */
 export function TotalsBar({ items }: { items: [string, ReactNode][] }) {
   return (
-    <div className="flex shrink-0 items-center gap-x-6 overflow-x-auto border-t border-brand-100 bg-brand-50 px-4 py-1.5 text-[12px] font-semibold whitespace-nowrap text-brand-800">
+    <div className="flex shrink-0 items-center gap-x-6 overflow-x-auto border-t border-brand-100 bg-brand-50 px-4 py-1.5 text-label font-semibold whitespace-nowrap text-brand-800">
       {items.map(([l, v]) => (
         <span key={l}>
           {l}: <span className="tabular-nums text-ink">{v}</span>

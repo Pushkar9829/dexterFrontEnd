@@ -55,8 +55,8 @@ function Rows({ items }: { items: ({ label: string; value: ReactNode; wide?: boo
         const x = it as { label: string; value: ReactNode; wide?: boolean }
         return (
           <div key={x.label} className={x.wide ? 'sm:col-span-2' : undefined}>
-            <dt className="text-[11px] font-medium tracking-wide text-muted uppercase">{x.label}</dt>
-            <dd className="mt-0.5 text-[13px] text-ink">{x.value}</dd>
+            <dt className="text-caption font-medium tracking-wide text-muted uppercase">{x.label}</dt>
+            <dd className="mt-0.5 text-body text-ink">{x.value}</dd>
           </div>
         )
       })}
@@ -75,24 +75,24 @@ export function SiteSummary({ row }: { row: SiteMasterRow }) {
     <Card className="mb-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <div className="min-w-40">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">ATM ID</div>
+          <div className="text-caption font-medium tracking-wide text-muted uppercase">ATM ID</div>
           <CopyId value={s.atmId} label="ATM ID" />
-          {!s.atmId ? <div className="text-[11px] text-muted">Entered at Tech live</div> : null}
+          {!s.atmId ? <div className="text-caption text-muted">Entered at Tech live</div> : null}
         </div>
         <div className="min-w-48">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">Project ID</div>
+          <div className="text-caption font-medium tracking-wide text-muted uppercase">Project ID</div>
           <CopyId value={s.projectId || row.p.id} label="Project ID" />
         </div>
         <div className="min-w-40">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">Location</div>
-          <div className="text-[13px] text-ink">{place || <NotSet />}</div>
+          <div className="text-caption font-medium tracking-wide text-muted uppercase">Location</div>
+          <div className="text-body text-ink">{place || <NotSet />}</div>
         </div>
         <div className="min-w-56 flex-1">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">Model</div>
-          <div className="truncate text-[13px] text-ink" title={model}>{model || <NotSet />}</div>
+          <div className="text-caption font-medium tracking-wide text-muted uppercase">Model</div>
+          <div className="truncate text-body text-ink" title={model}>{model || <NotSet />}</div>
         </div>
         <div className="w-48">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">Project completion</div>
+          <div className="text-caption font-medium tracking-wide text-muted uppercase">Project completion</div>
           <Progress pct={row.pct} className="mt-1" />
         </div>
       </div>
@@ -103,14 +103,14 @@ export function SiteSummary({ row }: { row: SiteMasterRow }) {
 function Person({ role, name, lines }: { role: string; name?: string; lines: (string | undefined | false)[] }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-line p-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-[12px] font-semibold text-brand-700" aria-hidden="true">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-label font-semibold text-brand-700" aria-hidden="true">
         {name ? name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() : '—'}
       </span>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium tracking-wide text-muted uppercase">{role}</div>
-        <div className="text-[13px] font-medium text-ink">{name || <NotSet />}</div>
+        <div className="text-caption font-medium tracking-wide text-muted uppercase">{role}</div>
+        <div className="text-body font-medium text-ink">{name || <NotSet />}</div>
         {lines.filter(Boolean).map((l) => (
-          <div key={l as string} className="truncate text-[12px] text-muted">{l}</div>
+          <div key={l as string} className="truncate text-label text-muted">{l}</div>
         ))}
       </div>
     </div>
@@ -149,7 +149,7 @@ export function SiteDetailsView({ row }: { row: SiteMasterRow }) {
               { label: 'Project type', value: v(s.projectType) },
               { label: 'Plan', value: v(s.plan) },
               // the registration form asks no funding model: FFM is a default until Finance changes it (funding change)
-              { label: 'Funding model', value: s.siteTypeDefaulted ? <span>{String(s.siteType)} <span className="text-[11px] text-muted">(default — not chosen at registration)</span></span> : v(s.siteType) },
+              { label: 'Funding model', value: s.siteTypeDefaulted ? <span>{String(s.siteType)} <span className="text-caption text-muted">(default — not chosen at registration)</span></span> : v(s.siteType) },
               { label: 'Shop format', value: v(s.shopFormat) },
               { label: 'Machine type', value: v(s.machineType) },
               { label: 'Site category', value: v(row.p.siteCategory) },
@@ -162,7 +162,7 @@ export function SiteDetailsView({ row }: { row: SiteMasterRow }) {
           title="Location"
           icon="mapPin"
           action={address ? (
-            <a className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-700 hover:underline print:hidden" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer noopener">
+            <a className="inline-flex items-center gap-1 text-label font-medium text-brand-700 hover:underline print:hidden" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer noopener">
               Open in Maps <Icon name="externalLink" size={12} />
             </a>
           ) : undefined}
@@ -209,7 +209,7 @@ export function SiteDetailsView({ row }: { row: SiteMasterRow }) {
         </Panel>
       ) : null}
 
-      <p className="px-1 text-[12px] text-muted">
+      <p className="px-1 text-label text-muted">
         View only. Site details change in Projects, installation in Site installation, documents in Legal &amp; Compliance and accounts in Finance; every change shows in the Full report history.
       </p>
     </div>

@@ -32,7 +32,7 @@ const KPI: Record<string, { icon: string; to: string; tone: string; label?: stri
   approvals: { icon: 'checkCircle', to: '/my-work', tone: 'warning', label: 'Waiting for approval' },
   complaints: { icon: 'message', to: '/operations/complaints', tone: 'brand', label: 'Open complaints' },
   tasks: { icon: 'listChecks', to: '/my-work', tone: 'info', label: 'Active tasks' },
-  atms: { icon: 'atm', to: '/master-data/sites', tone: 'teal', label: 'ATM sites' },
+  atms: { icon: 'atm', to: '/projects/site-master', tone: 'teal', label: 'ATM sites' },
   franchises: { icon: 'building', to: '/franchise', tone: 'violet', label: 'Franchises' },
   users: { icon: 'users', to: '/onboarding/users', tone: 'sky', label: 'Employees' },
 }
@@ -42,17 +42,17 @@ const KPI_ORDER = ['approvals', 'complaints', 'tasks', 'atms', 'franchises', 'us
 const APPROVALS: { key: keyof NonNullable<Summary['approvals']>; label: string; to: string }[] = [
   { key: 'legal', label: 'Legal documents', to: '/legal' },
   { key: 'installations', label: 'Site installations', to: '/projects/installation' },
-  { key: 'applications', label: 'Franchise applications', to: '/onboarding/applications' },
+  { key: 'applications', label: 'Franchise applications', to: '/franchise/registrations' },
   { key: 'franchises', label: 'Franchise network approval', to: '/franchise/onboarding/approvals?tab=Franchises' },
-  { key: 'kyc', label: 'KYC', to: '/kyc' },
+  { key: 'kyc', label: 'KYC', to: '/franchise/kyc' },
   { key: 'expenseClaims', label: 'Expense claims', to: '/hrms/expenses' },
   { key: 'broadcasts', label: 'Announcements', to: '/work-management/broadcast' },
 ]
 const QUEUE_TO: Record<string, string> = {
   Complaints: '/operations/complaints',
-  CBR: '/operations/cbr',
+  CBR: '/operations/cbr-register',
   EOD: '/operations/eod',
-  'Cash Loading': '/operations/cash-loading',
+  'Cash Loading': '/operations/cash-loading-overview',
 }
 
 const nf = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('en-IN'))
@@ -126,7 +126,7 @@ export default function Dashboard() {
               })
           : s && !s.kpis
             ? [
-                <StatCard key="s" label="My ATM sites" value={nf(s.sites)} hint={`${nf(s.operational)} operational`} icon="atm" tone="teal" to="/master-data/sites" />,
+                <StatCard key="s" label="My ATM sites" value={nf(s.sites)} hint={`${nf(s.operational)} operational`} icon="atm" tone="teal" to="/projects/site-master" />,
                 <StatCard key="l" label="Legal actions" value={nf(s.legalActionsPending)} hint="Documents to sign or upload" icon="scale" tone="warning" to="/legal" />,
                 <StatCard key="i" label="Installations" value={nf(s.installationsInProgress)} hint="In progress" icon="wrench" tone="info" to="/projects/installation" />,
                 <StatCard key="b" label="Unread announcements" value={nf(s.unreadBroadcasts)} hint="From Dexter India" icon="megaphone" tone="brand" to="/notifications" />,
@@ -142,7 +142,7 @@ export default function Dashboard() {
             description={teamView ? 'Nothing is assigned to you; these need someone now' : 'Assigned to you, soonest due first'}
             icon="listChecks"
             tone={teamView ? 'danger' : undefined}
-            action={<LinkButton to={teamView ? '/my-work?tab=Overdue&everyone=1' : '/my-work'} variant="ghost" size="sm" iconRight="arrowRight">Open my work</LinkButton>}
+            action={<LinkButton to={teamView ? '/my-work?tab=Overdue&everyone=1' : '/my-work'} variant="brand-outline" size="sm" iconRight="arrowRight">Open my work</LinkButton>}
           />
           {tasks.loading ? (
             <div className="space-y-2 p-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
@@ -179,7 +179,7 @@ export default function Dashboard() {
             <ul className="divide-y divide-line">
               {APPROVALS.map((a) => (
                 <li key={a.key}>
-                  <Link to={a.to} className="flex items-center justify-between px-4 py-2 text-[13px] hover:bg-canvas">
+                  <Link to={a.to} className="flex items-center justify-between px-4 py-2 text-body hover:bg-canvas">
                     <span className="text-ink-soft">{a.label}</span>
                     <span className="flex items-center gap-2">
                       {(s.approvals![a.key] ?? 0) > 0 ? <Badge tone="warning">{nf(s.approvals![a.key])}</Badge> : <span className="text-subtle">0</span>}
@@ -216,12 +216,12 @@ export default function Dashboard() {
         {/* Money */}
         {s?.finance?.length ? (
           <Card>
-            <CardHeader title="Money" icon="wallet" action={<LinkButton to="/finance/gst" variant="ghost" size="sm" iconRight="arrowRight">View all</LinkButton>} />
+            <CardHeader title="Money" icon="wallet" action={<LinkButton to="/finance/gst" variant="brand-outline" size="sm" iconRight="arrowRight">View all</LinkButton>} />
             <dl className="divide-y divide-line">
               {s.finance.map((f) => (
                 <div key={f.label} className="flex items-center justify-between px-4 py-2.5">
-                  <dt className="text-[13px] text-muted">{f.label}</dt>
-                  <dd className="text-[13px] font-semibold text-ink tabular-nums">{rupees(f.amountPaise)}</dd>
+                  <dt className="text-body text-muted">{f.label}</dt>
+                  <dd className="text-body font-semibold text-ink tabular-nums">{rupees(f.amountPaise)}</dd>
                 </div>
               ))}
             </dl>
@@ -239,8 +239,8 @@ export default function Dashboard() {
                 <li key={n.id} className="flex gap-2.5 px-4 py-2.5">
                   <span className={n.read ? 'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong' : 'mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500'} />
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] text-ink">{n.details}</p>
-                    <p className="text-[11px] text-muted">
+                    <p className="truncate text-body text-ink">{n.details}</p>
+                    <p className="text-caption text-muted">
                       {n.module ? `${n.module} · ` : ''}
                       {timeAgo(n.at)}
                     </p>
@@ -260,7 +260,7 @@ export default function Dashboard() {
               title="Recent activity"
               description="Latest changes across the system"
               icon="history"
-              action={<LinkButton to="/governance/security-audit" variant="ghost" size="sm" iconRight="arrowRight">View all</LinkButton>}
+              action={<LinkButton to="/governance/security-audit" variant="brand-outline" size="sm" iconRight="arrowRight">View all</LinkButton>}
             />
             <DataTable
               rows={s.activities.map((a: object, i: number) => ({ ...a, _i: i }))}

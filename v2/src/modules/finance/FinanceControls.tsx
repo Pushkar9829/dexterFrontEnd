@@ -88,7 +88,7 @@ export function ApprovalChainCard({ id }: { id: string }) {
             return (
               <div key={c.key} className="grid grid-cols-1 gap-3 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold">{CHAIN_LABEL[c.key] ?? c.key}</span>
+                  <span className="text-body font-semibold">{CHAIN_LABEL[c.key] ?? c.key}</span>
                   {canEdit ? (
                     <Button size="sm" icon="check" disabled={!dirty} loading={busy === c.key} onClick={() => void save(c)}>
                       Save
@@ -177,14 +177,14 @@ export function PeriodsCard({ id }: { id: string }) {
         <DataTable
           rows={items}
           rowKey={(p: Period) => p._id}
-          empty={<p className="p-4 text-[13px] text-muted">No month is closed.</p>}
+          empty={<p className="p-4 text-body text-muted">No month is closed.</p>}
           columns={[
-            { key: 'p', header: 'Month', cell: (p: Period) => <span className="font-mono text-[13px]">{p._id}</span> },
+            { key: 'p', header: 'Month', cell: (p: Period) => <span className="font-mono text-body">{p._id}</span> },
             { key: 's', header: 'Status', cell: (p: Period) => (p.closed ? <Badge tone="neutral">Closed</Badge> : <Badge tone="success">Reopened</Badge>) },
-            { key: 'b', header: 'Closed', cell: (p: Period) => <span className="text-[13px]">{p.closedAt ? `${fmtDateTime(p.closedAt)}${p.closedByName ? ` · ${p.closedByName}` : ''}` : '—'}</span> },
-            { key: 'r', header: 'Reason', cell: (p: Period) => <span className="text-[13px] text-muted">{p.reason ?? '—'}</span> },
+            { key: 'b', header: 'Closed', cell: (p: Period) => <span className="text-body">{p.closedAt ? `${fmtDateTime(p.closedAt)}${p.closedByName ? ` · ${p.closedByName}` : ''}` : '—'}</span> },
+            { key: 'r', header: 'Reason', cell: (p: Period) => <span className="text-body text-muted">{p.reason ?? '—'}</span> },
             ...(canReopen
-              ? [{ key: 'a', header: '', align: 'right' as const, cell: (p: Period) => (p.closed ? <Button size="sm" variant="ghost" onClick={() => setReopen(p._id)}>Reopen</Button> : null) }]
+              ? [{ key: 'a', header: '', align: 'right' as const, cell: (p: Period) => (p.closed ? <Button size="sm" variant="edit-outline" onClick={() => setReopen(p._id)}>Reopen</Button> : null) }]
               : []),
           ]}
         />
@@ -196,7 +196,7 @@ export function PeriodsCard({ id }: { id: string }) {
         onClose={() => (setReopen(null), setReason(''))}
         footer={
           <>
-            <Button variant="ghost" onClick={() => (setReopen(null), setReason(''))}>
+            <Button variant="danger-outline" icon="x" onClick={() => (setReopen(null), setReason(''))}>
               Cancel
             </Button>
             <Button disabled={reason.trim().length < 5} loading={busy} onClick={() => void doReopen()}>
@@ -265,13 +265,13 @@ export function ScopesCard({ id }: { id: string }) {
         <DataTable
           rows={items}
           rowKey={(s: Scope) => s._id}
-          empty={<p className="p-4 text-[13px] text-muted">No scopes: every finance user sees company-wide data.</p>}
+          empty={<p className="p-4 text-body text-muted">No scopes: every finance user sees company-wide data.</p>}
           columns={[
-            { key: 'u', header: 'User', cell: (s: Scope) => <span className="text-[13px]">{nameOf(s._id)} <span className="text-muted">({s._id})</span></span> },
+            { key: 'u', header: 'User', cell: (s: Scope) => <span className="text-body">{nameOf(s._id)} <span className="text-muted">({s._id})</span></span> },
             { key: 'f', header: 'Franchises', cell: (s: Scope) => list(s.frIds) },
             { key: 'g', header: 'PAN groups', cell: (s: Scope) => list(s.groupIds) },
             { key: 's', header: 'Sites', cell: (s: Scope) => list(s.siteIds) },
-            { key: 'a', header: '', align: 'right' as const, cell: (s: Scope) => <Button size="sm" variant="ghost" onClick={() => open(s)}>Edit</Button> },
+            { key: 'a', header: '', align: 'right' as const, cell: (s: Scope) => <Button size="sm" variant="edit-outline" onClick={() => open(s)}>Edit</Button> },
           ]}
         />
       )}
@@ -282,7 +282,7 @@ export function ScopesCard({ id }: { id: string }) {
         onClose={() => setEdit(null)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEdit(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setEdit(null)}>
               Cancel
             </Button>
             <Button loading={busy} onClick={() => void save()}>

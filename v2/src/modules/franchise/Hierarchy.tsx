@@ -262,11 +262,11 @@ function Hierarchy() {
               Download
             </Button>
             {hits.length ? (
-              <span className="text-[12px] text-muted">
+              <span className="text-label text-muted">
                 Match {hitIdx + 1} of {hits.length}
               </span>
             ) : null}
-            {load.loading ? <span className="text-[12px] text-muted">Refreshing…</span> : null}
+            {load.loading ? <span className="text-label text-muted">Refreshing…</span> : null}
           </Card>
 
           <Card className="overflow-x-auto py-2">
@@ -345,12 +345,12 @@ function Hierarchy() {
 
 function TreeRow({ id, depth, open, hasKids, onToggle, focused, label, counts, extra, tier }: { id: string; depth: number; open: boolean; hasKids: boolean; onToggle: () => void; focused: boolean; label: ReactNode; counts?: Counts; extra?: string; tier?: Tier }) {
   return (
-    <div id={`tree-${id}`} className={cx('flex items-center gap-2 border-l-2 py-1.5 pr-4 text-[12.5px] hover:bg-surface', focused ? 'border-brand-600 bg-brand-50' : 'border-transparent')} style={{ paddingLeft: 12 + depth * 22 }}>
+    <div id={`tree-${id}`} className={cx('flex items-center gap-2 border-l-2 py-1.5 pr-4 text-body hover:bg-surface', focused ? 'border-brand-600 bg-brand-50' : 'border-transparent')} style={{ paddingLeft: 12 + depth * 22 }}>
       <button type="button" onClick={onToggle} disabled={!hasKids} aria-label={open ? 'Collapse' : 'Expand'} aria-expanded={hasKids ? open : undefined} className="grid h-5 w-5 place-items-center rounded text-muted hover:bg-sunken disabled:opacity-0">
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} />
       </button>
       <span className="flex min-w-0 items-center gap-2">{label}</span>
-      <span className="ml-auto flex shrink-0 items-center gap-3 text-[11px] text-muted tabular-nums">
+      <span className="ml-auto flex shrink-0 items-center gap-3 text-caption text-muted tabular-nums">
         {extra ? <span>{extra}</span> : null}
         {counts && tier !== 'Franchise' && tier !== 'Master' ? <span>{counts.mf} MF</span> : null}
         {counts && tier !== 'Franchise' ? <span>{counts.fr} FR</span> : null}
@@ -362,9 +362,9 @@ function TreeRow({ id, depth, open, hasKids, onToggle, focused, label, counts, e
 
 function SiteRow({ s, depth, focused }: { s: Site; depth: number; focused: boolean }) {
   return (
-    <div id={`tree-site:${s.siteId}`} className={cx('flex items-center gap-2 border-l-2 py-1 pr-4 text-[12px] text-ink-soft', focused ? 'border-brand-600 bg-brand-50' : 'border-transparent')} style={{ paddingLeft: 12 + depth * 22 + 28 }}>
+    <div id={`tree-site:${s.siteId}`} className={cx('flex items-center gap-2 border-l-2 py-1 pr-4 text-label text-ink-soft', focused ? 'border-brand-600 bg-brand-50' : 'border-transparent')} style={{ paddingLeft: 12 + depth * 22 + 28 }}>
       <Icon name="mapPin" size={12} className="text-subtle" />
-      <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="font-medium text-ink hover:text-brand-700 hover:underline">
+      <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className="font-medium text-ink hover:text-brand-700 hover:underline">
         {s.siteId}
       </Link>
       <span className="font-mono text-muted">{s.atmId}</span>

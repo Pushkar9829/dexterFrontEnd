@@ -253,9 +253,9 @@ export function useFranchiseImport({ defaultTier, onDone }: { defaultTier?: Tier
                     header: 'Check',
                     cell: (r: Row) =>
                       r.result ? (
-                        <span className={`block max-w-[18rem] whitespace-normal text-[12px] ${r.result.ok ? 'text-success-700' : 'text-danger-700'}`}>{r.result.text}</span>
+                        <span className={`block max-w-[18rem] whitespace-normal text-label ${r.result.ok ? 'text-success-700' : 'text-danger-700'}`}>{r.result.text}</span>
                       ) : r.errors.length ? (
-                        <span className="block max-w-[18rem] whitespace-normal text-[12px] text-danger-700">{r.errors.join('; ')}</span>
+                        <span className="block max-w-[18rem] whitespace-normal text-label text-danger-700">{r.errors.join('; ')}</span>
                       ) : (
                         <Badge tone="success" dot>
                           Ready

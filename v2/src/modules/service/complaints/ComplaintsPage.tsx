@@ -109,7 +109,7 @@ export default function ComplaintsPage() {
         }
       />
       {!isReport && viewOnly ? (
-        <p className="mb-2 shrink-0 truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-[12px] text-warning-700">View only. Your role ({role}) cannot create, edit or approve complaints.</p>
+        <p className="mb-2 shrink-0 truncate rounded-md border border-line bg-warning-50 px-3 py-1 text-label text-warning-700">View only. Your role ({role}) cannot create, edit or approve complaints.</p>
       ) : null}
       <Tabs
         chips
@@ -264,7 +264,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
       cell: (c: ApiComplaint) => (
         <span className="block min-w-0">
           <span className="block font-medium whitespace-nowrap text-ink tabular-nums">{c.complaintId}</span>
-          <span className="block max-w-[22rem] truncate text-[11px] text-muted" title={c.title}>
+          <span className="block max-w-[22rem] truncate text-caption text-muted" title={c.title}>
             {c.title}
           </span>
         </span>
@@ -277,7 +277,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
       cell: (c: ApiComplaint) => (
         <span className="block">
           <AtmLink atmId={c.atmId} siteId={c.siteId || sites.site(c.atmId)?.siteId} canOpen={sites.canOpen} />
-          <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={c.franchiseName}>
+          <span className="block max-w-[12rem] truncate text-caption text-muted" title={c.franchiseName}>
             {c.franchiseName || c.frId}
           </span>
         </span>
@@ -292,7 +292,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
           <span className="block">
             <span className="block whitespace-nowrap text-ink-soft tabular-nums">{c.siteId || s?.siteId || '—'}</span>
             {s?.location ? (
-              <span className="block max-w-[12rem] truncate text-[11px] text-muted" title={s.location}>
+              <span className="block max-w-[12rem] truncate text-caption text-muted" title={s.location}>
                 {s.location}
               </span>
             ) : null}
@@ -315,7 +315,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
       cell: (c: ApiComplaint) => (
         <span className="block">
           <span className={c.ownerName ? 'block max-w-[10rem] truncate text-ink' : 'block whitespace-nowrap text-warning-700'} title={c.ownerName}>{c.ownerName ?? 'Unassigned'}</span>
-          <span className="block max-w-[10rem] truncate text-[11px] text-muted" title={c.department}>{c.department}</span>
+          <span className="block max-w-[10rem] truncate text-caption text-muted" title={c.department}>{c.department}</span>
         </span>
       ),
     },
@@ -329,7 +329,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
             <Badge tone={SLA_TONE[s.state]} dot>
               {s.state}
             </Badge>
-            <span className={s.state === 'Breached' ? 'mt-0.5 block text-[11px] font-medium text-danger-700' : 'mt-0.5 block text-[11px] text-muted'}>{s.text}</span>
+            <span className={s.state === 'Breached' ? 'mt-0.5 block text-caption font-medium text-danger-700' : 'mt-0.5 block text-caption text-muted'}>{s.text}</span>
           </span>
         )
       },
@@ -348,7 +348,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
           <Badge tone={STATUS_TONE[c.status]} dot>
             {statusLabel(c)}
           </Badge>
-          {c.status === 'Open' ? <span className="mt-0.5 block max-w-[10rem] truncate text-[11px] text-muted" title={c.subStatus}>{c.subStatus}</span> : null}
+          {c.status === 'Open' ? <span className="mt-0.5 block max-w-[10rem] truncate text-caption text-muted" title={c.subStatus}>{c.subStatus}</span> : null}
         </span>
       ),
     },
@@ -382,7 +382,7 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
     <>
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{total != null ? total.toLocaleString('en-IN') : '—'}</span> complaints
           </p>
           <span className="flex-1" />
@@ -488,12 +488,12 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
                     {values.owner && !employees?.some((p) => p.employeeId === values.owner) ? <option value={values.owner}>{values.owner}</option> : null}
                   </Select>
                 </label>
-                <span className="flex items-center gap-2 text-[13px] text-ink-soft">
+                <span className="flex items-center gap-2 text-body text-ink-soft">
                   <Switch checked={values.mine === '1'} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Assigned to me" />
                   Assigned to me
                 </span>
                 <span className="flex justify-end border-t border-line pt-2">
-                  <Button variant="secondary" size="sm" icon="x" disabled={!filtered} onClick={() => (clearAll(), close())}>
+                  <Button variant="edit-outline" size="sm" icon="x" disabled={!filtered} onClick={() => (clearAll(), close())}>
                     Reset
                   </Button>
                 </span>
@@ -509,13 +509,13 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
         </div>
 
         {clientMode && client.data?.truncated ? (
-          <p className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1 text-[12px] text-brand-800" title="Narrow the dates or other filters for a complete list.">
+          <p className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1 text-label text-brand-800" title="Narrow the dates or other filters for a complete list.">
             These filters are applied in the browser on the first {CLIENT_CAP.toLocaleString('en-IN')} of {client.data.total.toLocaleString('en-IN')} matching complaints. Narrow the dates or other filters for a complete list.
           </p>
         ) : null}
 
         {selected.length && canSelect ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
             <span className="font-medium text-brand-800">{selected.length} selected</span>
             <Button size="sm" variant="secondary" icon="userPlus" onClick={() => setBulk(true)}>
               Assign owner

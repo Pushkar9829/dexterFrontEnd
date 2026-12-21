@@ -141,7 +141,7 @@ function ServerCase({ refId }: { refId: string }) {
       ? {
           name: c.franchiseName || c.frId || c.atmId,
           lines: [c.frId ? `Franchise ${c.frId}` : '', `ATM ${c.atmId}`, c.state ?? '', c.raisedByName ? `Raised by ${c.raisedByName}` : '', [c.reportingAuthority, c.channel].filter(Boolean).join(' · ')].filter(Boolean),
-          href: c.siteId ? `/master-data/sites/${encodeURIComponent(c.siteId)}` : undefined,
+          href: c.siteId ? `/projects/site-master/${encodeURIComponent(c.siteId)}` : undefined,
         }
       : undefined,
     related: related.map((r) => ({ id: r.complaintId, title: r.title, status: r.status, href: `/email/case/${encodeURIComponent(r.complaintId)}` })),
@@ -161,7 +161,7 @@ function LocalCase({ trackerId }: { trackerId: string }) {
         icon="mail"
         title={`Case ${trackerId} not found`}
         action={
-          <Link to="/email/inbox" className="text-[13px] font-semibold text-brand-700 hover:underline">
+          <Link to="/email/inbox" className="text-body font-semibold text-brand-700 hover:underline">
             Back to the inbox
           </Link>
         }
@@ -234,7 +234,7 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
         meta={
           <>
             {v.status ? <Badge tone={STATUS_TONE[v.status] ?? 'neutral'}>{v.status}</Badge> : null}
-            {v.title ? <span className="truncate text-[13px] text-muted">{v.title}</span> : null}
+            {v.title ? <span className="truncate text-body text-muted">{v.title}</span> : null}
           </>
         }
         actions={
@@ -245,7 +245,7 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
               </Button>
             ) : null}
             {v.recordHref ? (
-              <Button size="sm" variant="secondary" icon="externalLink" onClick={() => nav(v.recordHref!)}>
+              <Button size="sm" variant="brand-outline" icon="externalLink" onClick={() => nav(v.recordHref!)}>
                 Open record
               </Button>
             ) : null}
@@ -256,10 +256,10 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
         }
       />
       <Card>
-        <dl className="grid grid-cols-2 gap-4 px-4 py-3 text-[12px] sm:grid-cols-3 xl:grid-cols-6">
+        <dl className="grid grid-cols-2 gap-4 px-4 py-3 text-label sm:grid-cols-3 xl:grid-cols-6">
           {v.facts.map((f) => (
             <div key={f.label} className="min-w-0">
-              <dt className="text-[11px] text-muted">{f.label}</dt>
+              <dt className="text-caption text-muted">{f.label}</dt>
               <dd className="mt-1 truncate font-medium text-ink">{f.value}</dd>
             </div>
           ))}
@@ -277,7 +277,7 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
           {tab === 'Email' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[13px] font-semibold text-ink">Email history</h2>
+                <h2 className="text-body font-semibold text-ink">Email history</h2>
                 <Button size="sm" variant="secondary" icon="send" onClick={compose}>
                   Compose email
                 </Button>
@@ -290,8 +290,8 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
                         <Icon name={m.inbound ? 'mail' : 'send'} size={13} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-ink">{m.subject}</span>
-                        <span className="block truncate text-[11px] text-muted">
+                        <span className="block truncate text-body font-medium text-ink">{m.subject}</span>
+                        <span className="block truncate text-caption text-muted">
                           {m.who} · {fullTime(m.at)}
                         </span>
                       </span>
@@ -305,8 +305,8 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
           )}
           {tab === 'Overview' && (
             <>
-              <p className="text-[13px] text-ink">{v.summary}</p>
-              <p className="mt-2 text-[12px] text-muted">
+              <p className="text-body text-ink">{v.summary}</p>
+              <p className="mt-2 text-label text-muted">
                 {v.mails.length} emails · {v.docs.length} documents · {v.tasks.length} linked tasks
               </p>
             </>
@@ -315,7 +315,7 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
             (v.timeline.length ? (
               <ol className="space-y-3">
                 {v.timeline.map((e, i) => (
-                  <li key={i} className="text-[12px]">
+                  <li key={i} className="text-label">
                     <span className="font-semibold text-ink">{e.title}</span> <span className="text-muted">· {e.at ? shortTime(e.at) : '—'}</span>
                     <div className="text-ink-soft">{e.detail}</div>
                   </li>
@@ -333,8 +333,8 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
                       <Icon name={/\.(png|jpe?g)$/i.test(d.name) ? 'image' : 'fileText'} size={14} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[12px] font-medium">{d.name}</span>
-                      <span className="block text-[11px] text-muted">
+                      <span className="block truncate text-label font-medium">{d.name}</span>
+                      <span className="block text-caption text-muted">
                         {fmtBytes(d.size)} · {d.by} · {shortTime(d.at)}
                       </span>
                     </span>
@@ -353,7 +353,7 @@ function CaseScreen({ view: v, local = false, onRefresh }: { view: CaseView; loc
           {tab === 'SLA' && <DetailList items={v.sla} className="-mx-4" />}
           {tab === 'Customer' &&
             (v.customer ? (
-              <div className="flex gap-3 text-[12px]">
+              <div className="flex gap-3 text-label">
                 <Avatar name={v.customer.name} size={40} />
                 <div className="space-y-0.5 text-ink-soft">
                   <div className="font-semibold text-ink">{v.customer.name}</div>
@@ -382,11 +382,11 @@ function RefList({ items, icon }: { items: Ref[]; icon?: string }) {
     <ul className="divide-y divide-line">
       {items.map((t) => (
         <li key={t.id}>
-          <Link to={t.href} className="flex items-center gap-3 py-2.5 text-[13px] hover:text-brand-700">
+          <Link to={t.href} className="flex items-center gap-3 py-2.5 text-body hover:text-brand-700">
             {icon ? <Icon name={icon} size={14} className="text-brand-600" /> : null}
             <span className="font-medium text-brand-700 tabular-nums">{t.id}</span>
             <span className="min-w-0 flex-1 truncate">{t.title}</span>
-            <span className="text-[11px] text-muted">{t.status}</span>
+            <span className="text-caption text-muted">{t.status}</span>
           </Link>
         </li>
       ))}

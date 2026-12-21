@@ -55,7 +55,7 @@ const BASE_COLS: Col[] = [
     cell: (r) => (
       <span className="block">
         <span className="block font-medium text-brand-700">{r.site.siteId}</span>
-        <span className="block text-[11px] text-muted tabular-nums">ATM {r.site.atmId || '—'}</span>
+        <span className="block text-caption text-muted tabular-nums">ATM {r.site.atmId || '—'}</span>
       </span>
     ),
     csv: (r) => (r.site.atmId ? `${r.site.siteId} (ATM ${r.site.atmId})` : r.site.siteId),
@@ -254,7 +254,7 @@ export default function SitesList() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'site' : 'sites'}
           </p>
           <span className="flex-1" />
@@ -297,7 +297,7 @@ export default function SitesList() {
             loading={load.loading && !rows.length}
             rows={pageRows}
             rowKey={(r: SiteRow) => r.site.siteId}
-            onRowClick={(r: SiteRow) => navigate(`/master-data/sites/${enc(r.site.siteId)}`)}
+            onRowClick={(r: SiteRow) => navigate(`/projects/site-master/${enc(r.site.siteId)}`)}
             minWidth={Math.max(980, columns.reduce((n, c) => n + (c.width ?? 140), 0))}
             empty={
               <EmptyState
@@ -350,7 +350,7 @@ function FiltersDialog({ keys, options, values, onApply, onClose }: { keys: Dial
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => setDraft(Object.fromEntries(keys.map((k) => [k, ''])))}>
+          <Button variant="edit-outline" onClick={() => setDraft(Object.fromEntries(keys.map((k) => [k, ''])))}>
             Reset
           </Button>
           <Button icon="search" onClick={() => onApply(Object.fromEntries(keys.map((k) => [k, (draft[k] ?? '').trim()])))}>
@@ -407,10 +407,10 @@ function ColumnManager({ onClose }: { onClose: () => void }) {
       <div className="space-y-3">
         {groups.map((g) => (
           <div key={g || 'fixed'}>
-            <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{g || 'Fixed'}</p>
+            <p className="mb-1 text-caption font-semibold tracking-wide text-muted uppercase">{g || 'Fixed'}</p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
               {all.filter((c) => c.group === g).map((c) => (
-                <label key={c.key} className={`flex items-center gap-2 text-[13px] ${c.fixed ? 'text-muted' : 'text-ink'}`}>
+                <label key={c.key} className={`flex items-center gap-2 text-body ${c.fixed ? 'text-muted' : 'text-ink'}`}>
                   <input type="checkbox" checked={c.fixed || !sm.hidden.includes(c.key)} disabled={c.fixed || !!busy} onChange={() => void toggle(c.key)} />
                   {c.label}
                   {c.key.startsWith('cf_') ? <Badge tone="violet">Custom</Badge> : null}

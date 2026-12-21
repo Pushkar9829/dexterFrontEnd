@@ -23,11 +23,11 @@ import { Strip, StripItem } from '~/modules/finance/strip'
 import { DataTable, FilterSelect, HubLoad, PageShell, Panel, TableBar, Tabs, type Col } from './kit'
 
 const TILES = [
-  { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/master-data/engineers', icon: 'wrench', tag: '§12' },
-  { title: 'Manager / RM mapping', sub: 'Manager and Relationship Manager mapped to each site.', to: '/master-data/managers', icon: 'user', tag: '§8.7' },
+  { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/projects/engineer-mapping', icon: 'wrench', tag: '§12' },
+  { title: 'Manager / RM mapping', sub: 'Manager and Relationship Manager mapped to each site.', to: '/projects/manager-mapping', icon: 'user', tag: '§8.7' },
   { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/master-data/staff', icon: 'users', tag: '§8.6' },
   { title: 'Masters (dropdown lists)', sub: 'Project type, plan, site type, settlement, machine, engineer, TIS and every other dropdown list.', to: '/system-configuration/masters', icon: 'layers', tag: '§8' },
-  { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/master-data/tis', icon: 'fileText', tag: '§16' },
+  { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/projects/tis-register', icon: 'fileText', tag: '§16' },
 ]
 
 const DEPTS: Department[] = ['Project', 'Legal', 'Finance', 'Operations', 'Technical']
@@ -39,7 +39,7 @@ const DEPT_ACTIVITIES: Record<Department, string> = {
   Technical: 'Engineer mapping',
 }
 const STEP_BY_WORK = new Map(COMPLETION_STEPS.map((c) => [c.label.split(' (')[0], c.key]))
-const siteLink = (id: string) => `/master-data/sites/${encodeURIComponent(id)}`
+const siteLink = (id: string) => `/projects/site-master/${encodeURIComponent(id)}`
 
 type Tab = 'dept' | 'pending' | 'insights' | 'employee' | 'predict' | 'alerts'
 type Act = ReturnType<typeof pendingActivities>[number]
@@ -57,8 +57,8 @@ export default function MasterOverview() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
-                <span className="text-[13px] font-semibold text-ink group-hover:text-brand-700">{t.title}</span>
-                <span className="text-[11px] text-subtle">{t.tag}</span>
+                <span className="text-body font-semibold text-ink group-hover:text-brand-700">{t.title}</span>
+                <span className="text-caption text-subtle">{t.tag}</span>
               </span>
               <span className="mt-0.5 block text-xs text-muted">{t.sub}</span>
             </span>
@@ -175,8 +175,8 @@ function DeptView({ sites, acts }: { sites: Site[]; acts: Act[] }) {
       <Card>
         <CardHeader title="Department-wise pending overview" description="§11.1" action={<Button size="sm" variant="secondary" icon="download" onClick={download}>Download</Button>} />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-[13px]">
-            <thead className="bg-brand-50 text-[11px] font-semibold text-brand-800">
+          <table className="w-full min-w-[680px] text-left text-body">
+            <thead className="bg-brand-50 text-caption font-semibold text-brand-800">
               <tr>
                 <th className="px-4 py-2">Department</th>
                 <th className="px-4 py-2">Key activities</th>
@@ -196,7 +196,7 @@ function DeptView({ sites, acts }: { sites: Site[]; acts: Act[] }) {
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.sites}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.oldest}d</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.onHold}</td>
-                  <td className="px-4 py-2.5 text-[12px] text-ink-soft">{r.breakdown}</td>
+                  <td className="px-4 py-2.5 text-label text-ink-soft">{r.breakdown}</td>
                 </tr>
               ))}
             </tbody>
@@ -321,7 +321,7 @@ function Insights({ sites, acts, frName, stuckDays }: { sites: Site[]; acts: Act
           <Input type="number" min={1} max={365} className="w-28!" value={daysInput} onChange={(e: { target: { value: string } }) => setDaysInput(e.target.value)} />
         </label>
         <Button size="md" loading={savingDays} disabled={savingDays} onClick={() => void applyDays()}>Apply</Button>
-        <p className="text-[12px] text-muted">Delay uses a target number of days per step (e.g. TIS {STEP_TARGET_DAYS.tis}d, Legal {STEP_TARGET_DAYS.legal}d, Engineer mapping {STEP_TARGET_DAYS.engineerMapping}d).</p>
+        <p className="text-label text-muted">Delay uses a target number of days per step (e.g. TIS {STEP_TARGET_DAYS.tis}d, Legal {STEP_TARGET_DAYS.legal}d, Engineer mapping {STEP_TARGET_DAYS.engineerMapping}d).</p>
       </Card>
       {insights.map((i, n) => (
         <InsightBlock key={i.id} n={n + 1} insight={i} />
@@ -345,8 +345,8 @@ function InsightBlock({ n, insight }: { n: number; insight: Insight }) {
   return (
     <Card>
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken/60">
-        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-brand-600 text-[11px] font-bold text-white">{n}</span>
-        <span className="flex-1 text-[13px] font-semibold text-ink">{insight.q}</span>
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-brand-600 text-caption font-bold text-white">{n}</span>
+        <span className="flex-1 text-body font-semibold text-ink">{insight.q}</span>
         <Badge tone={insight.rows.length ? 'warning' : 'success'}>{insight.rows.length ? `${insight.rows.length} found` : 'None'}</Badge>
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} className="text-subtle" />
       </button>
@@ -592,7 +592,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
 
   return (
     <div className="space-y-4">
-      <p className="text-[12px] text-muted">An alert is raised automatically when a step is On Hold or has been pending longer than its target days. High priority = On Hold or more than twice the target. Reminders are sent from the Task department and recorded below.</p>
+      <p className="text-label text-muted">An alert is raised automatically when a step is On Hold or has been pending longer than its target days. High priority = On Hold or more than twice the target. Reminders are sent from the Task department and recorded below.</p>
       <DataTable
         rows={rows}
         cols={cols}
@@ -610,9 +610,9 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
           </TableBar>
         }
       />
-      <h3 className="pt-2 text-[14px] font-semibold text-ink">Reminders sent ({reminders.length})</h3>
-      <p className="text-[12px] text-muted">{apiEnabled ? 'A reminder also creates an in-app notification for the picked user (or, for older reminders and roles that cannot list users, the one active user whose name matches exactly). Otherwise it is recorded here only (no message is sent).' : 'Demo mode: reminders are recorded in this browser only.'}</p>
-      {remError ? <p className="text-[12px] text-danger-700">Could not load reminders: {remError}</p> : null}
+      <h3 className="pt-2 text-body font-semibold text-ink">Reminders sent ({reminders.length})</h3>
+      <p className="text-label text-muted">{apiEnabled ? 'A reminder also creates an in-app notification for the picked user (or, for older reminders and roles that cannot list users, the one active user whose name matches exactly). Otherwise it is recorded here only (no message is sent).' : 'Demo mode: reminders are recorded in this browser only.'}</p>
+      {remError ? <p className="text-label text-danger-700">Could not load reminders: {remError}</p> : null}
       <DataTable
         rows={remRows}
         cols={remCols}
@@ -629,7 +629,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
         size="lg"
         footer={
           <>
-            <Button variant="secondary" disabled={sending} onClick={() => setDialog(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" disabled={sending} onClick={() => setDialog(null)}>Cancel</Button>
             <Button icon="bell" loading={sending} disabled={!!dialog && !bulkPlan && recipients.canList && !dialog.pick} onClick={() => void send()}>
               {bulkPlan ? `Send ${bulkPlan.items.length} reminders` : 'Send reminder'}
             </Button>
@@ -638,7 +638,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
       >
         {dialog ? (
           bulkPlan ? (
-            <div className="space-y-2 text-[13px]">
+            <div className="space-y-2 text-body">
               <p>Each reminder goes to the alert's assigned user.</p>
               {recipients.canList ? (
                 <p className="text-muted">
@@ -649,7 +649,7 @@ function AlertsView({ acts, frName, reminders }: { acts: Act[]; frName: (id: str
               )}
             </div>
           ) : recipients.loading ? (
-            <p className="text-[13px] text-muted">Loading users…</p>
+            <p className="text-body text-muted">Loading users…</p>
           ) : recipients.canList ? (
             <RecipientPicker users={recipients.users} value={dialog.pick} onChange={(u) => setDialog((d) => (d ? { ...d, pick: u } : d))} />
           ) : (

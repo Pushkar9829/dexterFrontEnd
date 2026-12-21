@@ -91,20 +91,20 @@ export default function PushNotifications() {
       header: 'Campaign & Title',
       cell: (n: PushNotification) => (
         <div className="min-w-0">
-          <div className="font-mono text-[11px] whitespace-nowrap text-brand-700">{n.id}</div>
+          <div className="font-mono text-caption whitespace-nowrap text-brand-700">{n.id}</div>
           <div className="max-w-[240px] truncate font-medium text-ink" title={n.campaignName}>{n.campaignName}</div>
-          <div className="max-w-[240px] truncate text-[12px] text-muted" title={n.title}>{n.title}</div>
+          <div className="max-w-[240px] truncate text-label text-muted" title={n.title}>{n.title}</div>
         </div>
       ),
     },
-    { key: 'desc', header: 'Description', cell: (n: PushNotification) => <div className="max-w-[280px] truncate text-[12px] text-ink-soft" title={n.description}>{n.description}</div> },
+    { key: 'desc', header: 'Description', cell: (n: PushNotification) => <div className="max-w-[280px] truncate text-label text-ink-soft" title={n.description}>{n.description}</div> },
     {
       key: 'audience',
       header: 'Target Audience & Org Units',
       cell: (n: PushNotification) => (
         <div>
           <span className="whitespace-nowrap"><Badge tone="indigo">{n.audience}</Badge></span>
-          <div className="mt-1 max-w-[240px] truncate text-[11px] text-muted" title={n.organizationUnits.join(', ')}>{n.organizationUnits.join(', ')}</div>
+          <div className="mt-1 max-w-[240px] truncate text-caption text-muted" title={n.organizationUnits.join(', ')}>{n.organizationUnits.join(', ')}</div>
         </div>
       ),
     },
@@ -112,7 +112,7 @@ export default function PushNotifications() {
       key: 'window',
       header: 'Broadcast Schedule',
       cell: (n: PushNotification) => (
-        <span className="text-[12px] whitespace-nowrap tabular-nums">
+        <span className="text-label whitespace-nowrap tabular-nums">
           {n.fromDate} → {n.toDate}
         </span>
       ),
@@ -198,7 +198,7 @@ export default function PushNotifications() {
               Clear
             </Button>
           ) : null}
-          <span className="shrink-0 whitespace-nowrap text-[12px] text-muted">Active ones show on the dashboard</span>
+          <span className="shrink-0 whitespace-nowrap text-label text-muted">Active ones show on the dashboard</span>
         </div>
         {apiEnabled && load.error && !load.loaded ? (
           <ErrorState message={load.error} onRetry={() => pushLoader.reload()} />
@@ -237,18 +237,18 @@ export default function PushNotifications() {
       >
         {viewing ? (
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Preview (as shown on the dashboard)</p>
+            <p className="text-caption font-semibold tracking-wide text-muted uppercase">Preview (as shown on the dashboard)</p>
             <div className="rounded-lg border border-brand-100 bg-brand-50/60 p-3">
               <div className="flex items-start justify-between gap-2">
-                <h4 className="text-sm font-semibold text-ink">{viewing.title}</h4>
+                <h4 className="text-body font-semibold text-ink">{viewing.title}</h4>
                 <Badge tone={STATUS_TONE[viewing.status] ?? 'neutral'}>{viewing.status}</Badge>
               </div>
-              <p className="mt-1 text-[12px] leading-relaxed whitespace-pre-wrap text-ink-soft">{viewing.description}</p>
-              <p className="mt-2 text-[11px] text-muted">
+              <p className="mt-1 text-label leading-relaxed whitespace-pre-wrap text-ink-soft">{viewing.description}</p>
+              <p className="mt-2 text-caption text-muted">
                 Campaign: {viewing.campaignName} · Audience: {viewing.audience} · Valid: {viewing.fromDate} to {viewing.toDate}
               </p>
             </div>
-            <dl className="space-y-1 rounded-lg border border-line bg-sunken/60 p-3 text-[12px]">
+            <dl className="space-y-1 rounded-lg border border-line bg-sunken/60 p-3 text-label">
               <div>
                 <dt className="inline font-semibold">Organization unit(s): </dt>
                 <dd className="inline">{viewing.organizationUnits.join(', ')}</dd>
@@ -343,7 +343,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       dismissible={!saving}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
           <Button loading={saving} onClick={() => void submit()}>

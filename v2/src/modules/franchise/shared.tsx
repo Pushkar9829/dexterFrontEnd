@@ -84,7 +84,8 @@ export const APPLICANT_TYPES = ['Franchise', 'Master Franchise', 'Super Master F
 /** 'Awaiting admin approval': opened at submit (data visible in KYC at once) but locked until the admin approves the application (UAT 06.12 §17). */
 export type KycStatus = 'Awaiting admin approval' | 'Under Verification' | 'Approved' | 'Resubmission requested'
 export const KYC_STATUSES: KycStatus[] = ['Awaiting admin approval', 'Under Verification', 'Approved', 'Resubmission requested']
-export const KYC_TONE: Record<KycStatus, string> = { 'Awaiting admin approval': 'neutral', 'Under Verification': 'info', Approved: 'success', 'Resubmission requested': 'danger' }
+// 20.12.2026 (UI): waiting for the admin is amber (grey read as disabled)
+export const KYC_TONE: Record<KycStatus, string> = { 'Awaiting admin approval': 'warning', 'Under Verification': 'info', Approved: 'success', 'Resubmission requested': 'danger' }
 export const KYC_LABEL: Record<KycStatus, string> = { 'Awaiting admin approval': 'Awaiting admin approval', 'Under Verification': 'Awaiting check', Approved: 'Approved', 'Resubmission requested': 'Resubmission requested' }
 /** Client 08.12.2026: six KYC documents, each verified or rejected (with a reason) on its own. Same list as the server. */
 export const KYC_DOCS = ['PAN Card', 'Aadhaar', 'GST', 'MSME', 'Rent Agreement', 'EB Bill'] as const

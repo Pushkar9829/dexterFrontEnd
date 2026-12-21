@@ -9,7 +9,7 @@ import { Link, useParams } from 'react-router-dom'
 import { apiEnabled, get, post, uploadFile } from '@/lib/api'
 import { apiCall } from '@/data/opsApi'
 import { useRole } from '@/lib/rbac'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
@@ -93,22 +93,22 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
   const chequeCols = [
     { key: 'pick', header: '', cell: (r: ChequeRow) => (editable && canProject && r.returnable ? <input type="checkbox" aria-label={`Select cheque ${r.chequeNumber}`} checked={picked.has(`${r.chequeRecordId}#${r.sn}`)} onChange={(e) => setPicked((p) => { const n = new Set(p); const k = `${r.chequeRecordId}#${r.sn}`; if (e.target.checked) n.add(k); else n.delete(k); return n })} /> : null) },
     { key: 'no', header: 'Cheque no.', cell: (r: ChequeRow) => <span className="font-mono">{r.chequeNumber}</span> },
-    { key: 'bank', header: 'Bank / A/c', cell: (r: ChequeRow) => <div className="leading-tight"><div>{r.bankName}</div><div className="font-mono text-[11px] text-muted">{r.accountNumber}</div></div> },
-    { key: 'rec', header: 'Cheque record', cell: (r: ChequeRow) => <div className="leading-tight"><div className="font-mono text-[12px]">{r.chequeRecordId}</div><div className="text-[11px] text-muted">{r.thisSite ? 'This site' : `Site ${r.siteId}`} · {r.type}</div></div> },
+    { key: 'bank', header: 'Bank / A/c', cell: (r: ChequeRow) => <div className="leading-tight"><div>{r.bankName}</div><div className="font-mono text-caption text-muted">{r.accountNumber}</div></div> },
+    { key: 'rec', header: 'Cheque record', cell: (r: ChequeRow) => <div className="leading-tight"><div className="font-mono text-label">{r.chequeRecordId}</div><div className="text-caption text-muted">{r.thisSite ? 'This site' : `Site ${r.siteId}`} · {r.type}</div></div> },
     { key: 'recv', header: 'Received earlier', cell: (r: ChequeRow) => ddmmyyyy(r.receivedOn) },
-    { key: 'status', header: 'Return status', cell: (r: ChequeRow) => <div className="flex flex-col items-start gap-0.5"><Badge tone={STATUS_TONE[r.returnStatus]} dot>{r.returnStatus}</Badge>{r.returnDakId ? <span className="font-mono text-[11px] text-muted">{r.returnDakId} {r.returnAwb}</span> : null}</div> },
+    { key: 'status', header: 'Return status', cell: (r: ChequeRow) => <div className="flex flex-col items-start gap-0.5"><Badge tone={STATUS_TONE[r.returnStatus]} dot>{r.returnStatus}</Badge>{r.returnDakId ? <span className="font-mono text-caption text-muted">{r.returnDakId} {r.returnAwb}</span> : null}</div> },
   ]
   const dakCols = [
-    { key: 'dak', header: 'Dispatch ID', cell: (d: History['daks'][number]) => <Link className="font-mono text-[12px] text-brand-700 hover:underline" to="/operations/daak/outward">{d.dakId}</Link> },
+    { key: 'dak', header: 'Dispatch ID', cell: (d: History['daks'][number]) => <Link className="font-mono text-label text-brand-700 hover:underline" to="/operations/postal-courier/outward">{d.dakId}</Link> },
     { key: 'awb', header: 'Consignment no.', cell: (d: History['daks'][number]) => <span>{d.courierCompany} <span className="font-mono">{d.awb || '—'}</span></span> },
-    { key: 'sent', header: 'Dak sent on / by', cell: (d: History['daks'][number]) => <div className="leading-tight"><div>{ddmmyyyy(d.dispatchDate)}</div><div className="text-[11px] text-muted">{d.handledBy || d.dispatchedByName}{d.handledByCode ? ` (${d.handledByCode})` : ''}</div></div> },
+    { key: 'sent', header: 'Dak sent on / by', cell: (d: History['daks'][number]) => <div className="leading-tight"><div>{ddmmyyyy(d.dispatchDate)}</div><div className="text-caption text-muted">{d.handledBy || d.dispatchedByName}{d.handledByCode ? ` (${d.handledByCode})` : ''}</div></div> },
     { key: 'cheques', header: 'Cheques', cell: (d: History['daks'][number]) => c.chequeReturns.filter((r) => r.dakId === d.dakId).map((r) => r.chequeNumber).join(', ') },
     { key: 'st', header: 'Postal status', cell: (d: History['daks'][number]) => <Badge tone={d.deliveryStatus === 'Delivered' ? 'success' : d.deliveryStatus === 'Returned' ? 'danger' : 'info'} dot>{d.deliveryStatus}</Badge> },
     { key: 'recv', header: 'Received by FR', cell: (d: History['daks'][number]) => (d.deliveredAt ? ddmmyyyy(new Date(new Date(d.deliveredAt).getTime() + 330 * 60_000).toISOString()) : d.returnReason ? <span className="text-danger-700">{d.returnReason}</span> : '—') },
   ]
 
   return (
-    <div className="flex flex-col gap-3">
+    <div data-crisp-page className={`flex flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader
         title={`${c.closureId} · ${c.atmId || c.siteId}`}
         breadcrumbs={[{ label: 'Projects', to: '/section/projects' }, { label: 'Site Closure & FNF', to: BASE }, { label: c.closureId }]}
@@ -118,11 +118,11 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
             {editable && (canProject || canFinance) ? <Button icon="shield" disabled={s.pending.length > 0} title={s.pending.join('; ')} onClick={() => setModal('request')}>Send for final approval</Button> : null}
             {awaiting && isApprover ? (
               <>
-                {signoff.hide ? null : <Button icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>}
-                <Button variant="secondary" icon="x" onClick={() => setModal('reject')}>Reject</Button>
+                {signoff.hide ? null : <Button variant="success-outline" icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>}
+                <Button variant="danger-outline" icon="x" onClick={() => setModal('reject')}>Reject</Button>
               </>
             ) : null}
-            {editable && canProject && !c.payment && !c.chequeReturns.some((r) => r.status !== 'Dak Returned') ? <Button variant="secondary" icon="ban" onClick={() => setModal('cancel')}>Cancel closure</Button> : null}
+            {editable && canProject && !c.payment && !c.chequeReturns.some((r) => r.status !== 'Dak Returned') ? <Button variant="danger-outline" icon="ban" onClick={() => setModal('cancel')}>Cancel closure</Button> : null}
           </div>
         }
       />
@@ -176,12 +176,12 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
         <CardHeader title="Closure formalities" icon="listChecks" />
         <ul className="divide-y divide-line">
           {c.checklist.map((i) => (
-            <li key={i.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-[13px]">
+            <li key={i.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-body">
               <Icon name={i.done ? 'checkCircle' : 'clock'} size={16} className={i.done ? 'text-success-600' : 'text-subtle'} />
-              <span className="min-w-48 flex-1 font-medium">{i.label}{i.auto ? <span className="ml-1.5 text-[11px] font-normal text-muted">(automatic)</span> : null}</span>
-              <span className="text-[12px] text-muted">{i.done ? `${i.by ?? ''}${i.at ? ` · ${fmtDateTime(i.at)}` : ''}${i.remark ? ` · ${i.remark}` : ''}` : 'Pending'}</span>
+              <span className="min-w-48 flex-1 font-medium">{i.label}{i.auto ? <span className="ml-1.5 text-caption font-normal text-muted">(automatic)</span> : null}</span>
+              <span className="text-label text-muted">{i.done ? `${i.by ?? ''}${i.at ? ` · ${fmtDateTime(i.at)}` : ''}${i.remark ? ` · ${i.remark}` : ''}` : 'Pending'}</span>
               {!i.auto && editable && canProject ? (
-                <Button size="sm" variant={i.done ? 'secondary' : 'primary'} loading={busy} onClick={() => act(() => post(`${P}/checklist`, { key: i.key, done: !i.done }), i.done ? 'Reopened' : 'Marked done', 'Checklist update failed')}>
+                <Button size="sm" variant={i.done ? 'edit-outline' : 'success-outline'} icon={i.done ? 'refresh' : 'check'} loading={busy} onClick={() => act(() => post(`${P}/checklist`, { key: i.key, done: !i.done }), i.done ? 'Reopened' : 'Marked done', 'Checklist update failed')}>
                   {i.done ? 'Reopen' : 'Mark done'}
                 </Button>
               ) : null}
@@ -199,13 +199,13 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
           action={
             editable && canProject ? (
               <div className="flex gap-2">
-                {!c.chequeReturns.length && !c.noChequesReason ? <Button size="sm" variant="secondary" onClick={() => setModal('noCheques')}>No cheque to return</Button> : null}
+                {!c.chequeReturns.length && !c.noChequesReason ? <Button size="sm" variant="secondary" icon="x" onClick={() => setModal('noCheques')}>No cheque to return</Button> : null}
                 <Button size="sm" icon="send" disabled={!picked.size} onClick={() => setModal('return')}>Return selected ({picked.size})</Button>
               </div>
             ) : null
           }
         />
-        {cheques.error ? <ErrorState message={cheques.error} onRetry={cheques.reload} /> : <DataTable columns={chequeCols} rows={cheques.data?.items ?? []} rowKey={(r: ChequeRow) => `${r.chequeRecordId}#${r.sn}`} loading={cheques.loading && !cheques.data} empty={<p className="px-4 py-6 text-center text-[13px] text-muted">No cheque records for this site / franchise.</p>} minWidth={760} />}
+        {cheques.error ? <ErrorState message={cheques.error} onRetry={cheques.reload} /> : <DataTable columns={chequeCols} rows={cheques.data?.items ?? []} rowKey={(r: ChequeRow) => `${r.chequeRecordId}#${r.sn}`} loading={cheques.loading && !cheques.data} empty={<p className="px-4 py-6 text-center text-body text-muted">No cheque records for this site / franchise.</p>} minWidth={760} />}
         {h.data.daks.length ? (
           <div className="border-t border-line">
             <p className="px-4 pt-3 text-xs font-semibold text-ink-soft">Postal dispatch (linked)</p>
@@ -223,7 +223,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
           action={
             editable && canFinance ? (
               <div className="flex gap-2">
-                {!c.payment ? <Button size="sm" variant={c.fnf ? 'secondary' : 'primary'} icon="edit" onClick={() => setModal('fnf')}>{c.fnf ? 'Recalculate' : 'Calculate FNF'}</Button> : null}
+                {!c.payment ? <Button size="sm" variant={c.fnf ? 'edit-outline' : 'primary'} icon="edit" onClick={() => setModal('fnf')}>{c.fnf ? 'Recalculate' : 'Calculate FNF'}</Button> : null}
                 {c.fnf && !c.payment ? <Button size="sm" icon="banknote" onClick={() => setModal('payment')}>Record payment</Button> : null}
               </div>
             ) : null
@@ -231,14 +231,14 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
         />
         {c.fnf ? (
           <div className="grid gap-3 p-4 lg:grid-cols-2">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-body">
               <tbody className="[&>tr>td]:py-1">
                 <tr><td className="text-muted">Security deposit received</td><td className="text-right">{inr(c.fnf.sdReceivedPaise)}</td></tr>
                 <tr><td className="text-muted">Less: already refunded</td><td className="text-right">{inr(c.fnf.sdRefundedPaise)}</td></tr>
                 <tr className="font-semibold"><td>Security deposit held</td><td className="text-right">{inr(c.fnf.sdNetPaise)}</td></tr>
                 {c.fnf.outstanding.map((l) => <tr key={l.lineId}><td className="text-muted">Less: {l.head}{l.ref ? ` (${l.ref})` : ''}{l.source === 'System' ? ' · auto' : ''}</td><td className="text-right text-danger-700">−{inr(l.amountPaise)}</td></tr>)}
                 {c.fnf.deductions.map((l) => <tr key={l.lineId}><td className="text-muted">Less: {l.head} — {l.remark}</td><td className="text-right text-danger-700">−{inr(l.amountPaise)}</td></tr>)}
-                <tr className="border-t border-line text-[14px] font-bold"><td className="pt-2">{c.fnf.direction}</td><td className="pt-2 text-right">{inr(Math.abs(c.fnf.netPaise))}</td></tr>
+                <tr className="border-t border-line text-body font-bold"><td className="pt-2">{c.fnf.direction}</td><td className="pt-2 text-right">{inr(Math.abs(c.fnf.netPaise))}</td></tr>
               </tbody>
             </table>
             <DetailList
@@ -254,7 +254,7 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
             />
           </div>
         ) : (
-          <p className="px-4 py-6 text-center text-[13px] text-muted">FNF not calculated yet.</p>
+          <p className="px-4 py-6 text-center text-body text-muted">FNF not calculated yet.</p>
         )}
       </Card>
 
@@ -263,9 +263,9 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
           <CardHeader title="Timeline" icon="clock" />
           <ol className="divide-y divide-line">
             {[...(c.timeline ?? [])].reverse().map((e, i) => (
-              <li key={i} className="px-4 py-2 text-[13px]">
+              <li key={i} className="px-4 py-2 text-body">
                 <div className="font-medium">{e.action}</div>
-                <div className="text-[12px] text-muted">{fmtDateTime(e.at)} · {e.by}{e.note ? ` — ${e.note}` : ''}</div>
+                <div className="text-label text-muted">{fmtDateTime(e.at)} · {e.by}{e.note ? ` — ${e.note}` : ''}</div>
               </li>
             ))}
           </ol>
@@ -274,9 +274,9 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
           <CardHeader title="Audit history" icon="history" />
           <ol className="max-h-96 divide-y divide-line overflow-auto">
             {[...h.data.audit].reverse().map((e, i) => (
-              <li key={i} className="px-4 py-2 text-[13px]">
+              <li key={i} className="px-4 py-2 text-body">
                 <div className="font-medium">{e.action}</div>
-                <div className="text-[12px] text-muted">{fmtDateTime(e.at)} · {e.actor?.name} ({e.actor?.role}){e.detail ? ` — ${e.detail}` : ''}</div>
+                <div className="text-label text-muted">{fmtDateTime(e.at)} · {e.actor?.name} ({e.actor?.role}){e.detail ? ` — ${e.detail}` : ''}</div>
               </li>
             ))}
           </ol>
@@ -307,7 +307,7 @@ function ReasonModal({ title, label, optional, busy, onClose, onSubmit }: { titl
   const [v, setV] = useState('')
   const ok = optional || v.trim().length >= 3
   return (
-    <Modal title={title} onClose={onClose} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!ok} onClick={() => onSubmit(v.trim())}>Save</Button></>}>
+    <Modal title={title} onClose={onClose} footer={<><Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!ok} onClick={() => onSubmit(v.trim())}>Save</Button></>}>
       <Field label={label} required={!optional}><Textarea value={v} maxLength={300} onChange={onSelect(setV)} autoFocus /></Field>
     </Modal>
   )
@@ -324,7 +324,7 @@ function ReturnModal({ count, busy, onClose, onSubmit }: { count: number; busy: 
       title={`Return ${count} cheque(s) to the FR`}
       description="Creates ONE outward dak in Postal & Courier (recipient: franchise; purpose: Cheque return – site closure). Its dispatch ID and tracking no. stay linked to each cheque."
       onClose={onClose}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button icon="send" loading={busy} disabled={!ok} onClick={() => onSubmit({ dispatchDate: f.dispatchDate, courierCompany: f.courierCompany.trim(), awb: f.awb.trim(), handledBy: f.handledBy.trim(), chargesPaise: Number.isFinite(toPaise(f.charges)) ? toPaise(f.charges) : 0, remarks: f.remarks.trim() })}>Create dak &amp; send</Button></>}
+      footer={<><Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button><Button icon="send" loading={busy} disabled={!ok} onClick={() => onSubmit({ dispatchDate: f.dispatchDate, courierCompany: f.courierCompany.trim(), awb: f.awb.trim(), handledBy: f.handledBy.trim(), chargesPaise: Number.isFinite(toPaise(f.charges)) ? toPaise(f.charges) : 0, remarks: f.remarks.trim() })}>Create dak &amp; send</Button></>}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Dispatch date" required><Input type="date" value={f.dispatchDate} max={todayIso()} onChange={onSelect((dispatchDate) => setF((x) => ({ ...x, dispatchDate })))} /></Field>
@@ -364,7 +364,7 @@ function FnfModal({ closureId, meta, current, busy, onClose, onSubmit }: { closu
           <Input inputMode="decimal" placeholder="₹" value={l.amount} onChange={onSelect((amount) => set((x) => x.map((y, j) => (j === i ? { ...y, amount } : y))))} aria-label="Amount" />
           <Input placeholder="Ref" value={l.ref} maxLength={60} onChange={onSelect((ref) => set((x) => x.map((y, j) => (j === i ? { ...y, ref } : y))))} aria-label="Reference" />
           <Input placeholder={needReason ? 'Reason (required)' : 'Remark'} value={l.remark} maxLength={300} onChange={onSelect((rm) => set((x) => x.map((y, j) => (j === i ? { ...y, remark: rm } : y))))} aria-label="Remark" />
-          <Button size="sm" variant="ghost" icon="trash" aria-label="Remove line" onClick={() => set((x) => x.filter((_, j) => j !== i))} />
+          <Button size="sm" variant="danger-outline" icon="trash" aria-label="Remove line" onClick={() => set((x) => x.filter((_, j) => j !== i))} />
         </div>
       ))}
     </div>
@@ -375,18 +375,18 @@ function FnfModal({ closureId, meta, current, busy, onClose, onSubmit }: { closu
       title="FNF calculation"
       size="lg"
       onClose={onClose}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!valid || !pv.data} onClick={() => onSubmit({ outstanding: lines(out), deductions: lines(ded), remark: remark.trim() || undefined })}>Save calculation</Button></>}
+      footer={<><Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!valid || !pv.data} onClick={() => onSubmit({ outstanding: lines(out), deductions: lines(ded), remark: remark.trim() || undefined })}>Save calculation</Button></>}
     >
       {pv.error ? <ErrorState message={pv.error} onRetry={pv.reload} /> : !pv.data ? <Loading /> : (
         <div className="grid gap-4">
-          <div className="grid gap-1 rounded-lg bg-sunken p-3 text-[13px]">
+          <div className="grid gap-1 rounded-lg bg-sunken p-3 text-body">
             <div className="flex justify-between"><span>Security deposit held ({pv.data.sd.records.join(', ') || 'no approved deposit'})</span><b>{inr(pv.data.sd.netPaise)}</b></div>
             {pv.data.outstanding.map((l) => <div key={l.ref} className="flex justify-between text-muted"><span>{l.head} ({l.ref}) · auto</span><span>−{inr(l.amountPaise)}</span></div>)}
           </div>
           {editor('Other outstanding (CLF / indent / payout recovery…)', outHeads, out, setOut, false)}
           {editor('Deductions (penalties, damages…)', dedHeads, ded, setDed, true)}
           <Field label="Remark"><Input value={remark} maxLength={500} onChange={onSelect(setRemark)} /></Field>
-          <div className={`rounded-lg p-3 text-[14px] font-bold ${net < 0 ? 'bg-danger-50 text-danger-700' : 'bg-success-50 text-success-700'}`}>
+          <div className={`rounded-lg p-3 text-body font-bold ${net < 0 ? 'bg-danger-50 text-danger-700' : 'bg-success-50 text-success-700'}`}>
             {net > 0 ? 'Payable to FR' : net < 0 ? 'Recoverable from FR' : 'Nil'}: {inr(Math.abs(net))}
           </div>
         </div>
@@ -408,7 +408,7 @@ function PaymentModal({ closure, meta, busy, onClose, onSubmit }: { closure: Clo
       title={fnf.direction === 'Recoverable from FR' ? 'Record FNF recovery' : 'Record FNF payment'}
       description={`${fnf.direction}: ${inr(Math.abs(fnf.netPaise))}`}
       onClose={onClose}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!ok || uploading} onClick={() => onSubmit({ date: f.date, amountPaise: Math.abs(fnf.netPaise), mode: f.mode, utr: f.utr.trim() || undefined, proofFileId: proof?.fileId, remark: f.remark.trim() || undefined })}>Save</Button></>}
+      footer={<><Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={!ok || uploading} onClick={() => onSubmit({ date: f.date, amountPaise: Math.abs(fnf.netPaise), mode: f.mode, utr: f.utr.trim() || undefined, proofFileId: proof?.fileId, remark: f.remark.trim() || undefined })}>Save</Button></>}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Payment date" required><Input type="date" value={f.date} min={closure.closureDate} max={todayIso()} onChange={onSelect((date) => setF((x) => ({ ...x, date })))} /></Field>
@@ -436,7 +436,7 @@ function PaymentModal({ closure, meta, busy, onClose, onSubmit }: { closure: Clo
               }
             }}
           />
-          {proof ? <p className="mt-1 text-[11px] text-success-700">Attached: {proof.name}</p> : null}
+          {proof ? <p className="mt-1 text-caption text-success-700">Attached: {proof.name}</p> : null}
         </Field>
         <Field label="Remark" className="sm:col-span-2"><Input value={f.remark} maxLength={500} onChange={onSelect((remark) => setF((x) => ({ ...x, remark })))} /></Field>
       </div>

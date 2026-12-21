@@ -180,19 +180,6 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Expense claims', to: '/hrms/expenses' }, ...(editing ? [{ label: claimNo!, to: `/hrms/expenses/${encodeURIComponent(claimNo!)}` }] : [])]}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" icon="x" onClick={() => nav(-1)} disabled={!!busy}>
-              Cancel
-            </Button>
-            <Button variant="secondary" size="sm" icon="fileText" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>
-              Save draft
-            </Button>
-            <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>
-              Submit for approval
-            </Button>
-          </>
-        }
       />
       {errors.form ? <Alert tone="error">{errors.form}</Alert> : null}
 
@@ -202,7 +189,7 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
             <CardHeader title="Claim type" icon="receipt" />
             <div className="px-4 py-3">
               {editing ? (
-                <p className="text-[13px] text-ink">{SEGMENT_LABEL[segment]}</p>
+                <p className="text-body text-ink">{SEGMENT_LABEL[segment]}</p>
               ) : (
                 <Tabs
                   chips
@@ -215,7 +202,7 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
                   tabs={SEGMENTS.map((s) => ({ value: s, label: SEGMENT_LABEL[s] }))}
                 />
               )}
-              <p className="mt-2 text-[12px] text-muted">
+              <p className="mt-2 text-label text-muted">
                 {segment === 'Office'
                   ? 'Office utilities, courier, speed post, mobile recharge and stationery.'
                   : segment === 'Field'
@@ -260,24 +247,38 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
                 },
               ]}
             />
-            {!u?.employeeId ? <p className="px-4 pb-3 text-[12px] text-muted">Your sign-in is not linked to an employee record, so department and designation are unknown.</p> : null}
+            {!u?.employeeId ? <p className="px-4 pb-3 text-label text-muted">Your sign-in is not linked to an employee record, so department and designation are unknown.</p> : null}
           </Card>
           <Card>
             <CardHeader title="Total" icon="wallet" />
             <div className="px-4 py-3">
-              <p className="text-[22px] font-semibold text-ink tabular-nums">{inr(total)}</p>
-              <p className="text-[12px] text-muted">
+              <p className="text-stat font-semibold text-ink tabular-nums">{inr(total)}</p>
+              <p className="text-label text-muted">
                 {lines.length} line{lines.length === 1 ? '' : 's'} · approval Senior → HR → Admin → Finance
               </p>
-              <label className="mt-3 flex items-start gap-2 text-[12px] text-ink-soft">
+              <label className="mt-3 flex items-start gap-2 text-label text-ink-soft">
                 <input type="checkbox" className="mt-0.5" checked={declared} onChange={(e: InputEv) => (setDeclared(e.target.checked), setErrors({}))} />
                 I declare these expenses were incurred for official work and the receipts are genuine.
               </label>
-              {errors.declared ? <p className="mt-1 text-[11px] text-danger-700">{errors.declared}</p> : null}
+              {errors.declared ? <p className="mt-1 text-caption text-danger-700">{errors.declared}</p> : null}
             </div>
           </Card>
         </div>
       </div>
+      {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
+      <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+        <Button size="sm" icon="x" onClick={() => nav(-1)} disabled={!!busy} variant="danger-outline">
+          Cancel
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" icon="fileText" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)} variant="brand-outline">
+            Save draft
+          </Button>
+          <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>
+            Submit for approval
+          </Button>
+        </div>
+      </Card>
     </div>
   )
 }
@@ -398,7 +399,7 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
         </Field>
       </div>
       {notes.length ? (
-        <p className="border-t border-line px-4 py-2 text-[12px] text-warning-700">
+        <p className="border-t border-line px-4 py-2 text-label text-warning-700">
           {notes.join(' ')} <span className="text-muted">{masterOnServer ? '(expense master rule; the claim cannot be saved until it is met)' : '(expense master rule on this browser; the server does not enforce it)'}</span>
         </p>
       ) : null}

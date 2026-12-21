@@ -87,7 +87,7 @@ export function ReportsCatalogue() {
       cell: (e) => (
         <span className="block min-w-0">
           <span className="block font-medium text-ink">{e.name}</span>
-          <span className="block max-w-[34rem] truncate text-[12px] text-muted" title={e.desc}>
+          <span className="block max-w-[34rem] truncate text-label text-muted" title={e.desc}>
             {e.desc}
           </span>
         </span>
@@ -101,14 +101,14 @@ export function ReportsCatalogue() {
       header: 'Data',
       cell: (e) =>
         e.kind !== 'Data report' ? (
-          <span className="text-[12px] text-muted">Live register</span>
+          <span className="text-label text-muted">Live register</span>
         ) : !apiEnabled || (live && !live.has(e.key)) ? (
           <Badge tone="warning">Sample data · as of {SAMPLE_DAY}</Badge>
         ) : (
-          <span className="text-[12px] text-muted">{e.source ?? 'Server'}</span>
+          <span className="text-label text-muted">{e.source ?? 'Server'}</span>
         ),
     },
-    { key: 'open', header: '', align: 'right', cell: (e) => <LinkButton to={e.to} size="sm" variant="secondary" iconRight="arrowRight">Open</LinkButton> },
+    { key: 'open', header: '', align: 'right', cell: (e) => <LinkButton to={e.to} size="sm" variant="brand-outline" iconRight="arrowRight">Open</LinkButton> },
   ]
   return (
     <>
@@ -336,14 +336,14 @@ export function ReportView() {
               </>
             ) : null}
             {def.gridTo ? (
-              <LinkButton size="sm" variant="secondary" to={def.gridTo} iconRight="externalLink">
+              <LinkButton size="sm" variant="brand-outline" to={def.gridTo} iconRight="externalLink">
                 Open module
               </LinkButton>
             ) : null}
           </>
         }
       />
-      <p className="mb-2 shrink-0 text-[12px] text-muted">
+      <p className="mb-2 shrink-0 text-label text-muted">
         {def.desc} · Source: {def.source ?? 'Switch MIS'}
       </p>
       {state.kind === 'sample' && apiEnabled ? <Alert tone="warning" className="mb-3">The server does not run this report yet. The rows below are sample data, not real records.{sampleNote}</Alert> : null}
@@ -401,7 +401,7 @@ function SaveViewModal({ open, onClose, view }: { open: boolean; onClose: () => 
       description={`${getReport(view.reportId)?.name ?? view.reportId} · ${rangeLabel(view.range === 'custom' ? 'all' : view.range)}${view.query ? ` · search “${view.query}”` : ''}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button icon="star" onClick={save}>
@@ -413,7 +413,7 @@ function SaveViewModal({ open, onClose, view }: { open: boolean; onClose: () => 
       <Field label="View name" required error={error} htmlFor="sv-name">
         <Input id="sv-name" value={name} invalid={!!error} placeholder="e.g. Pune network, this month" onChange={(e: React.ChangeEvent<HTMLInputElement>) => (setName(e.target.value), setError(''))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && save()} />
       </Field>
-      {view.range === 'custom' ? <p className="mt-2 text-[12px] text-muted">Custom dates are not kept in a saved view; it opens on all dates.</p> : null}
+      {view.range === 'custom' ? <p className="mt-2 text-label text-muted">Custom dates are not kept in a saved view; it opens on all dates.</p> : null}
     </Modal>
   )
 }
@@ -437,7 +437,7 @@ function SavedViewsModal({ open, onClose }: { open: boolean; onClose: () => void
             cell: (v: { name: string; reportId: string }) => (
               <span className="block">
                 <span className="block font-medium text-ink">{v.name}</span>
-                <span className="block text-[11px] text-muted">{getReport(v.reportId)?.name ?? v.reportId}</span>
+                <span className="block text-caption text-muted">{getReport(v.reportId)?.name ?? v.reportId}</span>
               </span>
             ),
           },
@@ -451,7 +451,7 @@ function SavedViewsModal({ open, onClose }: { open: boolean; onClose: () => void
               <span className="flex justify-end gap-1">
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="brand-outline"
                   onClick={() => {
                     const r = getReport(v.reportId)
                     const qs = new URLSearchParams({ ...(v.range && v.range !== 'all' ? { range: v.range } : {}), ...(v.query ? { q: v.query } : {}) }).toString()
@@ -461,7 +461,7 @@ function SavedViewsModal({ open, onClose }: { open: boolean; onClose: () => void
                 >
                   Open
                 </Button>
-                <Button size="sm" variant="ghost" icon="trash" onClick={() => (removeSavedView(v.id), toast.info('Saved view removed'))}>
+                <Button size="sm" variant="danger-outline" icon="trash" onClick={() => (removeSavedView(v.id), toast.info('Saved view removed'))}>
                   Remove
                 </Button>
               </span>
@@ -541,7 +541,7 @@ function SchedulesModal({ open, onClose, defaultReport = 'cash-reconciliation' }
                 cell: (s: Schedule) => (
                   <span className="block">
                     <span className="block font-medium text-ink">{name(s.reportId)}</span>
-                    <span className="block max-w-[16rem] truncate text-[11px] text-muted" title={s.recipients}>
+                    <span className="block max-w-[16rem] truncate text-caption text-muted" title={s.recipients}>
                       {s.recipients}
                     </span>
                   </span>
@@ -569,7 +569,7 @@ function SchedulesModal({ open, onClose, defaultReport = 'cash-reconciliation' }
                     >
                       {s.active ? 'Pause' : 'Resume'}
                     </Button>
-                    <Button size="sm" variant="ghost" icon="trash" onClick={() => guardAct('Reports', 'Export', 'remove schedules') && (apiEnabled ? setRemoving(s) : remove(s, ''))}>
+                    <Button size="sm" variant="danger-outline" icon="trash" onClick={() => guardAct('Reports', 'Export', 'remove schedules') && (apiEnabled ? setRemoving(s) : remove(s, ''))}>
                       Remove
                     </Button>
                   </span>
@@ -578,7 +578,7 @@ function SchedulesModal({ open, onClose, defaultReport = 'cash-reconciliation' }
             ]}
           />
         </div>
-        <p className="mt-4 mb-2 text-[13px] font-semibold text-ink">Add schedule</p>
+        <p className="mt-4 mb-2 text-body font-semibold text-ink">Add schedule</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Report" required error={errors.reportId} htmlFor="sch-report">
             <Select id="sch-report" invalid={!!errors.reportId} value={form.reportId} onChange={set('reportId')}>

@@ -368,7 +368,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                   <span className="block max-w-72">
                     <Badge tone={toneOf(r.pay)}>{r.pay === 'On Hold' ? 'On hold' : r.pay}</Badge>
                     {r.pay === 'Failed' ? (
-                      <span className="mt-1 block text-[11px] leading-snug text-ink-soft">
+                      <span className="mt-1 block text-caption leading-snug text-ink-soft">
                         {r.failReason ? <span className="block truncate" title={r.failReason}>Reason: {r.failReason}</span> : null}
                         {r.failSource === 'Manual' ? (
                           <span className="flex flex-wrap items-center gap-1">
@@ -386,8 +386,8 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                         ) : null}
                       </span>
                     ) : null}
-                    {r.pay === 'On Hold' && r.holdReason ? <span className="mt-1 block truncate text-[11px] text-warning-700" title={r.holdReason}>{r.holdReason}</span> : null}
-                    {r.pay === 'On Hold' && r.manualHold && r.holdBy === me ? <span className="mt-0.5 block text-[11px] text-muted">You held it. Another user must release it.</span> : null}
+                    {r.pay === 'On Hold' && r.holdReason ? <span className="mt-1 block truncate text-caption text-warning-700" title={r.holdReason}>{r.holdReason}</span> : null}
+                    {r.pay === 'On Hold' && r.manualHold && r.holdBy === me ? <span className="mt-0.5 block text-caption text-muted">You held it. Another user must release it.</span> : null}
                   </span>
                 )
               },
@@ -415,7 +415,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                     </Button>
                   </span>
                 ) : (
-                  <span className="font-mono text-[11px]">{r.utr ?? '—'}</span>
+                  <span className="font-mono text-caption">{r.utr ?? '—'}</span>
                 )
               },
             },
@@ -434,7 +434,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         description={apiEnabled ? 'Every ready line is sent; the server holds lines with an unverified account, a negative net, a pending adjustment or a manual hold.' : `${selected.length ? 'Selected' : 'All'} ready line(s).`}
         footer={
           <>
-            <Button variant="secondary" disabled={busy === 'release'} onClick={() => setRelOpen(null)}>
+            <Button variant="danger-outline" icon="x" disabled={busy === 'release'} onClick={() => setRelOpen(null)}>
               Cancel
             </Button>
             <Button icon="send" loading={busy === 'release'} disabled={!debitAccounts.length} onClick={() => void doRelease()}>
@@ -455,7 +455,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                   ))}
                 </Select>
               ) : (
-                <span className="flex flex-wrap items-center gap-2 text-[13px] text-warning-700">
+                <span className="flex flex-wrap items-center gap-2 text-body text-warning-700">
                   No company account is set up.
                   <LinkButton to="/system-configuration/company-settings" size="sm" variant="secondary">
                     Company settings
@@ -483,7 +483,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         description={`${selected.length ? `${selected.filter(failFilter).length} selected` : 'All released'} line(s) without a reconciled UTR. A second user must confirm a manual failure before the line is released again.`}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setFailOpen(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setFailOpen(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={busy === 'fail'} onClick={() => void markFailed()}>
@@ -506,7 +506,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         description={`${selected.length ? `${selected.filter(holdFilter).length} selected` : 'All ready or failed'} line(s). Held lines are skipped by the release; another user with the Approve right must release the hold.`}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setHoldOpen(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setHoldOpen(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={holdOpen?.busy} onClick={() => void doHold()}>
@@ -529,7 +529,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         description="Dual control: you confirm a failure entered by another user. The line is then sent again on the next release."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setConfirmFor(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setConfirmFor(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={confirmFor?.busy} onClick={() => void doConfirm()}>
@@ -553,7 +553,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         description="One payment per line: ATM ID, then UTR. Only released lines are updated."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setBulk(null)}>
+            <Button variant="danger-outline" icon="x" onClick={() => setBulk(null)}>
               Cancel
             </Button>
             <Button loading={busy === 'bulk'} onClick={() => void applyBulk()}>

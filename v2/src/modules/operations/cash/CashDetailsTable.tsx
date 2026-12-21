@@ -8,7 +8,7 @@ import { Input } from '~/ds/ui'
 import { inr, onSelect } from '../shared'
 import { CASH_TYPES, CASH_TYPE_DISPLAY, particularsOf, rowTotal, type CashDetails } from './extras'
 
-const TH = 'border-b border-brand-100 bg-brand-50 py-2 text-[11px] font-semibold text-brand-800'
+const TH = 'border-b border-brand-100 bg-brand-50 py-2 text-caption font-semibold text-brand-800'
 
 export function CashDetailsTable({ kind, value, onChange }: { kind: CashKind; value: CashDetails | undefined; onChange?: (next: CashDetails) => void }) {
   const rows = particularsOf(kind)
@@ -22,7 +22,7 @@ export function CashDetailsTable({ kind, value, onChange }: { kind: CashKind; va
   }
   return (
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[760px] table-fixed text-left text-[13px]">
+      <table className="w-full min-w-[760px] table-fixed text-left text-body">
         <colgroup>
           <col className="w-[26%]" />
           {CASH_TYPE_DISPLAY.map((t) => (

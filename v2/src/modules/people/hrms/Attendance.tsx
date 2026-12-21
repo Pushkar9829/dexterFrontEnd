@@ -150,7 +150,7 @@ export default function Attendance() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length}</span> {rows.length === 1 ? 'record' : 'records'}
           </p>
           <span className="flex-1" />
@@ -215,7 +215,7 @@ export default function Attendance() {
                 cell: (r: ApiRow) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink-soft" title={r.department}>{r.department}</span>
-                    <span className="block truncate text-[11px] text-muted" title={r.designation}>{r.designation ?? '—'}</span>
+                    <span className="block truncate text-caption text-muted" title={r.designation}>{r.designation ?? '—'}</span>
                   </span>
                 ),
               },
@@ -287,7 +287,7 @@ function MarkDialog({ open, date, onClose, onDone }: { open: boolean; date: stri
       description={`For ${fmtDay(date)}. The remark is kept in the attendance history.`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

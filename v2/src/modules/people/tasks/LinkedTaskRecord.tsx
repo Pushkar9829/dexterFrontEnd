@@ -143,7 +143,7 @@ export default function LinkedTaskRecord({ taskId }: { taskId: string }) {
             ...(f.extra ? [{ label: f.extra.label, value: f.extra.value || null }] : []),
           ]}
         />
-        <p className="border-t border-line px-4 py-3 text-[12px] text-muted">
+        <p className="border-t border-line px-4 py-3 text-label text-muted">
           {f.note}
           {f.link ? (
             <>

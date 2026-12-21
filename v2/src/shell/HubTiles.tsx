@@ -23,13 +23,13 @@ export function HubBox({ link, tone }: { link: NavLink; tone: string }) {
           <Icon name={link.icon || 'layers'} size={20} />
         </span>
         {badge ? (
-          <span className="rounded-full bg-brand-red px-1.5 text-[10.5px] leading-[18px] font-semibold text-white tabular-nums">{badge} unread</span>
+          <span className="rounded-full bg-brand-red px-1.5 text-caption leading-[18px] font-semibold text-white tabular-nums">{badge} unread</span>
         ) : (
           <Icon name="arrowRight" size={16} className="nv-box-go mt-1 opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
         )}
       </span>
-      <span className="nv-box-title mt-3 text-[14px] leading-snug font-semibold transition-colors">{link.label}</span>
-      <span className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-ink-soft">{descFor(link)}</span>
+      <span className="nv-box-title mt-3 text-body leading-snug font-semibold transition-colors">{link.label}</span>
+      <span className="mt-1 line-clamp-2 text-body leading-snug text-ink-soft">{descFor(link)}</span>
     </Link>
       {/* 18.12.2026: "i" on every box — the box's full description (the box itself shows two lines). */}
       <PageInfo className="!absolute top-3.5 right-3.5 z-10" title={link.label} heading="About this box" align="right">

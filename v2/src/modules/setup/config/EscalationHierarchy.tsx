@@ -241,7 +241,7 @@ export default function EscalationHierarchy() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-[13px] text-muted">
+      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
         Configure multi-level escalation hierarchy, incident routing paths and key operational contacts.
         {apiEnabled ? (
           <>
@@ -297,8 +297,8 @@ export default function EscalationHierarchy() {
                         <button key={n.id} type="button" onClick={() => setView(n)} className="rounded-lg border border-line bg-paper p-3 text-left transition hover:border-line-strong hover:shadow-sm">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-[11px] font-semibold text-brand-700 uppercase">{n.category}</p>
-                              <p className="mt-0.5 text-[13px] font-semibold text-ink">{n.role}</p>
+                              <p className="text-caption font-semibold text-brand-700 uppercase">{n.category}</p>
+                              <p className="mt-0.5 text-body font-semibold text-ink">{n.role}</p>
                             </div>
                             <Badge tone={LEVEL_TONE[lvl]}>{n.triggerTime}</Badge>
                           </div>
@@ -352,7 +352,7 @@ export default function EscalationHierarchy() {
         onClose={() => (busy ? undefined : setForm(null))}
         footer={
           <>
-            <Button variant="secondary" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
+            <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
             <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add contact'}</Button>
           </>
         }
@@ -404,7 +404,7 @@ export default function EscalationHierarchy() {
               <legend className="mb-1 text-xs font-medium text-ink-soft">Channels</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-lg border border-line p-2.5">
                 {channelOpts.map((c) => (
-                  <label key={c.value} className="flex items-center gap-1.5 text-[12px]">
+                  <label key={c.value} className="flex items-center gap-1.5 text-label">
                     <input
                       type="checkbox"
                       checked={form.channels.includes(c.value)}
@@ -421,7 +421,7 @@ export default function EscalationHierarchy() {
                 <legend className="mb-1 text-xs font-medium text-ink-soft">Workflow modules (escalation e-mail at this level)</legend>
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-lg border border-line p-2.5">
                   {WF_MODULES.map((m) => (
-                    <label key={m} className="flex items-center gap-1.5 text-[12px]">
+                    <label key={m} className="flex items-center gap-1.5 text-label">
                       <input
                         type="checkbox"
                         checked={form.modules.includes(m)}

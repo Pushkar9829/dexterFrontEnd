@@ -114,7 +114,7 @@ function DlrSummary({ kind }: { kind: DlrKind }) {
   const sortHead = (key: SortKey, label: string) => (
     <button type="button" className="inline-flex items-center gap-1 hover:text-brand-900" onClick={() => setSort((s) => (s?.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null))}>
       {label}
-      <span className="text-[10px] text-muted">{sort?.key === key ? (sort.dir === 1 ? '▲' : '▼') : '↕'}</span>
+      <span className="text-caption text-muted">{sort?.key === key ? (sort.dir === 1 ? '▲' : '▼') : '↕'}</span>
     </button>
   )
   const onExport = () => {
@@ -145,8 +145,8 @@ function DlrSummary({ kind }: { kind: DlrKind }) {
     >
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-ink">{NAME[kind]} Summary</span>
-          <span className="text-[12px] text-muted">{rows.length} ATMs</span>
+          <span className="text-body font-semibold text-ink">{NAME[kind]} Summary</span>
+          <span className="text-label text-muted">{rows.length} ATMs</span>
           <SearchInput className="w-full sm:w-56" value={q} onChange={(v: string) => update({ q: v })} placeholder="Search ATM ID" aria-label="Search ATM ID" />
           <Select className="w-52!" value={fr} onChange={onSelect((franchise) => update({ franchise }))} aria-label="Franchise Name">
             <option value="">All franchises</option>
@@ -284,7 +284,7 @@ export function DlrDetailPage({ kind }: { kind: DlrKind }) {
 
 const Banner = ({ children }: { children: ReactNode }) => <Alert tone="info">{children}</Alert>
 const WideLine = ({ left, right }: { left: string; right: string }) => (
-  <div className="mb-3 flex flex-wrap justify-between gap-2 text-[12px]">
+  <div className="mb-3 flex flex-wrap justify-between gap-2 text-label">
     <span className="text-muted">{left}</span>
     <span className="font-semibold text-brand-700">{right}</span>
   </div>
@@ -325,7 +325,7 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
       </LinkButton>
       {canEdit ? (
         editing ? null : (
-          <Button variant="secondary" size="sm" icon="edit" onClick={() => setEditing(true)}>
+          <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
             Edit sheet
           </Button>
         )

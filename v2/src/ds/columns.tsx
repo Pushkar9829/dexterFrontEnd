@@ -57,11 +57,11 @@ function ColumnPicker({ columns, hidden, onToggle, onReset, onShowAll }: { colum
           setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((o) => !o)
         }}
-        className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 text-[13px] font-medium whitespace-nowrap text-ink-soft transition hover:bg-sunken"
+        className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 text-body font-medium whitespace-nowrap text-ink-soft transition hover:bg-sunken"
       >
         <Icon name="layers" size={14} />
         Columns
-        <span className="rounded-full bg-sunken px-1.5 text-[11px] tabular-nums text-muted">
+        <span className="rounded-full bg-sunken px-1.5 text-caption tabular-nums text-muted">
           {shown}/{columns.length}
         </span>
       </button>
@@ -69,13 +69,13 @@ function ColumnPicker({ columns, hidden, onToggle, onReset, onShowAll }: { colum
         <div role="menu" style={{ top: pos.top, right: pos.right }} className="fixed z-50 w-56 rounded-lg border border-line bg-paper py-1 shadow-xl">
           <div className="scrollbar-thin max-h-72 overflow-y-auto">
             {columns.map((c) => (
-              <label key={c.key} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] text-ink hover:bg-sunken">
+              <label key={c.key} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-body text-ink hover:bg-sunken">
                 <input type="checkbox" checked={!hidden.includes(c.key)} onChange={() => onToggle(c.key)} />
                 {c.header}
               </label>
             ))}
           </div>
-          <div className="mt-1 flex justify-between border-t border-line px-3 pt-1.5 pb-1 text-[12px]">
+          <div className="mt-1 flex justify-between border-t border-line px-3 pt-1.5 pb-1 text-label">
             <button type="button" className="font-medium text-brand-700 hover:underline" onClick={onShowAll}>
               Show all
             </button>

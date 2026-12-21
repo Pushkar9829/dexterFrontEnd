@@ -30,7 +30,7 @@ function OtcForm({ token }: { token: string }) {
       <>
         <PageHeader title="OTC link" breadcrumbs={[...CRUMBS, { label: 'OTC link' }]} />
         <Card className="p-6">
-          <EmptyState icon="alertTriangle" title="This OTC link is invalid or has been withdrawn" action={<LinkButton to="/operations/eod/crm" variant="secondary" size="sm">Open the EOD master</LinkButton>} />
+          <EmptyState icon="alertTriangle" title="This OTC link is invalid or has been withdrawn" action={<LinkButton to="/operations/crm-eod-request" variant="brand-outline" size="sm">Open the EOD master</LinkButton>} />
         </Card>
       </>
     )
@@ -44,8 +44,8 @@ function OtcForm({ token }: { token: string }) {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Generate OTC (one-time code)" breadcrumbs={[...CRUMBS, { label: r.id, to: `/operations/eod/record/${r.id}` }, { label: 'OTC' }]} />
-      <p className="text-[13px] text-muted">For the franchise's authorised user. The code is generated once, linked to the EOD and then shown view-only.</p>
+      <PageHeader title="Generate OTC (one-time code)" breadcrumbs={[...CRUMBS, { label: r.id, to: `/operations/crm-eod-request/record/${r.id}` }, { label: 'OTC' }]} />
+      <p className="text-body text-muted">For the franchise's authorised user. The code is generated once, linked to the EOD and then shown view-only.</p>
       <div className="grid max-w-4xl gap-3 md:grid-cols-2">
         <Card>
           <CardHeader title="EOD reference" />
@@ -67,16 +67,16 @@ function OtcForm({ token }: { token: string }) {
               <div className="flex items-center gap-3 rounded-lg bg-brand-50 p-4">
                 <Icon name="lock" size={20} className="text-brand-600" />
                 <div>
-                  <div className="font-mono text-2xl font-bold tracking-wider text-brand-700">{r.otc.code}</div>
-                  <div className="text-[12px] text-muted">
+                  <div className="font-mono text-stat font-bold tracking-wider text-brand-700">{r.otc.code}</div>
+                  <div className="text-label text-muted">
                     Generated {when(r.otc.generatedAt)} by {r.otc.generatedBy} ({r.otc.designation})
                   </div>
                 </div>
               </div>
-              <p className="text-[12px] text-muted">
+              <p className="text-label text-muted">
                 Linked to {r.id} / docket {r.docket?.no}. It cannot be edited or regenerated.
               </p>
-              <LinkButton to={`/operations/eod/record/${r.id}`} variant="secondary" size="sm" iconRight="arrowRight">
+              <LinkButton to={`/operations/crm-eod-request/record/${r.id}`} variant="secondary" size="sm" iconRight="arrowRight">
                 Back to the EOD record
               </LinkButton>
             </div>

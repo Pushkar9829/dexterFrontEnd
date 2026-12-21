@@ -32,7 +32,7 @@ export default function PvcRecord() {
           { label: 'Legal documents', to: rq('/legal', a.report) },
           { label: 'Police verification (PVC)', to: back },
         ]}
-        title={`PVC · ${r.siteId}`}
+        title={r.siteId ? `PVC · ${r.siteId}` : r.pvcId}
         meta={<StatusPill status={r.status} />}
         actions={
           <>
@@ -44,12 +44,12 @@ export default function PvcRecord() {
               </Button>
             ) : null}
             {a.remove && !locked ? (
-              <Button size="sm" variant="danger-soft" icon="trash" onClick={() => setDeleting(true)}>
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => setDeleting(true)}>
                 Delete
               </Button>
             ) : null}
             {a.edit && !locked ? (
-              <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" icon="edit">
+              <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" variant="edit-outline" icon="edit">
                 {r.status === 'Not Generated' ? 'Generate' : 'Edit'}
               </LinkButton>
             ) : null}
@@ -86,7 +86,7 @@ export default function PvcRecord() {
         </Card>
         <Card>
           <CardHeader title="Certificate file" icon="file" />
-          <div className="px-4 py-3 text-[13px]">
+          <div className="px-4 py-3 text-body">
             {r.fileName ? (
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1">
@@ -158,7 +158,7 @@ function RequestModification({ open, pvcId, onClose, onDone }: { open: boolean; 
       description={pvcId}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button loading={busy} onClick={submit}>

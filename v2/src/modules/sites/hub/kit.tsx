@@ -5,7 +5,7 @@ import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { apiEnabled, uploadFile } from '@/lib/api'
 import { loadCategories, loadMasterAudit, loadNetwork, loadSites, useMasterLoad } from '@/data/network'
-import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Button, Card, CardHeader, DataTable as DsTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Segmented, Select, StatCard, Textarea } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Alert, Button, Card, CardHeader, DataTable as DsTable, EmptyState, ErrorState, Field, Input, Loading, PageHeader, Pagination, SearchInput, Segmented, Select, Textarea } from '~/ds/ui'
 import { Tabs as DsTabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { FilterField, FiltersButton } from '~/modules/setup/workflow/shared'
@@ -17,7 +17,8 @@ type Slice = 'sites' | 'categories' | 'network' | 'audit'
 /** Re-reads the given master-data slices from the server (API mode). */
 export const refreshSlices = (which: Slice[]) =>
   Promise.all(which.map((w) => (w === 'sites' ? loadSites(true) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(true) : loadMasterAudit()))).catch(() => undefined)
-export function PageShell({ title, sub, actions, children, back = true, refresh }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean; refresh?: Slice[] }) {
+// info: page text shown in the (i) button next to the breadcrumbs instead of a line under the header (20.12.2026)
+export function PageShell({ title, sub, info, actions, children, back = true, refresh }: { title: string; sub?: ReactNode; info?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean; refresh?: Slice[] }) {
   const head = refresh ? (
     <>
       <Button variant="secondary" size="sm" icon="refresh" onClick={() => void refreshSlices(refresh)}>
@@ -31,8 +32,7 @@ export function PageShell({ title, sub, actions, children, back = true, refresh 
   return (
     <div data-crisp-page className={`space-y-4 pb-8 ${CRISP_SCOPE}`}>
       <div>
-        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={head} />
-        {sub ? <p className="-mt-2 max-w-4xl text-[13px] text-muted">{sub}</p> : null}
+        <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={head} info={info ?? sub} />
       </div>
       {children}
     </div>
@@ -53,7 +53,7 @@ function HubLoadInner({ which, onRetry, children }: { which: ('sites' | 'categor
 
 // ── Tabs (state kept by the page) ───────────────────────────────────────────
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void }) {
-  return <DsTabs chips className="!mb-0" tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
+  return <DsTabs chips className="!mb-3" tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
 }
 
 // ── Toolbar: search + filters + download ────────────────────────────────────
@@ -80,7 +80,7 @@ export function FilterSelect({ label, value, onChange, options, all = 'All', inP
 export function DateFilter({ label, value, onChange, inPanel = false }: { label: string; value: string; onChange: (v: string) => void; inPanel?: boolean }) {
   if (inPanel) return <Input type="date" value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label} />
   return (
-    <span className="flex shrink-0 items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" title={label}>
+    <span className="flex shrink-0 items-center gap-1.5 text-label whitespace-nowrap text-muted" title={label}>
       {label}
       <Input type="date" className="w-36!" value={value} onChange={(e: Ev) => onChange(e.target.value)} aria-label={label} />
     </span>
@@ -104,7 +104,7 @@ export function TableBar({ search, onSearch, placeholder = 'Search…', children
   const ph = /^search/i.test(placeholder) ? placeholder : `Search ${placeholder.charAt(0).toLowerCase()}${placeholder.slice(1)}`
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-      {count != null ? <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">{count}</p> : null}
+      {count != null ? <p className="shrink-0 text-body whitespace-nowrap text-muted">{count}</p> : null}
       <span className="min-w-0 flex-1" />
       {lead ?? null}
       <SearchInput className="w-60 min-w-40 shrink" value={search} onChange={onSearch} placeholder={ph === 'Search …' || ph === 'Search search…' ? 'Search…' : ph} aria-label="Search" />
@@ -177,8 +177,8 @@ export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the
 export function MiniTable({ headers, children }: { headers: string[]; children: ReactNode }) {
   return (
     <div className="max-h-[420px] overflow-auto rounded-lg border border-line">
-      <table className="w-full text-left text-[12px]">
-        <thead className="sticky top-0 bg-brand-50 text-[11px] font-semibold text-brand-800">
+      <table className="w-full text-left text-label">
+        <thead className="sticky top-0 bg-brand-50 text-caption font-semibold text-brand-800">
           <tr>
             {headers.map((h) => (
               <th key={h} className="px-3 py-1.5 whitespace-nowrap">
@@ -194,14 +194,16 @@ export function MiniTable({ headers, children }: { headers: string[]; children: 
 }
 
 // ── Form helpers ────────────────────────────────────────────────────────────
+// 20.12.2026 (UI): Cancel (red outline) instead of Back; Save draft brand outline; Submit filled
 export function FormActions({ onDraft, onSubmit, onBack, submitLabel = 'Submit', disabled }: { onDraft: () => void; onSubmit: () => void; onBack?: () => void; submitLabel?: string; disabled?: boolean }) {
   const navigate = useNavigate()
   return (
-    <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-      <Button variant="secondary" icon="arrowLeft" onClick={onBack ?? (() => navigate('/master-data'))}>
-        Back
+    // 20.12.2026 (UI): the standard form bar: Cancel on the left, Save draft + Submit on the right, pinned to the bottom of the form card
+    <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-[14px] border-t border-line bg-paper px-4 py-3 [&>*:first-child]:mr-auto">
+      <Button variant="danger-outline" icon="x" onClick={onBack ?? (() => navigate('/master-data'))}>
+        Cancel
       </Button>
-      <Button variant="secondary" icon="file" onClick={onDraft} disabled={disabled}>
+      <Button variant="brand-outline" icon="file" onClick={onDraft} disabled={disabled}>
         Save draft
       </Button>
       <Button icon="send" onClick={onSubmit} disabled={disabled}>
@@ -220,13 +222,20 @@ export function Panel({ title, sub, children, action, className = '' }: { title:
   )
 }
 
-const STAT_TONE = { red: 'warning', amber: 'warning', green: 'success', blue: 'info' } as const
+const STAT_DOT = { red: 'bg-danger-500', amber: 'bg-warning-500', green: 'bg-success-500', blue: 'bg-info-500' } as const
 /** Row of figures. */
 export function StatStrip({ items }: { items: { label: string; value: ReactNode; tone?: 'red' | 'amber' | 'green' | 'blue' }[] }) {
+  // 20.12.2026 (client): compact figure tiles — fixed width, one short row each, instead of full-width cards
   return (
-    <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${items.length > 4 ? 'xl:grid-cols-8' : ''}`}>
+    <div className="flex flex-wrap gap-2">
       {items.map((i) => (
-        <StatCard key={i.label} label={i.label} value={i.value} tone={i.tone ? STAT_TONE[i.tone] : undefined} />
+        <div key={i.label} className="flex w-48 min-w-0 items-center justify-between gap-2 rounded-lg border border-line bg-paper px-3 py-2 shadow-card">
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-medium text-muted">
+            {i.tone ? <span className={`h-2 w-2 shrink-0 rounded-full ${STAT_DOT[i.tone]}`} /> : null}
+            {i.label}
+          </span>
+          <span className="text-page leading-6 font-semibold text-ink tabular-nums">{i.value ?? '—'}</span>
+        </div>
       ))}
     </div>
   )
@@ -247,7 +256,8 @@ export function ReadOnlyNote({ text }: { text: string }) {
 export function TextField({ label, required, error, hint, className, ...props }: { label: string; required?: boolean; error?: string; hint?: string; className?: string } & Record<string, unknown>) {
   return (
     <Field label={label} required={required} error={error} hint={hint} className={className}>
-      <Input invalid={!!error} {...props} />
+      {/* 20.12.2026 (UI): auto-filled fields read as read-only (grey), not as inputs to type in */}
+      <Input invalid={!!error} {...props} className={props.readOnly ? 'cursor-default bg-sunken text-ink-soft focus:ring-0' : undefined} />
     </Field>
   )
 }
@@ -279,7 +289,7 @@ export function PickField({ label, required, value, onChange, options, error, pl
 export function SiteFetchBox({ site, frName, extra }: { site?: { siteId: string; atmId: string; projectId: string; frId: string; location: string; state: string }; frName: string; extra?: ReactNode }) {
   if (!site) return null
   return (
-    <div className="grid gap-x-6 gap-y-2 rounded-lg border border-success-600/20 bg-success-50/60 px-4 py-3 text-[12px] sm:grid-cols-3">
+    <div className="grid gap-x-6 gap-y-2 rounded-lg border border-success-600/20 bg-success-50/60 px-4 py-3 text-label sm:grid-cols-3">
       <div><span className="text-muted">Site ID</span><div className="font-semibold text-ink">{site.siteId}</div></div>
       <div><span className="text-muted">Project ID</span><div className="font-semibold text-ink">{site.projectId || '—'}</div></div>
       <div><span className="text-muted">Franchise</span><div className="font-semibold text-ink">{frName}</div></div>
@@ -324,7 +334,7 @@ export function FilePick({ value, onChange, accept, maxMb = 5, purpose, entity, 
           e.preventDefault()
           pick(e.dataTransfer.files?.[0])
         }}
-        className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-left text-[13px] text-brand-700 hover:border-brand-500"
+        className="flex w-full items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-left text-body text-brand-700 hover:border-brand-500"
       >
         <Icon name="file" size={15} />
         {value ? (
@@ -335,7 +345,7 @@ export function FilePick({ value, onChange, accept, maxMb = 5, purpose, entity, 
           <span>Click to upload or drag a file · up to {maxMb} MB</span>
         )}
       </button>
-      {value?.error ? <p className="mt-1 text-[11px] text-danger-700">{value.error}</p> : null}
+      {value?.error ? <p className="mt-1 text-caption text-danger-700">{value.error}</p> : null}
       <input
         ref={input}
         type="file"

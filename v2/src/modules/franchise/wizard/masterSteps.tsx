@@ -41,7 +41,7 @@ export const MASTER_ICON: Record<string, string> = { A: 'building', B: 'fileText
 function SystemValue({ num, label, value, empty }: { num: number; label: string; value: string; empty: string }) {
   return (
     <Field label={lbl(num, label)}>
-      <div className="flex min-h-8 items-center gap-2 rounded-lg border border-line bg-sunken/60 px-2.5 py-1 text-[13px]">
+      <div className="flex min-h-8 items-center gap-2 rounded-lg border border-line bg-sunken/60 px-2.5 py-1 text-body">
         <Icon name="lock" size={13} className="shrink-0 text-subtle" />
         {value ? <span className="font-mono text-ink">{value}</span> : <span className="text-muted">{empty}</span>}
       </div>
@@ -300,7 +300,7 @@ export function MasterAgreementConsent({ c }: { c: Ctx }) {
               <div key={d.key}>
                 <label className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 ${c.form[d.key] ? 'border-brand-500/40 bg-brand-50/50' : err ? 'border-danger-600/60' : 'border-line'} ${c.readOnly ? '' : 'cursor-pointer'}`}>
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={!!c.form[d.key]} disabled={c.readOnly} onChange={(e) => c.set({ [d.key]: e.target.checked } as Partial<ApplicationForm>)} />
-                  <span className="text-[13px]">
+                  <span className="text-body">
                     <span className="font-medium text-ink">
                       {lbl(d.num, d.title)}
                       <span className="ml-0.5 text-danger-600">*</span>
@@ -308,7 +308,7 @@ export function MasterAgreementConsent({ c }: { c: Ctx }) {
                     <span className="mt-0.5 block text-xs leading-5 text-muted">{d.desc}</span>
                   </span>
                 </label>
-                {err ? <p className="mt-1 text-[11px] text-danger-700" role="alert">{err}</p> : null}
+                {err ? <p className="mt-1 text-caption text-danger-700" role="alert">{err}</p> : null}
               </div>
             )
           })}
@@ -397,16 +397,16 @@ export function MasterReviewChecklist({ c }: { c: Ctx }) {
     <div className="space-y-5">
       <StepIntro num="12" title="Final Submission Checklist" sub="Multi-stage readiness checks and final application dispatch status." info="Review summary of key application parameters and verify all checklist items before submitting." />
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Stat label="Franchise tier" value={<span className="text-[13px]">{f.franchiseCategory || '—'}</span>} />
-        <Stat label="Territory" value={<span className="text-[13px]">{[f.state, f.district].filter(Boolean).join(' · ') || '—'}</span>} />
-        <Stat label="Legal entity" value={<span className="block truncate text-[13px]">{f.legalBusinessName || f.franchiseName || 'Not specified'}</span>} />
-        <Stat label="Authorized signatory" value={<span className="block truncate text-[13px]">{f.applicantAuthorizedPersonName || 'Not specified'}</span>} />
+        <Stat label="Franchise tier" value={<span className="text-body">{f.franchiseCategory || '—'}</span>} />
+        <Stat label="Territory" value={<span className="text-body">{[f.state, f.district].filter(Boolean).join(' · ') || '—'}</span>} />
+        <Stat label="Legal entity" value={<span className="block truncate text-body">{f.legalBusinessName || f.franchiseName || 'Not specified'}</span>} />
+        <Stat label="Authorized signatory" value={<span className="block truncate text-body">{f.applicantAuthorizedPersonName || 'Not specified'}</span>} />
       </div>
       <Group title="10-point pre-submission readiness checklist" aside="S. No. 155 – 164 · verify each prerequisite before submission">
         <div className="divide-y divide-line rounded-lg border border-line">
           {CHECKLIST.map((item) => (
             <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <span className="text-[13px] text-ink">{lbl(item.num, item.label)}</span>
+              <span className="text-body text-ink">{lbl(item.num, item.label)}</span>
               <Pills options={['Yes', 'No', 'N/A'] as const} value={(f[item.key] || '') as 'Yes' | 'No' | 'N/A' | ''} disabled={c.readOnly} onChange={(v) => c.set({ [item.key]: v } as Partial<ApplicationForm>)} />
             </div>
           ))}

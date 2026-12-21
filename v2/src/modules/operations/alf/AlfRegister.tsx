@@ -27,7 +27,7 @@ const AlfStatus = ({ status }: { status: string }) => (
     {status}
   </Badge>
 )
-const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading' }]
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading-overview' }]
 
 export default function AlfRegister() {
   const [params] = useSearchParams()
@@ -119,7 +119,7 @@ function RegisterList() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
+      <PageHeader info="Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master."
         title="ALF register"
         singleLine
         breadcrumbs={[...CRUMBS, { label: 'ALF register' }]}
@@ -154,13 +154,10 @@ function RegisterList() {
           </>
         }
       />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-[12px] text-muted" title="Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.">
-        Request, verification, disbursement, cash loading mapping, recovery / adjustment and outstanding. The ALF master is linked to the cash loading master.
-      </p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{shown.length.toLocaleString('en-IN')}</span> {shown.length === 1 ? 'request' : 'requests'}
           </p>
           <span className="flex-1" />
@@ -213,20 +210,20 @@ function RegisterList() {
             columns={[
               { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.id}</span> },
               { key: 'date', header: 'Request date', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{day(r.requestDate)}</span> },
-              { key: 'atm', header: 'ATM / site', cell: (r: AlfRecord) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-[11px] text-muted">{r.siteId}</span></span> },
+              { key: 'atm', header: 'ATM / site', cell: (r: AlfRecord) => <span className="block whitespace-nowrap"><span className="block font-medium">{r.atmId}</span><span className="block text-caption text-muted">{r.siteId}</span></span> },
               { key: 'fr', header: 'Franchise', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate" title={r.franchiseName}>{r.franchiseName}</span> },
               { key: 'req', header: 'Requested', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{inr(r.requestedAmount)}</span> },
               { key: 'app', header: 'Approved', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{r.approvedAmount != null ? inr(r.approvedAmount) : '—'}</span> },
               { key: 'purpose', header: 'Purpose', cell: (r: AlfRecord) => <span className="block max-w-[14rem] truncate" title={r.purpose}>{r.purpose}</span> },
               { key: 'out', header: 'Outstanding', align: 'right', cell: (r: AlfRecord) => <span className="whitespace-nowrap tabular-nums">{r.approvedAmount != null ? inr(outstandingOf(r)) : '—'}</span> },
-              { key: 'cl', header: 'CL mapping', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate text-[12px]" title={r.clRefs.join(', ') || undefined}>{r.clRefs.join(', ') || '—'}</span> },
+              { key: 'cl', header: 'CL mapping', cell: (r: AlfRecord) => <span className="block max-w-[12rem] truncate text-label" title={r.clRefs.join(', ') || undefined}>{r.clRefs.join(', ') || '—'}</span> },
               { key: 'st', header: 'Status', cell: (r: AlfRecord) => <AlfStatus status={r.status} /> },
             ]}
           />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {/* outstanding by franchise: one slim strip */}
-            <div className="flex shrink-0 items-center gap-x-5 overflow-x-auto border-b border-line bg-sunken px-3 py-1.5 text-[12px] whitespace-nowrap text-muted">
+            <div className="flex shrink-0 items-center gap-x-5 overflow-x-auto border-b border-line bg-sunken px-3 py-1.5 text-label whitespace-nowrap text-muted">
               {byFranchise.map(([name, x]) => (
                 <span key={name} title={`${name}: ${x.count} open ALF · ${inr(x.amount)}${x.overdue > 0 ? ` · ${x.overdue} overdue` : ''}`}>
                   <span className="text-ink">{name}</span> {x.count} · <span className="font-medium text-danger-700 tabular-nums">{inr(x.amount)}</span>
@@ -323,7 +320,7 @@ function AlfRecordPage({ id }: { id: string }) {
           <>
             {rec.status === 'Draft' && canCreateRole(role) ? (
               <>
-                <Button size="sm" variant="secondary" icon="edit" onClick={() => navigate(`/operations/alf/new?edit=${rec.id}`)}>
+                <Button size="sm" variant="edit-outline" icon="edit" onClick={() => navigate(`/operations/alf/new?edit=${rec.id}`)}>
                   Edit
                 </Button>
                 <Button size="sm" icon="send" loading={busy === 'submit'} onClick={() => void act('submit', () => submitAlf(rec.id), `${rec.id} submitted. A verification task was created.`)}>
@@ -332,7 +329,7 @@ function AlfRecordPage({ id }: { id: string }) {
               </>
             ) : null}
             {rec.status === 'Submitted' && chainVerify ? (
-              <Button size="sm" icon="shield" loading={busy === 'verify'} onClick={() => void act('verify', () => verifyAlf(rec.id), `${rec.id} verified. Submit it for email next.`)}>
+              <Button variant="success-outline" size="sm" icon="shield" loading={busy === 'verify'} onClick={() => void act('verify', () => verifyAlf(rec.id), `${rec.id} verified. Submit it for email next.`)}>
                 Verify (CRM / Ops)
               </Button>
             ) : null}
@@ -342,7 +339,7 @@ function AlfRecordPage({ id }: { id: string }) {
               </Button>
             ) : null}
             {rec.status === 'Verified' && rec.emailSubmittedAt && chainApprove ? (
-              <Button size="sm" icon="wallet" onClick={() => setModal('disburse')}>
+              <Button variant="success-outline" size="sm" icon="wallet" onClick={() => setModal('disburse')}>
                 Approve and record disbursement
               </Button>
             ) : null}
@@ -427,12 +424,12 @@ function AlfRecordPage({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2 p-4">
           {rec.clRefs.length ? (
             rec.clRefs.map((c) => (
-              <Link key={c} to={`/operations/cash-loading/register?record=${c}`} className="rounded-md border border-warning-600/30 bg-warning-50 px-2 py-1 text-[12px] font-medium text-warning-700 hover:underline">
+              <Link key={c} to={`/operations/cash-loading-register?record=${c}`} className="rounded-md border border-warning-600/30 bg-warning-50 px-2 py-1 text-label font-medium text-warning-700 hover:underline">
                 {c}
               </Link>
             ))
           ) : (
-            <p className="text-[13px] text-muted">Not mapped yet.</p>
+            <p className="text-body text-muted">Not mapped yet.</p>
           )}
         </div>
       </Card>
@@ -452,8 +449,8 @@ function AlfRecordPage({ id }: { id: string }) {
             ).map(([k, by, at]) => [k, by ?? '—', at ? when(at) : '—'])}
             empty=""
           />
-          <p className="border-t border-line px-4 pt-3 text-[12px] font-semibold text-ink">History</p>
-          <ol className="space-y-2 px-4 py-3 text-[13px]">
+          <p className="border-t border-line px-4 pt-3 text-label font-semibold text-ink">History</p>
+          <ol className="space-y-2 px-4 py-3 text-body">
             {rec.statusLog.map((s, i) => (
               <li key={`${s.at}-${i}`}>
                 <AlfStatus status={s.status} /> <span className="text-ink-soft">by {s.by}</span> <span className="text-muted">· {when(s.at)}</span>
@@ -464,7 +461,7 @@ function AlfRecordPage({ id }: { id: string }) {
         </Card>
         <Card>
           <CardHeader title="Tasks and emails" />
-          <div className="p-4 text-[13px]">
+          <div className="p-4 text-body">
             {!tasks.length && !emails.length ? <p className="text-muted">No workflow events yet.</p> : null}
             <ul className="space-y-1.5">
               {tasks.map((t) => (
@@ -508,7 +505,7 @@ function ActionModal({ title, description, confirm, danger, disabled, onConfirm,
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
             loading={busy}
@@ -620,8 +617,8 @@ function MappingModal({ rec, onClose }: { rec: AlfRecord; onClose: () => void })
       onClose={onClose}
       onConfirm={() => run(mapCashLoading(rec.id, sel), `${rec.id} mapped to ${sel.length} cash loading record(s)`)}
     >
-      {!options.length ? <p className="text-[13px] text-muted">No cash loading records exist for this ATM yet.</p> : null}
-      <ul className="divide-y divide-line text-[13px]">
+      {!options.length ? <p className="text-body text-muted">No cash loading records exist for this ATM yet.</p> : null}
+      <ul className="divide-y divide-line text-body">
         {options.map((c) => (
           <li key={c.id}>
             <label className="flex cursor-pointer items-center gap-2 py-2">

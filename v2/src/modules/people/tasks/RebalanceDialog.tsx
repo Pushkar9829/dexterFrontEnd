@@ -91,7 +91,7 @@ export function RebalanceDialog({ open, onClose, onDone }: { open: boolean; onCl
       description="Move open tasks from one person to others. Each new assignee is notified; the SLA is not reset."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="users" loading={busy} disabled={!picked.length || !to.length} onClick={submit}>
@@ -139,7 +139,7 @@ export function RebalanceDialog({ open, onClose, onDone }: { open: boolean; onCl
 
         {from ? (
           <div className="rounded-lg border border-line">
-            <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-[12px]">
+            <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-label">
               <input
                 type="checkbox"
                 aria-label="Select all tasks"
@@ -155,10 +155,10 @@ export function RebalanceDialog({ open, onClose, onDone }: { open: boolean; onCl
                   <label className="flex cursor-pointer items-center gap-2 px-3 py-2 hover:bg-sunken">
                     <input type="checkbox" checked={picked.includes(t.taskId)} onChange={() => setPicked((x) => toggleIn(x, t.taskId))} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-ink">
+                      <span className="block truncate text-body text-ink">
                         <span className="tabular-nums">{t.taskId}</span> · {t.title}
                       </span>
-                      <span className="block text-[11px] text-muted">
+                      <span className="block text-caption text-muted">
                         {STATUS_LABEL[t.status]} · due {fmtDateTime(t.dueAt)} · {slaLine(t.sla)}
                       </span>
                     </span>
@@ -166,7 +166,7 @@ export function RebalanceDialog({ open, onClose, onDone }: { open: boolean; onCl
                   </label>
                 </li>
               ))}
-              {!loading && tasks && !tasks.length ? <li className="px-3 py-4 text-center text-[13px] text-muted">{name(from)} has no open tasks.</li> : null}
+              {!loading && tasks && !tasks.length ? <li className="px-3 py-4 text-center text-body text-muted">{name(from)} has no open tasks.</li> : null}
             </ul>
           </div>
         ) : null}

@@ -35,9 +35,9 @@ export function entityHref(id?: string, label?: string): string | undefined {
   const v = id.trim().toUpperCase()
   const enc = encodeURIComponent(v)
   if (/^WT-\d+$/.test(v) || /^TSK-\d+$/.test(v) || /^MNT-\d+$/.test(v)) return `/tasks/my/${enc}`
-  if (/^SITE-/.test(v)) return `/master-data/sites/${enc}`
+  if (/^SITE-/.test(v)) return `/projects/site-master/${enc}`
   if (/^PRJ-/.test(v)) return `/projects/active/${enc}`
-  if (/^FR-APP-/.test(v)) return `/onboarding/applications/${enc}`
+  if (/^FR-APP-/.test(v)) return `/franchise/registrations/${enc}`
   if (/^FR-[A-Z]{2}-\d+$/.test(v)) return `/franchise/master-data/${enc}`
   if (/^CMP-\d+$/.test(v)) return `/operations/complaints/${enc}`
   if (/^CHQ-/.test(v)) return `/legal/cheques/${enc}`

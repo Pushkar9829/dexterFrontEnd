@@ -131,7 +131,7 @@ export function AttachmentPicker({ value, onChange, onBusy, disabled }: { value:
       {value.length ? (
         <ul className="space-y-1">
           {value.map((f) => (
-            <li key={f.fileId} className="flex items-center gap-2 rounded-md border border-line px-2 py-1 text-[12px]">
+            <li key={f.fileId} className="flex items-center gap-2 rounded-md border border-line px-2 py-1 text-label">
               <Icon name="file" size={14} />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <span className="text-muted">{fileSize(f.size)}</span>
@@ -142,12 +142,12 @@ export function AttachmentPicker({ value, onChange, onBusy, disabled }: { value:
           ))}
         </ul>
       ) : null}
-      <label className={`inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-medium text-brand-700 hover:underline ${busy || disabled ? 'pointer-events-none opacity-60' : ''}`}>
+      <label className={`inline-flex cursor-pointer items-center gap-1.5 text-label font-medium text-brand-700 hover:underline ${busy || disabled ? 'pointer-events-none opacity-60' : ''}`}>
         <Icon name="plus" size={14} />
         {busy ? 'Uploading…' : 'Attach files'}
         <input type="file" className="sr-only" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={pick} disabled={busy || disabled} />
       </label>
-      <span className="ml-2 text-[11px] text-muted">PDF, JPG or PNG</span>
+      <span className="ml-2 text-caption text-muted">PDF, JPG or PNG</span>
     </div>
   )
 }

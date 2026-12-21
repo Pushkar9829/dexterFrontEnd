@@ -126,7 +126,7 @@ function descendants(id: string, list: Employee[]): Set<string> {
 function Footer({ busy, onClose, onSave, label = 'Save', danger = false }: { busy: boolean; onClose: () => void; onSave: () => void; label?: string; danger?: boolean }) {
   return (
     <>
-      <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
+      <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>Cancel</Button>
       <Button variant={danger ? 'danger' : 'primary'} icon={danger ? 'user' : 'check'} loading={busy} onClick={onSave}>{label}</Button>
     </>
   )
@@ -214,7 +214,7 @@ function EmailModal({ emp, h, onClose }: { emp: Employee; h: HierarchyState; onC
         </Field>
         <div>
           <div className="mb-1 text-xs font-medium text-ink-soft">Email ID history</div>
-          <ul className="divide-y divide-line rounded-lg border border-line text-[12px]">
+          <ul className="divide-y divide-line rounded-lg border border-line text-label">
             {[...emp.emailHistory].reverse().map((x) => (
               <li key={`${x.email}-${x.from}`} className="flex justify-between gap-2 px-3 py-1.5">
                 <span>{x.email}</span>
@@ -265,10 +265,10 @@ function ExitModal({ emp, h, openTasks, onClose }: { emp: Employee; h: Hierarchy
       footer={<Footer busy={busy} onClose={onClose} onSave={() => void save()} label="Confirm exit" danger />}
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-3 gap-2 text-center text-[12px]">
-          <div className="rounded-lg bg-sunken p-2"><div className="text-lg font-semibold text-ink">{openTasks}</div>open tasks</div>
-          <div className="rounded-lg bg-sunken p-2"><div className="text-lg font-semibold text-ink">{owned.length}</div>module owner mappings</div>
-          <div className="rounded-lg bg-sunken p-2"><div className="text-lg font-semibold text-ink">{reports}</div>direct reports</div>
+        <div className="grid grid-cols-3 gap-2 text-center text-label">
+          <div className="rounded-lg bg-sunken p-2"><div className="text-page font-semibold text-ink">{openTasks}</div>open tasks</div>
+          <div className="rounded-lg bg-sunken p-2"><div className="text-page font-semibold text-ink">{owned.length}</div>module owner mappings</div>
+          <div className="rounded-lg bg-sunken p-2"><div className="text-page font-semibold text-ink">{reports}</div>direct reports</div>
         </div>
         <Field label="Replacement / reporting manager" required error={error.rep} htmlFor="ex-rep">
           <Select id="ex-rep" invalid={!!error.rep} value={rep} onChange={(e: { target: { value: string } }) => (setRep(val(e)), setError((x) => ({ ...x, rep: undefined })))}>
@@ -279,7 +279,7 @@ function ExitModal({ emp, h, openTasks, onClose }: { emp: Employee; h: Hierarchy
         <Field label="Reason" required error={error.reason} htmlFor="ex-reason">
           <Textarea id="ex-reason" invalid={!!error.reason} value={reason} placeholder="Resigned / transferred / role change…" onChange={(e: { target: { value: string } }) => (setReason(val(e)), setError((x) => ({ ...x, reason: undefined })))} />
         </Field>
-        <p className="text-[11px] text-muted">All of the above move to the replacement. Sent emails, actions and audit history stay under {emp.name}'s name; historical records are never rewritten.</p>
+        <p className="text-caption text-muted">All of the above move to the replacement. Sent emails, actions and audit history stay under {emp.name}'s name; historical records are never rewritten.</p>
       </div>
     </Modal>
   )
@@ -305,7 +305,7 @@ function MiniToolbar({ title, search, onSearch, filter, onDownload, extra }: { t
   )
 }
 
-const TH = 'border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold whitespace-nowrap text-brand-800'
+const TH = 'border-b border-brand-100 bg-brand-50 px-4 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
 const TD = 'border-b border-line px-4 py-2 align-middle'
 
 // ── Module owners ──
@@ -353,7 +353,7 @@ function OwnersTab({ h }: { h: HierarchyState }) {
         <Empty />
       ) : (
         <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-[13px]">
+          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left text-body">
             <thead>
               <tr>
                 <th className={TH}>Module</th>
@@ -443,7 +443,7 @@ function MatrixTab({ h }: { h: HierarchyState }) {
         <Empty />
       ) : (
         <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-[13px]">
+          <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-body">
             <thead>
               <tr>
                 <th className={TH}>Level</th>
@@ -458,7 +458,7 @@ function MatrixTab({ h }: { h: HierarchyState }) {
                   <td className={`${TD} font-semibold`}>L{r.level}</td>
                   <td className={TD}>
                     <Input disabled={!canEdit} invalid={!!errs[i]} value={r.designation} onChange={(e: { target: { value: string } }) => upd(i, { designation: val(e) })} className="w-64!" aria-label={`L${r.level} designation`} />
-                    {errs[i] ? <div className="mt-1 text-[11px] text-danger-700">{errs[i]}</div> : null}
+                    {errs[i] ? <div className="mt-1 text-caption text-danger-700">{errs[i]}</div> : null}
                   </td>
                   <td className={TD}>
                     <Input disabled={!canEdit} type="number" min={0} max={720} value={r.afterHours} onChange={(e: { target: { value: string } }) => upd(i, { afterHours: val(e) })} className="w-28!" aria-label={`L${r.level} hours`} />
@@ -472,7 +472,7 @@ function MatrixTab({ h }: { h: HierarchyState }) {
       )}
       {canEdit ? (
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-3">
-          <label className="mr-auto flex items-center gap-2 text-[12px] text-ink-soft">
+          <label className="mr-auto flex items-center gap-2 text-label text-ink-soft">
             <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} /> Apply the same levels to all {WF_MODULES.length} modules
           </label>
           <Button variant="secondary" disabled={busy} onClick={() => (setDraft(load(mod)), setErrs({}))}>Undo</Button>
@@ -499,10 +499,10 @@ function ResolverTab({ h }: { h: HierarchyState }) {
               {WF_MODULES.map((m) => <option key={m} value={m}>{m}</option>)}
             </Select>
           </Field>
-          <p className="text-[12px] text-muted">
+          <p className="text-label text-muted">
             Owner: <b className="text-ink">{owner ? empLabel(owner) : 'Not mapped — falls back to Admin'}</b>
           </p>
-          <p className="text-[11px] text-muted">Live: uses the current hierarchy, follows replacements of exited employees, and the escalation hours of this module.</p>
+          <p className="text-caption text-muted">Live: uses the current hierarchy, follows replacements of exited employees, and the escalation hours of this module.</p>
         </div>
       </Card>
       <Card className="p-4">
@@ -513,17 +513,17 @@ function ResolverTab({ h }: { h: HierarchyState }) {
             return (
               <li key={r.level}>
                 {i > 0 ? (
-                  <div className="flex items-center gap-2 py-1 pl-5 text-[11px] text-subtle">
+                  <div className="flex items-center gap-2 py-1 pl-5 text-caption text-subtle">
                     <Icon name="chevronDown" size={13} /> if still pending {r.afterHours} h after due
                   </div>
                 ) : null}
                 <div className={`flex items-center gap-4 rounded-lg border px-4 py-3 ${e ? 'border-line' : 'border-dashed border-warning-600/40 bg-warning-50/50'}`}>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-[12px] font-semibold text-white">L{r.level}</span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-label font-semibold text-white">L{r.level}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] text-muted">{r.designation}</div>
-                    <div className="text-[13px] font-semibold text-ink">{e ? `${e.name} · ${e.designation}` : fallback ? `No higher level — stays with ${fallback.name}` : 'Not resolved'}</div>
+                    <div className="text-caption text-muted">{r.designation}</div>
+                    <div className="text-body font-semibold text-ink">{e ? `${e.name} · ${e.designation}` : fallback ? `No higher level — stays with ${fallback.name}` : 'Not resolved'}</div>
                   </div>
-                  <span className="hidden text-[12px] text-ink-soft sm:block">{(e ?? fallback)?.email ?? '—'}</span>
+                  <span className="hidden text-label text-ink-soft sm:block">{(e ?? fallback)?.email ?? '—'}</span>
                 </div>
               </li>
             )

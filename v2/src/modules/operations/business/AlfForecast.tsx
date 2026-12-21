@@ -206,7 +206,7 @@ export default function AlfForecast({ defaultTab = 'forecast' }: { defaultTab?: 
           <Button icon="search" onClick={runSearch}>
             Search
           </Button>
-          <Button variant="secondary" icon="refresh" onClick={reset}>
+          <Button variant="edit-outline" icon="refresh" onClick={reset}>
             Reset
           </Button>
         </div>
@@ -419,7 +419,7 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
             </Button>
             {entry.id ? (
               <Button
-                variant="secondary"
+                variant="danger-outline" icon="x"
                 onClick={() => {
                   setEntry(EMPTY)
                   setErr({})
@@ -442,7 +442,7 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
 
       <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
-          <span className="text-[13px] font-semibold text-ink">ALF forecast list</span>
+          <span className="text-body font-semibold text-ink">ALF forecast list</span>
           <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search by ATM ID, city, bank…" aria-label="Search ALF" />
           <span className="ml-auto" />
           <Button size="sm" variant="secondary" icon="send" loading={busy === 'submit'} onClick={() => void submitSelected()}>
@@ -451,7 +451,7 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
           <Button size="sm" variant="secondary" icon="file" onClick={() => downloadCsv('alf_bulk_upload_template', ['ATM ID', 'ALF Type', 'Funding Start Date', 'Funding Reversal Date', 'Amount', 'Remarks'], [['MPZ06423', 'Monthly', '2026-12-01', '2026-12-05', '200000', 'Monthly ALF as per request']])}>
             Template
           </Button>
-          <label className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 text-[12px] font-medium text-ink hover:bg-sunken ${busy === 'upload' ? 'pointer-events-none opacity-60' : ''}`}>
+          <label className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-paper px-2.5 text-label font-medium text-ink hover:bg-sunken ${busy === 'upload' ? 'pointer-events-none opacity-60' : ''}`}>
             {busy === 'upload' ? 'Uploading…' : 'Bulk upload'}
             <input
               type="file"
@@ -488,10 +488,10 @@ function ForecastTab({ url, rows, all, siteOf, locOf }: { url: Url; rows: AlfRow
               ...PIN_ACTIONS,
               cell: (r: AlfRow) => (
                 <span className="flex gap-1 whitespace-nowrap">
-                  <Button size="sm" variant="secondary" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => edit(r)}>
+                  <Button size="sm" icon="edit" aria-label={`Edit ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => edit(r)} variant="edit-outline">
                     Edit
                   </Button>
-                  <Button size="sm" variant="danger-outline" icon="trash" aria-label={`Delete ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => setDeleting(r)}>
+                  <Button size="sm" icon="trash" aria-label={`Delete ${r.atmId}`} disabled={r.status === 'Submitted'} onClick={() => setDeleting(r)} variant="danger-outline">
                     Delete
                   </Button>
                 </span>
@@ -555,7 +555,7 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
           <span className="ml-auto" />
           {canDecide ? (
             <>
-              <Button size="sm" variant="secondary" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
+              <Button size="sm" variant="success-outline" icon="check" loading={busy === 'bulk-Approved'} onClick={() => void decide([...sel], 'Approved', 'bulk-Approved')}>
                 Approve ({sel.size})
               </Button>
               <Button size="sm" variant="danger-outline" icon="x" loading={busy === 'bulk-Rejected'} onClick={() => void decide([...sel], 'Rejected', 'bulk-Rejected')}>
@@ -588,10 +588,10 @@ function ApprovalTab({ url, rows, makerOf }: { url: Url; rows: AlfRow[]; makerOf
                 const block = checkerBlock(makerOf(r.id))
                 return (
                   <span className="flex gap-1 whitespace-nowrap" title={block ?? undefined}>
-                    <Button size="sm" variant="primary" icon="check" aria-label={`Approve ${r.atmId}`} disabled={!!block} loading={busy === `a-${r.id}`} onClick={() => void decide([r.id], 'Approved', `a-${r.id}`)}>
+                    <Button size="sm" icon="check" aria-label={`Approve ${r.atmId}`} disabled={!!block} loading={busy === `a-${r.id}`} onClick={() => void decide([r.id], 'Approved', `a-${r.id}`)} variant="success-outline">
                       Approve
                     </Button>
-                    <Button size="sm" variant="danger-outline" icon="x" aria-label={`Reject ${r.atmId}`} disabled={!!block} loading={busy === `r-${r.id}`} onClick={() => void decide([r.id], 'Rejected', `r-${r.id}`)}>
+                    <Button size="sm" icon="x" aria-label={`Reject ${r.atmId}`} disabled={!!block} loading={busy === `r-${r.id}`} onClick={() => void decide([r.id], 'Rejected', `r-${r.id}`)} variant="danger-outline">
                       Reject
                     </Button>
                   </span>
@@ -667,7 +667,7 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
             header: 'Maker / checker',
             cell: (r: AlfRow) => {
               const m = metaFor(r.id)
-              return <span className="text-[12px]">{m.maker}{m.checker ? ` / ${m.checker}` : ''}</span>
+              return <span className="text-label">{m.maker}{m.checker ? ` / ${m.checker}` : ''}</span>
             },
           },
           {
@@ -675,7 +675,7 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
             header: 'Last action',
             cell: (r: AlfRow) => {
               const h = metaFor(r.id).history[0]
-              return h ? <span className="text-[12px]">{h.action} · {dmyTime(h.at)}</span> : '—'
+              return h ? <span className="text-label">{h.action} · {dmyTime(h.at)}</span> : '—'
             },
           },
           {

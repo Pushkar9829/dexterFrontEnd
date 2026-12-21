@@ -59,7 +59,7 @@ export function StartInstallation({ appId, initialSiteId, initialExecutive, onCl
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button icon="building" onClick={save} loading={busy}>

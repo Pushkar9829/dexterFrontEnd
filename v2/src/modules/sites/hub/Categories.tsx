@@ -178,11 +178,11 @@ export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: C
             render: (i: CategoryItem) =>
               editAmt?.code === i.code ? (
                 <span className="flex items-center gap-1.5">
-                  <input aria-label="SD amount in rupees" className="h-8 w-28 rounded-md border border-line px-2 text-[13px] tabular-nums" value={editAmt.v} onChange={(e) => setEditAmt({ code: i.code, v: e.target.value })} />
+                  <input aria-label="SD amount in rupees" className="h-8 w-28 rounded-md border border-line px-2 text-body tabular-nums" value={editAmt.v} onChange={(e) => setEditAmt({ code: i.code, v: e.target.value })} />
                   <Button size="sm" loading={busy === `amt-${i.code}`} onClick={() => void saveAmount(i)}>
                     Save
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditAmt(null)}>
+                  <Button size="sm" variant="danger-outline" icon="x" onClick={() => setEditAmt(null)}>
                     Cancel
                   </Button>
                 </span>
@@ -206,7 +206,7 @@ export function CategoryPanel({ catKey, items, adding, onCloseAdd }: { catKey: C
       ...PIN_ACTIONS,
       render: (i) =>
         admin ? (
-          <Button size="sm" variant={i.active ? 'danger-outline' : 'secondary'} icon="power" loading={busy === i.code} disabled={!!busy} onClick={() => toggle(i)}>
+          <Button size="sm" variant={i.active ? 'danger-outline' : 'success-outline'} icon="power" loading={busy === i.code} disabled={!!busy} onClick={() => toggle(i)}>
             {i.active ? 'Deactivate' : 'Activate'}
           </Button>
         ) : (

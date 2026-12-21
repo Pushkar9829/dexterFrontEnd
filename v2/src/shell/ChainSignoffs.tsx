@@ -75,7 +75,7 @@ export function ChainSignoffs({
   return (
     <Card className={className}>
       <CardHeader title="Approval sign-offs" description="Collected before the step runs — the last approver completes it." />
-      <div className="space-y-3 px-4 py-3 text-[13px]">
+      <div className="space-y-3 px-4 py-3 text-body">
         {items.map((x) => (
           <div key={x.binding}>
             <p className="font-medium text-ink">{x.label}</p>

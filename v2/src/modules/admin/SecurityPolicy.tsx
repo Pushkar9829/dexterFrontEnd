@@ -180,10 +180,10 @@ export default function SecurityPolicyPage() {
   )
   const bool = (k: K, note?: string) => (
     <div className="flex items-start justify-between gap-3 py-2">
-      <div className="min-w-0 text-[13px] text-ink">
+      <div className="min-w-0 text-body text-ink">
         {label(k)}
-        {note ? <p className="text-[11px] text-muted">{note}</p> : null}
-        {errors[k] ? <p className="text-[11px] text-danger-700">{errors[k]}</p> : null}
+        {note ? <p className="text-caption text-muted">{note}</p> : null}
+        {errors[k] ? <p className="text-caption text-danger-700">{errors[k]}</p> : null}
       </div>
       <Switch checked={!!form[k]} onChange={(v: boolean) => set(k, v as never)} label={LABELS[k]} />
     </div>
@@ -311,7 +311,7 @@ export default function SecurityPolicyPage() {
         meta={<Badge>Applied {fmtDT(live.updatedAt)} by {live.updatedBy}</Badge>}
         singleLine
         actions={
-          <Button variant="secondary" size="sm" icon="refresh" disabled={apiEnabled && loadState.loading} onClick={() => setConfirmReset(true)}>
+          <Button variant="edit-outline" size="sm" icon="refresh" disabled={apiEnabled && loadState.loading} onClick={() => setConfirmReset(true)}>
             Reset to defaults
           </Button>
         }
@@ -388,12 +388,12 @@ export default function SecurityPolicyPage() {
               {bool('totpEnabled')}
               {bool('passkeyEnabled', 'Optional additional verification.')}
             </div>
-            <p className="mt-3 mb-1 text-[12px] font-medium text-ink-soft">MFA per role (spec: mandatory for every role)</p>
+            <p className="mt-3 mb-1 text-label font-medium text-ink-soft">MFA per role (spec: mandatory for every role)</p>
             <div className="grid gap-x-6 sm:grid-cols-2">
               {mfaRoles.map((r) => (
-                <div key={r} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-ink">
+                <div key={r} className="flex items-center justify-between gap-3 py-1.5 text-body text-ink">
                   <span>
-                    {r} <span className="text-[11px] text-muted">· {form.mfaRequired[r] ? 'Mandatory' : 'Optional'}</span>
+                    {r} <span className="text-caption text-muted">· {form.mfaRequired[r] ? 'Mandatory' : 'Optional'}</span>
                   </span>
                   <Switch checked={!!form.mfaRequired[r]} onChange={(v: boolean) => set('mfaRequired', { ...form.mfaRequired, [r]: v })} label={`MFA for ${r}`} />
                 </div>
@@ -468,7 +468,7 @@ export default function SecurityPolicyPage() {
         <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 460px))' }} />
         <Card className={cx('sticky bottom-0 z-10 shrink-0', CRISP_CARD)}>
           <div className="flex flex-wrap items-start gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1 text-[12px] text-muted">
+            <div className="min-w-0 flex-1 text-label text-muted">
               {pending.length === 0 ? 'No unapplied changes.' : `${pending.length} unapplied change${pending.length === 1 ? '' : 's'}:`}
               {pending.length ? (
                 <ul className="mt-1 max-h-28 list-disc overflow-y-auto pl-5 text-ink">
@@ -479,10 +479,10 @@ export default function SecurityPolicyPage() {
               ) : null}
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <Button variant="secondary" icon="x" onClick={discard} disabled={!pending.length && !draft}>
+              <Button variant="danger-outline" icon="x" onClick={discard} disabled={!pending.length && !draft}>
                 Discard changes
               </Button>
-              <Button variant="secondary" icon="fileText" onClick={saveDraft} disabled={notLoaded}>
+              <Button icon="fileText" onClick={saveDraft} disabled={notLoaded} variant="brand-outline">
                 Save draft
               </Button>
               <Button icon="check" loading={busy} disabled={notLoaded} title={notLoaded ? (loadState.loading ? 'Loading from the server…' : 'Load the policy from the server first') : undefined} onClick={submit}>

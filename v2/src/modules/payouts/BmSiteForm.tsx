@@ -13,7 +13,7 @@ import { useFranchises } from '@/data/franchises'
 import { siteByAtm, useNetwork, useSites } from '@/data/network'
 import { businessStore, logPayout, nowIso, useBusiness, type BmSite } from '@/data/payout'
 import { FRANCHISEE_BM_REJECTION, actor, checkerBlock, clearDraft, eligibleEntities, getDraft, metaOf, saveDraft, touchMeta, useBmLocal } from '@/pages/payout/business/bmStore'
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading } from '~/ds/ui'
+import { FORM_BAR, Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading } from '~/ds/ui'
 import { BmFrame } from './bm'
 import { Status, dateTime, useFirstLoad } from './shared'
 import { FIn, FSel, FileField } from './table'
@@ -295,19 +295,20 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
           <FIn label="Effective to" type="date" value={f.effectiveTo} error={errors.effectiveTo} min={f.effectiveFrom || undefined} onChange={(v) => set('effectiveTo', v)} hint="Leave blank for an open-ended mapping." />
           <FileField label="Supporting agreement" required value={f.agreement} onChange={(v) => set('agreement', v)} error={errors.agreement} entity="PayoutRecord" purpose="bm-site-agreement" accept=".pdf,.jpg,.jpeg,.png" maxMb={10} />
         </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">
-          <Button variant="secondary" icon="arrowLeft" onClick={() => navigate(LIST)} disabled={Boolean(busy)}>Back</Button>
-          <Button variant="secondary" icon="file" disabled={Boolean(busy)} onClick={() => { saveDraft(draftKey, f); toast('Draft saved') }}>Save draft</Button>
+        
+      </Card>
+      <div className={FORM_BAR}>
+          <Button variant="danger-outline" icon="arrowLeft" onClick={() => navigate(LIST)} disabled={Boolean(busy)}>Back</Button>
+          <Button variant="brand-outline" icon="file" disabled={Boolean(busy)} onClick={() => { saveDraft(draftKey, f); toast('Draft saved') }}>Save draft</Button>
           <Button icon="send" onClick={onSubmit} loading={busy === 'submit'} disabled={Boolean(busy) && busy !== 'submit'}>{isNew ? 'Submit for approval' : 'Submit changes'}</Button>
         </div>
-      </Card>
 
       {existing && meta ? (
         <div className="grid gap-3 lg:grid-cols-[1fr_1.4fr]">
           <Card className="overflow-hidden">
             <CardHeader title="Approval (maker-checker)" description={`Maker: ${meta.maker}${meta.checker ? ` · Checker: ${meta.checker} (${dateTime(meta.checkedAt)})` : ''}`} />
             <div className="space-y-3 p-4">
-              <div className="flex items-center gap-2 text-[13px]">Current status: <Status value={existing.approval} /></div>
+              <div className="flex items-center gap-2 text-body">Current status: <Status value={existing.approval} /></div>
               {existing.approval === 'Pending' ? (
                 <>
                   {block ? <Alert tone="warning">{block}</Alert> : null}
@@ -317,7 +318,7 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
                   </div>
                 </>
               ) : (
-                <p className="text-[12px] text-muted">Any change to this mapping sends it back to Pending.</p>
+                <p className="text-label text-muted">Any change to this mapping sends it back to Pending.</p>
               )}
             </div>
           </Card>
@@ -325,11 +326,11 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
             <CardHeader title="Mapping history" description="Previous mappings are preserved." icon="history" />
             <div className="p-4">
               {meta.history.length === 0 ? (
-                <p className="text-[12px] text-muted">Original mapping effective {existing.effectiveFrom} — no changes recorded.</p>
+                <p className="text-label text-muted">Original mapping effective {existing.effectiveFrom} — no changes recorded.</p>
               ) : (
                 <ol className="space-y-2">
                   {meta.history.map((h, i) => (
-                    <li key={h.at + i} className="rounded-lg border border-line bg-sunken/60 px-3 py-2 text-[12px]">
+                    <li key={h.at + i} className="rounded-lg border border-line bg-sunken/60 px-3 py-2 text-label">
                       <div className="flex flex-wrap justify-between gap-2">
                         <b className="text-ink">{h.action}</b>
                         <span className="text-muted">{dateTime(h.at)} · {h.by}</span>
@@ -351,7 +352,7 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="mb-1 text-xs font-medium text-ink-soft">{label}</div>
-      <div className="flex h-8 items-center truncate text-[13px] text-ink">{value}</div>
+      <div className="flex h-8 items-center truncate text-body text-ink">{value}</div>
     </div>
   )
 }

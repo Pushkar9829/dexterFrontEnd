@@ -42,7 +42,7 @@ export function DownloadMenu({ items }: { items: { label: string; icon?: string;
               key={it.label}
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink hover:bg-sunken"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-body text-ink hover:bg-sunken"
               onClick={() => {
                 setOpen(false)
                 it.onClick()

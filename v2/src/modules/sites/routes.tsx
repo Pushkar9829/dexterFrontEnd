@@ -3,6 +3,7 @@
 // (installation/*); v1 mounts them as plain routes, so these plain routes take precedence.
 import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
+import { MovedRedirect } from '~/lib/MovedRedirect'
 
 const SitesList = lazy(() => import('./SitesList'))
 const SiteRecord = lazy(() => import('./SiteRecord'))
@@ -26,21 +27,29 @@ export const routes = (
     <Route path="/master-data/overview" element={<MasterOverview />} />
     {/* Site setup tracker merged into the Sites & Projects Overview. */}
     <Route path="/master-data/setup-tracker" element={<Navigate to="/section/projects/overview#setup-tracker" replace />} />
-    <Route path="/master-data/engineers" element={<EngineerMapping />} />
-    <Route path="/master-data/managers" element={<ManagerMapping />} />
+    {/* 21.12.2026: the Projects pages live under /projects/…; the old addresses redirect (see lib/pathAlias). */}
+    <Route path="/projects/engineer-mapping" element={<EngineerMapping />} />
+    <Route path="/projects/manager-mapping" element={<ManagerMapping />} />
+    <Route path="/projects/tis-register" element={<TisRegister />} />
+    <Route path="/projects/site-master" element={<SitesList />} />
+    <Route path="/projects/site-master/new" element={<Navigate to="/projects/site-master" replace />} />
+    <Route path="/projects/site-master/:siteId" element={<SiteRecord entry="sites" />} />
+    <Route path="/master-data/engineers" element={<MovedRedirect />} />
+    <Route path="/master-data/managers" element={<MovedRedirect />} />
     <Route path="/master-data/staff" element={<StaffMapping />} />
     {/* Category masters moved into System Configuration › Masters (all dropdown lists, grouped by section). */}
     <Route path="/master-data/categories" element={<Navigate to="/system-configuration/masters" replace />} />
     <Route path="/master-data/legal-tracking" element={<LegalTracking />} />
-    <Route path="/master-data/tis" element={<TisRegister />} />
+    <Route path="/master-data/tis" element={<MovedRedirect />} />
     <Route path="/master-data/accounts" element={<AccountMapping />} />
     <Route path="/master-data/audit" element={<AuditLog />} />
-    <Route path="/master-data/sites" element={<SitesList />} />
+    <Route path="/master-data/sites" element={<MovedRedirect />} />
     {/* Site lifecycle page removed (client, 09.12.2026) — old links land on Site master. */}
-    <Route path="/master-data/lifecycle" element={<Navigate to="/master-data/sites" replace />} />
+    <Route path="/master-data/lifecycle" element={<Navigate to="/projects/site-master" replace />} />
     {/* Sites are created only by approving a franchise application with its Site Number (no manual "Add site"). */}
-    <Route path="/master-data/sites/new" element={<Navigate to="/master-data/sites" replace />} />
-    <Route path="/master-data/sites/:siteId" element={<SiteRecord entry="sites" />} />
+    <Route path="/master-data/sites/new" element={<MovedRedirect />} />
+    <Route path="/master-data/sites/:siteId" element={<MovedRedirect />} />
+    <Route path="/master-data/sites/:siteId/*" element={<MovedRedirect />} />
 
     {/* The Projects hub of tiles is replaced by the list. */}
     <Route path="/projects" element={<Navigate to="/projects/active" replace />} />

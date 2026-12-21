@@ -15,8 +15,8 @@ import { fmtDateTime } from '~/lib/dates'
 type Change = React.ChangeEvent<HTMLSelectElement>
 type TextEv = React.ChangeEvent<HTMLTextAreaElement>
 
-export const FTD_BASE = '/operations/reconciliation/failed-txns'
-export const CB_BASE = '/operations/reconciliation/charge-back'
+export const FTD_BASE = '/operations/failed-txns-dispute'
+export const CB_BASE = '/operations/charge-back-dispute'
 export const rupees = (n: number | string) => `₹${Number(n || 0).toLocaleString('en-IN')}`
 export const fmtDt = (iso?: string) => (iso ? fmtDateTime(iso) : '—')
 export const errText = (e: unknown, fallback = 'Action failed') => (e instanceof Error && e.message ? e.message : fallback)
@@ -77,12 +77,12 @@ export function SiteLink({ atmId, siteId }: { atmId: string; siteId?: string }) 
   if (!s)
     return (
       <span className="block tabular-nums" title="Not found in Site Master">
-        {atmId || '—'} {atmId ? <span className="text-[10.5px] text-danger-700">(not in Site Master)</span> : null}
+        {atmId || '—'} {atmId ? <span className="text-caption text-danger-700">(not in Site Master)</span> : null}
       </span>
     )
   if (masterAccess(role) === 'none') return <span className="block tabular-nums">{atmId}</span>
   return (
-    <Link to={rep(`/master-data/sites/${encodeURIComponent(s.siteId)}`)} onClick={(e) => e.stopPropagation()} className="block tabular-nums text-brand-700 hover:underline" title={`Open site ${s.siteId}`}>
+    <Link to={rep(`/projects/site-master/${encodeURIComponent(s.siteId)}`)} onClick={(e) => e.stopPropagation()} className="block tabular-nums text-brand-700 hover:underline" title={`Open site ${s.siteId}`}>
       {atmId}
     </Link>
   )
@@ -130,11 +130,11 @@ export function Stepper({ steps, current, done }: { steps: readonly string[]; cu
         return (
           <li key={s} className="flex items-center">
             <span
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-semibold ${
                 state === 'done' ? 'bg-success-50 text-success-700' : state === 'now' ? 'bg-brand-600 text-white' : 'bg-sunken text-muted'
               }`}
             >
-              {state === 'done' ? <Icon name="check" size={12} /> : <span className="grid h-4 w-4 place-items-center rounded-full bg-white/25 text-[10px]">{i + 1}</span>}
+              {state === 'done' ? <Icon name="check" size={12} /> : <span className="grid h-4 w-4 place-items-center rounded-full bg-white/25 text-caption">{i + 1}</span>}
               {s}
             </span>
             {i < steps.length - 1 ? <span className="mx-1 h-px w-3 bg-line" /> : null}
@@ -153,8 +153,8 @@ export function Timeline({ items, empty = 'No history yet.' }: { items: HistoryI
       {items.map((h, i) => (
         <li key={`${h.at}-${i}`} className="relative">
           <span className="absolute top-1 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-paper bg-brand-600" />
-          <div className="text-[12.5px] text-ink">{h.text}</div>
-          <div className="text-[11px] text-muted">
+          <div className="text-body text-ink">{h.text}</div>
+          <div className="text-caption text-muted">
             {fmtDt(h.at)} · {h.by}
           </div>
         </li>
@@ -182,9 +182,9 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
       </div>
       {trail.modifications.length > 0 ? (
         <div>
-          <div className="mb-1 text-[11px] font-semibold text-ink">Modifications (old → new, reason)</div>
+          <div className="mb-1 text-caption font-semibold text-ink">Modifications (old → new, reason)</div>
           <div className="overflow-x-auto">
-            <table className="w-full text-[11.5px]">
+            <table className="w-full text-label">
               <thead className="text-left text-muted">
                 <tr>
                   <th className="py-1 pr-2 font-medium">When / by</th>
@@ -213,8 +213,8 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
       ) : null}
       {trail.documents.length > 0 ? (
         <div>
-          <div className="mb-1 text-[11px] font-semibold text-ink">Document upload / replacement history</div>
-          <ul className="space-y-1 text-[11.5px]">
+          <div className="mb-1 text-caption font-semibold text-ink">Document upload / replacement history</div>
+          <ul className="space-y-1 text-label">
             {trail.documents.map((d, i) => (
               <li key={`${d.at}-${d.name}-${i}`} className="flex items-center gap-1.5">
                 <Icon name="file" size={12} className="text-muted" />
@@ -235,8 +235,8 @@ export function AuditPanel({ trail }: { trail: AuditTrail }) {
 export function Info({ k, children, className = '' }: { k: string; children: ReactNode; className?: string }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <div className="text-[11px] text-muted">{k}</div>
-      <div className="mt-0.5 text-[13px] break-words text-ink">{children || '—'}</div>
+      <div className="text-caption text-muted">{k}</div>
+      <div className="mt-0.5 text-body break-words text-ink">{children || '—'}</div>
     </div>
   )
 }
@@ -270,7 +270,7 @@ export function FilePick({ label, onPick, accept, disabled, multiple }: { label:
 
 export function FileChip({ name, sub, onRemove }: { name: string; sub?: string; onRemove?: () => void }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-sunken px-2 py-1 text-[11.5px]">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-sunken px-2 py-1 text-label">
       <Icon name="fileText" size={13} className="shrink-0 text-brand-600" />
       <span className="truncate">{name}</span>
       {sub ? <span className="shrink-0 text-muted">· {sub}</span> : null}
@@ -374,7 +374,7 @@ export function ReasonDialog({
       description={description}
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant={tone} loading={busy} onClick={() => void submit()}>
@@ -471,7 +471,7 @@ Kindly acknowledge and verify the settlement accordingly.
 
 Regards,
 Dexter India Operator Operations Team`
-  const box = 'rounded-md border border-line px-3 py-2 text-[12.5px]'
+  const box = 'rounded-md border border-line px-3 py-2 text-body'
   return (
     <div className="space-y-3">
       <div>
@@ -480,7 +480,7 @@ Dexter India Operator Operations Team`
       </div>
       <div>
         <div className="mb-1 text-xs font-medium text-ink-soft">Recipients (To / CC)</div>
-        <div className={`${box} font-mono text-[12px] text-ink-soft`}>{CB_EMAIL_RECIPIENTS}</div>
+        <div className={`${box} font-mono text-label text-ink-soft`}>{CB_EMAIL_RECIPIENTS}</div>
       </div>
       <div>
         <div className="mb-1 text-xs font-medium text-ink-soft">Subject</div>
@@ -490,7 +490,7 @@ Dexter India Operator Operations Team`
       </div>
       <div>
         <div className="mb-1 text-xs font-medium text-ink-soft">Generated Body Preview</div>
-        <div className={`${box} scrollbar-thin max-h-56 overflow-y-auto bg-sunken font-mono text-[12px] whitespace-pre-line text-ink-soft`}>{body}</div>
+        <div className={`${box} scrollbar-thin max-h-56 overflow-y-auto bg-sunken font-mono text-label whitespace-pre-line text-ink-soft`}>{body}</div>
       </div>
     </div>
   )

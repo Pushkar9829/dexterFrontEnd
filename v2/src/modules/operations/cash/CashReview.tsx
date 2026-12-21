@@ -154,7 +154,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
       </Section>
 
       <Section title="Remarks">
-        <p className="px-4 py-3 text-[13px] whitespace-pre-line text-ink">{rec.remarks || <span className="text-muted">No remarks.</span>}</p>
+        <p className="px-4 py-3 text-body whitespace-pre-line text-ink">{rec.remarks || <span className="text-muted">No remarks.</span>}</p>
       </Section>
 
       <Section title="Supporting documents">
@@ -165,7 +165,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
             <span key="n" className="font-medium text-ink">{d.name}</span>,
             fmtSize(d.size),
             <span key="v" className="flex justify-end">
-              <Button size="sm" variant="secondary" icon="eye" disabled={!apiEnabled} title={apiEnabled ? 'View the file' : 'Viewing needs the live API'} onClick={() => void openFile(d.id).catch((e: Error) => toast.error(e.message))}>
+              <Button size="sm" variant="brand-outline" icon="eye" disabled={!apiEnabled} title={apiEnabled ? 'View the file' : 'Viewing needs the live API'} onClick={() => void openFile(d.id).catch((e: Error) => toast.error(e.message))}>
                 View
               </Button>
             </span>,
@@ -196,7 +196,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
           onClose={() => !busy && setConfirmOpen(false)}
           footer={
             <>
-              <Button variant="secondary" disabled={busy} onClick={() => setConfirmOpen(false)}>
+              <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setConfirmOpen(false)}>
                 Cancel
               </Button>
               <Button icon="send" loading={busy} onClick={() => void finalSubmit()}>
@@ -206,7 +206,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
           }
         >
           <div className="grid gap-3">
-            <p className="text-[13px] text-ink-soft">The entry goes to the Admin for approval. After approval it is locked and can no longer be changed by the CRM team.</p>
+            <p className="text-body text-ink-soft">The entry goes to the Admin for approval. After approval it is locked and can no longer be changed by the CRM team.</p>
             <Field label="Remark (optional)">
               <Textarea rows={2} value={remark} maxLength={500} onChange={onSelect(setRemark)} />
             </Field>
@@ -230,7 +230,7 @@ function AckModal({ title, busy, onConfirm, onClose }: { title: string; busy: bo
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button icon="send" disabled={!agree} loading={busy} onClick={() => onConfirm(lang)}>

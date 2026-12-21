@@ -223,7 +223,7 @@ export default function SiteRegister() {
       <ViewOnlyNote />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'site' : 'sites'}
           </p>
           <span className="flex-1" />
@@ -296,7 +296,7 @@ export default function SiteRegister() {
           ) : null}
         </div>
         {selected.length ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-[13px]">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
             <span className="font-medium text-brand-800">{selected.length} selected</span>
             {a.exportCsv ? (
               <Button size="sm" variant="secondary" icon="download" onClick={() => exportRows(all.filter((r) => selected.includes(r.siteId)), 'legal-data-selected')}>
@@ -352,7 +352,7 @@ export default function SiteRegister() {
                     <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">
                       ATM {r.atmId || 'pending (Tech live)'}
                     </span>
                   </span>
@@ -364,7 +364,7 @@ export default function SiteRegister() {
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.location}>{r.location || '—'}</span>
-                    <span className="block truncate text-[11px] text-muted">{[r.city, r.state].filter(Boolean).join(', ')}</span>
+                    <span className="block truncate text-caption text-muted">{[r.city, r.state].filter(Boolean).join(', ')}</span>
                   </span>
                 ),
               },
@@ -374,7 +374,7 @@ export default function SiteRegister() {
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName}</span>
-                    <span className="block whitespace-nowrap text-[11px] text-muted tabular-nums">{r.frId}</span>
+                    <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{r.frId}</span>
                   </span>
                 ),
               },
@@ -391,7 +391,7 @@ export default function SiteRegister() {
                 cell: (r: R) => (
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
                     {r.agreement === 'Not started' ? <Badge>Not started</Badge> : <StatusPill status={r.agreement} />}
-                    {r.agreementVersion ? <span className="text-[11px] text-muted">{r.agreementVersion}</span> : null}
+                    {r.agreementVersion ? <span className="text-caption text-muted">{r.agreementVersion}</span> : null}
                   </span>
                 ),
               },
@@ -416,7 +416,7 @@ export default function SiteRegister() {
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
-        {list.data && missing.length ? <p className="shrink-0 truncate border-t border-line px-4 py-1 text-[11px] text-muted">{missing.join(' and ')} not provided for some sites (— in the table).</p> : null}
+        {list.data && missing.length ? <p className="shrink-0 truncate border-t border-line px-4 py-1 text-caption text-muted">{missing.join(' and ')} not provided for some sites (— in the table).</p> : null}
       </Card>
     </div>
   )

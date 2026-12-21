@@ -114,7 +114,7 @@ export default function ProjectsList() {
   const canEdit = can('Edit') && !isReport
   const mayStartInstall = !isReport && canInstall('Start')
   const installBlocked = Boolean(routeGate('/projects/installation', role))
-  const masterBlocked = Boolean(routeGate('/master-data/sites', role))
+  const masterBlocked = Boolean(routeGate('/projects/site-master', role))
   const awaiting = installs.filter((r) => r.status === 'Pending Admin Approval').length
   const lifecycles: Lifecycle[] = isOther ? ['Closed', 'Archived'] : LIFECYCLES
   const recordPath = (r: SiteMasterRow) => `/projects/${r.lifecycle === 'Archived' ? 'archived' : 'active'}/${enc(r.p.id || r.site.siteId)}`
@@ -148,7 +148,7 @@ export default function ProjectsList() {
               </LinkButton>
             ) : null}
             {!isReport && !masterBlocked ? (
-              <LinkButton to="/master-data/sites" variant="ghost" size="sm" icon="building">
+              <LinkButton to="/projects/site-master" variant="ghost" size="sm" icon="building">
                 Site Master
               </LinkButton>
             ) : null}
@@ -242,7 +242,7 @@ export default function ProjectsList() {
               cell: (r: SiteMasterRow) => (
                 <span className="block max-w-52">
                   <span className="block truncate font-medium text-ink" title={r.frName}>{r.frName}</span>
-                  <span className="block truncate text-[11px] text-muted">{r.hier.mf ? `MF · ${r.hier.mf}` : r.hier.smf ? `SMF · ${r.hier.smf}` : 'Direct'}</span>
+                  <span className="block truncate text-caption text-muted">{r.hier.mf ? `MF · ${r.hier.mf}` : r.hier.smf ? `SMF · ${r.hier.smf}` : 'Direct'}</span>
                 </span>
               ),
             },
@@ -268,7 +268,7 @@ export default function ProjectsList() {
                     {r.pending.slice(0, 2).map((p) => (
                       <Badge key={p.cat} tone="warning">{p.cat}</Badge>
                     ))}
-                    {r.pending.length > 2 ? <span className="text-[11px] text-muted">+{r.pending.length - 2}</span> : null}
+                    {r.pending.length > 2 ? <span className="text-caption text-muted">+{r.pending.length - 2}</span> : null}
                   </span>
                 ) : (
                   <span className="text-muted">—</span>
@@ -306,7 +306,7 @@ export default function ProjectsList() {
                   <Menu
                     label="Related modules"
                     items={[
-                      { label: 'Site profile (Master Data)', to: `/master-data/sites/${enc(r.site.siteId)}` },
+                      { label: 'Site profile (Master Data)', to: `/projects/site-master/${enc(r.site.siteId)}` },
                       { label: 'Legal', to: `/legal/${enc(r.site.siteId)}` },
                       { label: 'Finance · account mapping', to: '/finance/settlement-bank/account-mapping' },
                       { label: 'Franchise network', to: `/franchise/network/${enc(r.site.frId)}` },
@@ -359,7 +359,7 @@ function FiltersDialog({ values, opts, onApply, onClose }: { values: Record<FKey
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => setD(Object.fromEntries(keys.map((k) => [k, ''])) as Record<DialogKey, string>)}>
+          <Button variant="edit-outline" onClick={() => setD(Object.fromEntries(keys.map((k) => [k, ''])) as Record<DialogKey, string>)}>
             Reset
           </Button>
           <Button icon="search" onClick={() => onApply(d)}>
@@ -434,7 +434,7 @@ function AiStrip({ rows, isReport }: { rows: SiteMasterRow[]; isReport: boolean 
         <Badge tone="info">AI summary</Badge>
         {(() => {
           const line = apiEnabled && ai.loading && !d ? 'Analysing projects…' : ai.error && apiEnabled ? `AI summary unavailable: ${ai.error}` : text
-          return <span className="min-w-0 flex-1 truncate text-sm text-ink" title={line}>{line}</span>
+          return <span className="min-w-0 flex-1 truncate text-body text-ink" title={line}>{line}</span>
         })()}
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs">
           <Badge>{total} total</Badge>
@@ -442,7 +442,7 @@ function AiStrip({ rows, isReport }: { rows: SiteMasterRow[]; isReport: boolean 
           <Badge tone={overdue ? 'danger' : 'neutral'}>{overdue} overdue</Badge>
           {high != null ? <Badge tone={high ? 'danger' : 'neutral'}>{high} high priority</Badge> : null}
         </span>
-        <Link to={withReport('/projects/ai-overview', isReport)} className="shrink-0 whitespace-nowrap text-sm font-medium text-brand-700 hover:underline">
+        <Link to={withReport('/projects/ai-overview', isReport)} className="shrink-0 whitespace-nowrap text-body font-medium text-brand-700 hover:underline">
           Open AI overview
         </Link>
       </div>

@@ -39,14 +39,14 @@ export function DropZone({ label, hint, busy, disabled, onFile, className = '' }
         const file = e.dataTransfer.files?.[0]
         if (file && !off) onFile(file)
       }}
-      className={`flex items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-[13px] transition ${
+      className={`flex items-center gap-3 rounded-lg border border-dashed px-4 py-3 text-body transition ${
         off ? 'cursor-not-allowed border-line bg-sunken opacity-70' : over ? 'cursor-copy border-brand-500 bg-brand-50' : 'cursor-pointer border-line-strong bg-paper hover:border-brand-200 hover:bg-brand-50/50'
       } ${className}`}
     >
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-600">{busy ? <Spinner size={14} /> : <Icon name="file" size={16} />}</span>
       <span className="min-w-0">
         <span className="block font-medium text-ink">{busy ? 'Uploading…' : label}</span>
-        <span className="block text-[11px] text-muted">{hint ?? 'Drop a file here or click to choose'}</span>
+        <span className="block text-caption text-muted">{hint ?? 'Drop a file here or click to choose'}</span>
       </span>
       <input
         ref={ref}
@@ -121,14 +121,14 @@ export function StatusPill({ status, locked }: { status: string; locked?: boolea
 
 /** Small read-only table for history lists inside a record (documents, modifications, tasks). */
 export function MiniTable({ heads, rows, empty }: { heads: string[]; rows: ReactNode[][]; empty: string }) {
-  if (!rows.length) return <p className="px-4 py-3 text-[13px] text-muted">{empty}</p>
+  if (!rows.length) return <p className="px-4 py-3 text-body text-muted">{empty}</p>
   return (
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full text-left text-[13px]">
+      <table className="w-full text-left text-body">
         <thead>
           <tr>
             {heads.map((h) => (
-              <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase">
+              <th key={h} className="border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase">
                 {h}
               </th>
             ))}
@@ -172,7 +172,7 @@ export function ReasonDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} loading={busy} disabled={!optional && !text.trim()} onClick={() => onConfirm(text)}>
@@ -191,7 +191,7 @@ export function ReasonDialog({
 /** Bilingual acknowledgement (Hindi + English) with language choice and an "I agree" tick. */
 export function AckBlock({ lang, onLang, checked, onChecked, error }: { lang: 'Hindi' | 'English'; onLang: (l: 'Hindi' | 'English') => void; checked: boolean; onChecked: (v: boolean) => void; error?: string }) {
   return (
-    <div className={`space-y-2 rounded-lg border p-3 text-[13px] ${error ? 'border-danger-600/40 bg-danger-50' : 'border-line bg-sunken'}`}>
+    <div className={`space-y-2 rounded-lg border p-3 text-body ${error ? 'border-danger-600/40 bg-danger-50' : 'border-line bg-sunken'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-ink">Acknowledgement</span>
         <Badge>{ACK_VERSION}</Badge>
@@ -211,7 +211,7 @@ export function AckBlock({ lang, onLang, checked, onChecked, error }: { lang: 'H
         <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChecked(e.target.checked)} />
         <span>I agree / मैं सहमत हूँ. The text, version and time are stored with the record.</span>
       </label>
-      {error ? <p className="text-[11px] text-danger-700">{error}</p> : null}
+      {error ? <p className="text-caption text-danger-700">{error}</p> : null}
     </div>
   )
 }

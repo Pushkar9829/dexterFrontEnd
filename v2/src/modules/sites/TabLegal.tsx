@@ -126,10 +126,10 @@ export function LegalTab({ site, edit }: { site: Site; edit: boolean }) {
                         <Button size="sm" variant="secondary" icon="file" disabled={!canUpload} title={prevDone ? undefined : `Complete ${LEGAL_SEQUENCE[i - 1]} first`} onClick={() => setUpload({ doc: d, file: null, error: '' })}>
                           Upload
                         </Button>
-                        <Button size="sm" variant="secondary" icon="check" loading={busy === `verify:${d}`} disabled={!canVerify || !!busy} onClick={() => verify(d)}>
+                        <Button size="sm" variant="success-outline" icon="check" loading={busy === `verify:${d}`} disabled={!canVerify || !!busy} onClick={() => verify(d)}>
                           Verify
                         </Button>
-                        <Button size="sm" variant="danger-soft" icon="x" disabled={!canVerify} onClick={() => setReject({ doc: d, remark: '', error: '' })}>
+                        <Button size="sm" variant="danger-outline" icon="x" disabled={!canVerify} onClick={() => setReject({ doc: d, remark: '', error: '' })}>
                           Reject
                         </Button>
                       </span>
@@ -148,7 +148,7 @@ export function LegalTab({ site, edit }: { site: Site; edit: boolean }) {
         onClose={() => busy !== 'upload' && setUpload(null)}
         footer={
           <>
-            <Button variant="secondary" disabled={busy === 'upload'} onClick={() => setUpload(null)}>
+            <Button variant="danger-outline" icon="x" disabled={busy === 'upload'} onClick={() => setUpload(null)}>
               Cancel
             </Button>
             <Button icon="check" loading={busy === 'upload'} disabled={!!upload?.file?.uploading || !!upload?.file?.error || busy === 'upload'} onClick={doUpload}>
@@ -164,8 +164,8 @@ export function LegalTab({ site, edit }: { site: Site; edit: boolean }) {
               <div className="flex items-center gap-3 rounded-lg border border-line bg-sunken/60 px-3 py-2.5">
                 <Icon name="fileText" size={18} className="text-brand-600" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ink">{upload.file.name}</p>
-                  <p className={`text-[11px] ${upload.file.error ? 'text-danger-700' : 'text-muted'}`}>
+                  <p className="truncate text-body font-medium text-ink">{upload.file.name}</p>
+                  <p className={`text-caption ${upload.file.error ? 'text-danger-700' : 'text-muted'}`}>
                     {(upload.file.size / 1024).toFixed(0)} KB · {upload.file.uploading ? 'Uploading…' : upload.file.error ? `Upload failed: ${upload.file.error}` : 'Ready'}
                   </p>
                 </div>
@@ -174,11 +174,11 @@ export function LegalTab({ site, edit }: { site: Site; edit: boolean }) {
             ) : (
               <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-line-strong px-4 py-6 text-center hover:border-brand-500 hover:bg-brand-50/40">
                 <Icon name="file" size={20} className="text-brand-600" />
-                <span className="text-[13px] font-medium text-ink">Choose a file</span>
-                <span className="text-[11px] text-muted">PDF or image, up to {MAX_MB} MB</span>
+                <span className="text-body font-medium text-ink">Choose a file</span>
+                <span className="text-caption text-muted">PDF or image, up to {MAX_MB} MB</span>
               </button>
             )}
-            {upload.error ? <p className="mt-1 text-[11px] text-danger-700" role="alert">{upload.error}</p> : null}
+            {upload.error ? <p className="mt-1 text-caption text-danger-700" role="alert">{upload.error}</p> : null}
           </div>
         ) : null}
       </Modal>

@@ -98,19 +98,9 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
         breadcrumbs={[
           { label: 'Legal documents', to: '/legal' },
           { label: 'Police verification (PVC)', to: '/legal/pvc' },
-          ...(rec ? [{ label: rec.siteId, to: `/legal/pvc/${enc(rec.pvcId)}` }] : []),
+          ...(rec ? [{ label: rec.siteId ? `PVC · ${rec.siteId}` : rec.pvcId, to: `/legal/pvc/${enc(rec.pvcId)}` }] : []),
         ]}
         title={rec ? (rec.status === 'Not Generated' ? 'Generate PVC' : 'Edit PVC') : 'New PVC'}
-        actions={
-          <>
-            <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(rec ? `/legal/pvc/${enc(rec.pvcId)}` : '/legal/pvc')} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
-              {rec ? 'Save changes' : 'Create PVC'}
-            </Button>
-          </>
-        }
       />
       <ViewOnlyNote />
       {locked ? (
@@ -181,6 +171,15 @@ function PvcFormBody({ rec }: { rec: PvcRec | null }) {
               </Field>
             </div>
           </div>
+        </Card>
+        {/* 19.12.2026: Cancel / save pinned to the bottom while the sections scroll (as the HR forms' bottom bar) */}
+        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
+          <Button size="sm" icon="x" onClick={() => navigate(rec ? `/legal/pvc/${enc(rec.pvcId)}` : '/legal/pvc')} disabled={busy} variant="danger-outline">
+            Cancel
+          </Button>
+          <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
+            {rec ? 'Save changes' : 'Create PVC'}
+          </Button>
         </Card>
       </div>
     </form>

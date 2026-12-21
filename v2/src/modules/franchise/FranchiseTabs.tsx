@@ -86,7 +86,7 @@ const NoSites = ({ f }: { f: ApiFranchise }) => (
 function Grid({ head, rows, minWidth = 720 }: { head: React.ReactNode[]; rows: React.ReactNode[][]; minWidth?: number }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-[13px]" style={{ minWidth }}>
+      <table className="w-full border-collapse text-body" style={{ minWidth }}>
         <thead>
           <tr className="bg-surface-2">
             {head.map((h, i) => (
@@ -113,17 +113,17 @@ function Grid({ head, rows, minWidth = 720 }: { head: React.ReactNode[]; rows: R
 }
 
 const SiteTitle = ({ s }: { s: { siteId: string; atmId?: string; location?: string } }) => (
-  <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="text-brand-700 tabular-nums hover:underline">
+  <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className="text-brand-700 tabular-nums hover:underline">
     Site {s.siteId} · ATM {s.atmId || 'not assigned yet'}
   </Link>
 )
 
 const SiteLink = ({ s }: { s: { siteId: string } }) => (
-  <Link to={`/master-data/sites/${encodeURIComponent(s.siteId)}`} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+  <Link to={`/projects/site-master/${encodeURIComponent(s.siteId)}`} className="whitespace-nowrap text-brand-700 tabular-nums hover:underline">
     {s.siteId}
   </Link>
 )
-const AtmId = ({ s }: { s: { atmId?: string } }) => (s.atmId ? <span className="font-mono text-[12.5px] whitespace-nowrap">{s.atmId}</span> : <span className="text-muted">Not assigned yet</span>)
+const AtmId = ({ s }: { s: { atmId?: string } }) => (s.atmId ? <span className="font-mono text-body whitespace-nowrap">{s.atmId}</span> : <span className="text-muted">Not assigned yet</span>)
 
 // ── Legal ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const LEGAL_COLS = [
@@ -185,8 +185,8 @@ export function LegalTab({ f }: { f: ApiFranchise }) {
                     }
                   />
                   <Grid head={['Site ID', 'ATM ID', ...head]} rows={rows.map((r) => [<SiteLink s={r.s} />, <AtmId s={r.s} />, ...r.st.map((v) => <Badge tone={LEGAL_TONE[v] ?? 'neutral'}>{v}</Badge>)])} />
-                  {!cheques.data?.ok && cheques.data ? <p className="px-4 py-2 text-[11px] text-muted">Cheque records could not be read for your role; Cheques shows Pending.</p> : null}
-                  <p className="border-t border-line px-4 py-2 text-[11px] text-muted">Done = verified and complete · Link Shared = agreement link sent to the franchise · Under Review = uploaded, waiting for Legal · Pending = nothing received yet. Update these from Legal &amp; Compliance or the site record’s Legal tab.</p>
+                  {!cheques.data?.ok && cheques.data ? <p className="px-4 py-2 text-caption text-muted">Cheque records could not be read for your role; Cheques shows Pending.</p> : null}
+                  <p className="border-t border-line px-4 py-2 text-caption text-muted">Done = verified and complete · Link Shared = agreement link sent to the franchise · Under Review = uploaded, waiting for Legal · Pending = nothing received yet. Update these from Legal &amp; Compliance or the site record’s Legal tab.</p>
                 </Card>
               )
             }}
@@ -209,7 +209,7 @@ export function AccountsTab({ f, part }: { f: ApiFranchise; part: 'settlement' |
     a?.accountNo ? (
       <span className="block">
         <span className="block tabular-nums">{accText(a)}</span>
-        <span className="block text-[11px] text-muted">{[a.ifsc, a.status].filter(Boolean).join(' · ')}</span>
+        <span className="block text-caption text-muted">{[a.ifsc, a.status].filter(Boolean).join(' · ')}</span>
       </span>
     ) : (
       <span className="text-muted">Not mapped</span>
@@ -378,8 +378,8 @@ export function ClfTab({ f }: { f: ApiFranchise }) {
                   })
                   return (
                     <div key={s.siteId}>
-                      <p className="px-4 pt-3 pb-1 text-[12.5px] font-medium">
-                        <SiteTitle s={s} /> <span className="ml-1 text-[11px] font-normal text-muted">{mine.length} CLF recorded</span>
+                      <p className="px-4 pt-3 pb-1 text-body font-medium">
+                        <SiteTitle s={s} /> <span className="ml-1 text-caption font-normal text-muted">{mine.length} CLF recorded</span>
                       </p>
                       <Grid minWidth={1050} head={head} rows={rows} />
                     </div>
@@ -417,7 +417,7 @@ export function ApnaTab({ f }: { f: ApiFranchise }) {
                   icon="smartphone"
                   description="Apna app login of every ATM site"
                   action={
-                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate('/franchise/apna-app')}>
+                    <Button size="sm" variant="secondary" iconRight="arrowRight" onClick={() => navigate('/projects/apna-app')}>
                       Apna app register
                     </Button>
                   }
@@ -562,7 +562,7 @@ function useUpline(f: ApiFranchise) {
 
 const Box = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="rounded-lg border border-line">
-    <p className="border-b border-line bg-surface-2 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">{title}</p>
+    <p className="border-b border-line bg-surface-2 px-3 py-1.5 text-caption font-semibold tracking-wide text-muted uppercase">{title}</p>
     {children}
   </div>
 )
@@ -613,13 +613,13 @@ export function TeamTab({ f, r }: { f: ApiFranchise; r?: Report | null }) {
           </Box>
           <Box title="Project & operations">
             {!r?.sites.length ? (
-              <p className="px-3 py-2 text-[12.5px] text-muted">No ATM site yet.</p>
+              <p className="px-3 py-2 text-body text-muted">No ATM site yet.</p>
             ) : (
               r.sites.map((s) => {
                 const ex = s.installs.map((i) => i.executive).find(Boolean)
                 return (
                   <div key={s.siteId} className="border-b border-line last:border-0">
-                    {r.sites.length > 1 ? <p className="px-3 pt-2 text-[11px] text-muted tabular-nums">Site {s.siteId} · ATM {s.atmId || 'not assigned yet'}</p> : null}
+                    {r.sites.length > 1 ? <p className="px-3 pt-2 text-caption text-muted tabular-nums">Site {s.siteId} · ATM {s.atmId || 'not assigned yet'}</p> : null}
                     <DetailList
                       items={[
                         { label: 'Project Executive', value: ex },

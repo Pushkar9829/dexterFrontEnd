@@ -52,16 +52,16 @@ export default function TourPage() {
         ))}
       </div>
       <Card className="p-6">
-        <div className="flex items-center justify-between text-[12px] text-muted">
+        <div className="flex items-center justify-between text-label text-muted">
           <Badge tone="info">
             Step {i + 1} of {STEPS.length}
           </Badge>
           <span>{Math.round(((i + 1) / STEPS.length) * 100)}% completed</span>
         </div>
-        <h2 className="mt-4 text-xl font-semibold tracking-tight text-ink">{step.title}</h2>
-        <p className="mt-0.5 text-[13px] font-medium text-brand-700">{step.subtitle}</p>
-        <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">{step.desc}</p>
-        <div className="mt-5 flex items-start gap-2 rounded-lg border border-line bg-sunken p-3 text-[13px] text-ink-soft">
+        <h2 className="mt-4 text-page font-semibold tracking-tight text-ink">{step.title}</h2>
+        <p className="mt-0.5 text-body font-medium text-brand-700">{step.subtitle}</p>
+        <p className="mt-4 text-body leading-relaxed text-ink-soft">{step.desc}</p>
+        <div className="mt-5 flex items-start gap-2 rounded-lg border border-line bg-sunken p-3 text-body text-ink-soft">
           <Icon name="sparkles" size={16} className="mt-0.5 shrink-0 text-warning-600" />
           <span>
             <b className="text-ink">Tip:</b> {step.tip}

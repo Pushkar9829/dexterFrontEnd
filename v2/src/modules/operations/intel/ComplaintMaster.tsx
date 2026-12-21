@@ -53,7 +53,7 @@ function Editor({ initial, code, onClose }: { initial: Draft; code?: string; onC
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={save}>Save</Button>
@@ -98,7 +98,7 @@ function Editor({ initial, code, onClose }: { initial: Draft; code?: string; onC
           </Select>
         </Field>
       </div>
-      <div className="mt-4 text-[12px] font-semibold text-ink">Resolution SLA (hours) by priority *</div>
+      <div className="mt-4 text-label font-semibold text-ink">Resolution SLA (hours) by priority *</div>
       <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {PRIORITIES.map((p) => (
           <Field key={p} label={p}>
@@ -106,7 +106,7 @@ function Editor({ initial, code, onClose }: { initial: Draft; code?: string; onC
           </Field>
         ))}
       </div>
-      {tried && slaBad ? <p className="mt-1 text-[12px] text-danger-700">Every priority needs an SLA greater than 0 hours.</p> : null}
+      {tried && slaBad ? <p className="mt-1 text-label text-danger-700">Every priority needs an SLA greater than 0 hours.</p> : null}
     </Modal>
   )
 }
@@ -121,7 +121,7 @@ function ServerComplaintMaster() {
       active="/operations/complaint-master"
       fill
       sub="The client's Complaint Type Master, stored on the server and also edited in Setup › Complaint Type Master. Active types are offered when a complaint is raised (web and franchise app)."
-      actions={canView ? <LinkButton to="/setup/complaint-types" variant="secondary" size="sm" icon="settings">Open in Setup</LinkButton> : undefined}
+      actions={canView ? <LinkButton to="/setup/complaint-types" variant="brand-outline" size="sm" icon="settings">Open in Setup</LinkButton> : undefined}
     >
       {canView ? <ComplaintTypePanel /> : <AccessDenied what="Complaint master" />}
     </IntelFrame>
@@ -183,7 +183,7 @@ function LocalComplaintMaster() {
           {!canEdit ? <Alert tone="warning" className="shrink-0">Read-only: editing the complaint master needs the Complaint “Control” permission.</Alert> : null}
           <div className="flex min-h-72 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-paper shadow-card">
             <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-              <span className="ml-auto text-[12px] text-muted">
+              <span className="ml-auto text-label text-muted">
                 Showing {list.length} of {rows.length}
               </span>
             </div>
@@ -210,7 +210,7 @@ function LocalComplaintMaster() {
                       <span className="flex gap-1">
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="edit-outline"
                           onClick={() => setEdit({ code: r.code, draft: { category: r.category, subcategory: r.subcategory, department: r.department, team: r.team, defaultAssignee: r.defaultAssignee, defaultPriority: r.defaultPriority, sla: { ...r.sla } } })}
                         >
                           Edit
@@ -225,7 +225,7 @@ function LocalComplaintMaster() {
             />
             {list.length ? <Pagination page={page} limit={limit} total={list.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
           </div>
-          <p className="shrink-0 text-[12px] text-muted">Inactive categories are hidden from new complaints; existing complaints keep their category (history is never overwritten).</p>
+          <p className="shrink-0 text-label text-muted">Inactive categories are hidden from new complaints; existing complaints keep their category (history is never overwritten).</p>
         </>
       )}
       {edit ? <Editor key={edit.code ?? 'new'} initial={edit.draft} code={edit.code} onClose={() => setEdit(null)} /> : null}

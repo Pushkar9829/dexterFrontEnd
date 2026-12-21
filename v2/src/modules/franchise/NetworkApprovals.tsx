@@ -176,7 +176,7 @@ function NetworkApprovals() {
             <Button variant="secondary" size="sm" icon="download" onClick={download}>
               Export CSV
             </Button>
-            <Link to="/franchise/onboarding" className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3 text-[13px] font-medium text-ink hover:bg-sunken">
+            <Link to="/franchise/onboarding" className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3 text-body font-medium text-ink hover:bg-sunken">
               Onboarding list
             </Link>
           </>
@@ -258,7 +258,7 @@ function NetworkApprovals() {
                 cell: (r: ApiReg) => (
                   <span className="block">
                     <span className="block max-w-[16rem] truncate font-medium">{r.form.companyName}</span>
-                    <span className="block text-[11px] text-muted">{r.form.contactName}</span>
+                    <span className="block text-caption text-muted">{r.form.contactName}</span>
                   </span>
                 ),
               },
@@ -278,15 +278,15 @@ function NetworkApprovals() {
                 align: 'right',
                 cell: (r: ApiReg) => (
                   <span className="flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <Button size="sm" variant="secondary" onClick={() => setView(r.regId)}>
+                    <Button size="sm" variant="brand-outline" onClick={() => setView(r.regId)}>
                       View
                     </Button>
                     {r.stage === 'Pending Approval' && isAdmin ? (
                       <>
-                        <Button size="sm" onClick={() => setAct({ kind: 'reg', id: r.regId, action: 'Approved' })}>
+                        <Button variant="success-outline" size="sm" onClick={() => setAct({ kind: 'reg', id: r.regId, action: 'Approved' })}>
                           Approve
                         </Button>
-                        <Button size="sm" variant="secondary" onClick={() => setAct({ kind: 'reg', id: r.regId, action: 'Returned' })}>
+                        <Button size="sm" variant="edit-outline" onClick={() => setAct({ kind: 'reg', id: r.regId, action: 'Returned' })}>
                           Return
                         </Button>
                         <Button size="sm" variant="danger" onClick={() => setAct({ kind: 'reg', id: r.regId, action: 'Rejected' })}>
@@ -323,7 +323,7 @@ function NetworkApprovals() {
                   r.status === 'Pending' ? (
                     isSuper ? (
                       <span className="flex justify-end gap-1.5">
-                        <Button size="sm" onClick={() => setAct({ kind: 'map', id: r.requestId, approve: true })}>Approve</Button>
+                        <Button variant="success-outline" size="sm" onClick={() => setAct({ kind: 'map', id: r.requestId, approve: true })}>Approve</Button>
                         <Button size="sm" variant="danger" onClick={() => setAct({ kind: 'map', id: r.requestId, approve: false })}>Reject</Button>
                       </span>
                     ) : (
@@ -359,7 +359,7 @@ function NetworkApprovals() {
                   r.status === 'Pending' ? (
                     isAdmin ? (
                       <span className="flex justify-end gap-1.5">
-                        <Button size="sm" onClick={() => setAct({ kind: 'ent', id: r.requestId, approve: true })}>Approve</Button>
+                        <Button variant="success-outline" size="sm" onClick={() => setAct({ kind: 'ent', id: r.requestId, approve: true })}>Approve</Button>
                         <Button size="sm" variant="danger" onClick={() => setAct({ kind: 'ent', id: r.requestId, approve: false })}>Reject</Button>
                       </span>
                     ) : (
@@ -435,7 +435,7 @@ export function DecisionModal({ act, onClose }: { act: Act; onClose: () => void 
       size="sm"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant={approve ? 'primary' : 'danger'} loading={busy} onClick={go}>
@@ -498,11 +498,11 @@ function RegistrationView({ reg, parent, onClose }: { reg: ApiReg; parent: strin
           />
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink">KYC documents</div>
+          <div className="mb-1.5 text-label font-medium text-ink">KYC documents</div>
           {docs.length === 0 ? (
-            <p className="text-[12px] text-muted">No documents attached.</p>
+            <p className="text-label text-muted">No documents attached.</p>
           ) : (
-            <ul className="flex flex-col gap-1 text-[12px] text-ink">
+            <ul className="flex flex-col gap-1 text-label text-ink">
               {docs.map((d) => (
                 <li key={d.type}>
                   {d.type}: {d.name} ({fmtSize(d.size ?? 0)}) · {d.by}
@@ -512,8 +512,8 @@ function RegistrationView({ reg, parent, onClose }: { reg: ApiReg; parent: strin
           )}
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-ink">Activity log</div>
-          <ul className="max-h-40 overflow-y-auto rounded-md border border-line p-2 text-[12px] text-muted">
+          <div className="mb-1.5 text-label font-medium text-ink">Activity log</div>
+          <ul className="max-h-40 overflow-y-auto rounded-md border border-line p-2 text-label text-muted">
             {reg.log.map((l, i) => (
               <li key={`${l.at}-${i}`}>
                 {fmtDateTime(l.at)} · {l.by} — {l.text}

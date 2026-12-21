@@ -16,7 +16,7 @@ import { clearDraft, saveDraft as saveServerDraft, useDraftRestore } from './sit
 const DRAFT_KEY = 'site-create'
 
 type Errors = Partial<Record<keyof SiteDraft, string>>
-const CRUMBS = [{ label: 'Site master', to: '/master-data/sites' }]
+const CRUMBS = [{ label: 'Site master', to: '/projects/site-master' }]
 
 export default function SiteCreate() {
   const navigate = useNavigate()
@@ -115,7 +115,7 @@ export default function SiteCreate() {
     if (apiEnabled) void clearDraft(DRAFT_KEY)
     else siteMasterStore.set((s) => ({ ...s, draft: null }))
     toast.success(`Site ${site.siteId} created`)
-    navigate(`/master-data/sites/${enc(site.siteId)}`)
+    navigate(`/projects/site-master/${enc(site.siteId)}`)
   }
 
   if (access !== 'full' && access !== 'project')
@@ -123,7 +123,7 @@ export default function SiteCreate() {
       <div>
         <PageHeader title="Add site" breadcrumbs={CRUMBS} />
         <Card>
-          <EmptyState icon="lock" title="You cannot add sites" description="Only Admin, Project Head and the project team can create sites." action={<LinkButton to="/master-data/sites" variant="secondary" size="sm">Back to sites</LinkButton>} />
+          <EmptyState icon="lock" title="You cannot add sites" description="Only Admin, Project Head and the project team can create sites." action={<LinkButton to="/projects/site-master" variant="secondary" size="sm">Back to sites</LinkButton>} />
         </Card>
       </div>
     )
@@ -148,7 +148,7 @@ export default function SiteCreate() {
           </>
         }
       />
-      <p className="mb-3 text-[13px] text-muted">Create a site under a franchise. Account, legal, TIS and engineer details are added later on the site page.</p>
+      <p className="mb-3 text-body text-muted">Create a site under a franchise. Account, legal, TIS and engineer details are added later on the site page.</p>
       <form
         noValidate
         className="space-y-4"
@@ -259,7 +259,7 @@ export default function SiteCreate() {
         </Card>
 
         <div className="flex flex-wrap justify-end gap-2 pb-6">
-          <LinkButton to="/master-data/sites" variant="secondary" icon="arrowLeft">
+          <LinkButton to="/projects/site-master" variant="secondary" icon="arrowLeft">
             Back
           </LinkButton>
           <Button variant="secondary" icon="file" loading={drafting} disabled={drafting || busy} onClick={() => void saveDraft()}>

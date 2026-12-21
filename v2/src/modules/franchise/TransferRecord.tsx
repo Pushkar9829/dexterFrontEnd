@@ -71,7 +71,7 @@ function TransferRecord() {
       <div>
         <PageHeader title={transferId} breadcrumbs={[{ label: 'Franchise mapping', to: '/franchise/transfers' }]} />
         <ErrorState title="Transfer request not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
-        <p className="mt-3 text-center text-[13px]">
+        <p className="mt-3 text-center text-body">
           <Link to="/franchise/transfers" className="text-brand-700 hover:underline">
             Back to Franchise mapping
           </Link>
@@ -140,14 +140,9 @@ function TransferRecord() {
           </>
         }
         actions={
-          <>
-            <Button variant="secondary" size="sm" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
-              Transfer history
-            </Button>
-            <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate('/franchise/transfers')}>
-              Back
-            </Button>
-          </>
+          <Button variant="secondary" size="sm" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
+            Transfer history
+          </Button>
         }
       />
       <p className="-mt-2 mb-3 text-xs text-muted">
@@ -167,7 +162,7 @@ function TransferRecord() {
             action={
               <span className="flex flex-wrap gap-2">
                 {canOverride ? (
-                  <Button size="sm" variant="secondary" icon="shield" disabled={busy} onClick={() => setDialog('override')}>
+                  <Button size="sm" variant="success-outline" icon="shield" disabled={busy} onClick={() => setDialog('override')}>
                     Approve without NOC
                   </Button>
                 ) : null}
@@ -194,14 +189,14 @@ function TransferRecord() {
                       Submit NOC
                     </Button>
                   ) : (
-                    <p className="text-[12px] text-warning-700">Submitting the NOC needs Franchise › Edit.</p>
+                    <p className="text-label text-warning-700">Submitting the NOC needs Franchise › Edit.</p>
                   )}
                 </div>
               </div>
             ) : null}
             {stage === 2 ? (
               <>
-                <p className="text-[13px] text-ink-soft">
+                <p className="text-body text-ink-soft">
                   The new parent <b>{refLabel(t.next)}</b> must accept the incoming network.
                 </p>
                 <Field label="Acceptance remark">
@@ -212,7 +207,7 @@ function TransferRecord() {
                     Record acceptance by new parent
                   </Button>
                 ) : (
-                  <p className="text-[12px] text-warning-700">Recording acceptance needs Franchise › Edit.</p>
+                  <p className="text-label text-warning-700">Recording acceptance needs Franchise › Edit.</p>
                 )}
               </>
             ) : null}
@@ -223,13 +218,13 @@ function TransferRecord() {
                   <CheckRow label={t.documents?.noc ? `NOC verified (${t.documents.noc})` : 'NOC verified (no NOC on file)'} checked={checks.noc} disabled={!t.documents?.noc && !t.nocOverride} onChange={(v) => (setChecks((c) => ({ ...c, noc: v })), setErr(''))} />
                   <CheckRow label={`Email communication verified (${t.emailRef || 'no ref'})`} checked={checks.email} onChange={(v) => (setChecks((c) => ({ ...c, email: v })), setErr(''))} />
                 </div>
-                {!t.documents?.noc && !t.nocOverride ? <p className="text-[12px] text-warning-700">No NOC on file — only a Super Admin can approve this transfer without NOC.</p> : null}
+                {!t.documents?.noc && !t.nocOverride ? <p className="text-label text-warning-700">No NOC on file — only a Super Admin can approve this transfer without NOC.</p> : null}
                 {allow('Approve') ? (
                   <Button icon="shield" loading={busy} onClick={verify}>
                     Mark verified
                   </Button>
                 ) : (
-                  <p className="text-[12px] text-warning-700">Verification needs Franchise › Approve.</p>
+                  <p className="text-label text-warning-700">Verification needs Franchise › Approve.</p>
                 )}
               </>
             ) : null}
@@ -238,17 +233,17 @@ function TransferRecord() {
                 <Field label="Approval remark" hint={'Recorded with the approval ("Approved" when left empty).'}>
                   <Input value={approveRemark} maxLength={500} disabled={!isSuper} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApproveRemark(e.target.value)} />
                 </Field>
-                <p className="text-[13px] text-ink-soft">
+                <p className="text-body text-ink-soft">
                   Approving applies the new mapping at once{t.effectiveDate > todayIso() ? ` (effective date ${fmtDate(t.effectiveDate)}; the change is recorded today)` : ''}. Old mappings stay in each node's history.
                 </p>
                 <Button icon="checkCircle" loading={busy} disabled={!isSuper} onClick={approve}>
                   Final approval
                 </Button>
-                {!isSuper ? <p className="text-[12px] text-warning-700">Final approval of SMF / MF / FR transfers is limited to Super Admin (§25). You are signed in as {role}.</p> : null}
+                {!isSuper ? <p className="text-label text-warning-700">Final approval of SMF / MF / FR transfers is limited to Super Admin (§25). You are signed in as {role}.</p> : null}
               </>
             ) : null}
-            {stage === 5 ? <p className="text-[13px] text-ink-soft">Approved by {t.adminApproval?.by ?? '—'} on {t.adminApproval?.at ? fmtDate(t.adminApproval.at) : '—'}. The server applies the new mapping with the approval.</p> : null}
-            {err ? <p className="text-[12px] text-danger-600">{err}</p> : null}
+            {stage === 5 ? <p className="text-body text-ink-soft">Approved by {t.adminApproval?.by ?? '—'} on {t.adminApproval?.at ? fmtDate(t.adminApproval.at) : '—'}. The server applies the new mapping with the approval.</p> : null}
+            {err ? <p className="text-label text-danger-600">{err}</p> : null}
           </div>
         </Card>
       ) : null}
@@ -343,7 +338,7 @@ function TransferRecord() {
             rows={[...(t.result.remapped ?? []).map((x) => ({ key: `fr-${x}`, kind: 'Franchise', id: x })), ...(t.result.sitesMoved ?? []).map((x) => ({ key: `site-${x}`, kind: 'Site', id: x }))]}
             rowKey={(r: { key: string }) => r.key}
             minWidth={480}
-            empty={<p className="px-4 py-3 text-[13px] text-muted">No node needed to move (already mapped to the new parent).</p>}
+            empty={<p className="px-4 py-3 text-body text-muted">No node needed to move (already mapped to the new parent).</p>}
             columns={[
               {
                 key: 'node',
@@ -397,7 +392,7 @@ function TextDialog({ kind, busy, onClose, onConfirm }: { kind: 'reject' | 'over
       size="sm"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
           <Button variant={reject ? 'danger' : 'primary'} loading={busy} onClick={() => (text.trim().length < 3 ? setError(reject ? 'Rejection reason is required (at least 3 characters)' : 'Override remark is required (at least 3 characters)') : onConfirm(text.trim()))}>

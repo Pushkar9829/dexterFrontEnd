@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { logPayout, usePayoutAudit, type PayoutAudit } from '@/data/payout'
 import { actor } from '@/pages/payout/overview/compute'
-import { Badge, Input, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Input, PageHeader } from '~/ds/ui'
 import { AreaTabs, PayoutDataNotice, dateTime } from './shared'
 import { XTable, type XCol, type XFilter } from './table'
 
@@ -36,22 +36,19 @@ export default function Audit() {
   const [to, setTo] = useState('')
   const rows = useMemo(() => all.filter((e) => (!from || e.at.slice(0, 10) >= from) && (!to || e.at.slice(0, 10) <= to)), [all, from, to])
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="" />
       <PayoutDataNotice />
-      <PageHeader
+      <PageHeader info="Complete change history for payouts: calculations, adjustments, approvals, rule changes, AI reviews and report exports. Entries cannot be edited."
         title="Payout audit log"
         singleLine
         breadcrumbs={[{ label: 'Payouts', to: '/finance/payouts' }]}
         meta={<Badge>{from || to ? `${rows.length.toLocaleString('en-IN')} of ${all.length.toLocaleString('en-IN')}` : all.length.toLocaleString('en-IN')} entries</Badge>}
       />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-[12px] text-muted" title="Complete change history for payouts: calculations, adjustments, approvals, rule changes, AI reviews and report exports. Entries cannot be edited.">
-        Complete change history for payouts: calculations, adjustments, approvals, rule changes, AI reviews and report exports. Entries cannot be edited.
-      </p>
       <XTable
         fill
         toolbar={
-          <span className="flex items-center gap-1 text-[12px] text-muted">
+          <span className="flex items-center gap-1 text-label text-muted">
             <Input type="date" className="w-[8.5rem]!" value={from} max={to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFrom(e.target.value)} aria-label="From date" title="From date" />
             –
             <Input type="date" className="w-[8.5rem]!" value={to} min={from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTo(e.target.value)} aria-label="To date" title="To date" />

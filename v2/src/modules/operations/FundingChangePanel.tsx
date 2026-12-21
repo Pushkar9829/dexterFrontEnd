@@ -59,7 +59,7 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
         {list.error ? <Alert>{list.error}</Alert> : null}
         {list.data?.items.length ? (
           list.data.items.map((c) => (
-            <div key={c.changeId} className="rounded-lg border border-line p-3 text-[13px]">
+            <div key={c.changeId} className="rounded-lg border border-line p-3 text-body">
               <div className="flex flex-wrap items-center gap-2">
                 <b>{c.changeId}</b>
                 <span>
@@ -74,10 +74,10 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
               {c.status === 'Pending Approval' ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Input className="w-64!" aria-label="Decision note" placeholder="Note (required to reject)" value={note} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value)} />
-                  <Button size="sm" disabled={busy || c.requestedBy === me} title={c.requestedBy === me ? 'Maker-checker: another person approves' : undefined} onClick={() => void act(() => post<Change>(`/site-funding-changes/${c.changeId}/decision`, { decision: 'Approved', note: note.trim() || undefined }), 'Funding change approved')}>
+                  <Button variant="success-outline" size="sm" disabled={busy || c.requestedBy === me} title={c.requestedBy === me ? 'Maker-checker: another person approves' : undefined} onClick={() => void act(() => post<Change>(`/site-funding-changes/${c.changeId}/decision`, { decision: 'Approved', note: note.trim() || undefined }), 'Funding change approved')}>
                     Approve
                   </Button>
-                  <Button size="sm" variant="danger-soft" disabled={busy || c.requestedBy === me || !note.trim()} onClick={() => void act(() => post<Change>(`/site-funding-changes/${c.changeId}/decision`, { decision: 'Rejected', note: note.trim() }), 'Funding change rejected')}>
+                  <Button size="sm" variant="danger-outline" disabled={busy || c.requestedBy === me || !note.trim()} onClick={() => void act(() => post<Change>(`/site-funding-changes/${c.changeId}/decision`, { decision: 'Rejected', note: note.trim() }), 'Funding change rejected')}>
                     Reject
                   </Button>
                   <Button size="sm" variant="ghost" disabled={busy || note.trim().length < 3} onClick={() => void act(() => post<Change>(`/site-funding-changes/${c.changeId}/cancel`, { reason: note.trim() }), 'Funding change cancelled')}>
@@ -88,7 +88,7 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
             </div>
           ))
         ) : (
-          <p className="text-[13px] text-muted">{list.loading ? 'Loading…' : 'No funding model changes.'}</p>
+          <p className="text-body text-muted">{list.loading ? 'Loading…' : 'No funding model changes.'}</p>
         )}
       </div>
       {open ? (
@@ -99,7 +99,7 @@ export function FundingChangePanel({ siteId, siteType, onApplied }: { siteId: st
           onClose={() => setOpen(false)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              <Button variant="danger-outline" icon="x" onClick={() => setOpen(false)} disabled={busy}>
                 Cancel
               </Button>
               <Button loading={busy} disabled={!toType || toType === siteType || !date || reason.trim().length < 5} onClick={() => void act(() => post<Change>('/site-funding-changes', { siteId, toType, effectiveDate: date, reason: reason.trim() }), 'Funding change requested')}>

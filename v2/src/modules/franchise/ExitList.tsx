@@ -118,7 +118,7 @@ function ExitList() {
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
-          <p className="shrink-0 text-[13px] whitespace-nowrap text-muted">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
             <span className="font-semibold text-ink tabular-nums">{(filtered.length).toLocaleString('en-IN')}</span> {(filtered.length) === 1 ? 'exit request' : 'exit requests'}
           </p>
           <span className="flex-1" />
@@ -197,7 +197,7 @@ function ExitList() {
                     <Link to={`/franchise/exits/${encodeURIComponent(e.exitId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {e.exitId}
                     </Link>
-                    <span className="block text-[11px] whitespace-nowrap text-muted">{fmtDate(e.requestedOn)}</span>
+                    <span className="block text-caption whitespace-nowrap text-muted">{fmtDate(e.requestedOn)}</span>
                   </span>
                 ),
               },
@@ -207,7 +207,7 @@ function ExitList() {
                 cell: (e: ApiExit) => (
                   <span className="block">
                     <span className="block max-w-[16rem] truncate font-medium" title={nameFrom(names, e.frId)}>{nameFrom(names, e.frId)}</span>
-                    <span className="block text-[11px] whitespace-nowrap text-muted tabular-nums">{e.frId}</span>
+                    <span className="block text-caption whitespace-nowrap text-muted tabular-nums">{e.frId}</span>
                   </span>
                 ),
               },
@@ -225,7 +225,7 @@ function ExitList() {
                 header: 'Actions',
                 ...PIN_ACTIONS,
                 cell: (e: ApiExit) => (
-                  <Button size="sm" variant="secondary" icon="eye" onClick={() => open(e)}>
+                  <Button size="sm" icon="eye" onClick={() => open(e)} variant="brand-outline">
                     Open
                   </Button>
                 ),

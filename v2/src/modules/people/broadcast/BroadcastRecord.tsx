@@ -91,7 +91,7 @@ function BroadcastRecordView({ id }: { id: string }) {
           <>
             {editable ? (
               <>
-                <LinkButton to={`/work-management/broadcast/b/${encodeURIComponent(b.broadcastId)}/edit`} variant="secondary" size="sm" icon="edit">
+                <LinkButton to={`/work-management/broadcast/b/${encodeURIComponent(b.broadcastId)}/edit`} variant="edit-outline" size="sm" icon="edit">
                   Edit
                 </LinkButton>
                 <Button size="sm" icon="send" loading={busy} onClick={resubmit}>
@@ -105,14 +105,14 @@ function BroadcastRecordView({ id }: { id: string }) {
                 <Button size="sm" variant="secondary" icon="calendar" onClick={() => setSched('reschedule')}>
                   Reschedule
                 </Button>
-                <Button size="sm" variant="danger-soft" icon="ban" onClick={() => setSched('cancel')}>
+                <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setSched('cancel')}>
                   Cancel
                 </Button>
               </>
             ) : null}
             {canDecide ? (
               <>
-                <Button size="sm" variant="danger-soft" icon="x" onClick={() => setDecide('Reject')}>
+                <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDecide('Reject')}>
                   Reject
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setDecide('Request Changes')}>
@@ -126,14 +126,14 @@ function BroadcastRecordView({ id }: { id: string }) {
           </>
         }
       />
-      {b.status === 'Pending Approval' && own ? <p className="-mt-2 text-[12px] text-muted">You wrote this announcement: another approver decides it.</p> : null}
+      {b.status === 'Pending Approval' && own ? <p className="-mt-2 text-label text-muted">You wrote this announcement: another approver decides it.</p> : null}
       {b.status === 'Cancelled' ? (
-        <Card className="border-line bg-sunken px-4 py-2.5 text-[13px] text-ink-soft">
+        <Card className="border-line bg-sunken px-4 py-2.5 text-body text-ink-soft">
           <span className="font-medium text-ink">Cancelled{b.cancelledBy ? ` by ${b.cancelledBy}` : ''}{b.cancelledAt ? ` · ${fmtDateTime(b.cancelledAt)}` : ''}:</span> {b.cancelReason ?? '—'}. Nothing was sent.
         </Card>
       ) : null}
       {b.reviewerRemarks && (b.status === 'Changes Requested' || b.status === 'Rejected') ? (
-        <Card className="border-warning-200 bg-warning-50 px-4 py-2.5 text-[13px] text-warning-800">
+        <Card className="border-warning-200 bg-warning-50 px-4 py-2.5 text-body text-warning-800">
           <span className="font-medium">{b.reviewedBy}:</span> {b.reviewerRemarks}
         </Card>
       ) : null}
@@ -163,12 +163,12 @@ function BroadcastRecordView({ id }: { id: string }) {
           <ol className="divide-y divide-line">
             {[...(b.history ?? [])].reverse().map((h, i) => (
               <li key={i} className="grid gap-0.5 px-4 py-2 sm:grid-cols-[150px_minmax(0,1fr)]">
-                <span className="text-[12px] text-muted tabular-nums">{fmtDateTime(h.at)}</span>
+                <span className="text-label text-muted tabular-nums">{fmtDateTime(h.at)}</span>
                 <span>
-                  <span className="block text-[13px] font-medium text-ink">
+                  <span className="block text-body font-medium text-ink">
                     {h.action} <span className="font-normal text-muted">· {h.by}</span>
                   </span>
-                  {h.detail ? <span className="block text-[12px] text-ink-soft">{h.detail}</span> : null}
+                  {h.detail ? <span className="block text-label text-ink-soft">{h.detail}</span> : null}
                 </span>
               </li>
             ))}
@@ -178,7 +178,7 @@ function BroadcastRecordView({ id }: { id: string }) {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <Card>
             <CardHeader title="Message" description={b.subject || undefined} icon="megaphone" />
-            <div className="px-4 py-4 text-[13px] leading-6 whitespace-pre-wrap text-ink">{b.message}</div>
+            <div className="px-4 py-4 text-body leading-6 whitespace-pre-wrap text-ink">{b.message}</div>
             {b.attachment ? (
               <div className="border-t border-line px-4 py-3">
                 <Button size="sm" variant="secondary" icon="file" onClick={openAttachment}>

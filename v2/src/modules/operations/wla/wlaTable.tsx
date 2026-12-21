@@ -35,7 +35,7 @@ export function useWlaColumns({ rows, contacts, actions, onAtm }: { rows: WlaSta
       cell: (x: WlaStatement) => (
         <span className="block max-w-[16rem]">
           <span className="block truncate text-ink" title={x.franchiseName}>{x.franchiseName || '—'}</span>
-          <span className="block truncate text-[11px] text-muted" title={loc(x).location}>{loc(x).location || '—'}</span>
+          <span className="block truncate text-caption text-muted" title={loc(x).location}>{loc(x).location || '—'}</span>
         </span>
       ),
     },
@@ -45,7 +45,7 @@ export function useWlaColumns({ rows, contacts, actions, onAtm }: { rows: WlaSta
       key: 'stmt',
       header: 'Statement',
       cell: (x: WlaStatement) => (
-        <Button size="sm" variant="secondary" icon="eye" title={`${x.file.name} (view only)`} onClick={(e: React.MouseEvent) => (e.stopPropagation(), view(x))}>
+        <Button size="sm" variant="brand-outline" icon="eye" title={`${x.file.name} (view only)`} onClick={(e: React.MouseEvent) => (e.stopPropagation(), view(x))}>
           View
         </Button>
       ),

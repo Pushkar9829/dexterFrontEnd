@@ -397,7 +397,7 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-semibold text-ink">WLA Franchise Application Form</h1>
+              <h1 className="text-title font-semibold text-ink">WLA Franchise Application Form</h1>
               {isMaster ? <Badge tone="brand">{form.franchiseCategory || (initialTier === 'Super Master' ? 'Super Master Franchise' : 'Master Franchise')}</Badge> : <Badge tone="neutral">Unit franchise (ATM site)</Badge>}
               {app ? (
                 <Badge tone={APP_TONE[status] ?? 'neutral'} dot>
@@ -449,11 +449,11 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
                   !s.reachable && 'cursor-not-allowed opacity-50',
                 )}
               >
-                <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold tabular-nums', s.active ? 'bg-brand-600 text-white' : 'bg-paper text-brand-700 ring-1 ring-line')}>
+                <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md text-caption font-semibold tabular-nums', s.active ? 'bg-brand-600 text-white' : 'bg-paper text-brand-700 ring-1 ring-line')}>
                   {String(s.n).padStart(2, '0')}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cx('flex items-center gap-1.5 text-[13px]', s.active ? 'font-medium text-brand-700' : 'text-ink')}>
+                  <span className={cx('flex items-center gap-1.5 text-body', s.active ? 'font-medium text-brand-700' : 'text-ink')}>
                     <Icon name={s.icon} size={13} className="shrink-0 text-subtle" />
                     <span className="truncate">{s.title}</span>
                   </span>

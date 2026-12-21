@@ -2,6 +2,7 @@
 // route rule (routeBlock) the menu uses. Without this the menu showed these boxes to roles that then got "No access"
 // on the page. Each check is the same one the page itself makes, so menu and page always agree.
 import type { Role } from '@/lib/rbac'
+import { toAccessPath } from '@/lib/pathAlias'
 import { rightsFor } from '@/pages/operations/eod2/access'
 import { opsCan } from '@/pages/operations/intel/opsData'
 
@@ -34,7 +35,8 @@ const GATES: { prefix: string; can: (role: Role) => boolean }[] = [
 ]
 
 /** False when the operations permissions do not let this role open the page (menu boxes are hidden then). */
-export function opsAllows(pathname: string, role: Role): boolean {
+export function opsAllows(path: string, role: Role): boolean {
+  const pathname = toAccessPath(path) // 21.12.2026: moved pages keep their old gate
   const g = GATES.find((x) => pathname === x.prefix || pathname.startsWith(`${x.prefix}/`))
   return !g || g.can(role)
 }
