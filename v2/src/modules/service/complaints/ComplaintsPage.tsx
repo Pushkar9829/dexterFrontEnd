@@ -542,11 +542,11 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
                 description={filtered ? 'Try another search or filter.' : 'Complaints logged by staff or raised from the franchise app show up here.'}
                 action={
                   filtered ? (
-                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                    <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
                       Clear filters
                     </Button>
                   ) : tab.value !== 'all' ? (
-                    <Button variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
+                    <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
                       Show all complaints
                     </Button>
                   ) : null

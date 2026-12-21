@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { eodLoader, generateOtcAsync, useEod } from '@/data/eodStore'
 import { apiEnabled } from '@/data/opsApi'
-import { Alert, Button, Card, CardHeader, DetailList, EmptyState, Field, Input, LinkButton, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, EmptyState, Field, Input, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { day, onSelect, when } from '../shared'
 
-const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'EOD', to: '/operations/eod' }]
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'CRM EOD request', to: '/operations/crm-eod-request' }]
 
 export default function OtcLink() {
   const { token = '' } = useParams()
@@ -30,7 +30,7 @@ function OtcForm({ token }: { token: string }) {
       <>
         <PageHeader title="OTC link" breadcrumbs={[...CRUMBS, { label: 'OTC link' }]} />
         <Card className="p-6">
-          <EmptyState icon="alertTriangle" title="This OTC link is invalid or has been withdrawn" action={<LinkButton to="/operations/crm-eod-request" variant="brand-outline" size="sm">Open the EOD master</LinkButton>} />
+          <EmptyState icon="alertTriangle" title="This OTC link is invalid or has been withdrawn" action={<LinkButton icon="eye" to="/operations/crm-eod-request" variant="brand-outline" size="sm">Open the EOD master</LinkButton>} />
         </Card>
       </>
     )
@@ -43,9 +43,8 @@ function OtcForm({ token }: { token: string }) {
   }
 
   return (
-    <div className="space-y-3">
-      <PageHeader title="Generate OTC (one-time code)" breadcrumbs={[...CRUMBS, { label: r.id, to: `/operations/crm-eod-request/record/${r.id}` }, { label: 'OTC' }]} />
-      <p className="text-body text-muted">For the franchise's authorised user. The code is generated once, linked to the EOD and then shown view-only.</p>
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
+      <PageHeader info="For the franchise's authorised user. The code is generated once, linked to the EOD and then shown view-only." title="Generate OTC (one-time code)" breadcrumbs={[...CRUMBS, { label: r.id, to: `/operations/crm-eod-request/record/${r.id}` }, { label: 'OTC' }]} />
       <div className="grid max-w-4xl gap-3 md:grid-cols-2">
         <Card>
           <CardHeader title="EOD reference" />

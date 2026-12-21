@@ -185,7 +185,7 @@ export default function EodOverview() {
                 ) : r.crm ? (
                   <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/crm-eod-request/new">Raise EOD</LinkButton>
                 ) : (
-                  <Button size="sm" onClick={() => setMark(r)}>Mark Uploaded</Button>
+                  <Button icon="check" size="sm" onClick={() => setMark(r)}>Mark Uploaded</Button>
                 ),
             },
           ]}

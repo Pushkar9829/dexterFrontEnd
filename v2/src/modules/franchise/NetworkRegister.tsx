@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
 import { SLUG_TIER, TIER_LONG, TIER_SHORT, emptyRegForm, validateFull, type RegErrors, type RegForm } from '@/pages/franchise/network/model'
-import { Alert, Button, Loading, PageHeader } from '~/ds/ui'
+import { FORM_BAR, CRISP_SCOPE, Alert, Badge, Button, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useNetworkData } from './networkData'
@@ -27,7 +27,7 @@ export default function NetworkRegisterPage() {
       </Suspense>
     )
   const regParam = params.get('reg')
-  return regParam ? <LoadExisting key={regParam} id={regParam} slug={slug} /> : SLUG_TIER[slug] ? <RegisterForm key={`new-${slug}`} tier={SLUG_TIER[slug]!} missing={null} /> : <Navigate to="/franchise" replace />
+  return regParam ? <LoadExisting key={regParam} id={regParam} slug={slug} /> : SLUG_TIER[slug] ? <RegisterForm key={`new-${slug}`} tier={SLUG_TIER[slug]!} missing={null} /> : <Navigate to="/franchise/master-data" replace />
 }
 
 function LoadExisting({ id, slug }: { id: string; slug: string }) {
@@ -35,7 +35,7 @@ function LoadExisting({ id, slug }: { id: string; slug: string }) {
   if (loading) return <Loading />
   if (!data) {
     const tier = SLUG_TIER[slug]
-    if (!tier) return <Navigate to="/franchise" replace />
+    if (!tier) return <Navigate to="/franchise/master-data" replace />
     return <RegisterForm key={`missing-${id}`} tier={tier} missing={{ id, error: error ?? 'Not found' }} />
   }
   return <RegisterForm key={data.regId} tier={data.tier} existing={data} missing={null} />
@@ -111,7 +111,7 @@ function RegisterForm({ tier, existing, missing }: { tier: ApiReg['tier']; exist
       const s = await netreg.submit(r.regId)
       setReg(s)
       toast.success(`${short} registration ${s.regId} submitted — waiting for Admin approval`)
-      navigate(`/franchise/onboarding?open=${encodeURIComponent(s.regId)}`)
+      navigate(`/franchise/network-registrations?open=${encodeURIComponent(s.regId)}`)
     } catch (e) {
       const fe = serverFieldErrors(e)
       if (Object.keys(fe).length) setErrors(fe)
@@ -122,20 +122,13 @@ function RegisterForm({ tier, existing, missing }: { tier: ApiReg['tier']; exist
   }
 
   return (
-    <div className="max-w-[1200px] pb-12">
+    <div data-crisp-page className={`max-w-[1200px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title={`${TIER_LONG[tier]} registration`}
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
-        actions={
-          <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate(-1)}>
-            Back
-          </Button>
-        }
+        info="Status flow: Draft → Pending Approval → Active (Admin approval required). The franchise and its system code are created when an Admin approves."
+        meta={reg ? <Badge>{reg.regId} · {reg.stage}</Badge> : null}
+        breadcrumbs={[{ label: 'Franchise registrations', to: '/franchise/registrations' }, { label: 'Network registrations', to: '/franchise/network-registrations' }]}
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        Status flow: Draft → Pending Approval → Active (Admin approval required, §25). The franchise and its system code are created when an Admin approves.
-        {reg ? ` Registration ${reg.regId} · ${reg.stage}` : ''}
-      </p>
       {missing ? (
         <Alert tone="warning" className="mb-3" title="Registration not opened">
           {missing.id} could not be opened ({missing.error}). A new registration is started.
@@ -159,9 +152,9 @@ function RegisterForm({ tier, existing, missing }: { tier: ApiReg['tier']; exist
 
       <RegSections tier={tier} form={form} set={set} errors={errors} systemId={reg?.code ?? 'Given by the server on approval'} disabled={locked || !!busy} regRef={reg?.regId} />
 
-      <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
-        <Button icon="arrowLeft" onClick={() => navigate(-1)} disabled={!!busy} variant="danger-outline">
-          Back
+      <div className={FORM_BAR}>
+        <Button icon="x" onClick={() => navigate(-1)} disabled={!!busy} variant="danger-outline">
+          Cancel
         </Button>
         <Button icon="file" onClick={saveDraft} loading={busy === 'draft'} disabled={locked || busy === 'submit'} variant="brand-outline">
           Save draft

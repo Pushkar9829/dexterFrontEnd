@@ -5,6 +5,13 @@ import { lazy } from 'react'
 import { MovedRedirect } from '~/lib/MovedRedirect'
 import { Navigate, Route, useLocation } from 'react-router-dom'
 
+/** Old EOD verification address: the same list, on its To verify tab (query kept). */
+function ToEodVerify() {
+  const q = new URLSearchParams(useLocation().search)
+  if (!q.get('tab')) q.set('tab', 'verify')
+  return <Navigate replace to={`/operations/crm-eod-request?${q}`} />
+}
+
 /** UAT 16.12.2026: SF cash forecast + ALF register merged into ALF Forecast — old links open its section (query kept). */
 function ToAlfForecast({ section }: { section: string }) {
   const q = new URLSearchParams(useLocation().search)
@@ -78,8 +85,10 @@ export const routes = (
     <Route path="/cbr/consolidated" element={<MovedRedirect />} />
     <Route path="/operations/cbr-overview/daily/:recordId" element={<CbrDaily />} />
     <Route path="/cbr/consolidated/daily/:recordId" element={<MovedRedirect />} />
-    <Route path="/cbr/eod-summary" element={<CbrEodSummary />} />
-    <Route path="/cbr/mobile" element={<CbrMobile />} />
+    <Route path="/operations/cbr-register/eod-summary" element={<CbrEodSummary />} />
+    <Route path="/cbr/eod-summary" element={<MovedRedirect />} />
+    <Route path="/operations/cbr-overview/mobile" element={<CbrMobile />} />
+    <Route path="/cbr/mobile" element={<MovedRedirect />} />
 
     {/* Cash loading (Self Funding) */}
     <Route path="/operations/cash-loading" element={<MovedRedirect />} />
@@ -104,7 +113,7 @@ export const routes = (
     <Route path="/operations/cash-loading/:id" element={<MovedRedirect />} />
 
     {/* EOD: the hub, the EOD master and the exception queue are one list with tabs */}
-    <Route path="/cbr/eod" element={<EodList />} />
+    <Route path="/cbr/eod" element={<ToEodVerify />} />
     {/* the EOD master paths open on All (every EOD record), as in the current app */}
     <Route path="/operations/crm-eod-request" element={<EodList defaultTab="all" />} />
     <Route path="/operations/eod/crm" element={<MovedRedirect />} />
@@ -158,7 +167,8 @@ export const routes = (
 
     {/* ALF register (record at ?record=ID, outstanding report at ?view=outstanding) */}
     <Route path="/operations/alf" element={<ToAlfForecast section="register" />} />
-    <Route path="/operations/alf/new" element={<AlfForm />} />
+    <Route path="/operations/alf-forecast/new" element={<AlfForm />} />
+    <Route path="/operations/alf/new" element={<MovedRedirect />} />
 
     {/* HAMP report (?tab=crm) */}
     <Route path="/operations/hamp-report" element={<HampReport />} />
@@ -195,8 +205,10 @@ export const routes = (
     <Route path="/operations/bm-cash-forecast" element={<BmCashForecast />} />
     <Route path="/operations/sf-cash-forecast" element={<ToAlfForecast section="sf" />} />
     <Route path="/operations/alf-forecast" element={<AlfForecastHub />} />
-    <Route path="/operations/site-expenses" element={<SiteExpenses />} />
-    <Route path="/operations/site-expenses/new" element={<SiteExpenses mode="new" />} />
+    <Route path="/finance/site-expenses" element={<SiteExpenses />} />
+    <Route path="/finance/site-expenses/new" element={<SiteExpenses mode="new" />} />
+    <Route path="/operations/site-expenses" element={<MovedRedirect />} />
+    <Route path="/operations/site-expenses/new" element={<MovedRedirect />} />
 
     {/* Postal & courier: tab from /:sub or ?tab= (old aliases kept) */}
     <Route path="/operations/postal-courier" element={<DaakHub />} />
@@ -208,6 +220,6 @@ export const routes = (
 
 export const nav = [
   { path: '/operations/cbr-register', label: 'CBR register', icon: 'banknote', group: 'Cash & ATM operations', keywords: 'cbr cash balance report replenishment replacement full funding' },
-  { path: '/operations/cash-loading-overview', label: 'Cash loading register', icon: 'wallet', group: 'Cash & ATM operations', keywords: 'cash loading self funding sf register' },
+  { path: '/operations/cash-loading-overview', label: 'Cash loading overview', icon: 'wallet', group: 'Cash & ATM operations', keywords: 'cash loading self funding sf register' },
   { path: '/operations/eod', label: 'EOD', icon: 'listChecks', group: 'Cash & ATM operations', keywords: 'eod end of day routine cash audit docket otc vault exception history ledger compliance ncr perto' },
 ]

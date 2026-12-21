@@ -4,7 +4,7 @@
 import { Link } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { routeGate } from '~/shell/access'
-import { Card, CardHeader, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Card, CardHeader, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 
 type Item = { to: string; label: string; icon: string; sub: string }
@@ -25,7 +25,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/operations/bm-cash-forecast', label: 'BM cash forecast', icon: 'trendingUp', sub: 'Daily BM site cash forecast and required revised indent.' },
       // client UAT 16.12.2026: "SF Forecast" renamed "ALF Forecast" and merged with the ALF register tile (one module)
       { to: '/operations/alf-forecast', label: 'ALF Forecast', icon: 'trendingUp', sub: 'ALF form → view → submit → email; SF daily forecast, approvals and the ALF register (disbursal and recovery).' },
-      { to: '/operations/site-expenses', label: 'Site expenses (BM)', icon: 'receipt', sub: 'Rent, electricity, housekeeping, staff and other expenses of Business Model sites with bills.' },
+      { to: '/finance/site-expenses', label: 'Site expenses (BM)', icon: 'receipt', sub: 'Rent, electricity, housekeeping, staff and other expenses of Business Model sites with bills.' },
     ],
   },
   {
@@ -50,7 +50,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/operations/failed-txns-dispute', label: 'Failed txns dispute', icon: 'alertTriangle', sub: 'Customer disputes for failed ATM cash withdrawals and reversals.' },
       { to: '/operations/charge-back-dispute', label: 'Charge back dispute', icon: 'refresh', sub: 'Charge-back notifications raised by issuing banks.' },
       { to: '/operations/postal-courier', label: 'Postal and courier', icon: 'mail', sub: 'Manage daak (mail) records and related activities.' },
-      { to: '/operations/franchise-uploads', label: 'Franchise uploads', icon: 'image', sub: 'Site photos, documents and KYC sent from the franchise app: verify, approve or reject.' },
+      { to: '/franchise/uploads', label: 'Franchise uploads', icon: 'image', sub: 'Site photos, documents and KYC sent from the franchise app: verify, approve or reject.' },
     ],
   },
   {
@@ -67,7 +67,7 @@ export default function OperationsHome() {
   const role = useRole()
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !routeGate(i.to, role)) })).filter((g) => g.items.length)
   return (
-    <div className="space-y-3">
+    <div data-crisp-page className={`space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader info="Day-to-day operations, transactions and service activities." title="Operations" />
       <div className="grid gap-3 lg:grid-cols-2">
         {groups.map((g) => (

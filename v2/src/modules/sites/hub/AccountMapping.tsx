@@ -22,7 +22,7 @@ type Ev = { target: { value: string } }
 
 export default function AccountMapping() {
   return (
-    <PageShell refresh={['sites', 'categories']} title="Account mapping" sub="Settlement account (WLA / Axis Indent / ICICI) and payout mapping for every site (§8.4, §17). An account change never deletes the old record — it moves to history.">
+    <PageShell refresh={['sites', 'categories']} title="Account mapping" sub="Settlement account (WLA / Axis Indent / ICICI) and payout mapping for every site. An account change never deletes the old record — it moves to history.">
       <HubLoad which={['sites', 'categories']}>
         <Body />
       </HubLoad>
@@ -107,7 +107,7 @@ function Register({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
       render: (x) =>
         rights.finance ? (
           <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" variant="secondary" icon="edit" onClick={() => onChange(x.atmId)}>{x.account ? 'Change' : 'Map'}</Button>
+            <Button size="sm" variant={x.account ? 'edit-outline' : 'brand-outline'} icon={x.account ? 'edit' : 'plus'} onClick={() => onChange(x.atmId)}>{x.account ? 'Change' : 'Map'}</Button>
           </div>
         ) : (
           '—'

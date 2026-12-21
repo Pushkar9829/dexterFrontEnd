@@ -93,7 +93,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'sites', label: 'Legal complete', icon: 'scale', to: '/legal/documents', value: (d) => nf(d.legalComplete), hint: (d) => `${pct(d.legalComplete, d.total)} of sites` },
       { from: 'sites', label: 'Account mapped', icon: 'landmark', to: '/finance/settlement-bank', value: (d) => nf(d.accountMapped), hint: (d) => `${pct(d.accountMapped, d.total)} of sites` },
       // Submitted applications (Under review / KYC pending): their sites are created on approval.
-      { from: 'apps', label: 'Sites awaiting approval', icon: 'clock', tone: 'warning', to: '/franchise/onboarding/approvals?tab=Applications', value: (d) => nf((d.counts?.['Under review'] ?? 0) + (d.counts?.['KYC pending'] ?? 0)), hint: () => 'Applications under review or KYC' },
+      { from: 'apps', label: 'Sites awaiting approval', icon: 'clock', tone: 'warning', to: '/franchise/network-registrations/approvals?tab=Applications', value: (d) => nf((d.counts?.['Under review'] ?? 0) + (d.counts?.['KYC pending'] ?? 0)), hint: () => 'Applications under review or KYC' },
       { from: 'proj', label: 'Installations running', icon: 'wrench', tone: 'info', to: '/projects/installation', value: (d) => nf(d.installationsRunning), hint: (d) => `${nf(d.pendingAdminApproval)} awaiting admin approval` },
     ],
     bars: [
@@ -107,13 +107,13 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
   Franchise: {
     sources: { fr: q('/franchises/stats'), apps: all('/onboarding/applications'), kyc: all('/onboarding/kyc') },
     stats: [
-      { from: 'fr', label: 'Franchises', icon: 'building', tone: 'violet', to: '/franchise', value: (d) => nf((d.rows ?? []).reduce((s: number, r: Data) => s + r.count, 0)), hint: (d) => `${nf((d.rows ?? []).reduce((s: number, r: Data) => s + r.atms, 0))} ATMs` },
+      { from: 'fr', label: 'Franchises', icon: 'building', tone: 'violet', to: '/franchise/master-data', value: (d) => nf((d.rows ?? []).reduce((s: number, r: Data) => s + r.count, 0)), hint: (d) => `${nf((d.rows ?? []).reduce((s: number, r: Data) => s + r.atms, 0))} ATMs` },
       { from: 'apps', label: 'Applications', icon: 'userPlus', tone: 'info', to: '/franchise/registrations', value: (d) => nf(d.total) },
       { from: 'kyc', label: 'KYC records', icon: 'checkCircle', to: '/franchise/kyc', value: (d) => nf(d.total) },
     ],
     bars: [
-      { from: 'fr', title: 'Franchises by tier', icon: 'building', to: '/franchise', items: (d) => bars(countSum(d.rows, 'tier')) },
-      { from: 'fr', title: 'Franchises by status', icon: 'building', to: '/franchise', items: (d) => bars(countSum(d.rows, 'status')) },
+      { from: 'fr', title: 'Franchises by tier', icon: 'building', to: '/franchise/master-data', items: (d) => bars(countSum(d.rows, 'tier')) },
+      { from: 'fr', title: 'Franchises by status', icon: 'building', to: '/franchise/master-data', items: (d) => bars(countSum(d.rows, 'status')) },
       { from: 'apps', title: 'Applications by status', icon: 'userPlus', to: '/franchise/registrations', items: (d) => bars(d.counts && typeof d.counts === 'object' ? d.counts : countBy(d.items, 'status')) },
       { from: 'kyc', title: 'KYC by status', icon: 'checkCircle', to: '/franchise/kyc', items: (d) => bars(countBy(d.items, 'status')) },
     ],
@@ -130,7 +130,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'cmp', label: 'SLA met', icon: 'checkCircle', tone: 'success', value: (d) => (d.slaMetPct == null ? '—' : `${Math.round(d.slaMetPct)}%`), hint: (d) => `${nf(d.resolved)} resolved · ${nf(d.closed)} closed` },
       { from: 'cb', label: 'Charge-backs', icon: 'alertTriangle', to: '/operations/reconciliation', value: (d) => nf(d.total) },
       { from: 'ftx', label: 'Failed transactions', icon: 'arrowLeftRight', to: '/operations/reconciliation', value: (d) => nf(d.total) },
-      { from: 'up', label: 'Uploads to review', icon: 'smartphone', tone: 'info', to: '/operations/franchise-uploads', value: (d) => nf(d) },
+      { from: 'up', label: 'Uploads to review', icon: 'smartphone', tone: 'info', to: '/franchise/uploads', value: (d) => nf(d) },
     ],
     bars: [
       { from: 'cmp', title: 'Open by priority', icon: 'alertCircle', to: '/operations/complaints', items: (d) => bars(d.openByPriority) },
@@ -162,7 +162,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'eod', title: 'EOD by stage', icon: 'clock', to: '/operations/eod', items: (d) => bars(d.byStage) },
       { from: 'alf', title: 'ALF by status', icon: 'wallet', to: '/operations/alf', items: (d) => bars(d.byStatus) },
       { from: 'cbr', title: 'CBR amounts approved', icon: 'banknote', money: true, items: (d) => bars({ 'Total approved': d.approvedAmountPaise, Withdrawals: d.approvedWithdrawalPaise, Indents: d.approvedIndentPaise }) },
-      { from: 'up', title: 'Sites missing EOD uploads', icon: 'alertCircle', to: '/operations/eod', items: (d) => (d.items ?? []).filter((i: Data) => i.pendingDays > 0).sort((a: Data, b: Data) => b.pendingDays - a.pendingDays).slice(0, 8).map((i: Data) => ({ label: `${i.atmId} · ${i.location ?? ''}`, value: i.pendingDays, hint: 'days' })) },
+      { from: 'up', title: 'Sites missing EOD uploads', icon: 'alertCircle', to: '/operations/eod', items: (d) => (d.items ?? []).filter((i: Data) => i.pendingDays > 0).sort((a: Data, b: Data) => b.pendingDays - a.pendingDays).slice(0, 8).map((i: Data) => ({ label: [i.atmId || i.siteId, i.location].filter(Boolean).join(' · '), value: i.pendingDays, hint: 'days' })) },
     ],
   },
 
@@ -213,7 +213,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       exp: q('/hrms/expenses/summary'),
     },
     stats: [
-      { from: 'emp', label: 'Active employees', icon: 'users', tone: 'teal', to: '/onboarding/users', value: (d) => nf(d) },
+      { from: 'emp', label: 'Active employees', icon: 'users', tone: 'teal', to: '/hrms/employees', value: (d) => nf(d) },
       { from: 'att', label: 'Present', icon: 'checkCircle', tone: 'success', to: '/hrms/attendance', value: (d) => nf(d.stats?.present), hint: (d) => `${nf(d.stats?.total)} attendance records` },
       { from: 'att', label: 'Late / half day', icon: 'clock', tone: 'warning', to: '/hrms/attendance', value: (d) => nf((d.stats?.late ?? 0) + (d.stats?.halfDay ?? 0)), hint: (d) => `${nf(d.stats?.onLeave)} on leave` },
       { from: 'leave', label: 'Leave requests', icon: 'calendar', tone: 'info', to: '/hrms/leave', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Pending ?? 0)} pending` },
@@ -267,7 +267,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
       { from: 'devices', label: 'Devices', icon: 'monitor', to: '/identity-and-access/devices', value: (d) => nf(d.total), hint: (d) => `${nf(countBy(d.items, 'status').Pending ?? 0)} awaiting approval` },
       { from: 'sessions', label: 'Live sessions', icon: 'power', tone: 'success', to: '/identity-and-access/sessions', value: (d) => nf(d) },
       { from: 'logins', label: 'Failed sign-ins', icon: 'lock', tone: 'warning', to: '/identity-and-access/sessions?view=history', value: (d) => nf((d.items ?? []).filter((e: Data) => e.status !== 'Success').length), hint: (d) => `of the last ${nf((d.items ?? []).length)} sign-ins` },
-      { from: 'auditFail', label: 'Failed actions (audit)', icon: 'inbox', to: '/governance/security-audit', value: (d) => nf(d) },
+      { from: 'auditFail', label: 'Failed actions (audit)', icon: 'inbox', to: '/identity-and-access/audit-log', value: (d) => nf(d) },
     ],
     bars: [
       { from: 'alerts', title: 'Alerts by severity', icon: 'alertCircle', to: '/identity-and-access/alerts', items: (d) => bars(countBy(d.items, 'severity')) },

@@ -231,7 +231,7 @@ function TransferForm() {
       })
       saveTransferDraft(null)
       toast.success(`Transfer request ${id} submitted`)
-      navigate(`/franchise/transfers/${encodeURIComponent(id)}`)
+      navigate(`/franchise/mapping/${encodeURIComponent(id)}`)
     } catch (err) {
       toast.error('The server rejected the transfer request', message(err))
     } finally {
@@ -249,7 +249,7 @@ function TransferForm() {
         info="NOC-based transfer (§6.2). The request goes through NOC, new parent acceptance, CRM verification and Super Admin approval."
         title="New transfer request"
         breadcrumbs={[
-          { label: 'Franchise mapping', to: '/franchise/transfers' },
+          { label: 'Franchise mapping', to: '/franchise/mapping' },
           ...(subject && frParam === subject.frId ? [{ label: subject.name, to: `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` }] : []),
         ]}
       />
@@ -439,7 +439,7 @@ function TransferForm() {
 
         {/* 20.12.2026 (UI): same action bar as the exit form: Cancel (red outline, goes where Back went), Save draft, Submit */}
         <div className={FORM_BAR}>
-          <Button variant="danger-outline" icon="x" onClick={() => navigate(subject && frParam === subject.frId ? `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` : '/franchise/transfers')}>
+          <Button variant="danger-outline" icon="x" onClick={() => navigate(subject && frParam === subject.frId ? `/franchise/master-data/${encodeURIComponent(subject.frId)}?tab=transfers` : '/franchise/mapping')}>
             Cancel
           </Button>
           <Button variant="brand-outline" icon="file" onClick={saveDraft} disabled={busy}>

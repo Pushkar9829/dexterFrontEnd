@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Moved } from '~/shell/pathMoves'
+import { MovedRedirect } from '~/lib/MovedRedirect'
 import { Navigate, Route, useLocation, useParams } from 'react-router-dom'
 import { reg, type Register } from './registers'
 
@@ -57,10 +58,10 @@ export const routes = (
     {/* Settlement account / Payout account: New account mapping || Change request (client 07.12.2026) */}
     <Route path="/finance/settlement-account" element={<SettlementAccountHub />} />
     {/* GST engine tabs (beside Invoices and GST mapping) */}
-    <Route path="/finance/gst/monthly-run" element={<GstMonthlyRun />} />
-    <Route path="/finance/gst/exceptions" element={<GstExceptions />} />
-    <Route path="/finance/gst/payments" element={<GstPayments />} />
-    <Route path="/finance/gst/dispatch-log" element={<GstDispatchLog />} />
+    <Route path="/finance/gst-invoices/monthly-run" element={<GstMonthlyRun />} />
+    <Route path="/finance/gst-invoices/exceptions" element={<GstExceptions />} />
+    <Route path="/finance/gst-invoices/payments" element={<GstPayments />} />
+    <Route path="/finance/gst-invoices/dispatch-log" element={<GstDispatchLog />} />
     {['security-deposits', 'clf', 'gst-invoices', 'gst-mappings', 'settlement-mappings', 'ac-change-requests', 'account-openings', 'settlement-banks', 'payout-accounts', 'tds-compliance', 'salaries', 'staff-expenses', 'overage-payments', 'icici-sr'].flatMap((k) => register(reg(k)))}
 
     {/* hubs of tiles → the first list of the group */}
@@ -73,10 +74,37 @@ export const routes = (
 
     {/* GST: the invoice list / entry / legacy screens were three versions of one register */}
     <Route path="/finance/gst/invoice/data" element={<Redirect to={gst.list} />} />
-    <Route path="/finance/gst/invoice/new" element={<Redirect to="/finance/gst/new" />} />
-    <Route path="/finance/gst/invoice/:id/edit" element={<Redirect to="/finance/gst/:id" add={{ mode: 'edit' }} />} />
+    <Route path="/finance/gst/invoice/new" element={<Redirect to="/finance/gst-invoices/new" />} />
+    <Route path="/finance/gst/invoice/:id/edit" element={<Redirect to="/finance/gst-invoices/:id" add={{ mode: 'edit' }} />} />
     <Route path="/finance/gst/legacy-list" element={<Redirect to={gst.list} />} />
-    <Route path="/finance/gst/legacy-record/:id" element={<Redirect to="/finance/gst/:id" />} />
+    <Route path="/finance/gst/legacy-record/:id" element={<Redirect to="/finance/gst-invoices/:id" />} />
+
+    {/* 21.12.2026: old addresses → the ones that match the breadcrumbs (lib/pathAlias) */}
+    <Route path="/finance/settlement-bank/account-opening" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/account-opening/new" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/account-opening/:id" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/account-mapping" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/account-mapping/new" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/account-mapping/:id" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/ac-change-request" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/ac-change-request/new" element={<MovedRedirect />} />
+    <Route path="/finance/settlement-bank/ac-change-request/:id" element={<MovedRedirect />} />
+    <Route path="/finance/gst/mapping" element={<MovedRedirect />} />
+    <Route path="/finance/gst/mapping/new" element={<MovedRedirect />} />
+    <Route path="/finance/gst/mapping/:id" element={<MovedRedirect />} />
+    <Route path="/finance/gst/invoices" element={<MovedRedirect />} />
+    <Route path="/finance/gst/monthly-run" element={<MovedRedirect />} />
+    <Route path="/finance/gst/exceptions" element={<MovedRedirect />} />
+    <Route path="/finance/gst/payments" element={<MovedRedirect />} />
+    <Route path="/finance/gst/dispatch-log" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/salary" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/salary/new" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/salary/:id" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/expenses" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/expenses/new" element={<MovedRedirect />} />
+    <Route path="/finance/hr-payments/expenses/:id" element={<MovedRedirect />} />
+    <Route path="/finance/gst/new" element={<Redirect to="/finance/gst-invoices/new" />} />
+    <Route path="/finance/gst/:id" element={<Redirect to="/finance/gst-invoices/:id" />} />
 
     {/* same registers under other menus */}
     {alias('/finance/account-management/settlement-bank/account-mapping', map)}

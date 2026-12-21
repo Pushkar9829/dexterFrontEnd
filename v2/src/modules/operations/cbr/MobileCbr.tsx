@@ -1,11 +1,11 @@
-// Daily CBR, mobile view (`/cbr/mobile`): the franchisee's daily CBR card per ATM (WLA account / Axis indent), as in
+// Daily CBR, mobile view (`/operations/cbr-overview/mobile`): the franchisee's daily CBR card per ATM (WLA account / Axis indent), as in
 // the current page. The current page reads `mobileStore` (seeded demo rows, saved only in this browser) and never
 // calls the server, so this screen is marked "Demo only". Same fields, computed values, per-card edit and save.
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { dotDate, grp } from '@/data/cbrSites'
 import { MOBILE_FIELDS, mobileComputed, mobileStore, type MobileCbr } from '@/data/cbr'
-import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, EmptyState, Input, PageHeader, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { onSelect } from '../shared'
 
@@ -108,7 +108,7 @@ function AtmCard({ rec }: { rec: MobileCbr }) {
           <Button variant="danger-outline" icon="x" className="flex-1" onClick={() => setEditing(false)}>
             Cancel
           </Button>
-          <Button className="flex-1" onClick={save}>
+          <Button icon="check" className="flex-1" onClick={save}>
             Save
           </Button>
         </div>
@@ -126,7 +126,7 @@ export default function MobileCbr() {
   const recs = all.filter((m) => m.date === date)
 
   return (
-    <div className="flex flex-col gap-3 pb-8">
+    <div data-crisp-page className={`flex flex-col gap-3 pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Daily CBR (mobile)"
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'Datewise CBR', to: '/operations/cbr-overview' }]}

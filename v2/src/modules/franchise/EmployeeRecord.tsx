@@ -48,7 +48,7 @@ export default function EmployeeRecord() {
 
   if (!emp) {
     if (!load.loaded) return load.error ? <ErrorState message={load.error} /> : <Loading label="Loading employee record…" />
-    return <Navigate to="/onboarding/users" replace />
+    return <Navigate to="/hrms/employees" replace />
   }
   const go = (k: string) => {
     setSection(k)
@@ -77,11 +77,11 @@ export default function EmployeeRecord() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={emp.fullName}
-        breadcrumbs={[{ label: 'Employees', to: '/onboarding/users' }]}
+        breadcrumbs={[{ label: 'Employees', to: '/hrms/employees' }]}
         meta={<ToneBadge map={EMP_TONE} value={emp.status} label={emp.status === 'Pending' ? 'Pending approval' : emp.status} />}
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="printer" onClick={() => window.print()}>
+            <Button variant="secondary" size="sm" icon="printer" onClick={() => window.print()}>
               Print
             </Button>
             {canDelete ? (
@@ -90,12 +90,12 @@ export default function EmployeeRecord() {
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button variant="secondary" size="sm" icon={emp.status === 'Active' ? 'pause' : 'play'} onClick={() => setStatusTo(nextStatus)}>
+              <Button variant={emp.status === 'Active' ? 'danger-outline' : 'success-outline'} size="sm" icon={emp.status === 'Active' ? 'pause' : 'play'} onClick={() => setStatusTo(nextStatus)}>
                 {emp.status === 'Active' ? 'Deactivate' : 'Activate'}
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => navigate(`/onboarding/users/${encodeURIComponent(emp.id)}/edit`)}>
+              <Button variant="edit-outline" size="sm" icon="edit" onClick={() => navigate(`/hrms/employees/${encodeURIComponent(emp.id)}/edit`)}>
                 Edit
               </Button>
             ) : null}
@@ -105,7 +105,7 @@ export default function EmployeeRecord() {
       <MenuDetailLayout
         detailRef={detailRef}
         menu={
-          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
+          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start [&>nav]:self-stretch">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName} size={48} />}
               <div className="min-w-0 text-label">
@@ -223,7 +223,7 @@ export default function EmployeeRecord() {
             icon="landmark"
             action={
               emp.accountNumber ? (
-                <Button size="sm" variant="ghost" icon="eye" onClick={() => setShowAccount((v) => !v)}>
+                <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setShowAccount((v) => !v)}>
                   {showAccount ? 'Hide account number' : 'Show account number'}
                 </Button>
               ) : null
@@ -278,7 +278,7 @@ export default function EmployeeRecord() {
               <Button variant="danger-outline" icon="x" onClick={() => setStatusTo(null)}>
                 Cancel
               </Button>
-              <Button variant={statusTo === 'Active' ? 'primary' : 'danger'} onClick={() => changeStatus(statusTo)}>
+              <Button variant={statusTo === 'Active' ? 'success' : 'danger'} icon={statusTo === 'Active' ? 'play' : 'pause'} onClick={() => changeStatus(statusTo)}>
                 {statusTo === 'Active' ? 'Activate' : 'Deactivate'}
               </Button>
             </>
@@ -296,7 +296,7 @@ export default function EmployeeRecord() {
           onConfirm={(r) => {
             if (deleteEmployee(emp.id, r)) {
               toast.success(`Employee ${emp.fullName} removed`)
-              navigate('/onboarding/users')
+              navigate('/hrms/employees')
             }
             setDeleting(false)
           }}

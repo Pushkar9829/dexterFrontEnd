@@ -168,7 +168,7 @@ export default function CbImport() {
               ...(apiEnabled ? [{ value: 'Mailbox' as const, label: 'Email file to server (.EML)', icon: 'inbox' as const }] : []),
             ]}
           />
-          <Button
+          <Button icon="plus"
             size="sm"
             variant="secondary"
             className="ml-auto"
@@ -194,7 +194,7 @@ export default function CbImport() {
               <Button variant="secondary" icon="sparkles" disabled={!allowed || !eml || busy} onClick={() => void ingestEml(true)}>
                 Check extraction
               </Button>
-              <Button disabled={!allowed || !eml} loading={busy} onClick={() => void ingestEml(false)}>
+              <Button icon="plus" disabled={!allowed || !eml} loading={busy} onClick={() => void ingestEml(false)}>
                 Create draft from email
               </Button>
             </div>
@@ -324,7 +324,7 @@ export default function CbImport() {
               ) : null}
             </div>
             <div className="mt-3 flex justify-end">
-              <Button onClick={() => void create()} loading={busy} disabled={!items.length}>
+              <Button icon="plus" onClick={() => void create()} loading={busy} disabled={!items.length}>
                 Create draft dispute{items.length > 1 ? 's' : ''}
               </Button>
             </div>

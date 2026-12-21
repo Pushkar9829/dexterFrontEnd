@@ -39,7 +39,7 @@ export function ReportCatalogue({ group = '' }: { group?: string }) {
 
 export default function Reports() {
   const m = useModel()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const id = params.get('r') ?? ''
   const report = REPORTS.find((r) => r.id === id)
   const fresh = () => emptyFilters(m.latestMonth, fyOfMonth(m.latestMonth || '2026-09'))
@@ -77,7 +77,7 @@ export default function Reports() {
         </>
       ) : (
         <>
-          <PageHeader title={report.name} singleLine breadcrumbs={[{ label: 'Payout reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} actions={<Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => setParams({})}>All reports</Button>} />
+          <PageHeader title={report.name} singleLine breadcrumbs={[{ label: 'Payout reports', to: '/finance/payouts/reports' }]} meta={<Badge tone="brand">{report.group}</Badge>} />
           <Card className={`${BAR} mb-2`}>
             <RowSel label="Financial year" value={f.fy} onChange={set('fy')} options={m.fys} all="All years" />
             <RowSel label="Month" value={f.month} onChange={set('month')} options={m.months.map((x) => ({ value: x, label: monthLabel(x) }))} all="All months" />

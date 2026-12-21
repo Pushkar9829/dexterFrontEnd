@@ -22,7 +22,7 @@ function Foot({ onClose, onSave, label, busy, tone }: { onClose: () => void; onS
       <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
         Cancel
       </Button>
-      <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={busy} onClick={onSave}>
+      <Button icon={tone === 'danger' ? 'x' : 'check'} variant={tone === 'danger' ? 'danger' : 'primary'} loading={busy} onClick={onSave}>
         {label}
       </Button>
     </>
@@ -518,10 +518,10 @@ export function ResolveDialog({ c, onClose, onDone }: Props) {
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="secondary" loading={busy && tried === 'progress'} disabled={busy} onClick={progress}>
+          <Button icon="check" variant="secondary" loading={busy && tried === 'progress'} disabled={busy} onClick={progress}>
             Save progress
           </Button>
-          <Button loading={busy && tried === 'resolve'} disabled={busy || !!block} title={block ?? undefined} onClick={resolve}>
+          <Button icon="check" loading={busy && tried === 'resolve'} disabled={busy || !!block} title={block ?? undefined} onClick={resolve}>
             Record resolution
           </Button>
         </>
@@ -624,10 +624,10 @@ export function CloseDialog({ c, onClose, onDone }: Props) {
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="edit-outline" disabled={busy || !!maker || !note.trim()} title={maker ?? (!note.trim() ? 'Write why the resolution is returned' : 'Send back to the owner as Open')} onClick={sendBack}>
+          <Button icon="arrowLeft" variant="edit-outline" disabled={busy || !!maker || !note.trim()} title={maker ?? (!note.trim() ? 'Write why the resolution is returned' : 'Send back to the owner as Open')} onClick={sendBack}>
             Return to owner
           </Button>
-          <Button loading={busy} disabled={blockers.length > 0} title={blockers.join(' · ') || undefined} onClick={save}>
+          <Button icon="check" loading={busy} disabled={blockers.length > 0} title={blockers.join(' · ') || undefined} onClick={save}>
             Verify and close
           </Button>
         </>

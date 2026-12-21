@@ -198,14 +198,14 @@ function StatementModal({ x, all, onClose, onReview, onWithdraw, onProcess, onRe
       onClose={onClose}
       footer={
         <>
-          {onWithdraw ? <Button variant="secondary" onClick={onWithdraw}>Withdraw</Button> : null}
+          {onWithdraw ? <Button icon="trash" variant="danger-outline" onClick={onWithdraw}>Withdraw</Button> : null}
           {onReplace ? <Button variant="edit-outline" icon="refresh" onClick={onReplace}>Replace</Button> : null}
-          {onProcess ? <Button variant="secondary" onClick={onProcess}>Process</Button> : null}
+          {onProcess ? <Button icon="check" variant="success-outline" onClick={onProcess}>Process</Button> : null}
           {/* client 14.12.2026: statements are view-only (no download) */}
           <Button variant="brand-outline" icon="eye" onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}>
             View statement
           </Button>
-          {onReview ? <Button onClick={onReview}>Review statement</Button> : <Button variant="secondary" onClick={onClose}>Close</Button>}
+          {onReview ? <Button icon="eye" onClick={onReview}>Review statement</Button> : <Button icon="x" variant="secondary" onClick={onClose}>Close</Button>}
         </>
       }
     >
@@ -299,7 +299,7 @@ function NoteModal({ id, kind, onClose }: { id: string; kind: 'process' | 'withd
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button variant={isProcess ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
+          <Button icon="check" variant={isProcess ? 'primary' : 'danger'} loading={busy} onClick={() => void go()}>
             {isProcess ? 'Mark processed' : 'Withdraw statement'}
           </Button>
         </>
@@ -337,8 +337,8 @@ function ReviewModal({ x, onClose }: { x: WlaStatement; onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" loading={busy === 'Rejected'} disabled={!!busy} onClick={() => void decide('Rejected')}>Reject</Button>
-          <Button variant="edit-outline" loading={busy === 'Returned'} disabled={!!busy} onClick={() => void decide('Returned')}>Return</Button>
+          <Button icon="x" variant="danger-outline" loading={busy === 'Rejected'} disabled={!!busy} onClick={() => void decide('Rejected')}>Reject</Button>
+          <Button icon="arrowLeft" variant="edit-outline" loading={busy === 'Returned'} disabled={!!busy} onClick={() => void decide('Returned')}>Return</Button>
           <Button icon="check" loading={busy === 'Accepted'} disabled={!allOk || !!busy} onClick={() => void decide('Accepted')}>Accept</Button>
         </>
       }

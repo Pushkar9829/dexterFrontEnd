@@ -323,7 +323,7 @@ function EditModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save changes</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save changes</Button>
         </>
       }
     >
@@ -393,7 +393,7 @@ function ReturnModal({ r, onClose }: { r: TxnRecord; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Return</Button>
+          <Button icon="arrowLeft" loading={busy} onClick={() => void save()}>Return</Button>
         </>
       }
     >
@@ -412,7 +412,7 @@ function HistoryModal({ r: initial, onClose }: { r: TxnRecord; onClose: () => vo
     if (apiEnabled) void fetchTxnDetail(initial.id).then((x) => x && setR(x)).catch(() => undefined)
   }, [initial.id])
   return (
-    <Modal open size="xl" title={`Audit history · ${r.id}`} description={`${r.atmId} · ${day(r.txnDate)}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+    <Modal open size="xl" title={`Audit history · ${r.id}`} description={`${r.atmId} · ${day(r.txnDate)}`} onClose={onClose} footer={<Button icon="check" variant="secondary" onClick={onClose}>Done</Button>}>
       <div className="space-y-3">
         <div className="overflow-hidden rounded-lg border border-line">
           <DetailList

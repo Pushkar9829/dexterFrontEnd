@@ -216,11 +216,11 @@ export function DocsCard({ docs, onRemovePicked, onView, onViewAll, onViewPicked
                   <td className="px-4 py-2.5 text-center whitespace-nowrap">
                     {d.id === 'new' ? (
                       <span className="inline-flex items-center gap-1">
-                        {onViewPicked ? <Button size="sm" variant="ghost" icon="eye" aria-label="View" title="View the chosen file" onClick={onViewPicked} /> : null}
-                        <Button size="sm" variant="ghost" icon="trash" aria-label="Remove file" title="Delete file" onClick={onRemovePicked} />
+                        {onViewPicked ? <Button size="sm" variant="brand-outline" icon="eye" aria-label="View" title="View the chosen file" onClick={onViewPicked} /> : null}
+                        <Button size="sm" variant="danger-outline" icon="trash" aria-label="Remove file" title="Delete file" onClick={onRemovePicked} />
                       </span>
                     ) : (
-                      <Button size="sm" variant="ghost" icon="eye" aria-label="View" title={d.status ? `${d.status} · view` : 'View'} onClick={() => onView(d.id)} />
+                      <Button size="sm" variant="brand-outline" icon="eye" aria-label="View" title={d.status ? `${d.status} · view` : 'View'} onClick={() => onView(d.id)} />
                     )}
                   </td>
                 </tr>

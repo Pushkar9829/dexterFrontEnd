@@ -25,8 +25,8 @@ import { DataTable, FilterSelect, HubLoad, PageShell, Panel, TableBar, Tabs, typ
 const TILES = [
   { title: 'Engineer mapping', sub: 'Map engineers to sites by ATM ID; previous engineer kept in history.', to: '/projects/engineer-mapping', icon: 'wrench', tag: '§12' },
   { title: 'Manager / RM mapping', sub: 'Manager and Relationship Manager mapped to each site.', to: '/projects/manager-mapping', icon: 'user', tag: '§8.7' },
-  { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/master-data/staff', icon: 'users', tag: '§8.6' },
-  { title: 'Masters (dropdown lists)', sub: 'Project type, plan, site type, settlement, machine, engineer, TIS and every other dropdown list.', to: '/system-configuration/masters', icon: 'layers', tag: '§8' },
+  { title: 'Staff / team mapping', sub: 'SMF / MF / Team Leader / Direct Company parent mapping with approval.', to: '/franchise/staff-mapping', icon: 'users', tag: '§8.6' },
+  { title: 'Masters (dropdown lists)', sub: 'Project type, plan, site type, settlement, machine, engineer, TIS and every other dropdown list.', to: '/system-configuration/masters-dropdownlist', icon: 'layers', tag: '§8' },
   { title: 'TIS register', sub: 'Who created the TIS, photos, verification status and remarks.', to: '/projects/tis-register', icon: 'fileText', tag: '§16' },
 ]
 
@@ -111,7 +111,7 @@ function Monitoring() {
         <StripItem label="Incomplete" value={(sites.length - completed).toLocaleString('en-IN')} warn={sites.length - completed > 0} />
         <StripItem label="Pending activities" value={acts.length.toLocaleString('en-IN')} danger={acts.length > 0} />
         <span className="min-w-0 truncate text-warning-700" title="AI never marks any work Approved or Completed by itself. It only analyses data, identifies pendency and gives suggestions. The final status is updated only by the action and verification of the authorised user of the concerned department (§11.4).">
-          AI never marks work Approved or Completed by itself — final status is set only by the authorised user (§11.4).
+          AI never marks work Approved or Completed by itself — final status is set only by the authorised user.
         </span>
       </Strip>
       <Tabs<Tab>
@@ -173,7 +173,7 @@ function DeptView({ sites, acts }: { sites: Site[]; acts: Act[] }) {
         </div>
       </Panel>
       <Card>
-        <CardHeader title="Department-wise pending overview" description="§11.1" action={<Button size="sm" variant="secondary" icon="download" onClick={download}>Download</Button>} />
+        <CardHeader title="Department-wise pending overview" action={<Button size="sm" variant="secondary" icon="download" onClick={download}>Download</Button>} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-body">
             <thead className="bg-brand-50 text-caption font-semibold text-brand-800">

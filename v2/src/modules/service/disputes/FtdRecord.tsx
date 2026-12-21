@@ -78,7 +78,7 @@ export default function FtdRecord() {
           {fresh.error || load.error ? (
             <ErrorState title={`Could not open ${id}`} message={fresh.error ?? load.error} onRetry={fresh.retry} />
           ) : (
-            <EmptyState icon="search" title={`Dispute ${id} not found`} action={<LinkButton to={rep(FTD_BASE)} variant="secondary" size="sm">Back to disputes</LinkButton>} />
+            <EmptyState icon="search" title={`Dispute ${id} not found`} action={<LinkButton icon="arrowLeft" to={rep(FTD_BASE)} variant="secondary" size="sm">Back to disputes</LinkButton>} />
           )}
         </Card>
       </div>
@@ -185,7 +185,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="danger" disabled={own || busy} onClick={() => setAsk(askReturn())}>
+              <Button icon="arrowLeft" size="sm" variant="edit-outline" disabled={own || busy} onClick={() => setAsk(askReturn())}>
                 Return for correction
               </Button>
             ) : null}
@@ -215,12 +215,12 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
+              <Button icon="arrowLeft" size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
             {cReject ? (
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
+              <Button icon="x" size="sm" variant="danger-outline" disabled={busy} onClick={() => setAsk(askReject())}>
                 Reject
               </Button>
             ) : null}
@@ -244,12 +244,12 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReject ? (
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => setAsk(askReject())}>
+              <Button icon="x" size="sm" variant="danger-outline" disabled={busy} onClick={() => setAsk(askReject())}>
                 Reject
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
+              <Button icon="arrowLeft" size="sm" variant="edit-outline" disabled={busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
@@ -284,12 +284,12 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               </Button>
             ) : null}
             {cReject ? (
-              <Button size="sm" variant="danger" disabled={blocked || busy} onClick={() => setAsk(askReject())}>
+              <Button icon="x" size="sm" variant="danger-outline" disabled={blocked || busy} onClick={() => setAsk(askReject())}>
                 Reject
               </Button>
             ) : null}
             {cReturn ? (
-              <Button size="sm" variant="edit-outline" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
+              <Button icon="arrowLeft" size="sm" variant="edit-outline" disabled={blocked || busy} onClick={() => setAsk(askReturn())}>
                 Return
               </Button>
             ) : null}
@@ -314,7 +314,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
               <FilePick label={respFile ? 'Replace attachment' : 'Attach reply'} onPick={(f) => setRespFile(f[0])} />
               {respFile ? <span className="truncate text-caption text-muted">{respFile.name}</span> : null}
             </div>
-            <Button
+            <Button icon="check"
               size="sm"
               loading={busy}
               onClick={() =>
@@ -343,7 +343,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                   ))}
                 </Select>
               </Field>
-              <Button
+              <Button icon="plus"
                 size="sm"
                 onClick={() =>
                   void run(() => addFtdFollowUp(r.id, fuNote, fuDue, owners.find((o) => o.name === fuOwner)?.id ?? 'EMP-005', fuOwner), 'Follow-up task created', () => {
@@ -381,7 +381,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </Alert>
           ) : null}
           {crm || admin ? (
-            <Button size="sm" loading={busy} onClick={() => void run(() => closeFtdAsync(r.id), 'Dispute closed')}>
+            <Button icon="x" size="sm" loading={busy} onClick={() => void run(() => closeFtdAsync(r.id), 'Dispute closed')}>
               Close dispute
             </Button>
           ) : null}
@@ -467,7 +467,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
           </Card>
 
           <Card>
-            <CardHeader title="Source records (§11.3)" description={`${r.fundingModel}: ${sourceLabel(r.fundingModel)}`} icon="database" />
+            <CardHeader title="Source records" description={`${r.fundingModel}: ${sourceLabel(r.fundingModel)}`} icon="database" />
             <div className="space-y-2 p-4">
               {apiEnabled ? (
                 <SourceBox found={!!r.cashSource}>
@@ -516,7 +516,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                       </span>
                       <Badge tone={f.done ? 'success' : overdue ? 'danger' : 'warning'}>{f.done ? 'Done' : overdue ? 'Overdue' : 'Open'}</Badge>
                       {!f.done && crm ? (
-                        <Button
+                        <Button icon="check"
                           size="sm"
                           variant="secondary"
                           className="ml-auto"
@@ -589,7 +589,7 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
             </div>
           </Card>
           <Card>
-            <CardHeader title="Audit (§18)" icon="shield" />
+            <CardHeader title="Audit" icon="shield" />
             <div className="p-4">
               <AuditPanel trail={r.trail} />
             </div>

@@ -114,8 +114,8 @@ export default function PayoutData() {
         actions={
           <>
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!filtered.length}>Export CSV</Button>
-            {!isReport ? <LinkButton to="/finance/payouts/accounts/beneficiaries" variant="ghost" size="sm" icon="landmark">Beneficiary accounts</LinkButton> : null}
-            {!isReport ? <LinkButton to="/finance/payouts/accounts/approvals" variant="ghost" size="sm" icon="listChecks">Approvals</LinkButton> : null}
+            {!isReport ? <LinkButton to="/finance/payouts/accounts/beneficiaries" variant="brand-outline" size="sm" icon="landmark">Beneficiary accounts</LinkButton> : null}
+            {!isReport ? <LinkButton to="/finance/payouts/accounts/approvals" variant="brand-outline" size="sm" icon="listChecks">Approvals</LinkButton> : null}
           </>
         }
       />
@@ -140,7 +140,7 @@ export default function PayoutData() {
           rowKey={(r: PayoutRecord) => r.id}
           onRowClick={(r: PayoutRecord) => setView(r)}
           minWidth={1500}
-          empty={<EmptyState icon={anyApplied ? 'search' : 'fileText'} title="No records found" description={isReport ? 'No matching payout records found for the applied report filters.' : 'Try adjusting your filters.'} action={anyApplied ? <Button variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null} />}
+          empty={<EmptyState icon={anyApplied ? 'search' : 'fileText'} title="No records found" description={isReport ? 'No matching payout records found for the applied report filters.' : 'Try adjusting your filters.'} action={anyApplied ? <Button icon="refresh" variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null} />}
           columns={[
             { key: 'sn', header: 'S.N.', cell: (r: PayoutRecord) => <span className="text-muted tabular-nums">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span> },
             { key: 'atm', header: 'ATM ID', cell: (r: PayoutRecord) => <span className="font-semibold whitespace-nowrap text-brand-700">{r.atmId || '—'}</span> },
@@ -170,7 +170,7 @@ export default function PayoutData() {
       </Card>
 
       {view ? (
-        <Modal title={`${view.id} · ${view.atmId || '—'}`} description={view.panName} onClose={() => setView(null)} size="lg" footer={<Button onClick={() => setView(null)}>Close</Button>}>
+        <Modal title={`${view.id} · ${view.atmId || '—'}`} description={view.panName} onClose={() => setView(null)} size="lg" footer={<Button icon="x" variant="secondary" onClick={() => setView(null)}>Close</Button>}>
           <DetailList
             className="-mx-4"
             items={[

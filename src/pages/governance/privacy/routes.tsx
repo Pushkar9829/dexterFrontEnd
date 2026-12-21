@@ -1,16 +1,16 @@
 import { lazy } from 'react'
 import { Route } from 'react-router-dom'
 const PrivacyDashboard = lazy(() => import('./PrivacyDashboard'))
-import Consent from './Consent'
+const Consent = lazy(() => import('./Consent'))
 const GrievanceDetail = lazy(() => import('./Grievances').then((m) => ({ default: m.GrievanceDetail })))
 const GrievanceList = lazy(() => import('./Grievances').then((m) => ({ default: m.GrievanceList })))
 const GrievanceNew = lazy(() => import('./Grievances').then((m) => ({ default: m.GrievanceNew })))
 const BreachDetail = lazy(() => import('./Breaches').then((m) => ({ default: m.BreachDetail })))
 const BreachList = lazy(() => import('./Breaches').then((m) => ({ default: m.BreachList })))
 const BreachNew = lazy(() => import('./Breaches').then((m) => ({ default: m.BreachNew })))
-import Rights from './Rights'
-import Retention from './Retention'
-import Vendors from './Vendors'
+const Rights = lazy(() => import('./Rights'))
+const Retention = lazy(() => import('./Retention'))
+const Vendors = lazy(() => import('./Vendors'))
 const MyPrivacy = lazy(() => import('./MyPrivacy'))
 const P = '/governance/privacy'
 export const privacyRoutes = [

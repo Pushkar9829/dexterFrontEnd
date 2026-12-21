@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { routeGate } from '~/shell/access'
 import { opsMeStore, usePermState } from '@/pages/operations/intel/opsData'
-import { Badge, Card, CardHeader, EmptyState, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Badge, Card, CardHeader, EmptyState, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 
@@ -34,22 +34,22 @@ export function IntelFrame({ title, active, sub, meta, actions, fill, children }
   const set = MASTER_TABS.some((t) => t.value === active) ? MASTER_TABS : REPORT_TABS.some((t) => t.value === active) ? REPORT_TABS : []
   const tabs = set.filter((t) => t.value === active || !routeGate(t.value, role))
   return (
-    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'}>
+    <div data-crisp-page {...(fill ? { 'data-fill': true } : {})} className={`flex flex-col ${fill ? 'min-h-0 flex-1' : ''} ${CRISP_SCOPE}`}>
       {/* The page switch sits in the header (one tab row on the page: the page's own view tabs stay below). */}
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: title }]}
+        info={sub}
         meta={meta}
         actions={
           tabs.length > 1 || actions ? (
             <>
-              {tabs.length > 1 ? <Tabs inline value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={tabs} /> : null}
+              {tabs.length > 1 ? <Tabs chips className="!mb-0" value={active} onChange={(v: string) => v !== active && navigate(v)} tabs={tabs} /> : null}
               {actions}
             </>
           ) : undefined
         }
       />
-      {sub ? <p className="-mt-2 mb-3 shrink-0 text-body text-muted">{sub}</p> : null}
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>{children}</div>
     </div>
   )

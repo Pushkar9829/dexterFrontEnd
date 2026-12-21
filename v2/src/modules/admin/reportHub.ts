@@ -26,9 +26,9 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
       // client 14.12.2026: view-only report pages (view + download, no editing)
       ['GST invoice data', '/finance/gst/invoice-report', 'GST invoices with tax breakup, vendor bank details, UTR and processed date'],
       ['Payout report', '/finance/payouts?source=report', 'Franchise settlement payout records'],
-      ['Settlement account mapping', '/finance/settlement-bank/account-mapping?source=report', 'WLA, Axis indent and ICICI nodal sweep mappings'],
-      ['A/C change request', '/finance/settlement-bank/ac-change-request?source=report', 'Settlement and payout account change requests'],
-      ['Account opening pipeline', '/finance/settlement-bank/account-opening?source=report', 'Bank account opening status and KYC compliance'],
+      ['Settlement account mapping', '/finance/account-mapping?source=report', 'WLA, Axis indent and ICICI nodal sweep mappings'],
+      ['A/C change request', '/finance/change-request?source=report', 'Settlement and payout account change requests'],
+      ['Account opening pipeline', '/finance/account-opening?source=report', 'Bank account opening status and KYC compliance'],
       ['WLA statement', '/operations/wla-statements/report', 'WLA monthly statements and bank reconciliation'],
       ['TDS letters & compliance', '/operations/tds-letters/report', 'Current TDS letters per ATM and month, and rectifications'],
     ],
@@ -38,7 +38,7 @@ export const REPORT_HUB: { group: string; items: [string, string, string][] }[] 
     items: [
       ['Monthly CBR report', '/reports/monthly-cbr', 'ATM cash loading, denomination-wise balances and CBR records'],
       ['Cash replenishment (CBR)', '/operations/cbr-register?source=report', 'Physical cash replenishment and vault balances'],
-      ['EOD summary', '/cbr/eod-summary?source=report', 'End of day summary and cash positions'],
+      ['EOD summary', '/operations/cbr-register/eod-summary?source=report', 'End of day summary and cash positions'],
       ['CBR HAMP', '/operations/cbr-overview?source=report', 'HAMP compliance cash reports'],
       ['Additional cash loading fund', '/operations/alf-forecast?section=register&source=report', 'Overage deposits and auxiliary funds'],
     ],

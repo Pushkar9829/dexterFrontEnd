@@ -60,7 +60,7 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
           </span>
           <div>
             <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
-              Dexter AI – Overview <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">AI-generated</span>
+              Dexter AI – Overview <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700">AI-generated</span>
             </h2>
             <p className="mt-0.5 text-[11px] text-muted">
               Reporting period {period} · Last refresh {fmtDT(refreshedAt)} · {AI_MODEL} · Sources: Site Master, Site Installation, Task Management
@@ -89,7 +89,7 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-violet-700">
             <Sparkles size={12} /> AI management summary
           </div>
-          <p className="text-[12.5px] leading-relaxed text-ink-2">{a.summary}</p>
+          <p className="text-[13px] leading-relaxed text-ink-2">{a.summary}</p>
         </div>
 
         {open && (
@@ -114,7 +114,7 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
             </Panel>
 
             <Panel title="Employee performance" sub="Assigned vs completed sites, average days to complete" icon={<Users size={13} />}>
-              <table className="w-full text-[11.5px]">
+              <table className="w-full text-[12px]">
                 <thead className="text-left text-muted">
                   <tr>
                     <th className="py-1 font-medium">Executive</th>
@@ -140,7 +140,7 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
 
             <Panel title="Franchise performance" sub="Most pending work and submissions" icon={<TrendingUp size={13} />}>
               {a.fr.map((f) => (
-                <button key={f.frId} type="button" onClick={() => onDrill({ fr: f.name })} className="flex w-full items-center justify-between gap-2 border-t border-line-soft py-1.5 text-left text-[11.5px] first:border-0 hover:text-primary">
+                <button key={f.frId} type="button" onClick={() => onDrill({ fr: f.name })} className="flex w-full items-center justify-between gap-2 border-t border-line-soft py-1.5 text-left text-[12px] first:border-0 hover:text-primary">
                   <span className="min-w-0 truncate font-medium">{f.name}</span>
                   <span className="shrink-0 text-muted">
                     {f.completed}/{f.sites} done · {f.incomplete} incomplete · {f.pendingSubmissions} submission(s)
@@ -159,24 +159,24 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
                 ].map(([k, v]) => (
                   <div key={k} className="rounded-md bg-surface py-1.5">
                     <div className="text-[15px] font-semibold text-ink">{v}</div>
-                    <div className="text-[10px] text-muted">{k}</div>
+                    <div className="text-[11px] text-muted">{k}</div>
                   </div>
                 ))}
               </div>
               {a.esc.top.map((t) => (
-                <div key={t.id} className="border-t border-line-soft py-1.5 text-[11.5px]">
+                <div key={t.id} className="border-t border-line-soft py-1.5 text-[12px]">
                   <div className="truncate font-medium text-ink">{t.title}</div>
                   <div className="text-muted">
                     {employeeById(t.assignedTo)?.name ?? t.assignedTo} · L{t.escalationLevel} · {daysAgo(t.dueAt)} day(s) overdue
                   </div>
                 </div>
               ))}
-              {!a.esc.top.length && <p className="text-[11.5px] text-muted">No overdue tasks.</p>}
+              {!a.esc.top.length && <p className="text-[12px] text-muted">No overdue tasks.</p>}
             </Panel>
 
             <Panel title="Risk identification" sub="Missing documents, rejected photos, delayed approvals" icon={<AlertTriangle size={13} />}>
               {a.risks.map((r) => (
-                <div key={r.label} className="flex items-start justify-between gap-2 border-t border-line-soft py-1.5 text-[11.5px] first:border-0">
+                <div key={r.label} className="flex items-start justify-between gap-2 border-t border-line-soft py-1.5 text-[12px] first:border-0">
                   <span>
                     <span className="font-medium text-ink">{r.label}</span>
                     <span className="block text-muted">{r.hint}</span>
@@ -197,9 +197,9 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
             <Panel title="AI recommendations" sub="Next action, priority and responsible employee — suggestions only" icon={<Sparkles size={13} />} className="lg:col-span-2 xl:col-span-2">
               <ol className="space-y-1.5">
                 {a.recs.map((r, i) => (
-                  <li key={r.siteId} className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-2.5 py-2 text-[11.5px]">
-                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-600 text-[10px] font-bold text-white">{i + 1}</span>
-                    <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold', r.priority === 'High' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}>{r.priority}</span>
+                  <li key={r.siteId} className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-2.5 py-2 text-[12px]">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-bold text-white">{i + 1}</span>
+                    <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-semibold', r.priority === 'High' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}>{r.priority}</span>
                     <span className="min-w-0 flex-1">
                       <span className="font-semibold text-ink">{r.siteId}</span> · {r.action}
                       <span className="block text-muted">
@@ -239,11 +239,11 @@ export function AiProjectOverview({ rows, installs, tasks, onDrill, defaultOpen 
 function AiCard({ label, value, color, onClick }: { label: string; value: number; color: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="rounded-lg border border-line bg-white px-3 py-2.5 text-left transition-colors hover:border-violet-300">
-      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-muted">
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
         {label}
       </div>
-      <div className="mt-1 text-[20px] leading-none font-semibold text-ink">{value.toLocaleString('en-IN')}</div>
+      <div className="mt-1 text-[22px] leading-none font-semibold text-ink">{value.toLocaleString('en-IN')}</div>
     </button>
   )
 }
@@ -251,11 +251,11 @@ function AiCard({ label, value, color, onClick }: { label: string; value: number
 function Panel({ title, sub, icon, children, className }: { title: string; sub?: string; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cn('rounded-lg border border-line bg-white p-3', className)}>
-      <h4 className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
+      <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
         {icon && <span className="text-violet-600">{icon}</span>}
         {title}
       </h4>
-      {sub && <p className="mb-2 text-[10.5px] text-muted">{sub}</p>}
+      {sub && <p className="mb-2 text-[11px] text-muted">{sub}</p>}
       {children}
     </div>
   )
@@ -271,7 +271,7 @@ function BarRow({ label, n, max, onClick, to, tone = 'bg-violet-500' }: { label:
       <span className="w-8 text-right font-semibold text-ink">{n}</span>
     </>
   )
-  const cls = 'flex w-full items-center gap-2 py-1 text-[11.5px] hover:text-primary'
+  const cls = 'flex w-full items-center gap-2 py-1 text-[12px] hover:text-primary'
   return to ? (
     <Link to={to} className={cls}>
       {inner}

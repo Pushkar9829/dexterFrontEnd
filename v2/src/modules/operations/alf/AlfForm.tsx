@@ -1,4 +1,4 @@
-// New / edit ALF request (`/operations/alf/new`, `?edit=ID`): Self Funding sites only, raising on behalf of a
+// New / edit ALF request (`/operations/alf-forecast/new`, `?edit=ID`): Self Funding sites only, raising on behalf of a
 // franchise (API mode, staff) with a mandatory reason, Save draft / Submit / Submit as franchise — same checks
 // and save call (`saveAlf`) as the current page.
 import { useMemo, useState } from 'react'
@@ -14,7 +14,7 @@ import { useToast } from '~/ds/useToast'
 import { MasterSelect } from '~/lib/MasterSelect'
 import { onSelect, todayIso } from '../shared'
 
-const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading-overview' }, { label: 'ALF register', to: '/operations/alf' }]
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'ALF Forecast', to: '/operations/alf-forecast' }]
 
 export default function AlfForm() {
   const [params] = useSearchParams()
@@ -55,7 +55,7 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
       <>
         {header}
         <Card className="p-6">
-          <EmptyState icon="search" title={`ALF ${editId} not found`} action={<LinkButton to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
+          <EmptyState icon="search" title={`ALF ${editId} not found`} action={<LinkButton icon="arrowLeft" to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
         </Card>
       </>
     )
@@ -73,7 +73,7 @@ function FormInner({ editId, title }: { editId?: string; title: string }) {
       <>
         {header}
         <Card className="p-6">
-          <EmptyState icon="lock" title="Can no longer be edited" description={`${existing.id} is ${existing.status}.`} action={<LinkButton to={`/operations/alf?record=${existing.id}`} variant="brand-outline" size="sm">Open the request</LinkButton>} />
+          <EmptyState icon="lock" title="Can no longer be edited" description={`${existing.id} is ${existing.status}.`} action={<LinkButton icon="eye" to={`/operations/alf?record=${existing.id}`} variant="brand-outline" size="sm">Open the request</LinkButton>} />
         </Card>
       </>
     )

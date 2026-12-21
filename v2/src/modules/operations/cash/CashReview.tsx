@@ -45,7 +45,7 @@ export default function CashReview({ reg, id }: { reg: Register; id: string }) {
       <>
         <PageHeader title={`Review ${id}`} breadcrumbs={crumbs} />
         <Card className="p-6">
-          <EmptyState icon="search" title="Record not found" description={`${id} is not in the ${m.master}.`} action={<Button variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>} />
+          <EmptyState icon="search" title="Record not found" description={`${id} is not in the ${m.master}.`} action={<Button icon="arrowLeft" variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>} />
         </Card>
       </>
     )

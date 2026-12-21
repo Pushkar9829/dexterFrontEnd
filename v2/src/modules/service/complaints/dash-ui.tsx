@@ -36,6 +36,7 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
     <div data-crisp-page className={`pb-8 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Complaints"
+        info={sub}
         meta={<Badge>{title}</Badge>}
         singleLine
         actions={
@@ -57,7 +58,6 @@ export function DashShell({ view, title, sub, onExport, children }: { view: 'ope
         }
       />
       <Tabs chips className="!mb-3" tabs={VIEWS} value={view} onChange={(v: string) => navigate(withReport(VIEWS.find((x) => x.value === v)?.to ?? BASE, isReport))} />
-      <p className="-mt-1 mb-3 text-body text-muted">{sub}</p>
       {!isReport && viewOnly ? (
         <Alert tone="warning" className="mb-3">
           View only. Your role ({role}) cannot create, edit or approve complaints.
@@ -120,9 +120,9 @@ export function KV({ k, children }: { k: string; children: ReactNode }) {
 }
 
 /** Text-like button used inside panels. */
-export function TextBtn({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
+export function TextBtn({ onClick, children, disabled, icon = 'eye', variant = 'brand-outline' }: { onClick: () => void; children: ReactNode; disabled?: boolean; icon?: string; variant?: string }) {
   return (
-    <Button variant="secondary" size="sm" disabled={disabled} onClick={onClick}>
+    <Button variant={variant} size="sm" icon={icon} disabled={disabled} onClick={onClick}>
       {children}
     </Button>
   )

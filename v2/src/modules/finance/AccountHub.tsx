@@ -6,8 +6,8 @@ import { CRISP_SCOPE, PageHeader } from '~/ds/ui'
 import { HubTiles } from '~/shell/HubTiles'
 import type { NavLink } from '~/shell/nav'
 
-const MAP = '/finance/settlement-bank/account-mapping'
-const ACR = '/finance/settlement-bank/ac-change-request'
+const MAP = '/finance/account-mapping'
+const ACR = '/finance/change-request'
 
 function Section({ title, note, links, tag }: { title: string; note: string; links: NavLink[]; tag: string }) {
   return (
@@ -22,7 +22,7 @@ function Section({ title, note, links, tag }: { title: string; note: string; lin
 export function SettlementAccountHub() {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Settlement account" meta={<span className="text-label text-muted">Linked with the Site Master</span>} />
+      <PageHeader title="Settlement account" info="Linked with the Site Master" breadcrumbs={[{ label: 'Account Management', to: '/finance/account-management' }]} />
       <Section
         title="New account mapping"
         note="Enter the ATM ID; site, franchisee and address come from the Site Master. On approval the site's settlement account is updated."
@@ -31,7 +31,7 @@ export function SettlementAccountHub() {
           // client 12.12.2026: WLA, Axis Indent and ICICI SR merged into one Account Mapping (type picked on the form)
           { to: `${MAP}/new?type=WLA`, label: 'New account mapping', icon: 'landmark', desc: 'WLA, Axis Indent or ICICI SR: pick the type on the form' },
           { to: MAP, label: 'Account mapping', icon: 'layers', desc: 'Every settlement mapping and its approval status' },
-          { to: '/finance/icici-sr', label: 'ICICI SR', icon: 'fileText', desc: 'SR requests of ICICI-mapped ATMs (client spec 14.11.2026)' },
+          { to: '/finance/icici-sr', label: 'ICICI SR', icon: 'fileText', desc: 'SR requests of ICICI-mapped ATMs' },
         ]}
       />
       <Section
@@ -48,7 +48,7 @@ export function SettlementAccountHub() {
         note="Bank account opening and the company's settlement banks."
         tag="Settlement"
         links={[
-          { to: '/finance/settlement-bank/account-opening', label: 'Account opening', icon: 'building', desc: 'Bank account opening and KYC' },
+          { to: '/finance/account-opening', label: 'Account opening', icon: 'building', desc: 'Bank account opening and KYC' },
           { to: '/finance/settlement-bank/banks', label: 'Settlement banks', icon: 'landmark', desc: 'Company settlement bank accounts' },
         ]}
       />
@@ -59,7 +59,7 @@ export function SettlementAccountHub() {
 export function PayoutAccountHub() {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Payout account" meta={<span className="text-label text-muted">Linked with the Site Master</span>} />
+      <PageHeader title="Payout account" info="Linked with the Site Master" />
       <Section
         title="New account mapping"
         note="Pick the beneficiary from the masters and, for a site-specific account, the ATM ID from the Site Master."

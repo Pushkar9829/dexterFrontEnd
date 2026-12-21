@@ -102,7 +102,7 @@ export default function GstInvoiceReport() {
       }),
     )
   }
-  const open = (r: FinRec) => navigate(`/finance/gst/${encodeURIComponent(r.recordId)}?source=report`)
+  const open = (r: FinRec) => navigate(`/finance/gst-invoices/${encodeURIComponent(r.recordId)}?source=report`)
   const getFile = (r: FinRec) => {
     const f = fileOf(r)
     if (f) downloadStored(f.fileId, f.name).catch((e) => toast.error('Could not download the invoice', errText(e)))
@@ -111,8 +111,7 @@ export default function GstInvoiceReport() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader title="GST invoice data" singleLine breadcrumbs={[REPORTS_CRUMB, { label: 'GST invoice data' }]} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={() => inv.reload()}>Refresh</Button>} />
-      <p className="-mt-1 mb-2 shrink-0 truncate text-label text-muted">View only. GST invoices of the franchise vendors with tax breakup, bank details and payment (UTR) status.</p>
+      <PageHeader title="GST invoice data" info="View only. GST invoices of the franchise vendors with tax breakup, bank details and payment (UTR) status." singleLine breadcrumbs={[REPORTS_CRUMB, { label: 'GST invoice data' }]} actions={<Button variant="secondary" size="sm" icon="refresh" onClick={() => inv.reload()}>Refresh</Button>} />
 
       <Card className="mb-3 shrink-0">
         <CardHeader icon="filter" tone="brand" title="Filter" />

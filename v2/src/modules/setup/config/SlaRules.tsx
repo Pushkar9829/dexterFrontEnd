@@ -5,13 +5,14 @@
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
 import { WF_MODULES } from '@/data/workflow'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Badge, Button, CRISP_SCOPE, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PIN_ACTIONS, PageHeader, Pagination, Select, Textarea } from '~/ds/ui'
 import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
 import { apiEnabled, errMsg, slaApi, type ApiSlaRule, type SlaBody } from './api'
 import { useComplaintMeta } from '~/modules/service/lib'
 import { INITIAL_RULES, type SlaCategory, type SlaRule, type SlaSeverity } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, fmtHours, today, useServerRows, useUrlFilters } from './shared'
+import { FilterField, ListToolbar } from '../workflow/shared'
 import { useMasterOptions } from '~/lib/masters'
 
 /** Active rules of this category drive the complaint resolution SLA on the server (one per severity = complaint priority). */
@@ -229,6 +230,7 @@ export default function SlaRules() {
     {
       key: 'x',
       header: 'Action',
+      ...PIN_ACTIONS,
       cell: (r: SlaRule) => (
         <div className="flex items-center gap-0.5">
           <IconAction icon="eye" label="View rule details" onClick={() => setView(r)} />
@@ -240,42 +242,57 @@ export default function SlaRules() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="SLA rules"
-        breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'SLA rules' }]}
+        info={
+          <>
+            Define service level agreements, turnaround targets, warning thresholds and penalty triggers.
+            {apiEnabled ? ' A rule linked to a workflow module sets the due time of that module’s new workflow tasks; overdue tasks are escalated by the escalation matrix.' : null}
+            {' These SLA rules are final and view only.'}
+          </>
+        }
         actions={
           <>
-            <Button variant="secondary" icon="download" onClick={() => void exportCsv()}>Export CSV</Button>
-            {canWrite ? <Button icon="plus" onClick={openCreate}>New SLA rule</Button> : null}
+            <Button size="sm" variant="secondary" icon="refresh" onClick={server.reload}>Refresh</Button>
+            {canWrite ? <Button size="sm" icon="plus" onClick={openCreate}>New SLA rule</Button> : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
-        Define service level agreements, turnaround targets, warning thresholds and penalty triggers.
-        {apiEnabled ? ' A rule linked to a workflow module sets the due time of that module’s new workflow tasks; overdue tasks are escalated by the escalation matrix.' : null}
-        {' These SLA rules are final and view only.'}
-      </p>
       {apiEnabled ? null : <SampleDataNote what="SLA rule configuration" />}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-          <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search rule code, name, action…" />
-          <Select className="w-full sm:w-56" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
-            <option value="">All categories</option>
-            {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </Select>
-          <Select className="w-full sm:w-40" value={f.get('severity')} onChange={ev((v) => f.set('severity', v))} aria-label="Severity">
-            <option value="">All severities</option>
-            {(['Critical', 'High', 'Medium', 'Low'] as const).map((c) => <option key={c}>{c}</option>)}
-          </Select>
-          <Select className="w-full sm:w-36" value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Status">
-            <option value="">All statuses</option>
-            <option>Active</option>
-            <option>Inactive</option>
-          </Select>
-          {f.active ? <Button variant="ghost" size="sm" icon="x" onClick={f.clear}>Clear</Button> : null}
-        </div>
+        <ListToolbar
+          count={filtered.length}
+          total={rules.length}
+          noun={['rule', 'rules']}
+          search={search}
+          onSearch={(v) => f.set('q', v)}
+          placeholder="Search rule code, name, action"
+          filterCount={[f.get('category'), f.get('severity'), f.get('status')].filter(Boolean).length}
+          onReset={f.clear}
+          onExport={() => void exportCsv()}
+        >
+          <FilterField label="Category">
+            <Select value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
+              <option value="">All categories</option>
+              {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Severity">
+            <Select value={f.get('severity')} onChange={ev((v) => f.set('severity', v))} aria-label="Severity">
+              <option value="">All severities</option>
+              {(['Critical', 'High', 'Medium', 'Low'] as const).map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Status">
+            <Select value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Status">
+              <option value="">All statuses</option>
+              <option>Active</option>
+              <option>Inactive</option>
+            </Select>
+          </FilterField>
+        </ListToolbar>
         {server.error ? (
           <ErrorState message={server.error} onRetry={server.reload} />
         ) : (
@@ -328,7 +345,7 @@ export default function SlaRules() {
         footer={
           <>
             <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create rule'}</Button>
+            <Button icon="check" loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create rule'}</Button>
           </>
         }
       >

@@ -56,7 +56,7 @@ function Editor({ initial, code, onClose }: { initial: Draft; code?: string; onC
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save}>Save</Button>
+          <Button icon="check" onClick={save}>Save</Button>
         </>
       }
     >
@@ -120,8 +120,8 @@ function ServerComplaintMaster() {
       title="Complaint master"
       active="/operations/complaint-master"
       fill
-      sub="The client's Complaint Type Master, stored on the server and also edited in Setup › Complaint Type Master. Active types are offered when a complaint is raised (web and franchise app)."
-      actions={canView ? <LinkButton to="/setup/complaint-types" variant="brand-outline" size="sm" icon="settings">Open in Setup</LinkButton> : undefined}
+      sub="The client's Complaint Type Master, stored on the server and also under System Configuration › Complaint Type Master. Active types are offered when a complaint is raised (web and franchise app)."
+      actions={canView ? <LinkButton to="/system-configuration/complaint-types" variant="brand-outline" size="sm" icon="settings">Open complaint types</LinkButton> : undefined}
     >
       {canView ? <ComplaintTypePanel /> : <AccessDenied what="Complaint master" />}
     </IntelFrame>
@@ -208,14 +208,14 @@ function LocalComplaintMaster() {
                   cell: (r: ComplaintCategory) =>
                     canEdit ? (
                       <span className="flex gap-1">
-                        <Button
+                        <Button icon="edit"
                           size="sm"
                           variant="edit-outline"
                           onClick={() => setEdit({ code: r.code, draft: { category: r.category, subcategory: r.subcategory, department: r.department, team: r.team, defaultAssignee: r.defaultAssignee, defaultPriority: r.defaultPriority, sla: { ...r.sla } } })}
                         >
                           Edit
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => toggle(r)}>
+                        <Button size="sm" variant={r.active ? 'danger-outline' : 'success-outline'} icon={r.active ? 'ban' : 'power'} onClick={() => toggle(r)}>
                           {r.active ? 'Deactivate' : 'Activate'}
                         </Button>
                       </span>

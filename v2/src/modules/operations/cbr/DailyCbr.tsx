@@ -342,7 +342,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
               open={!!panel}
               onClose={() => setPanel(null)}
               footer={
-                <Button size="sm" variant="secondary" onClick={() => (panel === 'filters' ? setHiddenDenos(new Set()) : setHiddenGroups(new Set()))}>
+                <Button icon="eye" size="sm" variant="secondary" onClick={() => (panel === 'filters' ? setHiddenDenos(new Set()) : setHiddenGroups(new Set()))}>
                   Show all
                 </Button>
               }
@@ -424,7 +424,7 @@ function LegacyDailyCbr({ recordId }: { recordId: string }) {
               <Button variant="danger-outline" icon="x" onClick={() => setLockPrompt(null)}>
                 Cancel
               </Button>
-              <Button
+              <Button icon="check"
                 loading={lockPrompt.busy}
                 onClick={() => {
                   const r = lockPrompt.reason.trim()

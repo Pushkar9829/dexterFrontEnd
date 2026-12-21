@@ -11,12 +11,12 @@ import { CRISP_SCOPE, PageHeader } from '~/ds/ui'
 import { HubTiles } from '~/shell/HubTiles'
 import type { NavLink } from '~/shell/nav'
 
-function FlowHub({ title, sub, links, tag }: { title: string; sub: string; links: NavLink[]; tag: string }) {
+function FlowHub({ title, sub, links, tag, breadcrumbs }: { title: string; sub: string; links: NavLink[]; tag: string; breadcrumbs?: { label: string; to: string }[] }) {
   const role = useRole()
   const shown = links.filter((l) => !routeGate(l.to.split('?')[0], role))
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title={title} meta={<span className="text-label text-muted">{sub}</span>} />
+      <PageHeader title={title} info={sub} breadcrumbs={breadcrumbs} />
       <HubTiles links={shown} tag={tag} />
     </div>
   )
@@ -46,12 +46,13 @@ export function SettlementBankHub() {
       title="Settlement Bank"
       sub="Linked with the Site Master"
       tag="Banking Operations"
+      breadcrumbs={[{ label: 'Account Management', to: '/finance/account-management' }]}
       links={[
         { to: '/finance/settlement-account', label: 'Account Mapping', icon: 'arrowLeftRight', desc: 'Map the settlement account of an ATM: WLA, Axis indent or ICICI SR' },
         // client spec 14.11.2026: ICICI SR page & database, next to Account Mapping
         { to: '/finance/icici-sr', label: 'ICICI SR', icon: 'fileText', desc: 'Settlement / fund requests of ICICI-mapped ATMs: SR number, amounts, credit and UTR' },
-        { to: '/finance/settlement-bank/ac-change-request', label: 'A/C Change Request', icon: 'listChecks', desc: 'Review, verify and approve settlement or payout account changes' },
-        { to: '/finance/settlement-bank/account-opening', label: 'Account Opening', icon: 'building', desc: 'Track new bank account opening applications and KYC' },
+        { to: '/finance/change-request', label: 'A/C Change Request', icon: 'listChecks', desc: 'Review, verify and approve settlement or payout account changes' },
+        { to: '/finance/account-opening', label: 'Account Opening', icon: 'building', desc: 'Track new bank account opening applications and KYC' },
         { to: '/finance/settlement-bank/banks', label: 'Settlement Banks', icon: 'landmark', desc: "The company's settlement bank accounts, limits and cycles" },
       ]}
     />
@@ -65,11 +66,11 @@ export function GstHub() {
       sub="GST details of franchises and monthly invoices"
       tag="Tax & Invoices"
       links={[
-        { to: '/finance/gst/mapping', label: 'GST Mapping', icon: 'layers', desc: 'Franchise GST details: legal name, GSTIN, PAN and state' },
+        { to: '/finance/gst-mapping', label: 'GST Mapping', icon: 'layers', desc: 'Franchise GST details: legal name, GSTIN, PAN and state' },
         { to: '/finance/gst/invoice', label: 'GST Invoice', icon: 'fileText', desc: 'Monthly GST invoice records, payment reconciliation and new entries' },
-        { to: '/finance/gst/monthly-run', label: 'Monthly Run', icon: 'refresh', desc: 'Generate the month’s GST invoices for every franchise' },
-        { to: '/finance/gst/exceptions', label: 'Exceptions', icon: 'alertTriangle', desc: 'Invoices the monthly run could not make, to resolve or override' },
-        { to: '/finance/gst/dispatch-log', label: 'Dispatch Log', icon: 'mail', desc: 'Invoice e-mails sent and failed' },
+        { to: '/finance/gst-invoices/monthly-run', label: 'Monthly Run', icon: 'refresh', desc: 'Generate the month’s GST invoices for every franchise' },
+        { to: '/finance/gst-invoices/exceptions', label: 'Exceptions', icon: 'alertTriangle', desc: 'Invoices the monthly run could not make, to resolve or override' },
+        { to: '/finance/gst-invoices/dispatch-log', label: 'Dispatch Log', icon: 'mail', desc: 'Invoice e-mails sent and failed' },
       ]}
     />
   )
@@ -82,8 +83,8 @@ export function GstInvoiceHub() {
       sub="Invoices and returns"
       tag="Invoices & Returns"
       links={[
-        { to: '/finance/gst/invoices', label: 'GST Invoice Data', icon: 'listChecks', desc: 'All GST invoices, payment status, breakdown and export' },
-        { to: '/finance/gst/new', label: 'New GST Invoice Entry', icon: 'plus', desc: 'Record a new franchise GST invoice with the tax worked out' },
+        { to: '/finance/gst-invoices', label: 'GST Invoice Data', icon: 'listChecks', desc: 'All GST invoices, payment status, breakdown and export' },
+        { to: '/finance/gst-invoices/new', label: 'New GST Invoice Entry', icon: 'plus', desc: 'Record a new franchise GST invoice with the tax worked out' },
       ]}
     />
   )
@@ -96,8 +97,8 @@ export function HrPaymentsHub() {
       sub="Employee payments, allowances and deductions"
       tag="Payroll"
       links={[
-        { to: '/finance/hr-payments/salary', label: 'Staff Salary', icon: 'users', desc: 'Staff salary disbursements, allowances, deductions and monthly payroll' },
-        { to: '/finance/hr-payments/expenses', label: 'Expenses', icon: 'receipt', desc: 'Employee expense claims, vouchers and reimbursements' },
+        { to: '/finance/staff-salary', label: 'Staff Salary', icon: 'users', desc: 'Staff salary disbursements, allowances, deductions and monthly payroll' },
+        { to: '/finance/expenses', label: 'Expenses', icon: 'receipt', desc: 'Employee expense claims, vouchers and reimbursements' },
       ]}
     />
   )

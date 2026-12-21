@@ -441,7 +441,7 @@ function AddSfRow({ reportDate, onClose }: { reportDate: string; onClose: () => 
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit}>Save record</Button>
+          <Button icon="check" onClick={submit}>Save record</Button>
         </>
       }
     >

@@ -177,7 +177,7 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 | `brand-outline` (blue outline) | Open, View, History, Details, Save draft |
 | `edit-outline` (amber outline) | Edit, Change, Reset, Replace, Reassign, Reopen, Return / Request correction |
 | `success-outline` (green outline) | Approve, Verify, Activate, Accept, Resolve on a page or row |
-| `danger-outline` (red outline) | Cancel and Discard (icon `x`), Delete, Remove, Reject, Deactivate, Block, Disable, End session, Restore a backup |
+| `danger-outline` (red outline) | Cancel and Discard (icon `x`), Delete, Remove, Reject, Deactivate, Block, Disable, End session |
 | `secondary` (white) | Neutral tools: Refresh, Filters, Columns, Export CSV, Print, Download, Previous / Next |
 | `danger` (solid red) | Only the final "yes" inside a danger confirm dialog |
 | `ghost` | Avoid in new UI (low contrast) |

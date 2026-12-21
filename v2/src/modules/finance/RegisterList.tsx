@@ -44,7 +44,7 @@ const RELATED: Record<string, { label: string; to: string; icon: string }> = {
   'security-deposits': { label: 'SD ledger', to: '/finance?tab=ledger', icon: 'wallet' },
   clf: { label: 'CLF limits', to: '/finance?tab=limits', icon: 'banknote' },
   'gst-invoices': { label: 'PAN groups', to: '/finance?tab=groups', icon: 'users' },
-  'icici-sr': { label: 'Account mapping', to: '/finance/settlement-bank/account-mapping', icon: 'layers' },
+  'icici-sr': { label: 'Account mapping', to: '/finance/account-mapping', icon: 'layers' },
 }
 
 export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boolean }) {
@@ -377,7 +377,8 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
-        breadcrumbs={[report ? { label: 'Reports', to: '/reports' } : { label: 'Finance', to: '/finance' }]}
+        info={report ? cfg.reportSubtitle : undefined}
+        breadcrumbs={report ? [{ label: 'Reports', to: '/reports' }] : cfg.key === 'tds-compliance' ? [{ label: 'Account Management', to: '/finance/account-management' }] : []}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5">
@@ -393,12 +394,12 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
               Refresh
             </Button>
             {!report && RELATED[cfg.key] ? (
-              <LinkButton variant="secondary" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
+              <LinkButton variant="brand-outline" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
                 {RELATED[cfg.key]!.label}
               </LinkButton>
             ) : null}
             {!report && cfg.bulkImport && allow('Import') ? (
-              <Button variant="secondary" size="sm" icon="upload" onClick={() => setImporting(true)}>
+              <Button variant="secondary" size="sm" icon="file" onClick={() => setImporting(true)}>
                 Bulk upload
               </Button>
             ) : null}
@@ -410,11 +411,6 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
           </>
         }
       />
-      {report && cfg.reportSubtitle ? (
-        <p className="-mt-2 mb-2 shrink-0 truncate text-label text-muted" title={cfg.reportSubtitle}>
-          {cfg.reportSubtitle}
-        </p>
-      ) : null}
       {!report ? <ViewOnlyBanner /> : null}
       <GroupTabs cfg={cfg} report={report} />
 
@@ -485,15 +481,15 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
                 description={filtered || values.status ? 'Try another search, filter or tab.' : report ? 'Nothing has been recorded yet.' : `Add the first ${sentence(cfg.singular)}; it goes for approval when you submit it.`}
                 action={
                   filtered ? (
-                    <Button variant="secondary" size="sm" onClick={clearAll}>
-                      Clear filters
+                    <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                      Reset filters
                     </Button>
                   ) : values.status ? (
-                    <Button variant="secondary" size="sm" onClick={() => update({ status: '' })}>
+                    <Button icon="list" variant="secondary" size="sm" onClick={() => update({ status: '' })}>
                       Show all
                     </Button>
                   ) : !report && allow('Create') ? (
-                    <LinkButton variant="secondary" size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                    <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
                       {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
                     </LinkButton>
                   ) : null
@@ -542,7 +538,7 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
             <Button variant="danger-outline" icon="x" onClick={() => setRejecting(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={!!rejecting && busy === `reject:${rejecting.recordId}`} disabled={reason.trim().length < 3} onClick={() => rejecting && run(rejecting, 'reject', () => post(`${path(rejecting)}/reject`, { reason: reason.trim() }), `${rejecting.recordId} rejected`, 'Could not reject')}>
+            <Button icon="x" variant="danger" loading={!!rejecting && busy === `reject:${rejecting.recordId}`} disabled={reason.trim().length < 3} onClick={() => rejecting && run(rejecting, 'reject', () => post(`${path(rejecting)}/reject`, { reason: reason.trim() }), `${rejecting.recordId} rejected`, 'Could not reject')}>
               Reject
             </Button>
           </>

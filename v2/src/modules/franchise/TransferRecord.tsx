@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiEnabled, get, post } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
-import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DataTable, DetailList, ErrorState, Field, Input, Loading, Modal, PageHeader, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate, fmtDateTime } from '~/lib/dates'
@@ -69,10 +69,10 @@ function TransferRecord() {
   if (rec.error && !t)
     return (
       <div>
-        <PageHeader title={transferId} breadcrumbs={[{ label: 'Franchise mapping', to: '/franchise/transfers' }]} />
+        <PageHeader title={transferId} breadcrumbs={[{ label: 'Franchise mapping', to: '/franchise/mapping' }]} />
         <ErrorState title="Transfer request not found or could not be loaded" message={rec.error} onRetry={rec.reload} />
         <p className="mt-3 text-center text-body">
-          <Link to="/franchise/transfers" className="text-brand-700 hover:underline">
+          <Link to="/franchise/mapping" className="text-brand-700 hover:underline">
             Back to Franchise mapping
           </Link>
         </p>
@@ -132,7 +132,7 @@ function TransferRecord() {
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={t.transferId}
-        breadcrumbs={[{ label: 'Franchise mapping', to: '/franchise/transfers' }]}
+        breadcrumbs={[{ label: 'Franchise mapping', to: '/franchise/mapping' }]}
         meta={
           <>
             <ToneBadge map={TRANSFER_TONE} value={t.status} />
@@ -140,17 +140,14 @@ function TransferRecord() {
           </>
         }
         actions={
-          <Button variant="secondary" size="sm" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
-            Transfer history
+          <Button variant="brand-outline" size="sm" icon="history" onClick={() => navigate('/franchise/mapping/history')}>
+            Mapping history
           </Button>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        {t.type} · requested {fmtDate(t.requestedOn)} by {t.requestedBy || '—'}
-      </p>
 
       <Card className="mb-4">
-        <CardHeader title="Workflow" description="NOC-based transfer workflow (§3.4)." icon="listChecks" />
+        <CardHeader title="Workflow" description={`Requested ${fmtDate(t.requestedOn)} by ${t.requestedBy || '—'}`} icon="listChecks" />
         <Stepper stages={TRANSFER_STAGES} current={stage} done={t.status === 'Completed'} failedAt={t.status === 'Rejected' ? stage : undefined} />
       </Card>
 

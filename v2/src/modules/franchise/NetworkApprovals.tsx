@@ -9,7 +9,7 @@ import { fmtSize } from '@/components/ui/Form'
 import { TIERS, useFranchises } from '@/data/franchises'
 import { useNetwork } from '@/data/network'
 import { PARENT_KIND_LABEL, TIER_SHORT, type Decision } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, Field, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, Field, Loading, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
@@ -166,19 +166,16 @@ function NetworkApprovals() {
   const decided = (r: ChangeReq) => <span className="text-muted">{`${r.decidedBy?.name ?? ''}${r.remark ? ` — ${r.remark}` : ''}` || '—'}</span>
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Admin approvals"
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }, { label: 'Network registrations', to: '/franchise/onboarding' }]}
+        breadcrumbs={[{ label: 'Franchise registrations', to: '/franchise/registrations' }, { label: 'Network registrations', to: '/franchise/network-registrations' }]}
         actions={
           <>
             <SearchInput className="w-full sm:w-64" value={search.draft} onChange={search.onChange} placeholder="Registration, code, name, request…" aria-label="Search approvals" />
             <Button variant="secondary" size="sm" icon="download" onClick={download}>
               Export CSV
             </Button>
-            <Link to="/franchise/onboarding" className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3 text-body font-medium text-ink hover:bg-sunken">
-              Onboarding list
-            </Link>
           </>
         }
       />
@@ -210,7 +207,7 @@ function NetworkApprovals() {
             ))}
           </Select>
           {filteredOn ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={() => (search.reset(), clear())}>
+            <Button variant="secondary" size="sm" icon="x" onClick={() => (search.reset(), clear())}>
               Clear
             </Button>
           ) : null}

@@ -585,7 +585,7 @@ export function DetailList({ items, className = "" }) {
       {items.filter(Boolean).map((item) => (
         <div key={item.label} className="grid grid-cols-1 gap-0.5 px-4 py-2 sm:grid-cols-[150px_1fr] sm:gap-3">
           <dt className="text-xs text-muted">{item.label}</dt>
-          <dd className="min-w-0 text-body break-words text-ink">{item.value ?? <span className="text-subtle">—</span>}</dd>
+          <dd className="min-w-0 text-body break-words text-ink">{(item.value === "" ? null : item.value) ?? <span className="text-subtle">—</span>}</dd>
         </div>
       ))}
     </dl>

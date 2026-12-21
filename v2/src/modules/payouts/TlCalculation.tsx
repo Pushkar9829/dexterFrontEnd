@@ -1,4 +1,4 @@
-// /finance/payouts/team-leader/calculation — Team Leader monthly share calculation, approval and payment / UTR tracking.
+// /finance/team-leaders/calculation — Team Leader monthly share calculation, approval and payment / UTR tracking.
 // Same as the current screen: 7-step progress, payout month + source Franchise batch (best status first), provisional /
 // approved eligible-profit basis notice, "Calculate & save for approval" (Create right; approved shares stay locked),
 // calculation table (search rule / TL, state filter, CSV, BM sites excluded, duplicate-site flag, per-site tooltip) and the
@@ -68,7 +68,7 @@ export default function TlCalculation() {
   )
   const batch = batches.find((b) => b.id === batchSel) ?? batches[0]
   const provisional = !finance.tlEligibleProfitBasis
-  const basisLabel = provisional ? 'PROVISIONAL basis — Σ MF revenue on the site payout lines (Finance decision §21-01 pending)' : `Approved basis: ${finance.tlEligibleProfitBasis} (computed from Σ MF revenue on the site lines — confirm mapping)`
+  const basisLabel = provisional ? 'PROVISIONAL basis — Σ MF revenue on the site payout lines (Finance decision pending)' : `Approved basis: ${finance.tlEligibleProfitBasis} (computed from Σ MF revenue on the site lines — confirm mapping)`
 
   const rows: CalcRow[] = useMemo(() => {
     if (!batch) return []
@@ -174,8 +174,7 @@ export default function TlCalculation() {
   const dShare = dialog ? shares.find((s) => s.id === dialog.id) : undefined
 
   return (
-    <TlFrame current="calc" fill title="Team leader profit sharing" meta={<Badge>{rows.length} rule(s) active · {month ? monthLabel(month) : '—'}</Badge>}>
-      <p className="-mt-2 shrink-0 truncate text-label text-muted">Monthly TL share from Franchise Model site profit. BM sites are never included.</p>
+    <TlFrame current="calc" fill title="Team leader profit sharing" info="Monthly TL share from Franchise Model site profit. BM sites are never included." meta={<Badge>{rows.length} rule(s) active · {month ? monthLabel(month) : '—'}</Badge>}>
       <div className="shrink-0">
         <Steps steps={steps} />
       </div>
@@ -226,7 +225,7 @@ export default function TlCalculation() {
             {STATES.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={q1} onChange={setQ1} placeholder="Rule, TL" aria-label="Search calculation" />
-          {q1 || fState ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ1(''); setFState('') }}>Clear</Button> : null}
+          {q1 || fState ? <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => { setQ1(''); setFState('') }}>Reset</Button> : null}
           <Button
             className="!min-w-0 !flex-none"
             variant="secondary"
@@ -238,7 +237,7 @@ export default function TlCalculation() {
               toast(`Downloaded ${calcRows.length} rows`)
             }}
           >
-            Download CSV
+            Export CSV
           </Button>
         </div>
         <DataTable
@@ -247,7 +246,7 @@ export default function TlCalculation() {
           minWidth={1050}
           empty={<EmptyState icon="users" title={batch ? 'No TL rules are active for this month.' : 'No Franchise payout batch exists for this month.'} />}
           columns={[
-            { key: 'rule', header: 'Rule', cell: (r: CalcRow) => <Link to={`/finance/payouts/team-leader/${r.rule.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.rule.id}</Link> },
+            { key: 'rule', header: 'Rule', cell: (r: CalcRow) => <Link to={`/finance/team-leaders/${r.rule.id}`} className="font-medium whitespace-nowrap text-brand-700 hover:underline">{r.rule.id}</Link> },
             { key: 'tl', header: 'Team leader', cell: (r: CalcRow) => <span className="block whitespace-nowrap"><span className="block font-medium text-ink">{r.rule.tlName}</span><span className="block text-caption text-muted">{r.rule.tlId}</span></span> },
             {
               key: 'sites',
@@ -291,7 +290,7 @@ export default function TlCalculation() {
             <option value="">Any payment</option>
             {['Pending', 'Paid', 'Hold'].map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
-          {q2 || fAll || fAppr || fPay ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ2(''); setFAll(''); setFAppr(''); setFPay('') }}>Clear</Button> : null}
+          {q2 || fAll || fAppr || fPay ? <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => { setQ2(''); setFAll(''); setFAppr(''); setFPay('') }}>Reset</Button> : null}
           <Button
             className="!min-w-0 !flex-none"
             variant="secondary"
@@ -306,7 +305,7 @@ export default function TlCalculation() {
               toast(`Downloaded ${shareRows.length} records`)
             }}
           >
-            Download CSV
+            Export CSV
           </Button>
         </div>
         <DataTable
@@ -330,9 +329,9 @@ export default function TlCalculation() {
               header: 'Action',
               cell: (s: TlShare) =>
                 s.approval === 'Pending' ? (
-                  <Button variant="secondary" size="sm" disabled={!can('Approve', role)} onClick={() => setDialog({ id: s.id, kind: 'decide' })}>Review</Button>
+                  <Button icon="eye" variant="brand-outline" size="sm" disabled={!can('Approve', role)} onClick={() => setDialog({ id: s.id, kind: 'decide' })}>Review</Button>
                 ) : s.approval === 'Approved' ? (
-                  <Button variant="secondary" size="sm" disabled={!can('Edit', role)} onClick={() => setDialog({ id: s.id, kind: 'pay' })}>Payment / UTR</Button>
+                  <Button icon="wallet" variant="brand-outline" size="sm" disabled={!can('Edit', role)} onClick={() => setDialog({ id: s.id, kind: 'pay' })}>Payment / UTR</Button>
                 ) : (
                   <span className="text-caption whitespace-nowrap text-muted">Recalculate to resubmit</span>
                 ),
@@ -382,14 +381,14 @@ function ShareDialog({ share, kind, meta, onClose }: { share: TlShare; kind: 'de
       footer={
         kind === 'decide' ? (
           <>
-            <Button variant="secondary" onClick={onClose}>Back</Button>
+            <Button icon="arrowLeft" variant="secondary" onClick={onClose}>Back</Button>
             <Button variant="danger-outline" icon="x" disabled={self || busy} onClick={() => decide(false)}>Reject</Button>
-            <Button variant="success" icon="check" disabled={self} loading={busy} onClick={() => decide(true)}>Approve</Button>
+            <Button icon="check" disabled={self} loading={busy} onClick={() => decide(true)}>Approve</Button>
           </>
         ) : (
           <>
-            <Button variant="secondary" onClick={onClose}>Back</Button>
-            <Button loading={busy} onClick={pay}>Save</Button>
+            <Button icon="arrowLeft" variant="danger-outline" onClick={onClose}>Back</Button>
+            <Button icon="check" loading={busy} onClick={pay}>Save</Button>
           </>
         )
       }

@@ -1,5 +1,5 @@
 // Security Framework (19.11.2026) — shared mock model for login, MFA, sessions, devices,
-// lockout, alerts, policy administration and backups. The real enforcement belongs on the
+// lockout, alerts and policy administration. The real enforcement belongs on the
 // server (spec §6, §14, §22); this store only simulates it for the UI / UAT walkthrough.
 import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
@@ -123,6 +123,8 @@ export type SecurityAccount = {
   mustChangePassword: boolean
   passwordChangedAt: string
   lastLoginAt?: string
+  /** Live sessions right now (API lists). */
+  liveSessions?: number
 }
 export type Device = {
   id: string
@@ -137,6 +139,8 @@ export type Device = {
   registeredAt: string
   approvedBy?: string
   lastSeenAt: string
+  /** Owner's name (API lists). */
+  userName?: string
 }
 export type LoginEvent = {
   id: string
@@ -174,9 +178,10 @@ export type SecurityAlert = {
   severity: 'High' | 'Medium' | 'Low'
   status: 'Open' | 'Acknowledged' | 'Resolved'
   notified: string[]
+  /** The affected account's status now (API lists). */
+  accountStatus?: SecurityAccount['status']
 }
 export type SecurityAuditEvent = { id: string; at: string; actor: string; action: string; target: string; detail?: string; ip?: string }
-export type BackupRun = { id: string; at: string; kind: 'Scheduled' | 'Manual'; scope: 'Full database' | 'Security logs' | 'Documents'; sizeMb: number; encrypted: boolean; status: 'Completed' | 'Failed' | 'Running'; restoredAt?: string; restoredBy?: string }
 
 export type SecurityState = {
   accounts: SecurityAccount[]
@@ -185,7 +190,6 @@ export type SecurityState = {
   sessions: ActiveSession[]
   alerts: SecurityAlert[]
   audit: SecurityAuditEvent[]
-  backups: BackupRun[]
 }
 
 function seed(): SecurityState {
@@ -232,13 +236,7 @@ function seed(): SecurityState {
     { id: 'ALT-298', at: '2026-11-10T21:05:00.000Z', kind: 'Unusual location', accountId: 'USR-009', name: 'Ranjeet Pal', detail: 'Login attempt from Frankfurt via VPN on an unregistered rooted device', severity: 'High', status: 'Resolved', notified: ['security@dexterindia.com', 'Ranjeet Pal'] },
     { id: 'ALT-305', at: '2026-11-22T15:30:00.000Z', kind: 'Unauthorized device change', accountId: 'USR-010', name: 'Manoj Kumar', detail: 'New phone (Vivo Y56) tried to sign in; waiting for Admin approval', severity: 'Medium', status: 'Open', notified: ['security@dexterindia.com'] },
   ]
-  const backups: BackupRun[] = [
-    { id: 'BKP-0121', at: '2026-11-23T00:30:00.000Z', kind: 'Scheduled', scope: 'Full database', sizeMb: 2380, encrypted: true, status: 'Completed' },
-    { id: 'BKP-0120', at: '2026-11-22T00:30:00.000Z', kind: 'Scheduled', scope: 'Full database', sizeMb: 2371, encrypted: true, status: 'Completed' },
-    { id: 'BKP-0119', at: '2026-11-22T00:45:00.000Z', kind: 'Scheduled', scope: 'Security logs', sizeMb: 140, encrypted: true, status: 'Completed' },
-    { id: 'BKP-0118', at: '2026-11-21T00:30:00.000Z', kind: 'Scheduled', scope: 'Full database', sizeMb: 2365, encrypted: true, status: 'Failed' },
-  ]
-  return { accounts, devices, logins, sessions, alerts, audit: [], backups }
+  return { accounts, devices, logins, sessions, alerts, audit: [] }
 }
 export const securityStore = createStore<SecurityState>('dexter.security.v2', seed)
 export const useSecurity = () => securityStore.use()
@@ -266,35 +264,38 @@ export function recordLogin(e: Omit<LoginEvent, 'id' | 'at' | 'sessionId'>) {
 
 // ── API mode (backend /security, /users, /audit) ─────────────────────────
 // The store keeps its shape; `loadSecurity()` fills it from the server and the `securityApi` mutations
-// call the backend and then reload the affected slice. Backups have no endpoint yet (stay local).
+// call the backend and then reload the affected slice.
 type Page<T> = { items: T[]; total: number }
-type ApiUserRow = { userId: string; name: string; role: string; mobile: string; email: string; status: SecurityAccount['status']; failedAttempts?: number; lockedAt?: string; lockReason?: string; mfaMethod?: MfaMethod; mfaEnrolled?: boolean; mustChangePassword?: boolean; passwordChangedAt?: string; lastLoginAt?: string; franchiseId?: string; employeeId?: string }
-type ApiDevice = { deviceId: string; userId: string; platform: string; model: string; imei?: string; deviceIdentifier: string; attestation?: Device['attestation']; rooted?: boolean; status: Device['status']; registeredAt: string; approvedBy?: string; lastSeenAt: string }
+type ApiUserRow = { liveSessions?: number; userId: string; name: string; role: string; mobile: string; email: string; status: SecurityAccount['status']; failedAttempts?: number; lockedAt?: string; lockReason?: string; mfaMethod?: MfaMethod; mfaEnrolled?: boolean; mustChangePassword?: boolean; passwordChangedAt?: string; lastLoginAt?: string; franchiseId?: string; employeeId?: string }
+type ApiDevice = { userName?: string; deviceId: string; userId: string; platform: string; model: string; imei?: string; deviceIdentifier: string; attestation?: Device['attestation']; rooted?: boolean; status: Device['status']; registeredAt: string; approvedBy?: string; lastSeenAt: string }
 type ApiSession = { sessionId: string; userId: string; name: string; role: string; device: string; userAgent?: string; ip?: string; location?: string; startedAt: string; lastSeenAt: string; status: 'Active' | 'Revoked'; revokedReason?: string }
 type ApiLogin = { _id?: string; userId: string; name: string; at: string; logoutAt?: string; ip?: string; location?: string; device?: string; sessionId?: string; status: LoginEvent['status']; reason?: string }
-type ApiAlert = { alertId: string; at: string; kind: SecurityAlert['kind']; userId: string; name: string; detail: string; severity: SecurityAlert['severity']; status: SecurityAlert['status']; notified?: string[] }
+type ApiAlert = { accountStatus?: SecurityAccount['status']; alertId: string; at: string; kind: SecurityAlert['kind']; userId: string; name: string; detail: string; severity: SecurityAlert['severity']; status: SecurityAlert['status']; notified?: string[] }
 type ApiAudit = { _id: string; at: string; actor?: { name?: string }; action: string; entity?: string; ref?: string; detail?: string; ip?: string; outcome?: string }
 
 export const toAccount = (u: ApiUserRow): SecurityAccount => ({
   id: u.userId, name: u.name, role: u.role, mobile: u.mobile, email: u.email, status: u.status, failedAttempts: u.failedAttempts ?? 0, lockedAt: u.lockedAt, lockReason: u.lockReason,
-  mfaMethod: u.mfaMethod ?? 'Email OTP', mfaEnrolled: u.mfaEnrolled ?? true, mustChangePassword: !!u.mustChangePassword, passwordChangedAt: u.passwordChangedAt ?? '', lastLoginAt: u.lastLoginAt,
+  mfaMethod: u.mfaMethod ?? 'Email OTP', mfaEnrolled: u.mfaEnrolled ?? true, mustChangePassword: !!u.mustChangePassword, passwordChangedAt: u.passwordChangedAt ?? '', lastLoginAt: u.lastLoginAt, liveSessions: u.liveSessions,
 })
-const toDevice = (d: ApiDevice): Device => ({
+export const toDevice = (d: ApiDevice): Device => ({
   id: d.deviceId, accountId: d.userId, platform: (['Android', 'iOS', 'Windows', 'macOS'].includes(d.platform) ? d.platform : 'Windows') as Device['platform'], model: d.model, imei: d.imei, deviceIdentifier: d.deviceIdentifier,
-  attestation: d.attestation ?? 'Not supported', rooted: !!d.rooted, status: d.status, registeredAt: d.registeredAt, approvedBy: d.approvedBy, lastSeenAt: d.lastSeenAt,
+  attestation: d.attestation ?? 'Not supported', rooted: !!d.rooted, status: d.status, registeredAt: d.registeredAt, approvedBy: d.approvedBy, lastSeenAt: d.lastSeenAt, userName: d.userName,
 })
-function toSession(x: ApiSession, idleMin: number): ActiveSession {
+export function toSession(x: ApiSession, idleMin: number): ActiveSession {
   const idle = Date.now() - new Date(x.lastSeenAt).getTime() > idleMin * 60_000
   return {
     id: x.sessionId, accountId: x.userId, name: x.name, role: x.role, device: x.device, browser: x.userAgent ?? '', ip: x.ip ?? '', location: x.location ?? '',
     startedAt: x.startedAt, lastActiveAt: x.lastSeenAt, status: x.status === 'Revoked' ? 'Terminated' : idle ? 'Idle' : 'Active',
   }
 }
-const toLogin = (l: ApiLogin, i: number): LoginEvent => ({ id: l._id ?? `LG-${i}`, accountId: l.userId, name: l.name, at: l.at, logoutAt: l.logoutAt, ip: l.ip ?? '', location: l.location ?? '', device: l.device ?? '', sessionId: l.sessionId ?? '', status: l.status, reason: l.reason })
-const toAlert = (a: ApiAlert): SecurityAlert => ({ id: a.alertId, at: a.at, kind: a.kind, accountId: a.userId, name: a.name, detail: a.detail, severity: a.severity, status: a.status, notified: a.notified ?? [] })
-const toAudit = (a: ApiAudit): SecurityAuditEvent => ({ id: a._id, at: a.at, actor: a.actor?.name ?? 'System', action: a.action, target: [a.entity, a.ref].filter(Boolean).join(' '), detail: a.detail, ip: a.ip })
+export const toLogin = (l: ApiLogin, i: number): LoginEvent => ({ id: l._id ?? `LG-${i}`, accountId: l.userId, name: l.name, at: l.at, logoutAt: l.logoutAt, ip: l.ip ?? '', location: l.location ?? '', device: l.device ?? '', sessionId: l.sessionId ?? '', status: l.status, reason: l.reason })
+export const toAlert = (a: ApiAlert): SecurityAlert => ({ id: a.alertId, at: a.at, kind: a.kind, accountId: a.userId, name: a.name, detail: a.detail, severity: a.severity, status: a.status, notified: a.notified ?? [], accountStatus: a.accountStatus })
+export const toAudit = (a: ApiAudit): SecurityAuditEvent => ({ id: a._id, at: a.at, actor: a.actor?.name ?? 'System', action: a.action, target: [a.entity, a.ref].filter(Boolean).join(' '), detail: a.detail, ip: a.ip })
 
 const all = { limit: 200 }
+/** The shared lists below are only read again after a change when a (classic) screen has loaded them. */
+let hydrated = false
+const again = (...loads: (() => Promise<void>)[]) => (hydrated ? Promise.all(loads.map((f) => f())).then(() => undefined) : Promise.resolve())
 /** Security policy (GET /security/settings — Super Admin / Admin). */
 export async function loadPolicy() {
   const p = await get<Partial<SecurityPolicy>>('/security/settings')
@@ -330,6 +331,7 @@ export async function loadSecurityAudit() {
 /** Hydrate everything the Security pages show. Failing slices are reported, the others still load. */
 export async function loadSecurity() {
   if (!apiEnabled) return []
+  hydrated = true
   await loadPolicy().catch(() => undefined)
   const res = await Promise.allSettled([loadAccounts(), loadDevices(), loadSessions(), loadLogins(), loadAlerts(), loadSecurityAudit()])
   return res.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => (r.reason as Error)?.message ?? 'Load failed')
@@ -355,59 +357,66 @@ export const securityApi = {
     const body: Partial<SecurityPolicy> = { ...p }
     delete body.updatedAt
     delete body.updatedBy
+    delete (body as { _id?: unknown })._id // older servers (and drafts saved from them) include it; the server refuses it
     const r = await patch<Partial<SecurityPolicy>>('/security/settings', body)
     policyStore.set((cur) => ({ ...cur, ...r }))
   },
   unlock: async (userId: string, reason?: string) => {
     await post(`/security/users/${encodeURIComponent(userId)}/unlock`, { reason })
-    await loadAccounts()
+    await again(loadAccounts)
   },
   disableUser: async (userId: string, reason?: string) => {
     await post(`/users/${encodeURIComponent(userId)}/disable`, { reason })
-    await Promise.all([loadAccounts(), loadSessions()])
+    await again(loadAccounts, loadSessions)
   },
   enableUser: async (userId: string, reason?: string) => {
     await post(`/users/${encodeURIComponent(userId)}/enable`, { reason })
-    await loadAccounts()
+    await again(loadAccounts)
   },
   /** POST /users/:id/block {reason} → Blocked (≠ Locked / Disabled), sessions ended; /enable refuses a blocked user. */
   blockUser: async (userId: string, reason: string) => {
     await post(`/users/${encodeURIComponent(userId)}/block`, { reason })
-    await Promise.all([loadAccounts(), loadSessions()])
+    await again(loadAccounts, loadSessions)
   },
   /** POST /users/:id/unblock {reason} → Active, failed attempts reset. */
   unblockUser: async (userId: string, reason: string) => {
     await post(`/users/${encodeURIComponent(userId)}/unblock`, { reason })
-    await loadAccounts()
+    await again(loadAccounts)
   },
   /** POST /users/:id/mfa/reset {reason, mfaMethod?} — clears the enrolment, ends sessions; next sign-in asks for the OTP and re-enrols. */
   resetMfa: async (userId: string, reason: string, mfaMethod?: MfaMethod) => {
     await post(`/users/${encodeURIComponent(userId)}/mfa/reset`, { reason, ...(mfaMethod ? { mfaMethod } : {}) })
-    await Promise.all([loadAccounts(), loadSessions()])
+    await again(loadAccounts, loadSessions)
   },
-  resetPassword: async (userId: string) => {
-    const r = await post<{ temporaryPassword?: string }>(`/users/${encodeURIComponent(userId)}/reset-password`)
-    await loadAccounts()
+  resetPassword: async (userId: string, reason?: string) => {
+    const r = await post<{ temporaryPassword?: string }>(`/users/${encodeURIComponent(userId)}/reset-password`, { reason })
+    await again(loadAccounts)
     return r?.temporaryPassword
   },
-  approveDevice: async (id: string) => {
-    await post(`/security/devices/${encodeURIComponent(id)}/approve`)
-    await loadDevices()
+  approveDevice: async (id: string, note?: string) => {
+    await post(`/security/devices/${encodeURIComponent(id)}/approve`, { note })
+    await again(loadDevices)
   },
-  rejectDevice: async (id: string) => {
-    await post(`/security/devices/${encodeURIComponent(id)}/reject`)
-    await loadDevices()
+  rejectDevice: async (id: string, note?: string) => {
+    await post(`/security/devices/${encodeURIComponent(id)}/reject`, { note })
+    await again(loadDevices)
   },
-  deactivateDevice: async (id: string) => {
-    await post(`/security/devices/${encodeURIComponent(id)}/deactivate`)
-    await Promise.all([loadDevices(), loadSessions()])
+  deactivateDevice: async (id: string, note?: string) => {
+    await post(`/security/devices/${encodeURIComponent(id)}/deactivate`, { note })
+    await again(loadDevices, loadSessions)
   },
-  terminateSession: async (id: string) => {
-    await post(`/security/sessions/${encodeURIComponent(id)}/terminate`)
-    await loadSessions()
+  terminateSession: async (id: string, reason?: string) => {
+    await post(`/security/sessions/${encodeURIComponent(id)}/terminate`, { reason })
+    await again(loadSessions)
   },
-  setAlertStatus: async (id: string, status: 'Acknowledged' | 'Resolved') => {
-    await patch(`/security/alerts/${encodeURIComponent(id)}`, { status })
-    await loadAlerts()
+  /** Every live session of one user (the server finds them all). Returns how many were ended. */
+  terminateUserSessions: async (userId: string, reason?: string) => {
+    const r = await post<{ ended: number }>(`/security/users/${encodeURIComponent(userId)}/sessions/terminate`, { reason })
+    await again(loadSessions)
+    return r.ended
+  },
+  setAlertStatus: async (id: string, status: 'Acknowledged' | 'Resolved', note?: string) => {
+    await patch(`/security/alerts/${encodeURIComponent(id)}`, { status, ...(note ? { note } : {}) })
+    await again(loadAlerts)
   },
 }

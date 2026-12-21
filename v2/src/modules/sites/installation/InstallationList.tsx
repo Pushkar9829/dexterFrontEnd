@@ -166,7 +166,7 @@ export default function InstallationList() {
     <div data-fill={showCharts ? undefined : true} data-crisp-page className={`${showCharts ? 'space-y-3' : 'flex min-h-0 flex-1 flex-col gap-3'} ${CRISP_SCOPE}`}>
       <PageHeader
         title="Site installation"
-        breadcrumbs={[{ label: 'Site master', to: link('/projects/site-master') }, { label: 'Site installation' }]}
+        breadcrumbs={[{ label: 'Site installation' }]}
         singleLine
         meta={
           <span className="flex items-center gap-1.5 whitespace-nowrap" title="Readiness, equipment installation, operational activation, documentation and final approval — one workflow shared with the franchise mobile app. Only running records are listed; completed, closed and archived records are under History.">
@@ -242,7 +242,7 @@ export default function InstallationList() {
       <Card className={`${showCharts ? 'flex h-[70vh] flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden'} ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
           <p className="shrink-0 text-body whitespace-nowrap text-muted">
-            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'record' : 'records'}
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'installation' : 'installations'}
           </p>
           <span className="flex-1" />
           <Select className="w-48! shrink-0" value={history} onChange={(e: Ev) => setF('history', e.target.value)} aria-label="Records">

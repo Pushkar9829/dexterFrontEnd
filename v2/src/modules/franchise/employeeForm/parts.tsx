@@ -164,7 +164,7 @@ function DialogFooter({ onClose, onSave }: { onClose: () => void; onSave: () => 
       <Button variant="danger-outline" icon="x" onClick={onClose}>
         Cancel
       </Button>
-      <Button onClick={onSave}>Save record</Button>
+      <Button icon="check" onClick={onSave}>Save record</Button>
     </>
   )
 }

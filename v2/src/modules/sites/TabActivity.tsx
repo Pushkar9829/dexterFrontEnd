@@ -1,12 +1,12 @@
 // Site record › History: one timeline for the site (Master Data changes, project events, installation history and
-// workflow events), plus tasks and emails, and the mapping histories. Replaces Site Profile › History and the
-// project Activity history / Task history pages.
+// workflow events) and the mapping histories. Replaces Site Profile › History and the project Activity history page.
+// 21.12.2026 (client): the "Tasks and emails" view was removed; tasks and mails are in Workflow tasks and the Email log.
 import { accessCan } from '@/lib/access'
 import { useEffect, useMemo, useState } from 'react'
 import { useMasterAudit, useCategories, type MasterAudit, type Site } from '@/data/network'
 import { projectAudit, useProjects } from '@/data/projects'
 import { refreshInstall, useSiteInstallations } from '@/data/siteInstallation'
-import { employeeById, useWorkflow, type EmailLog, type WfTask } from '@/data/workflow'
+import { useWorkflow } from '@/data/workflow'
 import { apiEnabled, get } from '@/lib/api'
 import { useRole } from '@/lib/rbac'
 import { maskAccount } from '@/lib/mask'
@@ -16,7 +16,7 @@ import { Badge, Button, DataTable, EmptyState, SearchInput, Select } from '~/ds/
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
-import { Panel, Status, dDate, dTime, uniq } from './lib'
+import { Panel, dDate, dTime, uniq } from './lib'
 
 type Act = { id: string; at: string; by: string; source: string; action: string; before?: string; after?: string; detail?: string }
 type ApiAudit = { _id: string; at: string; actor?: { name?: string }; entity: string; ref: string; action: string; detail?: string; diff?: { path: string; before?: unknown; after?: unknown }[] }
@@ -66,8 +66,6 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
     ]
     return a.sort((x, y) => y.at.localeCompare(x.at))
   }, [masterRows, ps, siteId, insts, wf.audit, instIds])
-  const tasks = useMemo(() => wf.tasks.filter((t) => t.siteId === siteId || instIds.has(t.refId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [wf.tasks, siteId, instIds])
-  const emails = useMemo(() => wf.emails.filter((e) => instIds.has(e.refId)), [wf.emails, instIds])
 
   const [q, setQ] = useState('')
   const [source, setSource] = useState('')
@@ -85,18 +83,17 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
 
   const tabs = [
     { value: 'activity', label: 'Activity', count: activity.length },
-    { value: 'tasks', label: 'Tasks and emails', count: tasks.length },
     ...(master ? [{ value: 'mapping', label: 'Mapping history' }] : []),
   ]
   const current = tabs.some((t) => t.value === view) ? view : 'activity'
 
   return (
     <div className="space-y-4">
-      <Tabs inline value={current} onChange={onView} tabs={tabs} />
+      {tabs.length > 1 ? <Tabs chips className="!mb-0" value={current} onChange={onView} tabs={tabs} /> : null}
       {current === 'activity' ? (
         <Panel title="Activity" icon="history" description="Edits, approvals, rejections and workflow events, kept regardless of the current status">
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-            <SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder="Action, user, value" aria-label="Search history" />
+            <SearchInput className="w-60 min-w-40 shrink" value={q} onChange={setQ} placeholder="Search action, user, value" aria-label="Search history" />
             <Select className="w-44" value={source} onChange={(e: { target: { value: string } }) => setSource(e.target.value)} aria-label="Source">
               <option value="">Any source</option>
               {sources.map((s) => (
@@ -110,7 +107,7 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
               ))}
             </Select>
             <Button size="sm" variant="secondary" icon="download" className="ml-auto" onClick={download}>
-              Download
+              Export CSV
             </Button>
           </div>
           <DataTable
@@ -142,42 +139,6 @@ export function ActivityTab({ site, master, view, onView }: { site: Site; master
             ]}
           />
         </Panel>
-      ) : current === 'tasks' ? (
-        <>
-          <Panel title="Tasks" icon="listChecks">
-            <DataTable
-              rows={tasks}
-              rowKey={(t: WfTask) => t.id}
-              minWidth={1000}
-              empty={<EmptyState icon="listChecks" title="No tasks for this site yet" />}
-              columns={[
-                { key: 't', header: 'Task', cell: (t: WfTask) => <span className="block"><span className="block font-medium text-ink">{t.title}</span><span className="block text-caption text-muted">{t.id}</span></span> },
-                { key: 'm', header: 'Module / ref', cell: (t: WfTask) => <span className="block whitespace-nowrap">{t.module}<span className="block text-caption text-muted">{t.refId}</span></span> },
-                { key: 'a', header: 'Assigned to', cell: (t: WfTask) => employeeById(t.assignedTo)?.name ?? t.assignedTo },
-                { key: 'c', header: 'Created', cell: (t: WfTask) => <span className="whitespace-nowrap text-muted">{dTime(t.createdAt)}</span> },
-                { key: 'd', header: 'Due', cell: (t: WfTask) => <span className="whitespace-nowrap text-muted">{dTime(t.dueAt)}</span> },
-                { key: 's', header: 'Status', cell: (t: WfTask) => <Status s={t.status} /> },
-                { key: 'e', header: 'Escalation', cell: (t: WfTask) => `L${t.escalationLevel}` },
-                { key: 'h', header: 'Latest history', cell: (t: WfTask) => <span className="block text-caption text-ink-soft">{t.history.slice(-3).map((h) => <span key={`${h.at}-${h.text}`} className="block">{dTime(h.at)} · {h.text}</span>)}</span> },
-              ]}
-            />
-          </Panel>
-          <Panel title="Emails sent" icon="mail" description="Template version and resolved recipients">
-            <DataTable
-              rows={emails}
-              rowKey={(e: EmailLog) => e.id}
-              minWidth={800}
-              empty={<p className="px-4 py-3 text-body text-muted">No emails for this site yet.</p>}
-              columns={[
-                { key: 's', header: 'Subject', cell: (e: EmailLog) => <span className="font-medium text-ink">{e.subject}</span> },
-                { key: 'at', header: 'Sent', cell: (e: EmailLog) => <span className="whitespace-nowrap text-muted">{dTime(e.at)}</span> },
-                { key: 't', header: 'Template', cell: (e: EmailLog) => `${e.templateCode} v${e.templateVersion}` },
-                { key: 'to', header: 'To', cell: (e: EmailLog) => <span className="block max-w-64 truncate">{e.to.join(', ') || '—'}</span> },
-                { key: 'st', header: 'Status', cell: (e: EmailLog) => <Badge tone={e.status === 'Sent' ? 'success' : e.status === 'Failed' ? 'danger' : 'warning'}>{e.status}</Badge> },
-              ]}
-            />
-          </Panel>
-        </>
       ) : (
         <MappingHistory site={site} />
       )}

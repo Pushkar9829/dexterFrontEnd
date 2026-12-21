@@ -164,7 +164,7 @@ function CreateInwardModal({ onClose, people, me }: { onClose: () => void; peopl
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save inward dak</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save inward dak</Button>
         </>
       }
     >
@@ -250,7 +250,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canEdit && !editing && nextStatus && nextStatus !== 'Dispatched' ? (
-            <Button size="sm" loading={busy === 'status'} onClick={advance}>
+            <Button icon="check" size="sm" loading={busy === 'status'} onClick={advance}>
               Mark {nextStatus}
             </Button>
           ) : null}
@@ -267,6 +267,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
         </div>
       </div>
       <Tabs
+        chips
         value={tab}
         onChange={(v: string) => setTab(v as typeof tab)}
         tabs={[
@@ -285,7 +286,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
             </Field>
             <div className="mt-2 flex justify-end gap-2">
               <Button size="sm" variant="danger-outline" icon="x" onClick={() => setEditing(null)}>Cancel</Button>
-              <Button size="sm" loading={busy === 'edit'} disabled={!reason.trim()} onClick={() => void saveEdit()}>Save changes</Button>
+              <Button icon="check" size="sm" loading={busy === 'edit'} disabled={!reason.trim()} onClick={() => void saveEdit()}>Save changes</Button>
             </div>
           </div>
         </div>
@@ -399,7 +400,7 @@ function InwardDetail({ rec, onClose, people, canEdit }: { rec: InwardDak; onClo
                 <SelectF label="Hand over to" options={people.filter((p) => p !== rec.custodian)} value={to} onChange={setTo} />
                 <SelectF label="New storage location (optional)" options={rackOpts} value={loc} onChange={setLoc} />
                 <TextF label="Note" value={note} onChange={setNote} />
-                <Button size="sm" className="w-full" loading={busy === 'transfer'} disabled={!to} onClick={() => void doTransfer()}>
+                <Button icon="send" size="sm" className="w-full" loading={busy === 'transfer'} disabled={!to} onClick={() => void doTransfer()}>
                   Transfer custody
                 </Button>
               </div>
@@ -451,7 +452,7 @@ function ChequeLinkModal({ rec, onClose }: { rec: InwardDak; onClose: () => void
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Link cheque</Button>
+          <Button icon="plus" loading={busy} onClick={() => void save()}>Link cheque</Button>
         </>
       }
     >

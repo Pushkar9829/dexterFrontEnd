@@ -54,9 +54,9 @@ const ENTRIES: Entry[] = [
  * administration gate (Super Admin / Admin) as well as their own screens' gate.
  */
 const RESTRICTED: Record<string, string[]> = {
-  'audit-trail': ['/system-configuration/security-policy', '/governance/security-audit'],
+  'audit-trail': ['/system-configuration/security-policy', '/identity-and-access/audit-log'],
   // Rows come from the audit log (who exported which report); v1 never exposed it, so same gate as the audit trail.
-  'export-activity': ['/system-configuration/security-policy', '/governance/security-audit'],
+  'export-activity': ['/system-configuration/security-policy', '/identity-and-access/audit-log'],
   'user-sessions': ['/system-configuration/security-policy', '/identity-and-access/sessions'],
   'settlement-payouts': ['/finance/payouts'],
 }

@@ -30,7 +30,7 @@ export default function LegacyDossier() {
     }
   }, [frId])
 
-  const back = [{ label: 'Master data', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${encodeURIComponent(frId)}` }]
+  const back = [{ label: 'Master data', to: '/franchise/master-data' }, { label: frId, to: `/franchise/master-data/${encodeURIComponent(frId)}` }]
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />
   if (!state.data) return <Loading label="Loading dossier…" />
   if (!state.data.ok) {
@@ -39,9 +39,9 @@ export default function LegacyDossier() {
       <div>
         <PageHeader title="Dossier" breadcrumbs={back} />
         {d.forbidden ? (
-          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise/master-data" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : d.notFound ? (
-          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise/master-data" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : (
           <ErrorState message={d.text} onRetry={state.reload} />
         )}

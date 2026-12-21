@@ -32,8 +32,8 @@ const KPIS: [string, string, string, 'money' | 'count', string?][] = [
   ['totalClf', 'Approved CLF', 'banknote', 'money', '/finance/clf?status=Approved'],
   ['utilizedClf', 'Utilized CLF', 'wallet', 'money'],
   ['availableClf', 'Available CLF', 'wallet', 'money'],
-  ['gstInvoices', 'GST invoices', 'fileText', 'count', '/finance/gst'],
-  ['pendingGstInvoices', 'Pending GST invoices', 'clock', 'count', '/finance/gst?status=Submitted'],
+  ['gstInvoices', 'GST invoices', 'fileText', 'count', '/finance/gst-invoices'],
+  ['pendingGstInvoices', 'Pending GST invoices', 'clock', 'count', '/finance/gst-invoices?status=Submitted'],
   ['paymentPending', 'GST payment pending', 'alertTriangle', 'money'],
   ['totalPaid', 'GST paid', 'checkCircle', 'money'],
   ['reconciledInvoices', 'Reconciled invoices', 'listChecks', 'count'],
@@ -54,10 +54,10 @@ export default function FinanceOverview() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={sum.reload}>
               Refresh
             </Button>
-            <LinkButton variant="secondary" size="sm" icon="settings" to="/system-configuration/company-settings">
+            <LinkButton variant="brand-outline" size="sm" icon="settings" to="/system-configuration/company-settings">
               Company settings
             </LinkButton>
-            <LinkButton variant="secondary" size="sm" icon="wallet" to="/finance/payouts">
+            <LinkButton variant="brand-outline" size="sm" icon="wallet" to="/finance/payouts">
               Payout management
             </LinkButton>
           </>
@@ -147,7 +147,7 @@ function DashboardTab({ sum }: { sum: ReturnType<typeof useApi<Summary>> }) {
   )
 }
 
-const LIST_PATH: Record<string, string> = { 'security-deposits': '/finance/sd', clf: '/finance/clf', 'gst-invoices': '/finance/gst' }
+const LIST_PATH: Record<string, string> = { 'security-deposits': '/finance/sd', clf: '/finance/clf', 'gst-invoices': '/finance/gst-invoices' }
 
 function Approvals() {
   const navigate = useNavigate()

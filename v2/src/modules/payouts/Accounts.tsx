@@ -161,10 +161,10 @@ export default function Accounts() {
       align: 'right',
       cell: (a: BeneficiaryAccount) => (
         <span className="flex justify-end gap-1">
-          <LinkButton to={`${BASE}/${a.id}`} size="sm" variant="brand-outline">
+          <LinkButton icon="eye" to={`${BASE}/${a.id}`} size="sm" variant="brand-outline">
             Details
           </LinkButton>
-          <Button size="sm" variant="secondary" disabled={!can('Approve', role)} onClick={() => setReviewId(a.id)}>
+          <Button icon="eye" size="sm" variant="brand-outline" disabled={!can('Approve', role)} onClick={() => setReviewId(a.id)}>
             Review
           </Button>
         </span>
@@ -188,13 +188,13 @@ export default function Accounts() {
         singleLine
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
               Export CSV
             </Button>
-            <LinkButton to={BASE} variant="ghost" size="sm" icon="fileText">
+            <LinkButton to={BASE} variant="brand-outline" size="sm" icon="fileText">
               Payout data
             </LinkButton>
-            <Button variant="secondary" size="sm" icon="calendar" onClick={() => setLookup(true)}>
+            <Button variant="brand-outline" size="sm" icon="calendar" onClick={() => setLookup(true)}>
               Account on a date
             </Button>
             {can('Create', role) ? (
@@ -272,8 +272,8 @@ export default function Accounts() {
             </>
           )}
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+            <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
             </Button>
           ) : null}
         </div>
@@ -290,8 +290,8 @@ export default function Accounts() {
               description={filtered ? 'Try another search or filter.' : queue ? 'New accounts and account changes appear here for a checker.' : 'Add the bank account a franchisee, MF or team leader is paid into.'}
               action={
                 filtered ? (
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                    Reset filters
                   </Button>
                 ) : null
               }
@@ -346,13 +346,13 @@ export function ReviewDialog({ acc, onClose }: { acc: BeneficiaryAccount; onClos
       description={`${acc.beneficiaryType} · ${acc.name} · maker ${acc.maker}`}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button icon="arrowLeft" variant="secondary" onClick={onClose}>
             Back
           </Button>
           <Button variant="danger-outline" icon="x" disabled={self || busy} onClick={() => act(false)}>
             Reject
           </Button>
-          <Button variant="success" icon="check" disabled={self} loading={busy} onClick={() => act(true)}>
+          <Button icon="check" disabled={self} loading={busy} onClick={() => act(true)}>
             Approve
           </Button>
         </>
@@ -441,7 +441,7 @@ function LookupDialog({ open, accounts, onClose }: { open: boolean; accounts: Be
           {hit ? (
             <Alert tone="success" title={`${hit.id} · ${hit.bank}`}>
               {maskAccount(hit.accountNo)} · {hit.ifsc} · effective {dateOnly(hit.effectiveFrom)} · {hit.status} · {paymentEligible(hit) ? 'payment-eligible' : hit.status !== 'Active' ? 'not active' : 'KYC pending'}
-              <LinkButton to={`${BASE}/${hit.id}`} variant="brand-outline" size="sm" className="mt-2">
+              <LinkButton icon="eye" to={`${BASE}/${hit.id}`} variant="brand-outline" size="sm" className="mt-2">
                 Open account
               </LinkButton>
             </Alert>

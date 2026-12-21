@@ -51,7 +51,7 @@ export function entityHref(id?: string, label?: string): string | undefined {
   if (/^(ATM|FIN|LEG)-\d{4}-\d+$/.test(v)) return `/email/case/${enc}` // tracker ids: the case mailbox
   if (/^BAT-/.test(v)) return `/finance/payouts/monthly/${enc}`
   if (/^BR-/.test(v)) return `/work-management/broadcast/b/${enc}`
-  if (/^EMP-\d+$/.test(v)) return `/onboarding/users/${enc}`
+  if (/^EMP-\d+$/.test(v)) return `/hrms/employees/${enc}`
   return undefined
 }
 

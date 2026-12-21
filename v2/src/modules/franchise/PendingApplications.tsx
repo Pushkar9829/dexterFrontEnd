@@ -62,7 +62,7 @@ export function PendingApplicationsBox({ title = 'Submitted applications' }: { t
         <span className="text-body font-semibold">
           {title} <Badge tone="warning">{rows.length}</Badge>
         </span>
-        <Link to="/franchise/onboarding/approvals?tab=Applications" className="text-body font-medium text-brand-700 hover:underline">
+        <Link to="/franchise/network-registrations/approvals?tab=Applications" className="text-body font-medium text-brand-700 hover:underline">
           Open in Admin approvals
         </Link>
       </div>

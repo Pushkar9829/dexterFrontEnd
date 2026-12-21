@@ -19,7 +19,7 @@ type Ev = { target: { value: string } }
 
 export default function ManagerMapping() {
   return (
-    <PageShell refresh={['sites']} title="Manager / RM mapping" sub="Each site is mapped to its Manager or Relationship Manager (§8.7). On change, the old mapping stays in history.">
+    <PageShell fill refresh={['sites']} title="Manager / RM mapping" sub="Each site is mapped to its Manager or Relationship Manager. On change, the old mapping stays in history.">
       <HubLoad which={['sites']}>
         <Body />
       </HubLoad>
@@ -92,8 +92,10 @@ function SiteWise({ sites, frName, onChange }: { sites: Site[]; frName: (id: str
       rows={rows}
       cols={cols}
       rowKey={(x) => x.siteId}
+      noun="sites"
+      pageSize={25}
       toolbar={
-        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, franchise, manager…" onDownload={() => downloadCsv('manager-rm-mapping', ['Site ID', 'ATM ID', 'Franchise', 'Manager ID', 'Manager name', 'Employee code', 'Mobile', 'Email', 'Department', 'Mapping date', 'Reporting manager'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), x.manager?.managerId ?? '', x.manager?.name ?? '', x.manager?.empCode ?? '', x.manager?.mobile ?? '', x.manager?.email ?? '', x.manager?.department ?? '', x.manager?.mappedOn ?? '', x.manager?.reportingManager ?? '']))}>
+        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, franchise, manager" onDownload={() => downloadCsv('manager-rm-mapping', ['Site ID', 'ATM ID', 'Franchise', 'Manager ID', 'Manager name', 'Employee code', 'Mobile', 'Email', 'Department', 'Mapping date', 'Reporting manager'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), x.manager?.managerId ?? '', x.manager?.name ?? '', x.manager?.empCode ?? '', x.manager?.mobile ?? '', x.manager?.email ?? '', x.manager?.department ?? '', x.manager?.mappedOn ?? '', x.manager?.reportingManager ?? '']))}>
           <FilterSelect label="Manager" value={mgr} onChange={setMgr} options={MANAGERS.map((m) => ({ value: m.id, label: `${m.name} (${m.id})` }))} />
           <FilterSelect label="Department" value={dept} onChange={setDept} options={DEPTS} />
         </TableBar>
@@ -149,7 +151,7 @@ function ChangeForm({ initialAtm, sites, frName }: { initialAtm: string | null; 
   }
 
   return (
-    <Panel title="Map / change manager by ATM ID" sub="The ATM ID is the base of every mapping (§8.7 note).">
+    <Panel title="Map / change manager by ATM ID" sub="The ATM ID is the base of every mapping.">
       {!rights.project ? <div className="mb-4"><ReadOnlyNote text="Your role can view manager mapping but cannot change it." /></div> : null}
       <div className="grid gap-4 md:grid-cols-3">
         <TextField label="ATM ID" required value={f.atm} onChange={(e: Ev) => set('atm', e.target.value)} placeholder="e.g. DXMH70007" error={errors.atm} disabled={!rights.project} />
@@ -224,8 +226,10 @@ function ManagerWise({ sites }: { sites: Site[] }) {
       rows={rows}
       cols={cols}
       rowKey={(r) => r.id}
+      noun="managers"
+      pageSize={25}
       toolbar={
-        <TableBar search={q} onSearch={setQ} placeholder="ID, name, code, email…" onDownload={() => downloadCsv('manager-wise-sites', ['Manager ID', 'Name', 'Employee code', 'Mobile', 'Email', 'Department', 'Reporting manager', 'Sites', 'States'], rows.map((r) => [r.id, r.name, r.empCode ?? '', r.mobile, r.email, r.department ?? '', r.reportingManager ?? '', String(r.sites), r.states]))}>
+        <TableBar search={q} onSearch={setQ} placeholder="ID, name, code, email" onDownload={() => downloadCsv('manager-wise-sites', ['Manager ID', 'Name', 'Employee code', 'Mobile', 'Email', 'Department', 'Reporting manager', 'Sites', 'States'], rows.map((r) => [r.id, r.name, r.empCode ?? '', r.mobile, r.email, r.department ?? '', r.reportingManager ?? '', String(r.sites), r.states]))}>
           <FilterSelect label="Department" value={dept} onChange={setDept} options={DEPTS} />
         </TableBar>
       }
@@ -256,9 +260,11 @@ function History({ rows: all }: { rows: HistRow[] }) {
       rows={rows}
       cols={cols}
       rowKey={(r) => r.key}
+      noun="changes"
+      pageSize={25}
       empty="No manager has been changed yet."
       toolbar={
-        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, manager…" onDownload={() => downloadCsv('manager-mapping-history', ['Site ID', 'ATM ID', 'Previous manager', 'Manager ID', 'Employee code', 'Department', 'Mapped on', 'Removed on', 'Current manager'], rows.map((r) => [r.siteId, r.atmId, r.name, r.managerId, r.empCode, r.department, r.mappedOn, r.removedOn, r.current]))}>
+        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, manager" onDownload={() => downloadCsv('manager-mapping-history', ['Site ID', 'ATM ID', 'Previous manager', 'Manager ID', 'Employee code', 'Department', 'Mapped on', 'Removed on', 'Current manager'], rows.map((r) => [r.siteId, r.atmId, r.name, r.managerId, r.empCode, r.department, r.mappedOn, r.removedOn, r.current]))}>
           <FilterSelect label="Department" value={dept} onChange={setDept} options={DEPTS} />
         </TableBar>
       }

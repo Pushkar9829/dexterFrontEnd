@@ -79,7 +79,7 @@ function PersonPanel({ site, edit, kind }: { site: Site; edit: boolean; kind: 'e
         icon={isEng ? 'wrench' : 'user'}
         action={
           edit ? (
-            <Button size="sm" variant="secondary" icon="users" onClick={() => setPick({ id: '', type: '', error: '' })}>
+            <Button size="sm" variant={cur ? 'edit-outline' : 'primary'} icon={cur ? 'edit' : 'userPlus'} onClick={() => setPick({ id: '', type: '', error: '' })}>
               {cur ? `Change ${noun}` : `Assign ${noun}`}
             </Button>
           ) : null

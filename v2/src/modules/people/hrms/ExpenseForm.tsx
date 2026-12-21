@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, get, patch, post, uploadFile } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
-import { CRISP_SCOPE, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Button, Card, CardHeader, DetailList, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { MoneyInput, Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { errMsg, inr, istToday, me, type InputEv, type SelectEv, type TextEv } from '../lib'
@@ -176,7 +176,7 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
   const title = editing ? `Edit ${claimNo}` : 'New expense claim'
   return (
     // 19.12.2026 (design system): crisp cards; header buttons with icons
-    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
+    <div data-crisp-page className={`flex flex-col gap-4 [&>header]:mb-0! ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         breadcrumbs={[{ label: 'Expense claims', to: '/hrms/expenses' }, ...(editing ? [{ label: claimNo!, to: `/hrms/expenses/${encodeURIComponent(claimNo!)}` }] : [])]}
@@ -266,19 +266,17 @@ function ClaimForm({ claimNo }: { claimNo?: string }) {
         </div>
       </div>
       {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
-      <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-        <Button size="sm" icon="x" onClick={() => nav(-1)} disabled={!!busy} variant="danger-outline">
+      <div className={FORM_BAR}>
+        <Button icon="x" onClick={() => nav(-1)} disabled={!!busy} variant="danger-outline">
           Cancel
         </Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" icon="fileText" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)} variant="brand-outline">
+          <Button icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)} variant="brand-outline">
             Save draft
           </Button>
-          <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>
+          <Button icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>
             Submit for approval
           </Button>
-        </div>
-      </Card>
+      </div>
     </div>
   )
 }
@@ -384,7 +382,7 @@ function LineCard({ n, line: l, segment, master, errors, onChange, onRemove }: {
         <Field label="Receipt" required={!!rule?.receiptMandatory} error={err('receipt')} hint={l.receiptName || 'PDF or photo of the bill'} htmlFor={id('rcpt')}>
           <div className="flex gap-2">
             <input ref={file} id={id('rcpt')} type="file" accept="image/*,application/pdf" className="sr-only" onChange={pick} />
-            <Button size="sm" variant="secondary" icon="file" loading={uploading} onClick={() => file.current?.click()}>
+            <Button size="sm" variant={l.receiptName ? 'edit-outline' : 'secondary'} icon="file" loading={uploading} onClick={() => file.current?.click()}>
               {l.receiptName ? 'Replace' : 'Upload receipt'}
             </Button>
             {l.receiptName ? (

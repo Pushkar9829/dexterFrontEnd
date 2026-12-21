@@ -27,29 +27,38 @@ export const routes = (
   <>
     {/* Setup removed (client, 17.12.2026): its settings are final; old links land on System Configuration. */}
     <Route path="/setup" element={<Navigate to="/section/system-configuration" replace />} />
-    <Route path="/setup/sla-rules" element={<SlaRules />} />
-    <Route path="/setup/escalation-matrix" element={<Navigate to="/setup/escalation-matrix/hierarchy" replace />} />
-    <Route path="/setup/escalation-matrix/hierarchy" element={<EscalationHierarchy />} />
-    <Route path="/setup/business-settings" element={<BusinessSettingsHub />} />
-    <Route path="/setup/business-settings/org-unit" element={<OrgUnitList />} />
-    <Route path="/setup/complaint-types" element={<ComplaintTypes />} />
+    <Route path="/system-configuration/sla-rules" element={<SlaRules />} />
+    <Route path="/setup/sla-rules" element={<Moved />} />
+    <Route path="/setup/escalation-matrix" element={<Navigate to="/system-configuration/escalation-contacts" replace />} />
+    <Route path="/system-configuration/escalation-contacts" element={<EscalationHierarchy />} />
+    <Route path="/setup/escalation-matrix/hierarchy" element={<Moved />} />
+    <Route path="/system-configuration/business-settings" element={<BusinessSettingsHub />} />
+    <Route path="/setup/business-settings" element={<Moved />} />
+    <Route path="/system-configuration/organization-units" element={<OrgUnitList />} />
+    <Route path="/setup/business-settings/org-unit" element={<Moved />} />
+    <Route path="/system-configuration/complaint-types" element={<ComplaintTypes />} />
+    <Route path="/setup/complaint-types" element={<Moved />} />
     {/* Masters: every dropdown list (generalises Master Data › Categories, which now redirects here). */}
-    <Route path="/system-configuration/masters" element={<Masters />} />
+    <Route path="/system-configuration/masters-dropdownlist" element={<Masters />} />
     <Route path="/setup/masters" element={<Moved />} />
+    <Route path="/system-configuration/masters" element={<Moved />} />
     {/* 21.12.2026: living style guide (docs/ui-design-system.md). Opened by address only, not in the menu. */}
     <Route path="/system-configuration/design-system" element={<DesignSystem />} />
 
     <Route path="/setup/email-templates" element={<EmailTemplates />} />
     <Route path="/setup/email-templates/new" element={<EmailTemplateForm />} />
     <Route path="/setup/email-templates/:code" element={<EmailTemplateForm />} />
-    <Route path="/setup/hierarchy" element={<Hierarchy />} />
+    <Route path="/system-configuration/hierarchy" element={<Hierarchy />} />
+    <Route path="/setup/hierarchy" element={<Moved />} />
     <Route path="/setup/email-log" element={<EmailLog />} />
-    <Route path="/setup/notifications" element={<Notifications />} />
+    <Route path="/system-configuration/notifications" element={<Notifications />} />
+    <Route path="/setup/notifications" element={<Moved />} />
     <Route path="/system-configuration/address-master" element={<AddressMaster />} />
     <Route path="/setup/address-master" element={<Moved />} />
     {/* Installation checklists are final (17.12.2026): no edit screen. */}
     <Route path="/setup/checklists" element={<Navigate to="/setup" replace />} />
-    <Route path="/setup/workflow-audit" element={<WorkflowAudit />} />
+    <Route path="/system-configuration/workflow-audit" element={<WorkflowAudit />} />
+    <Route path="/setup/workflow-audit" element={<Moved />} />
   </>
 )
 

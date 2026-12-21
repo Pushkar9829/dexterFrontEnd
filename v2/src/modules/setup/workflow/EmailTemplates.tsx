@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
+import { apiEnabled, get } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
+import { useApi } from '~/lib/useApi'
 import { WF_EVENTS, WF_MODULES, useTemplates, useWorkflow, useWorkflowLoad, type EmailTemplate } from '@/data/workflow'
-import { Button, DataTable, ErrorState, LinkButton, PageHeader } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
-import { Empty, FilterBar, FilterSelect, ListCard, StatusBadge, crumbs, fmtDT, usePaged } from './shared'
+import { Button, CRISP_SCOPE, DataTable, ErrorState, LinkButton, PIN_ACTIONS, PageHeader } from '~/ds/ui'
+import { Empty, FilterSelect, ListCard, ListToolbar, StatusBadge, fmtDT, usePaged } from './shared'
 
 const enc = encodeURIComponent
 
@@ -15,7 +16,8 @@ export default function EmailTemplates() {
   const canCreate = can('Create', role)
   const canEdit = can('Edit', role)
   const templates = useTemplates()
-  const load = useWorkflowLoad(['templates', 'emails']) // API mode: /workflow/templates + /workflow/emails
+  const load = useWorkflowLoad(['templates']) // API mode: /workflow/templates
+  const sent = useApi(() => (apiEnabled ? get<{ templates: { code: string; lastAt: string }[] }>('/workflow/emails/filters') : Promise.resolve(null)))
   const { emails } = useWorkflow()
   const nav = useNavigate()
   const [q, setQ] = useState('')
@@ -24,10 +26,11 @@ export default function EmailTemplates() {
   const [st, setSt] = useState('all')
 
   const lastSent = useMemo(() => {
+    if (sent.data) return new Map(sent.data.templates.map((t) => [t.code, t.lastAt]))
     const m = new Map<string, string>()
     for (const e of emails) if (!m.has(e.templateCode)) m.set(e.templateCode, e.at)
     return m
-  }, [emails])
+  }, [emails, sent.data])
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -70,39 +73,54 @@ export default function EmailTemplates() {
     {
       key: 'act',
       header: 'Actions',
+      ...PIN_ACTIONS,
       cell: (t: EmailTemplate) => (
-        <Link to={open(t)} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
-          <Icon name={canEdit ? 'edit' : 'eye'} size={13} /> {canEdit ? 'Edit' : 'View'}
-        </Link>
+        <LinkButton to={open(t)} size="sm" variant={canEdit ? 'edit-outline' : 'brand-outline'} icon={canEdit ? 'edit' : 'eye'}>
+          {canEdit ? 'Edit' : 'View'}
+        </LinkButton>
       ),
     },
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Email templates"
-        breadcrumbs={crumbs()}
+        info="Pre-set templates for every ERP module. Recipients resolve from the hierarchy, never fixed email IDs. Every change creates a new version."
         actions={
           <>
-            <LinkButton to="/setup/email-log" variant="secondary" icon="mail">
+            <LinkButton to="/setup/email-log" size="sm" variant="brand-outline" icon="mail">
               Email log
             </LinkButton>
             {canCreate ? (
-              <Button icon="plus" onClick={() => nav('/setup/email-templates/new')}>
+              <Button size="sm" icon="plus" onClick={() => nav('/setup/email-templates/new')}>
                 New template
               </Button>
             ) : null}
           </>
         }
       />
-      <p className="-mt-2 shrink-0 text-xs text-muted">Pre-set templates for every ERP module. Recipients resolve from the hierarchy, never fixed email IDs. Every change creates a new version.</p>
-      <FilterBar search={q} onSearch={setQ} placeholder="Code, name, subject…" onReset={reset} onDownload={download}>
-        <FilterSelect label="Module" value={mod} onChange={setMod} options={WF_MODULES} all="All modules" />
-        <FilterSelect label="Trigger event" value={ev} onChange={setEv} options={WF_EVENTS} all="All events" />
-        <FilterSelect label="Status" value={st} onChange={setSt} options={['Active', 'Inactive']} all="All statuses" />
-      </FilterBar>
-      <ListCard title="Email template master" total={rows.length} pg={pg}>
+      <ListCard
+        total={rows.length}
+        pg={pg}
+        bar={
+          <ListToolbar
+            count={rows.length}
+            total={templates.length}
+            noun={['template', 'templates']}
+            filterCount={[mod, ev, st].filter((v) => v !== 'all').length}
+            search={q}
+            onSearch={setQ}
+            placeholder="Search code, name, subject"
+            onReset={reset}
+            onExport={download}
+          >
+            <FilterSelect label="Module" value={mod} onChange={setMod} options={WF_MODULES} all="All modules" />
+            <FilterSelect label="Trigger event" value={ev} onChange={setEv} options={WF_EVENTS} all="All events" />
+            <FilterSelect label="Status" value={st} onChange={setSt} options={['Active', 'Inactive']} all="All statuses" />
+          </ListToolbar>
+        }
+      >
         {load.error && !templates.length ? (
           <ErrorState message={load.error} onRetry={() => window.location.reload()} />
         ) : (

@@ -500,7 +500,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                     {edit?.code === o.code ? (
                       <div className="flex items-center gap-1">
                         <Input value={edit.label} autoFocus onChange={(e: { target: { value: string } }) => setEdit({ code: o.code, label: e.target.value })} onKeyDown={(e: { key: string }) => (e.key === 'Enter' ? saveLabel() : e.key === 'Escape' ? setEdit(null) : undefined)} />
-                        <Button size="sm" loading={busy === o.code} onClick={saveLabel}>Save</Button>
+                        <Button size="sm" icon="check" loading={busy === o.code} onClick={saveLabel}>Save</Button>
                         <Button size="sm" variant="danger-outline" icon="x" onClick={() => setEdit(null)}>Cancel</Button>
                       </div>
                     ) : (
@@ -528,7 +528,7 @@ function ValuesEditor({ info, onChanged, adding, onCloseAdd }: { info: MasterInf
                             </label>
                           ))}
                           <div className="flex gap-1">
-                            <Button size="sm" loading={busy === o.code} disabled={!tagEdit.tags.length} onClick={saveTags}>Save</Button>
+                            <Button size="sm" icon="check" loading={busy === o.code} disabled={!tagEdit.tags.length} onClick={saveTags}>Save</Button>
                             <Button size="sm" variant="danger-outline" icon="x" onClick={() => setTagEdit(null)}>Cancel</Button>
                           </div>
                         </div>

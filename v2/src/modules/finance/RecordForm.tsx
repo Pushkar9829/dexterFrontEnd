@@ -287,7 +287,7 @@ function ComboSelect({ id, value, options, invalid, onChange, onCommit }: { id: 
     return (
       <span className="flex gap-1.5">
         <Input id={id} autoFocus invalid={invalid} value={value ?? ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} onBlur={(e: React.FocusEvent<HTMLInputElement>) => onCommit?.(e.target.value)} />
-        <Button size="sm" variant="ghost" onClick={() => setTyping(false)}>
+        <Button icon="list" size="sm" variant="secondary" onClick={() => setTyping(false)}>
           List
         </Button>
       </span>
@@ -364,9 +364,9 @@ export function DocumentTable({ ids, onRemove }: { ids: string[]; onRemove?: (id
             align: 'right' as const,
             cell: (m: FileMeta) => (
               <span className="inline-flex gap-1">
-                <Button size="icon-sm" variant="ghost" icon="eye" aria-label="View Document" title="View Document" onClick={() => openFile(m.fileId).catch((e) => toast.error('Could not open the file', errText(e)))} />
-                <Button size="icon-sm" variant="ghost" icon="download" aria-label="Download Document" title="Download Document" onClick={() => downloadStored(m.fileId, m.originalName).catch((e) => toast.error('Could not download the file', errText(e)))} />
-                {onRemove ? <Button size="icon-sm" variant="ghost" icon="trash" aria-label="Delete Document" title="Delete Document" onClick={() => onRemove(m.fileId)} /> : null}
+                <Button size="icon-sm" variant="brand-outline" icon="eye" aria-label="View Document" title="View Document" onClick={() => openFile(m.fileId).catch((e) => toast.error('Could not open the file', errText(e)))} />
+                <Button size="icon-sm" variant="secondary" icon="download" aria-label="Download Document" title="Download Document" onClick={() => downloadStored(m.fileId, m.originalName).catch((e) => toast.error('Could not download the file', errText(e)))} />
+                {onRemove ? <Button size="icon-sm" variant="danger-outline" icon="trash" aria-label="Delete Document" title="Delete Document" onClick={() => onRemove(m.fileId)} /> : null}
               </span>
             ),
           },
@@ -517,7 +517,7 @@ function KycRows({ value, onChange, fixed }: { value: Kyc[] | undefined; onChang
             {docOptions.map((o) => docSelect(o, r.docType))}
           </Select>
           <Input aria-label="Document number" placeholder="Document number" value={r.docRefNo} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(i, 'docRefNo', e.target.value.toUpperCase())} />
-          <Button size="icon-sm" variant="ghost" icon="trash" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))} />
+          <Button size="icon-sm" variant="danger-outline" icon="trash" aria-label="Remove row" onClick={() => onChange(rows.filter((_, j) => j !== i))} />
         </div>
       ))}
       {rows.length < 10 ? (

@@ -21,7 +21,7 @@ const siteLink = (id: string) => `/projects/site-master/${encodeURIComponent(id)
 
 export default function EngineerMapping() {
   return (
-    <PageShell refresh={['sites', 'categories']} title="Engineer mapping" sub="Engineers are mapped by ATM ID (§12). Changing the engineer keeps the previous one in the site's history.">
+    <PageShell fill refresh={['sites', 'categories']} title="Engineer mapping" sub="Engineers are mapped by ATM ID. Changing the engineer keeps the previous one in the site's history.">
       <HubLoad which={['sites', 'categories']}>
         <Body />
       </HubLoad>
@@ -205,8 +205,10 @@ function EngineerWise({ sites, frName }: { sites: Site[]; frName: (id: string) =
         rows={rows}
         cols={cols}
         rowKey={(r) => r.id}
+        noun="engineers"
+        pageSize={25}
         toolbar={
-          <TableBar search={q} onSearch={setQ} placeholder="Engineer ID, name, mobile…" onDownload={() => downloadCsv('engineer-wise-sites', ['Engineer ID', 'Name', 'Mobile', 'Type', 'Sites mapped', 'Site IDs'], rows.map((r) => [r.id, r.name, r.mobile, r.type, String(r.sites.length), r.sites.map((s) => s.siteId).join(' ')]))}>
+          <TableBar search={q} onSearch={setQ} placeholder="Engineer ID, name, mobile" onDownload={() => downloadCsv('engineer-wise-sites', ['Engineer ID', 'Name', 'Mobile', 'Type', 'Sites mapped', 'Site IDs'], rows.map((r) => [r.id, r.name, r.mobile, r.type, String(r.sites.length), r.sites.map((s) => s.siteId).join(' ')]))}>
             <FilterSelect label="Type" value={type} onChange={setType} options={['ATM', 'UPS', 'Network']} />
             <FilterSelect label="Load" value={load} onChange={setLoad} options={[{ value: '1', label: 'Has sites' }, { value: '0', label: 'No sites' }]} />
           </TableBar>
@@ -248,15 +250,17 @@ function Unmapped({ rows: all, frName, onAssign }: { rows: Site[]; frName: (id: 
     { key: 'l', header: 'Location', render: (x) => x.location },
     { key: 'st', header: 'State', render: (x) => x.state },
     { key: 'e', header: 'Engineer mapping step', render: (x) => <Badge tone={toneOf(x.steps.engineerMapping?.status ?? 'Not Started')}>{x.steps.engineerMapping?.status ?? 'Not Started'}</Badge> },
-    { key: 'x', header: 'Action', render: (x) => <Button size="sm" variant="secondary" icon="userPlus" disabled={!rights.project} onClick={() => onAssign(x.atmId)}>Assign</Button> },
+    { key: 'x', header: 'Action', render: (x) => <Button size="sm" variant="brand-outline" icon="userPlus" disabled={!rights.project} onClick={() => onAssign(x.atmId)}>Assign</Button> },
   ]
   return (
     <DataTable
       rows={rows}
       cols={cols}
       rowKey={(x) => x.siteId}
+      noun="sites"
+      pageSize={25}
       toolbar={
-        <TableBar search={q} onSearch={setQ} placeholder="Site ID, ATM ID, franchise…" onDownload={() => downloadCsv('sites-without-engineer', ['Site ID', 'ATM ID', 'Franchise', 'Location', 'State', 'Engineer mapping step'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), x.location, x.state, x.steps.engineerMapping?.status ?? '']))}>
+        <TableBar search={q} onSearch={setQ} placeholder="Site ID, ATM ID, franchise" onDownload={() => downloadCsv('sites-without-engineer', ['Site ID', 'ATM ID', 'Franchise', 'Location', 'State', 'Engineer mapping step'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), x.location, x.state, x.steps.engineerMapping?.status ?? '']))}>
           <FilterSelect label="State" value={state} onChange={setState} options={states} />
           <FilterSelect label="Step status" value={step} onChange={setStep} options={['Not Started', 'Pending', 'In Progress', 'Email Submitted', 'On Hold']} />
         </TableBar>
@@ -290,9 +294,11 @@ function History({ rows: all, frName }: { rows: HistRow[]; frName: (id: string) 
       rows={rows}
       cols={cols}
       rowKey={(r) => r.key}
+      noun="changes"
+      pageSize={25}
       empty="No engineer has been replaced yet. Previous engineers appear here when a site's engineer is changed."
       toolbar={
-        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, engineer…" onDownload={() => downloadCsv('engineer-mapping-history', ['Site ID', 'ATM ID', 'Franchise', 'Previous engineer', 'Engineer ID', 'Mobile', 'Type', 'Assigned on', 'Removed on', 'Assigned by', 'Current engineer'], rows.map((r) => [r.siteId, r.atmId, frName(r.frId), r.name, r.engineerId, r.mobile, r.type, r.assignedOn, r.removedOn, r.assignedBy, r.current]))}>
+        <TableBar search={q} onSearch={setQ} placeholder="Site, ATM, engineer" onDownload={() => downloadCsv('engineer-mapping-history', ['Site ID', 'ATM ID', 'Franchise', 'Previous engineer', 'Engineer ID', 'Mobile', 'Type', 'Assigned on', 'Removed on', 'Assigned by', 'Current engineer'], rows.map((r) => [r.siteId, r.atmId, frName(r.frId), r.name, r.engineerId, r.mobile, r.type, r.assignedOn, r.removedOn, r.assignedBy, r.current]))}>
           <FilterSelect label="Type" value={type} onChange={setType} options={['ATM', 'UPS', 'Network']} />
         </TableBar>
       }

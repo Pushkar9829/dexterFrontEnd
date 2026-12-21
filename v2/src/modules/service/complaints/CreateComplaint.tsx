@@ -943,7 +943,7 @@ export default function CreateComplaint() {
             value={priority ? `${priority} priority · ${slaH} hours` : <span className="text-subtle">Select the issue category</span>}
             hint={dueMs ? `${cat ? `From Complaint Master ${cat.code}` : 'From SLA setup'} · due ${fmtDate(dueMs)}` : 'From the Complaint Master category SLA'}
           />
-          {sel('team', 'Assignment team', ['CRM', 'Field'], f.team, (v) => set('team', (v || 'CRM') as AssignTeam), { required: true, hint: 'CRM desk or Field team (§12)' })}
+          {sel('team', 'Assignment team', ['CRM', 'Field'], f.team, (v) => set('team', (v || 'CRM') as AssignTeam), { required: true, hint: 'CRM desk or Field team' })}
           <Field
             label="Assigned employee"
             required
@@ -960,7 +960,7 @@ export default function CreateComplaint() {
               ))}
             </Select>
           </Field>
-          <ReadOnly label="Workflow on create" kind={null} value={f.status === 'Close' ? 'Submitted · level-1 e-mail · resolved at registration' : 'Submitted · level-1 e-mail (COMPLAINT_SUBMIT) + assignment task'} hint="No Admin approval · Task Management + Email engine (§14)" />
+          <ReadOnly label="Workflow on create" kind={null} value={f.status === 'Close' ? 'Submitted · level-1 e-mail · resolved at registration' : 'Submitted · level-1 e-mail (COMPLAINT_SUBMIT) + assignment task'} hint="No Admin approval · Task Management + Email engine" />
         </Section>
 
         <Section num="04" title="Follow-up and action tracking" sub="Reminders link to task management so every follow-up has an owner and due date.">

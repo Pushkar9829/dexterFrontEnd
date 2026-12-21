@@ -357,7 +357,7 @@ export function FieldVisitsCard({ c, local, canEdit, onSchedule }: { c: ApiCompl
                 {own && canEdit && v.status !== 'Completed' ? (
                   <span className="flex gap-2">
                     {v.status !== 'Confirmed' ? (
-                      <Button size="sm" variant="secondary" onClick={() => step(v.id, 'Confirmed')}>
+                      <Button icon="check" size="sm" variant="secondary" onClick={() => step(v.id, 'Confirmed')}>
                         Confirm
                       </Button>
                     ) : null}
@@ -654,7 +654,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
               </Badge>
               {canEdit && v.status === 'Pending' ? (
                 <span className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => chase(v)}>
+                  <Button icon="bell" size="sm" variant="secondary" onClick={() => chase(v)}>
                     Chase
                   </Button>
                   <Button size="sm" variant="secondary" icon="check" onClick={() => received(v)}>
@@ -680,7 +680,7 @@ export function DependenciesCard({ c, local, canEdit }: { c: ApiComplaint; local
                 {s.status}
               </Badge>
               {canEdit && SPARE_NEXT[s.status] ? (
-                <Button size="sm" variant="secondary" onClick={() => spareStep(s)}>
+                <Button size="sm" variant={s.status === 'Awaiting approval' ? 'success-outline' : 'secondary'} icon={s.status === 'Approved' ? 'truck' : 'check'} onClick={() => spareStep(s)}>
                   {SPARE_ACTION[s.status]}
                 </Button>
               ) : null}

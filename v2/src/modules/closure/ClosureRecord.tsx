@@ -115,14 +115,14 @@ function ClosureRecord({ canProject, canFinance }: { canProject: boolean; canFin
         meta={<Badge tone={STATUS_TONE[c.status]} dot>{c.status}{awaiting ? ' · awaiting final approval' : ''}</Badge>}
         actions={
           <div className="flex flex-wrap gap-2">
-            {editable && (canProject || canFinance) ? <Button icon="shield" disabled={s.pending.length > 0} title={s.pending.join('; ')} onClick={() => setModal('request')}>Send for final approval</Button> : null}
+            {editable && (canProject || canFinance) ? <Button size="sm" icon="shield" disabled={s.pending.length > 0} title={s.pending.join('; ')} onClick={() => setModal('request')}>Send for final approval</Button> : null}
             {awaiting && isApprover ? (
               <>
-                {signoff.hide ? null : <Button variant="success-outline" icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>}
-                <Button variant="danger-outline" icon="x" onClick={() => setModal('reject')}>Reject</Button>
+                {signoff.hide ? null : <Button size="sm" variant="success-outline" icon="checkCircle" loading={busy} onClick={() => act(() => post(`${P}/approval`, { decision: 'Approve' }), 'Final Approval given — site permanently Closed', 'Approval failed')}>Approve &amp; close site</Button>}
+                <Button size="sm" variant="danger-outline" icon="x" onClick={() => setModal('reject')}>Reject</Button>
               </>
             ) : null}
-            {editable && canProject && !c.payment && !c.chequeReturns.some((r) => r.status !== 'Dak Returned') ? <Button variant="danger-outline" icon="ban" onClick={() => setModal('cancel')}>Cancel closure</Button> : null}
+            {editable && canProject && !c.payment && !c.chequeReturns.some((r) => r.status !== 'Dak Returned') ? <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setModal('cancel')}>Cancel closure</Button> : null}
           </div>
         }
       />

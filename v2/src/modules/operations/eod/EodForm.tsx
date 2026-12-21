@@ -273,7 +273,7 @@ function EodRequestForm() {
                     </span>
                   ) : null}
                 </span>
-                <Button size="sm" variant={cbr ? 'secondary' : 'primary'} icon={cbr ? 'edit' : undefined} onClick={() => setCbrOpen(true)}>
+                <Button size="sm" variant={cbr ? 'edit-outline' : 'primary'} icon={cbr ? 'edit' : 'plus'} onClick={() => setCbrOpen(true)}>
                   {cbr ? 'Edit CBR' : 'Fill CBR'}
                 </Button>
               </div>
@@ -396,7 +396,7 @@ function SlipPreview({ open, file, atmId, eodDate, onClose }: { open: boolean; f
   if (!file) return null
   const isImg = file.type.startsWith('image/')
   return (
-    <Modal open={open} size="lg" title={`Document Preview: ${file.name}`} description={`Counter slip for ATM ${atmId ?? '—'} · EOD date ${eodDate}`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Close Preview</Button>}>
+    <Modal open={open} size="lg" title={`Document Preview: ${file.name}`} description={`Counter slip for ATM ${atmId ?? '—'} · EOD date ${eodDate}`} onClose={onClose} footer={<Button icon="x" variant="secondary" onClick={onClose}>Close Preview</Button>}>
       <div className="space-y-3">
         <DetailList items={[{ label: 'File Name', value: file.name }, { label: 'File Size', value: fmtSize(file.size) }, { label: 'Type', value: file.type || '—' }]} />
         {url ? (

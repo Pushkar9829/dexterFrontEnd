@@ -6,7 +6,7 @@ import { applyServerRights, can, rbacChanged, usePerms, useRole, type ServerRigh
 import { Card, EmptyState } from '~/ds/ui'
 import { policyStore, usePolicy } from '@/data/security'
 import { sessionFromUser, type ApiUser } from '@/pages/auth/apiFlow'
-import { loadCategories, loadMySites, loadNetwork, loadSiteDirectory, loadSites } from '@/data/network'
+import { startMasterData } from '@/data/network'
 import { toast } from '@/components/ui/Toast'
 import { DeskFrame } from './DeskFrame'
 import { PageBoundary } from './PageBoundary'
@@ -63,11 +63,7 @@ export function AppShell() {
         if (me.session?.idleTimeoutMinutes) policyStore.set((p) => ({ ...p, sessionIdleMinutes: me.session!.idleTimeoutMinutes! }))
         rbacChanged()
         bump((n) => n + 1)
-        if (me.user.role !== 'Franchisee') {
-          loadSites().then((ok) => (ok ? undefined : loadSiteDirectory())).catch(() => loadSiteDirectory().catch(() => undefined))
-          loadNetwork().catch(() => undefined)
-        } else loadMySites().catch(() => undefined)
-        loadCategories().catch(() => undefined)
+        startMasterData(who, me.user.role)
       })
       .catch((e) => {
         if (e instanceof ApiError && e.status !== 401) toast(e.message || 'Could not load your profile.', 'error')

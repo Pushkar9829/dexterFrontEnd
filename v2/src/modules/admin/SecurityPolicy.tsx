@@ -1,7 +1,6 @@
 // Security policy as a settings page (side menu + sections + one apply bar).
 // Same fields, limits, validation, draft, reset and save call (PATCH /security/settings) as the current
 // Central Security Administration screen. Only the layout changes; no policy behaviour changes.
-import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiEnabled } from '@/lib/api'
 import { createStore } from '@/lib/store'
@@ -114,7 +113,7 @@ const SECTIONS: { key: string; label: string; icon: string; tone: string; fields
   { key: 'sessions', label: 'Sessions and tokens', icon: 'clock', tone: '#0891b2', fields: ['sessionIdleMinutes', 'accessTokenMinutes', 'refreshTokenDays', 'secondSystem'] },
   { key: 'devices', label: 'Devices', icon: 'smartphone', tone: '#ea580c', fields: ['deviceBinding', 'deviceChangeNeedsApproval', 'blockRootedDevices', 'newDeviceVerification'] },
   { key: 'monitoring', label: 'Monitoring and watermark', icon: 'eye', tone: '#db2777', fields: ['ipRiskMonitoring', 'watermarkEnabled'] },
-  { key: 'retention', label: 'Audit retention & backup schedule', icon: 'database', tone: '#4f46e5', fields: ['auditRetentionDays', 'backupFrequency', 'rpoHours', 'rtoHours'] },
+  { key: 'retention', label: 'Audit retention', icon: 'database', tone: '#4f46e5', fields: ['auditRetentionDays'] },
   { key: 'alerts', label: 'Alert recipients', icon: 'bell', tone: '#dc2626', fields: ['alertRecipients'] },
 ]
 const decisionsIn = (key: string) => (SECTIONS.find((x) => x.key === key)?.fields ?? []).filter((f) => PENDING_DECISIONS.includes(f)).length
@@ -440,19 +439,10 @@ export default function SecurityPolicyPage() {
         )}
         {section(
           'retention',
-          'Audit retention & backup schedule',
-          <>How long the audit log is kept and how often backups run. Backup runs and restores are in <Link to="/system-configuration/backup" className="font-medium text-brand-700 hover:underline">Backup &amp; recovery</Link>.</>,
+          'Audit retention',
+          'How long the audit log is kept',
           <div className="grid gap-4 sm:grid-cols-2">
             {num('auditRetentionDays')}
-            <Field label={label('backupFrequency')} htmlFor="pol-backupFrequency">
-              <Select id="pol-backupFrequency" value={form.backupFrequency} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('backupFrequency', e.target.value as SecurityPolicy['backupFrequency'])}>
-                {(['Hourly', 'Every 6 hours', 'Daily', 'Weekly'] as const).map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
-              </Select>
-            </Field>
-            {num('rpoHours')}
-            {num('rtoHours')}
           </div>,
         )}
         {section(

@@ -1,72 +1,10 @@
 import { lazy } from 'react'
 import { Route } from 'react-router-dom'
-const ManagementDashboard = lazy(() => import('./ManagementDashboard'))
-const OperationsDashboard = lazy(() => import('./OperationsDashboard'))
-const AssetDashboard = lazy(() => import('./AssetDashboard'))
-const AiDashboard = lazy(() => import('./AiDashboard'))
-const CreateComplaint = lazy(() => import('./CreateComplaint'))
-const Complaint360 = lazy(() => import('./Complaint360'))
-const OperationsHub = lazy(() => import('../operations/OperationsHub'))
-const ReconciliationHub = lazy(() => import('../operations/ReconciliationHub'))
-const FailedTxnsDisputeList = lazy(() => import('../operations/FailedTxnsDisputeList'))
-const FailedTxnsDisputeCreate = lazy(() => import('../operations/FailedTxnsDisputeCreate'))
-const ChargeBackDisputeList = lazy(() => import('../operations/ChargeBackDisputeList'))
-const ChargeBackDisputeForm = lazy(() => import('../operations/ChargeBackDisputeForm'))
-const TxnDataList = lazy(() => import('../operations/TxnDataList'))
 const TxnDataDaily = lazy(() => import('../operations/TxnDataDaily'))
-const TdsLettersList = lazy(() => import('../operations/TdsLettersList'))
-const TdsLetterUpload = lazy(() => import('../operations/TdsLetterUpload'))
-const WlaStatementList = lazy(() => import('../operations/WlaStatementList'))
-const WlaStatementUpload = lazy(() => import('../operations/WlaStatementUpload'))
-const EodHub = lazy(() => import('../operations/EodHub'))
-const EodOverview = lazy(() => import('../operations/EodOverview'))
-const MonthlyEodList = lazy(() => import('../operations/MonthlyEodList'))
-const CrmEodDocketList = lazy(() => import('../operations/CrmEodDocketList'))
-const CrmEodDocketForm = lazy(() => import('../operations/CrmEodDocketForm'))
-const CashLoadingRegister = lazy(() => import('../operations/CashLoadingRegister'))
-const CashLoadingForm = lazy(() => import('../operations/CashLoadingForm'))
 const Placeholder = lazy(() => import('../Placeholder'))
 export const complaintRoutes = [
-  <Route key="ops-hub" path="/operations" element={<OperationsHub />} />,
-  <Route key="cmp-mgmt" path="/operations/complaints" element={<ManagementDashboard />} />,
-  <Route key="cmp-ops" path="/operations/complaints/operations" element={<OperationsDashboard />} />,
-  <Route key="cmp-assets" path="/operations/complaints/assets" element={<AssetDashboard />} />,
-  <Route key="cmp-ai" path="/operations/complaints/ai" element={<AiDashboard />} />,
-  <Route key="cmp-new" path="/operations/complaints/new" element={<CreateComplaint />} />,
-  <Route key="cmp-360" path="/operations/complaints/:complaintId" element={<Complaint360 />} />,
-  <Route key="ops-eod" path="/operations/eod" element={<EodHub />} />,
-  <Route key="ops-eod-overview" path="/operations/eod/overview" element={<EodOverview />} />,
-  <Route key="ops-eod-monthly" path="/operations/eod/monthly" element={<MonthlyEodList />} />,
-  <Route key="ops-eod-crm" path="/operations/eod/crm" element={<CrmEodDocketList />} />,
-  <Route key="ops-eod-crm-new" path="/operations/eod/crm/new" element={<CrmEodDocketForm />} />,
-  <Route key="ops-eod-crm-detail" path="/operations/eod/crm/:docketId" element={<CrmEodDocketForm />} />,
-  <Route key="ops-crm-eod" path="/operations/crm-eod" element={<CrmEodDocketList />} />,
-  <Route key="ops-crm-eod-new" path="/operations/crm-eod/new" element={<CrmEodDocketForm />} />,
-  <Route key="ops-crm-eod-detail" path="/operations/crm-eod/:docketId" element={<CrmEodDocketForm />} />,
-  <Route key="ops-eod-cbr" path="/cbr/eod" element={<EodHub />} />,
-  <Route key="ops-cash" path="/operations/cash-loading" element={<CashLoadingRegister />} />,
-  <Route key="ops-cash-new" path="/operations/cash-loading/new" element={<CashLoadingForm />} />,
-  <Route key="ops-cash-id" path="/operations/cash-loading/:id" element={<CashLoadingForm />} />,
-  <Route key="ops-wla" path="/operations/wla-statement" element={<WlaStatementList />} />,
-  <Route key="ops-wla-upload" path="/operations/wla-statement/upload" element={<WlaStatementUpload />} />,
-  <Route key="ops-wla-new" path="/operations/wla-statement/new" element={<WlaStatementUpload />} />,
-  <Route key="ops-bank" path="/operations/bank-statement" element={<WlaStatementList />} />,
-  <Route key="ops-bank-upload" path="/operations/bank-statement/upload" element={<WlaStatementUpload />} />,
-  <Route key="ops-tds" path="/operations/tds" element={<TdsLettersList />} />,
-  <Route key="ops-tds-upload" path="/operations/tds/upload" element={<TdsLetterUpload />} />,
-  <Route key="ops-tds-new" path="/operations/tds/new" element={<TdsLetterUpload />} />,
-  <Route key="ops-txn" path="/operations/txn-data" element={<TxnDataList />} />,
   <Route key="ops-txn-new" path="/operations/txn-data/new" element={<TxnDataDaily />} />,
   <Route key="ops-txn-daily" path="/operations/txn-data/daily" element={<TxnDataDaily />} />,
   <Route key="ops-txn-edit" path="/operations/txn-data/:atmId" element={<TxnDataDaily />} />,
   <Route key="ops-daak" path="/operations/daak" element={<Placeholder />} />,
-  <Route key="ops-reco" path="/operations/reconciliation" element={<ReconciliationHub />} />,
-  <Route key="ops-reco-failed" path="/operations/reconciliation/failed-txns" element={<FailedTxnsDisputeList />} />,
-  <Route key="ops-reco-failed-new" path="/operations/reconciliation/failed-txns/new" element={<FailedTxnsDisputeCreate />} />,
-  <Route key="ops-reco-failed-id" path="/operations/reconciliation/failed-txns/:id" element={<FailedTxnsDisputeCreate />} />,
-  <Route key="ops-reco-failed-edit" path="/operations/reconciliation/failed-txns/:id/edit" element={<FailedTxnsDisputeCreate />} />,
-  <Route key="ops-reco-chargeback" path="/operations/reconciliation/charge-back" element={<ChargeBackDisputeList />} />,
-  <Route key="ops-reco-cb-new" path="/operations/reconciliation/charge-back/new" element={<ChargeBackDisputeForm />} />,
-  <Route key="ops-reco-cb-id" path="/operations/reconciliation/charge-back/:id" element={<ChargeBackDisputeForm />} />,
-  <Route key="ops-reco-cb-edit" path="/operations/reconciliation/charge-back/:id/edit" element={<ChargeBackDisputeForm />} />,
 ]

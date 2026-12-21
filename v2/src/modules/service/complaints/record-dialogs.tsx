@@ -20,7 +20,7 @@ function Foot({ onClose, onSave, label, disabled, busy }: { onClose: () => void;
       <Button variant="danger-outline" icon="x" onClick={onClose}>
         Cancel
       </Button>
-      <Button onClick={onSave} disabled={disabled || busy} loading={busy}>
+      <Button icon="check" onClick={onSave} disabled={disabled || busy} loading={busy}>
         {label}
       </Button>
     </>

@@ -69,7 +69,7 @@ function PlanRecordView({ code }: { code: string }) {
         <PageHeader title={loading ? 'Loading plan…' : 'Plan not found'} breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }]} />
         {loading ? null : (
           <Card>
-            <EmptyState icon="search" title={`No plan with code ${code}`} action={<LinkButton to="/finance/payouts/plans" variant="secondary" size="sm">Back to payout plans</LinkButton>} />
+            <EmptyState icon="search" title={`No plan with code ${code}`} action={<LinkButton icon="list" to="/finance/payouts/plans" variant="brand-outline" size="sm">Back to payout plans</LinkButton>} />
           </Card>
         )}
       </div>
@@ -188,7 +188,7 @@ function PlanRecordView({ code }: { code: string }) {
                 <Button variant="danger-outline" size="sm" icon="x" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
-                <Button variant="success" size="sm" icon="check" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('approve')}>
+                <Button variant="success-outline" size="sm" icon="check" disabled={!!block} title={block ?? undefined} onClick={() => setDialog('approve')}>
                   Approve
                 </Button>
               </>
@@ -199,18 +199,18 @@ function PlanRecordView({ code }: { code: string }) {
                   Deactivate
                 </Button>
                 {isLatest ? (
-                  <Button variant="secondary" size="sm" icon="edit" onClick={edit}>
+                  <Button variant="edit-outline" size="sm" icon="edit" onClick={edit}>
                     New version
                   </Button>
                 ) : null}
-                <LinkButton to="/finance/payouts/plans/mapping" size="sm" icon="mapPin">
+                <LinkButton to="/finance/plan-mapping" size="sm" icon="mapPin">
                   Map to sites
                 </LinkButton>
               </>
             ) : null}
             {plan.status === 'Inactive' && isLatest ? (
               <>
-                <Button variant="secondary" size="sm" icon="edit" onClick={edit}>
+                <Button variant="edit-outline" size="sm" icon="edit" onClick={edit}>
                   New version
                 </Button>
                 {pendingRx || codeRx?.version === plan.version ? null : codeRx ? (
@@ -225,14 +225,9 @@ function PlanRecordView({ code }: { code: string }) {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        {plan.code} · version {plan.version} · {plan.vertical === 'Business Model' ? 'Business model' : 'Franchise model'} · {plan.siteCategory || '—'} · created by {plan.createdBy}
-        {plan.submittedBy && plan.status === 'Pending Approval' ? ` · submitted by ${makerOf(plan)}` : ''}
-        {plan.approvedBy ? ` · approved by ${plan.approvedBy}` : ''}
-      </p>
 
       {rxNow?.error ? (
-        <Alert tone="warning" className="mb-3" title="Could not read the re-activation state" action={<Button variant="secondary" size="sm" onClick={() => setRxTick((n) => n + 1)}>Retry</Button>}>
+        <Alert tone="warning" className="mb-3" title="Could not read the re-activation state" action={<Button icon="refresh" variant="secondary" size="sm" onClick={() => setRxTick((n) => n + 1)}>Retry</Button>}>
           {rxNow.error}
         </Alert>
       ) : null}
@@ -246,7 +241,7 @@ function PlanRecordView({ code }: { code: string }) {
               <Button variant="danger-outline" size="sm" icon="x" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxReject')}>
                 Reject
               </Button>
-              <Button variant="success" size="sm" icon="check" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxApprove')}>
+              <Button variant="success-outline" size="sm" icon="check" disabled={!!rxBlock || !!busy} title={rxBlock ?? undefined} onClick={() => setDialog('rxApprove')}>
                 Approve
               </Button>
             </div>
@@ -311,6 +306,9 @@ function PlanRecordView({ code }: { code: string }) {
                 { label: 'Applicable for', value: plan.applicableFor },
                 { label: 'Effective', value: `${dateOnly(plan.effectiveFrom)} – ${plan.effectiveTo ? dateOnly(plan.effectiveTo) : 'open'}` },
                 { label: 'Eligibility', value: plan.eligibility },
+                { label: 'Created by', value: plan.createdBy },
+                ...(plan.submittedBy && plan.status === 'Pending Approval' ? [{ label: 'Submitted by', value: makerOf(plan) }] : []),
+                ...(plan.approvedBy ? [{ label: 'Approved by', value: plan.approvedBy }] : []),
               ]}
             />
           </Card>

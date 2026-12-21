@@ -44,15 +44,15 @@ export function BulkImportModal({ cfg, onClose, onDone }: { cfg: Register; onClo
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button icon="x" variant="danger-outline" onClick={onClose}>
             {done ? 'Close' : 'Cancel'}
           </Button>
           {done ? null : (
             <>
-              <Button variant="secondary" loading={busy === 'check'} disabled={!file || !!busy} onClick={() => void send(true)}>
+              <Button icon="search" variant="secondary" loading={busy === 'check'} disabled={!file || !!busy} onClick={() => void send(true)}>
                 Check file
               </Button>
-              <Button loading={busy === 'upload'} disabled={!file || !!busy} onClick={() => void send(false)}>
+              <Button icon="file" loading={busy === 'upload'} disabled={!file || !!busy} onClick={() => void send(false)}>
                 Upload
               </Button>
             </>

@@ -64,7 +64,7 @@ export function ChainsTab({ isSA, roles, catalog, engine }: Props) {
           ))}
         </div>
       </Card>
-      <div className="scrollbar-thin lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+      <div className="flex min-w-0 flex-col lg:min-h-0">
         {chain ? <ChainEditor key={chain.key + (chain.updatedAt ?? '')} chain={chain} isSA={isSA} roles={roles} catalog={catalog} engine={engine} onSaved={load} /> : <Card><EmptyState icon="list" title="Pick a chain" /></Card>}
       </div>
     </div>
@@ -120,11 +120,12 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
 
   return (
     // 18.12.2026 (UI cleanup): header with the chain facts as chips; each step a card with its own header bar
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e5e9f0] px-4 py-3.5">
-        <div className="min-w-0">
+    // 21.12.2026: fixed header and save bar as on User access; only the steps scroll
+    <Card className="flex flex-col overflow-hidden lg:min-h-0 lg:flex-1">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[#e5e9f0] px-4 py-3">
+        <div className="min-w-0 flex-1">
           <h3 className="text-title font-bold text-ink">{chain.label}</h3>
-          <p className="mt-0.5 text-body text-muted">{chain.description}</p>
+          <p className="mt-0.5 text-label text-muted">{chain.description}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-caption text-ink-soft [&>span]:rounded-md [&>span]:border [&>span]:border-[#e5e9f0] [&>span]:bg-[#f6f8fb] [&>span]:px-1.5 [&>span]:py-0.5">
             <span>Key <code className="font-semibold text-ink">{chain.key}</code></span>
             <span>Module <code className="font-semibold text-ink">{chain.module}</code></span>
@@ -134,16 +135,14 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
         </div>
         {isSA ? (
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" variant="danger-outline" icon="x" disabled={!dirty || saving} onClick={() => setSteps(structuredClone(chain.steps))}>Discard</Button>
-            <Button size="sm" variant="secondary" icon="refresh" onClick={() => setSteps(structuredClone(chain.defaults))}>Defaults</Button>
+            <Button size="sm" variant="edit-outline" icon="refresh" onClick={() => setSteps(structuredClone(chain.defaults))}>Defaults</Button>
             <Button size="sm" variant="brand-outline" icon="eye" onClick={() => runPreview()}>Preview</Button>
-            <Button size="sm" icon="check" disabled={!dirty} loading={saving} onClick={() => setAsk(true)}>Save…</Button>
           </span>
         ) : (
           <Badge>Read only — the Super Admin edits approval chains</Badge>
         )}
       </div>
-      <div className="space-y-3 p-4">
+      <div className="scrollbar-thin space-y-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
       {chain.legacyRoles ? (
         <Alert tone="info" className="mb-2">
           {chain.followsStore
@@ -224,6 +223,13 @@ function ChainEditor({ chain, isSA, roles, catalog, engine, onSaved }: { chain: 
         })}
       </ol>
       </div>
+      {isSA ? (
+        <div className="flex shrink-0 items-center gap-2 border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-2.5">
+          <p className="min-w-0 flex-1 truncate text-label text-muted">{dirty ? 'You have unsaved changes.' : 'No unsaved changes.'}</p>
+          <Button size="sm" variant="danger-outline" icon="x" disabled={!dirty || saving} onClick={() => setSteps(structuredClone(chain.steps))}>Discard</Button>
+          <Button size="sm" icon="check" disabled={!dirty} loading={saving} onClick={() => setAsk(true)}>Save…</Button>
+        </div>
+      ) : null}
       <ReasonDialog
         open={ask}
         title={`Save ${chain.label}?`}
@@ -246,7 +252,7 @@ function RolePicker({ roles, value, disabled, onChange, compact }: { roles: A.Ac
     <div>
       <div className="flex flex-wrap items-center gap-1">
         {value.length ? value.map((k) => <Badge key={k} tone={k.startsWith('custom:') ? 'warning' : 'neutral'}>{roles.find((r) => r.key === k)?.name ?? k}</Badge>) : <span className="text-label text-muted">{compact ? 'nobody' : 'no role list'}</span>}
-        {!disabled ? <Button size="sm" variant="secondary" icon={open ? 'check' : 'edit'} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Choose'}</Button> : null}
+        {!disabled ? <Button size="sm" variant={open ? 'secondary' : 'edit-outline'} icon={open ? 'check' : 'edit'} onClick={() => setOpen(!open)}>{open ? 'Done' : 'Choose'}</Button> : null}
       </div>
       {open && !disabled ? (
         <div className="mt-1.5 max-h-48 overflow-auto rounded-lg border border-[#dfe5ee] bg-[#f6f8fb] p-2 text-label">
@@ -284,8 +290,8 @@ function AltPicker({ modules, value, disabled, onChange }: { modules: A.CatalogM
             <Badge key={`${a.key}|${a.action}`} tone="info">
               {label(a.key)} · {a.action}
               {!disabled ? (
-                <button type="button" className="ml-1" aria-label="Remove" onClick={() => onChange(value.filter((_, j) => j !== i))}>
-                  ×
+                <button type="button" className="ml-1 inline-flex align-middle hover:text-danger-700" aria-label="Remove" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                  <Icon name="x" size={11} />
                 </button>
               ) : null}
             </Badge>

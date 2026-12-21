@@ -131,10 +131,10 @@ export default function Attendance() {
             </Button>
             {allow('Create') ? (
               <>
-                <Button variant="secondary" size="sm" icon="clock" loading={punching === 'in'} disabled={!!punching} onClick={() => punch('in')}>
+                <Button variant="success-outline" size="sm" icon="clock" loading={punching === 'in'} disabled={!!punching} onClick={() => punch('in')}>
                   Punch in
                 </Button>
-                <Button variant="secondary" size="sm" icon="logOut" loading={punching === 'out'} disabled={!!punching} onClick={() => punch('out')}>
+                <Button variant="danger-outline" size="sm" icon="logOut" loading={punching === 'out'} disabled={!!punching} onClick={() => punch('out')}>
                   Punch out
                 </Button>
               </>
@@ -290,7 +290,7 @@ function MarkDialog({ open, date, onClose, onDone }: { open: boolean; date: stri
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="check" loading={busy} onClick={submit}>
             Save
           </Button>
         </>

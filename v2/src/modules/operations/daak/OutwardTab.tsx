@@ -214,7 +214,7 @@ function CreateOutwardModal({ onClose, me, staff, inwardOptions, costCentres }: 
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save & dispatch</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save & dispatch</Button>
         </>
       }
     >
@@ -441,6 +441,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
       </div>
       {rec.approval === 'Pending' ? <ChainSignoffs className="mb-3" chain="ops.postal.outward" refId={rec.id} data={signoff.signoffs} /> : null}
       <Tabs
+        chips
         value={tab}
         onChange={(v: string) => setTab(v as typeof tab)}
         tabs={[
@@ -549,7 +550,7 @@ function OutwardDetail({ rec, onClose, canEdit, canApp, me }: { rec: OutwardDak;
                     {pod ? <FileChip name={pod.name} /> : null}
                   </div>
                 ) : null}
-                <Button size="sm" loading={busy === 'status'} disabled={!status} onClick={() => void applyStatus()}>
+                <Button icon="check" size="sm" loading={busy === 'status'} disabled={!status} onClick={() => void applyStatus()}>
                   Update
                 </Button>
               </div>

@@ -60,7 +60,7 @@ export function NcrMarkModal({ open, onClose, initialSiteId, initialDate }: { op
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!siteId} onClick={() => void save()}>
+          <Button icon="check" loading={busy} disabled={!siteId} onClick={() => void save()}>
             Mark EOD done
           </Button>
         </>
@@ -106,7 +106,7 @@ export function RolesModal({ open, modules, onClose }: { open: boolean; modules:
   const cols = ['Franchise', 'CRM', 'Finance', 'Operations', 'Admin'] as const
   const head = (c: (typeof cols)[number]) => `${c === 'CRM' ? 'CRM executive' : c === 'Admin' || c === 'Franchise' ? c : `${c} executive`}${me === c ? ' (you)' : ''}`
   return (
-    <Modal open={open} size="2xl" title="Who can do what" description={`You are signed in as ${role}${me === 'None' ? ' (no EOD access)' : ''}.`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+    <Modal open={open} size="2xl" title="Who can do what" description={`You are signed in as ${role}${me === 'None' ? ' (no EOD access)' : ''}.`} onClose={onClose} footer={<Button icon="check" onClick={onClose}>Done</Button>}>
       <div className="overflow-hidden rounded-lg border border-line">
         <MiniTable heads={['Module', ...cols.map(head)]} rows={modules.map((m) => [<span key="m" className="font-medium">{m}</span>, ...cols.map((c) => ROLE_TABLE[m][c])])} empty="" />
       </div>

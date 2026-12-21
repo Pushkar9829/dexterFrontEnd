@@ -7,11 +7,11 @@ import { Tabs } from '~/ds/kit'
 import { AreaTabs, PayoutDataNotice } from './shared'
 
 export const BM_SCREENS = [
-  { value: 'sites', label: 'Sites', to: '/finance/payouts/business/sites' },
-  { value: 'categories', label: 'Categories', to: '/finance/payouts/business/categories' },
-  { value: 'payouts', label: 'Site payouts', to: '/finance/payouts/business/payouts' },
-  { value: 'pnl', label: 'P&L', to: '/finance/payouts/business/pnl' },
-  { value: 'expenses', label: 'Site expenses', to: '/operations/site-expenses' },
+  { value: 'sites', label: 'Sites', to: '/finance/business-model/sites' },
+  { value: 'categories', label: 'Categories', to: '/finance/business-model/categories' },
+  { value: 'payouts', label: 'Site payouts', to: '/finance/business-model/payouts' },
+  { value: 'pnl', label: 'P&L', to: '/finance/business-model/pnl' },
+  { value: 'expenses', label: 'Site expenses', to: '/finance/site-expenses' },
   { value: 'forecast', label: 'Cash forecast', to: '/operations/bm-cash-forecast' },
 ] as const
 
@@ -26,9 +26,9 @@ export function BmTabs({ current }: { current: (typeof BM_SCREENS)[number]['valu
 export function BmFrame({ current, title, sub, meta, actions, breadcrumbs, fill = false, children }: { current?: (typeof BM_SCREENS)[number]['value']; title: ReactNode; sub?: string; meta?: ReactNode; actions?: ReactNode; breadcrumbs?: { label: string; to: string }[]; fill?: boolean; children: ReactNode }) {
   return (
     <div data-fill={fill || undefined} data-crisp-page className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'} ${CRISP_SCOPE}`}>
-      <AreaTabs current="/finance/payouts/business" />
+      <AreaTabs current="/finance/business-model" />
       <PayoutDataNotice />
-      <PageHeader title={title} info={sub} meta={meta} actions={actions} breadcrumbs={breadcrumbs} singleLine={fill} />
+      <PageHeader title={title} info={sub} meta={meta} actions={actions} breadcrumbs={breadcrumbs ?? [{ label: 'Business Model', to: '/finance/business-model' }]} singleLine={fill} />
       {current ? <div className="mb-3 shrink-0"><BmTabs current={current} /></div> : null}
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-2' : 'space-y-3'}>{children}</div>
     </div>

@@ -184,7 +184,7 @@ export function PeriodsCard({ id }: { id: string }) {
             { key: 'b', header: 'Closed', cell: (p: Period) => <span className="text-body">{p.closedAt ? `${fmtDateTime(p.closedAt)}${p.closedByName ? ` · ${p.closedByName}` : ''}` : '—'}</span> },
             { key: 'r', header: 'Reason', cell: (p: Period) => <span className="text-body text-muted">{p.reason ?? '—'}</span> },
             ...(canReopen
-              ? [{ key: 'a', header: '', align: 'right' as const, cell: (p: Period) => (p.closed ? <Button size="sm" variant="edit-outline" onClick={() => setReopen(p._id)}>Reopen</Button> : null) }]
+              ? [{ key: 'a', header: '', align: 'right' as const, cell: (p: Period) => (p.closed ? <Button icon="refresh" size="sm" variant="edit-outline" onClick={() => setReopen(p._id)}>Reopen</Button> : null) }]
               : []),
           ]}
         />
@@ -199,7 +199,7 @@ export function PeriodsCard({ id }: { id: string }) {
             <Button variant="danger-outline" icon="x" onClick={() => (setReopen(null), setReason(''))}>
               Cancel
             </Button>
-            <Button disabled={reason.trim().length < 5} loading={busy} onClick={() => void doReopen()}>
+            <Button icon="refresh" disabled={reason.trim().length < 5} loading={busy} onClick={() => void doReopen()}>
               Reopen month
             </Button>
           </>
@@ -271,7 +271,7 @@ export function ScopesCard({ id }: { id: string }) {
             { key: 'f', header: 'Franchises', cell: (s: Scope) => list(s.frIds) },
             { key: 'g', header: 'PAN groups', cell: (s: Scope) => list(s.groupIds) },
             { key: 's', header: 'Sites', cell: (s: Scope) => list(s.siteIds) },
-            { key: 'a', header: '', align: 'right' as const, cell: (s: Scope) => <Button size="sm" variant="edit-outline" onClick={() => open(s)}>Edit</Button> },
+            { key: 'a', header: '', align: 'right' as const, cell: (s: Scope) => <Button icon="edit" size="sm" variant="edit-outline" onClick={() => open(s)}>Edit</Button> },
           ]}
         />
       )}
@@ -285,7 +285,7 @@ export function ScopesCard({ id }: { id: string }) {
             <Button variant="danger-outline" icon="x" onClick={() => setEdit(null)}>
               Cancel
             </Button>
-            <Button loading={busy} onClick={() => void save()}>
+            <Button icon="check" loading={busy} onClick={() => void save()}>
               Save scope
             </Button>
           </>

@@ -176,7 +176,7 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
               History
             </Button>
             {row.install ? (
-              <LinkButton to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport || readOnly)} variant="secondary" size="sm" icon="wrench">
+              <LinkButton to={withReport(`/projects/installation/${enc(row.install.id)}`, isReport || readOnly)} variant="brand-outline" size="sm" icon="wrench">
                 Installation
               </LinkButton>
             ) : null}
@@ -254,11 +254,10 @@ function RecordView({ entry, crumbs, row }: { entry: 'sites' | 'projects'; crumb
   )
 }
 
-/** Old project history links (/projects/{active|archived}/:id/audit[?tab=tasks]) open the History tab of the site page. */
+/** Old project history links (/projects/{active|archived}/:id/audit) open the History tab of the site page. */
 export function ProjectAuditRedirect() {
   const { projectId = '' } = useParams()
-  const { pathname, search } = useLocation()
-  const tasks = new URLSearchParams(search).get('tab') === 'tasks'
+  const { pathname } = useLocation()
   const base = pathname.replace(/\/audit\/?$/, '')
-  return <Navigate to={`${base}?tab=activity${tasks ? '&view=tasks' : ''}`} replace state={{ projectId }} />
+  return <Navigate to={`${base}?tab=activity`} replace state={{ projectId }} />
 }

@@ -78,7 +78,7 @@ export default function Plans() {
         singleLine
         actions={
           <>
-            <LinkButton to="/finance/payouts/plans/mapping" variant="secondary" size="sm" icon="mapPin">
+            <LinkButton to="/finance/plan-mapping" variant="brand-outline" size="sm" icon="mapPin">
               Site-wise mapping{pendingMaps ? ` · ${pendingMaps} waiting` : ''}
             </LinkButton>
             <LinkButton to="/finance/payouts/plans/new" size="sm" icon="plus">
@@ -138,8 +138,8 @@ export default function Plans() {
               description={narrowed ? 'Try another search, status or vertical.' : 'Create a plan with its transaction slabs, incentives and rental / MG rules.'}
               action={
                 filtered ? (
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                    Reset filters
                   </Button>
                 ) : narrowed ? null : (
                   <LinkButton to="/finance/payouts/plans/new" size="sm" icon="plus">

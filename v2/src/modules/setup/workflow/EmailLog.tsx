@@ -2,21 +2,24 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
-import { WF_MODULES, useWorkflow, useWorkflowLoad, type EmailLog as Mail } from '@/data/workflow'
-import { DataTable, ErrorState, PageHeader } from '~/ds/ui'
-import { Icon } from '~/ds/icons'
-import { Empty, FilterBar, FilterSelect, ListCard, MailModal, StatusBadge, crumbs, fmtDT, usePaged } from './shared'
+import { apiEnabled, get } from '@/lib/api'
+import { WF_MODULES, toEmail, useWorkflow, type ApiEmail, type EmailLog as Mail } from '@/data/workflow'
+import { useApi } from '~/lib/useApi'
+import { Button, CRISP_SCOPE, DataTable, ErrorState, PIN_ACTIONS, PageHeader } from '~/ds/ui'
+import { Empty, FilterSelect, ListCard, ListToolbar, MailModal, StatusBadge, crumbs, fmtDT, usePaged } from './shared'
+import { useServerList } from './serverList'
 
 export default function EmailLog() {
   const { emails } = useWorkflow()
-  const load = useWorkflowLoad(['emails']) // API mode: GET /workflow/emails
   const [q, setQ] = useState('')
   const [st, setSt] = useState('all')
   const [mod, setMod] = useState('all')
   const [tpl, setTpl] = useState('all')
   const [view, setView] = useState<Mail | null>(null)
-  const codes = useMemo(() => [...new Set(emails.map((e) => e.templateCode))].sort(), [emails])
-  const rows = useMemo(() => {
+  const choices = useApi(() => (apiEnabled ? get<{ templates: { code: string }[] }>('/workflow/emails/filters') : Promise.resolve(null)), [], { live: false })
+  const codes = useMemo(() => choices.data?.templates.map((t) => t.code) ?? [...new Set(emails.map((e) => e.templateCode))].sort(), [emails, choices.data])
+  const list = useServerList<ApiEmail, Mail>('/workflow/emails', { search: q, filters: { status: st, module: mod, templateCode: tpl }, map: toEmail })
+  const localRows = useMemo(() => {
     const s = q.trim().toLowerCase()
     return emails.filter(
       (e) =>
@@ -26,8 +29,11 @@ export default function EmailLog() {
         (!s || [e.id, e.refId, e.subject, e.templateCode, ...e.to, ...e.cc, e.taskId ?? ''].some((v) => v.toLowerCase().includes(s))),
     )
   }, [emails, q, st, mod, tpl])
-  const pg = usePaged(rows, `${q}|${st}|${mod}|${tpl}`)
-  const count = (s: Mail['status']) => emails.filter((e) => e.status === s).length
+  const localPg = usePaged(localRows, `${q}|${st}|${mod}|${tpl}`)
+  const pg = apiEnabled ? list.pg : localPg
+  const rows = apiEnabled ? list.rows : localPg.slice
+  const total = apiEnabled ? list.total : localRows.length
+  const all = apiEnabled ? list.all : emails.length
 
   const columns = [
     { key: 'id', header: 'Email ID', cell: (e: Mail) => <span className="font-semibold">{e.id}</span> },
@@ -45,46 +51,63 @@ export default function EmailLog() {
     {
       key: 'x',
       header: '',
+      ...PIN_ACTIONS,
       cell: (e: Mail) => (
-        <button type="button" className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline" onClick={() => setView(e)}>
-          <Icon name="eye" size={13} /> View
-        </button>
+        <Button
+          size="sm"
+          variant="brand-outline"
+          icon="eye"
+          onClick={(ev: { stopPropagation: () => void }) => {
+            ev.stopPropagation()
+            setView(e)
+          }}
+        >
+          View
+        </Button>
       ),
     },
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col gap-4">
-      <PageHeader title="Email log" breadcrumbs={crumbs({ label: 'Email templates', to: '/setup/email-templates' })} />
-      <p className="-mt-2 shrink-0 text-xs text-muted">Every delivery attempt by the workflow engine: recipient, template code and version, record and status (mock delivery, no real email is sent).</p>
-      <FilterBar
-        search={q}
-        onSearch={setQ}
-        placeholder="Record, subject, recipient, task…"
-        onReset={() => {
-          setQ('')
-          setSt('all')
-          setMod('all')
-          setTpl('all')
-        }}
-        onDownload={() => downloadCsv('email-log', ['Email ID', 'At', 'Status', 'Template', 'Version', 'Module', 'Event', 'Record', 'Task', 'To', 'CC', 'Subject'], rows.map((e) => [e.id, fmtDT(e.at), e.status, e.templateCode, `v${e.templateVersion}`, e.module, e.event, e.refId, e.taskId ?? '', e.to.join('; '), e.cc.join('; '), e.subject]))}
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
+      <PageHeader title="Email log" breadcrumbs={crumbs({ label: 'Email templates', to: '/setup/email-templates' })} info="Every delivery attempt by the workflow engine: recipient, template code and version, record and status (mock delivery, no real email is sent)." />
+      <ListCard
+        total={total}
+        pg={pg}
+        bar={
+          <ListToolbar
+            count={total}
+            total={all}
+            noun={['email', 'emails']}
+            filterCount={[st, mod, tpl].filter((v) => v !== 'all').length}
+            search={q}
+            onSearch={setQ}
+            placeholder="Search record, subject, recipient, task"
+            onReset={() => {
+              setQ('')
+              setSt('all')
+              setMod('all')
+              setTpl('all')
+            }}
+            onExport={async () => downloadCsv('email-log', ['Email ID', 'At', 'Status', 'Template', 'Version', 'Module', 'Event', 'Record', 'Task', 'To', 'CC', 'Subject'], (apiEnabled ? await list.fetchAll() : localRows).map((e) => [e.id, fmtDT(e.at), e.status, e.templateCode, `v${e.templateVersion}`, e.module, e.event, e.refId, e.taskId ?? '', e.to.join('; '), e.cc.join('; '), e.subject]))}
+          >
+            <FilterSelect label="Status" value={st} onChange={setSt} options={['Sent', 'Failed', 'Pending']} all="All statuses" />
+            <FilterSelect label="Module" value={mod} onChange={setMod} options={WF_MODULES} all="All modules" />
+            <FilterSelect label="Template" value={tpl} onChange={setTpl} options={codes} all="All templates" />
+          </ListToolbar>
+        }
       >
-        <FilterSelect label="Status" value={st} onChange={setSt} options={['Sent', 'Failed', 'Pending']} all="All statuses" />
-        <FilterSelect label="Module" value={mod} onChange={setMod} options={WF_MODULES} all="All modules" />
-        <FilterSelect label="Template" value={tpl} onChange={setTpl} options={codes} all="All templates" />
-      </FilterBar>
-      <ListCard title="Email delivery log" total={rows.length} pg={pg}>
-        {load.error && !emails.length ? (
-          <ErrorState message={load.error} onRetry={() => window.location.reload()} />
+        {list.error ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
         ) : (
           <DataTable
             columns={columns}
-            rows={pg.slice}
+            rows={rows}
             rowKey={(e: Mail) => e.id}
-            loading={load.loading && !emails.length}
+            loading={list.loading && !rows.length}
             onRowClick={setView}
             minWidth={1500}
-            empty={<Empty text={emails.length ? 'No emails match the filters.' : 'No emails yet. They appear here when a module fires a workflow event or a test email is sent.'} />}
+            empty={<Empty text={all ? 'No emails match the filters.' : 'No emails yet. They appear here when a module fires a workflow event or a test email is sent.'} />}
           />
         )}
       </ListCard>

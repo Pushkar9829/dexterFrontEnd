@@ -177,7 +177,7 @@ function KycUpload() {
         info="Identification, business registration, premises agreement and bank details for verification. PDF, JPG or PNG, up to 10 MB each. Verification SLA 24–48 business hours."
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="shield" onClick={() => navigate('/franchise/kyc')}>
+            <Button variant="brand-outline" size="sm" icon="shield" onClick={() => navigate('/franchise/kyc')}>
               Verification queue
             </Button>
           </>

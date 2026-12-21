@@ -207,7 +207,8 @@ function Hierarchy() {
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title="Franchise hierarchy"
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        info="Dexter India → Super master franchise → Master franchise → Franchise → ATM sites, including direct-company and Team Leader mappings."
+        breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]}
         actions={
           <>
             <Button variant="secondary" size="sm" icon="chevronDown" onClick={expandTop}>
@@ -222,7 +223,6 @@ function Hierarchy() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">Dexter India → Super master franchise → Master franchise → Franchise → ATM sites, including direct-company and Team Leader mappings.</p>
 
       {load.error ? (
         <ErrorState message={load.error} onRetry={load.reload} />
@@ -255,7 +255,7 @@ function Hierarchy() {
             <Button size="sm" icon="search" onClick={find}>
               Find
             </Button>
-            <Button size="sm" variant="secondary" disabled={hits.length < 2} onClick={next}>
+            <Button size="sm" variant="secondary" icon="chevronRight" disabled={hits.length < 2} onClick={next}>
               Next match
             </Button>
             <Button size="sm" variant="secondary" icon="download" onClick={download}>

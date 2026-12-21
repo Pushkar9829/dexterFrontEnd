@@ -1,7 +1,7 @@
 // One CBR / cash loading record: details, documents, history and the record controls
 // (edit, verify, approve and lock, return, reject, controlled correction) with maker-checker.
 import { useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
@@ -36,7 +36,9 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const rec = list.find((r) => r.id === id)
   // pending multi-sign approval: hide "Approve and lock" for a user who already signed or may not sign the next step
   const signoff = useChainApproveState(rec?.kind === 'CBR' ? 'ops.cbr.record' : 'ops.cash-loading.record', rec?.id, 'Approve', `${signKey}-${rec?.status}-${rec?.statusLog.length}`)
-  const crumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
+  // opened from CBR overview (its own address): the breadcrumb leads back there
+  const fromOverview = useLocation().pathname.startsWith('/operations/cbr-overview')
+  const crumbs = [{ label: 'Operations', to: '/operations' }, ...(fromOverview ? [{ label: 'CBR overview', to: '/operations/cbr-overview' }] : reg.crumbs)]
 
   if (!rec && load.loading) return <Loading label={`Loading ${id}…`} />
   if (!rec)
@@ -44,7 +46,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
       <>
         <PageHeader title={id} breadcrumbs={crumbs} />
         <Card className="p-6">
-          <EmptyState icon="search" title="Record not found" description={`${id} is not in the ${m.master}.`} action={<Button variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>} />
+          <EmptyState icon="search" title="Record not found" description={`${id} is not in the ${m.master}.`} action={<Button icon="arrowLeft" variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>} />
         </Card>
       </>
     )
@@ -365,10 +367,10 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
             when(d.at),
             editable ? (
               <span key="a" className="flex justify-end gap-1">
-                <Button size="sm" variant="edit-outline" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
+                <Button icon="refresh" size="sm" variant="edit-outline" disabled={busy} onClick={() => (setReplacing(d.id), replaceRef.current?.click())}>
                   Replace
                 </Button>
-                <Button size="sm" variant="danger-outline" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
+                <Button icon="trash" size="sm" variant="danger-outline" disabled={busy} onClick={() => void act('Deleted', { docId: d.id })}>
                   Delete
                 </Button>
               </span>
@@ -412,7 +414,7 @@ function CorrectionModal({ reg, rec, onClose }: { reg: Register; rec: CashRecord
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!reason.trim() || value === ''} onClick={() => void save()}>
+          <Button icon="check" loading={busy} disabled={!reason.trim() || value === ''} onClick={() => void save()}>
             Save correction
           </Button>
         </>

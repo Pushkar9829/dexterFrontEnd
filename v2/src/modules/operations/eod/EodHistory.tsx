@@ -84,7 +84,7 @@ export default function EodHistory() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        title="EOD"
+        title="EOD history"
         singleLine
         meta={<Badge>{marksThisMonth} NCR / Perto marks this month</Badge>}
         actions={
@@ -220,7 +220,7 @@ export default function EodHistory() {
                 icon={filtered ? 'search' : 'history'}
                 title={filtered ? 'No matching entries' : 'No history yet'}
                 description={filtered ? 'Try another search or filter.' : 'CRM EODs are written here after cash acknowledgement; NCR / Perto marks straight away.'}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+                action={filtered ? <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
             columns={[

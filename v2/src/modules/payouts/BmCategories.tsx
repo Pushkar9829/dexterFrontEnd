@@ -1,4 +1,4 @@
-// /finance/payouts/business/categories: BM site category master. Same as the current screen: search, business
+// /finance/business-model/categories: BM site category master. Same as the current screen: search, business
 // model and status filters, CSV, add / edit (Create or Edit right) in a dialog with auto code, duplicate-name and
 // franchise-name checks, required heads / share rule / effective date, draft for new categories; activate /
 // deactivate (blocked while active BM sites use it); pending partner-share rule note; franchise categories read-only.
@@ -81,7 +81,7 @@ export default function BmCategories() {
       sub="Separate category master for Business Model sites. Franchise and BM categories never share a mapping."
       actions={canEdit ? <Button size="sm" icon="plus" onClick={openNew}>Add BM category</Button> : null}
     >
-      {rules.partnerShareBasis === null ? <NoteLine className="" tone="warning" text="Partner share basis is a pending Finance decision (§21-08). Categories record the agreed rule text; P&L uses the Partner Share expense actually recorded for the site." /> : null}
+      {rules.partnerShareBasis === null ? <NoteLine className="" tone="warning" text="Partner share basis is a pending Finance decision. Categories record the agreed rule text; P&L uses the Partner Share expense actually recorded for the site." /> : null}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         {/* BM categories and the read-only franchise categories: two tables, one card */}
         <div className="shrink-0 border-b border-line px-3 pt-1">
@@ -108,7 +108,7 @@ export default function BmCategories() {
             <option value="">Any business model</option>
             {models.map((m) => <option key={m} value={m}>{m}</option>)}
           </Select>
-          {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setStatus(''); setModel(''); setPage(1) }}>Clear</Button> : null}
+          {filtered ? <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => { setQ(''); setStatus(''); setModel(''); setPage(1) }}>Reset</Button> : null}
           <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
         </div>
         <DataTable
@@ -223,8 +223,8 @@ function CategoryModal({ initial, isNew, existing, franchise, onClose }: { initi
       size="2xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Back</Button>
-          <Button variant="secondary" icon="file" onClick={draft} disabled={busy}>Save draft</Button>
+          <Button icon="arrowLeft" variant="danger-outline" onClick={onClose} disabled={busy}>Back</Button>
+          <Button variant="brand-outline" icon="file" onClick={draft} disabled={busy}>Save draft</Button>
           <Button icon="send" onClick={submit} loading={busy}>{isNew ? 'Submit' : 'Save changes'}</Button>
         </>
       }

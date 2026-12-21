@@ -6,7 +6,7 @@ import { STATES } from '@/data/applications'
 import { useFranchises, type Franchise, type Tier } from '@/data/franchises'
 import { agreementStatusOf, completionOf, NETWORK_STATUSES, useNetwork, usePortability, useSites, type NetworkNode, type PortabilityState } from '@/data/network'
 import { buildIndex, CHILD_TIER, descendants, inrShort, SLUG_TIER, TIER_LONG, TIER_SHORT, TIER_SLUGS, type NetIndex } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Loading, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Loading, PageHeader, Pagination, SearchInput, Select, StatCard } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -144,7 +144,7 @@ function DashboardView({ tier }: { tier: Tier }) {
           { label: 'Exit requests', value: k.exits, hint: 'Open requests' },
           ...(tier === 'Master' ? [{ label: 'Total investment', value: inrShort(k.investment) }] : []),
         ]
-  const kpiLink: Record<string, string> = { 'Transfer requests': '/franchise/transfers', 'Exit requests': '/franchise/exits' }
+  const kpiLink: Record<string, string> = { 'Transfer requests': '/franchise/mapping', 'Exit requests': '/franchise/exits' }
 
   const n = (v: number) => String(v)
   const num = (v: number) => <span className="tabular-nums">{v.toLocaleString('en-IN')}</span>
@@ -191,13 +191,14 @@ function DashboardView({ tier }: { tier: Tier }) {
   }
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={`${TIER_LONG[tier]} dashboard`}
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        info={tier === 'Franchise' ? 'Overall franchise dashboard — sites, investment, operational and pending projects.' : `${short} network: ${childShort}s, franchise network, sites and transfer status.`}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="layers" onClick={() => navigate('/franchise/hierarchy')}>
+            <Button variant="brand-outline" size="sm" icon="layers" onClick={() => navigate('/franchise/master-data/hierarchy')}>
               Hierarchy
             </Button>
             <Button variant="secondary" size="sm" icon="refresh" loading={load.loading} onClick={load.reload}>
@@ -209,7 +210,6 @@ function DashboardView({ tier }: { tier: Tier }) {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">{tier === 'Franchise' ? 'Overall franchise dashboard — sites, investment, operational and pending projects.' : `${short} network: ${childShort}s, franchise network, sites and transfer status.`}</p>
 
       <Tabs
         value={tier}

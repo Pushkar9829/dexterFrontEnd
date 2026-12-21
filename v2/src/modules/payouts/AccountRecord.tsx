@@ -61,12 +61,12 @@ function fromRecord(a: BeneficiaryAccount, change: boolean): Form {
   }
 }
 
-function Frame({ title, meta, actions, children }: { title: string; meta?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
+function Frame({ title, info, meta, actions, children }: { title: string; info?: string; meta?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/accounts/beneficiaries" />
       <PayoutDataNotice />
-      <PageHeader title={title} breadcrumbs={CRUMBS} meta={meta} actions={actions} />
+      <PageHeader title={title} info={info} breadcrumbs={CRUMBS} meta={meta} actions={actions} />
       <div className="space-y-3">{children}</div>
     </div>
   )
@@ -88,7 +88,7 @@ function AccountRecord({ id, fromId }: { id: string; fromId: string }) {
       <Frame title={loading ? 'Loading account…' : 'Account not found'}>
         {loading ? <Loading /> : (
           <Card>
-            <EmptyState icon="search" title={`Account ${id} was not found`} action={<LinkButton to={`${BASE}/beneficiaries`} variant="secondary" size="sm">Back to beneficiary accounts</LinkButton>} />
+            <EmptyState icon="search" title={`Account ${id} was not found`} action={<LinkButton icon="landmark" to={`${BASE}/beneficiaries`} variant="brand-outline" size="sm">Back to beneficiary accounts</LinkButton>} />
           </Card>
         )}
       </Frame>
@@ -101,7 +101,6 @@ function AccountRecord({ id, fromId }: { id: string; fromId: string }) {
 }
 
 function AccountView({ acc }: { acc: BeneficiaryAccount }) {
-  const navigate = useNavigate()
   const role = useRole()
   const accounts = useBeneficiaryAccounts()
   const [review, setReview] = useState(false)
@@ -114,7 +113,6 @@ function AccountView({ acc }: { acc: BeneficiaryAccount }) {
       meta={<Status value={acc.status} />}
       actions={
         <>
-          <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate(-1)}>Back</Button>
           {acc.status === 'Pending' && can('Approve', role) ? <Button size="sm" icon="check" onClick={() => setReview(true)}>Review &amp; approve</Button> : null}
           {acc.status === 'Active' && can('Edit', role) && !pendingChange ? <LinkButton to={`${BASE}/new?from=${acc.id}`} size="sm" icon="edit">Request account change</LinkButton> : null}
         </>
@@ -360,8 +358,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
   const title = rec ? `Edit ${rec.id}` : source ? `Change account · ${source.id}` : 'New beneficiary account'
   const blocked = !can(rec ? 'Edit' : 'Create', role)
   return (
-    <Frame title={title} meta={rec ? <Status value={rec.status} /> : null}>
-      <p className="-mt-2 text-body text-muted">All changes go to a checker; the current account stays in force until approval.</p>
+    <Frame title={title} info="All changes go to a checker; the current account stays in force until approval." meta={rec ? <Status value={rec.status} /> : null}>
       {rec?.status === 'Rejected' ? <Alert tone="warning">Rejected: {[...rec.history].reverse().find((x) => x.action === 'Rejected')?.detail ?? '—'}. Correct and resubmit.</Alert> : null}
       {source ? <Alert tone="info">Changing the account of <b>{source.name}</b>. Current: {source.bank} · {maskAccount(source.accountNo)} · {source.ifsc}. Re-enter the new account details.</Alert> : null}
       {blocked ? <Alert tone="warning">Your role ({role}) cannot create or edit beneficiary accounts.</Alert> : null}
@@ -417,7 +414,7 @@ function AccountForm({ rec, source }: { rec?: BeneficiaryAccount; source?: Benef
           <Field label="Account number" required error={err('accountNo')}>
             <div className="relative">
               <Input type={showAcc ? 'text' : 'password'} inputMode="numeric" autoComplete="off" maxLength={18} value={f.accountNo} invalid={Boolean(err('accountNo'))} aria-label="Account number" className="pr-9" onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('accountNo', e.target.value.replace(/\D/g, ''))} />
-              <Button variant="ghost" size="icon-sm" icon="eye" className="absolute top-0.5 right-0.5" onClick={() => setShowAcc((s) => !s)} aria-label={showAcc ? 'Hide account number' : 'Show account number'} aria-pressed={showAcc} />
+              <Button variant="secondary" size="icon-sm" icon="eye" className="absolute top-0.5 right-0.5" onClick={() => setShowAcc((s) => !s)} aria-label={showAcc ? 'Hide account number' : 'Show account number'} aria-pressed={showAcc} />
             </div>
           </Field>
           <Field label="Confirm account number" required error={err('confirmAccountNo')} hint={f.confirmAccountNo && f.confirmAccountNo === f.accountNo ? 'Matches' : 'Re-type (paste disabled)'}>

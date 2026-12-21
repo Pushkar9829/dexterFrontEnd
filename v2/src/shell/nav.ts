@@ -69,11 +69,11 @@ export const NAV: NavGroup[] = [
     icon: 'building',
     tile: 'bg-orange-500',
     links: [
-      c('/franchise', 'Master data', 'building', 'network tiers hierarchy transfers exits'),
-      { ...c('/franchise/registrations', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/onboarding'] },
+      { ...c('/franchise/master-data', 'Master data', 'building', 'network tiers hierarchy transfers exits'), also: ['/franchise'] },
+      { ...c('/franchise/registrations', 'Franchise registrations', 'userPlus', 'onboarding registration'), also: ['/franchise/network-registrations'] },
       c('/franchise/kyc', 'KYC', 'checkCircle', 'verification documents'),
-      c('/operations/franchise-uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
-      c('/master-data/staff', 'Staff / team mapping', 'users', 'staff team mapping smf mf team leader direct company parent master data'),
+      c('/franchise/uploads', 'Franchise uploads', 'smartphone', 'app photos kyc verify'),
+      c('/franchise/staff-mapping', 'Staff / team mapping', 'users', 'staff team mapping smf mf team leader direct company parent master data'),
     ],
   },
   {
@@ -122,6 +122,7 @@ export const NAV: NavGroup[] = [
     title: 'Money',
     icon: 'wallet',
     tile: 'bg-amber-500',
+    homes: ['/finance'], // Overview has a box on the section page but no menu link
     // Finance flow boxes as in the current app (frontend-main FinanceHub): five boxes, each opening its own sub-boxes.
     // Settlement account and payout account (client 07.12.2026) sit under Account Management › Settlement Bank / Payout Account.
     links: [
@@ -140,7 +141,7 @@ export const NAV: NavGroup[] = [
       // client spec 14.11.2026: Overage / Shortage payments + ICICI SR (Finance module rights)
       c('/finance/overage-payments', 'Overage / Shortage Payment', 'arrowLeftRight', 'overage shortage alf difference amount cmt payment utr beneficiary sender transaction id bulk upload excel'),
       c('/finance/icici-sr', 'ICICI SR', 'fileText', 'icici sr settlement request fund credit utr sol hpy account mapping'),
-      c('/operations/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),
+      c('/finance/site-expenses', 'Site expenses', 'receipt', 'rent electricity business model payouts'),
     ],
   },
   {
@@ -157,7 +158,7 @@ export const NAV: NavGroup[] = [
     icon: 'users',
     tile: 'bg-teal-500',
     links: [
-      c('/onboarding/users', 'Employees', 'users', 'staff users onboarding'),
+      c('/hrms/employees', 'Employees', 'users', 'staff users onboarding'),
       c('/hrms/attendance', 'Attendance', 'clock', 'punch shift'),
       c('/hrms/leave', 'Leave', 'calendar', 'regularisation'),
       c('/hrms/expenses', 'Expenses', 'receipt', 'claims reimbursement'),
@@ -175,8 +176,10 @@ export const NAV: NavGroup[] = [
       c('/identity-and-access/devices', 'Devices', 'monitor', 'device approval'),
       c('/identity-and-access/sessions', 'Sessions & login history', 'power', 'live sessions terminate sign out login history logins failed sign-ins'),
       c('/identity-and-access/alerts', 'Security alerts', 'alertCircle', 'suspicious'),
-      // 17.12.2026: audit logs are off the menu until one module-wise audit log is built (recording continues;
-      // /governance/security-audit, /master-data/audit, /governance/atm-audit-trail, /setup/workflow-audit still open by URL).
+      // 21.12.2026 (client): Audit log and ATM audit trail have boxes again (off the menu since 17.12). Master data audit and
+      // Workflow audit still open by address only.
+      c('/identity-and-access/audit-log', 'Audit log', 'history', 'security audit trail who changed what events'),
+      c('/identity-and-access/atm-audit-trail', 'ATM audit trail', 'fileText', 'atm audit trail pdf download'),
     ],
   },
   {
@@ -199,11 +202,11 @@ export const NAV: NavGroup[] = [
     homes: ['/setup', '/system-configuration'],
     links: [
       // 17.12.2026: Setup removed (client) — its settings are final; pages open read-only at their own address.
-      c('/system-configuration/masters', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
+      c('/system-configuration/masters-dropdownlist', 'Masters (dropdown lists)', 'list', 'masters dropdown lists options categories values reference data'),
       // 17.12.2026: out of Setup into its own box (view only; Postal & courier edits addresses)
       c('/system-configuration/address-master', 'Address master', 'mapPin', 'address master saved dispatch addresses courier dak'),
-      // 17.12.2026: Operations master data (read-only summary of masters kept elsewhere) and Backup & recovery
-      // (browser-only demo, no server backup service) are off the menu; their pages still open at their own address.
+      // 17.12.2026: Operations master data (read-only summary of masters kept elsewhere) is off the menu; its page still opens at its own address.
+      // 21.12.2026 (client): Backup & recovery (browser-only demo) removed.
       c('/system-configuration/security-policy', 'Security policy', 'shield', 'password otp mfa lockout watermark'),
     ],
   },

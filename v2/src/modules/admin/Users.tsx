@@ -1,20 +1,20 @@
 // Users & access: one list of every sign-in account, opening a user record with status actions,
 // rights (role, data scope, Operations roles and per-user overrides), devices, sessions and login history.
 // Replaces the current Users & access table + Manage dialog and the per-user half of Operations › Permissions.
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { apiEnabled, get } from '@/lib/api'
+import { apiEnabled } from '@/lib/api'
 import { MASTER_ACCESS, usePerms, useRole, type Role } from '@/lib/rbac'
 import { maskAccount, maskEmail, maskMobile } from '@/lib/mask'
-import { usePolicy, useSecurity, useSecurityLoad, type ActiveSession, type Device, type LoginEvent, type SecurityAccount } from '@/data/security'
+import { usePolicy, type ActiveSession, type Device, type LoginEvent, type SecurityAccount } from '@/data/security'
 import { scopeStore } from '@/pages/governance/security/ops'
 import { CRISP_SCOPE, LinkButton, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, Modal, PageHeader, PersonCell } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
-import { useApi } from '~/lib/useApi'
 import { ClientList, LocalList, ReasonDialog, fmtDT, type Col } from './shared'
 import { ACCOUNT_ACTION, ACCOUNT_TONE, DEVICE_TONE, LOGIN_TONE, SESSION_TONE, accountActions, endSessions, runAccountAction, runDeviceAction, type AccountAction, type DeviceAction } from './securityActions'
+import { useAccountRecord, useAccountsList } from './securityLists'
 import { EmployeeOpsRights } from './opsPermissions'
 import { AddUserButton } from './AddUser'
 
@@ -24,11 +24,9 @@ const BUTTON: Record<AccountAction, string> = { unlock: 'Unlock', block: 'Block'
 const ROLE_OPTIONS = ['Super Admin', 'Admin', 'Sub-Admin', 'Project Head', 'Project Team', 'Finance Team', 'Legal Team', 'Operations Team', 'MIS Team', 'Field Officer / Team Leader', 'Engineer', 'Franchisee']
 
 export function UsersList() {
-  const sec = useSecurity()
-  const load = useSecurityLoad()
+  const load = useAccountsList()
   const navigate = useNavigate()
   const role = useRole()
-  const live = (id: string) => sec.sessions.filter((s) => s.accountId === id && s.status !== 'Terminated').length
   const columns: Col<SecurityAccount>[] = [
     { key: 'user', header: 'User', cell: (a) => <PersonCell name={a.name} secondary={`${a.id} · ${maskEmail(a.email)} · ${maskMobile(a.mobile)}`} />, csv: (a) => `${a.name} (${a.id})` },
     { key: 'role', header: 'Role', cell: (a) => <span className="whitespace-nowrap text-ink-soft">{String(a.role)}</span>, csv: (a) => String(a.role) },
@@ -46,7 +44,7 @@ export function UsersList() {
       csv: (a) => `${a.mfaMethod} · ${a.mfaEnrolled ? 'Enrolled' : 'Not enrolled'}`,
     },
     { key: 'pw', header: 'Password', cell: (a) => (a.mustChangePassword ? <Badge tone="warning">Must change</Badge> : <span className="whitespace-nowrap text-muted">Changed {fmtDT(a.passwordChangedAt)}</span>), csv: (a) => (a.mustChangePassword ? 'Must change' : 'OK') },
-    { key: 'sess', header: 'Live sessions', align: 'right', cell: (a) => <span className="tabular-nums">{live(a.id) || <span className="text-subtle">0</span>}</span> },
+    { key: 'sess', header: 'Live sessions', align: 'right', cell: (a) => <span className="tabular-nums">{a.liveSessions || <span className="text-subtle">0</span>}</span> },
     { key: 'last', header: 'Last sign-in', cell: (a) => <span className="whitespace-nowrap text-muted">{fmtDT(a.lastLoginAt)}</span>, csv: (a) => fmtDT(a.lastLoginAt) },
   ]
   return (
@@ -54,7 +52,8 @@ export function UsersList() {
       title="Users & access"
       actions={apiEnabled && (role === 'Super Admin' || role === 'Admin') ? <AddUserButton /> : undefined}
       noun={['user', 'users']}
-      rows={load.loading && !sec.accounts.length ? null : sec.accounts}
+      rows={load.rows}
+      server={load.server}
       loading={load.loading}
       error={load.error}
       onRetry={load.reload}
@@ -82,51 +81,36 @@ export function UsersList() {
   )
 }
 
-/** True when an audit target names this account exactly (the whole target, or id as a whole token, so U1 never matches U10). */
-const targetsAccount = (target: string | undefined, id: string) => {
-  if (!target || !id) return false
-  if (target === id) return true
-  const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(^|[^A-Za-z0-9_-])${esc}($|[^A-Za-z0-9_-])`).test(target)
-}
-
-type ApiUser = { userId: string; employeeId?: string; franchiseId?: string; createdAt?: string }
+type ApiUser = { userId: string; employeeId?: string; franchiseId?: string }
 
 export function UserRecord() {
   const { id = '' } = useParams()
-  const sec = useSecurity()
-  const load = useSecurityLoad()
+  const rec = useAccountRecord(id)
+  const { acc, devices, sessions, logins, events } = rec
   const perms = usePerms()
   const scopes = scopeStore.use()
   const toast = useToast()
-  const acc = sec.accounts.find((a) => a.id === id)
-  const extra = useApi(() => (apiEnabled ? get<ApiUser>(`/users/${encodeURIComponent(id)}`) : Promise.resolve(null)), [id])
   const [pending, setPending] = useState<AccountAction | null>(null)
   const [oneTime, setOneTime] = useState<string | null>(null)
   const [params] = useSearchParams()
   const tab = params.get('tab') || 'overview'
 
-  const devices = useMemo(() => sec.devices.filter((d) => d.accountId === id), [sec.devices, id])
-  const sessions = useMemo(() => sec.sessions.filter((s) => s.accountId === id), [sec.sessions, id])
-  const logins = useMemo(() => sec.logins.filter((l) => l.accountId === id), [sec.logins, id])
-  const events = useMemo(() => sec.audit.filter((e) => targetsAccount(e.target, id)), [sec.audit, id])
-
   if (!acc) {
-    if (load.loading) return <Loading />
+    if (rec.loading) return <Loading />
     return (
       <>
         <PageHeader title="User not found" breadcrumbs={[{ label: 'Users & access', to: BASE }]} />
-        {load.error ? <ErrorState message={load.error} onRetry={load.reload} /> : <EmptyState icon="user" title="No account with this ID" description={`${id} is not in the user list.`} />}
+        {rec.error && !/not found/i.test(rec.error) ? <ErrorState message={rec.error} onRetry={rec.reload} /> : <EmptyState icon="user" title="No account with this ID" description={`${id} is not in the user list.`} />}
       </>
     )
   }
   const liveCount = sessions.filter((s) => s.status !== 'Terminated').length
   const role = acc.role as Role
-  const employeeId = extra.data?.employeeId
+  const employeeId = rec.extra?.employeeId
   const meta = pending ? ACCOUNT_ACTION[pending] : null
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={acc.name}
         breadcrumbs={[{ label: 'Users & access', to: BASE }]}
@@ -138,8 +122,8 @@ export function UserRecord() {
             <Badge>{String(acc.role)}</Badge>
           </>
         }
-        // 18.12.2026 (option 1): routine fixes first (neutral), a divider, then the account-state actions; Block and
-        // Disable in red outline. Same actions, labels and confirm dialogs — only grouping, icons and colour.
+        // 18.12.2026 (option 1): routine fixes first, a divider, then the account-state actions. Colours
+        // follow the design system: amber = reset, red = sign out / block / disable, green = unlock / unblock / enable. Same actions, labels and confirm dialogs — only grouping, icons and colour.
         actions={(() => {
           const list = accountActions(acc)
           const routine: AccountAction[] = list.filter((k) => k === 'password' || k === 'mfa' || k === 'logout')
@@ -149,8 +133,7 @@ export function UserRecord() {
               key={k}
               size="sm"
               icon={ACTION_ICON[k]}
-              variant={k === 'unlock' ? 'primary' : 'secondary'}
-              className={k === 'block' || k === 'disable' ? '!border-danger-600/35 !text-danger-700 hover:!bg-danger-50' : undefined}
+              variant={k === 'password' || k === 'mfa' ? 'edit-outline' : k === 'block' || k === 'disable' || k === 'logout' ? 'danger-outline' : 'success-outline'}
               onClick={() => setPending(k)}
             >
               {BUTTON[k]}
@@ -170,6 +153,7 @@ export function UserRecord() {
           Locked {fmtDT(acc.lockedAt)}: {acc.lockReason}
         </Alert>
       ) : null}
+      {rec.partError ? <p className="mb-2 text-label text-danger-700">Some data could not be loaded: {rec.partError}</p> : null}
       <Tabs
         param="tab"
         chips
@@ -185,7 +169,6 @@ export function UserRecord() {
       {/* 18.12.2026 (UI cleanup): one clean look for every tab — crisp cards, white card headers, grey table
           headers like the list pages, no horizontal scrollbar. Content, columns and actions are unchanged. */}
       <div
-        data-crisp-page
         className={cx(
           'min-h-0 flex-1',
           ['devices', 'sessions', 'logins', 'events'].includes(tab) ? 'flex flex-col [&>section]:min-h-0 [&>section]:flex-1 [&>section]:flex [&>section]:flex-col' : 'scrollbar-thin overflow-y-auto pb-1',
@@ -198,7 +181,7 @@ export function UserRecord() {
           acc={acc}
           role={role}
           employeeId={employeeId}
-          extra={extra.data}
+          extra={rec.extra}
           perms={perms[role] ?? []}
           scope={scopes[role]}
           devices={devices}
@@ -206,7 +189,7 @@ export function UserRecord() {
           logins={logins}
           events={events}
           liveCount={liveCount}
-          nameOf={(uid) => sec.accounts.find((a) => a.id === uid)?.name ?? uid}
+          reload={rec.reload}
         />
       </div>
 
@@ -222,7 +205,7 @@ export function UserRecord() {
         onConfirm={(reason) => {
           const k = pending!
           setPending(null)
-          void runAccountAction(k, acc, reason, setOneTime)
+          void runAccountAction(k, acc, reason, setOneTime).then(rec.reload)
         }}
       />
       <Modal
@@ -230,7 +213,7 @@ export function UserRecord() {
         onClose={() => setOneTime(null)}
         title="One-time default password"
         description={`For ${acc.name}. It will not be shown again.`}
-        footer={<Button onClick={() => setOneTime(null)}>Done</Button>}
+        footer={<Button icon="check" onClick={() => setOneTime(null)}>Done</Button>}
       >
         <div className="space-y-3">
           <div className="flex items-center gap-2 rounded-lg border border-line bg-sunken px-3 py-2.5">
@@ -269,12 +252,12 @@ function RecordBody(p: {
   logins: LoginEvent[]
   events: { id: string; at: string; actor: string; action: string; detail?: string; ip?: string }[]
   liveCount: number
-  nameOf: (id: string) => string
+  reload: () => void
 }) {
   const { acc, tab } = p
   if (tab === 'rights') return <RightsTab {...p} />
-  if (tab === 'devices') return <DevicesTab devices={p.devices} userName={acc.name} />
-  if (tab === 'sessions') return <SessionsTab sessions={p.sessions} />
+  if (tab === 'devices') return <DevicesTab devices={p.devices} userName={acc.name} reload={p.reload} />
+  if (tab === 'sessions') return <SessionsTab sessions={p.sessions} reload={p.reload} />
   if (tab === 'logins') return <LoginsTab logins={p.logins} accountId={acc.id} />
   if (tab === 'events')
     return (
@@ -374,7 +357,7 @@ function RightsTab(p: { role: Role; perms: string[]; scope?: string; employeeId?
   )
 }
 
-function DevicesTab({ devices, userName }: { devices: Device[]; userName: string }) {
+function DevicesTab({ devices, userName, reload }: { devices: Device[]; userName: string; reload: () => void }) {
   const policy = usePolicy()
   const [act, setAct] = useState<{ kind: DeviceAction; d: Device } | null>(null)
   const nameOf = () => userName
@@ -410,7 +393,7 @@ function DevicesTab({ devices, userName }: { devices: Device[]; userName: string
         emptyTitle="No devices"
         emptyText="Mobile app devices this user registers show up here."
       />
-      <DeviceDialog act={act} userName={userName} onClose={() => setAct(null)} />
+      <DeviceDialog act={act} userName={userName} onClose={() => setAct(null)} onDone={reload} />
     </>
   )
 }
@@ -418,9 +401,9 @@ function DevicesTab({ devices, userName }: { devices: Device[]; userName: string
 /** IMEI as displayed (masked, digits only), as on the current Device registry. */
 export const maskedImei = (d: Device) => (d.imei ? maskAccount(d.imei.replace(/\D/g, '')) : '—')
 
-export const deviceCsv = (nameOf: (id: string) => string): Record<string, (d: Device) => string> => ({
+export const deviceCsv = (nameOf: (d: Device) => string): Record<string, (d: Device) => string> => ({
   dev: (d) => `${d.model} (${d.id})`,
-  user: (d) => nameOf(d.accountId),
+  user: (d) => nameOf(d),
   pf: (d) => d.platform,
   imei: (d) => maskedImei(d),
   sid: (d) => d.deviceIdentifier,
@@ -450,7 +433,7 @@ export const loginCsv: Record<string, (l: LoginEvent) => string> = {
   st: (l) => `${l.status}${l.reason ? ` — ${l.reason}` : ''}`,
 }
 
-export function deviceColumns(nameOf: (id: string) => string) {
+export function deviceColumns(nameOf: (d: Device) => string) {
   return [
     {
       key: 'dev',
@@ -463,7 +446,7 @@ export function deviceColumns(nameOf: (id: string) => string) {
       ),
     },
     // 19.12.2026: opens the user's record, as on Sessions, Login history and Alerts
-    { key: 'user', header: 'User', cell: (d: Device) => <Link to={`/identity-and-access/users-access/${encodeURIComponent(d.accountId)}`} className="whitespace-nowrap text-ink hover:text-brand-700">{nameOf(d.accountId)}</Link> },
+    { key: 'user', header: 'User', cell: (d: Device) => <Link to={`/identity-and-access/users-access/${encodeURIComponent(d.accountId)}`} className="whitespace-nowrap text-ink hover:text-brand-700">{nameOf(d)}</Link> },
     { key: 'pf', header: 'Platform', cell: (d: Device) => d.platform },
     { key: 'imei', header: 'IMEI', cell: (d: Device) => <span className="font-mono text-caption whitespace-nowrap">{maskedImei(d)}</span> },
     { key: 'sid', header: 'Secure identifier', cell: (d: Device) => <span className="block max-w-[12rem] truncate font-mono text-caption" title={d.deviceIdentifier}>{d.deviceIdentifier}</span> },
@@ -504,26 +487,28 @@ export function DeviceButtons({ d, blockRooted, onAct }: { d: Device; blockRoote
   return null
 }
 
-export function DeviceDialog({ act, userName, onClose }: { act: { kind: DeviceAction; d: Device } | null; userName: string; onClose: () => void }) {
+export function DeviceDialog({ act, userName, onClose, onDone }: { act: { kind: DeviceAction; d: Device } | null; userName: string; onClose: () => void; onDone?: () => void }) {
   const k = act?.kind
+  // device binding on = one device per account; off = several devices are allowed
+  const { deviceBinding } = usePolicy()
   return (
     <ReasonDialog
       open={!!act}
       title={k === 'approve' ? `Approve ${act?.d.model} for ${userName}?` : k === 'reject' ? 'Reject device change?' : `Deactivate ${act?.d.model}?`}
-      description={k === 'approve' ? 'The new device becomes the registered device; the old device is deactivated and the user’s sessions are ended.' : 'Recorded in the security audit trail.'}
+      description={k === 'approve' ? (deviceBinding ? 'The new device becomes the registered device; the old device is deactivated and the user’s sessions are ended. A Super Admin’s old device is kept.' : 'The new device is registered. Several devices are allowed (device binding is off), so the old device stays active.') : 'Recorded in the security audit trail.'}
       confirmLabel={k === 'approve' ? 'Approve' : k === 'reject' ? 'Reject' : 'Deactivate'}
       danger={k !== 'approve'}
       reasonLabel={k === 'approve' ? undefined : 'Reason'}
       onClose={onClose}
       onConfirm={(reason) => {
-        if (act) void runDeviceAction(act.kind, act.d, userName, reason)
+        if (act) void runDeviceAction(act.kind, act.d, userName, reason).then(onDone)
         onClose()
       }}
     />
   )
 }
 
-function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
+function SessionsTab({ sessions, reload }: { sessions: ActiveSession[]; reload: () => void }) {
   const [target, setTarget] = useState<{ kind: 'one' | 'all'; s: ActiveSession } | null>(null)
   const columns: Col<ActiveSession>[] = [
     ...sessionColumns(false).map((c) => ({ ...c, csv: sessionCsv[c.key] })),
@@ -556,7 +541,7 @@ function SessionsTab({ sessions }: { sessions: ActiveSession[] }) {
         emptyTitle="No sessions"
         emptyText="Sign-ins of this user show up here."
       />
-      <SessionDialog target={target} onClose={() => setTarget(null)} />
+      <SessionDialog target={target} onClose={() => setTarget(null)} onDone={reload} />
     </>
   )
 }
@@ -604,7 +589,7 @@ export function sessionColumns(withUser: boolean) {
   ]
 }
 
-export function SessionDialog({ target, onClose }: { target: { kind: 'one' | 'all'; s: ActiveSession } | null; onClose: () => void }) {
+export function SessionDialog({ target, onClose, onDone }: { target: { kind: 'one' | 'all'; s: ActiveSession } | null; onClose: () => void; onDone?: () => void }) {
   return (
     <ReasonDialog
       open={!!target}
@@ -615,7 +600,7 @@ export function SessionDialog({ target, onClose }: { target: { kind: 'one' | 'al
       reasonLabel="Reason"
       onClose={onClose}
       onConfirm={(reason) => {
-        if (target) endSessions(target.kind, target.s, reason)
+        if (target) void endSessions(target.kind, target.s, reason).then(onDone)
         onClose()
       }}
     />

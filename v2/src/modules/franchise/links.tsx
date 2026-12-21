@@ -51,19 +51,19 @@ export function ViewOnlyNote({ module, className = 'mb-3' }: { module: AppModule
 
 // Hub destinations (current app: /franchise, /onboarding and /kyc hub tiles).
 export const FRANCHISE_LINKS: QuickLink[] = [
-  { to: '/franchise/hierarchy', label: 'Hierarchy' },
+  { to: '/franchise/master-data/hierarchy', label: 'Hierarchy' },
   { to: '/franchise/dashboard/super-master', label: 'Network dashboards' },
-  { to: '/franchise/onboarding', label: 'Network registrations' },
-  { to: '/franchise/onboarding/approvals', label: 'Admin approvals' },
-  { to: '/franchise/transfers', label: 'Franchise mapping' },
-  { to: '/franchise/transfers/history', label: 'Mapping history' },
+  { to: '/franchise/network-registrations', label: 'Network registrations' },
+  { to: '/franchise/network-registrations/approvals', label: 'Admin approvals' },
+  { to: '/franchise/mapping', label: 'Franchise mapping' },
+  { to: '/franchise/mapping/history', label: 'Mapping history' },
   { to: '/franchise/exits', label: 'Exits' },
   { to: '/projects/apna-app', label: 'Apna app registrations' },
   { to: '/master-data', label: 'Site master' },
 ]
 export const ONBOARDING_LINKS: QuickLink[] = [
-  { to: '/onboarding/users', label: 'Employees' },
-  { to: '/franchise', label: 'Master data' },
+  { to: '/hrms/employees', label: 'Employees' },
+  { to: '/franchise/master-data', label: 'Master data' },
   { to: '/franchise/kyc', label: 'KYC queue' },
   { to: '/franchise/kyc/upload', label: 'KYC upload' },
   { to: '/franchise/registrations?tab=Under%20review', label: 'Approvals' },

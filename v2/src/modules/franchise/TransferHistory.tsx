@@ -127,9 +127,10 @@ function TransferHistory() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Mapping history"
+        info="Permanent record of every decided transfer. No mapping is ever deleted; only the current mapping changes."
         breadcrumbs={[
-          { label: 'Master data', to: '/franchise' },
-          { label: 'Franchise mapping', to: '/franchise/transfers' },
+          { label: 'Master data', to: '/franchise/master-data' },
+          { label: 'Franchise mapping', to: '/franchise/mapping' },
         ]}
         singleLine
         actions={
@@ -138,9 +139,6 @@ function TransferHistory() {
           </Button>
         }
       />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.">
-        Permanent record of every decided transfer (§6.3). No mapping is ever deleted — only the current mapping changes.
-      </p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
@@ -220,7 +218,7 @@ function TransferHistory() {
                 key: 'id',
                 header: 'Request no',
                 cell: ({ t }: { t: ApiTransfer }) => (
-                  <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-brand-700 tabular-nums hover:underline">
+                  <Link to={`/franchise/mapping/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-brand-700 tabular-nums hover:underline">
                     {t.transferId}
                   </Link>
                 ),

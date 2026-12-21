@@ -160,8 +160,8 @@ function RunList() {
             ))}
           </Select>
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+            <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
             </Button>
           ) : null}
         </div>
@@ -179,8 +179,8 @@ function RunList() {
               description={narrowed ? 'Try another search, status or month.' : 'Start a run from a payout file, by manual entry or by auto reconciliation.'}
               action={
                 filtered ? (
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                    Reset filters
                   </Button>
                 ) : narrowed ? null : (
                   <LinkButton to="/finance/payouts/monthly/new?mode=file" size="sm" icon="plus">

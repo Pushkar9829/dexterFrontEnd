@@ -26,7 +26,7 @@ import {
 } from '../actions'
 import { fmtD, fmtDT, isoDaysFromNow, todayIso } from '@/pages/projects/format'
 import { useSiteMasterData } from '@/pages/projects/metrics'
-import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { JsonBlock } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -73,7 +73,7 @@ function NewInstallation() {
 
   return (
     <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
-      <PageHeader title="New site installation" info="Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here." breadcrumbs={[{ label: 'Site master', to: '/projects/site-master' }, { label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
+      <PageHeader title="New site installation" info="Search the Site ID or ATM ID given at onboarding. Details are auto-fetched from the Site Master — a duplicate site master is never created here." breadcrumbs={[{ label: 'Site installation', to: '/projects/installation' }, { label: 'New' }]} />
 
       <Card className="p-4">
         <form onSubmit={submit} className="relative flex flex-wrap items-end gap-2">
@@ -115,7 +115,7 @@ function NewInstallation() {
         <Alert tone="warning" title={`“${searched}” is not in the Site Master / Master Data`}>
           Site Master records are created only when the franchise application is approved with its Site Number. Complete Franchise Onboarding first. The Site Installation workflow can start only after the master record exists.
           <div className="mt-3 flex flex-wrap gap-2">
-            <LinkButton to="/franchise/onboarding" size="sm">Go to Franchise Onboarding</LinkButton>
+            <LinkButton to="/franchise/network-registrations" size="sm">Go to Franchise Onboarding</LinkButton>
           </div>
         </Alert>
       ) : null}
@@ -339,9 +339,9 @@ function InstallationRecord({ id }: { id: string }) {
   return (
     <div data-crisp-page className={`space-y-4 ${CRISP_SCOPE}`}>
       <PageHeader
-        title={r.siteId}
-        info={[r.id, row.p.loiNumber, row.frName, `Admin approval: ${r.approval}`].filter(Boolean).join(' · ')}
-        breadcrumbs={[{ label: 'Site master', to: link('/projects/site-master') }, { label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
+        title={`${r.id} · ${r.siteId}`}
+        info={[row.p.loiNumber, row.frName, `Admin approval: ${r.approval}`].filter(Boolean).join(' · ')}
+        breadcrumbs={[{ label: 'Site installation', to: link('/projects/installation') }, { label: r.id }]}
         meta={
           <>
             <Badge tone={toneOf(r.status)}>{r.status}</Badge>
@@ -350,18 +350,7 @@ function InstallationRecord({ id }: { id: string }) {
         }
         actions={
           <>
-            <LinkButton to="/mobile" variant="secondary" icon="smartphone" title="Same record in the franchise mobile app">Franchise app</LinkButton>
-            {canVerify ? <Button variant="edit-outline" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button> : null}
-            {canEdit && canInstall('Submit') ? <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button> : null}
-            {pendingAdmin && canInstall('Approve') && !isReport ? (
-              <>
-                <Button variant="danger-outline" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
-                <Button variant="success-outline" icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
-              </>
-            ) : null}
-            {r.locked && canInstall('Reopen') && !isReport ? (
-              <Button variant="edit-outline" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button>
-            ) : null}
+            <LinkButton to="/mobile" size="sm" variant="secondary" icon="smartphone" title="Same record in the franchise mobile app">Franchise app</LinkButton>
           </>
         }
       />
@@ -375,6 +364,22 @@ function InstallationRecord({ id }: { id: string }) {
       {stage === 'activation' ? <ActivationStage r={r} canEdit={canEdit} onReview={() => setDialog({ kind: 'review', stage: 'activation', key: 'activation', label: 'Operational activation' })} /> : null}
       {stage === 'documentation' ? <DocStage r={r} /> : null}
       {stage === 'final' ? <FinalStage key={r.id} r={r} canEdit={canEdit} onVersion={(idx) => setDialog({ kind: 'version', idx })} /> : null}
+
+      {/* 21.12.2026 (UI): the record's actions sit in the standard bottom bar, on every stage */}
+      {canVerify || (canEdit && canInstall('Submit')) || (pendingAdmin && canInstall('Approve') && !isReport) || (r.locked && canInstall('Reopen') && !isReport) ? (
+        <div className={FORM_BAR}>
+          <span className="text-body text-muted"><b className="font-semibold text-ink tabular-nums">{STAGES.filter((s) => stageState(r, s.key) === 'Complete').length}</b> of {STAGES.length} stages complete</span>
+          {canVerify ? <Button variant="edit-outline" icon="arrowLeft" onClick={() => setDialog({ kind: 'correction' })}>Request correction</Button> : null}
+          {canEdit && canInstall('Submit') ? <Button icon="send" onClick={() => setDialog({ kind: 'submit' })}>Submit to Admin</Button> : null}
+          {pendingAdmin && canInstall('Approve') && !isReport ? (
+            <>
+              <Button variant="danger-outline" icon="x" onClick={() => setDialog({ kind: 'reject' })}>Reject</Button>
+              <Button variant="success-outline" icon="check" onClick={() => setDialog({ kind: 'approve' })}>Approve & lock</Button>
+            </>
+          ) : null}
+          {r.locked && canInstall('Reopen') && !isReport ? <Button variant="edit-outline" icon="refresh" onClick={() => setDialog({ kind: 'reopen' })}>Reopen (amendment)</Button> : null}
+        </div>
+      ) : null}
 
       {dialog ? <ActionDialog key={JSON.stringify(dialog)} r={r} dialog={dialog} onClose={() => setDialog(null)} /> : null}
     </div>
@@ -394,7 +399,7 @@ function TisStage({ row, canEdit }: { row: SiteMasterRow; canEdit: boolean }) {
 
 function StageStepper({ r, active, onPick }: { r: InstallRecord; active: string; onPick: (k: StageKey) => void }) {
   return (
-    <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Installation stages">
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7" role="tablist" aria-label="Installation stages">
       {STAGES.map((s) => {
         const st = stageState(r, s.key)
         return (
@@ -404,16 +409,16 @@ function StageStepper({ r, active, onPick }: { r: InstallRecord; active: string;
             role="tab"
             aria-selected={active === s.key}
             onClick={() => onPick(s.key)}
-            className={`flex min-w-[150px] flex-1 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${active === s.key ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-brand-500/40'}`}
+            className={`flex min-w-0 flex-col items-start justify-start rounded-lg border px-2.5 py-2 text-left transition ${active === s.key ? 'border-brand-500 bg-brand-50' : 'border-line bg-paper hover:border-brand-500/40'}`}
           >
-            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-caption font-semibold ${ST_TONE[st] ?? 'bg-sunken text-muted'}`}>
-              {s.key === 'final' && r.locked ? <Icon name="lock" size={12} /> : st === 'Complete' ? <Icon name="check" size={12} /> : st === 'Correction' ? '!' : s.n}
+            <span className="flex items-center gap-1.5">
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-caption font-semibold ${ST_TONE[st] ?? 'bg-sunken text-muted'}`}>
+                {s.key === 'final' && r.locked ? <Icon name="lock" size={12} /> : st === 'Complete' ? <Icon name="check" size={12} /> : st === 'Correction' ? '!' : s.n}
+              </span>
+              <span className="text-caption font-semibold text-muted">Stage {s.n}</span>
             </span>
-            <span className="min-w-0">
-              <span className="block text-caption font-semibold text-muted">Stage {s.n}</span>
-              <span className="block truncate text-label font-semibold text-ink">{s.label}</span>
-              <span className="block text-caption text-muted">{st}</span>
-            </span>
+            <span className="mt-1.5 block text-label leading-4 font-semibold text-ink">{s.label}</span>
+            <span className="mt-0.5 block text-caption text-muted">{st}</span>
           </button>
         )
       })}
@@ -553,7 +558,7 @@ function ChecklistStage({ r, stage, canEdit, onReview }: { r: InstallRecord; sta
   return (
     <Section
       title={stage === 'readiness' ? 'Stage 3 · Initial readiness checklist' : 'Stage 4 · Equipment installation status'}
-      sub="Items are configurable in Setup. Each photo is linked to this item and Site ID. N/A items are excluded from completion %."
+      sub="Each photo is linked to its item and Site ID. N/A items do not count in the completion %."
     >
       <div className="-m-4 overflow-x-auto">
         <table className={`w-full ${stage === 'equipment' ? 'min-w-[1400px]' : 'min-w-[980px]'} text-body`}>

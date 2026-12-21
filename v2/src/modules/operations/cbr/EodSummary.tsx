@@ -1,4 +1,4 @@
-// CBR EOD summary (`/cbr/eod-summary`): upload status per ATM-day for the last 7 days (an ATM-day counts as
+// CBR EOD summary (`/operations/cbr-register/eod-summary`): upload status per ATM-day for the last 7 days (an ATM-day counts as
 // uploaded once a CBR or cash loading record for that ATM and date is submitted with a document) plus the last
 // counter clear per ATM (`/cbr/daily/counters`). Same data as the current page: search, column filters, column
 // chooser, CSV export, row click → record (or the datewise register), print, edit mode with open / create links and
@@ -273,7 +273,7 @@ export default function EodSummary() {
               <Button variant="danger-outline" icon="x" onClick={() => setClearing(null)}>
                 Cancel
               </Button>
-              <Button loading={busy} onClick={() => void saveClear()}>
+              <Button icon="check" loading={busy} onClick={() => void saveClear()}>
                 Record clear
               </Button>
             </>

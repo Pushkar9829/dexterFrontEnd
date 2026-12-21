@@ -1,28 +1,3 @@
-import { lazy } from 'react'
-import { Route } from 'react-router-dom'
-const EmailTemplates = lazy(() => import('./EmailTemplates'))
-const EmailTemplateForm = lazy(() => import('./EmailTemplateForm'))
-import Hierarchy from './Hierarchy'
-const EmailLog = lazy(() => import('./EmailLog'))
-import Notifications from './Notifications'
-const AddressMaster = lazy(() => import('./AddressMaster'))
-import Checklists from './Checklists'
-const WorkflowTasks = lazy(() => import('./WorkflowTasks'))
-const WorkflowAudit = lazy(() => import('./WorkflowAudit'))
-// Centralized Workflow & Communication Engine screens (Operations §14 / §10.1, Project §8 / §5.5).
-export const workflowRoutes = [
-  <Route key="wf-templates" path="/setup/email-templates" element={<EmailTemplates />} />,
-  <Route key="wf-template-new" path="/setup/email-templates/new" element={<EmailTemplateForm />} />,
-  <Route key="wf-template-edit" path="/setup/email-templates/:code" element={<EmailTemplateForm />} />,
-  <Route key="wf-hierarchy" path="/setup/hierarchy" element={<Hierarchy />} />,
-  <Route key="wf-email-log" path="/setup/email-log" element={<EmailLog />} />,
-  <Route key="wf-notifications" path="/setup/notifications" element={<Notifications />} />,
-  <Route key="wf-addresses" path="/setup/address-master" element={<AddressMaster />} />,
-  <Route key="wf-checklists" path="/setup/checklists" element={<Checklists />} />,
-  <Route key="wf-audit" path="/setup/workflow-audit" element={<WorkflowAudit />} />,
-  <Route key="wf-tasks" path="/work-management/workflow-tasks" element={<WorkflowTasks />} />,
-]
-
 const SETUP = ['Onboarding', 'Setup']
 export const workflowCrumbs: Record<string, string[]> = {
   '/setup/email-templates': [...SETUP, 'Email Templates'],

@@ -10,7 +10,7 @@ export type SwitchItem = { to: string; label: string }
 
 export const REGISTRATION_PAGES: SwitchItem[] = [
   { to: '/franchise/registrations', label: 'Applications' },
-  { to: '/franchise/onboarding', label: 'Network registrations' },
+  { to: '/franchise/network-registrations', label: 'Network registrations' },
   { to: '/projects/apna-app', label: 'Apna app' },
 ]
 

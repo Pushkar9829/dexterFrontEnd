@@ -301,7 +301,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="success-outline"
             icon="checkCircle"
             disabled={!editable}
             loading={busy === 'reconcile'}
@@ -312,12 +312,12 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
           <Button size="sm" variant="secondary" icon="pause" disabled={!editable} onClick={() => setHoldOpen({ reason: '', error: '' })}>
             Hold
           </Button>
-          <Button size="sm" variant="danger-soft" icon="ban" disabled={!editable} onClick={() => setFailOpen({ reason: '', error: '' })}>
+          <Button size="sm" variant="danger-outline" icon="ban" disabled={!editable} onClick={() => setFailOpen({ reason: '', error: '' })}>
             Mark failed
           </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant="edit-outline"
             icon="refresh"
             disabled={batch.status === 'On Hold' || !(can('Edit') || can('Approve'))}
             title="Lifting a manual line hold needs the Approve right and a different user than the one who held it"
@@ -327,7 +327,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             Back to ready
           </Button>
           {selected.length ? (
-            <Button size="sm" variant="ghost" icon="x" onClick={() => setSel(new Set())}>
+            <Button size="sm" variant="secondary" icon="x" onClick={() => setSel(new Set())}>
               Clear selection
             </Button>
           ) : null}
@@ -376,7 +376,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                             {r.failMarkedBy === me ? (
                               <span className="text-muted">another user must confirm</span>
                             ) : can('Approve') ? (
-                              <Button size="sm" variant="ghost" onClick={() => setConfirmFor({ line: l, reason: '', error: '' })}>
+                              <Button icon="check" size="sm" variant="danger-outline" onClick={() => setConfirmFor({ line: l, reason: '', error: '' })}>
                                 Confirm failure
                               </Button>
                             ) : null}
@@ -410,7 +410,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
                         setUtrDraft((d) => ({ ...d, [l.id]: v }))
                       }}
                     />
-                    <Button size="sm" variant="secondary" loading={busy === `utr:${l.id}`} onClick={() => void saveUtr(l)}>
+                    <Button icon="check" variant="brand-outline" size="sm" loading={busy === `utr:${l.id}`} onClick={() => void saveUtr(l)}>
                       Save
                     </Button>
                   </span>
@@ -457,7 +457,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
               ) : (
                 <span className="flex flex-wrap items-center gap-2 text-body text-warning-700">
                   No company account is set up.
-                  <LinkButton to="/system-configuration/company-settings" size="sm" variant="secondary">
+                  <LinkButton icon="settings" to="/system-configuration/company-settings" size="sm" variant="brand-outline">
                     Company settings
                   </LinkButton>
                 </span>
@@ -486,7 +486,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             <Button variant="danger-outline" icon="x" onClick={() => setFailOpen(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={busy === 'fail'} onClick={() => void markFailed()}>
+            <Button icon="ban" variant="danger" loading={busy === 'fail'} onClick={() => void markFailed()}>
               Mark failed
             </Button>
           </>
@@ -509,7 +509,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             <Button variant="danger-outline" icon="x" onClick={() => setHoldOpen(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={holdOpen?.busy} onClick={() => void doHold()}>
+            <Button icon="pause" variant="danger" loading={holdOpen?.busy} onClick={() => void doHold()}>
               Hold lines
             </Button>
           </>
@@ -532,7 +532,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             <Button variant="danger-outline" icon="x" onClick={() => setConfirmFor(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={confirmFor?.busy} onClick={() => void doConfirm()}>
+            <Button icon="check" variant="danger" loading={confirmFor?.busy} onClick={() => void doConfirm()}>
               Confirm failure
             </Button>
           </>
@@ -556,7 +556,7 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             <Button variant="danger-outline" icon="x" onClick={() => setBulk(null)}>
               Cancel
             </Button>
-            <Button loading={busy === 'bulk'} onClick={() => void applyBulk()}>
+            <Button icon="check" loading={busy === 'bulk'} onClick={() => void applyBulk()}>
               Apply UTRs
             </Button>
           </>

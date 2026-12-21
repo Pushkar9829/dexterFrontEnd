@@ -5,6 +5,7 @@
 //   franchise uploads         -> UPLOAD_REVIEWERS (backend/src/modules/franuploads/routes.ts); Franchisee is already
 //                                blocked from the web portal by routeBlock.
 import { accessCan } from '@/lib/access'
+import { toAccessPath } from '@/lib/pathAlias'
 import { getServerRights, type Role } from '@/lib/rbac'
 import { getAccessMe } from '~/modules/admin/access/api'
 
@@ -44,9 +45,6 @@ const MODULE_PAGES: { prefix: string; module: string }[] = [
   { prefix: '/finance', module: 'Finance' },
   { prefix: '/operations/site-expenses', module: 'Finance' },
   { prefix: '/legal', module: 'Legal' },
-  // 21.12.2026: registrations and KYC moved under /franchise (old addresses redirect)
-  { prefix: '/franchise/registrations', module: 'Onboarding' },
-  { prefix: '/franchise/kyc', module: 'Onboarding' },
   { prefix: '/onboarding/applications', module: 'Onboarding' },
   { prefix: '/kyc', module: 'Onboarding' },
   { prefix: '/franchise', module: 'Franchise' },
@@ -63,6 +61,7 @@ const under = (pathname: string, prefix: string) => pathname === prefix || pathn
 
 /** Reason the server will refuse this page for the role, or null. */
 export function serverBlock(pathname: string, role: Role): string | null {
+  pathname = toAccessPath(pathname) // the lists above name the old addresses
   // Access control (RBAC phases 1-3): readers are the Super Admin, holders of identity.roles View (Admin by default) and
   // users granted Manage permissions (GET /access/me); the page itself is read-only for everyone but them.
   if (under(pathname, '/governance/access')) {
@@ -74,6 +73,6 @@ export function serverBlock(pathname: string, role: Role): string | null {
   if (g && !g.roles.includes(role)) return g.why
   const rights = getServerRights()
   const m = rights && rights.role === role ? MODULE_PAGES.find((x) => under(pathname, x.prefix)) : undefined
-  if (m && !(rights!.modules[m.module] ?? []).includes('View')) return `Your role does not have View rights on ${m.module}. Rights are set in Identity & Access › Roles & permissions.`
+  if (m && !(rights!.modules[m.module] ?? []).includes('View')) return `Your role does not have View rights on ${m.module}. Rights are set in Identity & Access › Access control.`
   return null
 }

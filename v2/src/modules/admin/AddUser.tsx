@@ -3,7 +3,7 @@
 // is shown once here; the person must change it at the first sign-in.
 import { useState } from 'react'
 import { post } from '@/lib/api'
-import { loadAccounts, type MfaMethod } from '@/data/security'
+import { type MfaMethod } from '@/data/security'
 import { Alert, Button, Field, Input, Modal, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 
@@ -57,7 +57,6 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
         ...(f.franchiseId.trim() ? { franchiseId: f.franchiseId.trim() } : {}),
         ...(f.employeeId.trim() ? { employeeId: f.employeeId.trim() } : {}),
       })
-      await loadAccounts().catch(() => undefined)
       setDone({ userId: r.user.userId, name: r.user.name, password: r.temporaryPassword })
     } catch (err) {
       const code = (err as { code?: string }).code
@@ -87,7 +86,7 @@ function AddUserDialog({ onClose }: { onClose: () => void }) {
             >
               Copy password
             </Button>
-            <Button onClick={onClose}>Done</Button>
+            <Button icon="check" onClick={onClose}>Done</Button>
           </>
         }
       >

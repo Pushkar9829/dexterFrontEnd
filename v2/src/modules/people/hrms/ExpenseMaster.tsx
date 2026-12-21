@@ -82,7 +82,7 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
         {canEdit ? (
           <>
             <Button
-              variant="secondary"
+              variant="edit-outline"
               size="sm"
               icon="refresh"
               loading={busy === 'reset'}
@@ -124,13 +124,14 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
                   <Badge tone={h.active ? 'success' : 'neutral'}>{h.active ? 'Active' : 'Inactive'}</Badge>
                 ),
             },
-            {
+            // no empty Actions column for people who can only look
+            ...(canEdit ? [{
               key: 'act',
               header: 'Actions',
               ...PIN_ACTIONS,
               align: 'right',
               cell: (h: MasterHead) =>
-                canEdit ? (
+                (
                   <Button
                     size="sm"
                    
@@ -143,8 +144,8 @@ export default function ExpenseMaster({ addSignal = 0 }: { addSignal?: number })
                    variant="danger-outline">
                     Delete
                   </Button>
-                ) : null,
-            },
+                ),
+            }] : []),
           ])}
         />
       )}
@@ -206,7 +207,7 @@ function HeadDialog({ head, heads, onClose }: { head: MasterHead | null; heads: 
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => void save()} loading={saving}>
+          <Button icon={head ? 'check' : 'plus'} onClick={() => void save()} loading={saving}>
             {head ? 'Save' : 'Add head'}
           </Button>
         </>

@@ -97,7 +97,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="secondary" icon={t ? 'edit' : 'plus'} onClick={open}>
+            <Button size="sm" variant={t ? 'edit-outline' : 'primary'} icon={t ? 'edit' : 'plus'} onClick={open}>
               {t ? 'Edit' : 'Create TIS'}
             </Button>
           )
@@ -140,7 +140,7 @@ export function TisTab({ site, edit, install }: { site: Site; edit: boolean; ins
             </div>
             <div className="overflow-x-auto rounded-lg border border-line">
               <table className="w-full min-w-[480px] text-body">
-                <thead className="bg-brand-50 text-left">
+                <thead className="text-left">
                   <tr>{['Work', 'Status', 'Photo'].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">

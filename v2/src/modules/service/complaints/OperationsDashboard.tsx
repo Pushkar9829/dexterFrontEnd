@@ -245,7 +245,7 @@ export default function OperationsDashboard() {
       </div>
       {apiEnabled ? (
         srv.error ? (
-          <Alert tone="danger" title="Work items could not be loaded" className="mb-3" action={<TextBtn onClick={srv.reload}>Retry</TextBtn>}>
+          <Alert tone="danger" title="Work items could not be loaded" className="mb-3" action={<TextBtn icon="refresh" variant="secondary" onClick={srv.reload}>Retry</TextBtn>}>
             {srv.error}. Tasks, field visits, vendor and spare dependencies below are empty until they load.
           </Alert>
         ) : srv.loading ? (
@@ -298,7 +298,7 @@ export default function OperationsDashboard() {
                 CSV
               </Button>
               {d.mine.length > 6 ? (
-                <Button variant="secondary" size="sm" onClick={() => (setShowAll((s) => !s), setPage(1))}>
+                <Button icon="eye" variant="brand-outline" size="sm" onClick={() => (setShowAll((s) => !s), setPage(1))}>
                   {showAll ? 'Show fewer' : 'View all'}
                 </Button>
               ) : null}
@@ -343,7 +343,7 @@ export default function OperationsDashboard() {
                     · {t.dependency} · Due {short(t.due, now).replace(/^Today/, 'today')}
                   </>
                 }
-                action={<TextBtn onClick={() => taskDone(c, t)}>Mark done</TextBtn>}
+                action={<TextBtn icon="check" variant="success-outline" onClick={() => taskDone(c, t)}>Mark done</TextBtn>}
               />
             )
           })}
@@ -360,7 +360,7 @@ export default function OperationsDashboard() {
                 status={v.status === 'Awaiting confirmation' ? 'Confirmation due' : v.status}
                 tone={v.status === 'Confirmed' ? 'success' : v.status === 'Scheduled' ? 'info' : 'warning'}
                 meta={`${c.id} · ${v.engineer} · ${v.purpose}`}
-                action={v.status === 'Awaiting confirmation' || v.status === 'Scheduled' ? <TextBtn onClick={() => confirmVisit(c, v)}>Mark confirmed</TextBtn> : null}
+                action={v.status === 'Awaiting confirmation' || v.status === 'Scheduled' ? <TextBtn icon="check" variant="success-outline" onClick={() => confirmVisit(c, v)}>Mark confirmed</TextBtn> : null}
               />
             )
           })}
@@ -390,8 +390,8 @@ export default function OperationsDashboard() {
               }
               action={
                 <span className="flex gap-3">
-                  <TextBtn onClick={() => chase(c, v)}>Chase</TextBtn>
-                  <TextBtn onClick={() => vendorReceived(c, v)}>Received</TextBtn>
+                  <TextBtn icon="bell" variant="secondary" onClick={() => chase(c, v)}>Chase</TextBtn>
+                  <TextBtn icon="check" variant="success-outline" onClick={() => vendorReceived(c, v)}>Received</TextBtn>
                 </span>
               }
             />
@@ -412,7 +412,7 @@ export default function OperationsDashboard() {
                   {s.cost ? ` · ${inr(s.cost)}` : ''}
                 </>
               }
-              action={<TextBtn onClick={() => spareStep(c, s)}>{s.status === 'Awaiting approval' ? 'Approve' : s.status === 'Approved' ? 'Dispatched' : 'Delivered'}</TextBtn>}
+              action={<TextBtn icon={s.status === 'Approved' ? 'truck' : 'check'} variant={s.status === 'Awaiting approval' ? 'success-outline' : 'secondary'} onClick={() => spareStep(c, s)}>{s.status === 'Awaiting approval' ? 'Approve' : s.status === 'Approved' ? 'Dispatched' : 'Delivered'}</TextBtn>}
             />
           ))}
         </Panel>

@@ -224,7 +224,7 @@ function ComposeForm({ id }: { id?: string }) {
         breadcrumbs={crumbs}
         actions={
           <>
-            <Button variant="secondary" size="sm" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>
+            <Button variant="brand-outline" icon="file" size="sm" loading={busy === 'draft'} disabled={!!busy} onClick={() => save(false)}>
               Save draft
             </Button>
             <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={() => save(true)}>

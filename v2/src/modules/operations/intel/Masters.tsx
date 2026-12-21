@@ -48,6 +48,7 @@ export default function Masters() {
       sub="Common entities (site, franchise, group) are referenced from the central masters; modules keep only their own transactions."
     >
       <Tabs
+        chips
         param="view"
         tabs={[
           { value: 'masters', label: 'All masters', icon: 'database', count: rows.length },

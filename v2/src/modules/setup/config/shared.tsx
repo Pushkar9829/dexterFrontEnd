@@ -63,7 +63,7 @@ export function useUrlFilters<K extends string>(keys: readonly K[]) {
 
 export function IconAction({ icon, label, onClick, danger = false }: { icon: string; label: string; onClick: () => void; danger?: boolean }) {
   return (
-    <Button size="icon-sm" variant="ghost" icon={icon} onClick={onClick} aria-label={label} title={label} className={danger ? 'hover:text-danger-700' : ''} />
+    <Button size="icon-sm" variant={danger ? 'danger-outline' : icon === 'edit' ? 'edit-outline' : 'brand-outline'} icon={icon} onClick={onClick} aria-label={label} title={label} />
   )
 }
 

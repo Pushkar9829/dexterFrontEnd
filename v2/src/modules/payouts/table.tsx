@@ -102,7 +102,7 @@ export function XTable<T>({
           </Select>
         ))}
         {filtered ? (
-          <Button className={fill ? 'shrink-0' : undefined} variant="ghost" size="sm" icon="x" onClick={() => { setQ(''); setFv({}); setPage(1) }}>Clear</Button>
+          <Button className={fill ? 'shrink-0' : undefined} variant="edit-outline" size="sm" icon="refresh" onClick={() => { setQ(''); setFv({}); setPage(1) }}>Reset</Button>
         ) : null}
         <div className={fill ? 'ml-auto flex shrink-0 items-center gap-2' : 'ml-auto flex flex-wrap items-center gap-2'}>
           {toolbar}
@@ -256,7 +256,7 @@ export function FileField({ label, value, onChange, accept, maxMb = 5, required,
             <div className="truncate text-body font-medium text-ink">{value.name}</div>
             <div className={`text-caption ${value.error ? 'text-danger-700' : 'text-muted'}`}>{fmtSize(value.size)} · {value.uploading ? 'Uploading…' : value.error ? `Upload failed: ${value.error}` : 'Uploaded'}</div>
           </div>
-          {!disabled ? <Button variant="ghost" size="icon-sm" icon="x" onClick={() => onChange(null)} aria-label="Remove file" /> : null}
+          {!disabled ? <Button variant="danger-outline" size="icon-sm" icon="x" onClick={() => onChange(null)} aria-label="Remove file" /> : null}
         </div>
       ) : (
         <div

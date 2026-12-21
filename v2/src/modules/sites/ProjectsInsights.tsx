@@ -10,7 +10,7 @@ import { AiProjectOverview } from '@/pages/projects/AiProjectOverview'
 import { Bars, Donut, Trend } from '@/pages/projects/bands'
 import { lifecycleSlices, pctTxt } from '@/pages/projects/format'
 import { computeKpis, employeePerf, franchisePerf, lifecycleCounts, monthlyCompletion, pendingCounts, taskAging, useSiteMasterData } from '@/pages/projects/metrics'
-import { Card, CardHeader, LinkButton, Loading, PageHeader, Select, StatCard } from '~/ds/ui'
+import { CRISP_SCOPE, Card, CardHeader, LinkButton, Loading, PageHeader, Select, StatCard } from '~/ds/ui'
 import { useAiSummary } from '@/data/siteInstallation'
 import { apiEnabled } from '@/lib/api'
 import { Stat } from '~/ds/kit'
@@ -61,17 +61,17 @@ export default function ProjectsInsights() {
   if (sitesLoading && !rows.length) return <Loading label="Loading projects…" />
 
   return (
-    <div className="space-y-4">
+    <div data-crisp-page className={`space-y-4 pb-6 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Project insights"
         breadcrumbs={[{ label: 'Projects', to: link('/projects/active') }, { label: 'Insights' }]}
         actions={
           <>
-            <LinkButton to={link('/projects/active')} variant="secondary" size="sm" icon="folder">
+            <LinkButton to={link('/projects/active')} variant="brand-outline" size="sm" icon="folder">
               Projects
             </LinkButton>
             {!installBlocked ? (
-              <LinkButton to={link('/projects/installation')} variant="secondary" size="sm" icon="wrench">
+              <LinkButton to={link('/projects/installation')} variant="brand-outline" size="sm" icon="wrench">
                 Site installation
               </LinkButton>
             ) : null}

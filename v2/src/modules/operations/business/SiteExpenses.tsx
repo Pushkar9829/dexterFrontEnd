@@ -1,4 +1,4 @@
-// Site expenses, Business Model sites (`/operations/site-expenses`). Same store, rules and server calls
+// Site expenses, Business Model sites (`/finance/site-expenses`). Same store, rules and server calls
 // (/payout/bm/expenses) as the current page: ATM search against the Site Master (BM sites only), expense entry rows
 // (month, date, category with the category's applicable heads, ₹ amount, payment mode, bill no., description,
 // per-row document), duplicate rent and bill checks, bills upload (multiple), declaration, Save draft / Submit / Cancel;
@@ -40,7 +40,7 @@ function checkSite(q: string, bmAtms: string[]): { site: Site | null; err: strin
 }
 
 // 19.12.2026 (client): the page is the Site expense history; '+ Add site expense' opens the entry form on its own page
-// (/operations/site-expenses/new) — site search, expenses, bills, declaration — and returns to the history after submit.
+// (/finance/site-expenses/new) — site search, expenses, bills, declaration — and returns to the history after submit.
 export default function SiteExpenses({ mode }: { mode?: 'new' } = {}) {
   const isNew = mode === 'new'
   const navigate = useNavigate()
@@ -115,7 +115,7 @@ export default function SiteExpenses({ mode }: { mode?: 'new' } = {}) {
       meta={<Badge tone="info">Business Model</Badge>}
       actions={
         isNew ? undefined : (
-          <Button size="sm" icon="plus" onClick={() => navigate(`/operations/site-expenses/new${site ? `?atm=${encodeURIComponent(site.atmId)}` : ''}`)}>
+          <Button size="sm" icon="plus" onClick={() => navigate(`/finance/site-expenses/new${site ? `?atm=${encodeURIComponent(site.atmId)}` : ''}`)}>
             Add site expense
           </Button>
         )
@@ -133,8 +133,8 @@ export default function SiteExpenses({ mode }: { mode?: 'new' } = {}) {
                 Search
               </Button>
               {values.atm || atmQuery ? (
-                <Button variant="secondary" icon="x" aria-label="Clear site" onClick={clearSite}>
-                  Clear
+                <Button variant="edit-outline" icon="refresh" aria-label="Clear site" onClick={clearSite}>
+                  Reset
                 </Button>
               ) : null}
             </div>
@@ -158,7 +158,7 @@ export default function SiteExpenses({ mode }: { mode?: 'new' } = {}) {
         ) : null}
       </Card>
 
-      <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} onDone={() => navigate('/operations/site-expenses')} />
+      <ExpenseEntry key={`${site?.atmId ?? '-'}-${nonce}`} site={site} onDone={() => navigate('/finance/site-expenses')} />
         </>
       ) : (
       <Card className={`flex flex-col overflow-hidden ${CRISP_CARD}`}>
@@ -486,7 +486,6 @@ function ExpenseEntry({ site, onDone }: { site: Site | null; onDone?: () => void
         {/* 19.12.2026 (client): one form format — Cancel left, Save draft / Submit right, pinned to the bottom */}
         <div className={FORM_BAR}>
           <Button
-            size="sm"
             variant="danger-outline"
             icon="x"
             onClick={() => {
@@ -497,10 +496,10 @@ function ExpenseEntry({ site, onDone }: { site: Site | null; onDone?: () => void
           >
             Cancel
           </Button>
-          <Button size="sm" variant="brand-outline" icon="file" onClick={saveDraftNow}>
+          <Button variant="brand-outline" icon="file" onClick={saveDraftNow}>
             Save draft
           </Button>
-          <Button size="sm" icon="send" loading={busy} onClick={() => void submit()}>
+          <Button icon="send" loading={busy} onClick={() => void submit()}>
             Submit
           </Button>
         </div>
@@ -749,11 +748,11 @@ function ExpenseGroupModal({ groupKey, onClose, limit }: { groupKey: string; onC
                 payable ? (
                   <span key="pay" className="flex items-center gap-1">
                     <RupeeInput className="w-28" aria-label="Payment amount" placeholder={rupeesInput(e.amount - e.paid)} value={pay[e.id] ?? ''} onChange={(v) => setPay((p) => ({ ...p, [e.id]: v }))} />
-                    <Button size="sm" loading={busy === `pay-${e.id}`} onClick={() => void recordPayment(e)}>
+                    <Button icon="wallet" size="sm" loading={busy === `pay-${e.id}`} onClick={() => void recordPayment(e)}>
                       Pay
                     </Button>
                     {st === 'Approved' ? (
-                      <Button size="sm" variant="secondary" onClick={() => markDue(e)}>
+                      <Button icon="clock" size="sm" variant="secondary" onClick={() => markDue(e)}>
                         Due
                       </Button>
                     ) : null}

@@ -19,7 +19,7 @@ import {
   type TrainingRecord,
 } from '@/data/employees'
 import { createEmptyEmployee, employeeStore, getEmployee, nextEmployeeCode, nextTpCode, saveEmployee, useEmployees, useEmployeesLoad } from '@/data/employeeStore'
-import { CRISP_SCOPE, Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, PhoneInput, Select, Switch, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, Loading, PageHeader, PhoneInput, Select, Switch, Textarea } from '~/ds/ui'
 import { MenuDetailLayout, SectionMenu } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -29,7 +29,7 @@ import { EducationDialog, ExperienceDialog, fromApi, isMasked, Options, Radios, 
 import { useMasterOptions } from '~/lib/masters'
 import { useScrollSpy } from './useScrollSpy'
 
-// Employee onboarding form (/onboarding/users/new and /onboarding/users/:id/edit). Same fields, defaults, rights
+// Employee onboarding form (/hrms/employees/new and /hrms/employees/:id/edit). Same fields, defaults, rights
 // (Users › Create / Edit, as the current form) and endpoints (POST / PATCH /onboarding/employees) as
 // pages/onboarding/employee/EmployeeOnboardingForm.tsx. v2 awaits every save and toasts only on success.
 // No query params are read. Without a backend the records live in this browser's demo store (as before).
@@ -124,7 +124,7 @@ function LocalEdit({ recordKey }: { recordKey: string }) {
 function NotFound({ error, onRetry }: { error?: string | null; onRetry?: () => void }) {
   return (
     <div className="flex flex-col">
-      <PageHeader title="Edit employee" breadcrumbs={[{ label: 'Employees', to: '/onboarding/users' }]} />
+      <PageHeader title="Edit employee" breadcrumbs={[{ label: 'Employees', to: '/hrms/employees' }]} />
       <Card>
         {error ? (
           <ErrorState message={error} onRetry={onRetry} />
@@ -134,7 +134,7 @@ function NotFound({ error, onRetry }: { error?: string | null; onRetry?: () => v
             title="Employee record not found"
             description="It may have been deleted, or the link is wrong."
             action={
-              <Link to="/onboarding/users" className="text-body text-brand-700 hover:underline">
+              <Link to="/hrms/employees" className="text-body text-brand-700 hover:underline">
                 Back to employees
               </Link>
             }
@@ -285,14 +285,14 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         nextAction: { title: `Approve employee onboarding ${saved.fullName} (${saved.employeeCode})` },
       })
       toast.success(`Employee ${saved.fullName} (${saved.employeeCode}) submitted for approval`)
-      return navigate('/onboarding/users')
+      return navigate('/hrms/employees')
     }
     setBusy('submit')
     try {
       // The backend raises the Onboarding workflow event itself.
       const saved = await saveRemote()
       toast.success(isNew ? `Employee ${saved.fullName} (${saved.employeeCode}) submitted for approval` : `Changes saved for ${saved.fullName} (${saved.employeeCode})`)
-      navigate('/onboarding/users')
+      navigate('/hrms/employees')
     } catch (e) {
       toast.error(isNew ? 'Could not submit the employee' : 'Could not save the changes', message(e))
     } finally {
@@ -309,22 +309,6 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
 
   const codeShown = (v: string) => v || (apiEnabled ? 'Assigned on save' : '')
   const submitLabel = isNew ? 'Submit for approval' : 'Save changes'
-  const actions = (
-    <>
-      <Button variant="danger-outline" size="sm" icon="x" onClick={() => navigate('/onboarding/users')}>
-        Cancel
-      </Button>
-      <Button variant="secondary" size="sm" icon="checkCircle" onClick={onValidate}>
-        Validate
-      </Button>
-      <Button variant="secondary" size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft}>
-        Save draft
-      </Button>
-      <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={onSubmit}>
-        {submitLabel}
-      </Button>
-    </>
-  )
   const statusHint = apiEnabled
     ? 'Set by the server: new records start Pending; activate or deactivate from the employee record.'
     : 'Demo store: Save draft sets Pending, Submit sets Active.'
@@ -334,9 +318,8 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={isNew ? 'Onboard employee' : `Edit employee · ${emp.employeeCode}`}
-        breadcrumbs={[{ label: 'Employees', to: '/onboarding/users' }, ...(!isNew && emp.id ? [{ label: emp.fullName || emp.employeeCode, to: `/onboarding/users/${encodeURIComponent(emp.id)}` }] : [])]}
+        breadcrumbs={[{ label: 'Employees', to: '/hrms/employees' }, ...(!isNew && emp.id ? [{ label: emp.fullName || emp.employeeCode, to: `/hrms/employees/${encodeURIComponent(emp.id)}` }] : [])]}
         meta={!isNew || emp.id ? <ToneBadge map={EMP_TONE} value={emp.status} label={emp.status === 'Pending' ? 'Pending approval' : emp.status} /> : null}
-        actions={actions}
       />
       {!apiEnabled ? (
         <Alert tone="warning" className="mb-3 shrink-0">
@@ -357,7 +340,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
       <MenuDetailLayout
         detailRef={detailRef}
         menu={
-          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start">
+          <div className="flex min-h-0 flex-col gap-3 lg:max-h-full lg:self-start [&>nav]:self-stretch">
             <Card className="flex items-center gap-3 p-3">
               {emp.photoUrl ? <img src={emp.photoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <Avatar name={emp.fullName || 'New employee'} size={48} />}
               <div className="min-w-0 text-label">
@@ -428,11 +411,11 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
               </div>
               <input ref={photoRef} type="file" accept="image/*" className="sr-only" onChange={onPhoto} />
               <div className="flex gap-1">
-                <Button size="sm" variant="secondary" icon="image" onClick={() => photoRef.current?.click()}>
+                <Button size="sm" variant={emp.photoUrl ? 'edit-outline' : 'secondary'} icon="image" onClick={() => photoRef.current?.click()}>
                   {emp.photoUrl ? 'Replace' : 'Upload photo'}
                 </Button>
                 {emp.photoUrl ? (
-                  <Button size="sm" variant="danger-outline" onClick={() => set('photoUrl', '')}>
+                  <Button size="sm" variant="danger-outline" icon="trash" onClick={() => set('photoUrl', '')}>
                     Remove
                   </Button>
                 ) : null}
@@ -655,7 +638,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             title="5. Education / academic details"
             icon="fileText"
             action={
-              <Button size="sm" icon="plus" onClick={() => setEdu({ item: null })}>
+              <Button size="sm" variant="secondary" icon="plus" onClick={() => setEdu({ item: null })}>
                 Add education
               </Button>
             }
@@ -687,7 +670,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             description="Most recent first"
             icon="briefcase"
             action={
-              <Button size="sm" icon="plus" onClick={() => setExp({ item: null })}>
+              <Button size="sm" variant="secondary" icon="plus" onClick={() => setExp({ item: null })}>
                 Add experience
               </Button>
             }
@@ -720,7 +703,7 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
             title="7. Training and certifications"
             icon="star"
             action={
-              <Button size="sm" icon="plus" onClick={() => setTrn({ item: null })}>
+              <Button size="sm" variant="secondary" icon="plus" onClick={() => setTrn({ item: null })}>
                 Add training
               </Button>
             }
@@ -800,22 +783,20 @@ function FormPage({ initial, isNew }: { initial: Employee; isNew: boolean }) {
         {/* room after the last section so every section can reach the top and light up its menu item (as Security policy) */}
         <div aria-hidden className="hidden shrink-0 lg:block" style={{ height: 'max(0px, calc(100vh - 560px))' }} />
         {/* Bottom action bar (as the current form). 19.12.2026: pinned to the bottom while the sections scroll, as Security policy's save bar */}
-        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-          <Button size="sm" icon="arrowLeft" onClick={() => navigate('/onboarding/users')} variant="danger-outline">
-            Back to staff list
+        <div className={FORM_BAR}>
+          <Button icon="x" onClick={() => navigate('/hrms/employees')} disabled={!!busy} variant="danger-outline">
+            Cancel
           </Button>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" icon="checkCircle" onClick={onValidate}>
-              Validate form
-            </Button>
-            <Button size="sm" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft} variant="brand-outline">
-              Save draft
-            </Button>
-            <Button size="sm" icon="send" loading={busy === 'submit'} disabled={!!busy} onClick={onSubmit}>
-              {submitLabel}
-            </Button>
-          </div>
-        </Card>
+          <Button variant="secondary" icon="checkCircle" onClick={onValidate}>
+            Validate
+          </Button>
+          <Button icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={onDraft} variant="brand-outline">
+            Save draft
+          </Button>
+          <Button icon={isNew ? 'send' : 'check'} loading={busy === 'submit'} disabled={!!busy} onClick={onSubmit}>
+            {submitLabel}
+          </Button>
+        </div>
       </MenuDetailLayout>
 
       {edu ? (

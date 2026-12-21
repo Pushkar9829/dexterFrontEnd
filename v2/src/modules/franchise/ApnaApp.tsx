@@ -157,7 +157,7 @@ export function ApnaAppList() {
       header: 'Upload',
       cell: (r: Rec) =>
         r.pvcFileId ? (
-          <Button size="sm" variant="secondary" icon="eye" title={r.pvcFileName} onClick={(e: React.MouseEvent) => (e.stopPropagation(), void openStored(r.pvcFileId).catch((x) => toast.error('Could not open the PVC', message(x))))}>
+          <Button size="sm" variant="brand-outline" icon="eye" title={r.pvcFileName} onClick={(e: React.MouseEvent) => (e.stopPropagation(), void openStored(r.pvcFileId).catch((x) => toast.error('Could not open the PVC', message(x))))}>
             PVC
           </Button>
         ) : (
@@ -203,7 +203,7 @@ export function ApnaAppList() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        title={isReport ? 'Apna app registration report' : 'Franchise registrations'}
+        title={isReport ? 'Apna app registration report' : 'Apna App registration'}
         breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }] : undefined}
         singleLine
         info={isReport ? 'Apna app user registration report for site, franchise and master franchise.' : 'Apna app user registration details for site, franchise and master franchise.'}
@@ -361,7 +361,7 @@ export function ApnaAppRecord() {
 function NotFound({ local }: { local?: boolean }) {
   return (
     <div data-crisp-page className={CRISP_SCOPE}>
-      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna app registrations', to: '/projects/apna-app' }]} />
+      <PageHeader title="Registration not found" breadcrumbs={[{ label: 'Apna App registration', to: '/projects/apna-app' }]} />
       <EmptyState icon="search" title="No Apna app registration with this ID" description={local ? 'It may have been deleted, or it was saved in another browser (these entries are stored locally).' : 'It may have been deleted.'} action={<Link to="/projects/apna-app" className="text-body text-brand-700 hover:underline">Back to Apna app registrations</Link>} />
     </div>
   )
@@ -373,7 +373,7 @@ function ServerApnaRecord({ id, isNew }: { id: string; isNew: boolean }) {
     if (/not found/i.test(rec.error)) return <NotFound />
     return (
       <div data-crisp-page className={CRISP_SCOPE}>
-        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna app registrations', to: '/projects/apna-app' }]} />
+        <PageHeader title="Apna app registration" breadcrumbs={[{ label: 'Apna App registration', to: '/projects/apna-app' }]} />
         <ErrorState message={rec.error} onRetry={rec.reload} />
       </div>
     )
@@ -476,7 +476,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={isReport ? 'Apna app user details' : isNew ? 'New Apna app registration' : `Apna app registration · S.N. ${initial.sn}`}
-        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Master data', to: '/franchise' }, { label: 'Apna app registrations', to: listUrl }]}
+        breadcrumbs={isReport ? [{ label: 'Reports & MIS', to: '/reports' }, { label: 'Apna app registration report', to: listUrl }] : [{ label: 'Apna App registration', to: listUrl }]}
         meta={isReport ? <Badge tone="info">View only (report)</Badge> : ro ? <Badge tone="neutral">View only</Badge> : null}
       />
       <LocalOnlyNote />
@@ -537,7 +537,7 @@ function ApnaAppForm({ initial, isNew, onNewSn }: { initial: Rec; isNew: boolean
       </div>
       {/* 19.12.2026 (client): Cancel / save pinned to the bottom while the form scrolls — one format for every form */}
       <div className={`mt-4 ${FORM_BAR}`}>
-        <Button variant="danger-outline" icon={ro || isReport ? 'arrowLeft' : 'x'} disabled={!!saving} onClick={() => navigate(listUrl)}>
+        <Button variant={ro || isReport ? 'secondary' : 'danger-outline'} icon={ro || isReport ? 'arrowLeft' : 'x'} disabled={!!saving} onClick={() => navigate(listUrl)}>
           {isReport ? 'Back to report' : ro ? 'Back' : 'Cancel'}
         </Button>
           {!ro ? (

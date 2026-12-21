@@ -187,7 +187,7 @@ export default function ComposeDialog() {
               Close
             </Button>
             {allow('Create') && (!draftId || allow('Edit')) ? (
-              <Button variant="secondary" loading={busy === 'draft'} disabled={!!busy} onClick={saveDraft}>
+              <Button variant="brand-outline" icon="file" loading={busy === 'draft'} disabled={!!busy} onClick={saveDraft}>
                 Save draft
               </Button>
             ) : null}

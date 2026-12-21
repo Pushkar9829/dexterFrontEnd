@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
 import { onLiveChange } from '@/lib/live'
+import { getSession } from '@/lib/auth'
 import { ApiError, apiEnabled, get, patch as apiPatch, post, put } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { franchiseStore, STATE_CODE, type Franchise, type Tier } from './franchises'
@@ -647,15 +648,25 @@ export function toSite(x: Partial<Site> & { siteId: string; atmId: string; creat
 async function fetchAllPages<T>(path: string, query: Record<string, string | number | boolean | undefined> = {}): Promise<T[]> {
   const first = await get<ApiPage<T>>(path, { ...query, limit: 200, page: 1 })
   const out = [...first.items]
-  for (let p = 2; p <= Math.min(first.pages ?? 1, 50); p++) out.push(...(await get<ApiPage<T>>(path, { ...query, limit: 200, page: p })).items)
+  const last = Math.min(first.pages ?? 1, 50)
+  // the other pages, three at a time (order kept)
+  for (let p = 2; p <= last; p += 3) {
+    const group = [p, p + 1, p + 2].filter((n) => n <= last)
+    for (const r of await Promise.all(group.map((n) => get<ApiPage<T>>(path, { ...query, limit: 200, page: n })))) out.push(...r.items)
+  }
   return out
 }
 
 let sitesLoaded: Promise<boolean> | null = null
+let sitesAt = 0
+let networkAt = 0
+/** Asked for within the last few seconds: a page opening now uses that answer instead of asking again. */
+const justAsked = (at: number) => Date.now() - at < 5000
 /** Hydrate the Site Master from GET /sites (roles with Master Data access). Keeps the local store on 403. */
 export function loadSites(force = false): Promise<boolean> {
   if (!apiEnabled) return Promise.resolve(false)
   if (sitesLoaded && !force) return sitesLoaded
+  sitesAt = Date.now()
   sitesLoaded = fetchAllPages<Site>('/sites')
     .then((items) => {
       siteStore.set({ sites: items.map(toSite) })
@@ -808,6 +819,7 @@ let networkLoaded: Promise<boolean> | null = null
 export function loadNetwork(force = false): Promise<boolean> {
   if (!apiEnabled) return Promise.resolve(false)
   if (networkLoaded && !force) return networkLoaded
+  networkAt = Date.now()
   networkLoaded = fetchAllPages<ApiFranchise>('/franchises')
     .then((items) => {
       franchiseStore.set(items.map(toFranchise))
@@ -825,12 +837,86 @@ export function loadNetwork(force = false): Promise<boolean> {
 // Real time: once loaded, the Site Master and franchise network stores re-read on every change any user makes (site
 // status, steps, payout / account mapping, legal, installation and franchise data all feed them). Stores update in
 // place, so every list and record screen reading them shows the same values.
+// 21.12.2026: these are full downloads, so areas that never touch a site or franchise are skipped, the user's own
+// changes re-read at once and other people's at most every 20 seconds, and never two re-reads at the same time.
+const UNRELATED = /^(notifications|support|broadcast|files|setup-config|security|mail)(\/|$)/
+const OTHERS_GAP = 20_000
+let reading = false
+let readAgain = false
+let readAt = 0
+let readTimer: ReturnType<typeof setTimeout> | null = null
+async function rereadMasters() {
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = null
+  if (reading) {
+    readAgain = true
+    return
+  }
+  reading = true
+  readAt = Date.now()
+  await Promise.allSettled([sitesLoaded && loadSites(true), networkLoaded && loadNetwork(true)])
+  reading = false
+  if (readAgain) {
+    readAgain = false
+    void rereadMasters()
+  }
+}
 if (apiEnabled)
-  onLiveChange(() => {
-    const done = (p: Promise<boolean> | null) => p !== null
-    if (done(sitesLoaded)) void loadSites(true).catch(() => undefined)
-    if (done(networkLoaded)) void loadNetwork(true).catch(() => undefined)
+  onLiveChange((changes) => {
+    const related = changes.filter((c) => !UNRELATED.test(c.area))
+    if (!related.length || (!sitesLoaded && !networkLoaded)) return
+    const me = getSession()?.userId
+    if (related.some((c) => c.area === '*' || c.by === me)) void rereadMasters()
+    else readTimer ??= setTimeout(() => void rereadMasters(), Math.max(0, readAt + OTHERS_GAP - Date.now()))
   })
+
+// ── First load (21.12.2026) ──
+// Sites, franchises and dropdown values are read as soon as a screen uses them; on other screens they follow a few
+// seconds later in the background, so opening a page does not wait behind these large downloads.
+type MasterSlice = 'sites' | 'network' | 'categories'
+const BACKGROUND_MS = 5000
+let masterUser: string | null = null
+let masterRole = ''
+const used = new Set<MasterSlice>() // shown on screen before the profile arrived
+const asked = new Set<MasterSlice>()
+const firstLoad: Record<MasterSlice, () => Promise<unknown>> = {
+  sites: () => (masterRole === 'Franchisee' ? loadMySites() : loadSites().then((ok) => (ok ? undefined : loadSiteDirectory())).catch(() => loadSiteDirectory())),
+  network: () => (masterRole === 'Franchisee' ? Promise.resolve() : loadNetwork()),
+  categories: loadCategories,
+}
+function need(slice: MasterSlice) {
+  if (masterUser === null || asked.has(slice)) return
+  asked.add(slice)
+  // after the current render
+  queueMicrotask(() => void firstLoad[slice]().catch(() => undefined))
+}
+/** Called by the app shell once the user's profile and rights are known. */
+export function startMasterData(user: string, role: string) {
+  if (!apiEnabled || masterUser === user) return
+  masterUser = user
+  masterRole = role
+  sitesLoaded = networkLoaded = null // never show one user's lists to the next
+  asked.clear()
+  used.forEach(need)
+  setTimeout(() => masterUser === user && (['sites', 'network', 'categories'] as const).forEach(need), BACKGROUND_MS)
+}
+function loadWhenUsed<T>(store: { get: () => T; use: () => T }, slice: MasterSlice) {
+  const { get: read, use } = store
+  store.get = () => {
+    need(slice)
+    return read()
+  }
+  store.use = function (this: typeof store) {
+    used.add(slice)
+    return use.call(this)
+  }
+}
+if (apiEnabled) {
+  loadWhenUsed(siteStore, 'sites')
+  loadWhenUsed(networkStore, 'network')
+  loadWhenUsed(franchiseStore, 'network')
+  loadWhenUsed(categoryStore, 'categories')
+}
 
 /** Master-data audit (GET /audit?category=data, entities Site / Category / Franchise). */
 export async function loadMasterAudit() {
@@ -852,7 +938,7 @@ export function useMasterLoad(which: ('sites' | 'categories' | 'network' | 'audi
   useEffect(() => {
     if (!apiEnabled) return
     let alive = true
-    Promise.all(which.map((w) => (w === 'sites' ? loadSites(true) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(true) : loadMasterAudit())))
+    Promise.all(which.map((w) => (w === 'sites' ? loadSites(!justAsked(sitesAt)) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(!justAsked(networkAt)) : loadMasterAudit())))
       .then(() => alive && setState({ loading: false, error: null }))
       .catch((e: Error) => alive && setState({ loading: false, error: e.message }))
     return () => {

@@ -909,7 +909,7 @@ function TicketLine({ c, canEdit, onSaved }: { c: ApiComplaint; canEdit: boolean
       {canEdit && c.status === 'Open' ? (
         <span className="flex items-center gap-1.5">
           <input value={v} onChange={(e) => setV(e.target.value)} placeholder={c.ticketNo ? 'Change ticket no.' : 'Enter ticket no.'} className="h-8 w-44 rounded-md border border-line px-2 text-body" aria-label="Ticket number" />
-          <Button size="sm" variant="secondary" loading={busy} disabled={v.trim().length < 2} onClick={() => void save()}>
+          <Button icon="check" size="sm" variant="secondary" loading={busy} disabled={v.trim().length < 2} onClick={() => void save()}>
             Save
           </Button>
         </span>

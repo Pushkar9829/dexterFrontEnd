@@ -273,7 +273,7 @@ export default function TdsList() {
           open
           onClose={() => setActing(null)}
           title={`${acting.atmId || acting.franchiseName} · ${acting.id}`}
-          footer={<Button variant="secondary" onClick={() => setActing(null)}>Close</Button>}
+          footer={<Button icon="x" variant="secondary" onClick={() => setActing(null)}>Close</Button>}
         >
           <div className="space-y-3 text-body">
             <p className="text-muted">
@@ -281,17 +281,17 @@ export default function TdsList() {
             </p>
             <div className="flex flex-wrap gap-2">
               {acting.status === 'Active' && !acting.reviewedAt && apiEnabled && rights.verify ? (
-                <Button size="sm" disabled={acting.uploadedBy === actorName()} title={acting.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => (setReview(acting), setActing(null))}>
+                <Button icon="eye" size="sm" disabled={acting.uploadedBy === actorName()} title={acting.uploadedBy === actorName() ? 'The uploader cannot review their own document' : undefined} onClick={() => (setReview(acting), setActing(null))}>
                   Review
                 </Button>
               ) : null}
               {rights.create || rights.verify ? (
-                <Button size="sm" variant="secondary" icon={acting.status === 'Active' ? 'refresh' : 'upload'} onClick={() => navigate(acting.status === 'Active' ? `/operations/tds-letters/upload?replace=${acting.id}` : '/operations/tds-letters/upload')}>
+                <Button size="sm" variant="edit-outline" icon={acting.status === 'Active' ? 'refresh' : 'file'} onClick={() => navigate(acting.status === 'Active' ? `/operations/tds-letters/upload?replace=${acting.id}` : '/operations/tds-letters/upload')}>
                   {acting.status === 'Active' ? 'Replace' : 'Re-upload'}
                 </Button>
               ) : null}
               {acting.status === 'Active' && (rights.verify || rights.approve) ? (
-                <Button size="sm" variant="danger" onClick={() => (setWithdraw(acting), setActing(null))}>
+                <Button icon="trash" size="sm" variant="danger-outline" onClick={() => (setWithdraw(acting), setActing(null))}>
                   Withdraw
                 </Button>
               ) : null}
@@ -326,7 +326,7 @@ function WithdrawModal({ d, onClose }: { d: TdsDoc; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" loading={busy} onClick={() => void save()}>Withdraw</Button>
+          <Button icon="trash" variant="danger" loading={busy} onClick={() => void save()}>Withdraw</Button>
         </>
       }
     >
@@ -360,7 +360,7 @@ function ReviewModal({ d, onClose }: { d: TdsDoc; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Mark reviewed</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Mark reviewed</Button>
         </>
       }
     >

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get } from '@/lib/api'
 import { fetchAll } from '@/data/bizApi'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { fmtDate, rupees } from '~/lib/dates'
@@ -77,7 +77,7 @@ function FranchiseSd() {
   if (fr.error && !fr.data)
     return (
       <div>
-        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise' }]} />
+        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]} />
         <ErrorState title="Franchise not found or could not be loaded" message={fr.error} onRetry={fr.reload} />
       </div>
     )
@@ -96,11 +96,11 @@ function FranchiseSd() {
   }
 
   return (
-    <div>
+    <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title="Security deposits"
         breadcrumbs={[
-          { label: 'Master data', to: '/franchise' },
+          { label: 'Master data', to: '/franchise/master-data' },
           { label: f.name, to: `/franchise/master-data/${encodeURIComponent(f.frId)}` },
         ]}
         meta={<Badge tone="indigo">{TIER_SHORT[f.tier]}</Badge>}

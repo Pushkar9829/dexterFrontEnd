@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
 import { WF_MODULES } from '@/data/workflow'
-import { Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Badge, Button, CRISP_SCOPE, Card, CardHeader, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PIN_ACTIONS, PageHeader, Pagination, Select } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
@@ -15,6 +15,7 @@ import { usePageSize } from '~/lib/listState'
 import { apiEnabled, contactApi, errMsg, type ApiContact, type ContactBody } from './api'
 import { INITIAL_HIERARCHY, type EscalationLevel, type EscalationNode } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
+import { FilterField, ListToolbar } from '../workflow/shared'
 import { useMasterOptions } from '~/lib/masters'
 
 const LEVELS: EscalationLevel[] = ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5']
@@ -210,6 +211,7 @@ export default function EscalationHierarchy() {
     {
       key: 'x',
       header: 'Action',
+      ...PIN_ACTIONS,
       cell: (n: EscalationNode) => (
         <div className="flex items-center gap-0.5">
           <IconAction icon="eye" label="View contact details" onClick={() => setView(n)} />
@@ -221,14 +223,26 @@ export default function EscalationHierarchy() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Escalation contacts"
-        breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Escalation contacts' }]}
+        info={
+          <>
+            Configure multi-level escalation hierarchy, incident routing paths and key operational contacts.
+            {apiEnabled ? (
+              <>
+                {' '}A contact linked to workflow modules is also e-mailed when an overdue task of that module is escalated to the contact&apos;s level. Hours per level are set in{' '}
+                <Link to="/system-configuration/hierarchy" className="font-medium text-brand-700 hover:underline">Hierarchy &amp; escalation matrix</Link>.
+                {canWrite ? null : ' These are final and view only.'}
+              </>
+            ) : null}
+          </>
+        }
         actions={
           <>
             <Tabs
-              inline
+              chips
+              className="!mb-0"
               value={viewMode}
               onChange={(v: string) => setViewMode(v as 'table' | 'visual')}
               tabs={[
@@ -236,36 +250,38 @@ export default function EscalationHierarchy() {
                 { value: 'visual', label: 'Flow tree', icon: 'layers' },
               ]}
             />
-            <Button variant="secondary" icon="download" onClick={() => void exportCsv()}>Export</Button>
-            {canWrite ? <Button icon="plus" onClick={openCreate}>Add contact</Button> : null}
+            <Button size="sm" variant="secondary" icon="refresh" onClick={server.reload}>Refresh</Button>
+            {canWrite ? <Button size="sm" icon="plus" onClick={openCreate}>Add contact</Button> : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
-        Configure multi-level escalation hierarchy, incident routing paths and key operational contacts.
-        {apiEnabled ? (
-          <>
-            {' '}A contact linked to workflow modules is also e-mailed when an overdue task of that module is escalated to the contact&apos;s level. Hours per level are set in{' '}
-            <Link to="/setup/hierarchy" className="font-medium text-brand-700 hover:underline">Hierarchy &amp; escalation matrix</Link>.
-            {canWrite ? null : ' Only Super Admin and Admin can change contacts.'}
-          </>
-        ) : null}
-      </p>
       {apiEnabled ? null : <SampleDataNote what="The escalation hierarchy" />}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-          <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search contact, role, category…" />
-          <Select className="w-full sm:w-56" value={f.get('level')} onChange={ev((v) => f.set('level', v))} aria-label="Escalation level">
-            <option value="">All escalation levels</option>
-            {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_OPTION[l]}</option>)}
-          </Select>
-          <Select className="w-full sm:w-64" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Incident category">
-            <option value="">All incident categories</option>
-            {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </Select>
-          {f.active ? <Button variant="ghost" size="sm" icon="x" onClick={f.clear}>Clear</Button> : null}
-        </div>
+        <ListToolbar
+          count={filtered.length}
+          total={nodes.length}
+          noun={['contact', 'contacts']}
+          search={search}
+          onSearch={(v) => f.set('q', v)}
+          placeholder="Search contact, role, category"
+          filterCount={[f.get('level'), f.get('category')].filter(Boolean).length}
+          onReset={f.clear}
+          onExport={() => void exportCsv()}
+        >
+          <FilterField label="Escalation level">
+            <Select value={f.get('level')} onChange={ev((v) => f.set('level', v))} aria-label="Escalation level">
+              <option value="">All escalation levels</option>
+              {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_OPTION[l]}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Incident category">
+            <Select value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Incident category">
+              <option value="">All incident categories</option>
+              {categories.filter((c) => !c.inactive).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </Select>
+          </FilterField>
+        </ListToolbar>
         {server.error ? (
           <ErrorState message={server.error} onRetry={server.reload} />
         ) : viewMode === 'table' ? (
@@ -353,7 +369,7 @@ export default function EscalationHierarchy() {
         footer={
           <>
             <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add contact'}</Button>
+            <Button icon="check" loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add contact'}</Button>
           </>
         }
       >

@@ -1,28 +1,16 @@
 import { lazy } from 'react'
 import { Route } from 'react-router-dom'
-const LegalData = lazy(() => import('./LegalData'))
-const SiteRecord = lazy(() => import('./SiteRecord'))
-const DocumentDetail = lazy(() => import('./DocumentDetail'))
-const DocumentAudit = lazy(() => import('./DocumentAudit'))
 const FranchiseeApp = lazy(() => import('./FranchiseeApp'))
-const LegalHub = lazy(() => import('./LegalHub'))
 const AddLoi = lazy(() => import('./AddLoi'))
 const LoiList = lazy(() => import('./LoiList'))
 const AffidavitList = lazy(() => import('./AffidavitList'))
 const AddAffidavit = lazy(() => import('./AddAffidavit'))
 const AgreementList = lazy(() => import('./AgreementList'))
 const AddAgreement = lazy(() => import('./AddAgreement'))
-const PvcList = lazy(() => import('./PvcList'))
-const PvcForm = lazy(() => import('./PvcForm'))
-const PvcRecord = lazy(() => import('./PvcRecord'))
 const FmChecksList = lazy(() => import('./FmChecksList'))
 const FmChecksForm = lazy(() => import('./FmChecksForm'))
 const FmChecksRecord = lazy(() => import('./FmChecksRecord'))
-const OtherDocList = lazy(() => import('./OtherDocList'))
-const OtherDocForm = lazy(() => import('./OtherDocForm'))
-const OtherDocRecord = lazy(() => import('./OtherDocRecord'))
 export const legalRoutes = [
-  <Route key="legal" path="/legal" element={<LegalHub />} />,
   <Route key="legal-loi-new" path="/legal/loi/new" element={<AddLoi />} />,
   <Route key="legal-loi-add" path="/legal/loi/add" element={<AddLoi />} />,
   <Route key="legal-loi" path="/legal/loi" element={<LoiList />} />,
@@ -42,20 +30,6 @@ export const legalRoutes = [
   <Route key="legal-cheques-edit" path="/legal/cheques/:id/edit" element={<FmChecksForm />} />,
   <Route key="legal-cheques-detail" path="/legal/cheques/:id" element={<FmChecksRecord />} />,
   <Route key="legal-cheques" path="/legal/cheques" element={<FmChecksList />} />,
-  <Route key="legal-pvc-new" path="/legal/pvc/new" element={<PvcForm />} />,
-  <Route key="legal-pvc-add" path="/legal/pvc/add" element={<PvcForm />} />,
-  <Route key="legal-pvc-edit" path="/legal/pvc/:id/edit" element={<PvcForm />} />,
-  <Route key="legal-pvc-detail" path="/legal/pvc/:id" element={<PvcRecord />} />,
-  <Route key="legal-pvc" path="/legal/pvc" element={<PvcList />} />,
-  <Route key="legal-other-new" path="/legal/other-documents/new" element={<OtherDocForm />} />,
-  <Route key="legal-other-add" path="/legal/other-documents/add" element={<OtherDocForm />} />,
-  <Route key="legal-other-edit" path="/legal/other-documents/:id/edit" element={<OtherDocForm />} />,
-  <Route key="legal-other-detail" path="/legal/other-documents/:id" element={<OtherDocRecord />} />,
-  <Route key="legal-other" path="/legal/other-documents" element={<OtherDocList />} />,
-  <Route key="legal-data" path="/legal/data" element={<LegalData />} />,
-  <Route key="legal-site" path="/legal/:siteId" element={<SiteRecord />} />,
-  <Route key="legal-doc" path="/legal/:siteId/documents/:docId" element={<DocumentDetail />} />,
-  <Route key="legal-doc-audit" path="/legal/:siteId/documents/:docId/audit" element={<DocumentAudit />} />,
   <Route key="franchisee-app" path="/franchisee-app" element={<FranchiseeApp />} />,
   <Route key="franchisee-app-doc" path="/franchisee-app/:docId" element={<FranchiseeApp />} />,
 ]

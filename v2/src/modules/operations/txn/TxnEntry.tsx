@@ -290,7 +290,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <DropZone className="min-w-64 flex-1" label="Choose CSV" hint="Drop a .csv file here or click to choose" onFile={load} />
-            <Button
+            <Button icon="plus"
               variant="secondary"
               size="sm"
               onClick={() => {
@@ -317,7 +317,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
             />
           </Field>
           <div className="flex justify-end">
-            <Button loading={busy && !rows} disabled={!text.trim()} onClick={() => void preview()}>
+            <Button icon="check" loading={busy && !rows} disabled={!text.trim()} onClick={() => void preview()}>
               Validate rows
             </Button>
           </div>
@@ -329,7 +329,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
             title={`2 · Preview: ${ok} valid, ${rows.length - ok} with errors`}
             description="Rows with errors are rejected and listed in the batch log; valid rows go to Pending verification."
             action={
-              <Button loading={busy} disabled={!ok} onClick={() => void commit()}>
+              <Button icon="file" loading={busy} disabled={!ok} onClick={() => void commit()}>
                 Import {ok} row(s)
               </Button>
             }

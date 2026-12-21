@@ -20,8 +20,8 @@ export const MODULE_SCREEN: Record<string, string> = {
   'Work Management': '/tasks/my',
   'Reports & MIS': '/reports',
   HRMS: '/hrms',
-  Franchise: '/franchise',
+  Franchise: '/franchise/master-data',
   'Master Data': '/projects/site-master',
-  Uploads: '/operations/franchise-uploads',
+  Uploads: '/franchise/uploads',
 }
 export const screenFor = (module?: string) => (module && MODULE_SCREEN[module]) || '/dashboard'

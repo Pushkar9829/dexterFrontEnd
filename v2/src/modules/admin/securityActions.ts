@@ -39,14 +39,14 @@ export function runAccountAction(kind: AccountAction, acc: SecurityAccount, reas
         return apiRun(securityApi.unlock(acc.id, r), `${acc.name} unlocked.`)
       case 'password':
         return securityApi
-          .resetPassword(acc.id)
+          .resetPassword(acc.id, r)
           .then((pw) => (pw ? onPassword(pw) : toast(`Temporary password issued to ${acc.name}.`)))
           .catch((e: Error) => toast(e.message, 'error'))
       case 'mfa':
         return apiRun(securityApi.resetMfa(acc.id, reason), `MFA reset for ${acc.name}. Sessions ended; the code is asked and re-enrolled at the next sign-in.`)
       case 'logout':
         // Awaited (the shared helper fires and forgets, so it reported "ended" before the server answered).
-        return endUserSessionsApi(acc.id, acc.name)
+        return endUserSessionsApi(acc.id, acc.name, r)
     }
   }
   switch (kind) {
@@ -112,20 +112,20 @@ export function runDeviceAction(kind: DeviceAction, d: Device, user: string, rea
   const who = actor()
   if (apiEnabled) {
     // Server enforces maker-checker (you cannot approve your own device) and audits the decision.
-    const call = kind === 'approve' ? securityApi.approveDevice(d.id) : kind === 'reject' ? securityApi.rejectDevice(d.id) : securityApi.deactivateDevice(d.id)
+    const call = kind === 'approve' ? securityApi.approveDevice(d.id, reason || undefined) : kind === 'reject' ? securityApi.rejectDevice(d.id, reason) : securityApi.deactivateDevice(d.id, reason)
     return apiRun(call, kind === 'approve' ? `${d.model} approved for ${user}.` : kind === 'reject' ? `Device request rejected for ${user}.` : `${d.model} deactivated.`)
   }
   const sec = securityStore.get()
   if (kind === 'approve') {
-    const old = sec.devices.filter((x) => x.accountId === d.accountId && x.id !== d.id && x.status === 'Registered')
+    const old = !policyStore.get().deviceBinding ? [] : sec.devices.filter((x) => x.accountId === d.accountId && x.id !== d.id && x.status === 'Registered')
     securityStore.set((s) => ({
       ...s,
-      devices: s.devices.map((x) => (x.id === d.id ? { ...x, status: 'Registered', approvedBy: who } : x.accountId === d.accountId && x.status === 'Registered' ? { ...x, status: 'Deactivated' } : x)),
+      devices: s.devices.map((x) => (x.id === d.id ? { ...x, status: 'Registered', approvedBy: who } : old.some((o) => o.id === x.id) ? { ...x, status: 'Deactivated' } : x)),
       alerts: s.alerts.map((a) => (a.accountId === d.accountId && a.kind === 'Unauthorized device change' && a.status !== 'Resolved' ? { ...a, status: 'Resolved' } : a)),
     }))
     logSecurity({ actor: who, action: 'Device change approved', target: d.accountId, detail: `${user}: ${d.model} (${d.id}) registered; old device(s) deactivated: ${old.map((o) => `${o.model} (${o.id})`).join(', ') || 'none'}${reason ? ` — ${reason}` : ''}` })
-    terminateUserSessions(d.accountId, who, 'Device change approved')
-    toast(`${d.model} approved for ${user}. Old device deactivated.`)
+    if (old.length) terminateUserSessions(d.accountId, who, 'Device change approved')
+    toast(`${d.model} approved for ${user}.${old.length ? ' Old device deactivated.' : ''}`)
   } else if (kind === 'reject') {
     securityStore.set((s) => ({ ...s, devices: s.devices.map((x) => (x.id === d.id ? { ...x, status: 'Rejected' } : x)) }))
     logSecurity({ actor: who, action: 'Device change rejected', target: d.accountId, detail: `${user}: ${d.model} (${d.id}) — ${reason}` })
@@ -141,24 +141,17 @@ export function runDeviceAction(kind: DeviceAction, d: Device, user: string, rea
 
 // ── Sessions ─────────────────────────────────────────────────────────────
 /** API mode: end every live session of a user and report success only once the server has ended them. */
-function endUserSessionsApi(accountId: string, name: string) {
-  const live = securityStore.get().sessions.filter((x) => x.accountId === accountId && x.status !== 'Terminated')
-  if (!live.length) {
-    toast(`${name} had no live session.`, 'info')
-    return Promise.resolve()
-  }
-  return apiRun(Promise.all(live.map((x) => securityApi.terminateSession(x.id))), `${live.length} session(s) of ${name} ended.`)
+function endUserSessionsApi(accountId: string, name: string, reason?: string) {
+  return securityApi
+    .terminateUserSessions(accountId, reason)
+    .then((n) => (n ? toast(`${n} ${n === 1 ? 'session' : 'sessions'} of ${name} ended.`) : toast(`${name} had no live session.`, 'info')))
+    .catch((e: Error) => toast(e.message || 'Could not end the sessions.', 'error'))
 }
 
 export function endSessions(kind: 'one' | 'all', s: ActiveSession, reason: string) {
   if (apiEnabled) {
-    if (kind === 'all') return endUserSessionsApi(s.accountId, s.name)
-    const cur = securityStore.get().sessions.find((x) => x.id === s.id)
-    if (!cur || cur.status === 'Terminated') {
-      toast('Session was already ended.', 'info')
-      return Promise.resolve()
-    }
-    return apiRun(securityApi.terminateSession(s.id), `Session ${s.id} ended.`)
+    if (kind === 'all') return endUserSessionsApi(s.accountId, s.name, reason)
+    return apiRun(securityApi.terminateSession(s.id, reason), `Session ${s.id} ended.`)
   }
   const who = actor()
   if (kind === 'one') {
@@ -175,9 +168,8 @@ export function endSessions(kind: 'one' | 'all', s: ActiveSession, reason: strin
 export type AlertAction = 'ack' | 'resolve' | 'block'
 export function runAlertAction(kind: AlertAction, a: SecurityAlert, note: string) {
   if (apiEnabled) {
-    // No "block" endpoint on the backend: blocking from an alert disables the login (ends its sessions).
-    if (kind === 'block') return apiRun(securityApi.disableUser(a.accountId, `Blocked from alert ${a.id}: ${note}`).then(() => (a.status === 'Open' ? securityApi.setAlertStatus(a.id, 'Acknowledged') : undefined)), `${a.name} disabled and signed out.`)
-    return apiRun(securityApi.setAlertStatus(a.id, kind === 'ack' ? 'Acknowledged' : 'Resolved'), `${a.id} ${kind === 'ack' ? 'acknowledged' : 'resolved'}.`)
+    if (kind === 'block') return apiRun(securityApi.blockUser(a.accountId, `Blocked from alert ${a.id}: ${note}`).then(() => (a.status === 'Open' ? securityApi.setAlertStatus(a.id, 'Acknowledged', `Account blocked: ${note}`) : undefined)), `${a.name} blocked and signed out.`)
+    return apiRun(securityApi.setAlertStatus(a.id, kind === 'ack' ? 'Acknowledged' : 'Resolved', note), `${a.id} ${kind === 'ack' ? 'acknowledged' : 'resolved'}.`)
   }
   const setStatus = (status: SecurityAlert['status'], n: string) => {
     securityStore.set((s) => ({ ...s, alerts: s.alerts.map((x) => (x.id === a.id ? { ...x, status } : x)) }))

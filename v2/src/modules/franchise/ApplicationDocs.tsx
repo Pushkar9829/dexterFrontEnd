@@ -131,7 +131,7 @@ export function AppDocuments({ appId, form }: { appId: string; form: Record<stri
                         <Button size="sm" variant="brand-outline" icon="eye" onClick={() => openFile(d.fileId!).catch((e) => toast.error('Could not open the file', message(e)))}>
                           View
                         </Button>
-                        <Button size="sm" variant="ghost" icon="download" onClick={() => downloadFile(d.fileId!, d.name).catch((e) => toast.error('Could not download the file', message(e)))}>
+                        <Button size="sm" variant="secondary" icon="download" onClick={() => downloadFile(d.fileId!, d.name).catch((e) => toast.error('Could not download the file', message(e)))}>
                           Download
                         </Button>
                       </div>
@@ -203,7 +203,7 @@ export function GstCard({ appId, gst, formGstin, onChanged }: { appId: string; g
               <Button variant="success-outline" size="sm" icon="check" loading={busy === 'verify'} disabled={!!busy} onClick={() => run('verify', () => post(`/onboarding/applications/${enc}/gst/verify`, { approve: true }), 'GST certificate verified')}>
                 Verify GST
               </Button>
-              <Button size="sm" variant="secondary" icon="x" disabled={!!busy} onClick={() => setRejecting(true)}>
+              <Button size="sm" variant="danger-outline" icon="x" disabled={!!busy} onClick={() => setRejecting(true)}>
                 Not accepted
               </Button>
             </div>

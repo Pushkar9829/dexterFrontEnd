@@ -195,7 +195,7 @@ export default function WlaIndentPage() {
                 ))}
               </Select>
               <SearchInput className="w-60 min-w-40 shrink" value={draft} onChange={setDraft} placeholder="Search indent no., ATM, FR name, mobile, branch, Sol ID, reference…" aria-label="Search" />
-              <Button type="submit" size="sm" variant="secondary" className="shrink-0">
+              <Button icon="search" type="submit" size="sm" variant="secondary" className="shrink-0">
                 Apply
               </Button>
               <FiltersButton
@@ -388,7 +388,7 @@ function EditByAtm({ onClose, onOpen }: { onClose: () => void; onOpen: (r: WlaIn
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="brand-outline" loading={busy} onClick={() => void go()}>
+          <Button icon="eye" variant="brand-outline" loading={busy} onClick={() => void go()}>
             Open indent
           </Button>
         </>
@@ -503,11 +503,11 @@ function IndentForm({ row, wlas, onClose, onSaved, onSwitch }: { row: WlaIndentR
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant={row ? 'primary' : 'secondary'} loading={busy} onClick={() => void save(false)}>
+          <Button icon="check" variant={row ? 'primary' : 'secondary'} loading={busy} onClick={() => void save(false)}>
             Save
           </Button>
           {row ? null : (
-            <Button loading={busy} onClick={() => void save(true)}>
+            <Button icon="check" loading={busy} onClick={() => void save(true)}>
               Save &amp; submit
             </Button>
           )}
@@ -642,7 +642,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
       footer={
         r ? (
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button icon="x" variant="secondary" onClick={onClose}>
               Close
             </Button>
             {can.create && (s === 'Draft' || s === 'Rejected') ? (
@@ -651,16 +651,16 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
               </Button>
             ) : null}
             {can.create && (s === 'Draft' || s === 'Rejected') ? (
-              <Button loading={busy} onClick={() => void run('submit', {}, `${r.indentId} raised`)}>
+              <Button icon="send" loading={busy} onClick={() => void run('submit', {}, `${r.indentId} raised`)}>
                 Submit
               </Button>
             ) : null}
-            {s === 'Raised' && can.create ? <Button variant="secondary" onClick={() => open('revise')}>Revise amount</Button> : null}
-            {s === 'Raised' && chainReview ? <Button variant="secondary" onClick={() => open('review')}>Review</Button> : null}
-            {s === 'Raised' && chainReject ? <Button variant="danger" onClick={() => open('reject')}>Reject</Button> : null}
-            {s === 'Raised' && chainApprove ? <Button onClick={() => open('approve')}>Approve</Button> : null}
-            {s === 'Approved' && can.process ? <Button onClick={() => open('issue')}>Record issue</Button> : null}
-            {s === 'Issued' && can.process ? <Button onClick={() => open('withdraw')}>Record withdrawal</Button> : null}
+            {s === 'Raised' && can.create ? <Button icon="edit" variant="edit-outline" onClick={() => open('revise')}>Revise amount</Button> : null}
+            {s === 'Raised' && chainReview ? <Button icon="eye" variant="brand-outline" onClick={() => open('review')}>Review</Button> : null}
+            {s === 'Raised' && chainReject ? <Button icon="x" variant="danger-outline" onClick={() => open('reject')}>Reject</Button> : null}
+            {s === 'Raised' && chainApprove ? <Button icon="check" variant="success-outline" onClick={() => open('approve')}>Approve</Button> : null}
+            {s === 'Approved' && can.process ? <Button icon="check" onClick={() => open('issue')}>Record issue</Button> : null}
+            {s === 'Issued' && can.process ? <Button icon="check" onClick={() => open('withdraw')}>Record withdrawal</Button> : null}
           </>
         ) : null
       }
@@ -734,7 +734,7 @@ function IndentView({ id, onClose, onEdit, onChanged }: { id: string; onClose: (
                 <Button variant="danger-outline" icon="x" size="sm" onClick={() => setAct(null)}>
                   Cancel
                 </Button>
-                <Button size="sm" variant={act === 'reject' ? 'danger' : 'primary'} loading={busy} onClick={() => void confirm()}>
+                <Button icon="check" size="sm" variant={act === 'reject' ? 'danger' : 'primary'} loading={busy} onClick={() => void confirm()}>
                   Confirm
                 </Button>
               </div>

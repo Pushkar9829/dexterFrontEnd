@@ -6,6 +6,7 @@
 // The same function filters the real menu (AppShell) and the "View as this user" preview (Access control), so the
 // preview equals the menu that user gets.
 import { oldPath } from './pathMoves'
+import { toAccessPath } from '@/lib/pathAlias'
 import { routeBlock, type Role } from '@/lib/rbac'
 import { allows, engineActive, getAccessCatalog, modulesForPath, type AccessCatalogModule, type AccessEffective } from '@/lib/access'
 import type { NavGroup, NavLink } from './nav'
@@ -28,7 +29,7 @@ const FRANCHISEE_WEB = ['/user', '/dashboard', '/governance/privacy/my']
  * govern this path (the caller uses the legacy rule).
  */
 export function engineBlock(path: string, s: AccessSubject, mods: AccessCatalogModule[] | null = getAccessCatalog()): string | null | undefined {
-  const p = clean(path)
+  const p = toAccessPath(clean(path))
   if (s.superAdmin) return null
   if (s.role === 'Franchisee' && p !== '/' && !FRANCHISEE_WEB.some((x) => under(p, x)))
     return 'Franchise users use the mobile application. Only your profile, dashboard and privacy requests are available on the web portal.'

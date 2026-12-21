@@ -3,14 +3,15 @@
 // wfApi (POST / PATCH /workflow/templates, POST …/status) and waits for the server before confirming.
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { apiEnabled } from '@/lib/api'
+import { apiEnabled, get } from '@/lib/api'
 import { can, useRole } from '@/lib/rbac'
 import {
-  TEMPLATE_VARS, WF_EVENTS, WF_MODULES, actorName, activeEmployee, chainFor, logAudit, nowIso, templateStore, useHierarchy, useTemplates, useWorkflow, useWorkflowLoad, wfApi, wfStore, wid,
+  TEMPLATE_VARS, toEmail, type ApiEmail, WF_EVENTS, WF_MODULES, actorName, activeEmployee, chainFor, logAudit, nowIso, templateStore, useHierarchy, useTemplates, useWorkflow, useWorkflowLoad, wfApi, wfStore, wid,
   type EmailLog, type EmailTemplate, type Employee, type HierarchyLevel, type WfEvent, type WfModule,
 } from '@/data/workflow'
-import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { Alert, Button, CRISP_SCOPE, Card, CardHeader, EmptyState, FORM_BAR, Field, Input, LinkButton, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
+import { useApi } from '~/lib/useApi'
 import { StatusBadge, crumbs, fmtDT, val } from './shared'
 
 type Form = Omit<EmailTemplate, 'version' | 'history' | 'module' | 'event' | 'reminderEveryHours' | 'to'> & {
@@ -35,7 +36,8 @@ const SAMPLE: Record<string, string> = {
   Current_Status: 'Pending Approval', Pending_Action: 'Admin approval', Escalation_Level: '1', Portal_Link: 'https://erp.dexterindia.in/', Task_ID: 'TSK-DEMO01',
 }
 const fill = (txt: string, vars: Record<string, string>) => txt.replace(/\{([A-Za-z_]+)\}/g, (m, k: string) => vars[k] ?? m)
-const unknownVars = (txt: string) => [...txt.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => `{${m[1]}}`).filter((v) => !TEMPLATE_VARS.includes(v))
+const varsIn = (txt: string) => [...new Set([...txt.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => `{${m[1]}}`))]
+const unknownVars = (txt: string, allowed: string[]) => varsIn(txt).filter((v) => !allowed.includes(v))
 
 /** Resolve a hierarchy role to an employee for the module's owner chain (preview + test email only). */
 function resolveRole(role: string, chain: Employee[]): { label: string; email: string } | null {
@@ -79,7 +81,7 @@ export default function EmailTemplateForm() {
   if (code && !existing) {
     if (load.loading) return <Loading label="Loading template…" />
     return (
-      <div className="space-y-4">
+      <div data-crisp-page className={CRISP_SCOPE}>
         <PageHeader title={code} breadcrumbs={bc} />
         <Card>
           <EmptyState
@@ -103,7 +105,14 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
   const editable = existing ? can('Edit', role) : can('Create', role)
   const templates = useTemplates()
   const h = useHierarchy()
-  const { emails } = useWorkflow()
+  const { emails: storeEmails } = useWorkflow() // test emails sent from this page (and everything without a server)
+  const sentMails = useApi(() => (apiEnabled && existing ? get<{ items: ApiEmail[] }>('/workflow/emails', { templateCode: existing.code, limit: 50 }) : Promise.resolve(null)), [existing?.code])
+  const emails = useMemo(() => {
+    const own = (sentMails.data?.items ?? []).map(toEmail)
+    return own.length ? [...storeEmails.filter((e) => !own.some((o) => o.id === e.id)), ...own].sort((a, b) => b.at.localeCompare(a.at)) : storeEmails
+  }, [storeEmails, sentMails.data])
+  // A system template may use variables of its own (e.g. {Signed_Step} on the approval-chain mail): those stay valid for it.
+  const vars = useMemo(() => [...TEMPLATE_VARS, ...unknownVars(existing ? `${existing.subject}\n${existing.body}` : '', TEMPLATE_VARS)], [existing])
   const [draft] = useState(() => readDraft(existing?.code))
   const [f, setF] = useState<Form>(() => draft?.form ?? (existing ? toForm(existing) : EMPTY))
   const [draftAt, setDraftAt] = useState<string | undefined>(draft?.at)
@@ -149,9 +158,9 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
     if (!f.event) e.event = 'Select the trigger event.'
     if (!f.subject.trim()) e.subject = 'Subject is required.'
     else if (f.subject.length > 200) e.subject = 'Keep the subject within 200 characters.'
-    else if (unknownVars(f.subject).length) e.subject = `Unknown variable(s): ${unknownVars(f.subject).join(', ')}`
+    else if (unknownVars(f.subject, vars).length) e.subject = `Unknown variable(s): ${unknownVars(f.subject, vars).join(', ')}`
     if (!f.body.trim()) e.body = 'Email body is required.'
-    else if (unknownVars(f.body).length) e.body = `Unknown variable(s): ${unknownVars(f.body).join(', ')}`
+    else if (unknownVars(f.body, vars).length) e.body = `Unknown variable(s): ${unknownVars(f.body, vars).join(', ')}`
     if (!f.to) e.to = 'Select the hierarchy-based recipient.'
     if (f.cc.some((c) => f.bcc.includes(c))) e.bcc = 'A recipient cannot be in both CC and BCC.'
     if (!forTest) {
@@ -263,21 +272,20 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
   ]
 
   return (
-    <div className="space-y-4">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={existing ? existing.name : 'New email template'}
         breadcrumbs={crumbs({ label: 'Email templates', to: '/setup/email-templates' })}
         meta={existing ? <><span className="text-xs text-muted">{existing.code} · v{existing.version}</span><StatusBadge s={existing.status} /></> : null}
-        actions={<Button variant="secondary" icon="arrowLeft" onClick={() => nav('/setup/email-templates')}>Back</Button>}
+        info={existing ? undefined : 'Define when the email goes out, to which hierarchy level, and with what content.'}
       />
-      {!existing ? <p className="-mt-2 text-xs text-muted">Define when the email goes out, to which hierarchy level, and with what content.</p> : null}
 
       {draftAt ? (
-        <Alert tone="warning" action={<Button size="sm" variant="danger-outline" icon="x" onClick={discardDraft}>Discard draft</Button>}>
+        <Alert tone="warning" className="mb-3" action={<Button size="sm" variant="danger-outline" icon="x" onClick={discardDraft}>Discard draft</Button>}>
           Unsubmitted draft saved {fmtDT(draftAt)}. The live template is unchanged until you submit.
         </Alert>
       ) : null}
-      {!editable ? <Alert tone="info">Read-only: your role cannot change email templates.</Alert> : null}
+      {!editable ? <Alert tone="info" className="mb-3">Read-only: your role cannot change email templates.</Alert> : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-4">
@@ -312,11 +320,11 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
           </Card>
 
           <Card>
-            <CardHeader title="2 · Subject & body" description="Click a variable to insert it at the cursor" />
+            <CardHeader title="2 · Subject & body" />
             <div className="space-y-4 p-4">
               <p className="text-xs text-muted">Click a variable to insert it where the cursor is (subject or body). Values are fetched from the module record at send time.</p>
               <div className="flex flex-wrap gap-1.5">
-                {TEMPLATE_VARS.map((v) => (
+                {vars.map((v) => (
                   <button key={v} type="button" disabled={!editable} onClick={() => insertVar(v)} className="rounded-md border border-brand-100 bg-brand-50 px-2 py-1 font-mono text-caption text-brand-700 hover:bg-brand-100 disabled:opacity-50">
                     {v}
                   </button>
@@ -365,13 +373,6 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
                 </Select>
               </Field>
             </fieldset>
-          </Card>
-
-          <Card className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-            <Button variant="secondary" icon="arrowLeft" onClick={() => nav('/setup/email-templates')}>Back</Button>
-            <Button variant="secondary" icon="send" disabled={!editable || busy} onClick={sendTest}>Send test email</Button>
-            <Button variant="secondary" icon="file" disabled={!editable || busy} onClick={saveDraft}>Save draft</Button>
-            <Button icon="shield" loading={busy} disabled={!editable} onClick={() => void submit()}>Submit</Button>
           </Card>
         </div>
 
@@ -464,8 +465,20 @@ function TemplateEditor({ existing }: { existing?: EmailTemplate }) {
         </div>
       </div>
 
+      {/* 21.12.2026 (design system 8): Cancel left, then the saves, pinned to the bottom */}
+      <div className={`${FORM_BAR} mt-4`}>
+        {editable ? (
+          <Button variant="danger-outline" icon="x" onClick={() => nav('/setup/email-templates')}>Cancel</Button>
+        ) : (
+          <Button variant="secondary" icon="arrowLeft" onClick={() => nav('/setup/email-templates')}>Back</Button>
+        )}
+        <Button variant="secondary" icon="send" disabled={!editable || busy} onClick={sendTest}>Send test email</Button>
+        <Button variant="brand-outline" icon="file" disabled={!editable || busy} onClick={saveDraft}>Save draft</Button>
+        <Button icon="check" loading={busy} disabled={!editable} onClick={() => void submit()}>Submit</Button>
+      </div>
+
       {testMail ? (
-        <Modal open title="Test email logged" description={`${testMail.id} · ${testMail.status} · ${fmtDT(testMail.at)}`} onClose={() => setTestMail(null)} size="xl" footer={<Button onClick={() => setTestMail(null)}>Close</Button>}>
+        <Modal open title="Test email logged" description={`${testMail.id} · ${testMail.status} · ${fmtDT(testMail.at)}`} onClose={() => setTestMail(null)} size="xl" footer={<Button variant="secondary" onClick={() => setTestMail(null)}>Close</Button>}>
           <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-y-1.5 text-label">
             <dt className="font-semibold text-muted">Template</dt>
             <dd>{testMail.templateCode} · v{testMail.templateVersion}</dd>

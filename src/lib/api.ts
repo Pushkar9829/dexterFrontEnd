@@ -82,12 +82,34 @@ export class PendingApprovalError extends ApiError {
 export const isPendingApproval = (e: unknown): e is PendingApprovalError => e instanceof PendingApprovalError
 
 let refreshing: Promise<boolean> | null = null
+const sessionOf = (t: Tokens | null) => t?.refreshToken.split('.')[0]
+/**
+ * Another tab of this browser may have renewed the same sign-in already: take its newer tokens. Presenting our old
+ * refresh token again would look like token theft to the server, which then ends the session (REFRESH_REUSE).
+ */
+function adoptNewerTokens(): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TK) ?? 'null') as Tokens | null
+    if (!saved || !tokens || saved.refreshToken === tokens.refreshToken || sessionOf(saved) !== sessionOf(tokens)) return false
+    tokens = saved
+    return true
+  } catch {
+    return false
+  }
+}
+/** One tab at a time (Web Locks: https and localhost); browsers without it just run. */
+const oneTabAtATime = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('dexter.api.refresh', fn) as Promise<T>) : fn())
 async function refreshTokens(): Promise<boolean> {
   if (!tokens) return false
-  refreshing ??= (async () => {
+  refreshing ??= oneTabAtATime(async () => {
     try {
-      const r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: tokens!.refreshToken, deviceId: deviceId() }) })
+      if (adoptNewerTokens() && tokens!.expiresAt - Date.now() > 30_000) return true
+      if (!tokens) return false
+      const r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: tokens.refreshToken, deviceId: deviceId() }) })
       if (!r.ok) {
+        if (adoptNewerTokens()) return true
+        // server restarting or busy: keep the sign-in and try again with the next request
+        if (r.status >= 500 || r.status === 429) return false
         setTokens(null)
         return false
       }
@@ -98,7 +120,7 @@ async function refreshTokens(): Promise<boolean> {
     } finally {
       setTimeout(() => (refreshing = null), 0)
     }
-  })()
+  })
   return refreshing
 }
 
@@ -126,7 +148,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
       setTokens(null)
       sessionEnded.forEach((f) => f(code))
     } else if (await refreshTokens()) res = await doFetch()
-    else sessionEnded.forEach((f) => f('UNAUTHORIZED'))
+    else if (!tokens) sessionEnded.forEach((f) => f('UNAUTHORIZED')) // refused; a server that did not answer keeps the sign-in
   }
   if (opts.raw) return res as unknown as T
   const text = await res.text()

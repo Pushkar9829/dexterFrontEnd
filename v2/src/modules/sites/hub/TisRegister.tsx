@@ -18,7 +18,7 @@ const siteLink = (id: string) => `/projects/site-master/${encodeURIComponent(id)
 
 export default function TisRegister() {
   return (
-    <PageShell refresh={['sites', 'categories']} title="TIS register" sub="TIS creation record for every site (§16): who created it, responsible person, photos and close date.">
+    <PageShell fill refresh={['sites', 'categories']} title="TIS register" sub="TIS creation record for every site: who created it, responsible person, photos and close date. A TIS is closed by entering its close date on the site’s TIS tab.">
       <HubLoad which={['sites', 'categories']}>
         <Register />
       </HubLoad>
@@ -64,16 +64,18 @@ function Register() {
           { label: 'TIS not created', value: counts.none },
         ]}
       />
-      <ReadOnlyNote text={rights.project ? 'A TIS is closed by entering its close date on the site’s TIS tab.' : 'Read-only: only Project users can edit or close a TIS.'} />
+      {rights.project ? null : <ReadOnlyNote text="Read-only: only Project users can edit or close a TIS." />}
       <DataTable
         rows={rows}
         cols={cols}
         rowKey={(x) => x.siteId}
+        noun="sites"
+        pageSize={25}
         toolbar={
           <TableBar
             search={q}
             onSearch={setQ}
-            placeholder="Site, ATM, franchise, responsible…"
+            placeholder="Site, ATM, franchise, responsible"
             onDownload={() => downloadCsv('tis-register', ['Site ID', 'ATM ID', 'Franchise', 'TIS created by', 'Other name', 'Responsible', 'Creation date', 'Photos', 'Status', 'Close date'], rows.map((x) => [x.siteId, x.atmId, frName(x.frId), x.tis?.createdBy ?? '', x.tis?.otherName ?? '', x.tis?.responsible ?? '', x.tis?.createdOn ?? '', String(x.tis?.photos ?? ''), statusOf(x), x.tis?.closedOn ?? '']))}
           >
             <FilterSelect label="Status" value={status} onChange={setStatus} options={['Open', 'Closed', 'Not created']} />

@@ -27,7 +27,7 @@ export function IciciSrMailButton({ recordId, canSend }: { recordId: string; can
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="ghost" size="sm" icon="mail" onClick={() => setOpen(true)}>
+      <Button variant="brand-outline" size="sm" icon="mail" onClick={() => setOpen(true)}>
         E-mail SR
       </Button>
       {open ? <IciciSrMailDialog recordId={recordId} canSend={canSend} onClose={() => setOpen(false)} /> : null}
@@ -65,7 +65,7 @@ function IciciSrMailDialog({ recordId, canSend, onClose }: { recordId: string; c
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button icon="x" variant="secondary" onClick={onClose}>
             Close
           </Button>
           {canSend ? (

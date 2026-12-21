@@ -16,7 +16,6 @@ const UsersList = lazy(() => import('./Users').then((m) => ({ default: m.UsersLi
 const UserRecord = lazy(() => import('./Users').then((m) => ({ default: m.UserRecord })))
 const AccessControlPage = lazy(() => import('./AccessControl'))
 const SecurityPolicy = lazy(() => import('./SecurityPolicy'))
-const BackupPage = lazy(() => import('./Backup'))
 const DevicesPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.DevicesPage })))
 const SessionsAndLoginsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.SessionsAndLoginsPage })))
 const AlertsPage = lazy(() => import('./SecurityLogs').then((m) => ({ default: m.AlertsPage })))
@@ -34,12 +33,13 @@ const ClassicOpsPermissions = lazy(() => import('@/pages/operations/intel/Permis
 function OpsPermissions() {
   const role = useRole()
   const me = useAccessMe()
-  return accessCan('identity.roles', 'View', role === 'Super Admin' || role === 'Admin', role) || me?.canManagePermissions ? <Navigate to="/governance/access?tab=permissions" replace /> : <ClassicOpsPermissions />
+  return accessCan('identity.roles', 'View', role === 'Super Admin' || role === 'Admin', role) || me?.canManagePermissions ? <Navigate to="/identity-and-access/access-control?tab=permissions" replace /> : <ClassicOpsPermissions />
 }
 
 export const routes = (
   <>
-    <Route path="/governance" element={<Navigate to="/governance/users-access" replace />} />
+    <Route path="/governance" element={<Navigate to="/identity-and-access/users-access" replace />} />
+    <Route path="/identity-and-access" element={<Navigate to="/identity-and-access/users-access" replace />} />
     <Route path="/identity-and-access/users-access" element={<UsersList />} />
     <Route path="/governance/users-access" element={<Moved />} />
     <Route path="/identity-and-access/users-access/:id" element={<KeyedBy param="id"><UserRecord /></KeyedBy>} />
@@ -57,14 +57,14 @@ export const routes = (
     <Route path="/governance/login-history" element={<Navigate to="/identity-and-access/sessions?view=history" replace />} />
     <Route path="/identity-and-access/alerts" element={<AlertsPage />} />
     <Route path="/governance/alerts" element={<Moved />} />
-    <Route path="/governance/security-audit" element={<AuditPage />} />
-    <Route path="/governance/atm-audit-trail" element={<AtmAuditTrail />} />
+    <Route path="/identity-and-access/audit-log" element={<AuditPage />} />
+    <Route path="/governance/security-audit" element={<Moved />} />
+    <Route path="/identity-and-access/atm-audit-trail" element={<AtmAuditTrail />} />
+    <Route path="/governance/atm-audit-trail" element={<Moved />} />
     <Route path="/system-configuration/security-policy" element={<SecurityPolicy />} />
     <Route path="/governance/security-admin" element={<Moved />} />
     {/* The old "Security policies" view showed hard-coded demo data; the real policy page replaces it. */}
     <Route path="/governance/security" element={<Navigate to="/system-configuration/security-policy" replace />} />
-    <Route path="/system-configuration/backup" element={<BackupPage />} />
-    <Route path="/governance/backup" element={<Moved />} />
     <Route path="/governance/privacy/grievances" element={<GrievancesPage />} />
     <Route path="/governance/privacy/breaches" element={<BreachesPage />} />
     <Route path="/governance/privacy/rights" element={<RightsPage />} />

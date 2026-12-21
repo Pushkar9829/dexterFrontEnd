@@ -5,13 +5,14 @@
 // Required = NO skips the FLM question in the franchise app. Without a backend: the client's sheet, kept in the page.
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select, Switch } from '~/ds/ui'
+import { Badge, Button, CRISP_SCOPE, Card, DataTable, EmptyState, ErrorState, Field, Input, Modal, PIN_ACTIONS, PageHeader, Pagination, Select, Switch } from '~/ds/ui'
 import { usePageSize } from '~/lib/listState'
 import { useToast } from '~/ds/useToast'
 import { useComplaintMeta } from '~/modules/service/lib'
 import { apiEnabled, errMsg } from './api'
 import { CLIENT_COMPLAINT_TYPES, CT_DEPARTMENTS, CT_PRIORITIES, ENGINEER_TYPES, complaintTypeApi, defaultDepartment, defaultEngineerType, defaultPriority, type ComplaintTypeBody, type ComplaintTypeRow, type CtPriority, type EngineerType } from './complaintTypeData'
 import { FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
+import { FilterField, ListToolbar } from '../workflow/shared'
 
 type Form = { category: string; type: string; flmRequired: boolean; department: string; engineerType: EngineerType; priority: CtPriority; active: boolean }
 const yesNo = (b: boolean) => (b ? 'Yes' : 'NO')
@@ -181,36 +182,46 @@ export function ComplaintTypePanel() {
           <Badge tone={r.active ? 'success' : 'neutral'} dot>{r.active ? 'Yes' : 'No'}</Badge>
         ),
     },
-    ...(canWrite ? [{ key: 'x', header: 'Action', cell: (r: ComplaintTypeRow) => <IconAction icon="edit" label="Edit complaint type" onClick={() => openEdit(r)} /> }] : []),
+    ...(canWrite ? [{ key: 'x', header: 'Action', ...PIN_ACTIONS, cell: (r: ComplaintTypeRow) => <IconAction icon="edit" label="Edit complaint type" onClick={() => openEdit(r)} /> }] : []),
   ]
 
   return (
     <>
       {apiEnabled ? null : <SampleDataNote what="The complaint type master" />}
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-          <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search category, type, department…" />
-          <Select className="w-full sm:w-48" value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
-            <option value="">All categories</option>
-            {categories.map((c) => <option key={c}>{c}</option>)}
-          </Select>
-          <Select className="w-full sm:w-40" value={f.get('flm')} onChange={ev((v) => f.set('flm', v))} aria-label="FLM required">
-            <option value="">FLM: any</option>
-            <option value="Yes">FLM required: Yes</option>
-            <option value="NO">FLM required: NO</option>
-          </Select>
-          <Select className="w-full sm:w-36" value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Active">
-            <option value="">Active and inactive</option>
-            <option>Active</option>
-            <option>Inactive</option>
-          </Select>
-          {f.active ? <Button variant="ghost" size="sm" icon="x" onClick={f.clear}>Clear</Button> : null}
-          <span className="ml-auto flex items-center gap-2">
-            <span className="text-xs text-muted">{rows.filter((r) => r.active).length} active of {rows.length}</span>
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>Export CSV</Button>
-            {canWrite ? <Button size="sm" icon="plus" onClick={openCreate}>Add complaint type</Button> : null}
-          </span>
-        </div>
+        <ListToolbar
+          count={filtered.length}
+          total={rows.length}
+          noun={['type', 'types']}
+          search={search}
+          onSearch={(v) => f.set('q', v)}
+          placeholder="Search category, type, department"
+          filterCount={[f.get('category'), f.get('flm'), f.get('status')].filter(Boolean).length}
+          onReset={f.clear}
+          onExport={() => void exportCsv()}
+          extra={canWrite ? <Button size="sm" icon="plus" onClick={openCreate}>Add complaint type</Button> : null}
+        >
+          <FilterField label="Category">
+            <Select value={f.get('category')} onChange={ev((v) => f.set('category', v))} aria-label="Category">
+              <option value="">All categories</option>
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="FLM required">
+            <Select value={f.get('flm')} onChange={ev((v) => f.set('flm', v))} aria-label="FLM required">
+              <option value="">FLM: any</option>
+              <option value="Yes">FLM required: Yes</option>
+              <option value="NO">FLM required: NO</option>
+            </Select>
+          </FilterField>
+          <FilterField label="Active">
+            <Select value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Active">
+              <option value="">Active and inactive</option>
+              <option>Active</option>
+              <option>Inactive</option>
+            </Select>
+          </FilterField>
+        </ListToolbar>
         {server.error ? (
           <ErrorState message={server.error} onRetry={server.reload} />
         ) : (
@@ -239,7 +250,7 @@ export function ComplaintTypePanel() {
         footer={
           <>
             <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add type'}</Button>
+            <Button icon="check" loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Add type'}</Button>
           </>
         }
       >
@@ -295,11 +306,8 @@ export function ComplaintTypePanel() {
 
 export default function ComplaintTypes() {
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="Complaint Type Master" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'Complaint Type Master' }]} />
-      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
-        Category and complaint type offered when a complaint is raised (web and franchise app), whether FLM is asked first, the department it routes to and the engineer to call.
-      </p>
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
+      <PageHeader title="Complaint Type Master" info="Category and complaint type offered when a complaint is raised (web and franchise app), whether FLM is asked first, the department it routes to and the engineer to call." />
       <ComplaintTypePanel />
     </div>
   )

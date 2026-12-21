@@ -329,7 +329,7 @@ function AddRowModal({ tab, date, rows, onClose }: { tab: HampViewType; date: st
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void submit()}>
+          <Button icon="check" loading={busy} onClick={() => void submit()}>
             Save Record
           </Button>
         </>

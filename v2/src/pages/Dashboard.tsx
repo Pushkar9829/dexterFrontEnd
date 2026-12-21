@@ -33,8 +33,8 @@ const KPI: Record<string, { icon: string; to: string; tone: string; label?: stri
   complaints: { icon: 'message', to: '/operations/complaints', tone: 'brand', label: 'Open complaints' },
   tasks: { icon: 'listChecks', to: '/my-work', tone: 'info', label: 'Active tasks' },
   atms: { icon: 'atm', to: '/projects/site-master', tone: 'teal', label: 'ATM sites' },
-  franchises: { icon: 'building', to: '/franchise', tone: 'violet', label: 'Franchises' },
-  users: { icon: 'users', to: '/onboarding/users', tone: 'sky', label: 'Employees' },
+  franchises: { icon: 'building', to: '/franchise/master-data', tone: 'violet', label: 'Franchises' },
+  users: { icon: 'users', to: '/hrms/employees', tone: 'sky', label: 'Employees' },
 }
 // Work first, then the network.
 const KPI_ORDER = ['approvals', 'complaints', 'tasks', 'atms', 'franchises', 'users']
@@ -43,7 +43,7 @@ const APPROVALS: { key: keyof NonNullable<Summary['approvals']>; label: string; 
   { key: 'legal', label: 'Legal documents', to: '/legal/documents' },
   { key: 'installations', label: 'Site installations', to: '/projects/installation' },
   { key: 'applications', label: 'Franchise applications', to: '/franchise/registrations' },
-  { key: 'franchises', label: 'Franchise network approval', to: '/franchise/onboarding/approvals?tab=Franchises' },
+  { key: 'franchises', label: 'Franchise network approval', to: '/franchise/network-registrations/approvals?tab=Franchises' },
   { key: 'kyc', label: 'KYC', to: '/franchise/kyc' },
   { key: 'expenseClaims', label: 'Expense claims', to: '/hrms/expenses' },
   { key: 'broadcasts', label: 'Announcements', to: '/work-management/broadcast' },
@@ -260,7 +260,7 @@ export default function Dashboard() {
               title="Recent activity"
               description="Latest changes across the system"
               icon="history"
-              action={<LinkButton to="/governance/security-audit" variant="brand-outline" size="sm" iconRight="arrowRight">View all</LinkButton>}
+              action={<LinkButton to="/identity-and-access/audit-log" variant="brand-outline" size="sm" iconRight="arrowRight">View all</LinkButton>}
             />
             <DataTable
               rows={s.activities.map((a: object, i: number) => ({ ...a, _i: i }))}

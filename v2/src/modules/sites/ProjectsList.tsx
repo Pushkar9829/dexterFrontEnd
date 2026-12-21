@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom'
 import { useReportMode } from '@/hooks/useReportMode'
 import { siteIdsWithAging, useSiteMasterData } from '@/pages/projects/metrics'
 import { AGING, type AgingBucket } from '@/pages/projects/format'
-import { Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, PIN_ACTIONS, Badge, Button, Card, DataTable, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Menu } from './RowMenu'
 import { useToast } from '~/ds/useToast'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
@@ -121,7 +121,7 @@ export default function ProjectsList() {
   const title = isOther ? 'Closed and archived sites' : 'Site mapping'
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
         meta={<Badge>{scope.length.toLocaleString('en-IN')}</Badge>}
@@ -129,27 +129,27 @@ export default function ProjectsList() {
         actions={
           <>
             {!isOther ? (
-              <LinkButton to={withReport('/projects/ai-overview', isReport)} variant="ghost" size="sm" icon="sparkles">
+              <LinkButton to={withReport('/projects/ai-overview', isReport)} variant="brand-outline" size="sm" icon="sparkles">
                 Insights
               </LinkButton>
             ) : (
-              <LinkButton to={withReport('/projects/active', isReport)} variant="ghost" size="sm" icon="folder">
+              <LinkButton to={withReport('/projects/active', isReport)} variant="brand-outline" size="sm" icon="folder">
                 All projects
               </LinkButton>
             )}
             {!isOther ? (
-              <LinkButton to={withReport('/projects/other', isReport)} variant="ghost" size="sm" icon="inbox">
+              <LinkButton to={withReport('/projects/other', isReport)} variant="brand-outline" size="sm" icon="inbox">
                 Closed and archived
               </LinkButton>
             ) : null}
             {!isOther && !installBlocked && awaiting ? (
-              <LinkButton to={withReport('/projects/installation?status=Pending%20Admin%20Approval', isReport)} variant="ghost" size="sm" icon="clock">
+              <LinkButton to={withReport('/projects/installation?status=Pending%20Admin%20Approval', isReport)} variant="brand-outline" size="sm" icon="clock">
                 Awaiting approval ({awaiting})
               </LinkButton>
             ) : null}
             {!isReport && !masterBlocked ? (
-              <LinkButton to="/projects/site-master" variant="ghost" size="sm" icon="building">
-                Site Master
+              <LinkButton to="/projects/site-master" variant="brand-outline" size="sm" icon="building">
+                Site master
               </LinkButton>
             ) : null}
             {can('Export') ? (
@@ -162,7 +162,7 @@ export default function ProjectsList() {
                   toast.success(`${filtered.length} site record(s) exported`)
                 }}
               >
-                Export
+                Export CSV
               </Button>
             ) : null}
           </>
@@ -173,10 +173,14 @@ export default function ProjectsList() {
       {/* Applications submitted but not approved yet: their sites arrive here on approval. */}
       {!isOther && !isReport ? <PendingApplicationsBox title="Sites awaiting approval" /> : null}
 
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-[#dfe5ee] px-3 py-2.5 no-hscrollbar sm:px-4">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{filtered.length.toLocaleString('en-IN')}</span> {filtered.length === 1 ? 'site' : 'sites'}
+          </p>
+          <span className="min-w-0 flex-1" />
           <Select
-            className="w-44 shrink-0"
+            className="w-44! shrink-0"
             aria-label="Status"
             title={status ? LIFECYCLE_MEANING[status as Lifecycle] : undefined}
             value={status || 'all'}
@@ -192,8 +196,8 @@ export default function ProjectsList() {
               </option>
             ))}
           </Select>
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="Site ID, LOI, ATM ID or site name" aria-label="Search projects" />
-          <Select className="w-48 shrink-0" value={values.pending} onChange={(e: { target: { value: string } }) => update({ pending: e.target.value })} aria-label="Pending module">
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, LOI, ATM, name" aria-label="Search projects" />
+          <Select className="w-48! shrink-0" value={values.pending} onChange={(e: { target: { value: string } }) => update({ pending: e.target.value })} aria-label="Pending module">
             <option value="">Any pending module</option>
             {PENDING_CATEGORIES.map((c) => (
               <option key={c}>{c}</option>
@@ -206,7 +210,7 @@ export default function ProjectsList() {
             <FilterChip key={k} label={`${LABEL[k]}: ${chipValue(k, values[k])}`} onClear={() => update({ [k]: '' })} />
           ))}
           {anyFilter ? (
-            <Button variant="ghost" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
+            <Button variant="secondary" size="sm" icon="x" className="shrink-0" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -286,13 +290,12 @@ export default function ProjectsList() {
             },
             {
               key: 'act',
-              header: '',
-              align: 'right',
+              header: 'Actions',
+              ...PIN_ACTIONS,
               cell: (r: SiteMasterRow) => (
-                <span className="flex justify-end gap-0.5">
+                <span className="flex gap-0.5">
                   {canEdit ? <LinkButton to={`${recordPath(r)}?edit=1`} variant="ghost" size="icon-sm" icon="edit" aria-label="Edit project" title="Edit project" /> : null}
                   <LinkButton to={withReport(`${recordPath(r)}?tab=activity`, isReport)} variant="ghost" size="icon-sm" icon="history" aria-label="Activity history" title="Activity history" />
-                  <LinkButton to={withReport(`${recordPath(r)}?tab=activity&view=tasks`, isReport)} variant="ghost" size="icon-sm" icon="listChecks" aria-label="Task history" title="Task history" />
                   {!installBlocked && (r.install || mayStartInstall) ? (
                     <LinkButton
                       to={r.install ? withReport(`/projects/installation/${enc(r.install.id)}`, isReport) : `/projects/installation/new?site=${enc(r.site.siteId)}`}
@@ -429,7 +432,7 @@ function AiStrip({ rows, isReport }: { rows: SiteMasterRow[]; isReport: boolean 
   const high = d ? d.recommendations.filter((r) => r.priority === 'High').length : null
   const text = d?.summary ?? `${local.incomplete} of ${local.total} project(s) are incomplete${local.top ? `; the most common gap is ${local.top[0]} (${local.top[1]})` : ''}. ${local.overdue} project(s) are past their target date.`
   return (
-    <Card className="mb-3 shrink-0">
+    <Card className="mb-3 shrink-0 overflow-hidden">
       <div className="flex items-center gap-3 px-3 py-1.5">
         <Badge tone="info">AI summary</Badge>
         {(() => {

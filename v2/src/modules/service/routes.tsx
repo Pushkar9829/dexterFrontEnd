@@ -48,7 +48,7 @@ export const routes = (
     <Route path="/operations/reconciliation/charge-back/:id" element={<MovedRedirect />} />
     <Route path="/operations/charge-back-dispute/:id/edit" element={<CbRecord />} />
     <Route path="/operations/reconciliation/charge-back/:id/edit" element={<MovedRedirect />} />
-    <Route path="/operations/franchise-uploads" element={<FranchiseUploadsPage />} />
+    <Route path="/franchise/uploads" element={<FranchiseUploadsPage />} />
   </>
 )
 

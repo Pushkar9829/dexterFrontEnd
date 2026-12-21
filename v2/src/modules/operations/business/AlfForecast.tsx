@@ -684,7 +684,7 @@ function HistoryTab({ url, rows, locOf, metaFor }: { url: Url; rows: AlfRow[]; l
               ...PIN_ACTIONS,
             cell: (r: AlfRow) =>
               r.status === 'Approved' && canReverse ? (
-                <Button size="sm" variant="secondary" icon="arrowLeft" loading={busy === r.id} onClick={() => void reverse(r)}>
+                <Button size="sm" variant="edit-outline" icon="refresh" loading={busy === r.id} onClick={() => void reverse(r)}>
                   Reverse
                 </Button>
               ) : (

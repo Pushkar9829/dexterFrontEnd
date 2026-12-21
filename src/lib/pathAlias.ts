@@ -13,7 +13,45 @@ export const MOVES: { from: string; to: string; exact?: boolean }[] = [
   { from: '/master-data/managers', to: '/projects/manager-mapping' },
   { from: '/master-data/tis', to: '/projects/tis-register' },
   { from: '/franchise/apna-app', to: '/projects/apna-app' },
+  // Franchise Network
+  { from: '/franchise', to: '/franchise/master-data', exact: true },
+  { from: '/franchise/hierarchy', to: '/franchise/master-data/hierarchy' },
+  { from: '/franchise/transfers', to: '/franchise/mapping' },
+  { from: '/franchise/onboarding', to: '/franchise/network-registrations' },
+  { from: '/operations/franchise-uploads', to: '/franchise/uploads' },
+  { from: '/master-data/staff', to: '/franchise/staff-mapping' },
+  { from: '/onboarding/applications', to: '/franchise/registrations' },
+  { from: '/kyc/verification', to: '/franchise/kyc' },
+  { from: '/kyc', to: '/franchise/kyc' },
+  // HR Management
+  { from: '/onboarding/users', to: '/hrms/employees' },
+  // Legal & Compliance (a site's own old address, /legal/<site>, redirects in modules/legal/routes)
+  { from: '/legal', to: '/legal/documents', exact: true },
+  { from: '/legal/data', to: '/legal/sites' },
+  { from: '/legal/fm-checks', to: '/legal/cheques' },
+  // Finance & Accounts: each box opens at an address that reads like its name (GST records: finance/routes.tsx)
+  { from: '/finance/settlement-bank/account-opening', to: '/finance/account-opening' },
+  { from: '/finance/settlement-bank/account-mapping', to: '/finance/account-mapping' },
+  { from: '/finance/settlement-bank/ac-change-request', to: '/finance/change-request' },
+  { from: '/finance/payouts/franchise', to: '/finance/franchise' },
+  { from: '/finance/payouts/smf', to: '/finance/smf' },
+  { from: '/finance/payouts/mf', to: '/finance/mf' },
+  { from: '/finance/payouts/business', to: '/finance/business-model' },
+  { from: '/finance/payouts/team-leader', to: '/finance/team-leaders' },
+  { from: '/finance/payouts/plans/mapping', to: '/finance/plan-mapping' },
+  { from: '/finance/gst/mapping', to: '/finance/gst-mapping' },
+  { from: '/finance/gst/invoices', to: '/finance/gst-invoices' },
+  { from: '/finance/gst/monthly-run', to: '/finance/gst-invoices/monthly-run' },
+  { from: '/finance/gst/exceptions', to: '/finance/gst-invoices/exceptions' },
+  { from: '/finance/gst/payments', to: '/finance/gst-invoices/payments' },
+  { from: '/finance/gst/dispatch-log', to: '/finance/gst-invoices/dispatch-log' },
+  { from: '/finance/hr-payments/salary', to: '/finance/staff-salary' },
+  { from: '/finance/hr-payments/expenses', to: '/finance/expenses' },
+  { from: '/operations/site-expenses', to: '/finance/site-expenses' },
   // Operations
+  { from: '/cbr/eod-summary', to: '/operations/cbr-register/eod-summary' },
+  { from: '/cbr/mobile', to: '/operations/cbr-overview/mobile' },
+  { from: '/operations/alf/new', to: '/operations/alf-forecast/new' },
   { from: '/cbr', to: '/operations/cbr-overview', exact: true },
   { from: '/cbr/consolidated', to: '/operations/cbr-overview' },
   { from: '/cbr/replenishment', to: '/operations/cbr-register' },
@@ -43,10 +81,6 @@ export const MOVES: { from: string; to: string; exact?: boolean }[] = [
   { from: '/operations/reconciliation/failed-txns', to: '/operations/failed-txns-dispute' },
   { from: '/operations/reconciliation/charge-back', to: '/operations/charge-back-dispute' },
   { from: '/operations/daak', to: '/operations/postal-courier' },
-  // Legal & Compliance (a site's own old address, /legal/<site>, redirects in modules/legal/routes)
-  { from: '/legal', to: '/legal/documents', exact: true },
-  { from: '/legal/data', to: '/legal/sites' },
-  { from: '/legal/fm-checks', to: '/legal/cheques' },
 ]
 
 const matches = (path: string, base: string, exact?: boolean) =>

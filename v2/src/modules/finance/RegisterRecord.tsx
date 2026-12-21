@@ -264,7 +264,7 @@ function Editor({ cfg, mode, rec, preset, onDone, onCancel }: { cfg: Register; m
         description="Check every value. You can still correct it until the Admin approves it; after the approval it is locked."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setReview(false)}>
+            <Button icon="edit" variant="edit-outline" onClick={() => setReview(false)}>
               Back to edit
             </Button>
             <Button icon="send" loading={busy === 'submit'} onClick={() => save(true)}>
@@ -322,10 +322,10 @@ function GstDossier({ data }: { data: Record<string, any> }) {
   )
   return (
     <>
-      <Button variant="secondary" size="sm" icon="fileText" onClick={() => setOpen(true)}>
+      <Button variant="brand-outline" size="sm" icon="fileText" onClick={() => setOpen(true)}>
         Dossier
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Franchise GST Registration Dossier: ${data.gstin || 'Unregistered'}`} size="lg" footer={<Button onClick={() => setOpen(false)}>Close Dossier</Button>}>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Franchise GST Registration Dossier: ${data.gstin || 'Unregistered'}`} size="lg" footer={<Button icon="x" variant="secondary" onClick={() => setOpen(false)}>Close Dossier</Button>}>
         <div className="rounded-lg border-2 border-ink p-5">
           <div className="border-b border-line pb-3 text-center">
             <p className="text-caption font-semibold uppercase tracking-wide text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
@@ -442,7 +442,7 @@ function EmailButton({ kind, data, atmId }: { kind: string; data: Record<string,
 function Reg06Modal({ r, open, onClose }: { r: FinRec; open: boolean; onClose: () => void }) {
   const d = r.data
   return (
-    <Modal open={open} onClose={onClose} size="lg" title={`GST registration: ${d.gstin ?? 'unregistered'}`} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+    <Modal open={open} onClose={onClose} size="lg" title={`GST registration: ${d.gstin ?? 'unregistered'}`} footer={<Button icon="x" variant="secondary" onClick={onClose}>Close</Button>}>
       <div className="rounded-md border border-line p-4 text-body">
         <p className="text-center text-caption text-muted">Government of India — Central Board of Indirect Taxes and Customs</p>
         <p className="text-center text-title font-semibold text-ink">Form GST REG-06</p>
@@ -544,7 +544,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         View / print invoice
       </Button>
     ) : isMapping ? (
-      <Button variant="secondary" size="sm" icon="fileText" onClick={() => setReg06(true)}>
+      <Button variant="brand-outline" size="sm" icon="fileText" onClick={() => setReg06(true)}>
         REG-06 certificate
       </Button>
     ) : null
@@ -572,7 +572,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
         </Button>
       ) : null}
       {sr.can && canReject ? (
-        <Button variant="danger-outline" size="sm" onClick={() => setDialog('reject')}>
+        <Button icon="x" variant="danger-outline" size="sm" onClick={() => setDialog('reject')}>
           Reject
         </Button>
       ) : null}
@@ -583,7 +583,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
       ) : null}
       {isSd && r.data.refundRequest && allow('Approve') && r.data.refundRequest.by !== me ? (
         <>
-          <Button variant="danger-outline" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
+          <Button icon="x" variant="danger-outline" size="sm" onClick={() => (setText(''), setDialog('refund-reject'))}>
             Reject refund
           </Button>
           <Button variant="success-outline" size="sm" icon="check" loading={busy === 'refund-approve'} onClick={() => act('refund-approve', () => post<FinRec>(`${path}/refund/approve`, {}), `${r.recordId} refund approved`)}>
@@ -788,7 +788,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
             <Button variant="danger-outline" icon="x" onClick={closeDialog}>
               Cancel
             </Button>
-            <Button
+            <Button icon="x"
               variant="danger"
               loading={busy === dialog}
               disabled={text.trim().length < 3}
@@ -819,7 +819,7 @@ function Viewer({ cfg, id, report }: { cfg: Register; id: string; report: boolea
             <Button variant="danger-outline" icon="x" onClick={closeDialog}>
               Cancel
             </Button>
-            <Button
+            <Button icon="wallet"
               loading={busy === 'refund'}
               disabled={!refund.amount || refund.amount > r.data.amount || !refund.utr.trim() || text.trim().length < 3}
               onClick={() => act('refund', () => post<FinRec>(`${path}/refund`, { amount: refund.amount, date: refund.date, utr: refund.utr.trim(), reason: text.trim() }), `${r.recordId}: refund sent for approval`)}

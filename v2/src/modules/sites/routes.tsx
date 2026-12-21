@@ -36,9 +36,9 @@ export const routes = (
     <Route path="/projects/site-master/:siteId" element={<SiteRecord entry="sites" />} />
     <Route path="/master-data/engineers" element={<MovedRedirect />} />
     <Route path="/master-data/managers" element={<MovedRedirect />} />
-    <Route path="/master-data/staff" element={<StaffMapping />} />
+    <Route path="/franchise/staff-mapping" element={<StaffMapping />} />
     {/* Category masters moved into System Configuration › Masters (all dropdown lists, grouped by section). */}
-    <Route path="/master-data/categories" element={<Navigate to="/system-configuration/masters" replace />} />
+    <Route path="/master-data/categories" element={<Navigate to="/system-configuration/masters-dropdownlist" replace />} />
     <Route path="/master-data/legal-tracking" element={<LegalTracking />} />
     <Route path="/master-data/tis" element={<MovedRedirect />} />
     <Route path="/master-data/accounts" element={<AccountMapping />} />

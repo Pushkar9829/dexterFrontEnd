@@ -153,7 +153,7 @@ export default function Consolidated() {
               open={rangeOpen}
               onClose={() => setRangeOpen(false)}
               footer={
-                <Button size="sm" variant="secondary" onClick={() => update({ from: '', to: '' })}>
+                <Button icon="check" size="sm" variant="secondary" onClick={() => update({ from: '', to: '' })}>
                   Clear
                 </Button>
               }

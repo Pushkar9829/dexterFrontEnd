@@ -9,6 +9,7 @@ import { cx } from '~/ds/cx'
 import { PageTrailContext } from '~/ds/pageTrail'
 import { ColumnsButton, FilterField, FiltersButton, useShownColumns } from '../setup/workflow/shared'
 import { useToast } from '~/ds/useToast'
+import type { ServerList } from './securityLists'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 
 /** IST date + 24-hour time, with the year ("05 Nov 2026, 14:20"). */
@@ -61,6 +62,8 @@ type ListProps<T> = {
   actions?: ReactNode
   breadcrumbs?: { label: string; to?: string }[]
   banner?: ReactNode
+  /** More text for the (i) next to the page name (design system: no description lines under the header). */
+  info?: ReactNode
   onRowClick?: (r: T) => void
   emptyTitle: string
   emptyText: string
@@ -71,6 +74,8 @@ type ListProps<T> = {
   oneLine?: boolean
   /** 18.12.2026 crisp list (as Address master): view chips, search, Filters, Columns and Export inside the card; set a key to remember hidden columns. */
   crisp?: { columnsKey: string; fixed?: string[] }
+  /** The server applied the view, filters, search and paging: `rows` is one page and these are the totals. */
+  server?: ServerList<T>
 }
 
 /** MealJi list page: header with count + search + actions, one card with tabs and filters, sticky table, pagination. */
@@ -88,6 +93,7 @@ export function ClientList<T>(p: ListProps<T>) {
   const tab = p.tabs?.find((t) => t.value === values.tab) ?? p.tabs?.[0]
 
   const rows = useMemo(() => {
+    if (p.server) return all
     const q = values.q.toLowerCase()
     return all.filter((r) => {
       if (tab && !tab.match(r)) return false
@@ -105,22 +111,39 @@ export function ClientList<T>(p: ListProps<T>) {
   }, [all, tab, values, p]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = Boolean(values.q || values.from || values.to || filterKeys.some((k) => values[k]))
-  const pageRows = rows.slice((page - 1) * limit, page * limit)
+  const pageRows = p.server ? rows : rows.slice((page - 1) * limit, page * limit)
+  const total = p.server ? p.server.total : rows.length
+  const allTotal = p.server ? (p.server.counts?.all ?? total) : all.length
+  const tabCount = (t: ListTab<T>) => (p.server ? p.server.counts?.[t.value] : all.filter(t.match).length)
+  const [exporting, setExporting] = useState(false)
   // Clears search, dates and dropdowns only; the tab stays. One URL update (two would lose the first).
   const clearAll = () => {
     search.reset()
     update({ q: '', from: '', to: '', ...Object.fromEntries(filterKeys.map((k) => [k, ''])) })
   }
-  const exportCsv = () => {
+  const exportCsv = async () => {
     const cols = p.columns.filter((c) => c.csv)
-    downloadCsv(`${p.exportName}-${new Date().toISOString().slice(0, 10)}`, cols.map((c) => (typeof c.header === 'string' ? c.header : c.key)), rows.map((r) => cols.map((c) => c.csv!(r))))
-    toast.success(`Exported ${rows.length} ${rows.length === 1 ? p.noun[0] : p.noun[1]}`)
+    let list = rows
+    if (p.server) {
+      setExporting(true)
+      try {
+        list = await p.server.fetchAll()
+      } catch (e) {
+        return toast.error('Could not export', (e as Error)?.message)
+      } finally {
+        setExporting(false)
+      }
+    }
+    downloadCsv(`${p.exportName}-${new Date().toISOString().slice(0, 10)}`, cols.map((c) => (typeof c.header === 'string' ? c.header : c.key)), list.map((r) => cols.map((c) => c.csv!(r))))
+    if (list.length < total) toast.info(`Exported the first ${list.length.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} ${p.noun[1]}`, 'Use the dates or filters to export the rest.')
+    else toast.success(`Exported ${list.length} ${list.length === 1 ? p.noun[0] : p.noun[1]}`)
   }
 
   const header = (
     <PageHeader
       title={p.title}
       breadcrumbs={p.breadcrumbs}
+      info={p.info}
       meta={p.rows && !p.crisp ? <Badge>{rows.length === all.length ? all.length : `${rows.length} of ${all.length}`} {all.length === 1 ? p.noun[0] : p.noun[1]}</Badge> : null}
       singleLine
       actions={
@@ -145,14 +168,16 @@ export function ClientList<T>(p: ListProps<T>) {
   const card = (
     <Card className={cx(p.embedded ? 'flex min-h-72 flex-col overflow-hidden' : 'flex min-h-72 flex-1 flex-col overflow-hidden', p.crisp && `${CRISP_CARD} [&_.scrollbar-thin]:no-hscrollbar [&_thead_th]:bg-[#f4f6fa]`)}>
       {p.crisp ? (
-        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
+        // 21.12.2026: on narrower screens the view chips take their own row, so none is cut off
+        <div className={cx('flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar', p.tabs && 'max-[1400px]:flex-wrap max-[1400px]:[&>[role=group]]:order-last max-[1400px]:[&>[role=group]]:max-w-full')}>
           {/* 19.12.2026 (design system): the count leads the toolbar, as on every other list */}
           {p.rows ? (
             <p className="shrink-0 text-body whitespace-nowrap text-muted">
-              <span className="font-semibold text-ink tabular-nums">{rows.length === all.length ? all.length.toLocaleString('en-IN') : `${rows.length.toLocaleString('en-IN')} of ${all.length.toLocaleString('en-IN')}`}</span> {all.length === 1 ? p.noun[0] : p.noun[1]}
+              <span className="font-semibold text-ink tabular-nums">{total === allTotal ? total.toLocaleString('en-IN') : `${total.toLocaleString('en-IN')} of ${allTotal.toLocaleString('en-IN')}`}</span> {allTotal === 1 ? p.noun[0] : p.noun[1]}
             </p>
           ) : null}
           <span className="flex-1" />
+          {p.tabs ? <span aria-hidden className="order-last hidden h-0 basis-full max-[1400px]:block" /> : null}
           {p.tabs ? (
             // View chips keep the neutral look (white selected chip on grey); no section context = no module tint.
             <PageTrailContext.Provider value={null}>
@@ -160,7 +185,7 @@ export function ClientList<T>(p: ListProps<T>) {
                 label="View"
                 value={tab?.value}
                 onChange={(v: string) => update({ tab: v === p.tabs![0].value ? '' : v })}
-                options={p.tabs.map((t) => ({ value: t.value, label: t.label, count: all.filter(t.match).length }))}
+                options={p.tabs.map((t) => ({ value: t.value, label: t.label, count: tabCount(t) }))}
               />
             </PageTrailContext.Provider>
           ) : null}
@@ -192,7 +217,7 @@ export function ClientList<T>(p: ListProps<T>) {
           ) : null}
           <ColumnsButton columns={p.columns.filter((c) => c.key !== 'act').map((c) => ({ key: c.key, header: typeof c.header === 'string' ? c.header : c.key }))} hidden={shown.hidden} onChange={shown.setHidden} fixed={crispFixed} />
           {p.exportName ? (
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={exportCsv} disabled={!rows.length}>
               Export CSV
             </Button>
           ) : null}
@@ -298,7 +323,7 @@ export function ClientList<T>(p: ListProps<T>) {
           columns={visibleColumns.map((c) => (pinAct(c)))}
         />
       )}
-      {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(n: number) => update({ page: n })} onLimit={setLimit} /> : null}
+      {rows.length > 0 ? <Pagination page={page} limit={limit} total={total} onPage={(n: number) => update({ page: n })} onLimit={setLimit} /> : null}
     </Card>
   )
 

@@ -1128,7 +1128,6 @@ Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo
 - Link **Closed and archived** → `/projects/other?source=report`
 - Buttons: Export, Filters
 - Row link **[Activity history]** (each row) → `/projects/active/:id?tab=activity&source=report`
-- Row link **[Task history]** (each row) → `/projects/active/:id?tab=activity&view=tasks&source=report`
 - Row link **[Site installation · In Progress]** (each row) → `/projects/installation/:id?source=report`
 - Row buttons: [Related modules]
 
@@ -1352,7 +1351,7 @@ Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo
 
 ## System Configuration
 
-### /system-configuration/masters
+### /system-configuration/masters-dropdownlist
 
 - **Breadcrumb:** System Configuration (/section/system-configuration) › Masters (dropdown lists)
 - Buttons: Refresh, All, Editable, Fixed, Communication Hub23, Franchise Network41, Projects15, Installation go-live statuses2, Installation reassign roles2, Project step statuses6, Project ownership fields2, Machine types (ATM makes)3, Plans (with SD amount)3, Project types3/4, Settlement types3, Site types (funding model)4, Operations takeover checks6, Settlement statuses3, Staff mapping types4, TIS created by4, TIS site models2, TIS work statuses4, Operations47, Finance & Accounts73, Legal & Compliance22, HR Management25, System Configuration21, Add, All4, Active3, Inactive1, Columns4/4, Export CSV
@@ -1367,8 +1366,7 @@ Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo
 ### /system-configuration/security-policy
 
 - **Breadcrumb:** System Configuration (/section/system-configuration) › Security policy
-- Link **Backup & recovery** → `/system-configuration/backup`
-- Buttons: Reset to defaults, Password3, Sign-in attempts and lockout2, Codes and MFA2, Sessions and tokens4, Devices1, Monitoring and watermark, Audit retention & backup schedule4, Alert recipients1, [Require uppercase], [Require lowercase], [Require number], [Require special character], [Email code], [SMS code], [Authenticator app (TOTP)], [Passkey], [MFA for Super Admin], [MFA for Admin], [MFA for Sub-Admin], [MFA for Project Head], [MFA for Project Team], [MFA for Finance Team], [MFA for Legal Team], [MFA for Operations Team], [MFA for MIS Team], [MFA for Field Officer / Team Leader], [MFA for Engineer], [MFA for Franchisee], [Registered device binding (mobile app)], [Device change needs Admin approval], [Block rooted / jailbroken devices], [Extra verification on a new device or unusual location], [IP, location and VPN risk monitoring], [Watermark (user ID + date and time) on the web portal], Discard changes, Save draft, Apply changes
+- Buttons: Reset to defaults, Password3, Sign-in attempts and lockout2, Codes and MFA2, Sessions and tokens4, Devices1, Monitoring and watermark, Audit retention1, Alert recipients1, [Require uppercase], [Require lowercase], [Require number], [Require special character], [Email code], [SMS code], [Authenticator app (TOTP)], [Passkey], [MFA for Super Admin], [MFA for Admin], [MFA for Sub-Admin], [MFA for Project Head], [MFA for Project Team], [MFA for Finance Team], [MFA for Legal Team], [MFA for Operations Team], [MFA for MIS Team], [MFA for Field Officer / Team Leader], [MFA for Engineer], [MFA for Franchisee], [Registered device binding (mobile app)], [Device change needs Admin approval], [Block rooted / jailbroken devices], [Extra verification on a new device or unusual location], [IP, location and VPN risk monitoring], [Watermark (user ID + date and time) on the web portal], Discard changes, Save draft, Apply changes
 
 ### /system-configuration/company-settings
 

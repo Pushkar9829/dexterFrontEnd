@@ -114,7 +114,7 @@ export default function Analytics() {
   const smfs = dv === 'Business Model' ? opts.smfBm : dv === 'Franchise Model' ? opts.smfFr : [...new Set([...opts.smfFr, ...opts.smfBm])].sort()
   const mfs = dv === 'Business Model' ? opts.mfBm : dv === 'Franchise Model' ? opts.mfFr : [...new Set([...opts.mfFr, ...opts.mfBm])].sort()
   const goAi = () => setTab('insights')
-  const frReg = `/finance/payouts/franchise?month=${f.month}`
+  const frReg = `/finance/franchise?month=${f.month}`
 
   const subtitle = 'Consolidated view of file payout, manual payout and auto reconciliation with cross-checks, variance analysis, P&L and rule-based insights — Franchise model and Business model reported separately.'
   const moreKeys: (keyof Filters)[] = ['businessModel', 'state', 'city', 'smf', 'mf', 'batch', 'franchisee', 'tl', 'payoutStatus', 'reconStatus']
@@ -148,10 +148,10 @@ export default function Analytics() {
         <RowSel label="Site category" value={draft.category} onChange={set('category')} options={cats} all="All categories" />
         <Input value={draft.atm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('atm')(e.target.value)} placeholder="ATM ID / Site ID" aria-label="ATM ID / Site ID" title="ATM ID / Site ID" />
         <Button variant="secondary" icon="filter" className="!min-w-0 !flex-none" onClick={() => setMoreOpen(true)}>More{moreN ? ` (${moreN})` : ''}</Button>
-        <Button className="!min-w-0 !flex-none" onClick={() => setF(draft)}>Apply</Button>
+        <Button icon="check" className="!min-w-0 !flex-none" onClick={() => setF(draft)}>Apply</Button>
         <Button variant="secondary" size="icon" icon="refresh" className="!min-w-0 !flex-none" onClick={reset} aria-label="Reset filters" title="Reset filters" />
       </Card>
-      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied with the Apply button." footer={<Button onClick={() => setMoreOpen(false)}>Done</Button>}>
+      <Modal open={moreOpen} size="sm" onClose={() => setMoreOpen(false)} title="More filters" description="Applied with the Apply button." footer={<Button icon="check" onClick={() => setMoreOpen(false)}>Done</Button>}>
         <div className="grid gap-3 sm:grid-cols-2">
           {dv !== 'Franchise Model' ? <FSel label="Business model" value={draft.businessModel} onChange={set('businessModel')} options={opts.businessModels} /> : null}
           <FSel label="State" value={draft.state} onChange={set('state')} options={opts.states} />
@@ -177,8 +177,8 @@ export default function Analytics() {
         <NoteLine
           tone="warning"
           className=""
-          text={`${pendingRules} business rules are pending Finance sign-off (§21). Affected figures are provisional.`}
-          action={<LinkButton to="/finance/payouts/rules" variant="secondary" size="sm">Review Finance rules</LinkButton>}
+          text={`${pendingRules} business rules are pending Finance sign-off. Affected figures are provisional.`}
+          action={<LinkButton icon="settings" to="/finance/payouts/rules" variant="brand-outline" size="sm">Review Finance rules</LinkButton>}
         />
       ) : null}
 
@@ -189,7 +189,7 @@ export default function Analytics() {
         <Kpi n="03" label="Business model sites" value={isBm ? k.bmSites : '—'} caption="Active BM sites" onClick={() => setTab('business')} />
         <Kpi n="04" label="Franchisee net payout" value={inr0(k.frNet)} caption="Franchisee payable" to={frReg} />
         <Kpi n="05" label="MF net payout" value={inr0(k.mfNet)} caption={`${v.mf.length} MFs · provisional`} to={mfLink(f.month)} />
-        <Kpi n="06" label="Team leader share" value={inr0(k.tl)} caption={k.tlN ? `${k.tlN} approved shares` : 'No share — rule pending §21-02'} tone={k.tlN ? 'blue' : 'gray'} to="/finance/payouts/team-leader" />
+        <Kpi n="06" label="Team leader share" value={inr0(k.tl)} caption={k.tlN ? `${k.tlN} approved shares` : 'No share — rule pending'} tone={k.tlN ? 'blue' : 'gray'} to="/finance/team-leaders" />
         <Kpi n="07" label="BM total payout" value={inr0(k.bmRecv)} caption="Payout received" onClick={() => setTab('business')} />
         <Kpi n="08" label="BM total expenses" value={inr0(k.bmExp)} caption="Operating expenses" tone="amber" onClick={() => setTab('business')} />
         <Kpi n="09" label="BM net profit" value={inr0(sumP(k.prof.map((r) => r.pnl.net)))} caption={`${k.prof.length} profitable sites · overall ${inr0(k.bmOverall)}`} tone="green" onClick={() => setTab('pnl')} />
@@ -209,8 +209,8 @@ export default function Analytics() {
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <LinkButton to="/finance/payouts/reports" variant="brand-outline" size="sm" icon="listChecks">Open MIS &amp; reports</LinkButton>
-            <LinkButton to="/finance/payouts/rules" variant="secondary" size="sm" icon="settings">Finance sign-off rules</LinkButton>
-            <LinkButton to="/finance/payouts/audit" variant="secondary" size="sm" icon="history">Payout audit log</LinkButton>
+            <LinkButton to="/finance/payouts/rules" variant="brand-outline" size="sm" icon="settings">Finance sign-off rules</LinkButton>
+            <LinkButton to="/finance/payouts/audit" variant="brand-outline" size="sm" icon="history">Payout audit log</LinkButton>
           </div>
           <ReportCatalogue />
         </div>
@@ -463,7 +463,7 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-caption text-muted">Variance formulas §9.5: Manual − Auto, File − Auto. Click an ATM below to trace each figure to its source line.</p>
+          <p className="mt-2 text-caption text-muted">Variance formulas: Manual − Auto, File − Auto. Click an ATM below to trace each figure to its source line.</p>
         </Panel>
         <Panel title="Payout distribution" icon="chart">
           {sumP(donut.map((x) => x.value)) ? (
@@ -475,7 +475,7 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
         <InsightsPanel m={m} v={v} month={month} />
       </div>
 
-      <Panel title="Vertical-wise performance (§4.3)" sub="Each vertical uses its own engine — figures are never merged" icon="settings">
+      <Panel title="Vertical-wise performance" sub="Each vertical uses its own engine — figures are never merged" icon="settings">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-xs">
             <thead>
@@ -488,13 +488,13 @@ function ConsolidatedSection({ m, v, month, onAnalyze }: { m: Model; v: View; mo
             <tbody>
               {(
                 [
-                  ['Sites', <Link key="a" to={`/finance/payouts/franchise?month=${month}`} className="text-brand-700 hover:underline">{d.frSites} franchise sites</Link>, <Link key="b" to={BM_LINK} className="text-brand-700 hover:underline">{d.bmSites} BM sites</Link>],
+                  ['Sites', <Link key="a" to={`/finance/franchise?month=${month}`} className="text-brand-700 hover:underline">{d.frSites} franchise sites</Link>, <Link key="b" to={BM_LINK} className="text-brand-700 hover:underline">{d.bmSites} BM sites</Link>],
                   ['Revenue / payout', `Eligible franchise gross revenue ${inr0(d.frGross)}`, `BM payout received ${inr0(d.bmRecv)}`],
                   ['Deductions', `Fixed fee, recovery, penalty, tax etc. ${inr0(d.frDed)}`, `Rent and operating expenses ${inr0(d.bmTot)} (incl. partner share ${inr0(d.partner)})`],
-                  ['Profit sharing', `Team leader share ${inr0(d.tl)}${r.tlSharePct === null && r.tlShareFixed === null ? ' — TL rule pending §21-02' : ''}`, r.superMfBmShare ? `MF/Super MF contractual share: ${r.superMfBmShare}` : 'MF/Super MF contractual share — pending Finance decision §21-04/06'],
+                  ['Profit sharing', `Team leader share ${inr0(d.tl)}${r.tlSharePct === null && r.tlShareFixed === null ? ' — TL rule pending' : ''}`, r.superMfBmShare ? `MF/Super MF contractual share: ${r.superMfBmShare}` : 'MF/Super MF contractual share — pending Finance decision/06'],
                   [
                     'Final result',
-                    <span key="c">Franchisee {inr0(d.frNet)} · <Link to={mfLink(month)} className="text-brand-700 hover:underline">MF {inr0(d.mfNet)}</Link> · remaining eligible profit {r.tlEligibleProfitBasis ? inr0(sumP(v.fr.map((x) => x.tlBase)) - d.tl) : 'pending §21-01'}</span>,
+                    <span key="c">Franchisee {inr0(d.frNet)} · <Link to={mfLink(month)} className="text-brand-700 hover:underline">MF {inr0(d.mfNet)}</Link> · remaining eligible profit {r.tlEligibleProfitBasis ? inr0(sumP(v.fr.map((x) => x.tlBase)) - d.tl) : 'pending'}</span>,
                     <span key="d" className={`font-semibold ${d.bmNet >= 0 ? 'text-success-700' : 'text-danger-700'}`}>Net BM {d.bmNet >= 0 ? 'profit' : 'loss'} {inr0(d.bmNet)}</span>,
                   ],
                   ['Pending items', `Payout ${d.frPendingN} · KYC ${d.kycN} · UTR ${d.utrN}`, `Expenses unpaid ${d.bmExp.length} (${inr0(sumP(d.bmExp.map((e) => e.amount - e.paid)))}) · bills / reconciliation pending ${d.bmIncomplete}`],
@@ -550,7 +550,7 @@ function FranchiseSection({ m, v, month }: { m: Model; v: View; month: string })
     ],
     [],
   )
-  const links: [string, string][] = [['Franchisee payout register', `/finance/payouts/franchise?month=${month}`], ['MF payout register', mfLink(month)], ['Super MF consolidated', `/finance/payouts/smf?month=${month}`], ['Team leader sharing', '/finance/payouts/team-leader']]
+  const links: [string, string][] = [['Franchisee payout register', `/finance/franchise?month=${month}`], ['MF payout register', mfLink(month)], ['Super MF consolidated', `/finance/smf?month=${month}`], ['Team leader sharing', '/finance/team-leaders']]
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -570,7 +570,7 @@ function FranchiseSection({ m, v, month }: { m: Model; v: View; month: string })
         </ChartBox>
         <VarianceChart rows={v.fr} />
       </div>
-      {m.snap.rules.tlEligibleProfitBasis === null ? <Provisional>Team leader eligible profit, share type and allocation are pending Finance sign-off (§21-01 to 03). No TL share is calculated with an assumed percentage.</Provisional> : null}
+      {m.snap.rules.tlEligibleProfitBasis === null ? <Provisional>Team leader eligible profit, share type and allocation are pending Finance sign-off. No TL share is calculated with an assumed percentage.</Provisional> : null}
       <XTable title={`MF-wise franchise payout · ${ml(month)}`} cols={mfCols} rows={v.mf} filters={[{ label: 'Super MF', get: (r) => r.smf }]} rowKey={(r) => r.key} fileName="MF_Franchise_Payout" onExport={logExport('MF-wise franchise payout')} />
     </div>
   )
@@ -616,7 +616,7 @@ function BmPnlTable({ rows }: { rows: BmRow[] }) {
   )
   return (
     <>
-      <XTable title="BM site-wise P&L register (§12.1)" cols={cols} rows={rows} filters={[{ label: 'Status', get: (r) => r.pnl.status }, { label: 'MF', get: (r) => r.site.mf }]} rowKey={(r) => r.key} onRowClick={setOpen} fileName="BM_Site_PnL" onExport={logExport('BM site P&L')} minWidth={1800} />
+      <XTable title="BM site-wise P&L register" cols={cols} rows={rows} filters={[{ label: 'Status', get: (r) => r.pnl.status }, { label: 'MF', get: (r) => r.site.mf }]} rowKey={(r) => r.key} onRowClick={setOpen} fileName="BM_Site_PnL" onExport={logExport('BM site P&L')} minWidth={1800} />
       {open ? (
         <Modal
           open
@@ -642,7 +642,7 @@ function BmPnlTable({ rows }: { rows: BmRow[] }) {
                 ['Missing mandatory heads', open.pnl.missing.join(', ') || 'None'],
               ]}
             />
-            <p className="text-caption text-muted">Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner share − Other (§6.5). Rent already deducted at source is not deducted again.</p>
+            <p className="text-caption text-muted">Net = Payout received − Rent − Electricity − Housekeeping − Staff − Partner share − Other. Rent already deducted at source is not deducted again.</p>
             {open.rentRisk ? <Provisional>Rent deducted at source AND recorded as an expense — potential double deduction.</Provisional> : null}
           </div>
         </Modal>
@@ -715,7 +715,7 @@ function PnlSection({ m, v }: { m: Model; v: View }) {
           </span>
         ))}
       </Strip>
-      <p className="text-caption text-muted">§12.3 — operating profitability is shown separately from available cash; accrual vs cash treatment {rules.expenseAccounting ? `is "${rules.expenseAccounting}"` : 'is pending Finance decision §21-10'}.</p>
+      <p className="text-caption text-muted">Operating profitability is shown separately from available cash; accrual vs cash treatment {rules.expenseAccounting ? `is "${rules.expenseAccounting}"` : 'is pending Finance decision'}.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartBox title="Business model profit vs loss" empty={!d.trend.length}>
           <Bars data={d.trend} x="month" format={money} series={[{ key: 'profit', name: 'Profit (profitable sites)', color: C.green }, { key: 'loss', name: 'Loss (loss-making sites)', color: C.red }]} />
@@ -726,7 +726,7 @@ function PnlSection({ m, v }: { m: Model; v: View }) {
       </div>
       <XTable title="MF-wise BM profitability" cols={mfCols} rows={d.mf} rowKey={(r) => r.name} fileName="MF_BM_Profitability" onExport={logExport('MF-wise BM profitability')} />
       <XTable title="Super MF-wise BM profitability (no double counting)" cols={smfCols} rows={d.smf} rowKey={(r) => r.name} fileName="SuperMF_BM_Profitability" onExport={logExport('Super MF BM profitability')} />
-      <Provisional>BM operating profit is shown separately from any contractual MF / Super MF share (§7.2). Share rules: {rules.mfShareRule ?? 'pending §21-04'}; Super MF share: {rules.superMfBmShare ?? 'pending §21-06'}.</Provisional>
+      <Provisional>BM operating profit is shown separately from any contractual MF / Super MF share. Share rules: {rules.mfShareRule ?? 'pending'}; Super MF share: {rules.superMfBmShare ?? 'pending'}.</Provisional>
     </div>
   )
 }
@@ -763,7 +763,7 @@ function ReconSection({ m, v, month, onAnalyze }: { m: Model; v: View; month: st
           <HBars data={d.bm} y="name" series={[{ key: 'value', name: 'Sites', color: C.navy }]} />
         </ChartBox>
       </div>
-      <p className="text-caption text-muted">Tolerance: {tol === null ? 'pending Finance decision §21-14 (exact match applied)' : inr2(tol)}. Payouts with unresolved critical mismatch are never released automatically.</p>
+      <p className="text-caption text-muted">Tolerance: {tol === null ? 'pending Finance decision (exact match applied)' : inr2(tol)}. Payouts with unresolved critical mismatch are never released automatically.</p>
       <ReconTable rows={v.fr} onAnalyze={onAnalyze} />
     </div>
   )
@@ -926,8 +926,8 @@ function AlertsTable({ alerts, rv }: { alerts: AiAlert[]; rv: AlertReviews }) {
         cell: (r) =>
           r.review === 'Open' && allowed ? (
             <span className="flex gap-1.5">
-              <Button size="sm" variant="secondary" icon="check" onClick={() => openAct(r, 'Acknowledged')}>Acknowledge</Button>
-              <Button size="sm" variant="danger-soft" icon="x" onClick={() => openAct(r, 'Dismissed')}>Dismiss</Button>
+              <Button size="sm" variant="success-outline" icon="check" onClick={() => openAct(r, 'Acknowledged')}>Acknowledge</Button>
+              <Button size="sm" variant="danger-outline" icon="x" onClick={() => openAct(r, 'Dismissed')}>Dismiss</Button>
             </span>
           ) : (
             <span className="text-caption text-muted">{reviews[r.id] ? reviews[r.id].by : 'View only'}</span>
@@ -965,7 +965,7 @@ function AlertsTable({ alerts, rv }: { alerts: AiAlert[]; rv: AlertReviews }) {
         </Alert>
       ) : null}
       <XTable
-        title="Alerts (§11.4)"
+        title="Alerts"
         cols={cols}
         rows={rows}
         filters={[{ label: 'Alert', get: (r) => r.type }, { label: 'Review', get: (r) => r.review }]}

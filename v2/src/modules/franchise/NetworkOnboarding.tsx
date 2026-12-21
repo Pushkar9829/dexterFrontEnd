@@ -6,7 +6,7 @@ import { STATES } from '@/data/applications'
 import { ENTITY_TYPES, useNetwork, type EntityType, type ParentKind } from '@/data/network'
 import { TIERS, useFranchises, type Tier } from '@/data/franchises'
 import { ONBOARD_STAGES, TIER_SHORT, TIER_SLUGS, districtsOf, emptyRegForm, parentOptions, validateBasic, type OnboardStage, type RegErrors, type RegForm } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, LinkButton, Card, DataTable, EmptyState, Field, Input, Loading, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
@@ -93,9 +93,10 @@ function NetworkOnboarding() {
   const tabs = GROUPS.map((g) => ({ value: g, label: g, count: counts ? counts[GROUP_TAB[g]] : undefined }))
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        title="Franchise registrations"
+        title="Network registrations"
+        breadcrumbs={[{ label: 'Franchise registrations', to: '/franchise/registrations' }]}
         meta={counts ? <Badge>{counts.all}</Badge> : null}
         actions={
           <>
@@ -105,9 +106,9 @@ function NetworkOnboarding() {
                 Export CSV
               </Button>
             ) : null}
-            <Link to="/franchise/onboarding/approvals" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-3 text-body font-medium text-ink hover:bg-sunken">
-              <Icon name="shield" size={14} /> Admin approvals
-            </Link>
+            <LinkButton to="/franchise/network-registrations/approvals" size="sm" variant="brand-outline" icon="shield">
+              Admin approvals
+            </LinkButton>
             {rights('Create') ? (
               <>
                 <Button variant="secondary" size="sm" icon="fileText" onClick={() => setPickTier(true)}>
@@ -157,7 +158,7 @@ function NetworkOnboarding() {
             ))}
           </Select>
           {filteredOn || tab !== 'All' ? (
-            <Button variant="ghost" size="sm" icon="x" onClick={clearAll}>
+            <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>
               Clear
             </Button>
           ) : null}
@@ -175,7 +176,7 @@ function NetworkOnboarding() {
                 icon={filteredOn ? 'search' : 'userPlus'}
                 title={filteredOn || tab !== 'All' ? 'No registrations match the filters' : 'No registrations'}
                 description={filteredOn || tab !== 'All' ? 'Try another search, tab or filter.' : 'Start one with Method A or Method B.'}
-                action={filteredOn || tab !== 'All' ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+                action={filteredOn || tab !== 'All' ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
             columns={[
@@ -590,7 +591,7 @@ function WorkflowModal({ id, canEdit, onClose, onChanged, onEditBasic }: { id: s
         ) : reg.stage === 'Pending Approval' ? (
           <span>
             Waiting for Admin ·{' '}
-            <Link to="/franchise/onboarding/approvals" className="font-medium text-brand-700 hover:underline">
+            <Link to="/franchise/network-registrations/approvals" className="font-medium text-brand-700 hover:underline">
               Open approvals
             </Link>
           </span>

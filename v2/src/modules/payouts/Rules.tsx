@@ -112,7 +112,7 @@ function EditRule({ k, rules, onClose }: { k: Key; rules: FinanceRules; onClose:
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={save} loading={busy}>Save rule</Button>
+          <Button icon="check" onClick={save} loading={busy}>Save rule</Button>
         </>
       }
     >
@@ -144,13 +144,13 @@ export default function Rules() {
   )
   const cols = useMemo<XCol<Row>[]>(
     () => [
-      { label: 'Business rule (§21)', value: (r) => r.label, cell: (r) => <span className="font-medium text-ink">{r.label}</span> },
+      { label: 'Business rule', value: (r) => r.label, cell: (r) => <span className="font-medium text-ink">{r.label}</span> },
       { label: 'Current value', value: (r) => r.value ?? 'Pending Finance decision', cell: (r) => (r.value === null ? <Badge tone="warning">Pending Finance decision</Badge> : <span className="block max-w-[360px] truncate font-semibold text-ink" title={r.value}>{r.value}</span>) },
       { label: 'Affects', value: (r) => r.affects, cell: (r) => <span className="block max-w-[420px] truncate" title={r.affects}>{r.affects}</span> },
       {
         label: 'Action',
         value: () => '',
-        cell: (r) => (canEdit ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setEdit(r.k)}>Set value</Button> : <span className="text-label text-muted">View only</span>),
+        cell: (r) => (canEdit ? <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEdit(r.k)}>Set value</Button> : <span className="text-label text-muted">View only</span>),
       },
     ],
     [canEdit],

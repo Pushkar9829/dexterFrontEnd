@@ -395,7 +395,7 @@ export default function AssetsDashboard() {
                 CSV
               </Button>
               {regRows.length > 6 ? (
-                <Button variant="secondary" size="sm" onClick={() => (setRegisterAll((x) => !x), setPage(1))}>
+                <Button icon="eye" variant="brand-outline" size="sm" onClick={() => (setRegisterAll((x) => !x), setPage(1))}>
                   {registerAll ? 'Show fewer' : 'View all'}
                 </Button>
               ) : null}
@@ -433,7 +433,7 @@ export default function AssetsDashboard() {
           title="Preventive maintenance priorities"
           icon="wrench"
           action={
-            <TextBtn onClick={() => setModal({ atmId: pmTop?.atmId ?? (apiEnabled ? '' : ATM_MASTER[0].atmId), title: pmTop ? (PM_TASK[pmTop.topCat] ?? '') : '' })}>Create maintenance task</TextBtn>
+            <TextBtn icon="plus" variant="secondary" onClick={() => setModal({ atmId: pmTop?.atmId ?? (apiEnabled ? '' : ATM_MASTER[0].atmId), title: pmTop ? (PM_TASK[pmTop.topCat] ?? '') : '' })}>Create maintenance task</TextBtn>
           }
         >
           {!pmTop ? <Empty>No assets need preventive maintenance in this period.</Empty> : null}
@@ -500,7 +500,7 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
               <Input type="date" aria-label="To date" value={to} onChange={(e: InputEv) => setTo(e.target.value)} />
             </div>
             {bad ? <p className="mt-1 text-caption text-danger-700">Choose a valid range.</p> : null}
-            <Button
+            <Button icon="search"
               size="sm"
               className="mt-2 w-full"
               disabled={bad}
@@ -517,7 +517,7 @@ function FilterRow({ value, projects, states, summary }: { value: DashFilter; pr
       <MultiPick allLabel="All projects" noun="projects" options={projects.map((p) => ({ value: p, label: p.split(' · ')[0] }))} value={value.projects} onChange={(next) => set({ projects: next })} />
       <MultiPick allLabel="All states" noun="states" options={states.map((s) => ({ value: s }))} value={value.states} onChange={(next) => set({ states: next })} width={220} />
       {dirty ? (
-        <Button
+        <Button icon="refresh"
           variant="edit-outline"
           size="sm"
           onClick={() => {
@@ -573,7 +573,7 @@ function MaintenanceModal({ init, onClose, onCreate }: { init: { atmId: string; 
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void save()}>
+          <Button icon="plus" loading={busy} onClick={() => void save()}>
             Create task
           </Button>
         </>

@@ -14,7 +14,7 @@ import {
 } from '@/pages/payout/monthly/lib'
 import { toast } from '@/components/ui/Toast'
 import {
-  Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea,
+  CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, ConfirmDialog, DataTable, DetailList, EmptyState, Field, Input, LinkButton, Modal, PageHeader, Pagination, Select, Textarea,
 } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { AreaTabs, PayoutDataNotice, Status, dateOnly, dateTime, inr, monthName, useFirstLoad, type InputEvent, type SelectEvent } from './shared'
@@ -66,7 +66,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
         <PageHeader title={loading ? 'Loading payout run…' : 'Payout run not found'} breadcrumbs={[{ label: 'Payout runs', to: '/finance/payouts/monthly' }]} />
         {loading ? null : (
           <Card>
-            <EmptyState icon="search" title={`No payout run ${batchId}`} description="It may have been removed, or the link is wrong." action={<LinkButton to="/finance/payouts/monthly" variant="secondary" size="sm">Back to payout runs</LinkButton>} />
+            <EmptyState icon="search" title={`No payout run ${batchId}`} description="It may have been removed, or the link is wrong." action={<LinkButton icon="list" to="/finance/payouts/monthly" variant="brand-outline" size="sm">Back to payout runs</LinkButton>} />
           </Card>
         )}
       </div>
@@ -200,7 +200,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
   const lineRows = lines.slice((linePage - 1) * lineLimit, linePage * lineLimit)
 
   return (
-    <div className="flex flex-col">
+    <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
       <AreaTabs current="/finance/payouts/monthly" />
       <PayoutDataNotice />
       <PageHeader
@@ -210,18 +210,18 @@ function RunRecordView({ batchId }: { batchId: string }) {
           <>
             <Status value={batch.status} />
             {/* current batch screen's "← Monthly Payout": processing in this run's own mode */}
-            <LinkButton to={`/finance/payouts/monthly?mode=${mode}`} variant="ghost" size="sm" icon="arrowLeft" title={`Open ${TYPE_LABEL[batch.type].toLowerCase()} processing`}>
+            <LinkButton to={`/finance/payouts/monthly?mode=${mode}`} variant="brand-outline" size="sm" icon="play" title={`Open ${TYPE_LABEL[batch.type].toLowerCase()} processing`}>
               Monthly payout
             </LinkButton>
           </>
         }
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="download" disabled={!canDl} title={canDl ? undefined : 'Your role cannot download'} onClick={downloadLines}>
+            <Button variant="secondary" size="sm" icon="download" disabled={!canDl} title={canDl ? undefined : 'Your role cannot download'} onClick={downloadLines}>
               Download lines
             </Button>
             {file?.stored ? (
-              <Button variant="ghost" size="sm" icon="file" onClick={() => (downloadOriginal(batch.id) ? undefined : toast('The original file is not available in this browser.', 'error'))}>
+              <Button variant="secondary" size="sm" icon="download" onClick={() => (downloadOriginal(batch.id) ? undefined : toast('The original file is not available in this browser.', 'error'))}>
                 Original file
               </Button>
             ) : null}
@@ -249,7 +249,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 <Button variant="danger-outline" size="sm" icon="x" disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === actor()} onClick={() => setDialog('reject')}>
                   Reject
                 </Button>
-                <Button variant="success" size="sm" icon="check" disabled={!!(signoff.reason ?? block)} title={signoff.reason ?? block ?? undefined} onClick={() => setDialog('approve')}>
+                <Button variant="success-outline" size="sm" icon="check" disabled={!!(signoff.reason ?? block)} title={signoff.reason ?? block ?? undefined} onClick={() => setDialog('approve')}>
                   Approve
                 </Button>
               </>
@@ -257,15 +257,12 @@ function RunRecordView({ batchId }: { batchId: string }) {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        {TYPE_LABEL[batch.type]} · {monthName(batch.month)} · FY {batch.fy} · {batch.vertical === 'Business Model' ? 'Business model' : 'Franchise model'}
-      </p>
 
       {block && preApproval ? (
         <Alert tone="warning" className="mb-3" title="Cannot approve yet">
           {block}
           {batch.type === 'Auto Reconciliation' && unresolved > 0 ? (
-            <LinkButton to="/finance/payouts/monthly/new?mode=auto" variant="success-outline" size="sm" className="mt-2">
+            <LinkButton icon="listChecks" to="/finance/payouts/monthly/new?mode=auto" variant="brand-outline" size="sm" className="mt-2">
               Resolve {unresolved} mismatch{unresolved === 1 ? '' : 'es'}
             </LinkButton>
           ) : null}
@@ -283,9 +280,12 @@ function RunRecordView({ batchId }: { batchId: string }) {
       {tab === 'summary' ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader title="Amounts" icon="wallet" />
+            <CardHeader title="Run and amounts" icon="wallet" />
             <DetailList
               items={[
+                { label: 'Run type', value: TYPE_LABEL[batch.type] },
+                { label: 'Payout month', value: `${monthName(batch.month)} · FY ${batch.fy}` },
+                { label: 'Business vertical', value: batch.vertical },
                 { label: 'Lines', value: batch.records.toLocaleString('en-IN') },
                 { label: 'Gross payout', value: <span className="tabular-nums">{inr(batch.gross)}</span> },
                 { label: 'GST', value: <span className="tabular-nums">{inr(batch.gst)}</span> },
@@ -317,7 +317,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 icon="banknote"
                 description={batch.status === 'On Hold' ? 'The run is on hold. Release the hold to continue payment.' : 'Payment status of every line, net after approved adjustments.'}
                 action={
-                  <Button variant="brand-outline" size="sm" iconRight="arrowRight" onClick={() => setTab('release')}>
+                  <Button icon="eye" variant="brand-outline" size="sm" iconRight="arrowRight" onClick={() => setTab('release')}>
                     Open release & UTR
                   </Button>
                 }
@@ -475,7 +475,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
                       <span className="text-xs text-muted">Your request. Another checker decides.</span>
                     ) : can('Approve') ? (
                       <span className="flex gap-1.5">
-                        <Button size="sm" variant="success" icon="check" disabled={adjBusy} onClick={() => void decide(a, 'Approved')}>
+                        <Button size="sm" variant="success-outline" icon="check" disabled={adjBusy} onClick={() => void decide(a, 'Approved')}>
                           Approve
                         </Button>
                         <Button size="sm" variant="danger-outline" icon="x" disabled={adjBusy} onClick={() => setAdjReject({ a, remark: '', error: '' })}>
@@ -604,7 +604,7 @@ function RunRecordView({ batchId }: { batchId: string }) {
             <Button variant="danger-outline" icon="x" onClick={() => setAdjReject(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={adjBusy} onClick={() => adjReject && void decide(adjReject.a, 'Rejected', adjReject.remark)}>
+            <Button icon="x" variant="danger" loading={adjBusy} onClick={() => adjReject && void decide(adjReject.a, 'Rejected', adjReject.remark)}>
               Reject entry
             </Button>
           </>

@@ -117,7 +117,7 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
         singleLine
         info="Site closure → cheque return → postal delivery → security deposit refund → full & final payment, in one linked record."
         breadcrumbs={[{ label: 'Projects', to: '/section/projects' }, { label: 'Site Closure & FNF' }]}
-        actions={canInitiate ? <Button icon="plus" onClick={() => setInitiating(true)}>Initiate closure</Button> : null}
+        actions={canInitiate ? <Button size="sm" icon="plus" onClick={() => setInitiating(true)}>Initiate closure</Button> : null}
       />
 
       <div className="grid shrink-0 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -147,7 +147,7 @@ function SiteClosure({ canInitiate, canExport }: { canInitiate: boolean; canExpo
             <option value="">All statuses</option>
             {statuses.map((x) => <option key={x}>{x}</option>)}
           </Select>
-          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder={tab === 'cheques' ? 'Search closure, ATM, franchise, cheque no., dispatch ID, tracking no.' : 'Search closure, ATM / Site ID, franchise, dak, cheque no.'} aria-label="Search" />
+          <SearchInput className="w-60 min-w-36 shrink" value={search.draft} onChange={search.onChange} placeholder={tab === 'cheques' ? 'Search closure, ATM, cheque, dak' : 'Search closure, ATM, site, dak'} aria-label="Search" />
           {tab !== 'cheques' ? (
             <FiltersButton count={(values.from ? 1 : 0) + (values.to ? 1 : 0)} onReset={() => update({ from: '', to: '' })}>
               <FilterField label="Closure date from">

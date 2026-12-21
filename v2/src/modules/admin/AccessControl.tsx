@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
-import { CardHeader, CrispSection, Alert, Badge, Button, CRISP_SCOPE, PIN_ACTIONS, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
+import { CardHeader, CrispSection, DetailList, Loading, Alert, Badge, Button, CRISP_SCOPE, PIN_ACTIONS, Card, DataTable, EmptyState, Field, Input, Modal, PageHeader, SearchInput, Select, Switch, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { cx } from '~/ds/cx'
 import { useToast } from '~/ds/useToast'
@@ -80,7 +80,7 @@ export default function AccessControlPage() {
       {/* 18.12.2026: crisp cards and grey table headers on every tab; one-table tabs fill the page so only rows scroll */}
       <div className={cx('scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto pb-1 [&>section:only-child]:min-h-0 [&>section:only-child]:flex-1', CRISP_SCOPE)}>
       {!data ? (
-        <p className="py-6 text-body text-muted">{error ? '' : 'Loading the access configuration…'}</p>
+        error ? null : <Loading />
       ) : tab === 'roles' ? (
         <RolesTab data={data} canEdit={canEdit} onChanged={reload} />
       ) : tab === 'permissions' ? (
@@ -123,7 +123,7 @@ function RolesTab({ data, canEdit, onChanged }: { data: Data; canEdit: boolean; 
 
   return (
     <Card className="flex min-h-72 flex-col overflow-hidden">
-      {/* 18.12.2026: same toolbar as the other lists — count on the left; search, Filters, view and New role on the right */}
+      {/* 18.12.2026: same toolbar as the other lists — count on the left; search, Filters, view and Add role on the right */}
       <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">
         <p className="text-body text-muted">
           <span className="font-semibold text-ink tabular-nums">{rows.length === data.roles.length ? rows.length : `${rows.length} of ${data.roles.length}`}</span> {data.roles.length === 1 ? 'role' : 'roles'}
@@ -145,7 +145,7 @@ function RolesTab({ data, canEdit, onChanged }: { data: Data; canEdit: boolean; 
         <Tabs chips className="!mb-0" value={view} onChange={(v: 'list' | 'tree') => setView(v)} tabs={[{ value: 'list', label: 'List' }, { value: 'tree', label: 'Hierarchy' }]} />
         {canEdit ? (
           <Button size="sm" icon="plus" onClick={() => setEdit('new')}>
-            New role
+            Add role
           </Button>
         ) : null}
       </div>
@@ -276,7 +276,7 @@ function RoleDialog({ role, data, onClose, onSaved }: { role: A.AccessRole | nul
   return (
     <Modal
       open
-      title={role ? `Edit ${role.name}` : 'New role'}
+      title={role ? `Edit ${role.name}` : 'Add role'}
       description={role?.system ? 'System role: name, metadata and hierarchy can be edited; its key stays.' : 'Custom roles are given to users as additional roles (Users › User access).'}
       onClose={busy ? undefined : onClose}
       footer={
@@ -284,8 +284,8 @@ function RoleDialog({ role, data, onClose, onSaved }: { role: A.AccessRole | nul
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={save}>
-            {role ? 'Save role' : 'Create role'}
+          <Button icon={role ? 'check' : 'plus'} loading={busy} onClick={save}>
+            {role ? 'Save role' : 'Add role'}
           </Button>
         </>
       }
@@ -459,6 +459,7 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
             <Button
               size="sm"
               variant="secondary"
+              icon="copy"
               disabled={!copyFrom}
               onClick={() => {
                 const src = data.grants[copyFrom] ?? {}
@@ -486,7 +487,7 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
                   <button
                     type="button"
                     disabled={locked}
-                    className="rounded px-1 hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent"
+                    className="rounded px-1 tracking-wider uppercase hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent"
                     title={locked ? a : `Select / clear ${a} for every module shown`}
                     onClick={() => {
                       const on = !colAll(a)
@@ -536,18 +537,18 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
       </div>
       {!locked ? (
         <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
-          <p className="min-w-0 flex-1 truncate text-label text-muted">{changes.length ? `${changes.length} module(s) changed (highlighted).` : 'No unsaved changes.'}</p>
+          <p className="min-w-0 flex-1 truncate text-label text-muted">{changes.length ? `${changes.length} ${changes.length === 1 ? 'module' : 'modules'} changed (highlighted).` : 'No unsaved changes.'}</p>
           <Button variant="danger-outline" icon="x" onClick={() => setDraft(saved)} disabled={!changes.length}>
             Discard
           </Button>
-          <Button onClick={() => setConfirm(true)} disabled={!changes.length}>
+          <Button icon="check" onClick={() => setConfirm(true)} disabled={!changes.length}>
             Save permissions
           </Button>
         </div>
       ) : null}
       <ReasonDialog
         open={confirm}
-        title={`Save ${changes.length} change(s) for ${role?.name ?? roleKey}?`}
+        title={`Save ${changes.length} ${changes.length === 1 ? 'change' : 'changes'} for ${role?.name ?? roleKey}?`}
         description="A new version is recorded with your reason; it can be rolled back from History."
         confirmLabel="Save"
         reasonLabel="Reason"
@@ -628,6 +629,8 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
       .finally(() => setBusy(false))
   }
   const label = (k: string) => modules.find((m) => m.key === k)?.label ?? k
+  const view = urlParams.get('view') || 'roles'
+  const rolesDirty = !!ua && [...extra].sort().join() !== [...ua.access.roles].sort().join()
 
   return (
     // 18.12.2026: split view like Masters — the list and the details fill the page and scroll on their own
@@ -641,13 +644,13 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
             <li key={u.userId}>
               <button type="button" onClick={() => setSel(u.userId)} className={`block w-full border-b border-line-soft px-3 py-2.5 text-left transition-colors ${sel === u.userId ? 'bg-brand-50 text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'hover:bg-[#f8fafd]'}`}>
                 <span className="font-medium text-ink">{u.name}</span>
-                <span className="block text-caption text-muted">
+                <span className="block text-label text-muted">
                   {u.userId} · {u.role}
                 </span>
               </button>
             </li>
           ))}
-          {!list.length ? <li className="px-3 py-4 text-muted">No users found.</li> : null}
+          {!list.length ? <li className="px-3 py-4 text-label text-muted">No users found.</li> : null}
         </ul>
       </Card>
       {!ua ? (
@@ -655,80 +658,60 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
           <EmptyState icon="user" title="Pick a user" description="See their roles, overrides and exactly what they can open." />
         </Card>
       ) : (
-        <div className="scrollbar-thin space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          {/* 18.12.2026 (UI cleanup): person header, then one card per part with an icon header; same fields and actions */}
-          <Card className="px-4 py-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-body font-bold text-brand-700">
-                {ua.user.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
-              </span>
-              <div className="min-w-0">
-                <h3 className="text-title font-bold text-ink">{ua.user.name}</h3>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <Badge>{ua.user.userId}</Badge>
-                  <Badge tone="info">Login role: {ua.user.role}</Badge>
-                  {ua.user.superAdminConflict ? <Badge tone="danger">Duplicate Super Admin (conflict)</Badge> : null}
-                  {!ua.access.stored ? <Badge tone="neutral">Derived from legacy mappings</Badge> : null}
-                </div>
+        // 21.12.2026 (client): one box that fits the screen. The person and the tabs stay at the top, the save / add bar at
+        // the bottom; only the open tab scrolls. Same fields, columns and actions as before.
+        <Card className="flex flex-col overflow-hidden lg:min-h-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-[#e5e9f0] px-4 py-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-body font-bold text-brand-700">
+              {ua.user.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-title font-bold text-ink">{ua.user.name}</h3>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <Badge>{ua.user.userId}</Badge>
+                <Badge tone="info">Login role: {ua.user.role}</Badge>
+                {ua.user.superAdminConflict ? <Badge tone="danger">Duplicate Super Admin (conflict)</Badge> : null}
+                {!ua.access.stored ? <Badge tone="neutral">Derived from legacy mappings</Badge> : null}
               </div>
             </div>
-            {ua.user.role === 'Super Admin' || ua.user.userId === myId ? (
-              <div className="mt-3 rounded-lg border border-[#e5e9f0] bg-[#f6f8fb] px-3 py-2 text-body text-ink-soft">
-                {ua.user.role === 'Super Admin' ? <p>The Super Admin always has every permission. Roles and overrides do not apply.</p> : null}
-                {ua.user.userId === myId ? <p>You cannot change your own access.</p> : null}
-              </div>
-            ) : null}
-          </Card>
+            <Tabs
+              chips
+              param="view"
+              className="!mb-0"
+              tabs={[
+                { value: 'roles', label: 'Roles', count: extra.length },
+                { value: 'overrides', label: 'Overrides', count: ua.access.overrides.length },
+                { value: 'can-open', label: 'What they can open' },
+              ]}
+            />
+          </div>
+          {ua.user.role === 'Super Admin' || ua.user.userId === myId ? (
+            <div className="shrink-0 border-b border-[#e5e9f0] bg-[#f6f8fb] px-4 py-2 text-label text-muted">
+              {ua.user.role === 'Super Admin' ? <p>The Super Admin always has every permission. Roles and overrides do not apply.</p> : null}
+              {ua.user.userId === myId ? <p>You cannot change your own access.</p> : null}
+            </div>
+          ) : null}
 
-          <CrispSection tone="#7c3aed" icon="layers">
-            <Card>
-              <CardHeader
-                title="Additional roles"
-                description={ua.access.replaceLoginRole.includes('ops') ? 'An Operations role is mapped: it replaces the login role’s Operations permissions (explicit mapping wins).' : undefined}
-              />
-              <div className="flex flex-wrap gap-2 px-4 py-3.5">
-                {assignable.map((r) => {
-                  const on = extra.includes(r.key)
-                  return (
-                    <label
-                      key={r.key}
-                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-body transition-colors ${on ? 'border-brand-300 bg-brand-50 font-medium text-brand-800' : 'border-line bg-paper text-ink'} ${editable ? 'cursor-pointer hover:border-brand-300' : 'opacity-80'}`}
-                    >
-                      <input type="checkbox" className="accent-brand-600" disabled={!editable} checked={on} onChange={(e) => setExtra((x) => (e.target.checked ? [...x, r.key] : x.filter((k) => k !== r.key)))} />
-                      {r.name}
-                    </label>
-                  )
-                })}
+          {view === 'overrides' ? (
+            <>
+              <div className="flex min-h-0 flex-1 flex-col">
+                <DataTable
+                  rows={ua.access.overrides}
+                  rowKey={(o: A.Override) => o.id}
+                  minWidth={800}
+                  empty={<EmptyState icon="shield" title="No overrides" description="This person has exactly what their roles give them." />}
+                  columns={[
+                    { key: 'effect', header: 'Effect', cell: (o: A.Override) => <Badge tone={o.effect === 'Grant' ? 'success' : 'danger'}>{o.effect}</Badge> },
+                    { key: 'key', header: 'Module · action', cell: (o: A.Override) => `${label(o.key)} · ${o.action}` },
+                    { key: 'reason', header: 'Reason', cell: (o: A.Override) => o.reason },
+                    { key: 'by', header: 'By / when', cell: (o: A.Override) => `${o.by} · ${fmtDT(o.at)}` },
+                    { key: 'exp', header: 'Expires', cell: (o: A.Override) => (o.expiresAt ? <span className={new Date(o.expiresAt).getTime() < Date.now() ? 'text-muted line-through' : ''}>{fmtDT(o.expiresAt)}</span> : 'Never') },
+                    ...(editable ? [{ key: 'x', header: 'Actions', ...PIN_ACTIONS, cell: (o: A.Override) => (editable && (isSA || o.key !== 'identity.manage-permissions') ? <Button size="sm" icon="trash" onClick={() => setRemoveId(o.id)} variant="danger-outline">Remove</Button> : null) }] : []),
+                  ]}
+                />
               </div>
               {editable ? (
-                <div className="flex justify-end border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-2.5">
-                  <Button size="sm" icon="check" disabled={[...extra].sort().join() === [...ua.access.roles].sort().join()} onClick={() => setRolesConfirm(true)}>
-                    Save roles
-                  </Button>
-                </div>
-              ) : null}
-            </Card>
-          </CrispSection>
-
-          <CrispSection tone="#d97706" icon="shield">
-            <Card className="overflow-hidden">
-              <CardHeader title="Overrides" description="Applied in order, after the roles." />
-              <DataTable
-                rows={ua.access.overrides}
-                rowKey={(o: A.Override) => o.id}
-                minWidth={800}
-                empty={<p className="px-4 py-4 text-body text-muted">No overrides.</p>}
-                columns={[
-                  { key: 'effect', header: 'Effect', cell: (o: A.Override) => <Badge tone={o.effect === 'Grant' ? 'success' : 'danger'}>{o.effect}</Badge> },
-                  { key: 'key', header: 'Module · action', cell: (o: A.Override) => `${label(o.key)} · ${o.action}` },
-                  { key: 'reason', header: 'Reason', cell: (o: A.Override) => o.reason },
-                  { key: 'by', header: 'By / when', cell: (o: A.Override) => `${o.by} · ${fmtDT(o.at)}` },
-                  { key: 'exp', header: 'Expires', cell: (o: A.Override) => (o.expiresAt ? <span className={new Date(o.expiresAt).getTime() < Date.now() ? 'text-muted line-through' : ''}>{fmtDT(o.expiresAt)}</span> : 'Never') },
-                  ...(editable ? [{ key: 'x', header: 'Actions', ...PIN_ACTIONS, cell: (o: A.Override) => (editable && (isSA || o.key !== 'identity.manage-permissions') ? <Button size="sm" icon="trash" onClick={() => setRemoveId(o.id)} variant="danger-outline">Remove</Button> : null) }] : []),
-                ]}
-              />
-              {editable ? (
-                <div className="border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-3">
+                <div className="shrink-0 border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-3">
                   <p className="mb-2 text-caption font-bold tracking-wider text-ink-soft uppercase">Add an override</p>
                   <div className="grid items-end gap-2.5 sm:grid-cols-2 xl:grid-cols-[2fr_1.2fr_1fr_1.2fr_1.6fr_auto]">
                     <Field label="Module">
@@ -767,43 +750,82 @@ function UsersTab({ data, canEdit, isSA, myId }: { data: Data; canEdit: boolean;
                   </div>
                 </div>
               ) : null}
-            </Card>
-          </CrispSection>
-
-          <CrispSection tone="#0d9488" icon="eye">
-            <Card>
-              <CardHeader title={`View as ${ua.user.name}`} description={`Roles in effect: ${ua.effective.roles.join(', ') || '—'} · engine mode ${ua.effective.engine}`} />
-              <div className="grid gap-4 px-4 py-3.5 lg:grid-cols-2">
-                <div className="min-w-0 overflow-hidden rounded-lg border border-[#e5e9f0]">
-                  <h5 className="border-b border-[#e5e9f0] bg-[#f4f6fa] px-3 py-2 text-caption font-bold tracking-wider text-ink-soft uppercase">Menu they would see</h5>
-                  {menu.length ? (
-                    menu.map((g) => (
-                      <div key={g.title} className="border-b border-line-soft px-3 py-2 text-body last:border-b-0">
-                        <span className="font-semibold text-ink">{g.title}</span>
-                        <span className="block text-label text-muted">{g.links.map((l) => l.label).join(' · ')}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="px-3 py-3 text-body text-muted">No pages.</p>
-                  )}
+            </>
+          ) : view === 'can-open' ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <p className="shrink-0 border-b border-[#e5e9f0] px-4 py-2 text-label text-muted">
+                View as {ua.user.name}. Roles in effect: {ua.effective.roles.join(', ') || '—'} · engine mode {ua.effective.engine}
+              </p>
+              <div className="grid min-h-0 flex-1 lg:grid-cols-2 lg:divide-x lg:divide-[#e5e9f0]">
+                <div className="flex min-h-0 min-w-0 flex-col">
+                  <h4 className="shrink-0 border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-caption font-bold tracking-wider text-ink-soft uppercase">Menu they would see</h4>
+                  <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+                    {menu.length ? (
+                      menu.map((g) => (
+                        <div key={g.title} className="border-b border-line-soft px-4 py-2 text-body last:border-b-0">
+                          <span className="font-medium text-ink">{g.title}</span>
+                          <span className="block text-label text-muted">{g.links.map((l) => l.label).join(' · ')}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="px-4 py-3 text-label text-muted">No pages.</p>
+                    )}
+                  </div>
                 </div>
-                <div className="min-w-0 overflow-hidden rounded-lg border border-[#e5e9f0]">
-                  <h5 className="border-b border-[#e5e9f0] bg-[#f4f6fa] px-3 py-2 text-caption font-bold tracking-wider text-ink-soft uppercase">Effective permissions</h5>
-                  <table className="w-full text-body">
-                    <tbody>
-                      {Object.entries(ua.effective.keys).map(([k, acts]) => (
-                        <tr key={k} className="border-b border-line-soft last:border-b-0">
-                          <td className="px-3 py-1.5 text-ink">{label(k)}</td>
-                          <td className="px-3 py-1.5 text-muted">{acts.join(', ')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="flex min-h-0 min-w-0 flex-col">
+                  <h4 className="shrink-0 border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-caption font-bold tracking-wider text-ink-soft uppercase">Effective permissions</h4>
+                  <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+                    {Object.entries(ua.effective.keys).map(([k, acts]) => (
+                      <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-3 border-b border-line-soft px-4 py-2 text-body last:border-b-0">
+                        <span className="font-medium text-ink">{label(k)}</span>
+                        <span className="text-label text-muted">{acts.join(', ')}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </Card>
-          </CrispSection>
-        </div>
+            </div>
+          ) : (
+            <>
+              <div className="scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
+                {ua.access.replaceLoginRole.includes('ops') ? (
+                  <p className="text-label text-muted">An Operations role is mapped: it replaces the login role’s Operations permissions (explicit mapping wins).</p>
+                ) : null}
+                {(['ops', 'project', 'custom'] as const).map((kind) => {
+                  const list = assignable.filter((r) => r.kind === kind)
+                  if (!list.length) return null
+                  return (
+                    <div key={kind}>
+                      <h4 className="mb-2 text-caption font-bold tracking-wider text-ink-soft uppercase">{KIND_LABEL[kind]}s</h4>
+                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                        {list.map((r) => {
+                          const on = extra.includes(r.key)
+                          return (
+                            <label
+                              key={r.key}
+                              className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-body font-medium transition-colors ${on ? 'border-brand-300 bg-brand-50 text-brand-800' : 'border-line bg-paper text-ink'} ${editable ? 'cursor-pointer hover:border-brand-300' : 'opacity-80'}`}
+                            >
+                              <input type="checkbox" className="shrink-0 accent-brand-600" disabled={!editable} checked={on} onChange={(e) => setExtra((x) => (e.target.checked ? [...x, r.key] : x.filter((k) => k !== r.key)))} />
+                              <span className="truncate" title={r.name}>{r.name}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              {editable ? (
+                <div className="flex shrink-0 items-center gap-2 border-t border-[#e5e9f0] bg-[#f6f8fb] px-4 py-2.5">
+                  <p className="min-w-0 flex-1 truncate text-label text-muted">{rolesDirty ? 'You have unsaved role changes.' : 'No unsaved changes.'}</p>
+                  <Button size="sm" icon="check" disabled={!rolesDirty} onClick={() => setRolesConfirm(true)}>
+                    Save roles
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </Card>
       )}
       <ReasonDialog open={rolesConfirm} title="Save additional roles?" confirmLabel="Save" reasonLabel="Reason" minReason={3} busy={busy} onClose={() => setRolesConfirm(false)} onConfirm={saveRoles} />
       <ReasonDialog open={!!removeId} title="Remove this override?" confirmLabel="Remove" danger reasonLabel="Reason" minReason={3} busy={busy} onClose={() => setRemoveId(null)} onConfirm={removeOvr} />
@@ -834,7 +856,7 @@ function HistoryTab({ isSA, onChanged }: { isSA: boolean; onChanged: () => void 
       .finally(() => setBusy(false))
   }
   const show = (v: unknown) => (v === undefined ? '—' : Array.isArray(v) ? v.join(', ') || '(none)' : typeof v === 'object' ? JSON.stringify(v) : String(v))
-  if (!items) return <p className="py-6 text-body text-muted">Loading the history…</p>
+  if (!items) return <Loading />
   return (
     <Card className="overflow-hidden">
       <div className="flex shrink-0 items-center border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
@@ -850,17 +872,17 @@ function HistoryTab({ isSA, onChanged }: { isSA: boolean; onChanged: () => void 
           { key: 'at', header: 'When', cell: (v: A.Version) => fmtDT(v.at) },
           { key: 'by', header: 'By', cell: (v: A.Version) => `${v.by?.name ?? '—'} (${v.by?.role ?? ''})` },
           { key: 'kind', header: 'Type', cell: (v: A.Version) => <Badge tone={v.kind === 'rollback' ? 'warning' : v.kind === 'migration' ? 'info' : 'neutral'}>{v.kind}</Badge> },
-          { key: 'reason', header: 'Reason', cell: (v: A.Version) => <span className="line-clamp-2">{v.reason}</span> },
+          { key: 'reason', header: 'Reason', cell: (v: A.Version) => <span className="line-clamp-2" title={v.reason}>{v.reason}</span> },
           {
             key: 'n',
             header: 'Changes',
             cell: (v: A.Version) => (
-              <Button size="sm" variant="secondary" iconRight={open === v.version ? 'x' : 'chevronDown'} onClick={() => setOpen(open === v.version ? null : v.version)}>
+              <Button size="sm" variant="brand-outline" iconRight={open === v.version ? 'x' : 'chevronDown'} onClick={() => setOpen(open === v.version ? null : v.version)}>
                 {v.changeCount}
               </Button>
             ),
           },
-          ...(isSA && items.length > 1 ? [{ key: 'rb', header: 'Actions', ...PIN_ACTIONS, cell: (v: A.Version) => (isSA && v.version !== items[0]?.version ? <Button size="sm" variant="secondary" icon="history" onClick={() => setRb(v.version)}>Roll back to this</Button> : null) }] : []),
+          ...(isSA && items.length > 1 ? [{ key: 'rb', header: 'Actions', ...PIN_ACTIONS, cell: (v: A.Version) => (isSA && v.version !== items[0]?.version ? <Button size="sm" variant="danger-outline" icon="history" onClick={() => setRb(v.version)}>Roll back to this</Button> : null) }] : []),
         ]}
       />
       {open != null ? (
@@ -969,25 +991,23 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
 
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <Card className="p-4">
-        <h3 className="text-title font-semibold text-ink">The Super Admin</h3>
-        <p className="mt-1 text-label text-muted">One Super Admin for the whole software decides every role and permission. The account cannot be deleted, disabled, blocked, demoted or locked out; it moves only by a transfer confirmed with an OTP.</p>
+      <CrispSection tone="#e11d48" icon="shield">
+      <Card>
+        <CardHeader title="The Super Admin" description="One Super Admin for the whole software decides every role and permission. The account cannot be deleted, disabled, blocked, demoted or locked out; it moves only by a transfer confirmed with an OTP." />
         {info?.superAdmin ? (
-          <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-1 text-body">
-            <dt className="text-muted">Name</dt>
-            <dd className="font-medium text-ink">{info.superAdmin.name}</dd>
-            <dt className="text-muted">User id</dt>
-            <dd>{info.superAdmin.userId}</dd>
-            <dt className="text-muted">Email</dt>
-            <dd>{info.superAdmin.email}</dd>
-            <dt className="text-muted">Last sign-in</dt>
-            <dd>{fmtDT(info.superAdmin.lastLoginAt)}</dd>
-          </dl>
+          <DetailList
+            items={[
+              { label: 'Name', value: <span className="font-medium text-ink">{info.superAdmin.name}</span> },
+              { label: 'User ID', value: info.superAdmin.userId },
+              { label: 'Email', value: info.superAdmin.email },
+              { label: 'Last sign-in', value: fmtDT(info.superAdmin.lastLoginAt) },
+            ]}
+          />
         ) : (
-          <p className="mt-3 text-body text-muted">{info ? 'No Super Admin found.' : 'Loading…'}</p>
+          <p className="px-4 py-3.5 text-body text-muted sm:px-5">{info ? 'No Super Admin found.' : 'Loading…'}</p>
         )}
         {info?.conflicts.length ? (
-          <Alert tone="warning" className="mt-3" title="Duplicate Super Admin accounts">
+          <Alert tone="warning" className="m-4" title="Duplicate Super Admin accounts">
             <p>These accounts were Super Admin too. They keep their role but cannot manage permissions until resolved.</p>
             <ul className="mt-1 space-y-1">
               {info.conflicts.map((c) => (
@@ -996,7 +1016,7 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
                     {c.name} ({c.userId})
                   </span>
                   {isSA ? (
-                    <Button size="sm" variant="success-outline" onClick={() => setResolve({ userId: c.userId, name: c.name, role: 'Admin' })}>
+                    <Button size="sm" variant="success-outline" icon="check" onClick={() => setResolve({ userId: c.userId, name: c.name, role: 'Admin' })}>
                       Resolve
                     </Button>
                   ) : null}
@@ -1006,11 +1026,14 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
           </Alert>
         ) : null}
       </Card>
+      </CrispSection>
 
-      <Card className="p-4">
-        <h3 className="text-title font-bold text-ink">Transfer the Super Admin role</h3>
+      <CrispSection tone="#d97706" icon="refresh">
+      <Card>
+        <CardHeader title="Transfer the Super Admin role" />
+        <div className="px-4 pt-1 pb-4 sm:px-5">
         {!isSA ? (
-          <p className="mt-2 text-body text-muted">Only the Super Admin can transfer the role.</p>
+          <p className="text-body text-muted">Only the Super Admin can transfer the role.</p>
         ) : pending ? (
           <div className="mt-3 space-y-3">
             <Alert tone="info">
@@ -1021,10 +1044,10 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
               <Input inputMode="numeric" maxLength={8} value={code} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCode(e.target.value)} />
             </Field>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" disabled={busy} onClick={() => A.cancelTransfer(pending.transferId).finally(() => (setPending(null), setCode('')))}>
+              <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => A.cancelTransfer(pending.transferId).finally(() => (setPending(null), setCode('')))}>
                 Cancel transfer
               </Button>
-              <Button variant="danger" loading={busy} disabled={code.trim().length < 4} onClick={confirm}>
+              <Button variant="danger" icon="check" loading={busy} disabled={code.trim().length < 4} onClick={confirm}>
                 Confirm transfer
               </Button>
             </div>
@@ -1032,6 +1055,7 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
         ) : (
           <div className="mt-3 space-y-3">
             <SearchInput value={q} onChange={setQ} placeholder="Search active staff user" aria-label="Search user" />
+            <Field label="New Super Admin">
             <Select value={to} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setTo(e.target.value)} aria-label="New Super Admin">
               <option value="">Choose the new Super Admin…</option>
               {cands.map((u) => (
@@ -1040,23 +1064,27 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
                 </option>
               ))}
             </Select>
-            <Input placeholder="Reason (optional)" value={reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReason(e.target.value)} />
+            </Field>
+            <Field label="Reason (optional)">
+              <Input value={reason} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReason(e.target.value)} />
+            </Field>
             <div className="flex justify-end">
-              <Button variant="danger" loading={busy} disabled={!to} onClick={start}>
+              <Button variant="danger" icon="send" loading={busy} disabled={!to} onClick={start}>
                 Send verification code
               </Button>
             </div>
           </div>
         )}
+        </div>
       </Card>
+      </CrispSection>
 
-      <Card className="p-4 lg:col-span-2">
-        <h3 className="text-title font-bold text-ink">Access engine</h3>
-        <p className="mt-1 text-label text-muted">
-          legacy = today’s checks decide (default) · shadow = today’s checks decide and every disagreement with the new engine is logged · new = the new engine decides. Ceiling keeps the baseline action rights as a cap on Operations and Installation modules (today’s behaviour).
-        </p>
+      <div className="lg:col-span-2">
+      <CrispSection tone="#64748b" icon="settings">
+      <Card>
+        <CardHeader title="Access engine" description="legacy = today’s checks decide (default) · shadow = today’s checks decide and every disagreement with the new engine is logged · new = the new engine decides. Ceiling keeps the baseline action rights as a cap on Operations and Installation modules (today’s behaviour)." />
         {settings ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-body">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 text-body sm:px-5">
             <Select className="w-40" value={eng?.engine ?? settings.engine} disabled={!isSA} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEng({ engine: e.target.value, ceiling: eng?.ceiling ?? settings.ceiling })} aria-label="Engine mode">
               <option value="legacy">legacy</option>
               <option value="shadow">shadow</option>
@@ -1066,11 +1094,13 @@ function SuperAdminTab({ isSA, loginRoles }: { isSA: boolean; loginRoles: string
               <Switch checked={eng?.ceiling ?? settings.ceiling} disabled={!isSA} label="Ceiling" onChange={(v: boolean) => setEng({ engine: eng?.engine ?? settings.engine, ceiling: v })} />
               Ceiling
             </span>
-            <Badge tone={settings.shadowMismatches7d ? 'warning' : 'success'}>{settings.shadowMismatches7d ?? 0} shadow mismatch(es) in 7 days</Badge>
+            <Badge tone={settings.shadowMismatches7d ? 'warning' : 'success'}>{settings.shadowMismatches7d ?? 0} shadow {settings.shadowMismatches7d === 1 ? 'mismatch' : 'mismatches'} in 7 days</Badge>
             {settings.migratedAt ? <span className="text-muted">Migrated {fmtDT(settings.migratedAt)}</span> : null}
           </div>
         ) : null}
       </Card>
+      </CrispSection>
+      </div>
 
       <ReasonDialog
         open={!!eng && isSA}

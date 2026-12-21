@@ -479,7 +479,7 @@ function AddAtmModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void submit()}>
+          <Button icon="plus" loading={busy} onClick={() => void submit()}>
             Add
           </Button>
         </>

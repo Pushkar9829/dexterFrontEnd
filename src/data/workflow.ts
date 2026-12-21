@@ -6,6 +6,7 @@ import { createStore } from '@/lib/store'
 import { apiEnabled, get as apiGet, patch as apiPatch, post as apiPost } from '@/lib/api'
 import { toast } from '@/components/ui/Toast'
 import { getSession } from '@/lib/auth'
+import { onLiveChange } from '@/lib/live'
 
 export const nowIso = () => new Date().toISOString()
 let seq = 0
@@ -364,13 +365,15 @@ export const useSchedules = () => scheduleStore.use()
 // `emitWorkflow` stays local: in API mode the backend modules emit their own workflow events on every
 // business action, so posting again from the browser would duplicate tasks and emails.
 type ApiEmployee = { employeeId: string; name: string; email: string; designation: string; department: string; reportsTo?: string; status: 'Active' | 'Exited'; replacedBy?: string; emailHistory?: Employee['emailHistory'] }
-type ApiTask = Omit<WfTask, 'id' | 'escalationLevel'> & { taskId: string; escalationLevel: number }
-type ApiEmail = Omit<EmailLog, 'id' | 'module' | 'event'> & { emailId: string; module: string; event: string }
-type ApiNotice = { notificationId: string; at: string; to: string; channel: Notice['channel']; module: string; refId: string; text: string; read: boolean }
+export type ApiTask = Omit<WfTask, 'id' | 'escalationLevel'> & { taskId: string; escalationLevel: number }
+export type ApiEmail = Omit<EmailLog, 'id' | 'module' | 'event'> & { emailId: string; module: string; event: string }
+export type ApiNotice = { notificationId: string; at: string; to: string; channel: Notice['channel']; module: string; refId: string; text: string; read: boolean }
 const toEmployee = (e: ApiEmployee): Employee => ({ id: e.employeeId, name: e.name, email: e.email, designation: e.designation, department: e.department, reportsTo: e.reportsTo, status: e.status, replacedBy: e.replacedBy, emailHistory: e.emailHistory ?? [] })
-const toTask = (t: ApiTask): WfTask => ({ ...t, id: t.taskId, escalationLevel: t.escalationLevel as HierarchyLevel, emailRefs: t.emailRefs ?? [], history: t.history ?? [] })
-const toEmail = (m: ApiEmail): EmailLog => ({ ...m, id: m.emailId, module: m.module as WfModule, event: m.event as WfEvent, cc: m.cc ?? [] })
-const toNotice = (n: ApiNotice): Notice => ({ id: n.notificationId, at: n.at, to: n.to, channel: n.channel, module: n.module as WfModule, refId: n.refId, text: n.text, read: n.read })
+/** GET /workflow/tasks/summary: counts over every task, not one page. */
+export type TaskSummary = { total: number; open: number; overdue: number; escalated: number; completed: number; assignees: { id: string; open: number }[] }
+export const toTask = (t: ApiTask): WfTask => ({ ...t, id: t.taskId, escalationLevel: t.escalationLevel as HierarchyLevel, emailRefs: t.emailRefs ?? [], history: t.history ?? [] })
+export const toEmail = (m: ApiEmail): EmailLog => ({ ...m, id: m.emailId, module: m.module as WfModule, event: m.event as WfEvent, cc: m.cc ?? [] })
+export const toNotice = (n: ApiNotice): Notice => ({ id: n.notificationId, at: n.at, to: n.to, channel: n.channel, module: n.module as WfModule, refId: n.refId, text: n.text, read: n.read })
 const L200 = { limit: 200 }
 
 export async function loadHierarchy() {
@@ -417,23 +420,35 @@ export async function loadNotices() {
   const r = await apiGet<{ items: ApiNotice[] }>('/notifications', L200)
   wfStore.set((s) => ({ ...s, notices: r.items.map(toNotice) }))
 }
+export type ApiWfAudit = { _id: string; at: string; actor?: { name?: string }; entity: string; ref: string; action: string; detail?: string }
+export const toWfAudit = (a: ApiWfAudit) => ({ id: a._id, at: a.at, by: a.actor?.name ?? 'System', area: a.entity, ref: a.ref, action: a.action, detail: a.detail })
 export async function loadWorkflowAudit() {
   if (!apiEnabled) return
-  type A = { _id: string; at: string; actor?: { name?: string }; entity: string; ref: string; action: string; detail?: string }
-  const r = await apiGet<{ items: A[] }>('/audit', { category: 'workflow', ...L200, sort: '-at' })
-  wfStore.set((s) => ({ ...s, audit: r.items.map((a) => ({ id: a._id, at: a.at, by: a.actor?.name ?? 'System', area: a.entity, ref: a.ref, action: a.action, detail: a.detail })) }))
+  const r = await apiGet<{ items: ApiWfAudit[] }>('/audit', { category: 'workflow', ...L200, sort: '-at' })
+  wfStore.set((s) => ({ ...s, audit: r.items.map(toWfAudit) }))
 }
 
 type Slice = 'hierarchy' | 'templates' | 'tasks' | 'emails' | 'notices' | 'audit'
 const LOADERS: Record<Slice, () => Promise<void>> = { hierarchy: loadHierarchy, templates: loadTemplates, tasks: loadTasks, emails: loadEmails, notices: loadNotices, audit: loadWorkflowAudit }
-/** Page hook: hydrate the listed slices once per mount (API mode). */
+// A list read less than a minute ago is not read again when its page is reopened, unless someone changed something.
+const FRESH_MS = 60_000
+const loadedAt = new Map<string, number>()
+const sliceKey = (s: Slice) => `${getSession()?.userId ?? ''}|${s}`
+const isFresh = (s: Slice) => Date.now() - (loadedAt.get(sliceKey(s)) ?? 0) < FRESH_MS
+if (apiEnabled) onLiveChange(() => loadedAt.clear())
+const loadSlice = (s: Slice) => {
+  if (isFresh(s)) return Promise.resolve()
+  const asked = Date.now()
+  return LOADERS[s]().then(() => void loadedAt.set(sliceKey(s), asked))
+}
+/** Page hook: hydrate the listed slices when the page opens (API mode). */
 export function useWorkflowLoad(slices: Slice[]) {
-  const [state, setState] = useState<{ loading: boolean; error: string | null }>({ loading: apiEnabled, error: null })
+  const [state, setState] = useState<{ loading: boolean; error: string | null }>(() => ({ loading: apiEnabled && !slices.every(isFresh), error: null }))
   const key = slices.join(',')
   useEffect(() => {
     if (!apiEnabled) return
     let alive = true
-    Promise.allSettled(slices.map((s) => LOADERS[s]())).then((res) => {
+    Promise.allSettled(slices.map(loadSlice)).then((res) => {
       const bad = res.find((r): r is PromiseRejectedResult => r.status === 'rejected')
       if (!alive) return
       setState({ loading: false, error: bad ? (bad.reason as Error)?.message ?? 'Load failed' : null })
@@ -470,5 +485,8 @@ export const wfApi = {
   assignTask: (id: string, assignedTo: string) => apiPost(`/workflow/tasks/${encodeURIComponent(id)}/assign`, { assignedTo }).then(loadTasks).then(() => true, (e: Error) => (fail(e), false)),
   completeTask: (id: string, remarks: string) => apiPost(`/workflow/tasks/${encodeURIComponent(id)}/complete`, { remarks }).then(loadTasks).then(() => true, (e: Error) => (fail(e), false)),
   runEscalations: () => apiPost<{ escalated?: number }>('/workflow/escalations/run').then((r) => loadTasks().then(() => r?.escalated ?? 0)),
-  markNoticesRead: (ids: string[]) => Promise.all(ids.map((id) => apiPost(`/notifications/${encodeURIComponent(id)}/read`))).then(loadNotices).catch(fail),
+  /** Everything unread in the filtered view, in one call; resolves the number marked (null = refused). */
+  markAllNoticesRead: (view: { module?: string; to?: string; q?: string }) =>
+    apiPost<{ updated: number }>('/notifications/read-all', view).then((r) => r.updated, (e: Error) => (fail(e), null)),
+  markNoticesRead: (ids: string[]) => Promise.all(ids.map((id) => apiPost(`/notifications/${encodeURIComponent(id)}/read`))).then(() => (wfStore.get().notices.length ? loadNotices() : undefined)).catch(fail),
 }

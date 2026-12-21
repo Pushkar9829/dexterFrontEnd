@@ -171,7 +171,7 @@ export default function NonTxnPenalty() {
                 }}
               >
                 <SearchInput className="w-72" value={draft} onChange={setDraft} placeholder="Search ATM, site, franchisee, docket, remark…" aria-label="Search" />
-                <Button type="submit" variant="secondary" size="sm">
+                <Button icon="search" type="submit" variant="secondary" size="sm">
                   Search
                 </Button>
               </form>
@@ -541,7 +541,7 @@ function PenaltyModal({ id, rights, onClose, onChanged }: { id: string; rights: 
           </div>
           <div className="flex flex-wrap items-end gap-2">
             {editable ? (
-              <Button loading={busy} onClick={save}>
+              <Button icon="check" loading={busy} onClick={save}>
                 Save amount & remarks
               </Button>
             ) : null}
@@ -549,22 +549,22 @@ function PenaltyModal({ id, rights, onClose, onChanged }: { id: string; rights: 
               <Input className="min-w-64 flex-1" value={note} onChange={onSelect(setNote)} placeholder="Review / decision note…" aria-label="Note" />
             ) : null}
             {rights.canReview && d.status === 'Pending' ? (
-              <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void run(() => post(`/non-txn/penalties/${encodeURIComponent(id)}/review`, { note: note.trim() }), 'Review noted', 'Review failed')}>
+              <Button icon="plus" variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void run(() => post(`/non-txn/penalties/${encodeURIComponent(id)}/review`, { note: note.trim() }), 'Review noted', 'Review failed')}>
                 Add review
               </Button>
             ) : null}
             {rights.canApprove && d.status === 'Pending' ? (
               <>
-                <Button disabled={busy || d.amountPaise == null} onClick={() => decide('Approved')} title={d.amountPaise == null ? 'Enter and save the amount first' : 'Approver must differ from the user who entered the amount'}>
+                <Button icon="check" variant="success-outline" disabled={busy || d.amountPaise == null} onClick={() => decide('Approved')} title={d.amountPaise == null ? 'Enter and save the amount first' : 'Approver must differ from the user who entered the amount'}>
                   Approve
                 </Button>
-                <Button variant="danger" disabled={busy} onClick={() => decide('Rejected')}>
+                <Button icon="x" variant="danger-outline" disabled={busy} onClick={() => decide('Rejected')}>
                   Reject
                 </Button>
               </>
             ) : null}
             {rights.canControl && d.status !== 'Pending' ? (
-              <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void run(() => post(`/non-txn/penalties/${encodeURIComponent(id)}/reopen`, { reason: note.trim() }), 'Penalty re-opened', 'Re-open failed')}>
+              <Button icon="refresh" variant="edit-outline" disabled={busy || note.trim().length < 3} onClick={() => void run(() => post(`/non-txn/penalties/${encodeURIComponent(id)}/reopen`, { reason: note.trim() }), 'Penalty re-opened', 'Re-open failed')}>
                 Re-open
               </Button>
             ) : null}
@@ -737,7 +737,7 @@ function RateModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void save()}>
+          <Button icon="check" loading={busy} onClick={() => void save()}>
             Save
           </Button>
         </>
@@ -784,7 +784,7 @@ function RebuildModal({ month, onClose, onDone }: { month: string; onClose: () =
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void go()}>
+          <Button icon="refresh" loading={busy} onClick={() => void go()}>
             Rebuild
           </Button>
         </>
@@ -842,13 +842,13 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => void downloadAuthed('/non-txn/import/template.csv', 'non-txn-penalty-import-template.csv').catch((e: Error) => toast.error(e.message))}>
+          <Button icon="file" variant="secondary" onClick={() => void downloadAuthed('/non-txn/import/template.csv', 'non-txn-penalty-import-template.csv').catch((e: Error) => toast.error(e.message))}>
             Template
           </Button>
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!dry?.summary.valid} onClick={() => void commit()}>
+          <Button icon="file" loading={busy} disabled={!dry?.summary.valid} onClick={() => void commit()}>
             Import {dry ? `${dry.summary.valid} valid row(s)` : ''}
           </Button>
         </>

@@ -115,16 +115,8 @@ function ExitRecord() {
         breadcrumbs={[{ label: 'Franchise exits', to: '/franchise/exits' }]}
         meta={<ToneBadge map={EXIT_TONE} value={e.status} />}
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        {e.tier} exit ·{' '}
-        <Link to={`/franchise/master-data/${encodeURIComponent(e.frId)}`} className="text-brand-700 hover:underline">
-          {partyName} ({e.frId})
-        </Link>{' '}
-        · requested {fmtDate(e.requestedOn)}
-      </p>
-
       <Card className="mb-4">
-        <CardHeader title="Workflow" icon="listChecks" />
+        <CardHeader title="Workflow" icon="listChecks" description={e.status === 'Exited' && e.decidedAt ? `Exited on ${fmtDateTime(e.decidedAt)}` : undefined} />
         <Stepper stages={EXIT_STAGES} current={stageOf(e.status)} done={e.status === 'Exited'} failedAt={e.status === 'Rejected' ? 2 : undefined} />
       </Card>
 
@@ -135,73 +127,81 @@ function ExitRecord() {
         </Alert>
       ) : null}
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <div className="mb-4 grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Exit details" icon="fileText" />
           <DetailList
             items={[
-              { label: 'Party', value: `${partyName} (${node?.code ?? e.frId})` },
+              {
+                label: 'Party',
+                value: (
+                  <Link to={`/franchise/master-data/${encodeURIComponent(e.frId)}`} className="text-brand-700 hover:underline">
+                    {partyName} ({[node?.code, e.frId].filter(Boolean).join(' · ')})
+                  </Link>
+                ),
+              },
               { label: 'Tier', value: e.tier },
               { label: 'Node status', value: node?.status ?? '—' },
               { label: 'Current parent', value: node?.parent ? `${node.parent.name || node.parent.id} (${node.parent.kind})` : '—' },
               { label: 'Reason', value: e.reason },
               { label: 'Effective date', value: e.effectiveDate ? fmtDate(e.effectiveDate) : '—' },
-              { label: 'Requested by', value: e.requestedBy ?? e.log?.[0]?.by ?? '—' },
+              { label: 'Requested by', value: `${e.requestedBy ?? e.log?.[0]?.by ?? '—'}${e.requestedOn ? ` · ${fmtDate(e.requestedOn)}` : ''}` },
               { label: 'Approved by', value: e.status !== 'Rejected' && e.approvedBy ? `${e.approvedBy}${e.decidedAt ? ` · ${fmtDate(e.decidedAt)}` : ''}` : '—' },
               { label: 'Remark', value: e.remark || '—' },
             ]}
           />
         </Card>
-        <Card>
-          <CardHeader title="Exit checklist" description="All three items are required before approval." icon="checkCircle" />
-          <div className="grid gap-2 px-4 py-3">
-            {CHECKS.map((c) => (
-              <CheckRow key={c.key} label={busy === c.key ? `${c.label} (saving…)` : c.label} checked={e[c.key]} disabled={!open || !!busy || !allow('Edit')} onChange={(v) => toggle(c.key, v)} />
-            ))}
-            {open && !allow('Edit') ? <p className="text-label text-warning-700">Updating the checklist needs Franchise › Edit.</p> : null}
-          </div>
-        </Card>
-      </div>
-
-      <Card className="mb-4">
-        <CardHeader title="Network hand-over" description="§27 rule 9: the exiting party's network goes to another SMF / MF, a Team Leader or the Company." icon="layers" />
-        {e.status === 'Exited' ? (
-          e.result?.remapped?.length ? (
-            <ul className="space-y-1 px-4 py-3 text-body">
-              {e.result.remapped.map((m) => (
-                <li key={m}>
-                  <Link to={`/franchise/master-data/${encodeURIComponent(m)}`} className="text-brand-700 hover:underline">
-                    {nameFrom(names, m)} ({m})
-                  </Link>
-                  : {partyName} → <b>{refLabel(e.networkTo)}</b>
-                </li>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Exit checklist" description="All three items are required before approval." icon="checkCircle" />
+            <div className="grid gap-2 px-4 py-3">
+              {CHECKS.map((c) => (
+                <CheckRow key={c.key} label={busy === c.key ? `${c.label} (saving…)` : c.label} checked={e[c.key]} disabled={!open || !!busy || !allow('Edit')} onChange={(v) => toggle(c.key, v)} />
               ))}
-            </ul>
-          ) : (
-            <p className="px-4 py-3 text-body text-muted">No network was attached to this party at exit.</p>
-          )
-        ) : (
-          <>
-            <DetailList
-              items={[
-                {
-                  label: 'Active network',
-                  value: kidsApi.loading && !kidsApi.data ? 'Loading…' : kids.length ? `${kids.length} node(s): ${kids.slice(0, 6).map((k) => k.name).join(', ')}${kids.length > 6 ? '…' : ''}` : 'None',
-                },
-                {
-                  label: 'Hand-over target',
-                  value: e.networkTo ? `${refLabel(e.networkTo)} · ${e.networkTo.kind}` : kids.length ? <span className="text-danger-600">Not set (mandatory)</span> : 'Not required',
-                },
-              ]}
-            />
-            {open && kids.length > 0 ? (
-              <p className="px-4 pb-3 text-label text-muted">
-                The server keeps the hand-over target given when the exit was raised. To hand the network to someone else, reject this request and raise a new exit with the right target.
-              </p>
-            ) : null}
-          </>
-        )}
-      </Card>
+              {open && !allow('Edit') ? <p className="text-label text-warning-700">Updating the checklist needs Franchise › Edit.</p> : null}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Network hand-over" description="Goes to another SMF / MF, a Team Leader or the Company." icon="layers" />
+            {e.status === 'Exited' ? (
+              e.result?.remapped?.length ? (
+                <ul className="space-y-1 px-4 py-3 text-body">
+                  {e.result.remapped.map((m) => (
+                    <li key={m}>
+                      <Link to={`/franchise/master-data/${encodeURIComponent(m)}`} className="text-brand-700 hover:underline">
+                        {nameFrom(names, m)} ({m})
+                      </Link>
+                      : {partyName} → <b>{refLabel(e.networkTo)}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-3 text-body text-muted">No network was attached to this party at exit.</p>
+              )
+            ) : (
+              <>
+                <DetailList
+                  items={[
+                    {
+                      label: 'Active network',
+                      value: kidsApi.loading && !kidsApi.data ? 'Loading…' : kids.length ? `${kids.length} node(s): ${kids.slice(0, 6).map((k) => k.name).join(', ')}${kids.length > 6 ? '…' : ''}` : 'None',
+                    },
+                    {
+                      label: 'Hand-over target',
+                      value: e.networkTo ? `${refLabel(e.networkTo)} · ${e.networkTo.kind}` : kids.length ? <span className="text-danger-600">Not set (mandatory)</span> : 'Not required',
+                    },
+                  ]}
+                />
+                {open && kids.length > 0 ? (
+                  <p className="px-4 pb-3 text-label text-muted">
+                    The server keeps the hand-over target given when the exit was raised. To hand the network to someone else, reject this request and raise a new exit with the right target.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </Card>
+        </div>
+      </div>
 
       {open || e.status === 'Approved' ? (
         <Card className="mb-4">
@@ -210,7 +210,7 @@ function ExitRecord() {
             icon="arrowRight"
             action={
               open && can('Reject', role) ? (
-                <Button size="sm" variant="danger" icon="x" disabled={!!busy} onClick={() => setRejectOpen(true)}>
+                <Button size="sm" variant="danger-outline" icon="x" disabled={!!busy} onClick={() => setRejectOpen(true)}>
                   Reject
                 </Button>
               ) : null
@@ -245,8 +245,6 @@ function ExitRecord() {
           </div>
         </Card>
       ) : null}
-
-      {e.status === 'Exited' && e.decidedAt ? <p className="mb-4 text-label text-muted">Exited on {fmtDateTime(e.decidedAt)}.</p> : null}
 
       <Card>
         <CardHeader title="Activity log" icon="history" />

@@ -109,7 +109,7 @@ export default function Overview() {
     mappings
       .filter((m) => m.status === 'Pending Approval')
       .forEach((m) =>
-        out.push({ key: `map-${m.id}`, kind: 'mapping', title: `${m.atmId} → ${m.planCode} v${m.planVersion}`, sub: `${m.beneficiaryType} · ${m.beneficiaryName}`, by: m.maker, to: '/finance/payouts/plans/mapping', own: isMe(m.maker) }),
+        out.push({ key: `map-${m.id}`, kind: 'mapping', title: `${m.atmId} → ${m.planCode} v${m.planVersion}`, sub: `${m.beneficiaryType} · ${m.beneficiaryName}`, by: m.maker, to: '/finance/plan-mapping', own: isMe(m.maker) }),
         // the current site-wise mapping page (where mappings are approved) takes no URL filter or id, so it opens there
       )
     accounts
@@ -130,16 +130,16 @@ export default function Overview() {
       .filter((r) => ruleStatus(r, tlMetaOf(tlMeta, r.id)) === 'Pending')
       .forEach((r) => {
         const m = tlMetaOf(tlMeta, r.id)
-        out.push({ key: `tlr-${r.id}`, kind: 'tlRule', title: `${r.tlName} · ${r.type === 'Percentage' ? `${r.value}%` : inr(r.value)}`, sub: `${r.id} · ${r.siteAtmIds.length} sites`, by: m.maker, at: m.history[m.history.length - 1]?.at, to: `/finance/payouts/team-leader/${r.id}`, own: isMe(m.maker) })
+        out.push({ key: `tlr-${r.id}`, kind: 'tlRule', title: `${r.tlName} · ${r.type === 'Percentage' ? `${r.value}%` : inr(r.value)}`, sub: `${r.id} · ${r.siteAtmIds.length} sites`, by: m.maker, at: m.history[m.history.length - 1]?.at, to: `/finance/team-leaders/${r.id}`, own: isMe(m.maker) })
       })
     tl.shares
       .filter((x) => x.approval === 'Pending')
-      .forEach((x) => out.push({ key: `tls-${x.id}`, kind: 'tlShare', title: `${x.tlName} · ${monthName(x.month)}`, sub: x.id, by: '—', amount: x.share, to: '/finance/payouts/team-leader/calculation', own: false })) // the calculation screen takes no share id in the URL
+      .forEach((x) => out.push({ key: `tls-${x.id}`, kind: 'tlShare', title: `${x.tlName} · ${monthName(x.month)}`, sub: x.id, by: '—', amount: x.share, to: '/finance/team-leaders/calculation', own: false })) // the calculation screen takes no share id in the URL
     business.bmSites
       .filter((x) => x.approval === 'Pending')
       .forEach((x) => {
         const m = bmMetaOf(bmLocal, 'siteMeta', x.code)
-        out.push({ key: `bm-${x.code}`, kind: 'bmSite', title: `${x.atmId} · ${x.mf || x.superMf}`, sub: `${x.code} · ${x.businessModel}`, by: m.maker, at: m.createdAt, to: `/finance/payouts/business/sites/${x.code}`, own: isMe(m.maker) })
+        out.push({ key: `bm-${x.code}`, kind: 'bmSite', title: `${x.atmId} · ${x.mf || x.superMf}`, sub: `${x.code} · ${x.businessModel}`, by: m.maker, at: m.createdAt, to: `/finance/business-model/sites/${x.code}`, own: isMe(m.maker) })
       })
     return out.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
   }, [runs, signals, plans, mappings, accounts, tl, tlMeta, business.bmSites, bmLocal]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,6 +174,7 @@ export default function Overview() {
       <LoadNotice state={loadState} />
       <PageHeader
         title="Payouts"
+        breadcrumbs={[{ label: 'Account Management', to: '/finance/account-management' }]}
         meta={
           <span className="flex items-center gap-1.5">
             {items.length ? (
@@ -199,13 +200,13 @@ export default function Overview() {
         singleLine
         actions={
           <>
-            <LinkButton to="/finance/payouts/audit" variant="ghost" size="sm" icon="history">
+            <LinkButton to="/finance/payouts/audit" variant="brand-outline" size="sm" icon="history">
               Audit log
             </LinkButton>
-            <LinkButton to="/finance/payouts/rules" variant="ghost" size="sm" icon="settings">
+            <LinkButton to="/finance/payouts/rules" variant="brand-outline" size="sm" icon="settings">
               Finance rules
             </LinkButton>
-            <LinkButton to="/finance/payouts/analytics" variant="secondary" size="sm" icon="chart">
+            <LinkButton to="/finance/payouts/analytics" variant="brand-outline" size="sm" icon="chart">
               Analytics & reconciliation
             </LinkButton>
             <LinkButton to="/finance/payouts/monthly/new?mode=file" size="sm" icon="plus">
@@ -220,7 +221,7 @@ export default function Overview() {
           tone="warning"
           text={`${pendingRules} business rules are waiting for Finance sign-off. Figures that depend on them are provisional.`}
           action={
-            <LinkButton to="/finance/payouts/rules" variant="ghost" size="sm">
+            <LinkButton icon="settings" to="/finance/payouts/rules" variant="brand-outline" size="sm">
               Review rules
             </LinkButton>
           }
@@ -239,8 +240,8 @@ export default function Overview() {
           </Select>
           <SearchInput className="!min-w-44 !flex-[1.6]" value={search.draft} onChange={search.onChange} placeholder="Reference, name or maker" aria-label="Search approvals" />
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+            <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
             </Button>
           ) : null}
         </div>
@@ -257,11 +258,11 @@ export default function Overview() {
               description={narrowed ? 'Try another search or type.' : 'Payout runs, adjustments, plans, mappings, bank accounts and team leader shares that need a checker appear here.'}
               action={
                 filtered ? (
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                    Reset filters
                   </Button>
                 ) : (
-                  <LinkButton to="/finance/payouts/monthly" variant="brand-outline" size="sm">
+                  <LinkButton icon="eye" to="/finance/payouts/monthly" variant="brand-outline" size="sm">
                     Open payout runs
                   </LinkButton>
                 )
@@ -299,7 +300,7 @@ export default function Overview() {
               header: '',
               align: 'right',
               cell: (i: Item) => (
-                <LinkButton to={i.to} size="sm" variant="brand-outline" iconRight="arrowRight">
+                <LinkButton icon="eye" to={i.to} size="sm" variant="brand-outline" iconRight="arrowRight">
                   Open
                 </LinkButton>
               ),

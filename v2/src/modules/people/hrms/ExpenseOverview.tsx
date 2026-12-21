@@ -22,7 +22,7 @@ export const monthRange = (m: string) => {
 const SEG_STROKE: Record<Segment, string> = { Office: 'stroke-sky-500', Field: 'stroke-teal-500', Other: 'stroke-violet-500' }
 const SEG_DOT: Record<Segment, string> = { Office: 'bg-sky-500', Field: 'bg-teal-500', Other: 'bg-violet-500' }
 
-export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { month: string; mine: boolean; onMonth: (m: string) => void; onOpen: (next: Record<string, string>) => void }) {
+export default function ExpenseOverview({ refresh, month, mine, onMonth, onOpen }: { refresh: number; month: string; mine: boolean; onMonth: (m: string) => void; onOpen: (next: Record<string, string>) => void }) {
   const base = { month: month || undefined, mine: mine ? 'true' : undefined, limit: 1 }
   const range = monthRange(month)
   const data = useApi(async () => {
@@ -30,7 +30,7 @@ export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { mont
     const sum = (status?: string) => get<Summary>('/hrms/expenses/summary', { ...range, status, mine: base.mine })
     const [total, approved, pending, rejected, all, approvedSum] = await Promise.all([count(), count('Approved'), count('Pending'), count('Rejected'), sum(), sum('Approved')])
     return { total, approved, pending, rejected, all, approvedSum }
-  }, [month, mine])
+  }, [month, mine, refresh])
   const d = data.data
   const segTotals = SEGMENTS.map((s) => ({ s, paise: (d?.all.heads ?? []).reduce((a, h) => a + (s === 'Office' ? h.officePaise : s === 'Field' ? h.fieldPaise : h.otherPaise), 0) }))
   const grand = d?.all.totalPaise ?? 0
@@ -103,8 +103,8 @@ export default function ExpenseOverview({ month, mine, onMonth, onOpen }: { mont
                       <button type="button" className="text-left text-ink hover:text-brand-700" onClick={() => onOpen({ view: '', segment: s, status: 'all' })}>
                         {SEGMENT_LABEL[s]}
                       </button>
-                      <span className="ml-auto w-14 text-right text-muted tabular-nums">{pct(paise)}</span>
-                      <span className="w-28 text-right font-medium text-ink tabular-nums">{inr(paise)}</span>
+                      <span className="ml-auto w-14 shrink-0 text-right text-muted tabular-nums">{pct(paise)}</span>
+                      <span className="w-20 shrink-0 text-right font-medium text-ink tabular-nums">{inr(paise)}</span>
                     </li>
                   ))}
                   <li className="flex items-center gap-2 py-2 font-semibold text-ink">

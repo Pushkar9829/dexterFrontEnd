@@ -251,7 +251,7 @@ export default function RpRollsList() {
             rowKey={(r: RpRollRecord) => r.id}
             minWidth={1500}
             onRowClick={(r: RpRollRecord) => setViewing(r)}
-            empty={<EmptyState icon="search" title="No RP rolls records" description={hasFilter ? 'No records match the current filters.' : 'No dispatches recorded yet.'} action={hasFilter ? <Button size="sm" variant="secondary" onClick={clearAll}>Clear filters</Button> : undefined} />}
+            empty={<EmptyState icon="search" title="No RP rolls records" description={hasFilter ? 'No records match the current filters.' : 'No dispatches recorded yet.'} action={hasFilter ? <Button icon="x" size="sm" variant="secondary" onClick={clearAll}>Clear filters</Button> : undefined} />}
             columns={[
               { key: 'sn', header: head('S.N.', 'sn'), cell: (r: RpRollRecord) => <span className="tabular-nums">{(page - 1) * limit + rows.indexOf(r) + 1}</span> },
               { key: 'atm', header: head('ATM ID', 'atmId'), cell: (r: RpRollRecord) => (
@@ -357,7 +357,7 @@ function ViewModal({ record: r, onClose, onEdit }: { record: RpRollRecord; onClo
           <Button variant="edit-outline" icon="edit" onClick={onEdit}>
             Edit in entry form
           </Button>
-          <Button onClick={onClose}>Close</Button>
+          <Button icon="x" variant="secondary" onClick={onClose}>Close</Button>
         </>
       }
     >
@@ -445,7 +445,7 @@ function UploadModal({ onClose, onSample }: { onClose: () => void; onSample: () 
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>{result ? 'Close' : 'Cancel'}</Button>
+          <Button icon="x" variant={result ? 'secondary' : 'danger-outline'} onClick={onClose}>{result ? 'Close' : 'Cancel'}</Button>
           {!result ? <Button icon="layers" loading={busy} disabled={!apiEnabled} onClick={() => void submit()}>Upload and import</Button> : null}
         </>
       }
@@ -505,8 +505,8 @@ function MoreFiltersModal({ courier, pin, machine, onApply, onClose }: { courier
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => onApply('', '', '')}>Clear extra filters</Button>
-          <Button onClick={() => onApply(c, p.trim(), m)}>Apply filters</Button>
+          <Button icon="x" variant="secondary" onClick={() => onApply('', '', '')}>Clear extra filters</Button>
+          <Button icon="search" onClick={() => onApply(c, p.trim(), m)}>Apply filters</Button>
         </>
       }
     >
@@ -562,7 +562,7 @@ function DeleteModal({ record, onClose }: { record: RpRollRecord; onClose: () =>
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" loading={busy} onClick={() => void submit()}>Delete</Button>
+          <Button icon="trash" variant="danger" loading={busy} onClick={() => void submit()}>Delete</Button>
         </>
       }
     >

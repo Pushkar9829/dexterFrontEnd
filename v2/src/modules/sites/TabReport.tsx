@@ -62,7 +62,8 @@ function journey(r: Report): Stage[] {
     { label: 'Installation', state: inst ? (inst.approval === 'Approved' ? 'Done' : inst.status) : 'Not started', at: inst?.approval === 'Approved' ? latest((r.timeline.filter((t) => t.group === 'Installation' && /approved/i.test(t.action)).map((t) => t.at))) : inst?.startedAt, note: inst?.installId },
     { label: 'Go-live', state: l?.firstTxn ?? '—', at: act.cashLiveDate, note: [act.techLive === 'Live' && `Tech live ${dDate(act.techLiveDate)}`, act.cashLive === 'Live' && `Cash live ${dDate(act.cashLiveDate)}`].filter(Boolean).join(' · ') || undefined },
     { label: 'Apna App', state: r.apnaApp ? 'Done' : 'Pending', at: r.apnaApp?.createdAt, note: r.apnaApp?.appId },
-    stepStage('Engineer mapping', 'engineerMapping', r.site.engineer),
+    // the site keeps the engineer as a record ({ engineerId, name, … }); older rows hold only the name
+    stepStage('Engineer mapping', 'engineerMapping', typeof r.site.engineer === 'string' ? r.site.engineer : r.site.engineer?.name),
     { label: 'Team mapping', state: team.length === 2 ? 'Done' : team.length ? 'In Progress' : 'Pending', note: team.join(' · ') || undefined },
     { label: 'Handover', state: handoverLabel(r.handover), at: r.handover?.takenOverAt, note: r.handover?.operationsExecutive },
   ]
@@ -92,8 +93,8 @@ function Journey({ stages }: { stages: Stage[] }) {
 /** A collapsible report section (open by default), so the page prints as one document. */
 function Section({ title, count, children, open = true }: { title: string; count?: number; children: ReactNode; open?: boolean }) {
   return (
-    <details open={open} className="group rounded-xl border border-line bg-white shadow-xs print:break-inside-avoid">
-      <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-line px-4 py-2.5 text-body font-semibold text-ink">
+    <details open={open} className="group overflow-hidden rounded-[14px] border border-[#cdd5e1] bg-white shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] print:break-inside-avoid">
+      <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-line px-4 py-2.5 text-title font-bold text-ink">
         <span className="text-muted transition-transform group-open:rotate-90" aria-hidden="true">›</span>
         {title}
         {count != null ? <Badge>{count}</Badge> : null}
@@ -163,7 +164,7 @@ export function ReportTab({ siteId, part = 'report' }: { siteId: string; part?: 
           <div className="flex items-center justify-center gap-3 border-t border-line px-4 py-2 print:hidden">
             <span className="text-xs text-muted">Showing {shown} of {items.length}</span>
             <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + 100)}>Show more</Button>
-            <Button size="sm" variant="ghost" onClick={() => setShown(items.length)}>Show all</Button>
+            <Button size="sm" variant="secondary" onClick={() => setShown(items.length)}>Show all</Button>
           </div>
         ) : null}
       </Section>
@@ -219,7 +220,7 @@ export function ReportTab({ siteId, part = 'report' }: { siteId: string; part?: 
         description={`Everything recorded for ${s.siteId}${s.atmId ? ` / ATM ${s.atmId}` : ''} across every module · generated ${dTime(r.generatedAt)}`}
         action={
           <span className="flex items-center gap-1.5 print:hidden">
-            <Button size="sm" variant="ghost" icon="refresh" onClick={() => res.reload()}>Refresh</Button>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={() => res.reload()}>Refresh</Button>
             <Button size="sm" variant="secondary" icon="download" onClick={exportTimeline}>History CSV</Button>
             <Button size="sm" variant="secondary" icon="printer" onClick={() => window.print()}>Print / PDF</Button>
           </span>

@@ -39,7 +39,7 @@ import {
   type RegErrors,
   type RegForm,
 } from '@/pages/franchise/network/model'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
@@ -118,7 +118,7 @@ function NetworkProfile() {
   if (fr.error && !fr.data)
     return (
       <div>
-        <PageHeader title={frId} breadcrumbs={[{ label: 'Hierarchy', to: '/franchise/hierarchy' }]} />
+        <PageHeader title={frId} breadcrumbs={[{ label: 'Hierarchy', to: '/franchise/master-data/hierarchy' }]} />
         <ErrorState title="Franchise not found or not readable" message={fr.error} onRetry={fr.reload} />
       </div>
     )
@@ -128,7 +128,7 @@ function NetworkProfile() {
   const short = TIER_SHORT[f.tier]
 
   return (
-    <div className="max-w-[1500px] pb-12">
+    <div data-crisp-page className={`max-w-[1500px] pb-12 ${CRISP_SCOPE}`}>
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-2">
@@ -137,10 +137,10 @@ function NetworkProfile() {
             <ToneBadge map={NETWORK_TONE} value={f.status} />
           </span>
         }
-        breadcrumbs={[{ label: 'Hierarchy', to: '/franchise/hierarchy' }]}
+        breadcrumbs={[{ label: 'Hierarchy', to: '/franchise/master-data/hierarchy' }]}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="building" onClick={() => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}>
+            <Button variant="brand-outline" size="sm" icon="building" onClick={() => navigate(`/franchise/master-data/${encodeURIComponent(f.frId)}`)}>
               Franchise record
             </Button>
             <Button variant="secondary" size="sm" icon="arrowLeft" onClick={() => navigate(-1)}>
@@ -153,7 +153,7 @@ function NetworkProfile() {
         {f.code} · {f.frId} · Partner code {f.partnerCode || '—'} · Parent: {parentText(f.parent)} · {f.city}, {f.state}
       </p>
       {locked ? (
-        <Alert tone="warning" className="mb-3" title="Mobile app login & ERP access locked" action={<Link to="/franchise/onboarding/approvals" className="text-body font-medium text-brand-700 hover:underline">Open approvals</Link>}>
+        <Alert tone="warning" className="mb-3" title="Mobile app login & ERP access locked" action={<Link to="/franchise/network-registrations/approvals" className="text-body font-medium text-brand-700 hover:underline">Open approvals</Link>}>
           This {short} is {f.status}. It becomes active only after Admin approval (§14 Step 4).
         </Alert>
       ) : null}
@@ -522,7 +522,7 @@ function MappingHistoryPanel({ f, rows }: { f: Fr; rows: NonNullable<History['ma
           { key: 'by', header: 'Changed by', cell: (h: (typeof list)[number]) => h.by },
           { key: 'ap', header: 'Approved by', cell: (h: (typeof list)[number]) => h.approvedBy ?? '—' },
           { key: 'r', header: 'Reason', cell: (h: (typeof list)[number]) => <span className="block max-w-[18rem] whitespace-normal">{h.reason}</span> },
-          { key: 't', header: 'Transfer', cell: (h: (typeof list)[number]) => (h.transferId ? <Link className="text-brand-700 hover:underline" to={`/franchise/transfers/${encodeURIComponent(h.transferId)}`}>{h.transferId}</Link> : '—') },
+          { key: 't', header: 'Transfer', cell: (h: (typeof list)[number]) => (h.transferId ? <Link className="text-brand-700 hover:underline" to={`/franchise/mapping/${encodeURIComponent(h.transferId)}`}>{h.transferId}</Link> : '—') },
         ]}
       />
     </TablePanel>

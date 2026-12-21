@@ -98,7 +98,7 @@ function Wizard({ code }: { code?: string }) {
             description={reason}
             action={
               <span className="flex gap-2">
-                <LinkButton to={BASE} variant="secondary" size="sm" icon="list">Plan list</LinkButton>
+                <LinkButton to={BASE} variant="brand-outline" size="sm" icon="list">Plan list</LinkButton>
                 {init.kind === 'blocked' && codeTaken(init.code, plans) ? <LinkButton variant="brand-outline" to={`${BASE}/${init.code}`} size="sm" icon="eye">View plan</LinkButton> : null}
               </span>
             }
@@ -207,8 +207,8 @@ function Wizard({ code }: { code?: string }) {
           meta={<Status value={plan.status} />}
           actions={
             <>
-              <LinkButton to={`${BASE}/mapping`} variant="secondary" size="sm" icon="mapPin">Site mapping</LinkButton>
-              <LinkButton to={BASE} variant="secondary" size="sm" icon="list">Plan list</LinkButton>
+              <LinkButton to={`${BASE}/mapping`} variant="brand-outline" size="sm" icon="mapPin">Site mapping</LinkButton>
+              <LinkButton to={BASE} variant="brand-outline" size="sm" icon="list">Plan list</LinkButton>
             </>
           }
         />
@@ -217,7 +217,7 @@ function Wizard({ code }: { code?: string }) {
       {isVersion ? (
         <Alert tone="info">
           {plan.code} v{init.base.version} is {init.base.status}. Active plans are never edited in place — you are preparing <b>version {plan.version}</b> as a draft. Version {init.base.version} stays on record for historical calculations
-          {init.base.status === 'Active' ? ' and remains in force until this version is approved' : ''} (§10.3).
+          {init.base.status === 'Active' ? ' and remains in force until this version is approved' : ''}.
         </Alert>
       ) : null}
       {serverErr ? (
@@ -244,7 +244,7 @@ function Wizard({ code }: { code?: string }) {
                       <IssueList items={list} title={`${LABELS[i]} — ${list.length} issue(s)`} />
                     </div>
                     {i < 3 ? (
-                      <Button variant="secondary" size="sm" onClick={() => go(i)}>
+                      <Button icon="edit" variant="edit-outline" size="sm" onClick={() => go(i)}>
                         Go to step {i + 1}
                       </Button>
                     ) : null}
@@ -363,7 +363,7 @@ function PlanListCard({ highlight }: { highlight?: string }) {
         description={`${rows.length} plan(s)`}
         action={
           <span className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" icon="download" onClick={exportCsv}>Download</Button>
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>Export CSV</Button>
             <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>Reset</Button>
           </span>
         }
@@ -419,13 +419,13 @@ function PlanListCard({ highlight }: { highlight?: string }) {
             align: 'right',
             cell: (p: PayoutPlan) => (
               <span className="flex justify-end gap-1">
-                <Button size="icon-sm" variant="ghost" onClick={() => navigate(`${BASE}/${p.code}?v=${p.version}`)} aria-label={`View ${p.code}`} title="View">
+                <Button size="icon-sm" variant="brand-outline" onClick={() => navigate(`${BASE}/${p.code}?v=${p.version}`)} aria-label={`View ${p.code}`} title="View">
                   <Icon name="eye" size={14} />
                 </Button>
-                <Button size="icon-sm" variant="ghost" disabled={p.status === 'Pending Approval'} onClick={() => navigate(`${BASE}/${p.code}/edit`)} aria-label={`Edit ${p.code}`} title={editTitle(p)}>
+                <Button size="icon-sm" variant="edit-outline" disabled={p.status === 'Pending Approval'} onClick={() => navigate(`${BASE}/${p.code}/edit`)} aria-label={`Edit ${p.code}`} title={editTitle(p)}>
                   <Icon name="edit" size={14} />
                 </Button>
-                <Button size="icon-sm" variant="ghost" disabled={p.status !== 'Draft'} onClick={() => setToDelete(p)} aria-label={`Delete ${p.code}`} title={p.status === 'Draft' ? 'Delete draft' : 'Only draft plans can be deleted'}>
+                <Button size="icon-sm" variant="danger-outline" disabled={p.status !== 'Draft'} onClick={() => setToDelete(p)} aria-label={`Delete ${p.code}`} title={p.status === 'Draft' ? 'Delete draft' : 'Only draft plans can be deleted'}>
                   <Icon name="trash" size={14} />
                 </Button>
               </span>

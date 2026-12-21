@@ -239,7 +239,7 @@ function EditLoader({ id, header, onSaved, onCancel }: { id: string; header: Hea
         {header(id)}
         <Alert tone="warning" title={`${rec.data.status} — locked`}>
           Only Draft or Rejected ALF forecasts can be edited.{' '}
-          <Button size="sm" variant="secondary" onClick={onCancel}>
+          <Button icon="arrowLeft" size="sm" variant="secondary" onClick={onCancel}>
             Back to view
           </Button>
         </Alert>

@@ -2,7 +2,7 @@
 // (SLA rules, escalation matrix, business settings and the workflow engine screens), as link cards.
 import { Link } from 'react-router-dom'
 import { workflowTiles } from '@/pages/setup/workflow/routes'
-import { Card, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Card, PageHeader } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 
 type Tile = { title: string; sub: string; to: string; icon: string; tag: string; action: string }
@@ -12,8 +12,8 @@ type Tile = { title: string; sub: string; to: string; icon: string; tag: string;
 // 17.12.2026: Escalation contacts and Hierarchy & escalation matrix are off Setup (client); the saved levels,
 // contacts and module owners keep driving escalation. Pages still open at their own address.
 const SETUP_TILES: Tile[] = [
-  { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/setup/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
-  { title: 'Complaint Type Master', sub: 'Complaint categories and types, FLM required, routing department and engineer type.', to: '/setup/complaint-types', icon: 'listChecks', tag: 'Complaints · Client master', action: 'Manage types' },
+  { title: 'SLA rules', sub: 'Define service level agreements, turnaround targets and penalty triggers.', to: '/system-configuration/sla-rules', icon: 'clock', tag: 'Service targets · Turnaround', action: 'Manage SLAs' },
+  { title: 'Complaint Type Master', sub: 'Complaint categories and types, FLM required, routing department and engineer type.', to: '/system-configuration/complaint-types', icon: 'listChecks', tag: 'Complaints · Client master', action: 'Manage types' },
 ]
 
 const WF_ICONS: Record<string, string> = {
@@ -62,12 +62,11 @@ function TileGrid({ tiles, narrow = false }: { tiles: Tile[]; narrow?: boolean }
 export default function SetupHome() {
   const tiles: Tile[] = [
     ...SETUP_TILES,
-    ...workflowTiles.filter((t) => !ELSEWHERE.has(t.to)).map((t) => ({ title: WF_TITLES[t.to] ?? sentence(t.title), sub: t.sub, to: t.to, icon: WF_ICONS[t.to] ?? 'settings', tag: 'Workflow engine · Ops §14', action: 'Open' })),
+    ...workflowTiles.filter((t) => !ELSEWHERE.has(t.to)).map((t) => ({ title: WF_TITLES[t.to] ?? sentence(t.title), sub: t.sub, to: t.to, icon: WF_ICONS[t.to] ?? 'settings', tag: 'Workflow engine', action: 'Open' })),
   ]
   return (
-    <div className="space-y-4">
-      <PageHeader title="Setup" breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup' }]} />
-      <p className="-mt-2 text-body text-muted">SLA rules and complaint types (view only) and notifications.</p>
+    <div data-crisp-page className={CRISP_SCOPE}>
+      <PageHeader title="Setup" info="SLA rules and complaint types (view only) and notifications." />
       <TileGrid tiles={tiles} />
     </div>
   )
@@ -75,12 +74,11 @@ export default function SetupHome() {
 
 export function EscalationMatrixHub() {
   return (
-    <div className="space-y-4">
-      <PageHeader title="Escalation matrix" breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Escalation matrix' }]} />
-      <p className="-mt-2 text-body text-muted">Manage incident resolution tiers, reporting lines and organizational hierarchy.</p>
+    <div data-crisp-page className={CRISP_SCOPE}>
+      <PageHeader title="Escalation matrix" info="Manage incident resolution tiers, reporting lines and organizational hierarchy." />
       <TileGrid
         narrow
-        tiles={[{ title: 'Hierarchy', sub: 'Configure multi-level escalation hierarchy, incident routing and operational contacts.', to: '/setup/escalation-matrix/hierarchy', icon: 'layers', tag: 'Escalation tiers · Contacts', action: 'Edit hierarchy' }]}
+        tiles={[{ title: 'Hierarchy', sub: 'Configure multi-level escalation hierarchy, incident routing and operational contacts.', to: '/system-configuration/escalation-contacts', icon: 'layers', tag: 'Escalation tiers · Contacts', action: 'Edit hierarchy' }]}
       />
     </div>
   )
@@ -88,12 +86,11 @@ export function EscalationMatrixHub() {
 
 export function BusinessSettingsHub() {
   return (
-    <div className="space-y-4">
-      <PageHeader title="Business settings" breadcrumbs={[{ label: 'Setup', to: '/setup' }, { label: 'Business settings' }]} />
-      <p className="-mt-2 text-body text-muted">Manage corporate parameters, organization units and operational controls.</p>
+    <div data-crisp-page className={CRISP_SCOPE}>
+      <PageHeader title="Business settings" info="Manage corporate parameters, organization units and operational controls." />
       <TileGrid
         narrow
-        tiles={[{ title: 'Organization unit', sub: 'Manage corporate departments, branch divisions and regional hierarchy.', to: '/setup/business-settings/org-unit', icon: 'building', tag: 'Corporate tree · Divisions', action: 'Manage units' }]}
+        tiles={[{ title: 'Organization unit', sub: 'Manage corporate departments, branch divisions and regional hierarchy.', to: '/system-configuration/organization-units', icon: 'building', tag: 'Corporate tree · Divisions', action: 'Manage units' }]}
       />
     </div>
   )

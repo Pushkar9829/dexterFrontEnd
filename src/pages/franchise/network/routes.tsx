@@ -3,9 +3,9 @@ import { Route } from 'react-router-dom'
 const TierDashboard = lazy(() => import('./Dashboard'))
 const Register = lazy(() => import('./Register'))
 const NetworkProfile = lazy(() => import('./Profile'))
-import Hierarchy from './Hierarchy'
-import Onboarding from './Onboarding'
-import Approvals from './Approvals'
+const Hierarchy = lazy(() => import('./Hierarchy'))
+const Onboarding = lazy(() => import('./Onboarding'))
+const Approvals = lazy(() => import('./Approvals'))
 
 export const networkRoutes = [
   <Route key="fr-net-dashboard" path="/franchise/dashboard/:tier" element={<TierDashboard />} />,

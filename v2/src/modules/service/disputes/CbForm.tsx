@@ -238,9 +238,9 @@ export default function CbForm() {
     <Row label="Upload Documents" icon="file">
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
-          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-line-strong bg-sunken px-3 py-1.5 text-body font-semibold text-ink hover:bg-line">
+          <Button size="sm" variant="secondary" icon="file" onClick={() => fileRef.current?.click()}>
             Choose Files
-          </button>
+          </Button>
           <span className="text-body text-muted">{files.length ? `${files.length} file(s)` : 'No file chosen'}</span>
         </span>
         <Button type="button" size="sm" variant="brand-outline" icon="fileText" onClick={() => setShowFiles(true)}>
@@ -395,7 +395,7 @@ export default function CbForm() {
       >
         <Input autoFocus value={newOption} maxLength={120} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewOption(e.target.value)} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && addOption()} placeholder="Type the new option" />
       </Modal>
-      <Modal open={showFiles} onClose={() => setShowFiles(false)} title={`Uploaded documents (${files.length})`} footer={<Button variant="secondary" onClick={() => setShowFiles(false)}>Close</Button>}>
+      <Modal open={showFiles} onClose={() => setShowFiles(false)} title={`Uploaded documents (${files.length})`} footer={<Button icon="x" variant="secondary" onClick={() => setShowFiles(false)}>Close</Button>}>
         {files.length ? (
           <ul className="divide-y divide-line">
             {files.map((x, i) => (

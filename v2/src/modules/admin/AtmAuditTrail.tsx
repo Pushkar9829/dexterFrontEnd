@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { get } from '@/lib/api'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, SearchInput } from '~/ds/ui'
+import { Button, CRISP_CARD, CRISP_SCOPE, Card, DataTable, EmptyState, ErrorState, PageHeader, PIN_ACTIONS, Pagination, SearchInput } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { fmtDateTime } from '~/lib/dates'
 import { useApi } from '~/lib/useApi'
@@ -105,11 +105,17 @@ export default function AtmAuditTrail() {
 
   const total = list.data?.total
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
-      <PageHeader title="Audit trail" meta={total != null ? <Badge>{total.toLocaleString('en-IN')} ATMs</Badge> : null} />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-          <SearchInput className="min-w-44 flex-1" value={search.draft} onChange={search.onChange} placeholder="ATM ID, Site ID, franchise or location" aria-label="Search ATMs" />
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
+      <PageHeader title="ATM audit trail" singleLine />
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          {total != null ? (
+            <p className="shrink-0 text-body whitespace-nowrap text-muted">
+              <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'ATM' : 'ATMs'}
+            </p>
+          ) : null}
+          <span className="flex-1" />
+          <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search ATM ID, Site ID, franchise or location" aria-label="Search ATMs" />
         </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />
@@ -147,8 +153,8 @@ export default function AtmAuditTrail() {
               { key: 'last', header: 'Last activity', cell: (r: AtmRow) => <span className="whitespace-nowrap text-muted">{r.lastEventAt ? fmtDateTime(r.lastEventAt) : '—'}</span> },
               {
                 key: 'pdf',
-                header: '',
-                align: 'right',
+                header: 'Actions',
+                ...PIN_ACTIONS,
                 cell: (r: AtmRow) => (
                   <Button size="sm" variant="secondary" icon="download" loading={busy === r.siteId} onClick={() => void download(r)}>
                     Download PDF

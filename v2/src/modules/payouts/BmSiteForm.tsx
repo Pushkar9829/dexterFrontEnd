@@ -1,4 +1,4 @@
-// /finance/payouts/business/sites/new and /:code: map a BM site / view and decide a mapping. Same as the current
+// /finance/business-model/sites/new and /:code: map a BM site / view and decide a mapping. Same as the current
 // form: ATM search in Site Master (BM sites only, suggestions of unmapped BM ATMs), auto site ID / city, active BM
 // categories only, business model, status, map to MF (Super MF from the hierarchy) or direct Super MF; franchisee
 // mapping is refused; effective dates with overlap check; agreement upload; drafts; maker-checker approve / reject
@@ -22,7 +22,7 @@ import { useMasterOptions } from '~/lib/masters'
 type Level = 'MF' | 'SMF' | 'Franchisee'
 type Form = { atmId: string; siteId: string; city: string; state: string; category: string; level: Level; mfId: string; smfId: string; franchiseeId: string; businessModel: string; effectiveFrom: string; effectiveTo: string; agreement: FileValue; status: 'Active' | 'Inactive' }
 const EMPTY: Form = { atmId: '', siteId: '', city: '', state: '', category: '', level: 'MF', mfId: '', smfId: '', franchiseeId: '', businessModel: '', effectiveFrom: '', effectiveTo: '', agreement: null, status: 'Active' }
-const LIST = '/finance/payouts/business/sites'
+const LIST = '/finance/business-model/sites'
 
 export default function BmSiteFormRoute() {
   const { code } = useParams()
@@ -34,7 +34,7 @@ export default function BmSiteFormRoute() {
       <BmFrame title={loading ? 'Loading BM site…' : 'BM site not found'} breadcrumbs={[{ label: 'BM sites', to: LIST }]}>
         {loading ? <Loading /> : (
           <Card>
-            <EmptyState icon="search" title={`No BM site with code ${code}`} action={<LinkButton to={LIST} variant="secondary" size="sm">Back to BM sites</LinkButton>} />
+            <EmptyState icon="search" title={`No BM site with code ${code}`} action={<LinkButton icon="list" to={LIST} variant="brand-outline" size="sm">Back to BM sites</LinkButton>} />
           </Card>
         )}
       </BmFrame>
@@ -214,7 +214,7 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
           <Field label="ATM ID" required error={errors.atmId}>
             <div className="flex gap-2">
               <Input value={atmQuery} invalid={Boolean(errors.atmId)} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAtmQuery(e.target.value)} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && searchAtm()} placeholder="Search ATM ID" list="bm-unmapped-atms" aria-label="ATM ID" />
-              <Button icon="search" onClick={searchAtm}>Search</Button>
+              <Button variant="secondary" icon="search" onClick={searchAtm}>Search</Button>
             </div>
           </Field>
           <Info label="Site ID (auto)" value={f.siteId || '—'} />
@@ -313,8 +313,8 @@ function BmSiteForm({ code, existing }: { code?: string; existing?: BmSite }) {
                 <>
                   {block ? <Alert tone="warning">{block}</Alert> : null}
                   <div className="flex gap-2">
-                    <Button variant="success" icon="check" disabled={Boolean(block) || Boolean(busy)} loading={busy === 'Approved'} onClick={() => decide('Approved')}>Approve</Button>
-                    <Button variant="danger" icon="x" disabled={Boolean(block) || Boolean(busy)} loading={busy === 'Rejected'} onClick={() => decide('Rejected')}>Reject</Button>
+                    <Button variant="success-outline" icon="check" disabled={Boolean(block) || Boolean(busy)} loading={busy === 'Approved'} onClick={() => decide('Approved')}>Approve</Button>
+                    <Button variant="danger-outline" icon="x" disabled={Boolean(block) || Boolean(busy)} loading={busy === 'Rejected'} onClick={() => decide('Rejected')}>Reject</Button>
                   </div>
                 </>
               ) : (

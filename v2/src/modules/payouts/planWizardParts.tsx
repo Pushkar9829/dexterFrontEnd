@@ -215,19 +215,19 @@ export function EditableGrid<T>({
                     <td className={td}>
                       {editing ? (
                         <span className="flex items-center justify-center gap-1">
-                          <Button size="icon-sm" variant="ghost" onClick={commit} aria-label={`Save row ${i + 1}`} title="Save row">
+                          <Button size="icon-sm" variant="success-outline" onClick={commit} aria-label={`Save row ${i + 1}`} title="Save row">
                             <Icon name="check" size={15} className="text-success-700" />
                           </Button>
-                          <Button size="icon-sm" variant="ghost" onClick={cancel} aria-label={`Cancel row ${i + 1}`} title="Cancel">
+                          <Button size="icon-sm" variant="danger-outline" onClick={cancel} aria-label={`Cancel row ${i + 1}`} title="Cancel">
                             <Icon name="x" size={15} />
                           </Button>
                         </span>
                       ) : (
                         <span className="flex items-center justify-center gap-1">
-                          <Button size="icon-sm" variant="ghost" disabled={!!ed} onClick={() => begin({ i, draft: r, isNew: false, error: null })} aria-label={`Edit row ${i + 1}`} title="Edit">
+                          <Button size="icon-sm" variant="edit-outline" disabled={!!ed} onClick={() => begin({ i, draft: r, isNew: false, error: null })} aria-label={`Edit row ${i + 1}`} title="Edit">
                             <Icon name="edit" size={14} />
                           </Button>
-                          <Button size="icon-sm" variant="ghost" disabled={!!ed} onClick={() => remove(i)} aria-label={`Delete row ${i + 1}`} title="Delete">
+                          <Button size="icon-sm" variant="danger-outline" disabled={!!ed} onClick={() => remove(i)} aria-label={`Delete row ${i + 1}`} title="Delete">
                             <Icon name="trash" size={14} />
                           </Button>
                         </span>
@@ -594,7 +594,7 @@ export function StepValidity({ plan, set, show, errors }: Omit<StepProps, 'onEdi
   const e = (k: string) => (show ? errors[k] : undefined)
   return (
     <Card className="overflow-hidden">
-      <CardHeader title="Validity & tax" icon="calendar" description="Effective dates, fixed fee / CRA cost and TDS (§10.1)" />
+      <CardHeader title="Validity & tax" icon="calendar" description="Effective dates, fixed fee / CRA cost and TDS" />
       <div className="grid gap-x-5 gap-y-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Effective from" required error={e('effectiveFrom') ?? errors.effectiveFrom}>
           <Input type="date" value={plan.effectiveFrom} invalid={!!errors.effectiveFrom} onChange={(ev: Ev) => set({ effectiveFrom: ev.target.value })} />

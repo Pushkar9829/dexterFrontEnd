@@ -120,7 +120,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="CRM EOD Request Docket Number Data"
-        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CRM EOD', to: '/operations/eod' }, { label: 'Docket Data Report' }]}
+        breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'CRM EOD request', to: '/operations/crm-eod-request' }, { label: 'Docket Data Report' }]}
         actions={
           <>
             <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
@@ -247,7 +247,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
               icon={filtered ? 'search' : 'listChecks'}
               title={filtered ? 'No matching EOD requests' : `Nothing in “${tab.label.toLowerCase()}”`}
               description={filtered ? 'Try another search or filter.' : 'Requests raised by franchises from the mobile app, or by CRM in exceptional cases, show up here.'}
-              action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : tab.value !== 'all' ? <Button variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>Show all requests</Button> : null}
+              action={filtered ? <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : tab.value !== 'all' ? <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>Show all requests</Button> : null}
             />
           }
           // client UAT 16.12.2026 (Table 05) columns; the exception decision (exception tabs) and actions follow.
@@ -297,7 +297,7 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
                 return (
                   <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {view}
-                    <Button size="sm" icon="check" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Cleared' })}>
+                    <Button variant="success-outline" size="sm" icon="check" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Cleared' })}>
                       Clear
                     </Button>
                     <Button size="sm" icon="x" disabled={own} title={own ? 'You submitted this request (maker-checker)' : undefined} onClick={() => setAct({ r, d: 'Returned' })} variant="edit-outline">

@@ -96,7 +96,7 @@ export function SiteDetail({ row, month, onClose }: { row: PnlRow; month: string
         <>
           <Button variant="secondary" icon="printer" onClick={() => window.print()}>Export PDF</Button>
           <Button variant="secondary" icon="download" onClick={exportCsv}>Export Excel</Button>
-          <Button onClick={onClose}>Close</Button>
+          <Button icon="x" variant="secondary" onClick={onClose}>Close</Button>
         </>
       }
     >

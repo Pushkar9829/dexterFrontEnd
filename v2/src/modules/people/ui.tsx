@@ -64,7 +64,7 @@ export function DecisionDialog({
           <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={tone} loading={busy} onClick={submit}>
+          <Button variant={tone} icon={tone === 'danger' ? 'x' : 'check'} loading={busy} onClick={submit}>
             {confirmLabel}
           </Button>
         </>
@@ -85,7 +85,7 @@ export function SelectionBar({ count, onClear, children }: { count: number; onCl
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-1.5 text-body">
       <span className="font-medium text-brand-800">{count} selected</span>
       {children}
-      <Button size="sm" variant="ghost" icon="x" onClick={onClear}>
+      <Button size="sm" variant="secondary" icon="x" onClick={onClear}>
         Clear selection
       </Button>
     </div>

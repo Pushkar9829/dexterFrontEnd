@@ -130,20 +130,20 @@ function FormInner({ reg, editId, extras }: { reg: Register; editId?: string; ex
   const breadcrumbs = [{ label: 'Operations', to: '/operations' }, ...reg.crumbs]
 
   const blocked = (text: string, action?: React.ReactNode) => (
-    <>
+    <div data-crisp-page className={`flex flex-col gap-3 ${CRISP_SCOPE}`}>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
       <Card className="p-6">
         <EmptyState icon="lock" title="This entry cannot be edited here" description={text} action={action} />
       </Card>
-    </>
+    </div>
   )
-  if (editId && !existing) return blocked(`${editId} was not found in the ${m.master}.`, <Button variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>)
+  if (editId && !existing) return blocked(`${editId} was not found in the ${m.master}.`, <Button icon="arrowLeft" variant="secondary" size="sm" onClick={() => navigate(reg.listPath)}>Back to the register</Button>)
   // UAT 16.12.2026: the CRM checker may correct a franchise-submitted record before submitting it for approval
   const reviewEdit = existing?.status === 'Pending Verification' && !existing.locked && canVerifyRole(role) && !isOwnRecord(existing.trail)
   if (existing && existing.status !== 'Draft' && existing.status !== 'Returned for Correction' && !reviewEdit)
     return blocked(
       `${existing.id} is ${existing.status.toLowerCase()}${existing.locked ? ' and locked. Admins can use controlled correction on the record.' : ' and can no longer be edited.'}`,
-      <Button variant="brand-outline" size="sm" onClick={() => navigate(`${reg.listPath}?record=${existing.id}`)}>Open the record</Button>,
+      <Button icon="eye" variant="brand-outline" size="sm" onClick={() => navigate(`${reg.listPath}?record=${existing.id}`)}>Open the record</Button>,
     )
   if (!canCreateRole(role)) return blocked(`Your role (${role}) can view ${m.master} records but cannot create entries.`)
 

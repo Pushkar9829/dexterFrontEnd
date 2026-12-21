@@ -27,7 +27,7 @@ const AlfStatus = ({ status }: { status: string }) => (
     {status}
   </Badge>
 )
-const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'Cash loading', to: '/operations/cash-loading-overview' }]
+const CRUMBS = [{ label: 'Operations', to: '/operations' }, { label: 'ALF Forecast', to: '/operations/alf-forecast' }]
 
 export default function AlfRegister() {
   const [params] = useSearchParams()
@@ -147,7 +147,7 @@ function RegisterList() {
               Refresh
             </Button>
             {canCreateRole(role) ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf/new')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf-forecast/new')}>
                 New ALF request
               </Button>
             ) : null}
@@ -206,7 +206,7 @@ function RegisterList() {
             rowKey={(r: AlfRecord) => r.id}
             onRowClick={(r: AlfRecord) => open(r.id)}
             minWidth={1150}
-            empty={<EmptyState icon={filtered ? 'search' : 'wallet'} title={filtered ? 'No ALF requests match these filters' : 'No ALF requests'} action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null} />}
+            empty={<EmptyState icon={filtered ? 'search' : 'wallet'} title={filtered ? 'No ALF requests match these filters' : 'No ALF requests'} action={filtered ? <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null} />}
             columns={[
               { key: 'id', header: 'ALF ID', cell: (r: AlfRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.id}</span> },
               { key: 'date', header: 'Request date', cell: (r: AlfRecord) => <span className="whitespace-nowrap">{day(r.requestDate)}</span> },
@@ -283,7 +283,7 @@ function AlfRecordPage({ id }: { id: string }) {
           {load.error ? (
             <ErrorState message={load.error} onRetry={() => void alfLoader.reload()} />
           ) : (
-            <EmptyState icon="search" title={`ALF ${id} not found`} action={<LinkButton to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
+            <EmptyState icon="search" title={`ALF ${id} not found`} action={<LinkButton icon="arrowLeft" to="/operations/alf" variant="secondary" size="sm">Back to the register</LinkButton>} />
           )}
         </Card>
       </>
@@ -320,7 +320,7 @@ function AlfRecordPage({ id }: { id: string }) {
           <>
             {rec.status === 'Draft' && canCreateRole(role) ? (
               <>
-                <Button size="sm" variant="edit-outline" icon="edit" onClick={() => navigate(`/operations/alf/new?edit=${rec.id}`)}>
+                <Button size="sm" variant="edit-outline" icon="edit" onClick={() => navigate(`/operations/alf-forecast/new?edit=${rec.id}`)}>
                   Edit
                 </Button>
                 <Button size="sm" icon="send" loading={busy === 'submit'} onClick={() => void act('submit', () => submitAlf(rec.id), `${rec.id} submitted. A verification task was created.`)}>
@@ -344,7 +344,7 @@ function AlfRecordPage({ id }: { id: string }) {
               </Button>
             ) : null}
             {(rec.status === 'Submitted' || rec.status === 'Verified') && chainReject ? (
-              <Button size="sm" variant="danger" onClick={() => setModal('reject')}>
+              <Button icon="x" size="sm" variant="danger-outline" onClick={() => setModal('reject')}>
                 Reject
               </Button>
             ) : null}
@@ -506,7 +506,7 @@ function ActionModal({ title, description, confirm, danger, disabled, onConfirm,
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button
+          <Button icon={danger ? 'x' : 'check'}
             variant={danger ? 'danger' : 'primary'}
             loading={busy}
             disabled={disabled}

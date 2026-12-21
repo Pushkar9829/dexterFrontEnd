@@ -7,22 +7,24 @@
 // Without an API the escalation scan also runs automatically every 60 s while the page is open, as in the current app.
 // API mode: every change calls the same endpoints as the current app's data layer and WAITS for the answer — the
 // server's own message is shown when it refuses, success only when it accepted, then the task list is reloaded.
+// 21.12.2026: search, filters, pages and counts come from the server, over every task (before: the newest 200 only).
 // Filters live in the URL (?q, module, status, priority, who, level, page, limit).
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiEnabled, patch as apiPatch, post as apiPost } from '@/lib/api'
+import { apiEnabled, get, patch as apiPatch, post as apiPost } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { can, useRole } from '@/lib/rbac'
 import { toast } from '@/components/ui/Toast'
 import {
-  WF_EVENTS, WF_MODULES, actorName, emitWorkflow, loadTasks, logAudit, nowIso, runEscalations, useHierarchy, useWorkflow, useWorkflowLoad, wfStore, wid,
-  type EmailLog, type HierarchyState, type Priority, type WfEvent, type WfModule, type WfTask,
+  WF_EVENTS, WF_MODULES, actorName, emitWorkflow, logAudit, nowIso, runEscalations, toEmail, toTask, useHierarchy, useWorkflow, useWorkflowLoad, wfStore, wid,
+  type ApiEmail, type ApiTask, type EmailLog, type TaskSummary, type HierarchyState, type Priority, type WfEvent, type WfModule, type WfTask,
 } from '@/data/workflow'
 import { empLabel, fmtDT } from '@/pages/setup/workflow/helpers'
 import { Alert, Badge, Button, Card, DataTable, DetailList, EmptyState, ErrorState, Field, Input, LinkButton, Modal, PageHeader, Pagination, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Icon } from '~/ds/icons'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { screenFor } from '~/lib/modules'
+import { useApi, type Page } from '~/lib/useApi'
 import { useColumns } from '~/ds/columns'
 
 const CSV_HEAD = ['Task ID', 'Module', 'Reference', 'Site', 'Task Title', 'Assigned To', 'Assigned By', 'Created', 'Due', 'Priority', 'Status', 'Esc. Level', 'Remarks', 'Completed', 'Email Ref.']
@@ -51,7 +53,7 @@ export default function WorkflowTasks() {
   const role = useRole()
   const canEdit = can('Edit', role)
   const { tasks, emails } = useWorkflow()
-  const load = useWorkflowLoad(['tasks', 'emails', 'hierarchy']) // API mode: /workflow/tasks, /workflow/emails, /employees
+  const people = useWorkflowLoad(['hierarchy']) // API mode: /employees
   const h = useHierarchy()
   const { values: f, page, update, clear } = useUrlFilters(FILTERS)
   const search = useDebouncedSearch(f.q, (text) => update({ q: text }, { replace: true }))
@@ -89,7 +91,7 @@ export default function WorkflowTasks() {
     setRunning(true)
     try {
       const r = await apiPost<{ escalated?: number }>('/workflow/escalations/run')
-      await loadTasks().catch(() => undefined)
+      reload()
       const n = r?.escalated ?? 0
       setLast({ at: nowIso(), escalated: n, auto: false })
       setNow(Date.now())
@@ -101,8 +103,23 @@ export default function WorkflowTasks() {
     }
   }
 
-  const assignees = useMemo(() => [...new Set(tasks.map((t) => empLabel(t.assignedTo)))].sort(), [tasks])
-  const rows = useMemo(() => {
+  // API mode: GET /workflow/tasks/summary (counts + who has tasks) and one page of GET /workflow/tasks
+  const summary = useApi(() => (apiEnabled ? get<TaskSummary>('/workflow/tasks/summary') : Promise.resolve(null)))
+  const holders = summary.data?.assignees
+  const assignees = useMemo(
+    () => [...new Set((holders?.map((a) => a.id) ?? tasks.map((t) => t.assignedTo)).map((id) => empLabel(id)))].sort(),
+    [holders, tasks, h], // eslint-disable-line react-hooks/exhaustive-deps -- h: names arrive with the employees
+  )
+  // the address keeps the assignee's label; the server filters on the employee IDs behind it
+  const waitWho = apiEnabled && !!f.who && (summary.loading || people.loading)
+  const whoIds = f.who ? (holders ?? []).filter((a) => empLabel(a.id) === f.who).map((a) => a.id).join(',') || f.who : undefined
+  const query = { q: f.q.trim(), module: f.module, status: f.status, priority: f.priority, level: f.level.slice(1), assignedTo: whoIds, sort: '-createdAt' }
+  const list = useApi<Page<ApiTask> | null>(() => (apiEnabled && !waitWho ? get<Page<ApiTask>>('/workflow/tasks', { ...query, page, limit }) : Promise.resolve(null)), [JSON.stringify(query), page, limit, waitWho])
+  const reload = () => {
+    list.reload()
+    summary.reload()
+  }
+  const localRows = useMemo(() => {
     const s = f.q.trim().toLowerCase()
     return tasks.filter(
       (t) =>
@@ -114,18 +131,54 @@ export default function WorkflowTasks() {
         (!s || [t.id, t.refId, t.title, t.siteId ?? '', t.atmId ?? '', empLabel(t.assignedTo)].some((v) => v.toLowerCase().includes(s))),
     )
   }, [tasks, f])
-  const pages = Math.max(1, Math.ceil(rows.length / limit))
+  const total = apiEnabled ? (list.data?.total ?? 0) : localRows.length
+  const pages = Math.max(1, Math.ceil(total / limit))
   const cur = Math.min(page, pages)
-  const pageRows = rows.slice((cur - 1) * limit, cur * limit)
-  const selected = sel ? tasks.find((t) => t.id === sel) : undefined
+  const pageRows = useMemo(() => (apiEnabled ? (list.data?.items ?? []).map(toTask) : localRows.slice((cur - 1) * limit, cur * limit)), [list.data, localRows, cur, limit])
+  // rows left the view (or an old link): go back to the last page that exists
+  const pastEnd = apiEnabled && !list.loading && !!list.data && page > pages
+  useEffect(() => {
+    if (pastEnd) update({ page: pages }, { replace: true })
+  }, [pastEnd, pages]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the open task is read on its own, so it stays open when a change takes it out of the filtered page
+  const one = useApi<ApiTask | null>(() => (apiEnabled && sel ? get<ApiTask>(`/workflow/tasks/${encodeURIComponent(sel)}`) : Promise.resolve(null)), [sel])
+  const selected = !sel ? undefined : apiEnabled ? (one.data?.taskId === sel ? toTask(one.data) : pageRows.find((t) => t.id === sel)) : tasks.find((t) => t.id === sel)
+  const mails = useApi<EmailLog[]>(() => (apiEnabled && sel ? get<Page<ApiEmail>>('/workflow/emails', { taskId: sel, limit: 200 }).then((r) => r.items.map(toEmail)) : Promise.resolve([])), [sel])
+  const count = {
+    open: summary.data?.open ?? tasks.filter(isOpen).length,
+    overdue: summary.data?.overdue ?? tasks.filter((t) => t.status === 'Overdue').length,
+    escalated: summary.data?.escalated ?? tasks.filter((t) => isOpen(t) && t.escalationLevel >= 2).length,
+    completed: summary.data?.completed ?? tasks.filter((t) => t.status === 'Completed').length,
+  }
+  const allN = apiEnabled ? (summary.data?.total ?? total) : tasks.length
+  const [exporting, setExporting] = useState(false)
   const filtered = FILTERS.some((k) => f[k])
 
   const reset = () => {
     search.reset()
     clear()
   }
-  const exportCsv = () => {
-    if (!rows.length) return toast('No tasks to download', 'info')
+  /** Every task of the current view, not only the page on screen. */
+  const allRows = async () => {
+    if (!apiEnabled) return localRows
+    const read = (p: number) => get<Page<ApiTask>>('/workflow/tasks', { ...query, page: p, limit: 200 })
+    const first = await read(1)
+    const items = [...first.items]
+    for (let p = 2; p <= first.pages; p++) items.push(...(await read(p)).items)
+    return items.map(toTask)
+  }
+  const exportCsv = async () => {
+    if (!total) return toast('No tasks to download', 'info')
+    setExporting(true)
+    try {
+      saveCsv(await allRows())
+    } catch (e) {
+      toast(msg(e, 'The tasks could not be downloaded.'), 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
+  const saveCsv = (rows: WfTask[]) => {
     downloadCsv('workflow-tasks', CSV_HEAD, rows.map((t) => [t.id, t.module, t.refId, t.siteId ?? '', t.title, empLabel(t.assignedTo), t.assignedBy, fmtDT(t.createdAt), fmtDT(t.dueAt), t.priority, t.status, `L${t.escalationLevel}`, t.remarks ?? '', fmtDT(t.completedAt), t.emailRefs.join('; ')]))
   }
   const sel_ = (k: (typeof FILTERS)[number]) => (e: React.ChangeEvent<HTMLSelectElement>) => update({ [k]: e.target.value })
@@ -166,10 +219,6 @@ export default function WorkflowTasks() {
 
   // column chooser: Task ID, title and the Open link always show; the less-used ones start hidden
   const cols = useColumns('workflow-tasks', columns, { fixed: ['id', 'title', 'x'], defaultHidden: ['by', 'rem', 'done', 'mail'] })
-  const openN = tasks.filter(isOpen).length
-  const overdueN = tasks.filter((t) => t.status === 'Overdue').length
-  const escN = tasks.filter((t) => isOpen(t) && t.escalationLevel >= 2).length
-  const doneN = tasks.filter((t) => t.status === 'Completed').length
   const checkHint = apiEnabled
     ? last
       ? `Last manual check ${fmtDT(last.at)} · the server checks every 15 min`
@@ -185,12 +234,12 @@ export default function WorkflowTasks() {
         singleLine
         breadcrumbs={[{ label: 'Tasks', to: '/tasks' }]}
         meta={
-          tasks.length ? (
+          allN ? (
             <span className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="brand">{openN} open</Badge>
-              {overdueN ? <Badge tone="danger">{overdueN} overdue</Badge> : null}
-              {escN ? <Badge tone="violet">{escN} escalated</Badge> : null}
-              <Badge tone="success">{doneN} completed</Badge>
+              <Badge tone="brand">{count.open} open</Badge>
+              {count.overdue ? <Badge tone="danger">{count.overdue} overdue</Badge> : null}
+              {count.escalated ? <Badge tone="violet">{count.escalated} escalated</Badge> : null}
+              <Badge tone="success">{count.completed} completed</Badge>
             </span>
           ) : null
         }
@@ -226,39 +275,39 @@ export default function WorkflowTasks() {
           ) : null}
           <span className="!min-w-0 !flex-none flex items-center gap-2">
             <span className="text-label whitespace-nowrap text-muted tabular-nums">
-              {rows.length.toLocaleString('en-IN')} {filtered ? 'matching' : 'tasks'}
+              {total.toLocaleString('en-IN')} {filtered ? 'matching' : 'tasks'}
             </span>
             {cols.picker}
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+            <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={() => void exportCsv()}>
               Download
             </Button>
           </span>
         </div>
-        {load.error && !tasks.length ? (
-          <ErrorState message={load.error} onRetry={() => window.location.reload()} />
+        {list.error ? (
+          <ErrorState message={list.error} onRetry={reload} />
         ) : (
           <DataTable
             columns={cols.visible}
             rows={pageRows}
             rowKey={(t: WfTask) => t.id}
-            loading={load.loading && !tasks.length}
+            loading={(list.loading || waitWho) && !pageRows.length}
             onRowClick={(t: WfTask) => setSel(t.id)}
             minWidth={Math.max(900, cols.visible.length * 120)}
             empty={
               <EmptyState
                 icon="listChecks"
-                title={tasks.length ? 'No tasks match the filters' : 'No workflow tasks yet'}
-                description={tasks.length ? undefined : 'Tasks are created when a module fires an event (use "Simulate module event" to try it).'}
+                title={allN ? 'No tasks match the filters' : 'No workflow tasks yet'}
+                description={allN ? undefined : 'Tasks are created when a module fires an event (use "Simulate module event" to try it).'}
                 action={filtered ? <Button variant="secondary" size="sm" onClick={reset}>Clear filters</Button> : null}
               />
             }
           />
         )}
-        {rows.length > 0 ? <Pagination page={cur} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
+        {total > 0 ? <Pagination page={cur} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}
       </Card>
 
-      {selected ? <TaskDialog key={selected.id} task={selected} emails={emails} h={h} canEdit={canEdit} onClose={() => setSel(null)} /> : null}
-      {sim ? <SimulateDialog h={h} onClose={() => setSim(false)} /> : null}
+      {selected ? <TaskDialog key={selected.id} task={selected} emails={apiEnabled ? (mails.data ?? []) : emails} h={h} canEdit={canEdit} onChanged={() => (one.reload(), mails.reload(), reload())} onClose={() => setSel(null)} /> : null}
+      {sim ? <SimulateDialog h={h} onChanged={reload} onClose={() => setSim(false)} /> : null}
     </div>
   )
 }
@@ -277,7 +326,7 @@ function FilterSelect({ label, value, onChange, options, all }: { label: string;
 }
 
 // ── Task panel ──────────────────────────────────────────────────────────
-function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; emails: EmailLog[]; h: HierarchyState; canEdit: boolean; onClose: () => void }) {
+function TaskDialog({ task, emails, h, canEdit, onChanged, onClose }: { task: WfTask; emails: EmailLog[]; h: HierarchyState; canEdit: boolean; onChanged: () => void; onClose: () => void }) {
   const [mode, setMode] = useState<'view' | 'reassign' | 'complete'>('view')
   const [to, setTo] = useState('')
   const [remark, setRemark] = useState('')
@@ -296,11 +345,11 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
     setServerErr('')
     try {
       await fn()
-      await loadTasks().catch(() => undefined)
+      onChanged()
       return true
     } catch (e) {
       setServerErr(msg(e, fallback))
-      await loadTasks().catch(() => undefined)
+      onChanged()
       return false
     } finally {
       setBusy(false)
@@ -468,7 +517,7 @@ function TaskDialog({ task, emails, h, canEdit, onClose }: { task: WfTask; email
           </div>
           <p className="text-caption text-muted">
             Full activity:{' '}
-            <Link to="/setup/workflow-audit" className="font-semibold text-brand-700 hover:underline">
+            <Link to="/system-configuration/workflow-audit" className="font-semibold text-brand-700 hover:underline">
               Workflow audit log
             </Link>
           </p>
@@ -500,7 +549,7 @@ function MailDialog({ mail, onClose }: { mail: EmailLog; onClose: () => void }) 
 }
 
 // ── Simulate a module event (fires the engine as a module would; Edit right) ──
-function SimulateDialog({ h, onClose }: { h: HierarchyState; onClose: () => void }) {
+function SimulateDialog({ h, onChanged, onClose }: { h: HierarchyState; onChanged: () => void; onClose: () => void }) {
   const [f, setF] = useState({ module: 'CBR' as WfModule | '', event: 'Submit' as WfEvent | '', refId: '', siteId: '', atmId: '', title: '', owner: '', dueHours: '24', priority: 'Medium' as Priority | '' })
   const [err, setErr] = useState<Partial<Record<keyof typeof f, string>>>({})
   const [serverErr, setServerErr] = useState('')
@@ -532,7 +581,7 @@ function SimulateDialog({ h, onClose }: { h: HierarchyState; onClose: () => void
           vars: Object.fromEntries(Object.entries({ Site_ID: f.siteId.trim(), ATM_ID: f.atmId.trim() }).filter(([, v]) => v)),
           nextAction: f.title.trim() ? { title: f.title.trim(), ownerId: f.owner || undefined, dueHours: Math.max(0, d), priority: f.priority || 'Medium' } : undefined,
         })
-        await loadTasks().catch(() => undefined)
+        onChanged()
         toast(`${f.module} ${f.event} fired for ${f.refId.trim()}.${r?.task?.taskId ? ` Task ${r.task.taskId} created.` : ''}`)
         onClose()
       } catch (x) {

@@ -313,6 +313,7 @@ function fromApiMonthly(r: ApiMonthly): MonthlyRow {
 
 const apiRows = new Map<string, MonthlyRow>()
 const monthState = new Map<string, 'loading' | 'loaded' | 'error'>()
+const monthFailedAt = new Map<string, number>()
 const bump = () => monthlyStore.set((s) => ({ ...s }))
 const isFrRole = () => currentRole() === 'Franchisee'
 const mBase = () => (isFrRole() ? '/my/eod/monthly' : '/eod/monthly')
@@ -322,6 +323,8 @@ export async function loadMonthlyApi(month: string, force = false) {
   if (!apiEnabled) return
   const st = monthState.get(month)
   if (!force && (st === 'loading' || st === 'loaded')) return
+  // called while the page draws: after a failure wait before asking again (Refresh asks at once)
+  if (!force && st === 'error' && Date.now() - (monthFailedAt.get(month) ?? 0) < 30_000) return
   monthState.set(month, 'loading')
   try {
     const rows: ApiMonthly[] = []
@@ -338,6 +341,7 @@ export async function loadMonthlyApi(month: string, force = false) {
     monthState.set(month, 'loaded')
   } catch (e) {
     monthState.set(month, 'error')
+    monthFailedAt.set(month, Date.now())
     toastError(e, 'Could not load Monthly EOD')
   }
   bump()

@@ -490,7 +490,7 @@ function SummaryView({ atm, month, months, update, tick, canEdit }: { atm: strin
             </option>
           ))}
         </Select>
-        <Button type="submit" variant="secondary" size="sm">
+        <Button icon="eye" type="submit" variant="secondary" size="sm">
           Show
         </Button>
         {data?.mail ? (
@@ -731,7 +731,7 @@ function RowModal({ row, onClose, onSaved }: { row?: DmsRow; onClose: () => void
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={() => void submit()}>
+          <Button icon="check" loading={busy} onClick={() => void submit()}>
             {row ? 'Save' : 'Add'}
           </Button>
         </>
@@ -783,7 +783,7 @@ function DeleteModal({ row, onClose, onDone }: { row: DmsRow; onClose: () => voi
           <Button variant="danger-outline" icon="x" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" loading={busy} onClick={() => void go()}>
+          <Button icon="trash" variant="danger" loading={busy} onClick={() => void go()}>
             Delete
           </Button>
         </>
@@ -877,11 +877,11 @@ function UploadModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
             Cancel
           </Button>
           {preview ? (
-            <Button loading={busy} disabled={!s?.valid} onClick={() => void send(false)}>
+            <Button icon="file" loading={busy} disabled={!s?.valid} onClick={() => void send(false)}>
               Upload {s?.valid ?? 0} valid row{s?.valid === 1 ? '' : 's'}
             </Button>
           ) : (
-            <Button loading={busy} disabled={!file} onClick={() => void send(true)}>
+            <Button icon="eye" loading={busy} disabled={!file} onClick={() => void send(true)}>
               Preview
             </Button>
           )}

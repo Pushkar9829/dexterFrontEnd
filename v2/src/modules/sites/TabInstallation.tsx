@@ -80,7 +80,7 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
       <Panel
         title={`Installation ${r.id}`}
         icon="wrench"
-        action={<LinkButton variant="brand-outline" to={withReport(`/projects/installation/${enc(r.id)}`, isReport)} size="sm" iconRight="arrowRight">Open installation</LinkButton>}
+        action={<LinkButton variant="brand-outline" to={withReport(`/projects/installation/${enc(r.id)}`, isReport)} size="sm" icon="eye">Open installation</LinkButton>}
       >
         <Facts
           items={[
@@ -122,7 +122,7 @@ export function InstallationTab({ row, isReport }: { row: SiteMasterRow; isRepor
             rowKey={(x: InstallRecord) => x.id}
             minWidth={720}
             columns={[
-              { key: 'id', header: 'Installation', cell: (x: InstallRecord) => <LinkButton to={withReport(`/projects/installation/${enc(x.id)}`, isReport)} size="sm" variant="ghost">{x.id}</LinkButton> },
+              { key: 'id', header: 'Installation', cell: (x: InstallRecord) => <LinkButton to={withReport(`/projects/installation/${enc(x.id)}`, isReport)} size="sm" variant="brand-outline" icon="eye">{x.id}</LinkButton> },
               { key: 'st', header: 'Status', cell: (x: InstallRecord) => <Status s={x.status} /> },
               { key: 'ap', header: 'Approval', cell: (x: InstallRecord) => <Status s={x.approval} /> },
               { key: 'start', header: 'Started', cell: (x: InstallRecord) => dDate(x.startedAt) },

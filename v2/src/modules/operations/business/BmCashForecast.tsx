@@ -251,7 +251,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
       actions={
         <>
           {/* the ALF register holds the additional loading fund requests raised from these forecasts */}
-          <LinkButton to="/operations/alf" size="sm" variant="secondary" icon="listChecks">
+          <LinkButton to="/operations/alf" size="sm" variant="brand-outline" icon="listChecks">
             ALF register
           </LinkButton>
           <ForecastSwitch value={kind} onChange={switchKind} />
@@ -307,7 +307,7 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
               <Input value={pending.atm} placeholder="ATM ID" aria-label="ATM ID" title="ATM ID (press Enter or Search)" onChange={onSelect((atm) => setPending((p) => ({ ...p, atm })))} onKeyDown={(e: React.KeyboardEvent) => e.key === 'Enter' && runSearch()} />
             </FilterField>
           </FiltersButton>
-          <Button className="shrink-0" size="sm" variant="secondary" icon="search" onClick={runSearch}>
+          <Button className="shrink-0" size="sm" icon="search" onClick={runSearch}>
             Search
           </Button>
           <Button className="shrink-0" size="sm" variant="secondary" icon="download" onClick={exportCsv}>
@@ -385,18 +385,18 @@ export default function BmCashForecast({ defaultKind = 'BM' }: { defaultKind?: '
         description={`${entry.id ? 'Editing' : 'New entry'} for ${dmy(applied.date)}`}
         footer={
           <>
-            <Button variant="secondary" onClick={closeEntry}>
+            <Button icon="x" variant="secondary" onClick={closeEntry}>
               Close
             </Button>
             {entry.id || entry.atmId ? (
-              <Button
-                variant="secondary"
+              <Button icon="refresh"
+                variant="edit-outline"
                 onClick={() => {
                   setEntry(EMPTY_ENTRY)
                   setEntryErr({})
                 }}
               >
-                Clear
+                Reset
               </Button>
             ) : null}
             <Button loading={busy === 'save'} icon={entry.id ? 'check' : 'plus'} onClick={() => void saveEntry()}>

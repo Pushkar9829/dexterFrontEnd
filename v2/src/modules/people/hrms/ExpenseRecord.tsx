@@ -6,7 +6,7 @@ import { useAccess } from '@/lib/access'
 import { CRISP_SCOPE, Badge, Button, Card, CardHeader, DataTable, DetailList, ErrorState, LinkButton, Loading, PageHeader } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
-import { fmtDateTime } from '~/lib/dates'
+import { fmtDateTime, fmtMonth } from '~/lib/dates'
 import { downloadFileById, errMsg, fmtDay, inr } from '../lib'
 import { ClaimDecision, isOwnClaim } from './Expenses'
 import { CLAIM_TONE, SEGMENT_LABEL, SEGMENT_TONE, STAGES, claimStatusLabel, type Claim, type ClaimItem } from './expenseTypes'
@@ -74,7 +74,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
 
   return (
     // 19.12.2026 (design system): crisp cards and headers
-    <div data-crisp-page className={`flex flex-col gap-4 ${CRISP_SCOPE}`}>
+    <div data-crisp-page className={`flex flex-col gap-4 [&>header]:mb-0! ${CRISP_SCOPE}`}>
       <PageHeader
         title={c.claimNo}
         breadcrumbs={[{ label: 'Expense claims', to: '/hrms/expenses' }]}
@@ -104,9 +104,8 @@ function ClaimView({ claimNo }: { claimNo: string }) {
           </>
         }
       />
-      {c.status === 'Pending' && own ? <p className="-mt-2 text-label text-muted">This is your claim: approvers decide it, never the claimant.</p> : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader title="Claim" icon="receipt" />
@@ -115,7 +114,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
                 { label: 'Employee', value: `${c.empName} (${c.empCode}) · ${c.department}` },
                 { label: 'Type', value: <Badge tone={SEGMENT_TONE[c.segment]}>{SEGMENT_LABEL[c.segment]}</Badge> },
                 { label: 'Source', value: `${c.source}${c.refId ? ` · ${c.refId}` : ''}` },
-                { label: 'Month', value: c.month },
+                { label: 'Month', value: c.month ? fmtMonth(c.month) : '—' },
                 { label: 'Amount', value: <span className="font-semibold tabular-nums">{inr(c.amountPaise)}</span> },
                 { label: 'Submitted', value: c.submittedAt ? fmtDateTime(c.submittedAt) : 'Not submitted (draft)' },
                 c.decidedBy ? { label: 'Decided', value: `${c.decidedBy} · ${c.decidedAt ? fmtDateTime(c.decidedAt) : ''}` } : null,
@@ -127,7 +126,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
             <DataTable
               rows={c.items}
               rowKey={(i: ClaimItem) => i.itemId ?? `${i.date}-${i.purpose}`}
-              minWidth={860}
+              minWidth={780}
               columns={[
                 { key: 'date', header: 'Date', cell: (i: ClaimItem) => <span className="whitespace-nowrap tabular-nums">{fmtDay(i.date)}</span> },
                 {
@@ -140,7 +139,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
                     </span>
                   ),
                 },
-                { key: 'purpose', header: 'Purpose', cell: (i: ClaimItem) => <span className="block max-w-[16rem] truncate" title={i.purpose}>{i.purpose}</span> },
+                { key: 'purpose', header: 'Purpose', cell: (i: ClaimItem) => <span className="block max-w-[7.5rem] truncate" title={i.purpose}>{i.purpose}</span> },
                 { key: 'ref', header: 'Vendor / reference', cell: (i: ClaimItem) => <span className="text-ink-soft">{i.vendorRef || '—'}</span> },
                 { key: 'mode', header: 'Paid by', cell: (i: ClaimItem) => i.paymentMode },
                 {
@@ -149,7 +148,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
                   cell: (i: ClaimItem) =>
                     i.receiptFileId ? (
                       <Button size="sm" variant="secondary" icon="download" onClick={() => openReceipt(i)}>
-                        {i.receiptName || 'Receipt'}
+                        <span className="block max-w-[6rem] truncate" title={i.receiptName}>{i.receiptName || 'Receipt'}</span>
                       </Button>
                     ) : (
                       <span className="text-muted">{i.receiptName || '—'}</span>
@@ -180,7 +179,7 @@ function ClaimView({ claimNo }: { claimNo: string }) {
               </li>
             ))}
           </ol>
-          <p className="border-t border-line px-4 py-2 text-caption text-muted">The Admin stage needs an Admin; Finance needs Finance or Admin. One person cannot sign two stages.</p>
+          <p className="border-t border-line px-4 py-2 text-caption text-muted">The Admin stage needs an Admin; Finance needs Finance or Admin. One person cannot sign two stages.{c.status === 'Pending' && own ? ' This is your claim: approvers decide it, never the claimant.' : ''}</p>
         </Card>
       </div>
 

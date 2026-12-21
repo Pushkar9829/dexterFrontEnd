@@ -92,10 +92,10 @@ export function ProjectTab({ row, canEdit, canClose, editOnOpen, onEditHandled, 
                 </Button>
               ) : (
                 <>
-                  <Button size="sm" variant="secondary" icon="ban" onClick={() => setClosing('Closed')}>
+                  <Button size="sm" variant="danger-outline" icon="ban" onClick={() => setClosing('Closed')}>
                     Close
                   </Button>
-                  <Button size="sm" variant="secondary" icon="inbox" onClick={() => setClosing('Archived')}>
+                  <Button size="sm" variant="danger-outline" icon="inbox" onClick={() => setClosing('Archived')}>
                     Archive
                   </Button>
                 </>

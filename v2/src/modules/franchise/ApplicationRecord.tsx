@@ -354,7 +354,7 @@ export default function ApplicationRecord() {
               <Button size="sm" variant="brand-outline" icon="eye" onClick={() => setWizard(true)}>
                 {a.status === 'Draft' && allow('Edit') ? 'Resume the form' : 'See every section of the form'}
               </Button>
-              <LinkButton to="?tab=documents" size="sm" variant="secondary" icon="file">
+              <LinkButton to="?tab=documents" size="sm" variant="brand-outline" icon="file">
                 All uploaded documents
               </LinkButton>
             </div>

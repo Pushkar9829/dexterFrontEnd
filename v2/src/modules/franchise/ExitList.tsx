@@ -90,7 +90,8 @@ function ExitList() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Franchise exits"
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        info="One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history."
+        breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -112,9 +113,6 @@ function ExitList() {
           </>
         }
       />
-      <p className="-mt-2 mb-2 shrink-0 truncate text-xs text-muted" title="One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.">
-        One exit flow for SMF, MF and FR. The network of an exiting party is handed over and every step is kept in history.
-      </p>
 
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
         <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4 [&>[role=group]]:min-w-0 [&>[role=group]]:shrink [&>[role=group]]:overflow-x-auto [&>[role=group]]:no-hscrollbar">

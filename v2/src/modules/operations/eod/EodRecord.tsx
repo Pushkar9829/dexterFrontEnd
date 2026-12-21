@@ -37,7 +37,7 @@ export default function EodRecordPage() {
   // RBAC phase 6: approval chain by the record's module (legacy / shadow → today's rights, unchanged)
   const chain = r?.type === 'Cash Audit' ? 'ops.cash-audit-eod.request' : 'ops.routine-eod.request'
   const load = eodLoader.use()
-  const crumbs = [{ label: 'EOD', to: '/operations/eod' }]
+  const crumbs = [{ label: 'CRM EOD request', to: '/operations/crm-eod-request' }]
 
   if (!rights.view) return <NoAccess what="EOD" />
   if (!r && (load.loading || (apiEnabled && !load.loaded && !load.error))) return <Loading label="Loading the EOD request…" />
@@ -46,7 +46,7 @@ export default function EodRecordPage() {
       <>
         <PageHeader title={id ?? 'EOD'} breadcrumbs={crumbs} />
         <Card className="p-6">
-          <EmptyState icon="search" title="EOD request not found" description={`There is no EOD request with ID “${id}”.`} action={<Button variant="secondary" size="sm" onClick={() => navigate('/operations/eod')}>Back to EOD</Button>} />
+          <EmptyState icon="search" title="EOD request not found" description={`There is no EOD request with ID “${id}”.`} action={<Button icon="arrowLeft" variant="secondary" size="sm" onClick={() => navigate('/operations/crm-eod-request')}>Back to CRM EOD request</Button>} />
         </Card>
       </>
     )
@@ -76,7 +76,7 @@ export default function EodRecordPage() {
           <>
             {r.stage === 'Exception Review' && rights.verify ? (
               <>
-                <Button size="sm" icon="check" onClick={() => setDialog('clear')}>Clear exception</Button>
+                <Button variant="success-outline" size="sm" icon="check" onClick={() => setDialog('clear')}>Clear exception</Button>
                 <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('exReturn')}>Return to franchise</Button>
               </>
             ) : null}
@@ -95,7 +95,7 @@ export default function EodRecordPage() {
               </Button>
             ) : null}
             {r.stage === 'Cash Acknowledged' && canChain(chain, 'Approve', rights.approve) ? <Button variant="success-outline" size="sm" icon="lock" onClick={() => setDialog('approve')}>Approve and lock</Button> : null}
-            {r.stage === 'Approved' && apiEnabled && rights.approve && !own ? <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>Controlled correction</Button> : null}
+            {r.stage === 'Approved' && apiEnabled && rights.approve && !own ? <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setDialog('correct')}>Controlled correction</Button> : null}
             <EmailButton r={r} />
           </>
         }
@@ -271,7 +271,7 @@ export default function EodRecordPage() {
                 e.verifiedBy ? `${e.verifiedBy} · ${when(e.verifiedAt)}` : <span key="p" className="text-warning-700">Pending</span>,
                 e.approvedBy ? `${e.approvedBy} · ${when(e.approvedAt)}` : '—',
                 !e.verifiedBy && rights.verify ? (
-                  <Button key="v" size="sm" variant="success-outline" onClick={() => void verifyEventAsync(r.id, e.id).then((err) => (!err ? toast.success(`Opening #${e.seq} verified`) : !apiEnabled ? toast.error(err) : undefined))}>
+                  <Button icon="check" key="v" size="sm" variant="success-outline" onClick={() => void verifyEventAsync(r.id, e.id).then((err) => (!err ? toast.success(`Opening #${e.seq} verified`) : !apiEnabled ? toast.error(err) : undefined))}>
                     Verify
                   </Button>
                 ) : null,
@@ -475,7 +475,7 @@ function CorrectDialog({ r, onClose }: { r: EodRecord; onClose: () => void }) {
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save correction</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save correction</Button>
         </>
       }
     >
@@ -571,7 +571,7 @@ function ActionDialog({ r, kind, onClose }: { r: EodRecord; kind: Exclude<Dialog
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button variant={kind === 'reject' ? 'danger' : 'primary'} loading={busy} disabled={!!m.required && !text.trim()} onClick={() => void save()}>
+          <Button icon={kind === 'reject' ? 'x' : 'check'} variant={kind === 'reject' ? 'danger' : 'primary'} loading={busy} disabled={!!m.required && !text.trim()} onClick={() => void save()}>
             {m.button}
           </Button>
         </>
@@ -632,7 +632,7 @@ function ActionDialog({ r, kind, onClose }: { r: EodRecord; kind: Exclude<Dialog
                 {!apiEnabled ? (
                   <>
                     <Input className="w-48!" value={docName} onChange={onSelect(setDocName)} placeholder="or type a file name" />
-                    <Button size="sm" variant="secondary" onClick={() => docName.trim() && (setEv((p) => ({ ...p, docs: [...p.docs, docName.trim()] })), setDocName(''))}>
+                    <Button icon="plus" size="sm" variant="secondary" onClick={() => docName.trim() && (setEv((p) => ({ ...p, docs: [...p.docs, docName.trim()] })), setDocName(''))}>
                       Add
                     </Button>
                   </>

@@ -1,4 +1,4 @@
-// /finance/payouts/business/payouts/new and /:id: capture or edit a BM site payout. Same rules as the current form:
+// /finance/business-model/payouts/new and /:id: capture or edit a BM site payout. Same rules as the current form:
 // FY / month (month must fall in the FY), approved BM site live in that month, one payout per site-month, gross > 0,
 // rent / other ≥ 0 and not above gross, reference, payout date not before the month, source document (uploaded
 // right away in API mode), received = gross − rent − other, drafts, audit entry. The form waits for the record
@@ -17,7 +17,7 @@ import { FIn, FSel, FileField } from './table'
 
 type Form = { fy: string; month: string; atmId: string; gross: string; rent: string; other: string; reference: string; date: string; document: FileValue }
 const EMPTY: Form = { fy: '2026-27', month: '', atmId: '', gross: '', rent: '0', other: '0', reference: '', date: '', document: null }
-const LIST = '/finance/payouts/business/payouts'
+const LIST = '/finance/business-model/payouts'
 
 export default function BmPayoutFormRoute() {
   const { id } = useParams()
@@ -29,7 +29,7 @@ export default function BmPayoutFormRoute() {
       <BmFrame title={loading ? 'Loading payout…' : 'Payout not found'} breadcrumbs={[{ label: 'Site-wise payout', to: LIST }]}>
         {loading ? <Loading /> : (
           <Card>
-            <EmptyState icon="search" title={`No BM payout with id ${id}`} action={<LinkButton to={LIST} variant="secondary" size="sm">Back to site-wise payout</LinkButton>} />
+            <EmptyState icon="search" title={`No BM payout with id ${id}`} action={<LinkButton icon="list" to={LIST} variant="brand-outline" size="sm">Back to site-wise payout</LinkButton>} />
           </Card>
         )}
       </BmFrame>

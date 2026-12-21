@@ -377,7 +377,7 @@ export function ReasonDialog({
           <Button variant="danger-outline" icon="x" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={tone} loading={busy} onClick={() => void submit()}>
+          <Button icon={tone === 'danger' ? 'x' : 'check'} variant={tone} loading={busy} onClick={() => void submit()}>
             {confirmLabel}
           </Button>
         </>

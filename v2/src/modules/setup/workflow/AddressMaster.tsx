@@ -165,7 +165,7 @@ export default function AddressMaster() {
       </ListCard>
       {edit ? <AddressModal key={edit === 'new' ? 'new' : edit.id} addr={edit === 'new' ? undefined : edit} list={list} onSaved={server.reload} onClose={() => setEdit(null)} /> : null}
       {hist ? (
-        <Modal open title="Address history" description={`${hist.id} · ${hist.organization}`} onClose={() => setHist(null)} size="xl" footer={<Button onClick={() => setHist(null)}>Close</Button>}>
+        <Modal open title="Address history" description={`${hist.id} · ${hist.organization}`} onClose={() => setHist(null)} size="xl" footer={<Button variant="secondary" onClick={() => setHist(null)}>Close</Button>}>
           <ul className="space-y-2 text-label">
             <li className="rounded-lg border border-success-600/20 bg-success-50 p-3">
               <div className="font-semibold text-ink">Current · {hist.updatedAt ? fmtD(hist.updatedAt) : '—'}{hist.active ? '' : ' · Inactive'}</div>

@@ -91,7 +91,7 @@ export default function Employees() {
               Refresh
             </Button>
             {allow('Create') ? (
-              <Button size="sm" icon="userPlus" onClick={() => navigate('/onboarding/users/new')}>
+              <Button size="sm" icon="userPlus" onClick={() => navigate('/hrms/employees/new')}>
                 Onboard employee
               </Button>
             ) : null}
@@ -160,7 +160,7 @@ export default function Employees() {
             loading={load.loading && !employees.length}
             rows={pageRows}
             rowKey={(e: Employee) => e.id}
-            onRowClick={(e: Employee) => navigate(`/onboarding/users/${encodeURIComponent(e.id)}`)}
+            onRowClick={(e: Employee) => navigate(`/hrms/employees/${encodeURIComponent(e.id)}`)}
             minWidth={1100}
             empty={
               <EmptyState
@@ -173,7 +173,7 @@ export default function Employees() {
                       Clear filters
                     </Button>
                   ) : allow('Create') && tab === 'all' ? (
-                    <Button size="sm" icon="userPlus" onClick={() => navigate('/onboarding/users/new')}>
+                    <Button size="sm" icon="userPlus" onClick={() => navigate('/hrms/employees/new')}>
                       Onboard employee
                     </Button>
                   ) : null
@@ -185,7 +185,7 @@ export default function Employees() {
                 key: 'code',
                 header: 'Employee Code',
                 cell: (e: Employee) => (
-                  <Link to={`/onboarding/users/${encodeURIComponent(e.id)}`} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
+                  <Link to={`/hrms/employees/${encodeURIComponent(e.id)}`} className="whitespace-nowrap font-medium text-brand-700 tabular-nums hover:underline">
                     {e.employeeCode || '—'}
                   </Link>
                 ),
@@ -197,7 +197,7 @@ export default function Employees() {
                   <span className="flex min-w-0 items-center gap-2.5">
                     {e.photoUrl ? <img src={e.photoUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" /> : <Avatar name={e.fullName} size={28} />}
                     <span className="min-w-0">
-                      <Link to={`/onboarding/users/${encodeURIComponent(e.id)}`} className="block max-w-[16rem] truncate font-medium text-ink hover:text-brand-700">
+                      <Link to={`/hrms/employees/${encodeURIComponent(e.id)}`} className="block max-w-[16rem] truncate font-medium text-ink hover:text-brand-700">
                         {e.fullName}
                       </Link>
                       {e.tpCode ? <span className="block text-caption whitespace-nowrap text-muted tabular-nums">{e.tpCode}</span> : null}
@@ -236,7 +236,7 @@ export default function Employees() {
                 cell: (e: Employee) => (
                   <span className="flex gap-1 whitespace-nowrap" onClick={(ev: React.MouseEvent) => ev.stopPropagation()}>
                     {allow('Edit') ? (
-                      <Button size="sm" icon="edit" aria-label={`Edit ${e.fullName}`} onClick={() => navigate(`/onboarding/users/${encodeURIComponent(e.id)}/edit`)} variant="edit-outline">
+                      <Button size="sm" icon="edit" aria-label={`Edit ${e.fullName}`} onClick={() => navigate(`/hrms/employees/${encodeURIComponent(e.id)}/edit`)} variant="edit-outline">
                         Edit
                       </Button>
                     ) : null}

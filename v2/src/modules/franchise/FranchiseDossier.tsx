@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiEnabled, get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
+import { CRISP_SCOPE, Alert, Badge, Button, Card, CardHeader, DataTable, DetailList, EmptyState, ErrorState, Loading, PageHeader } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { useApi, type Page } from '~/lib/useApi'
 import { fmtDate, fmtDateTime, rupees } from '~/lib/dates'
@@ -114,7 +114,7 @@ function FranchiseDossier() {
     [frId, payoutRole],
   )
 
-  const back = [{ label: 'Master data', to: '/franchise' }, { label: frId, to: `/franchise/master-data/${enc}` }]
+  const back = [{ label: 'Master data', to: '/franchise/master-data' }, { label: frId, to: `/franchise/master-data/${enc}` }]
   if (fr.error) return <ErrorState message={fr.error} onRetry={fr.reload} />
   if (!fr.data) return <Loading label="Loading dossier…" />
   if (!fr.data.ok) {
@@ -124,9 +124,9 @@ function FranchiseDossier() {
       <div>
         <PageHeader title="Dossier" breadcrumbs={back} />
         {d.forbidden ? (
-          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="lock" title="You cannot open this franchise" description="Your role has no access to this franchise record (Franchise › View or data scope). Ask an admin if you need it." action={<Link to="/franchise/master-data" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : notFound ? (
-          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
+          <EmptyState icon="search" title={`Franchise ${frId} not found`} description="It may have been removed, or the link is wrong." action={<Link to="/franchise/master-data" className="text-body text-brand-700 hover:underline">Back to franchises</Link>} />
         ) : (
           <ErrorState message={d.error} onRetry={fr.reload} />
         )}
@@ -188,7 +188,7 @@ function FranchiseDossier() {
   }
 
   return (
-    <div className="print:p-0">
+    <div data-crisp-page className={`print:p-0 ${CRISP_SCOPE}`}>
       <PageHeader
         title="Dossier"
         breadcrumbs={back}
@@ -200,7 +200,7 @@ function FranchiseDossier() {
         }
         actions={
           <span className="flex flex-wrap gap-2 print:hidden">
-            <Button variant="ghost" size="sm" icon="download" onClick={() => window.print()}>
+            <Button variant="secondary" size="sm" icon="printer" onClick={() => window.print()}>
               Print
             </Button>
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
@@ -321,7 +321,7 @@ function FranchiseDossier() {
                 <DataTable
                   rows={m.transfers}
                   rowKey={(t: Transfer) => t.transferId}
-                  onRowClick={(t: Transfer) => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)}
+                  onRowClick={(t: Transfer) => navigate(`/franchise/mapping/${encodeURIComponent(t.transferId)}`)}
                   minWidth={760}
                   empty={<EmptyState icon="inbox" title="No transfers for this franchise" />}
                   columns={[

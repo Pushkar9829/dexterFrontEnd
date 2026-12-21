@@ -9,13 +9,13 @@ import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } f
 import { Tabs } from '~/ds/kit'
 import { useToast } from '~/ds/useToast'
 import { useApi, type Page } from '~/lib/useApi'
-import { fmtDateTime } from '~/lib/dates'
+import { fmtDateTime, fmtMonth } from '~/lib/dates'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '~/lib/listState'
 import { downloadServerCsv, errMsg, inr, me, type InputEv, type SelectEv } from '../lib'
 import { DecisionDialog } from '../ui'
 import ExpenseMaster from './ExpenseMaster'
 import ExpenseOverview, { monthRange, type Head } from './ExpenseOverview'
-import { useExpenseMaster } from './expenseHeads'
+import { loadExpenseMaster, useExpenseMaster } from './expenseHeads'
 import { CLAIM_TONE, SEGMENT_LABEL, SEGMENT_TONE, SEGMENTS, SOURCES, STAGES, claimStatusLabel, type Claim, type Segment } from './expenseTypes'
 import { ViewOnlyNote } from './ViewOnlyNote'
 
@@ -56,6 +56,7 @@ export default function Expenses() {
   const allow = useCanIn('HRMS')
   const canEditHeads = allow('Edit')
   const [addHead, setAddHead] = useState(0)
+  const [refresh, setRefresh] = useState(0) // bumped by Refresh on the Overview and Summary tabs
   const approver = allow('Approve')
   // RBAC phase 6: a row's decision runs the claim's current stage of chain hr.expenses.claim (legacy / shadow → approver)
   const { canChain } = useAccess()
@@ -123,26 +124,30 @@ export default function Expenses() {
         singleLine
         actions={
           <>
-            {view === 'claims' ? (
-              <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
-                Refresh
-              </Button>
-            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="refresh"
+              onClick={() => (view === 'claims' ? list.reload() : view === 'master' ? void loadExpenseMaster(true) : setRefresh((n) => n + 1))}
+            >
+              Refresh
+            </Button>
             {approver && (view === 'claims' || view === 'overview') ? (
               <label className="flex shrink-0 items-center gap-2 text-body whitespace-nowrap text-ink-soft">
                 <Switch checked={mine} onChange={(v: boolean) => update({ mine: v ? '1' : '' })} label="Only my claims" />
                 Only mine
               </label>
             ) : null}
-            {view === 'master' && canEditHeads ? (
-              <Button variant="secondary" size="sm" icon="plus" onClick={() => setAddHead((n) => n + 1)}>
-                Add head
-              </Button>
-            ) : null}
+            {/* user choice 21.12.2026: New claim and Add head are both blue on the Expense master */}
             {allow('Create') ? (
               <LinkButton to="/hrms/expenses/new" size="sm" icon="plus">
                 New claim
               </LinkButton>
+            ) : null}
+            {view === 'master' && canEditHeads ? (
+              <Button size="sm" icon="plus" onClick={() => setAddHead((n) => n + 1)}>
+                Add head
+              </Button>
             ) : null}
           </>
         }
@@ -161,9 +166,9 @@ export default function Expenses() {
       />
 
       {view === 'overview' ? (
-        <ExpenseOverview month={values.month} mine={mine || !approver} onMonth={(month) => update({ month })} onOpen={(next) => update(next)} />
+        <ExpenseOverview refresh={refresh} month={values.month} mine={mine || !approver} onMonth={(month) => update({ month })} onOpen={(next) => update(next)} />
       ) : view === 'summary' ? (
-        <Summary values={values} update={update} canExport={allow('Export')} />
+        <Summary refresh={refresh} values={values} update={update} canExport={allow('Export')} />
       ) : view === 'master' ? (
         <ExpenseMaster addSignal={addHead} />
       ) : (
@@ -323,7 +328,7 @@ function MyTotals({ month, active, onPick }: { month: string; active: string; on
   if (data.error) return null
   return (
     <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 text-label">
-      <span className="text-muted">My claims{month ? ` · ${month}` : ''}</span>
+      <span className="text-muted">My claims{month ? ` · ${fmtMonth(month)}` : ''}</span>
       {SEGMENTS.map((s, i) => {
         const paise = (data.data?.sum.heads ?? []).reduce((a, h) => a + (s === 'Office' ? h.officePaise : s === 'Field' ? h.fieldPaise : h.otherPaise), 0)
         return (
@@ -368,11 +373,11 @@ export function ClaimDecision({ decide, onClose, onConfirm }: { decide: { claim:
 }
 
 /** Reports & MIS: summary by head. Own filters (dates, employee type, status, department, expense head) — the claims tab's status is not applied here. */
-function Summary({ values, update, canExport }: { values: Record<string, string>; update: (v: Record<string, string>) => void; canExport: boolean }) {
+function Summary({ refresh, values, update, canExport }: { refresh: number; values: Record<string, string>; update: (v: Record<string, string>) => void; canExport: boolean }) {
   const toast = useToast()
   const master = useExpenseMaster()
   const q = { from: values.from || undefined, to: values.to || undefined, department: values.department || undefined, segment: values.segment || undefined, status: values.sstatus || undefined }
-  const data = useApi(() => get<{ heads: Head[]; totalPaise: number }>('/hrms/expenses/summary', q), [JSON.stringify(q)])
+  const data = useApi(() => get<{ heads: Head[]; totalPaise: number }>('/hrms/expenses/summary', q), [JSON.stringify(q), refresh])
   // the server groups by head and has no head filter: the head filter picks rows client-side
   const heads = (data.data?.heads ?? []).filter((h) => !values.head || h.head === values.head)
   const headOptions = [...new Set([...(data.data?.heads ?? []).map((h) => h.head), ...master.map((h) => h.name)])].sort()

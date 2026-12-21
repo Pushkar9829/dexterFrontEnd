@@ -372,7 +372,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
                 icon={filtered ? 'search' : 'banknote'}
                 title={filtered ? 'No records found matching filters.' : 'No records'}
                 description={filtered ? 'Try another date range, ATM ID or franchise.' : `Records of the ${m.master} show up here once they are entered.`}
-                action={filtered ? <Button variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null}
+                action={filtered ? <Button icon="refresh" variant="edit-outline" size="sm" onClick={reset}>Reset filters</Button> : null}
               />
             }
             columns={tableCols}
@@ -461,7 +461,7 @@ function AtmHistoryModal(props: {
       title={`CBR history · ATM ${atmId}`}
       description={first ? `${first.franchiseName} · ${first.atmLocation} · ${rs.length} entr${rs.length === 1 ? 'y' : 'ies'}, newest first` : 'No entries'}
       onClose={props.onClose}
-      footer={<Button onClick={props.onClose}>Done</Button>}
+      footer={<Button icon="check" variant="secondary" onClick={props.onClose}>Done</Button>}
     >
       <div className="-mx-1 overflow-hidden rounded-lg border border-line">
         <MiniTable
@@ -508,7 +508,7 @@ const SEPARATION: [string, string][] = [
 /** Data separation rule, Full Funding vs Self Funding (§3.2 / §19.1). */
 export function SeparationModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} size="lg" title="About this register" description="Data separation: Full Funding vs Self Funding (§3.2 / §19.1)" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+    <Modal open={open} size="lg" title="About this register" description="Data separation: Full Funding vs Self Funding" onClose={onClose} footer={<Button icon="check" variant="secondary" onClick={onClose}>Done</Button>}>
       <div className="space-y-3">
         <div className="overflow-hidden rounded-lg border border-line">
           <MiniTable heads={['Full Funding model (FFM)', 'Self Funding model (SF)']} rows={SEPARATION.map(([a, b]) => [a, b])} empty="" />
@@ -564,7 +564,7 @@ function SummaryModal({ open, initial, onClose }: { open: boolean; initial: Cash
           <Button variant="secondary" icon="download" onClick={exportIt}>
             Export CSV
           </Button>
-          <Button onClick={onClose}>Done</Button>
+          <Button icon="check" variant="secondary" onClick={onClose}>Done</Button>
         </>
       }
     >

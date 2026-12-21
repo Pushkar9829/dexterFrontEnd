@@ -2,34 +2,37 @@
 // escalation matrix and a resolver preview. API mode saves through wfApi (PATCH /employees/:id, POST …/exit,
 // PATCH /workflow/config) and only confirms after the server answers; mock mode uses the shared local stores.
 import { useMemo, useState, type ReactNode } from 'react'
-import { apiEnabled } from '@/lib/api'
+import { useSearchParams } from 'react-router-dom'
+import { apiEnabled, get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import {
   WF_MODULES, chainFor, changeEmployeeEmail, exitEmployee, hierarchyStore, logAudit, useHierarchy, useWorkflow, useWorkflowLoad, wfApi, wfStore,
-  type Employee, type EscalationRule, type HierarchyState, type WfModule,
+  type Employee, type EscalationRule, type HierarchyState, type TaskSummary, type WfModule,
 } from '@/data/workflow'
-import { Button, Card, CardHeader, DataTable, Field, Input, Modal, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
+import { Button, CRISP_SCOPE, Card, CardHeader, DataTable, Field, Input, Modal, PIN_ACTIONS, PageHeader, SearchInput, Select, Textarea } from '~/ds/ui'
 import { Tabs } from '~/ds/kit'
 import { Icon } from '~/ds/icons'
 import { useToast } from '~/ds/useToast'
-import { EMAIL_RE, Empty, FilterBar, FilterSelect, ListCard, StatusBadge, crumbs, empLabel, fmtD, usePaged, val } from './shared'
+import { useApi } from '~/lib/useApi'
+import { EMAIL_RE, Empty, FilterSelect, ListCard, ListToolbar, StatusBadge, empLabel, fmtD, usePaged, val } from './shared'
 
 const TABS = ['Employees', 'Module Owners', 'Escalation Matrix', 'Resolver Preview'] as const
 type Tab = (typeof TABS)[number]
 const isOpen = (s: string) => s !== 'Completed' && s !== 'Cancelled'
 
 export default function Hierarchy() {
-  const [tab, setTab] = useState<Tab>('Employees')
+  // the open tab is kept in the address (?tab=) so links and Back work
+  const [sp] = useSearchParams()
+  const tab: Tab = TABS.find((t) => t === sp.get('tab')) ?? TABS[0]
   const h = useHierarchy()
-  useWorkflowLoad(['hierarchy', 'tasks']) // API mode: /employees + /workflow/config
+  useWorkflowLoad(['hierarchy']) // API mode: /employees + /workflow/config
   const active = h.employees.filter((e) => e.status === 'Active')
   // The Employees tab is a list: it fills the screen and only its rows scroll. The other tabs keep page scrolling.
   const fill = tab === 'Employees'
   return (
-    <div {...(fill ? { 'data-fill': true } : {})} className={fill ? 'flex min-h-0 flex-1 flex-col gap-4' : 'space-y-4'}>
-      <PageHeader title="Hierarchy & escalation matrix" breadcrumbs={crumbs()} />
-      <p className="-mt-2 shrink-0 text-xs text-muted">Who receives notifications for each module and who is escalated to when an action stays pending. Email recipients always resolve from here, never hard-coded.</p>
-      <Tabs className="shrink-0" tabs={TABS.map((t) => ({ value: t, label: t }))} value={tab} onChange={(v: Tab) => setTab(v)} />
+    <div data-crisp-page {...(fill ? { 'data-fill': true } : {})} className={`${fill ? 'flex min-h-0 flex-1 flex-col' : ''} ${CRISP_SCOPE}`}>
+      <PageHeader title="Hierarchy & escalation matrix" info="Who receives notifications for each module and who is escalated to when an action stays pending. Email recipients always resolve from here, never hard-coded." />
+      <Tabs chips param="tab" tabs={TABS.map((t) => ({ value: t, label: t.charAt(0) + t.slice(1).toLowerCase() }))} />
       {tab === 'Employees' && <EmployeesTab h={h} />}
       {tab === 'Module Owners' && <OwnersTab h={h} />}
       {tab === 'Escalation Matrix' && <MatrixTab h={h} />}
@@ -46,16 +49,18 @@ function EmployeesTab({ h }: { h: HierarchyState }) {
   // client 17.12.2026: Setup removed, settings final — view only
   const canEdit = false
   const { tasks } = useWorkflow()
+  const counts = useApi(() => (apiEnabled ? get<TaskSummary>('/workflow/tasks/summary') : Promise.resolve(null))) // open tasks per person, over every task
   const [q, setQ] = useState('')
   const [dept, setDept] = useState('all')
   const [st, setSt] = useState('all')
   const [dlg, setDlg] = useState<Dialog>(null)
   const depts = useMemo(() => [...new Set(h.employees.map((e) => e.department))].sort(), [h.employees])
   const openCount = useMemo(() => {
+    if (counts.data) return new Map(counts.data.assignees.map((a) => [a.id, a.open]))
     const m = new Map<string, number>()
     for (const t of tasks) if (isOpen(t.status)) m.set(t.assignedTo, (m.get(t.assignedTo) ?? 0) + 1)
     return m
-  }, [tasks])
+  }, [tasks, counts.data])
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
     return h.employees.filter((e) => (dept === 'all' || e.department === dept) && (st === 'all' || e.status === st) && (!s || [e.id, e.name, e.email, e.designation].some((v) => v.toLowerCase().includes(s))))
@@ -76,12 +81,13 @@ function EmployeesTab({ h }: { h: HierarchyState }) {
     {
       key: 'act',
       header: 'Actions',
+      ...PIN_ACTIONS,
       cell: (e: Employee) =>
         e.status === 'Active' && canEdit ? (
-          <div className="flex gap-3 font-medium whitespace-nowrap text-brand-700">
-            <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => setDlg({ kind: 'line', emp: e })}><Icon name="layers" size={13} /> Reporting line</button>
-            <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => setDlg({ kind: 'email', emp: e })}><Icon name="mail" size={13} /> Change email ID</button>
-            {e.id !== 'EMP-001' ? <button type="button" className="inline-flex items-center gap-1 text-danger-700 hover:underline" onClick={() => setDlg({ kind: 'exit', emp: e })}><Icon name="logOut" size={13} /> Exit / replace</button> : null}
+          <div className="flex gap-1">
+            <Button size="sm" variant="edit-outline" icon="layers" onClick={() => setDlg({ kind: 'line', emp: e })}>Reporting line</Button>
+            <Button size="sm" variant="edit-outline" icon="mail" onClick={() => setDlg({ kind: 'email', emp: e })}>Change email ID</Button>
+            {e.id !== 'EMP-001' ? <Button size="sm" variant="danger-outline" icon="logOut" onClick={() => setDlg({ kind: 'exit', emp: e })}>Exit / replace</Button> : null}
           </div>
         ) : (
           <span className="text-subtle">{e.status === 'Exited' ? 'History preserved' : '—'}</span>
@@ -91,21 +97,30 @@ function EmployeesTab({ h }: { h: HierarchyState }) {
 
   return (
     <>
-      <FilterBar
-        search={q}
-        onSearch={setQ}
-        placeholder="ID, name, email, designation…"
-        onReset={() => {
-          setQ('')
-          setDept('all')
-          setSt('all')
-        }}
-        onDownload={() => downloadCsv('hierarchy-employees', EMP_CSV, rows.map((e) => [e.id, e.name, e.designation, e.department, name(e.reportsTo), e.email, e.status, name(e.replacedBy), String(openCount.get(e.id) ?? 0)]))}
+      <ListCard
+        total={rows.length}
+        pg={pg}
+        bar={
+          <ListToolbar
+            count={rows.length}
+            total={h.employees.length}
+            noun={['employee', 'employees']}
+            filterCount={[dept, st].filter((v) => v !== 'all').length}
+            search={q}
+            onSearch={setQ}
+            placeholder="Search ID, name, email, designation"
+            onReset={() => {
+              setQ('')
+              setDept('all')
+              setSt('all')
+            }}
+            onExport={() => downloadCsv('hierarchy-employees', EMP_CSV, rows.map((e) => [e.id, e.name, e.designation, e.department, name(e.reportsTo), e.email, e.status, name(e.replacedBy), String(openCount.get(e.id) ?? 0)]))}
+          >
+            <FilterSelect label="Department" value={dept} onChange={setDept} options={depts} all="All departments" />
+            <FilterSelect label="Status" value={st} onChange={setSt} options={['Active', 'Exited']} all="All statuses" />
+          </ListToolbar>
+        }
       >
-        <FilterSelect label="Department" value={dept} onChange={setDept} options={depts} all="All departments" />
-        <FilterSelect label="Status" value={st} onChange={setSt} options={['Active', 'Exited']} all="All statuses" />
-      </FilterBar>
-      <ListCard title="Employee hierarchy" total={rows.length} pg={pg}>
         <DataTable columns={columns} rows={pg.slice} rowKey={(e: Employee) => e.id} minWidth={1250} empty={<Empty />} />
       </ListCard>
       {dlg?.kind === 'line' ? <ReportingLineModal key={`line-${dlg.emp.id}`} emp={dlg.emp} h={h} onClose={() => setDlg(null)} /> : null}
@@ -292,12 +307,12 @@ function MiniToolbar({ title, search, onSearch, filter, onDownload, extra }: { t
       title={title}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={search} onChange={onSearch} placeholder="Search" className="w-44" aria-label="Search" />
+          <SearchInput value={search} onChange={onSearch} placeholder="Search" className="w-60" aria-label="Search" />
           <Select value={filter.value} onChange={(e: { target: { value: string } }) => filter.onChange(val(e))} className="w-40" aria-label="Filter">
             <option value="all">{filter.all}</option>
             {filter.options.map((o) => <option key={o} value={o}>{o}</option>)}
           </Select>
-          <Button size="sm" variant="secondary" icon="download" onClick={onDownload}>Download</Button>
+          <Button size="sm" variant="secondary" icon="download" onClick={onDownload}>Export CSV</Button>
           {extra}
         </div>
       }
@@ -305,8 +320,8 @@ function MiniToolbar({ title, search, onSearch, filter, onDownload, extra }: { t
   )
 }
 
-const TH = 'border-b border-brand-100 bg-brand-50 px-4 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
-const TD = 'border-b border-line px-4 py-2 align-middle'
+const TH = 'border-b px-4 py-2 whitespace-nowrap'
+const TD = 'border-b border-[#e5e9f0] px-4 py-2 align-middle'
 
 // ── Module owners ──
 function OwnersTab({ h }: { h: HierarchyState }) {
@@ -343,7 +358,7 @@ function OwnersTab({ h }: { h: HierarchyState }) {
         extra={
           canEdit ? (
             <>
-              <Button size="sm" variant="secondary" disabled={!dirty.length || busy} onClick={() => setDraft(h.moduleOwners)}>Undo</Button>
+              <Button size="sm" variant="edit-outline" icon="refresh" disabled={!dirty.length || busy} onClick={() => setDraft(h.moduleOwners)}>Undo</Button>
               <Button size="sm" icon="check" loading={busy} disabled={!dirty.length} onClick={() => void save()}>Save ({dirty.length})</Button>
             </>
           ) : null
@@ -475,7 +490,7 @@ function MatrixTab({ h }: { h: HierarchyState }) {
           <label className="mr-auto flex items-center gap-2 text-label text-ink-soft">
             <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} /> Apply the same levels to all {WF_MODULES.length} modules
           </label>
-          <Button variant="secondary" disabled={busy} onClick={() => (setDraft(load(mod)), setErrs({}))}>Undo</Button>
+          <Button variant="edit-outline" icon="refresh" disabled={busy} onClick={() => (setDraft(load(mod)), setErrs({}))}>Undo</Button>
           <Button icon="check" loading={busy} onClick={() => void save()}>Save matrix</Button>
         </div>
       ) : null}

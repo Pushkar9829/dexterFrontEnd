@@ -1,4 +1,4 @@
-// /finance/payouts/business/payouts: BM site-wise payout capture list. Same as the current screen: search (ATM, site,
+// /finance/business-model/payouts: BM site-wise payout capture list. Same as the current screen: search (ATM, site,
 // reference, MF, Super MF), FY / month / MF / rent-at-source filters, columns incl. rent-at-source badge and source
 // document, totals of the filtered rows, CSV, "Capture payout", edit per row; the rent-at-source note.
 import { useMemo, useState } from 'react'
@@ -66,12 +66,12 @@ export default function BmPayouts() {
       title="Site-wise payout"
       meta={<Badge>{b.bmPayouts.length} payouts</Badge>}
       sub="Business Model payout capture: gross business payout, source-level deductions and the actual amount received per BM site."
-      actions={<LinkButton to="/finance/payouts/business/payouts/new" size="sm" icon="plus">Capture payout</LinkButton>}
+      actions={<LinkButton to="/finance/business-model/payouts/new" size="sm" icon="plus">Capture payout</LinkButton>}
     >
       <NoteLine
         className=""
         tone={rules.rentAlreadyDeducted === null ? 'warning' : 'info'}
-        text={`When the payout statement already deducts rent, record it here as “Rent deducted at source”. The BM P&L then does not deduct rent again from the site's expenses.${rules.rentAlreadyDeducted === null ? ' (Finance rule §21-07 “Rent already deducted from received payout?” is still pending — capture per statement.)' : ''}`}
+        text={`When the payout statement already deducts rent, record it here as “Rent deducted at source”. The BM P&L then does not deduct rent again from the site's expenses.${rules.rentAlreadyDeducted === null ? ' (Finance rule “Rent already deducted from received payout?” is still pending — capture per statement.)' : ''}`}
       />
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
         <div className={FILTER_ROW}>
@@ -93,7 +93,7 @@ export default function BmPayouts() {
             <option value="yes">Deducted at source</option>
             <option value="no">Not deducted</option>
           </Select>
-          {filtered ? <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={() => reset(() => { setQ(''); setFy(''); setMonth(''); setMf(''); setRent('') })}>Clear</Button> : null}
+          {filtered ? <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={() => reset(() => { setQ(''); setFy(''); setMonth(''); setMf(''); setRent('') })}>Reset</Button> : null}
           <Button className="!min-w-0 !flex-none" variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>Export CSV</Button>
         </div>
         {loading && !b.bmPayouts.length ? (
@@ -102,7 +102,7 @@ export default function BmPayouts() {
           <EmptyState
             icon={filtered ? 'search' : 'banknote'}
             title={filtered ? 'No payouts match' : 'No BM payouts captured yet'}
-            action={!filtered ? <LinkButton to="/finance/payouts/business/payouts/new" size="sm" icon="plus">Capture payout</LinkButton> : null}
+            action={!filtered ? <LinkButton to="/finance/business-model/payouts/new" size="sm" icon="plus">Capture payout</LinkButton> : null}
           />
         ) : (
           <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
@@ -118,7 +118,7 @@ export default function BmPayouts() {
                 {pageRows.map((r: BmPayout) => {
                   const s = siteOf.get(r.atmId)
                   return (
-                    <tr key={r.id} className="cursor-pointer hover:bg-brand-50/50" onClick={() => navigate(`/finance/payouts/business/payouts/${r.id}`)}>
+                    <tr key={r.id} className="cursor-pointer hover:bg-brand-50/50" onClick={() => navigate(`/finance/business-model/payouts/${r.id}`)}>
                       <td className="px-3 py-2 whitespace-nowrap">{r.fy}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{monthLabel(r.month)}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{s?.superMf ?? '—'}</td>
@@ -142,7 +142,7 @@ export default function BmPayouts() {
                       <td className="px-3 py-2 whitespace-nowrap">{r.reference}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{dateOnly(r.date)}</td>
                       <td className="px-3 py-2">{r.document ? <span className="inline-flex max-w-48 items-center gap-1 text-brand-700" title={r.document}><Icon name="file" size={12} /><span className="truncate">{r.document}</span></span> : '—'}</td>
-                      <td className="px-3 py-2"><LinkButton to={`/finance/payouts/business/payouts/${r.id}`} variant="edit-outline" size="sm" icon="edit" aria-label={`Edit ${r.id}`} title="Edit">Edit</LinkButton></td>
+                      <td className="px-3 py-2"><LinkButton to={`/finance/business-model/payouts/${r.id}`} variant="edit-outline" size="sm" icon="edit" aria-label={`Edit ${r.id}`} title="Edit">Edit</LinkButton></td>
                     </tr>
                   )
                 })}

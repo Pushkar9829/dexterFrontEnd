@@ -306,7 +306,7 @@ function FtdForm({ existing }: { existing?: FailedTxnDisputeRecord }) {
       <PageHeader
         title={existing ? `Edit ${existing.id}` : 'Raise failed transaction dispute'}
         breadcrumbs={crumbs}
-        info="Operations §11.1, mainly for Self Funding sites. A system dispute ID is generated on save; a CRM Executive other than you verifies it, then Admin approves and the email is triggered."
+        info="Mainly for Self Funding sites. A system dispute ID is generated on save; a CRM Executive other than you verifies it, then Admin approves and the email is triggered."
         meta={existing ? <Badge>{existing.status}</Badge> : null}
       />
       <SignedInAs />

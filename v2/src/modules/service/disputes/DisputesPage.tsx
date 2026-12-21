@@ -358,7 +358,7 @@ function FailedList() {
               icon={filtered ? 'search' : 'alertTriangle'}
               title={filtered ? 'No matching disputes' : 'No failed transaction disputes'}
               description={filtered ? 'Try another search or filter.' : 'Disputes raised by CRM on the web or by franchises in the app show up here.'}
-              action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+              action={filtered ? <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
             />
           }
           // client 13.12.2026: Sumit's Failed TXNs Dispute columns, same order (frontend-main FailedTxnsDisputeList.tsx)
@@ -566,7 +566,7 @@ function ChargebackList() {
               icon={filtered ? 'search' : 'arrowLeftRight'}
               title={filtered ? 'No matching charge-backs' : 'No charge-backs'}
               description={filtered ? 'Try another search or filter.' : 'Import an NPCI or bank notice to start one.'}
-              action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+              action={filtered ? <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
             />
           }
           // client 13.12.2026: Sumit's Charge Back Dispute columns, same order (frontend-main ChargeBackDisputeList.tsx)

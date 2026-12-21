@@ -12,9 +12,9 @@ import { csvDate, message, ToneBadge, useRights } from './shared'
 import { ALL_SCOPES, nameFrom, refLabel, stageText, TRANSFER_STATUSES, TRANSFER_TONE, TRANSFER_TYPE_LIST, useFranchiseLookup, type ApiTransfer } from './transferShared'
 import { FilterField, FiltersButton } from '../setup/workflow/shared'
 
-// Transfer & Portability list (/franchise/transfers). Same data as the current screen (GET /transfers, all requests,
+// Transfer & Portability list (/franchise/mapping). Same data as the current screen (GET /transfers, all requests,
 // filtered in the browser as before): status tiles → tabs with counts, search (ID, type, party, parents, reason,
-// requester), type, status, scope and request-date range, Export CSV, Transfer history, New transfer request.
+// requester), type, status, scope and request-date range, Export CSV, Mapping history, New transfer request.
 // Filters, tab and page live in the URL. Without a backend the current screen is shown.
 const LegacyTransferList = lazy(() => import('@/pages/franchise/transfer/TransferList'))
 
@@ -93,7 +93,7 @@ function TransferList() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Franchise mapping"
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]}
         info="NOC-based transfer of SMF, MF and FR networks with Super Admin approval. Old mappings are never deleted."
         meta={
           list.data ? (
@@ -108,11 +108,11 @@ function TransferList() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
               Refresh
             </Button>
-            <Button variant="secondary" size="sm" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
-              Transfer history
+            <Button variant="brand-outline" size="sm" icon="history" onClick={() => navigate('/franchise/mapping/history')}>
+              Mapping history
             </Button>
             {allow('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/franchise/transfers/new')}>
+              <Button size="sm" icon="plus" onClick={() => navigate('/franchise/mapping/new')}>
                 New transfer request
               </Button>
             ) : null}
@@ -176,7 +176,7 @@ function TransferList() {
             loading={list.loading && !list.data}
             rows={rows}
             rowKey={(t: ApiTransfer) => t.transferId}
-            onRowClick={(t: ApiTransfer) => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)}
+            onRowClick={(t: ApiTransfer) => navigate(`/franchise/mapping/${encodeURIComponent(t.transferId)}`)}
             minWidth={1150}
             empty={
               <EmptyState
@@ -198,7 +198,7 @@ function TransferList() {
                 header: 'Request',
                 cell: (t: ApiTransfer) => (
                   <span className="block">
-                    <Link to={`/franchise/transfers/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
+                    <Link to={`/franchise/mapping/${encodeURIComponent(t.transferId)}`} className="font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {t.transferId}
                     </Link>
                     <span className="block text-caption whitespace-nowrap text-muted">{fmtDate(t.requestedOn)}</span>
@@ -218,7 +218,7 @@ function TransferList() {
                 header: 'Actions',
                 ...PIN_ACTIONS,
                 cell: (t: ApiTransfer) => (
-                  <Button size="sm" icon="eye" onClick={() => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)} variant="brand-outline">
+                  <Button size="sm" icon="eye" onClick={() => navigate(`/franchise/mapping/${encodeURIComponent(t.transferId)}`)} variant="brand-outline">
                     Open
                   </Button>
                 ),

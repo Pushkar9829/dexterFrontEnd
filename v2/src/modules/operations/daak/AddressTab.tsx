@@ -52,7 +52,7 @@ export function AddressEditor({ initial, onClose, onSaved }: { initial?: Address
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save address</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save address</Button>
         </>
       }
     >

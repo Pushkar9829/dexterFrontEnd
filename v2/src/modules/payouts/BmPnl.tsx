@@ -1,4 +1,4 @@
-// /finance/payouts/business/pnl: Business Model P&L. Same as the current screen: FY / month (latest by default) /
+// /finance/business-model/pnl: Business Model P&L. Same as the current screen: FY / month (latest by default) /
 // Super MF / MF / category / P&L status filters; four figures and status counts; views Site-wise register (20
 // columns, totals, search, CSV, View → site detail dialog), Accrual vs actual (figures, note, table, CSV), MF-wise
 // and Super MF consolidation (no-double-count check, share rule, CSV). BM profit is never used for FR / TL payouts.
@@ -295,7 +295,7 @@ function Consolidation({ rows, level, shareRule, totalNet, month }: { rows: PnlR
       <NoteLine
         className=""
         tone={ok ? 'info' : 'error'}
-        text={`${ok ? `No double counting: ${sumSites} sites counted once each; ${who} totals (${inrP(sumNet, 0)}) equal the site-wise total.` : `Consolidation mismatch — group total ${inrP(sumNet, 0)} vs site total ${inrP(totalNet, 0)}.`} BM operating profit is shown separately from any contractual ${who} share; the system never assumes the whole MF profit belongs to the Super MF.${!shareRule ? ` Share rule §21-${level === 'mf' ? '04' : '06'} is pending Finance approval.` : ''}`}
+        text={`${ok ? `No double counting: ${sumSites} sites counted once each; ${who} totals (${inrP(sumNet, 0)}) equal the site-wise total.` : `Consolidation mismatch — group total ${inrP(sumNet, 0)} vs site total ${inrP(totalNet, 0)}.`} BM operating profit is shown separately from any contractual ${who} share; the system never assumes the whole MF profit belongs to the Super MF.${!shareRule ? ` Share rule is pending Finance approval.` : ''}`}
       />
       <GridTable
         cols={cols}

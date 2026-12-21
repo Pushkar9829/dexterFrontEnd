@@ -4,12 +4,13 @@
 // Without a backend: the current app's sample values, kept in the page only.
 import { useMemo, useState } from 'react'
 import { downloadCsv } from '@/lib/export'
-import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, SearchInput, Select } from '~/ds/ui'
+import { Badge, Button, CRISP_SCOPE, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Modal, PIN_ACTIONS, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { usePageSize } from '~/lib/listState'
 import { ORG_ROOT, apiEnabled, errMsg, unitApi, type ApiUnit, type UnitBody } from './api'
 import { INITIAL_UNITS, type OrgUnit, type OrgUnitType } from './sampleData'
 import { Fact, FormError, IconAction, SampleDataNote, ev, today, useServerRows, useUrlFilters } from './shared'
+import { FilterField, ListToolbar } from '../workflow/shared'
 import { useMasterLabel, useMasterOptions } from '~/lib/masters'
 
 const TYPES: OrgUnitType[] = ['Corporate Headquarters', 'Zonal Office', 'Regional Division', 'Functional Department']
@@ -174,6 +175,7 @@ export default function OrgUnitList() {
     {
       key: 'x',
       header: 'Action',
+      ...PIN_ACTIONS,
       cell: (u: OrgUnit) => (
         <div className="flex items-center gap-0.5">
           <IconAction icon="eye" label="View unit details" onClick={() => setView(u)} />
@@ -185,37 +187,50 @@ export default function OrgUnitList() {
   ]
 
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Organization units"
-        breadcrumbs={[{ label: 'Onboarding', to: '/onboarding' }, { label: 'Setup', to: '/setup' }, { label: 'Business settings', to: '/setup/business-settings' }, { label: 'Organization unit' }]}
+        info={
+          <>
+            Manage corporate departments, branch divisions, regional hubs and operational hierarchy.
+            {apiEnabled && !canWrite ? ' These are final and view only.' : null}
+          </>
+        }
         actions={
           <>
-            <Button variant="secondary" icon="download" onClick={() => void exportCsv()}>Export CSV</Button>
-            {canWrite ? <Button icon="plus" onClick={openCreate}>New organization unit</Button> : null}
+            <Button size="sm" variant="secondary" icon="refresh" onClick={server.reload}>Refresh</Button>
+            {canWrite ? <Button size="sm" icon="plus" onClick={openCreate}>New organization unit</Button> : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 shrink-0 text-body text-muted">
-        Manage corporate departments, branch divisions, regional hubs and operational hierarchy.
-        {apiEnabled && !canWrite ? ' Only Super Admin and Admin can change organization units.' : null}
-      </p>
       {apiEnabled ? null : <SampleDataNote what="Organization unit management" />}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-          <SearchInput className="w-full sm:w-72" value={search} onChange={(v: string) => f.set('q', v)} placeholder="Search code, name, lead, city…" />
-          <Select className="w-full sm:w-56" value={f.get('type')} onChange={ev((v) => f.set('type', v))} aria-label="Unit type">
-            <option value="">All unit types</option>
-            {unitTypes.filter((t) => !t.inactive).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </Select>
-          <Select className="w-full sm:w-36" value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Status">
-            <option value="">All statuses</option>
-            <option>Active</option>
-            <option>Inactive</option>
-          </Select>
-          {f.active ? <Button variant="ghost" size="sm" icon="x" onClick={f.clear}>Clear</Button> : null}
-        </div>
+        <ListToolbar
+          count={filtered.length}
+          total={units.length}
+          noun={['unit', 'units']}
+          search={search}
+          onSearch={(v) => f.set('q', v)}
+          placeholder="Search code, name, lead, city"
+          filterCount={[f.get('type'), f.get('status')].filter(Boolean).length}
+          onReset={f.clear}
+          onExport={() => void exportCsv()}
+        >
+          <FilterField label="Unit type">
+            <Select value={f.get('type')} onChange={ev((v) => f.set('type', v))} aria-label="Unit type">
+              <option value="">All unit types</option>
+              {unitTypes.filter((t) => !t.inactive).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Status">
+            <Select value={f.get('status')} onChange={ev((v) => f.set('status', v))} aria-label="Status">
+              <option value="">All statuses</option>
+              <option>Active</option>
+              <option>Inactive</option>
+            </Select>
+          </FilterField>
+        </ListToolbar>
         {server.error ? (
           <ErrorState message={server.error} onRetry={server.reload} />
         ) : (
@@ -262,7 +277,7 @@ export default function OrgUnitList() {
         footer={
           <>
             <Button variant="danger-outline" icon="x" disabled={busy} onClick={() => setForm(null)}>Cancel</Button>
-            <Button loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create unit'}</Button>
+            <Button icon="check" loading={busy} onClick={() => void save()}>{editing ? 'Save changes' : 'Create unit'}</Button>
           </>
         }
       >

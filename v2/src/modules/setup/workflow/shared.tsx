@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { EmailLog as Mail } from '@/data/workflow'
 import { Badge, Button, Card, CardHeader, DetailList, EmptyState, Modal, Pagination, SearchInput, Select } from '~/ds/ui'
 import { cx } from '~/ds/cx'
+import { useToast } from '~/ds/useToast'
 import { fmtDT } from '@/pages/setup/workflow/helpers'
 
 export { fmtD, fmtDT, empLabel, EMAIL_RE, usePaged } from '@/pages/setup/workflow/helpers'
 
-/** Setup › … breadcrumbs for PageHeader (the last crumb is the page title, so only linked crumbs are passed). */
-export const crumbs = (...extra: { label: string; to: string }[]) => [{ label: 'Setup', to: '/setup' }, ...extra]
+/** Parent pages for PageHeader (it adds the section first and the page title last by itself). */
+export const crumbs = (...extra: { label: string; to: string }[]) => extra
 
 const TONES: Record<string, string> = {
   Active: 'success', Sent: 'success', Completed: 'success', Read: 'success',
@@ -23,58 +24,89 @@ export function StatusBadge({ s }: { s: string }) {
 
 export const val = (e: { target: { value: string } }) => e.target.value
 
-/** Labelled select with an "all" option (value "all"), like the current app's filter selects. */
+/** One labelled filter inside the Filters button's panel (value "all" = off). */
 export function FilterSelect({ label, value, onChange, options, all = 'All' }: { label: string; value: string; onChange: (v: string) => void; options: readonly string[]; all?: string }) {
   return (
-    <label className="block w-44 shrink-0" title={label}>
+    <FilterField label={label}>
       <Select value={value} onChange={(e: { target: { value: string } }) => onChange(e.target.value)} aria-label={label}>
-        <option value="all">{all === 'All' ? `${label}: all` : all}</option>
+        <option value="all">{all}</option>
         {options.map((o) => (
           <option key={o} value={o}>
             {o}
           </option>
         ))}
       </Select>
-    </label>
+    </FilterField>
   )
 }
 
-/** Search + filters + Reset / Download, in one card. */
-export function FilterBar({ search, onSearch, placeholder, onReset, onDownload, children }: { search: string; onSearch: (v: string) => void; placeholder: string; onReset: () => void; onDownload: () => void; children?: ReactNode }) {
+/**
+ * 21.12.2026 (design system 5): the one-line bar at the top of a list card.
+ * [N of M nouns] ... [Search] [Filters] [Export CSV] [extra]. Children are the filters (FilterSelect / FilterField).
+ */
+export function ListToolbar({
+  count, total, noun, search, onSearch, placeholder, filterCount, onReset, onExport, extra, children,
+}: {
+  count: number
+  total: number
+  /** [singular, plural] */
+  noun: [string, string]
+  search: string
+  onSearch: (v: string) => void
+  placeholder: string
+  filterCount: number
+  onReset: () => void
+  onExport: () => void | Promise<void>
+  extra?: ReactNode
+  children?: ReactNode
+}) {
+  const n = (v: number) => v.toLocaleString('en-IN')
+  const toast = useToast()
+  const [exporting, setExporting] = useState(false)
+  const doExport = async () => {
+    setExporting(true)
+    try {
+      await onExport()
+    } catch (e) {
+      toast.error('The list could not be exported', e instanceof Error ? e.message : undefined)
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
-    <Card className="shrink-0 px-3 py-2">
-      <div className="flex items-center gap-2 overflow-x-auto">
-        <SearchInput className="min-w-44 flex-1" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
-        {children}
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="edit-outline" size="sm" icon="refresh" onClick={onReset}>
-            Reset
-          </Button>
-          <Button variant="secondary" size="sm" icon="download" onClick={onDownload}>
-            Export CSV
-          </Button>
-        </div>
-      </div>
-    </Card>
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#e5e9f0] px-3 py-2.5 sm:flex-nowrap sm:px-4">
+      <span className="mr-auto text-body whitespace-nowrap text-muted">
+        <b className="font-semibold text-ink tabular-nums">{n(count)}</b>
+        {count !== total ? <> of <b className="font-semibold text-ink tabular-nums">{n(total)}</b></> : null} {total === 1 ? noun[0] : noun[1]}
+      </span>
+      <SearchInput className="w-60 min-w-36 shrink" value={search} onChange={onSearch} placeholder={placeholder} aria-label="Search" />
+      {children ? <FiltersButton count={filterCount} onReset={onReset}>{children}</FiltersButton> : null}
+      <Button variant="secondary" size="sm" icon="download" loading={exporting} onClick={() => void doExport()}>
+        Export CSV
+      </Button>
+      {extra}
+    </div>
   )
 }
 
 /** Card with a header, a table (DataTable) and pagination with rows per page. */
 export function ListCard({
-  title, description, total, action, children, pg, className,
+  title, description, total, action, bar, children, pg, className,
 }: {
   className?: string
-  title: string
+  title?: string
   description?: string
   total: number
   action?: ReactNode
+  /** a ListToolbar in place of the title row */
+  bar?: ReactNode
   children: ReactNode
   pg?: { page: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void }
 }) {
   return (
     // Fills the rest of the page (inside a data-fill root): the header stays, only the table rows scroll.
     <Card className={cx('flex min-h-72 flex-1 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap', className)}>
-      <CardHeader className="shrink-0" title={title} description={description ?? `${total.toLocaleString('en-IN')} total`} action={action} />
+      {bar ?? <CardHeader className="shrink-0" title={title} description={description ?? `${total.toLocaleString('en-IN')} total`} action={action} />}
       {children}
       {pg && total > 0 ? (
         <Pagination
@@ -259,7 +291,7 @@ export function Empty({ text = 'No records match the filters.' }: { text?: strin
 /** Read-only view of one logged email (Email Log, task screens). */
 export function MailModal({ mail, onClose }: { mail: Mail; onClose: () => void }) {
   return (
-    <Modal open title={mail.subject} description={`${mail.id} · ${fmtDT(mail.at)}`} onClose={onClose} size="xl" footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal open title={mail.subject} description={`${mail.id} · ${fmtDT(mail.at)}`} onClose={onClose} size="xl" footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
       <div className="-mx-6 -mt-2">
         <DetailList
           items={[

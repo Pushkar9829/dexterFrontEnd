@@ -108,12 +108,7 @@ export function OpsFrame({ title, crumb, meta, actions, sub, fill = false, child
   return (
     <div {...(fill ? { 'data-fill': true } : {})} data-crisp-page className={`${fill ? 'flex min-h-0 flex-1 flex-col' : 'flex flex-col'} ${CRISP_SCOPE}`}>
       {payout ? <PayoutDataNotice /> : <ForecastOnlyNotice />}
-      <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} meta={meta} actions={actions} singleLine={fill} />
-      {sub ? (
-        <p className={fill ? '-mt-1 mb-2 shrink-0 truncate text-label text-muted' : '-mt-2 mb-3 text-body text-muted'} title={fill && typeof sub === 'string' ? sub : undefined}>
-          {sub}
-        </p>
-      ) : null}
+      <PageHeader title={title} breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: crumb }]} info={sub} meta={meta} actions={actions} singleLine={fill} />
       <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>{children}</div>
     </div>
   )

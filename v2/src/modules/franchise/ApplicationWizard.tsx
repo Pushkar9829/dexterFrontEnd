@@ -502,11 +502,11 @@ export function ApplicationWizard({ app, onClose, initialTier, onFranchiseAdded 
             <span>{readOnly ? 'View only' : saving ? 'Saving…' : savedAt ? `Autosaved at ${savedAt}` : 'Not saved yet'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="danger-outline" icon="x" onClick={onClose}>
               Close
             </Button>
             {!readOnly ? (
-              <Button variant="secondary" icon="check" loading={busy === 'draft'} disabled={busy === 'submit'} onClick={saveDraft}>
+              <Button variant="brand-outline" icon="check" loading={busy === 'draft'} disabled={busy === 'submit'} onClick={saveDraft}>
                 Save draft
               </Button>
             ) : null}

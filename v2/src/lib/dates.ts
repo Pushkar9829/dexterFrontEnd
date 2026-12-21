@@ -2,6 +2,8 @@
 const IST = 'Asia/Kolkata'
 
 export const fmtDate = (d: string | number | Date) => new Date(d).toLocaleDateString('en-IN', { timeZone: IST, day: '2-digit', month: 'short', year: 'numeric' })
+/** "2026-12" → "Dec 2026". */
+export const fmtMonth = (m: string) => new Date(`${m}-01T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: IST, month: 'short', year: 'numeric' })
 export const fmtDateTime = (d: string | number | Date) =>
   new Date(d).toLocaleString('en-IN', { timeZone: IST, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 

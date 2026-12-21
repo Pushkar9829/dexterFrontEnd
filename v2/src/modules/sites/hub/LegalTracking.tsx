@@ -83,9 +83,9 @@ function Tracking() {
           return <Button size="sm" variant="secondary" icon="file" onClick={() => open(r, 'upload')}>{r.t.upload === 'Pending' ? 'Upload' : 'Upload again'}</Button>
         return (
           <div className="flex flex-wrap gap-1.5">
-            <Button variant="success-outline" size="sm" onClick={() => open(r, 'verify')}>Verify</Button>
-            <Button size="sm" variant="secondary" onClick={() => open(r, 'reupload')}>Re-upload</Button>
-            <Button size="sm" variant="danger-outline" onClick={() => open(r, 'reject')}>Reject</Button>
+            <Button variant="success-outline" size="sm" icon="check" onClick={() => open(r, 'verify')}>Verify</Button>
+            <Button size="sm" variant="edit-outline" icon="refresh" onClick={() => open(r, 'reupload')}>Re-upload</Button>
+            <Button size="sm" variant="danger-outline" icon="x" onClick={() => open(r, 'reject')}>Reject</Button>
           </div>
         )
       },
@@ -106,11 +106,11 @@ function Tracking() {
   return (
     <PageShell refresh={['sites']}
       title="Legal tracking"
-      sub="LOI → Affidavit → Agreement → KYC → PVC for every site (§18). Each stage has its own upload, verification and final status."
-      actions={<Button variant="secondary" icon="download" onClick={() => downloadCsv('department-wise-legal-report', reportItems.map((i) => i.label), [reportItems.map((i) => String(i.value))])}>Download legal report</Button>}
+      sub="LOI → Affidavit → Agreement → KYC → PVC for every site. Each stage has its own upload, verification and final status."
+      actions={<Button size="sm" variant="secondary" icon="download" onClick={() => downloadCsv('department-wise-legal-report', reportItems.map((i) => i.label), [reportItems.map((i) => String(i.value))])}>Download legal report</Button>}
     >
       <Card>
-        <CardHeader title="Department-wise legal report" description="§18.3" icon="scale" />
+        <CardHeader title="Department-wise legal report" icon="scale" />
         <div className="p-4">
           <StatStrip items={reportItems} />
         </div>
@@ -193,7 +193,7 @@ function ActionModal({ row, mode, onClose }: { row: Row; mode: Mode; onClose: ()
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button variant="secondary" disabled={busy} onClick={onClose}>Back</Button>
+          <Button variant="danger-outline" icon="x" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button variant={mode === 'reject' ? 'danger' : 'primary'} onClick={save} loading={busy} disabled={!!file?.uploading || busy}>{mode === 'verify' ? 'Verify' : mode === 'upload' ? 'Upload' : 'Submit'}</Button>
         </>
       }

@@ -298,7 +298,7 @@ export default function AiOverview() {
       active="/operations/ai-overview"
       sub="Live ERP figures and rule-based AI observations for operations. Observations are suggestions only."
       actions={
-        <Button icon="refresh" onClick={refresh}>
+        <Button variant="secondary" size="sm" icon="refresh" onClick={refresh}>
           Refresh analysis
         </Button>
       }

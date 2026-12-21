@@ -1,4 +1,4 @@
-// /finance/payouts/plans/mapping — site-wise plan mapping with maker-checker.
+// /finance/plan-mapping — site-wise plan mapping with maker-checker.
 // Same as the current screen: Individual / Bulk / Rule-based modes (vertical → site category → Active plan version,
 // ATM / Site search with suggestions and auto-fetched entity card, beneficiary MF / Super MF / Franchisee — Franchisee
 // blocked for Business Model —, effective period, overlap check; bulk site picker with search / state / type /
@@ -66,11 +66,11 @@ async function runMappings(d: MapDraft, sites: Site[], source: 'Bulk' | 'Rule-ba
 }
 
 // 19.12.2026 (client): the page is the Mapping list; '+ Add mapping' opens the Individual / Bulk / Rule-based forms on
-// their own page (/finance/payouts/plans/mapping/new) and returns to the list when done or cancelled.
+// their own page (/finance/plan-mapping/new) and returns to the list when done or cancelled.
 export default function PlanMapping({ mode: page }: { mode?: 'new' } = {}) {
   const [mode, setMode] = useState<Mode>('Individual')
   const navigate = useNavigate()
-  const back = () => navigate('/finance/payouts/plans/mapping')
+  const back = () => navigate('/finance/plan-mapping')
   if (page === 'new') {
     return (
       <div data-crisp-page className={`flex flex-col ${CRISP_SCOPE}`}>
@@ -79,7 +79,7 @@ export default function PlanMapping({ mode: page }: { mode?: 'new' } = {}) {
         <PageHeader
           title="New plan mapping"
           info="Map approved plan versions to ATM sites and beneficiaries, one site at a time, in bulk or by a rule. Every mapping goes to a checker."
-          breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }, { label: 'Site-wise plan mapping', to: '/finance/payouts/plans/mapping' }]}
+          breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }, { label: 'Plan Mapping', to: '/finance/plan-mapping' }]}
         />
         <div className="flex flex-col gap-4">
           <Card>
@@ -106,9 +106,9 @@ export default function PlanMapping({ mode: page }: { mode?: 'new' } = {}) {
         breadcrumbs={[{ label: 'Payout plans', to: '/finance/payouts/plans' }]}
         actions={
           <>
-            <LinkButton to="/finance/payouts/plans" variant="secondary" size="sm" icon="list">Plan list</LinkButton>
+            <LinkButton to="/finance/payouts/plans" variant="brand-outline" size="sm" icon="list">Plan list</LinkButton>
             <LinkButton to="/finance/payouts/plans/new" variant="secondary" size="sm" icon="plus">Create plan</LinkButton>
-            <LinkButton to="/finance/payouts/plans/mapping/new" size="sm" icon="plus">Add mapping</LinkButton>
+            <LinkButton to="/finance/plan-mapping/new" size="sm" icon="plus">Add mapping</LinkButton>
           </>
         }
       />
@@ -234,7 +234,7 @@ function RunResultModal({ result, onClose }: { result: RunResult; onClose: () =>
       footer={
         <>
           {result.skipped.length ? <Button variant="secondary" icon="download" onClick={exportSkipped}>Download skipped</Button> : null}
-          <Button onClick={onClose}>Done</Button>
+          <Button icon="check" onClick={onClose}>Done</Button>
         </>
       }
     >

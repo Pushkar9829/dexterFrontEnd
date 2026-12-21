@@ -75,9 +75,9 @@ export const AREA = [
   { value: '/finance/payouts/monthly', label: 'Payout runs', icon: 'banknote' },
   { value: '/finance/payouts/plans', label: 'Plans', icon: 'layers' },
   { value: '/finance/payouts/accounts/beneficiaries', label: 'Accounts', icon: 'landmark' },
-  { value: '/finance/payouts/team-leader', label: 'Team leader', icon: 'users' },
-  { value: '/finance/payouts/business', label: 'Business model', icon: 'building' },
-  { value: '/finance/payouts/franchise', label: 'Registers', icon: 'list' },
+  { value: '/finance/team-leaders', label: 'Team leader', icon: 'users' },
+  { value: '/finance/business-model', label: 'Business model', icon: 'building' },
+  { value: '/finance/franchise', label: 'Registers', icon: 'list' },
   { value: '/finance/payouts/reports', label: 'Reports', icon: 'chart' },
 ] as const
 

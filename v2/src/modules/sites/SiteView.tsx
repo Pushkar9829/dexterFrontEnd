@@ -72,7 +72,7 @@ export function SiteSummary({ row }: { row: SiteMasterRow }) {
   const place = [s.district, s.state].filter(Boolean).join(', ')
   const model = [s.projectType, s.plan, s.siteType, s.machineType].filter(Boolean).join(' · ')
   return (
-    <Card className="mb-4">
+    <Card className="mb-4 overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
         <div className="min-w-40">
           <div className="text-caption font-medium tracking-wide text-muted uppercase">ATM ID</div>

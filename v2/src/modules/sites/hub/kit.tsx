@@ -18,7 +18,7 @@ type Slice = 'sites' | 'categories' | 'network' | 'audit'
 export const refreshSlices = (which: Slice[]) =>
   Promise.all(which.map((w) => (w === 'sites' ? loadSites(true) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(true) : loadMasterAudit()))).catch(() => undefined)
 // info: page text shown in the (i) button next to the breadcrumbs instead of a line under the header (20.12.2026)
-export function PageShell({ title, sub, info, actions, children, back = true, refresh }: { title: string; sub?: ReactNode; info?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean; refresh?: Slice[] }) {
+export function PageShell({ title, sub, info, actions, children, back = true, fill = false, refresh }: { title: string; sub?: ReactNode; info?: ReactNode; actions?: ReactNode; children: ReactNode; back?: boolean; fill?: boolean; refresh?: Slice[] }) {
   const head = refresh ? (
     <>
       <Button variant="secondary" size="sm" icon="refresh" onClick={() => void refreshSlices(refresh)}>
@@ -30,7 +30,8 @@ export function PageShell({ title, sub, info, actions, children, back = true, re
     actions
   )
   return (
-    <div data-crisp-page className={`space-y-4 pb-8 ${CRISP_SCOPE}`}>
+    // fill: the page takes the screen height and only the table rows scroll (21.12.2026)
+    <div data-crisp-page data-fill={fill || undefined} className={`${fill ? 'flex min-h-0 flex-1 flex-col gap-3 [&>*]:shrink-0' : 'space-y-4 pb-8'} ${CRISP_SCOPE}`}>
       <div>
         <PageHeader title={title} breadcrumbs={back ? [{ label: 'Master data', to: '/master-data' }, { label: title }] : undefined} actions={head} info={info ?? sub} />
       </div>
@@ -53,7 +54,7 @@ function HubLoadInner({ which, onRetry, children }: { which: ('sites' | 'categor
 
 // ── Tabs (state kept by the page) ───────────────────────────────────────────
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number }[]; value: T; onChange: (k: T) => void }) {
-  return <DsTabs chips className="!mb-3" tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
+  return <DsTabs chips className="!mb-3 in-data-fill:!mb-0" tabs={tabs.map((t) => ({ value: t.key, label: t.label, count: t.count }))} value={value} onChange={(v: string) => onChange(v as T)} />
 }
 
 // ── Toolbar: search + filters + download ────────────────────────────────────
@@ -135,7 +136,7 @@ export function DataTable<T>({ rows, cols, rowKey, empty = 'No records match the
   const cur = Math.min(page, pages)
   const visible = useMemo(() => rows.slice((cur - 1) * size, cur * size), [rows, cur, size])
   return (
-    <Card className={`flex max-h-[calc(100vh-13rem)] min-h-72 flex-col overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap [&_.scrollbar-thin]:no-hscrollbar ${CRISP_CARD}`}>
+    <Card className={`flex max-h-[calc(100vh-13rem)] min-h-72 flex-col in-data-fill:max-h-none in-data-fill:!shrink in-data-fill:flex-1 overflow-hidden [&_td]:max-w-[22rem] [&_td]:truncate [&_td]:whitespace-nowrap [&_.scrollbar-thin]:no-hscrollbar ${CRISP_CARD}`}>
       {isValidElement(toolbar) && toolbar.type === TableBar && (toolbar.props as { count?: ReactNode }).count == null
         ? cloneElement(toolbar as React.ReactElement<{ count?: ReactNode }>, {
             count: (
@@ -222,7 +223,7 @@ export function Panel({ title, sub, children, action, className = '' }: { title:
   )
 }
 
-const STAT_DOT = { red: 'bg-danger-500', amber: 'bg-warning-500', green: 'bg-success-500', blue: 'bg-info-500' } as const
+const STAT_DOT = { red: 'bg-danger-600', amber: 'bg-warning-600', green: 'bg-success-600', blue: 'bg-info-600' } as const
 /** Row of figures. */
 export function StatStrip({ items }: { items: { label: string; value: ReactNode; tone?: 'red' | 'amber' | 'green' | 'blue' }[] }) {
   // 20.12.2026 (client): compact figure tiles — fixed width, one short row each, instead of full-width cards
@@ -244,7 +245,7 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
 export function AiGuardNote() {
   return (
     <Alert tone="warning" title="AI never marks any work Approved or Completed by itself.">
-      It only analyses data, identifies pendency and gives suggestions. The final status is updated only by the action and verification of the authorised user of the concerned department (§11.4).
+      It only analyses data, identifies pendency and gives suggestions. The final status is updated only by the action and verification of the authorised user of the concerned department .
     </Alert>
   )
 }

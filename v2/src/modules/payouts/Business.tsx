@@ -1,4 +1,4 @@
-// /finance/payouts/business (and /business/sites): Business Model sites as a direct list instead of the tile hub.
+// /finance/business-model (and /business/sites): Business Model sites as a direct list instead of the tile hub.
 // Same data as the current BM Site Master (search, approval / status / category filters, CSV download, open a site,
 // map a new site) plus the hub's figures (latest P&L, loss-making sites, incomplete expenses, draft forecasts).
 // The other BM screens (categories, site payouts, P&L, expenses, cash forecast) are the current screens, one click away.
@@ -21,11 +21,11 @@ const STATUS_LABEL = { Active: 'Active', Inactive: 'Inactive' } satisfies Record
 const APPROVALS = Object.keys(APPROVAL_LABEL) as BmSite['approval'][]
 const SITE_STATUSES = Object.keys(STATUS_LABEL) as BmSite['status'][]
 const BM_SCREENS = [
-  { value: 'sites', label: 'Sites', to: '/finance/payouts/business/sites' },
-  { value: 'categories', label: 'Categories', to: '/finance/payouts/business/categories' },
-  { value: 'payouts', label: 'Site payouts', to: '/finance/payouts/business/payouts' },
-  { value: 'pnl', label: 'P&L', to: '/finance/payouts/business/pnl' },
-  { value: 'expenses', label: 'Site expenses', to: '/operations/site-expenses' },
+  { value: 'sites', label: 'Sites', to: '/finance/business-model/sites' },
+  { value: 'categories', label: 'Categories', to: '/finance/business-model/categories' },
+  { value: 'payouts', label: 'Site payouts', to: '/finance/business-model/payouts' },
+  { value: 'pnl', label: 'P&L', to: '/finance/business-model/pnl' },
+  { value: 'expenses', label: 'Site expenses', to: '/finance/site-expenses' },
   { value: 'forecast', label: 'Cash forecast', to: '/operations/bm-cash-forecast' },
 ]
 
@@ -87,7 +87,7 @@ export default function Business() {
 
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <AreaTabs current="/finance/payouts/business" />
+      <AreaTabs current="/finance/business-model" />
       <PayoutDataNotice />
       <PageHeader
         title="Business model sites"
@@ -95,16 +95,16 @@ export default function Business() {
           <>
             <Badge>{b.bmSites.length} sites</Badge>
             {stats.pending ? <Badge tone="warning">{stats.pending} waiting for approval</Badge> : null}
-            <MetaBadge tone={stats.net < 0 ? 'danger' : 'brand'} to="/finance/payouts/business/pnl" title={stats.latest ? `Net P&L · latest month with payouts (${monthLabel(stats.latest)})` : 'No site payouts yet'}>
+            <MetaBadge tone={stats.net < 0 ? 'danger' : 'brand'} to="/finance/business-model/pnl" title={stats.latest ? `Net P&L · latest month with payouts (${monthLabel(stats.latest)})` : 'No site payouts yet'}>
               P&L {inr(stats.net)}{stats.latest ? ` · ${monthName(stats.latest)}` : ''}
             </MetaBadge>
             {stats.loss ? (
-              <MetaBadge tone="danger" to="/finance/payouts/business/pnl" title="Loss-making sites: open the P&L register">
+              <MetaBadge tone="danger" to="/finance/business-model/pnl" title="Loss-making sites: open the P&L register">
                 {stats.loss} loss-making
               </MetaBadge>
             ) : null}
             {stats.incomplete ? (
-              <MetaBadge tone="warning" to="/operations/site-expenses" title="Sites with incomplete expenses: enter rent, electricity and staff costs">
+              <MetaBadge tone="warning" to="/finance/site-expenses" title="Sites with incomplete expenses: enter rent, electricity and staff costs">
                 {stats.incomplete} incomplete expenses
               </MetaBadge>
             ) : null}
@@ -118,10 +118,10 @@ export default function Business() {
         singleLine
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="download" onClick={download} disabled={!rows.length}>
+            <Button variant="secondary" size="sm" icon="download" onClick={download} disabled={!rows.length}>
               Export CSV
             </Button>
-            <LinkButton to="/finance/payouts/business/sites/new" size="sm" icon="plus">
+            <LinkButton to="/finance/business-model/sites/new" size="sm" icon="plus">
               Map BM site
             </LinkButton>
           </>
@@ -161,8 +161,8 @@ export default function Business() {
             ))}
           </Select>
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clearAll}>
-              Clear
+            <Button className="!min-w-0 !flex-none" variant="edit-outline" size="sm" icon="refresh" onClick={clearAll}>
+              Reset
             </Button>
           ) : null}
         </div>
@@ -170,7 +170,7 @@ export default function Business() {
           loading={loading && !b.bmSites.length}
           rows={pageRows}
           rowKey={(r: BmSite) => r.code}
-          onRowClick={(r: BmSite) => navigate(`/finance/payouts/business/sites/${r.code}`)}
+          onRowClick={(r: BmSite) => navigate(`/finance/business-model/sites/${r.code}`)}
           minWidth={1240}
           empty={
             <EmptyState
@@ -179,11 +179,11 @@ export default function Business() {
               description={filtered ? 'Try another search or filter.' : 'Map a BM site to an eligible MF or super MF.'}
               action={
                 filtered ? (
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                    Reset filters
                   </Button>
                 ) : (
-                  <LinkButton to="/finance/payouts/business/sites/new" size="sm" icon="plus">
+                  <LinkButton to="/finance/business-model/sites/new" size="sm" icon="plus">
                     Map BM site
                   </LinkButton>
                 )

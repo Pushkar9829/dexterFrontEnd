@@ -419,11 +419,11 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
             </Button>
           ) : null}
           {canChain('ops.monthly-eod.month', 'Approve', rights.approve) && row.meta.verifiedBy && !row.meta.approvedBy ? (
-            <Button icon="lock" loading={busy === 'approve'} onClick={() => void run('approve', () => approveMonthlyAsync(row), 'Monthly EOD approved')}>
+            <Button variant="success-outline" icon="lock" loading={busy === 'approve'} onClick={() => void run('approve', () => approveMonthlyAsync(row), 'Monthly EOD approved')}>
               Approve
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={onClose}>Close</Button>
+          <Button icon="x" variant="secondary" onClick={onClose}>Close</Button>
         </>
       }
     >
@@ -545,11 +545,11 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
                     <Textarea rows={3} value={note} onChange={onSelect(setNote)} placeholder="e.g. Checked CBR consolidated report; franchise to confirm 14-Oct closing" />
                   </Field>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" loading={busy === 'review'} onClick={() => void run('review', () => startReviewAsync(row, note), 'Review note added. A resolution task was created.', () => setNote(''))}>
+                    <Button icon="plus" size="sm" loading={busy === 'review'} onClick={() => void run('review', () => startReviewAsync(row, note), 'Review note added. A resolution task was created.', () => setNote(''))}>
                       Add review note
                     </Button>
                     {apiEnabled && rights.reconcile ? (
-                      <Button size="sm" variant="secondary" loading={busy === 'reco'} onClick={() => void run('reco', () => reconcileMonthlyAsync(row, note), 'Reconciliation note saved', () => setNote(''))}>
+                      <Button icon="check" size="sm" variant="secondary" loading={busy === 'reco'} onClick={() => void run('reco', () => reconcileMonthlyAsync(row, note), 'Reconciliation note saved', () => setNote(''))}>
                         Save as reconciliation (Finance)
                       </Button>
                     ) : null}
@@ -604,7 +604,7 @@ function FixModal({ row, date, mode, onClose }: { row: MonthlyRow; date: string;
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} onClick={() => void save()}>Save</Button>
+          <Button icon="check" loading={busy} onClick={() => void save()}>Save</Button>
         </>
       }
     >
@@ -687,7 +687,7 @@ function HistoryModal({ row, onClose }: { row: MonthlyRow; onClose: () => void }
   const cols = reportColumns(null)
   type H = MonthlyHistoryItem
   return (
-    <Modal open size="2xl" title={`Monthly EOD history · ${row.atmId}`} description={`${row.franchiseName} · ${row.siteId} · ${fundTypeLabel(row.funding, row.machineType)} · newest first`} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>Close</Button>}>
+    <Modal open size="2xl" title={`Monthly EOD history · ${row.atmId}`} description={`${row.franchiseName} · ${row.siteId} · ${fundTypeLabel(row.funding, row.machineType)} · newest first`} onClose={onClose} footer={<Button icon="x" variant="secondary" onClick={onClose}>Close</Button>}>
       <div className="max-h-[65vh] overflow-auto rounded-lg border border-line">
         {items === null ? (
           <p className="px-4 py-6 text-center text-body text-muted">Loading…</p>
@@ -962,7 +962,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button loading={busy} disabled={locked} onClick={() => void save()}>{existing ? 'Update Record' : 'Save Record'}</Button>
+          <Button icon="check" loading={busy} disabled={locked} onClick={() => void save()}>{existing ? 'Update Record' : 'Save Record'}</Button>
         </>
       }
     >
@@ -1014,7 +1014,7 @@ function RecordModal({ row, funding: startFunding, month: startMonth, onClose }:
             <span className="flex flex-wrap items-center justify-between gap-2">
               <span>A record for {existing.atmId} · {monthLabel(month)} already exists. Saving updates it.</span>
               {loadedFrom !== existing.id ? (
-                <Button size="sm" variant="secondary" onClick={() => applySaved(existing)}>
+                <Button icon="refresh" size="sm" variant="secondary" onClick={() => applySaved(existing)}>
                   Load saved values
                 </Button>
               ) : null}
@@ -1087,7 +1087,7 @@ function DeleteRecordModal({ row, onClose }: { row: MonthlyRow; onClose: () => v
       footer={
         <>
           <Button variant="danger-outline" icon="x" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" loading={busy} onClick={() => void del()}>Delete</Button>
+          <Button icon="trash" variant="danger" loading={busy} onClick={() => void del()}>Delete</Button>
         </>
       }
     >

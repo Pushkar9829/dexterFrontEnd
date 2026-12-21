@@ -11,10 +11,21 @@ export const PATH_MOVES: [string, string][] = [
   ['/governance/live-sessions', '/identity-and-access/sessions'],
   ['/governance/alerts', '/identity-and-access/alerts'],
   ['/governance/access', '/identity-and-access/access-control'],
-  ['/setup/masters', '/system-configuration/masters'],
+  ['/governance/security-audit', '/identity-and-access/audit-log'],
+  ['/governance/atm-audit-trail', '/identity-and-access/atm-audit-trail'],
+  ['/setup/masters', '/system-configuration/masters-dropdownlist'],
+  ['/system-configuration/masters', '/system-configuration/masters-dropdownlist'], // renamed 21.12.2026 (client)
+  // 21.12.2026: the settings pages without a box sit under System Configuration too, like their breadcrumb
+  ['/setup/sla-rules', '/system-configuration/sla-rules'],
+  ['/setup/complaint-types', '/system-configuration/complaint-types'],
+  ['/setup/escalation-matrix/hierarchy', '/system-configuration/escalation-contacts'],
+  ['/setup/business-settings/org-unit', '/system-configuration/organization-units'],
+  ['/setup/business-settings', '/system-configuration/business-settings'],
+  ['/setup/hierarchy', '/system-configuration/hierarchy'],
+  ['/setup/notifications', '/system-configuration/notifications'],
+  ['/setup/workflow-audit', '/system-configuration/workflow-audit'],
   ['/setup/address-master', '/system-configuration/address-master'],
   ['/governance/security-admin', '/system-configuration/security-policy'],
-  ['/governance/backup', '/system-configuration/backup'],
   ['/finance/company-settings', '/system-configuration/company-settings'],
 ]
 

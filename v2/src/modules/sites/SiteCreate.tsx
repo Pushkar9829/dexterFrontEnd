@@ -139,7 +139,7 @@ export default function SiteCreate() {
         breadcrumbs={CRUMBS}
         actions={
           <>
-            <Button variant="secondary" icon="file" loading={drafting} disabled={drafting || busy} onClick={() => void saveDraft()}>
+            <Button variant="brand-outline" icon="file" loading={drafting} disabled={drafting || busy} onClick={() => void saveDraft()}>
               Save draft
             </Button>
             <Button icon="check" loading={busy} disabled={busy} onClick={submit}>
@@ -262,7 +262,7 @@ export default function SiteCreate() {
           <LinkButton to="/projects/site-master" variant="secondary" icon="arrowLeft">
             Back
           </LinkButton>
-          <Button variant="secondary" icon="file" loading={drafting} disabled={drafting || busy} onClick={() => void saveDraft()}>
+          <Button variant="brand-outline" icon="file" loading={drafting} disabled={drafting || busy} onClick={() => void saveDraft()}>
             Save draft
           </Button>
           <Button type="submit" icon="check" loading={busy} disabled={busy}>

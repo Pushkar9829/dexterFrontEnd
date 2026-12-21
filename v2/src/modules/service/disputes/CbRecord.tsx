@@ -114,7 +114,7 @@ export default function CbRecord() {
           {fresh.error || load.error ? (
             <ErrorState title={`Could not open ${id}`} message={fresh.error ?? load.error} onRetry={fresh.retry} />
           ) : (
-            <EmptyState icon="search" title={`Charge-back ${id} not found`} action={<LinkButton to={rep(CB_BASE)} variant="secondary" size="sm">Back to charge-backs</LinkButton>} />
+            <EmptyState icon="search" title={`Charge-back ${id} not found`} action={<LinkButton icon="arrowLeft" to={rep(CB_BASE)} variant="secondary" size="sm">Back to charge-backs</LinkButton>} />
           )}
         </Card>
       </div>
@@ -318,10 +318,10 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     <Input id="cb-check-note" value={checkNote} onChange={(e: InputEv) => setCheckNote(e.target.value)} />
                   </Field>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" icon="checkCircle" loading={busy} disabled={!r.dataVerified} onClick={() => void run(() => verifyCbEvidenceAsync(r.id, 'Matched', checkNote), 'Evidence matched', () => setCheckNote(''))}>
+                    <Button variant="success-outline" size="sm" icon="checkCircle" loading={busy} disabled={!r.dataVerified} onClick={() => void run(() => verifyCbEvidenceAsync(r.id, 'Matched', checkNote), 'Evidence matched', () => setCheckNote(''))}>
                       Matched
                     </Button>
-                    <Button size="sm" variant="danger" disabled={busy || !r.dataVerified} onClick={() => void run(() => verifyCbEvidenceAsync(r.id, 'Mismatch', checkNote), 'Mismatch recorded', () => setCheckNote(''))}>
+                    <Button icon="x" size="sm" variant="danger-outline" disabled={busy || !r.dataVerified} onClick={() => void run(() => verifyCbEvidenceAsync(r.id, 'Mismatch', checkNote), 'Mismatch recorded', () => setCheckNote(''))}>
                       Mismatch
                     </Button>
                     <Button size="sm" variant="edit-outline" icon="arrowLeft" disabled={busy} onClick={() => setReturning(true)}>
@@ -423,7 +423,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                     <Textarea id="cb-summary" rows={3} value={summary} onChange={(e: TextEv) => setSummary(e.target.value)} />
                   </Field>
                   <div>
-                    <Button size="sm" loading={busy} onClick={() => void run(() => prepareCbReportAsync(r.id, decision, summary, Number(recovery) || 0), apiEnabled ? 'Financial review saved, sent for Admin approval' : 'Report prepared, sent for Admin approval')}>
+                    <Button icon="check" size="sm" loading={busy} onClick={() => void run(() => prepareCbReportAsync(r.id, decision, summary, Number(recovery) || 0), apiEnabled ? 'Financial review saved, sent for Admin approval' : 'Report prepared, sent for Admin approval')}>
                       {apiEnabled ? 'Save financial review' : 'Prepare report'}
                     </Button>
                   </div>
@@ -462,7 +462,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                       <Field label="Follow-up note" htmlFor="cb-fu-note">
                         <Input id="cb-fu-note" value={fuNote} onChange={(e: InputEv) => setFuNote(e.target.value)} />
                       </Field>
-                      <Button size="sm" loading={busy} onClick={() => void run(() => addCbFollowUpAsync(r.id, fuNote, fuStatus), 'Follow-up logged', () => setFuNote(''))}>
+                      <Button icon="plus" size="sm" loading={busy} onClick={() => void run(() => addCbFollowUpAsync(r.id, fuNote, fuStatus), 'Follow-up logged', () => setFuNote(''))}>
                         Log follow-up
                       </Button>
                     </div>
@@ -473,7 +473,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
                       <Field label="Closure note" htmlFor="cb-close-note">
                         <Input id="cb-close-note" value={closeNote} onChange={(e: InputEv) => setCloseNote(e.target.value)} />
                       </Field>
-                      <Button size="sm" loading={busy} onClick={() => void run(() => closeCbAsync(r.id, outcome, closeNote), 'Dispute closed')}>
+                      <Button icon="x" size="sm" loading={busy} onClick={() => void run(() => closeCbAsync(r.id, outcome, closeNote), 'Dispute closed')}>
                         Close dispute
                       </Button>
                     </div>
@@ -547,7 +547,7 @@ function Record({ r }: { r: ChargeBackDisputeRecord }) {
             </div>
           </Card>
           <Card>
-            <CardHeader title="Audit (§18)" icon="shield" />
+            <CardHeader title="Audit" icon="shield" />
             <div className="p-4">
               <AuditPanel trail={r.trail} />
             </div>
@@ -707,7 +707,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
   if (!open)
     return (
       <div className="mt-2">
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        <Button icon="send" size="sm" variant="secondary" onClick={() => setOpen(true)}>
           Submit evidence on behalf of the franchise
         </Button>
       </div>
@@ -756,7 +756,7 @@ function OnBehalfEvidence({ r }: { r: ChargeBackDisputeRecord }) {
       </div>
       <ReasonBox value={why} onChange={setWhy} placeholder="Why CRM submits on behalf of the franchise (mandatory)" />
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" loading={busy} onClick={() => void submit()}>
+        <Button icon="send" size="sm" loading={busy} onClick={() => void submit()}>
           Submit evidence
         </Button>
         <Button size="sm" variant="danger-outline" icon="x" disabled={busy} onClick={() => setOpen(false)}>

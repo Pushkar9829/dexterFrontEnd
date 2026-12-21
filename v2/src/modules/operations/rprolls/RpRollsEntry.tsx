@@ -217,7 +217,7 @@ export default function RpRollsEntry() {
         breadcrumbs={[{ label: 'Operations', to: '/operations' }, { label: 'RP rolls', to: '/operations/rp-rolls' }, { label: editId ? 'Edit record' : 'Entry form' }]}
       />
       {editError ? (
-        <Alert tone="error" title="Record not available" action={<Button size="sm" variant="secondary" onClick={() => navigate('/operations/rp-rolls')}>Back to list</Button>}>
+        <Alert tone="error" title="Record not available" action={<Button icon="arrowLeft" size="sm" variant="secondary" onClick={() => navigate('/operations/rp-rolls')}>Back to list</Button>}>
           {editError}
         </Alert>
       ) : null}

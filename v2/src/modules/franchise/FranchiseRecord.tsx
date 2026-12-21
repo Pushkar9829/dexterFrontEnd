@@ -78,7 +78,7 @@ export default function FranchiseRecord() {
   if (fr.error && !fr.data) {
     return (
       <div>
-        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise' }]} />
+        <PageHeader title={frId} breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]} />
         <ErrorState message={fr.error} onRetry={fr.reload} />
       </div>
     )
@@ -92,7 +92,7 @@ export default function FranchiseRecord() {
     <div data-crisp-page className={CRISP_SCOPE}>
       <PageHeader
         title={f.name}
-        breadcrumbs={[{ label: 'Master data', to: '/franchise' }]}
+        breadcrumbs={[{ label: 'Master data', to: '/franchise/master-data' }]}
         meta={
           <>
             <Badge tone="indigo">{TIER_SHORT[f.tier]}</Badge>
@@ -448,7 +448,7 @@ function NetworkTab({ f }: { f: ApiFranchise }) {
       onRowClick={(c) => navigate(`/franchise/master-data/${encodeURIComponent(c.frId)}`)}
       empty={{ title: 'Nothing mapped under this franchise yet', description: 'Franchises mapped to it as their parent show up here.' }}
       action={
-        <Button size="sm" variant="secondary" icon="layers" onClick={() => navigate('/franchise/hierarchy')}>
+        <Button size="sm" variant="secondary" icon="layers" onClick={() => navigate('/franchise/master-data/hierarchy')}>
           Hierarchy
         </Button>
       }
@@ -537,15 +537,15 @@ function TransfersTab({ f }: { f: ApiFranchise }) {
       load={() => get<Page<Transfer>>('/transfers', { subjectId: f.frId, limit: 100 }).then((r) => r.items)}
       deps={[f.frId]}
       rowKey={(t) => t.transferId}
-      onRowClick={(t) => navigate(`/franchise/transfers/${encodeURIComponent(t.transferId)}`)}
+      onRowClick={(t) => navigate(`/franchise/mapping/${encodeURIComponent(t.transferId)}`)}
       empty={{ title: 'No transfers for this franchise', description: 'NOC-based transfers to a new parent show up here.' }}
       action={
         <span className="flex gap-1">
-          <Button size="sm" variant="secondary" icon="history" onClick={() => navigate('/franchise/transfers/history')}>
+          <Button size="sm" variant="secondary" icon="history" onClick={() => navigate('/franchise/mapping/history')}>
             All history
           </Button>
           {!MASTER_VIEW_ONLY && f.status !== 'Exited' ? (
-            <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/franchise/transfers/new?fr=${encodeURIComponent(f.frId)}`)}>
+            <Button size="sm" variant="secondary" icon="plus" onClick={() => navigate(`/franchise/mapping/new?fr=${encodeURIComponent(f.frId)}`)}>
               New transfer
             </Button>
           ) : null}
@@ -625,7 +625,7 @@ function HistoryTab({ f }: { f: ApiFranchise }) {
             { key: 'from', header: 'Previous parent', cell: (m: NonNullable<History['mappingHistory']>[number]) => parentText(m.from) },
             { key: 'to', header: 'New parent', cell: (m: NonNullable<History['mappingHistory']>[number]) => parentText(m.to) },
             { key: 'by', header: 'By', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block"><span className="block">{m.by}</span>{m.approvedBy ? <span className="block text-caption text-muted">Approved by {m.approvedBy}</span> : null}</span> },
-            { key: 'reason', header: 'Reason', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block max-w-[20rem] whitespace-normal">{m.reason}{m.transferId ? <Link className="ml-1 text-brand-700 hover:underline" to={`/franchise/transfers/${encodeURIComponent(m.transferId)}`}>{m.transferId}</Link> : null}</span> },
+            { key: 'reason', header: 'Reason', cell: (m: NonNullable<History['mappingHistory']>[number]) => <span className="block max-w-[20rem] whitespace-normal">{m.reason}{m.transferId ? <Link className="ml-1 text-brand-700 hover:underline" to={`/franchise/mapping/${encodeURIComponent(m.transferId)}`}>{m.transferId}</Link> : null}</span> },
           ]}
         />
       </Card>

@@ -90,9 +90,12 @@ export default function Leave() {
   const decisionCell = (r: LeaveReq | RegReq) => {
     if (r.status !== 'Pending')
       return r.decidedByName ? (
-        <span className="block max-w-[16rem] truncate text-label text-muted" title={r.remark}>
-          {r.decidedByName} · {fmtDay(r.decidedAt)}
-          {r.remark ? ` · ${r.remark}` : ''}
+        <span className="block max-w-[6rem]" title={[r.decidedByName, fmtDay(r.decidedAt), r.remark].filter(Boolean).join(' · ')}>
+          <span className="block truncate text-label text-ink-soft">{r.decidedByName}</span>
+          <span className="block truncate text-caption text-muted">
+            {fmtDay(r.decidedAt)}
+            {r.remark ? ` · ${r.remark}` : ''}
+          </span>
         </span>
       ) : (
         <span className="text-subtle">—</span>
@@ -110,7 +113,7 @@ export default function Leave() {
   // no empty Actions column: shown only when a request on screen can be cancelled
   const anyCancel = ((list.data?.items ?? []) as (LeaveReq | RegReq)[]).some((r) => canCancel(r) || canDecide(r))
   const tail = [
-    { key: 'reason', header: 'Reason', cell: (r: Base) => <span className="block max-w-[14rem] truncate text-ink-soft" title={r.reason}>{r.reason}</span> },
+    { key: 'reason', header: 'Reason', cell: (r: Base) => <span className="block max-w-[6rem] truncate text-ink-soft" title={r.reason}>{r.reason}</span> },
     { key: 'status', header: 'Status', cell: (r: Base) => <span className="whitespace-nowrap"><Badge tone={REQ_TONE[r.status]} dot>{r.status}</Badge></span> },
     { key: 'decision', header: 'Decision', cell: decisionCell },
     ...(anyCancel
@@ -155,8 +158,8 @@ export default function Leave() {
       cell: (r: LeaveReq) => (
         <span className="whitespace-nowrap tabular-nums">
           {fmtDay(r.from)}
-          {r.to !== r.from ? ` – ${fmtDay(r.to)}` : ''}
-          {r.halfDay ? ' (half day)' : ''}
+          {r.to !== r.from ? <span className="block text-caption text-muted">to {fmtDay(r.to)}</span> : null}
+          {r.halfDay ? <span className="block text-caption text-muted">Half day</span> : null}
         </span>
       ),
     },
@@ -430,7 +433,7 @@ function ApplyLeaveDialog({ open, onClose, onDone }: { open: boolean; onClose: (
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="send" loading={busy} onClick={submit}>
             Submit
           </Button>
         </>
@@ -513,7 +516,7 @@ function RegulariseDialog({ open, onClose, onDone }: { open: boolean; onClose: (
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="send" loading={busy} onClick={submit}>
             Submit
           </Button>
         </>

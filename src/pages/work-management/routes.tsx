@@ -1,7 +1,5 @@
 import { lazy } from 'react'
 import { Navigate, Route } from 'react-router-dom'
-const WorkManagementHub = lazy(() => import('./WorkManagementHub'))
-const BroadcastLayout = lazy(() => import('@/pages/broadcast/BroadcastLayout'))
 const BroadcastOverview = lazy(() => import('@/pages/broadcast/BroadcastOverview'))
 const BroadcastCreate = lazy(() => import('@/pages/broadcast/BroadcastCreate'))
 const BroadcastScheduled = lazy(() => import('@/pages/broadcast/BroadcastScheduled'))
@@ -9,10 +7,9 @@ const BroadcastApprovalQueue = lazy(() => import('@/pages/broadcast/BroadcastApp
 const BroadcastReports = lazy(() => import('@/pages/broadcast/BroadcastReports'))
 const Notices = lazy(() => import('@/pages/Notices'))
 export const workManagementRoutes = [
-  <Route key="work-management-hub" path="/work-management" element={<WorkManagementHub />} />,
 
   // Broadcast module under /work-management/broadcast
-  <Route key="wm-broadcast-layout" path="/work-management/broadcast" element={<BroadcastLayout />}>
+  <Route key="wm-broadcast-layout" path="/work-management/broadcast">
     <Route index element={<BroadcastOverview />} />
     <Route path="overview" element={<BroadcastOverview />} />
     <Route path="all" element={<BroadcastScheduled defaultTab="all" />} />
@@ -27,7 +24,7 @@ export const workManagementRoutes = [
   </Route>,
 
   // Top-level alias /broadcast matching quick-links
-  <Route key="broadcast-layout" path="/broadcast" element={<BroadcastLayout />}>
+  <Route key="broadcast-layout" path="/broadcast">
     <Route index element={<Navigate to="/work-management/broadcast" replace />} />
     <Route path="overview" element={<Navigate to="/work-management/broadcast/overview" replace />} />
     <Route path="all" element={<Navigate to="/work-management/broadcast/all" replace />} />

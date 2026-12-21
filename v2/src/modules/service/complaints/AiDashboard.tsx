@@ -188,7 +188,7 @@ export default function AiDashboard() {
               <Button variant="secondary" size="sm" icon="download" onClick={() => guardAct('Complaints', 'Export', 'export complaints') && exportQueue()}>
                 CSV
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => (setShowAllQueue((x) => !x), setPage(1))}>
+              <Button icon="eye" variant="brand-outline" size="sm" onClick={() => (setShowAllQueue((x) => !x), setPage(1))}>
                 {showAllQueue ? 'Show top 6' : 'View all'}
               </Button>
             </div>
@@ -239,17 +239,17 @@ export default function AiDashboard() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {r.status === 'Needs review' ? (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => setRecModal({ rec: r, mode: 'review' })}>
+                  <Button icon="eye" size="sm" variant="brand-outline" onClick={() => setRecModal({ rec: r, mode: 'review' })}>
                     Review
                   </Button>
-                  <Button variant="success-outline" size="sm" onClick={() => accept(r)}>
+                  <Button icon="check" variant="success-outline" size="sm" onClick={() => accept(r)}>
                     Accept and create task
                   </Button>
                 </>
               ) : null}
               {r.status === 'Accepted' && r.taskId ? (
                 <>
-                  <Button size="sm" variant="brand-outline" onClick={() => nav(`/tasks/my/${encodeURIComponent(r.taskId!)}`)}>
+                  <Button icon="eye" size="sm" variant="brand-outline" onClick={() => nav(`/tasks/my/${encodeURIComponent(r.taskId!)}`)}>
                     View task {r.taskId}
                   </Button>
                   {r.decidedBy ? (
@@ -259,7 +259,7 @@ export default function AiDashboard() {
                   ) : null}
                 </>
               ) : null}
-              {r.status === 'Rejected' ? <TextBtn onClick={() => reconsider(r)}>Reconsider</TextBtn> : null}
+              {r.status === 'Rejected' ? <TextBtn icon="refresh" variant="edit-outline" onClick={() => reconsider(r)}>Reconsider</TextBtn> : null}
             </div>
           </Card>
         ))}
@@ -311,10 +311,10 @@ function PredictionReviewModal({ c, onClose }: { c: Complaint | null; onClose: (
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={() => save('Disagree')}>
+          <Button icon="x" variant="secondary" onClick={() => save('Disagree')}>
             Disagree
           </Button>
-          <Button onClick={() => save('Agree')}>Agree</Button>
+          <Button icon="check" onClick={() => save('Agree')}>Agree</Button>
         </>
       }
     >
@@ -362,7 +362,7 @@ function RecModal({ state, onClose, onAccept, onReject }: { state: { rec: Recomm
             <Button variant="danger-outline" icon="x" onClick={onClose}>
               Cancel
             </Button>
-            <Button
+            <Button icon="x"
               variant="danger"
               onClick={() => {
                 setTried(true)
@@ -374,10 +374,10 @@ function RecModal({ state, onClose, onAccept, onReject }: { state: { rec: Recomm
           </>
         ) : (
           <>
-            <Button variant="danger" onClick={() => setRejecting(true)}>
+            <Button icon="x" variant="danger-outline" onClick={() => setRejecting(true)}>
               Reject
             </Button>
-            <Button onClick={onAccept}>Accept and create task</Button>
+            <Button icon="check" variant="success-outline" onClick={onAccept}>Accept and create task</Button>
           </>
         )
       }

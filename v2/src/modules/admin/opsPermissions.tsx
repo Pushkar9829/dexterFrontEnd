@@ -30,7 +30,7 @@ import {
   type OpsRole,
   type PermOverride,
 } from '@/pages/operations/intel/opsData'
-import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, Select } from '~/ds/ui'
+import { Alert, Badge, Button, Card, CardHeader, DataTable, EmptyState, Field, Input, Modal, PIN_ACTIONS, Select } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useAccessMe } from './access/api'
 import { ReasonDialog, fmtDT } from './shared'
@@ -215,17 +215,16 @@ export function OverridesTable({ ops, employeeId }: { ops: Ops; employeeId?: str
           { key: 'eff', header: 'Effect', cell: (o: PermOverride) => <Badge tone={o.effect === 'Grant' ? 'success' : 'danger'}>{o.effect}</Badge> },
           { key: 'why', header: 'Reason', cell: (o: PermOverride) => <span className="text-ink-soft">{o.reason}</span> },
           { key: 'by', header: 'By', cell: (o: PermOverride) => <span className="whitespace-nowrap text-muted">{o.by} · {fmtDT(o.at)}</span> },
-          {
+          ...(ops.canEdit ? [{
             key: 'rm',
-            header: '',
-            align: 'right',
-            cell: (o: PermOverride) =>
-              ops.canEdit ? (
-                <Button size="sm" variant="danger-outline" icon="trash" onClick={() => (apiEnabled ? setRemoving(o) : remove(o, ''))}>
-                  Remove
-                </Button>
-              ) : null,
-          },
+            header: 'Actions',
+            ...PIN_ACTIONS,
+            cell: (o: PermOverride) => (
+              <Button size="sm" variant="danger-outline" icon="trash" onClick={() => (apiEnabled ? setRemoving(o) : remove(o, ''))}>
+                Remove
+              </Button>
+            ),
+          }] : []),
         ]}
       />
       <ReasonDialog
@@ -250,7 +249,7 @@ export function EmployeeOpsRights({ employeeId }: { employeeId: string }) {
   const roles = ops.s.userRoles[employeeId] ?? []
   return (
     <div className="space-y-4">
-      {apiEnabled && !ops.canEdit ? <Alert tone="info">Only Admin can read the live Operations matrix. The defaults are shown.</Alert> : null}
+      {apiEnabled && !ops.canEdit ? <Alert tone="info">Only the Super Admin or a permission manager can read the live Operations matrix. The defaults are shown.</Alert> : null}
       <Card>
         <CardHeader title="Operations roles" description="Explicit mapping; one employee can hold several roles" icon="key" />
         <div className="flex flex-wrap gap-2 px-4 py-3">

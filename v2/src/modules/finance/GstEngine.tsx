@@ -35,7 +35,7 @@ const prevMonth = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 const invLink = (id: string) => (
-  <Link to={`/finance/gst/${encodeURIComponent(id)}`} className="font-medium tabular-nums text-brand hover:underline" onClick={(e) => e.stopPropagation()}>
+  <Link to={`/finance/gst-invoices/${encodeURIComponent(id)}`} className="font-medium tabular-nums text-brand hover:underline" onClick={(e) => e.stopPropagation()}>
     {id}
   </Link>
 )
@@ -72,7 +72,7 @@ function Shell({ tabKey, title, meta, actions, exportQuery = {}, children }: { t
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title={title}
-        breadcrumbs={[{ label: 'Finance', to: '/finance' }]}
+        breadcrumbs={[{ label: 'GST Monthly Invoice & Dispatch Details', to: '/finance/gst-invoices' }]}
         meta={meta}
         singleLine
         actions={
@@ -152,9 +152,9 @@ export function GstMonthlyRun() {
         <StripItem label="Pending at franchise" value={s ? String(s.pendingAtFranchise) : '—'} warn={!!s?.pendingAtFranchise} />
         <StripItem label="Pending at Finance" value={s ? String(s.pendingAtFinance) : '—'} warn={!!s?.pendingAtFinance} />
         <StripItem label="Pending at Admin" value={s ? String(s.pendingAtAdmin) : '—'} warn={!!s?.pendingAtAdmin} />
-        <StripItem label="Open exceptions" to="/finance/gst/exceptions" value={s ? String(s.openExceptions) : '—'} danger={!!s?.openExceptions} />
-        <StripItem label="E-mail sent / failed" to="/finance/gst/dispatch-log" value={s ? `${s.emailSent} / ${s.emailFailed}` : '—'} danger={!!s?.emailFailed} />
-        <StripItem label="Partially paid" to="/finance/gst/payments" value={s ? String(s.partiallyPaid) : '—'} />
+        <StripItem label="Open exceptions" to="/finance/gst-invoices/exceptions" value={s ? String(s.openExceptions) : '—'} danger={!!s?.openExceptions} />
+        <StripItem label="E-mail sent / failed" to="/finance/gst-invoices/dispatch-log" value={s ? `${s.emailSent} / ${s.emailFailed}` : '—'} danger={!!s?.emailFailed} />
+        <StripItem label="Partially paid" to="/finance/gst-invoices/payments" value={s ? String(s.partiallyPaid) : '—'} />
         <StripItem label="Outstanding" value={s ? inr(s.outstanding) : '—'} />
       </Strip>
       <Card className="shrink-0 p-3">
@@ -179,10 +179,10 @@ export function GstMonthlyRun() {
           <div className="ml-auto flex gap-2">
             {allow('Create') ? (
               <>
-                <Button variant="secondary" icon="listChecks" loading={busy === 'task'} onClick={task}>
+                <Button variant="secondary" size="sm" icon="listChecks" loading={busy === 'task'} onClick={task}>
                   Create monthly task
                 </Button>
-                <Button icon="play" loading={busy === 'run'} disabled={!month || (source === 'upload' && !payoutFile)} onClick={run}>
+                <Button size="sm" icon="play" loading={busy === 'run'} disabled={!month || (source === 'upload' && !payoutFile)} onClick={run}>
                   Run {monthLabel(month)}
                 </Button>
               </>
@@ -204,7 +204,7 @@ export function GstMonthlyRun() {
           className="shrink-0 !py-1.5"
           action={
             last.exceptions ? (
-              <Link className="shrink-0 text-label whitespace-nowrap text-brand hover:underline" to={`/finance/gst/exceptions?runId=${last.runId}`}>
+              <Link className="shrink-0 text-label whitespace-nowrap text-brand hover:underline" to={`/finance/gst-invoices/exceptions?runId=${last.runId}`}>
                 Open the exceptions
               </Link>
             ) : null
@@ -238,7 +238,7 @@ export function GstMonthlyRun() {
               { key: 'src', header: 'Source', cell: (r: Run) => (r.source === 'payout' ? 'Payout Management' : 'Uploaded file') },
               { key: 'rows', header: 'Rows', align: 'right', cell: (r: Run) => r.rows },
               { key: 'gen', header: 'Invoices', align: 'right', cell: (r: Run) => r.generated },
-              { key: 'ex', header: 'Exceptions', align: 'right', cell: (r: Run) => (r.exceptions ? <Link className="text-brand hover:underline" to={`/finance/gst/exceptions?runId=${r.runId}`}>{r.exceptions}</Link> : 0) },
+              { key: 'ex', header: 'Exceptions', align: 'right', cell: (r: Run) => (r.exceptions ? <Link className="text-brand hover:underline" to={`/finance/gst-invoices/exceptions?runId=${r.runId}`}>{r.exceptions}</Link> : 0) },
               { key: 'sk', header: 'Skipped', align: 'right', cell: (r: Run) => r.skipped },
               { key: 'by', header: 'Run by', cell: (r: Run) => <span className="block whitespace-nowrap"><span className="block">{r.byName}</span><span className="block text-caption text-muted">{fmtDateTime(r.createdAt)}</span></span> },
               { key: 'files', header: 'Files', cell: (r: Run) => (
@@ -332,9 +332,9 @@ export function GstExceptions() {
               ) },
               { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Exc) => r.status !== 'Open' ? (r.resolution?.invoiceId ? invLink(r.resolution.invoiceId) : null) : (
                 <span className="flex justify-end gap-1">
-                  {allow('Edit') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'recheck' }), setReason(''))}>Re-check</Button> : null}
-                  {allow('Approve') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'override' }), setReason(''), setAmount(r.row.amount ?? null))}>Override</Button> : null}
-                  {allow('Approve') ? <Button size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'dismiss' }), setReason(''))}>Dismiss</Button> : null}
+                  {allow('Edit') ? <Button icon="refresh" size="sm" variant="secondary" onClick={() => (setActing({ e: r, action: 'recheck' }), setReason(''))}>Re-check</Button> : null}
+                  {allow('Approve') ? <Button icon="edit" size="sm" variant="edit-outline" onClick={() => (setActing({ e: r, action: 'override' }), setReason(''), setAmount(r.row.amount ?? null))}>Override</Button> : null}
+                  {allow('Approve') ? <Button icon="x" size="sm" variant="danger-outline" onClick={() => (setActing({ e: r, action: 'dismiss' }), setReason(''))}>Dismiss</Button> : null}
                 </span>
               ) },
             ]}
@@ -515,7 +515,7 @@ export function GstPayments() {
         footer={
           <>
             <Button variant="danger-outline" icon="x" onClick={() => setReversing(null)}>Cancel</Button>
-            <Button variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={reverse}>Reverse payment</Button>
+            <Button icon="refresh" variant="danger" loading={busy} disabled={reason.trim().length < 5} onClick={reverse}>Reverse payment</Button>
           </>
         }
       >
@@ -583,7 +583,7 @@ export function GstDispatchLog() {
               { key: 'sub', header: 'Subject / attachment', cell: (r: Dispatch) => <span className="block max-w-72 text-label"><span className="block truncate" title={r.subject}>{r.subject}</span><span className="block text-muted">{r.attachment ? `${r.attachment.name} (${r.attachment.kind === 'Signed' ? 'signed copy' : 'approved copy'})` : 'No attachment'} · template v{r.templateVersion}</span></span> },
               { key: 'st', header: 'Status', cell: (r: Dispatch) => <span className="block"><Badge tone={tone(r.status)}>{r.status}</Badge>{r.error ? <span className="mt-0.5 block text-caption text-danger">{r.error}</span> : null}{r.reason ? <span className="mt-0.5 block text-caption text-muted">{r.reason}</span> : null}</span> },
               { key: 'at', header: 'Sent', cell: (r: Dispatch) => <span className="block text-label whitespace-nowrap"><span className="block">{r.sentAt ? fmtDateTime(r.sentAt) : '—'}</span><span className="block text-muted">by {r.byName}</span></span> },
-              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="secondary" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
+              { key: 'act', header: 'Actions', ...PIN_ACTIONS, cell: (r: Dispatch) => (allow('Approve') ? <Button size="sm" variant="brand-outline" icon="send" onClick={() => (setResending(r), setReason(''))}>Re-send</Button> : null) },
             ]}
           />
         )}
