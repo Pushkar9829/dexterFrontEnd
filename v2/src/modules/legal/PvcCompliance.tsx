@@ -82,7 +82,18 @@ export default function PvcCompliance() {
         title="Compliance dashboard"
         meta={d ? <Badge tone={d.rate >= 95 ? 'success' : d.rate >= 80 ? 'warning' : 'danger'}>{d.rate.toFixed(2)}% compliant</Badge> : null}
         singleLine
-        actions={can.admin ? <Button variant="secondary" size="sm" icon="refresh" onClick={runNow}>Run PVC check now</Button> : null}
+        actions={
+          <>
+            <Button variant="secondary" size="sm" icon="refresh" onClick={res.reload}>
+              Refresh
+            </Button>
+            {can.admin ? (
+              <Button variant="secondary" size="sm" icon="shield" onClick={runNow}>
+                Run PVC check now
+              </Button>
+            ) : null}
+          </>
+        }
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/compliance" />
       <Card className="mb-3 grid shrink-0 grid-cols-6 divide-x divide-line overflow-hidden">

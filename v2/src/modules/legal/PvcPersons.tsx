@@ -88,16 +88,18 @@ export default function PvcPersons() {
             </span>
           ) : null}
           <span className="flex-1" />
-          <Select className="w-44! shrink-0" value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
-            <option value="">Any compliance</option>
-            {Object.entries(COMPLIANCE_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
           <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search name, employee, franchise or ID" aria-label="Search persons" />
-          <FiltersButton count={[values.reason, values.personType, values.status].filter(Boolean).length} onReset={() => update({ reason: '', personType: '', status: '' })}>
+          <FiltersButton count={[values.compliance, values.reason, values.personType, values.status].filter(Boolean).length} onReset={() => update({ compliance: '', reason: '', personType: '', status: '' })}>
+            <FilterField label="Compliance">
+              <Select value={values.compliance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ compliance: e.target.value })} aria-label="Compliance">
+                <option value="">Any compliance</option>
+                {Object.entries(COMPLIANCE_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
             <FilterField label="Reason">
               <Select value={values.reason} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ reason: e.target.value })} aria-label="Reason">
                 <option value="">Any reason</option>

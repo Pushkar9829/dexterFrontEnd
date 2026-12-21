@@ -227,13 +227,15 @@ export default function SiteRegister() {
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'site' : 'sites'}
           </p>
           <span className="flex-1" />
-          <Select className="w-44! shrink-0" value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Sites">
-            <option value="">All sites{list.data ? ` (${all.length})` : ''}</option>
-            <option value="pending">Compliance pending{list.data ? ` (${pendingCount})` : ''}</option>
-            <option value="cleared">Legally cleared{list.data ? ` (${clearedCount})` : ''}</option>
-          </Select>
           <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, location or franchisee" aria-label="Search sites" />
-          <FiltersButton count={[values.state, values.city, values.franchise, values.model, values.mf, values.agreement].filter(Boolean).length} onReset={() => update({ state: '', city: '', franchise: '', model: '', mf: '', agreement: '' })}>
+          <FiltersButton count={[values.clearance, values.state, values.city, values.franchise, values.model, values.mf, values.agreement].filter(Boolean).length} onReset={() => update({ clearance: '', state: '', city: '', franchise: '', model: '', mf: '', agreement: '' })}>
+            <FilterField label="Legal status">
+              <Select value={values.clearance} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ clearance: e.target.value })} aria-label="Sites">
+                <option value="">All sites{list.data ? ` (${all.length})` : ''}</option>
+                <option value="pending">Compliance pending{list.data ? ` (${pendingCount})` : ''}</option>
+                <option value="cleared">Legally cleared{list.data ? ` (${clearedCount})` : ''}</option>
+              </Select>
+            </FilterField>
             <FilterField label="State">
               <Select value={values.state} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ state: e.target.value, city: '' })} aria-label="State">
                 <option value="">All states</option>
@@ -330,7 +332,7 @@ export default function SiteRegister() {
                 action={filtered ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
-            columns={pickColumns(pick, [
+            columns={[
               {
                 key: 'sel',
                 header: (
@@ -344,9 +346,11 @@ export default function SiteRegister() {
                 className: 'w-8',
                 cell: (r: R) => <input type="checkbox" aria-label={`Select ${r.siteId}`} checked={selected.includes(r.siteId)} onChange={() => toggle(r.siteId)} />,
               },
+              // plain names here so the Columns button can list them; the sort buttons are added after
+              ...pickColumns(pick, [
               {
                 key: 'site',
-                header: sh('Site ID', 'site'),
+                header: 'Site ID',
                 cell: (r: R) => (
                   <span className="block">
                     <Link to={rq(`/legal/sites/${enc(r.siteId)}`, a.report)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
@@ -360,7 +364,7 @@ export default function SiteRegister() {
               },
               {
                 key: 'loc',
-                header: sh('Location', 'loc'),
+                header: 'Location',
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.location}>{r.location || '—'}</span>
@@ -370,7 +374,7 @@ export default function SiteRegister() {
               },
               {
                 key: 'fr',
-                header: sh('Name of franchisee', 'fr'),
+                header: 'Name of franchisee',
                 cell: (r: R) => (
                   <span className="block max-w-[14rem]">
                     <span className="block truncate text-ink" title={r.franchiseName}>{r.franchiseName}</span>
@@ -378,16 +382,16 @@ export default function SiteRegister() {
                   </span>
                 ),
               },
-              { key: 'ph', header: sh('Contact number', 'ph'), cell: (r: R) => <span className="whitespace-nowrap tabular-nums">{r.contact || <span className="text-subtle">—</span>}</span> },
-              { key: 'md', header: sh('Model', 'md'), cell: (r: R) => (r.model ? <span className="whitespace-nowrap">{r.model}</span> : <span className="text-subtle">—</span>) },
+              { key: 'ph', header: 'Contact number', cell: (r: R) => <span className="whitespace-nowrap tabular-nums">{r.contact || <span className="text-subtle">—</span>}</span> },
+              { key: 'md', header: 'Model', cell: (r: R) => (r.model ? <span className="whitespace-nowrap">{r.model}</span> : <span className="text-subtle">—</span>) },
               {
                 key: 'mf',
-                header: sh('MF', 'mf'),
+                header: 'MF',
                 cell: (r: R) => (r.mf ? <span className="block max-w-[12rem] truncate" title={r.mf}>{r.mf}</span> : <span className="text-subtle" title={r.mfKnown ? 'Not under a Master Franchise' : 'Hierarchy not available to your role'}>—</span>),
               },
               {
                 key: 'agr',
-                header: sh('Agreement', 'agr'),
+                header: 'Agreement',
                 cell: (r: R) => (
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
                     {r.agreement === 'Not started' ? <Badge>Not started</Badge> : <StatusPill status={r.agreement} />}
@@ -397,7 +401,7 @@ export default function SiteRegister() {
               },
               {
                 key: 'ready',
-                header: sh('Readiness', 'ready'),
+                header: 'Readiness',
                 cell: (r: R) => (
                   <span className="flex items-center gap-2 whitespace-nowrap">
                     <span className="tabular-nums">
@@ -409,10 +413,11 @@ export default function SiteRegister() {
               },
               {
                 key: 'pend',
-                header: sh('Pending', 'pend'),
+                header: 'Pending',
                 cell: (r: R) => (r.pending.length ? <span className="whitespace-nowrap text-warning-700">{r.pending.map((d) => DOC_META[d.kind].short).join(', ')}</span> : <span className="text-subtle">—</span>),
               },
-            ])}
+              ]).map((c) => ({ ...c, header: sh(c.header, c.key) })),
+            ]}
           />
         )}
         {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} /> : null}

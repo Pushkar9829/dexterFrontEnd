@@ -310,18 +310,20 @@ export default function LegalDocuments() {
             <span className="font-semibold text-ink tabular-nums">{total.toLocaleString('en-IN')}</span> {total === 1 ? 'document' : 'documents'}
           </p>
           <span className="flex-1" />
-          <Select className="w-48! shrink-0" value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">Any status{n(kindTotal)}</option>
-            <option value={NEEDS}>Needs action{n(needsCount)}</option>
-            {LEGAL_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s.charAt(0) + s.slice(1).toLowerCase()}
-                {n(counts.byStatus[s] ?? 0)}
-              </option>
-            ))}
-          </Select>
           <SearchInput className="w-60 min-w-40 shrink" value={search.draft} onChange={search.onChange} placeholder="Search site, ATM, franchise, city, signatory or ID" aria-label="Search documents" />
-          <FiltersButton count={values.due ? 1 : 0} onReset={() => update({ due: '' })}>
+          <FiltersButton count={[status, values.due].filter(Boolean).length} onReset={() => update({ status: '', due: '' })}>
+            <FilterField label="Status">
+              <Select value={status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+                <option value="">Any status{n(kindTotal)}</option>
+                <option value={NEEDS}>Needs action{n(needsCount)}</option>
+                {LEGAL_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s.charAt(0) + s.slice(1).toLowerCase()}
+                    {n(counts.byStatus[s] ?? 0)}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
             <FilterField label="Due date">
               <Select value={values.due} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ due: e.target.value })} aria-label="Due date">
                 <option value="">Any due date</option>

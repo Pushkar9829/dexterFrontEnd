@@ -6,6 +6,7 @@ import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, Er
 import { useApi } from '~/lib/useApi'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { PVC_API, PVC_PAGES, PvcPill, type Override } from './pvc'
 import { day, enc, when } from './shared'
 
@@ -33,6 +34,11 @@ export default function PvcOverrides() {
           ) : null
         }
         singleLine
+        actions={
+          <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+            Refresh
+          </Button>
+        }
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/overrides" />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
@@ -41,12 +47,16 @@ export default function PvcOverrides() {
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'override' : 'overrides'}
           </p>
           <span className="flex-1" />
-          <Select className="w-44! shrink-0" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
-            <option value="">Any status</option>
-            {['Active', 'Scheduled', 'Expired', 'Revoked'].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
+          <FiltersButton count={values.status ? 1 : 0} onReset={() => update({ status: '' })}>
+            <FilterField label="Status">
+              <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+                <option value="">Any status</option>
+                {['Active', 'Scheduled', 'Expired', 'Revoked'].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+          </FiltersButton>
           {allow('Export') ? (
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
               Export CSV

@@ -7,6 +7,7 @@ import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, Er
 import { useApi } from '~/lib/useApi'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
+import { FilterField, FiltersButton } from '../setup/workflow/shared'
 import { NOTE_TYPE, PVC_API, PVC_PAGES, PvcPill, type Reminder } from './pvc'
 import { enc, when } from './shared'
 
@@ -22,7 +23,6 @@ export default function PvcReminders() {
   const list = useApi(() => get<{ items: Reminder[] }>(`${PVC_API}/notifications`, query), [JSON.stringify(query)])
   const rows = useMemo(() => (list.data?.items ?? []).filter((n) => !values.open || OPEN.includes(n.status)), [list.data, values.open])
   const pageRows = rows.slice((page - 1) * limit, page * limit)
-  const filtered = FILTERS.some((k) => values[k])
   const counts = useMemo(() => {
     const all = list.data?.items ?? []
     return { sent: all.filter((n) => n.sentAt).length, viewed: all.filter((n) => n.viewedAt).length, ack: all.filter((n) => n.status === 'Acknowledged').length, pending: all.filter((n) => OPEN.includes(n.status)).length, escalated: all.filter((n) => n.escalationLevel > 0).length }
@@ -50,6 +50,11 @@ export default function PvcReminders() {
           ) : null
         }
         singleLine
+        actions={
+          <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+            Refresh
+          </Button>
+        }
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/reminders" />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
@@ -58,35 +63,38 @@ export default function PvcReminders() {
             <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'reminder' : 'reminders'}
           </p>
           <span className="flex-1" />
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value, open: '' })} aria-label="Status" className="w-40! min-w-28 shrink">
-            <option value="">Any status</option>
-            {['Pending', 'Delivered', 'Viewed', 'Acknowledged', 'Cancelled'].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Alert" className="w-40! min-w-28 shrink">
-            <option value="">Any alert</option>
-            {Object.entries(NOTE_TYPE).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-          <Select value={values.escalated} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ escalated: e.target.value })} aria-label="Escalation" className="w-40! min-w-28 shrink">
-            <option value="">Escalated or not</option>
-            <option value="true">Escalated</option>
-            <option value="false">Not escalated</option>
-          </Select>
           {values.open ? (
             <span className="!min-w-0 !flex-none whitespace-nowrap">
               <Badge tone="warning">Not yet acknowledged</Badge>
             </span>
           ) : null}
-          {filtered ? (
-            <Button variant="secondary" size="sm" icon="x" onClick={clear}>
-              Clear
-            </Button>
-          ) : null}
+          <FiltersButton count={FILTERS.filter((k) => values[k]).length} onReset={clear}>
+            <FilterField label="Status">
+              <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value, open: '' })} aria-label="Status">
+                <option value="">Any status</option>
+                {['Pending', 'Delivered', 'Viewed', 'Acknowledged', 'Cancelled'].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Alert">
+              <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Alert">
+                <option value="">Any alert</option>
+                {Object.entries(NOTE_TYPE).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Escalation">
+              <Select value={values.escalated} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ escalated: e.target.value })} aria-label="Escalation">
+                <option value="">Escalated or not</option>
+                <option value="true">Escalated</option>
+                <option value="false">Not escalated</option>
+              </Select>
+            </FilterField>
+          </FiltersButton>
           {allow('Export') ? (
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
               Export CSV
