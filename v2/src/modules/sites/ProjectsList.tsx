@@ -307,7 +307,7 @@ export default function ProjectsList() {
                     label="Related modules"
                     items={[
                       { label: 'Site profile (Master Data)', to: `/projects/site-master/${enc(r.site.siteId)}` },
-                      { label: 'Legal', to: `/legal/${enc(r.site.siteId)}` },
+                      { label: 'Legal', to: `/legal/sites/${enc(r.site.siteId)}` },
                       { label: 'Finance · account mapping', to: '/finance/settlement-bank/account-mapping' },
                       { label: 'Franchise network', to: `/franchise/network/${enc(r.site.frId)}` },
                     ]

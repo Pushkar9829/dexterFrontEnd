@@ -43,6 +43,10 @@ export const MOVES: { from: string; to: string; exact?: boolean }[] = [
   { from: '/operations/reconciliation/failed-txns', to: '/operations/failed-txns-dispute' },
   { from: '/operations/reconciliation/charge-back', to: '/operations/charge-back-dispute' },
   { from: '/operations/daak', to: '/operations/postal-courier' },
+  // Legal & Compliance (a site's own old address, /legal/<site>, redirects in modules/legal/routes)
+  { from: '/legal', to: '/legal/documents', exact: true },
+  { from: '/legal/data', to: '/legal/sites' },
+  { from: '/legal/fm-checks', to: '/legal/cheques' },
 ]
 
 const matches = (path: string, base: string, exact?: boolean) =>

@@ -87,8 +87,8 @@ export default function SiteRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: link('/legal') },
-          { label: 'Legal sites', to: link('/legal/data') },
+          { label: 'Legal documents', to: link('/legal/documents') },
+          { label: 'Legal sites', to: link('/legal/sites') },
         ]}
         title={site.location ? `${site.siteId} · ${site.location}` : site.siteId}
         meta={<StatusPill status={r.compliance} />}
@@ -283,16 +283,16 @@ export default function SiteRecord() {
             {fr ? null : <Card>
               <CardHeader title="Linked records" icon="layers" />
               <div className="flex flex-col gap-2 p-3">
-                <LinkButton to={link(`/projects/site-master/${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/projects/site-master/${enc(site.siteId)}`)} variant="brand-outline" size="sm" iconRight="arrowRight" className="justify-between">
                   Site master record
                 </LinkButton>
-                <LinkButton to={link(`/projects/active?q=${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/projects/active?q=${enc(site.siteId)}`)} variant="brand-outline" size="sm" iconRight="arrowRight" className="justify-between">
                   Project record
                 </LinkButton>
-                <LinkButton to={link(`/operations/cbr-overview?site=${enc(site.siteId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/operations/cbr-overview?site=${enc(site.siteId)}`)} variant="brand-outline" size="sm" iconRight="arrowRight" className="justify-between">
                   Consolidated datewise CBR
                 </LinkButton>
-                <LinkButton to={link(`/franchise/master-data/${enc(site.frId)}`)} variant="secondary" size="sm" iconRight="arrowRight" className="justify-between">
+                <LinkButton to={link(`/franchise/master-data/${enc(site.frId)}`)} variant="brand-outline" size="sm" iconRight="arrowRight" className="justify-between">
                   Franchise record · {site.frId}
                 </LinkButton>
               </div>
@@ -353,7 +353,7 @@ function Registers({ cheques, pvc, others, link }: { cheques: ChequeRec[]; pvc: 
         <DataTable
           rows={cheques}
           rowKey={(c: ChequeRec) => c.chequeId}
-          onRowClick={(c: ChequeRec) => navigate(link(`/legal/fm-checks/${enc(c.chequeId)}`))}
+          onRowClick={(c: ChequeRec) => navigate(link(`/legal/cheques/${enc(c.chequeId)}`))}
           minWidth={760}
           empty={<EmptyState icon="banknote" title="No cheque records for this site" />}
           columns={[
@@ -423,7 +423,7 @@ function SignatoryValue({ site, canEdit, onEdit }: { site: SiteInfo; canEdit: bo
         <span className="text-subtle">Not recorded</span>
       )}
       {canEdit ? (
-        <Button size="sm" variant="secondary" icon={d ? 'edit' : 'plus'} onClick={onEdit}>
+        <Button size="sm" variant={d ? 'edit-outline' : 'brand-outline'} icon={d ? 'edit' : 'plus'} onClick={onEdit}>
           {d ? 'Edit' : 'Record signatory'}
         </Button>
       ) : null}
@@ -478,7 +478,7 @@ function SignatoryModal({ open, site, onClose, onDone }: { open: boolean; site: 
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="check" loading={busy} onClick={submit}>
             Save signatory
           </Button>
         </>

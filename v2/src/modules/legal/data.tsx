@@ -177,7 +177,7 @@ export function SortHeader({ label, k, sort, onSort, align }: { label: React.Rea
     <button
       type="button"
       onClick={() => onSort({ key: k, dir: on && sort!.dir === 'asc' ? 'desc' : 'asc' })}
-      className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-brand-900 ${align === 'right' ? 'flex-row-reverse' : ''}`}
+      className={`inline-flex items-center gap-1 tracking-[inherit] whitespace-nowrap uppercase hover:text-brand-900 ${align === 'right' ? 'flex-row-reverse' : ''}`}
       aria-label={`Sort by ${typeof label === 'string' ? label.toLowerCase() : k}`}
       aria-sort={on ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
     >

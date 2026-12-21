@@ -267,7 +267,7 @@ export function CertUploadDialog({ open, title, description, onClose, send, onDo
             Cancel
           </Button>
           {allowDraft ? (
-            <Button variant="secondary" onClick={() => submit(true)} disabled={busy}>
+            <Button variant="brand-outline" icon="file" onClick={() => submit(true)} disabled={busy}>
               Save draft
             </Button>
           ) : null}

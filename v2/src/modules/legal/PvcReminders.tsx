@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useApi } from '~/lib/useApi'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
@@ -34,14 +34,13 @@ export default function PvcReminders() {
       rows.map((n) => [n.notificationId, n.person?.name ?? n.personId, n.person?.personType ?? '', n.person?.franchiseName ?? '', NOTE_TYPE[n.type] ?? n.type, n.priority, n.sentAt ?? '', n.viewedAt ?? '', n.acknowledgedAt ?? '', n.acknowledgedBy ?? '', n.status, String(n.escalationLevel), n.escalations.map((e) => e.to.join(' + ')).join(' → ')]),
     )
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
-        title="Police Verification Report (PVC) reminders"
+        title="Reminders"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} reminders</Badge>
               <Badge tone="info">{counts.sent} sent</Badge>
               <Badge tone="sky">{counts.viewed} viewed</Badge>
               <Badge tone="success">{counts.ack} acknowledged</Badge>
@@ -51,18 +50,21 @@ export default function PvcReminders() {
           ) : null
         }
         singleLine
-        actions={allow('Export') ? <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>Export CSV</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/reminders" />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2 [&>*]:min-w-[6.5rem] [&>*]:flex-1">
-          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value, open: '' })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'reminder' : 'reminders'}
+          </p>
+          <span className="flex-1" />
+          <Select value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value, open: '' })} aria-label="Status" className="w-40! min-w-28 shrink">
             <option value="">Any status</option>
             {['Pending', 'Delivered', 'Viewed', 'Acknowledged', 'Cancelled'].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </Select>
-          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Alert">
+          <Select value={values.type} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ type: e.target.value })} aria-label="Alert" className="w-40! min-w-28 shrink">
             <option value="">Any alert</option>
             {Object.entries(NOTE_TYPE).map(([k, v]) => (
               <option key={k} value={k}>
@@ -70,7 +72,7 @@ export default function PvcReminders() {
               </option>
             ))}
           </Select>
-          <Select value={values.escalated} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ escalated: e.target.value })} aria-label="Escalation">
+          <Select value={values.escalated} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ escalated: e.target.value })} aria-label="Escalation" className="w-40! min-w-28 shrink">
             <option value="">Escalated or not</option>
             <option value="true">Escalated</option>
             <option value="false">Not escalated</option>
@@ -81,8 +83,13 @@ export default function PvcReminders() {
             </span>
           ) : null}
           {filtered ? (
-            <Button className="!min-w-0 !flex-none" variant="ghost" size="sm" icon="x" onClick={clear}>
+            <Button variant="secondary" size="sm" icon="x" onClick={clear}>
               Clear
+            </Button>
+          ) : null}
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
             </Button>
           ) : null}
         </div>

@@ -637,7 +637,7 @@ export function ReviewModal({ doc, decision, onClose, onDone, signatory }: { doc
             Cancel
           </Button>
           {decision === 'Approved' ? (
-            <Button variant="success" icon="check" loading={busy} onClick={submit}>
+            <Button icon="check" loading={busy} onClick={submit}>
               Approve
             </Button>
           ) : (
@@ -812,7 +812,7 @@ export function CourierUpdateModal({ doc, entry, onClose, onDone }: { doc: Legal
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="check" loading={busy} onClick={submit}>
             Save
           </Button>
         </>

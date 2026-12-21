@@ -55,16 +55,16 @@ export default function PvcPersonRecord() {
     if (exited) return null
     const b: React.ReactNode[] = []
     if (cert.status === 'Draft' && allow('Create')) b.push(<Button key="s" size="sm" icon="send" onClick={() => submitDraft(cert)}>Submit</Button>)
-    if (cert.status === 'Submitted' && can.verify && allow('Approve')) b.push(<Button key="sv" size="sm" variant="secondary" onClick={() => startVerification(cert)}>Start verification</Button>)
+    if (cert.status === 'Submitted' && can.verify && allow('Approve')) b.push(<Button key="sv" size="sm" variant="success-outline" icon="shield" onClick={() => startVerification(cert)}>Start verification</Button>)
     if ((cert.status === 'Submitted' || cert.status === 'Under verification') && can.verify && (allow('Approve') || allow('Reject'))) {
-      b.push(<Button key="v" size="sm" variant="success" icon="check" onClick={() => setAct({ kind: 'verify', cert })}>Verify</Button>)
+      b.push(<Button key="v" size="sm" variant="success-outline" icon="check" onClick={() => setAct({ kind: 'verify', cert })}>Verify</Button>)
       b.push(<Button key="rv" size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject-verify', cert })}>Reject</Button>)
     }
     if (cert.status === 'Verified' && can.approve && (allow('Approve') || allow('Reject'))) {
-      b.push(<Button key="a" size="sm" variant="success" icon="checkCircle" onClick={() => setAct({ kind: 'approve', cert })}>Approve and lock</Button>)
+      b.push(<Button key="a" size="sm" variant="success-outline" icon="checkCircle" onClick={() => setAct({ kind: 'approve', cert })}>Approve and lock</Button>)
       b.push(<Button key="ra" size="sm" variant="danger-outline" icon="x" onClick={() => setAct({ kind: 'reject-approve', cert })}>Reject</Button>)
     }
-    if (['Approved', 'Expired', 'Verified'].includes(cert.status) && can.modify && allow('Approve')) b.push(<Button key="m" size="sm" variant="secondary" icon="edit" onClick={() => setAct({ kind: 'modify', cert })}>Request modification</Button>)
+    if (['Approved', 'Expired', 'Verified'].includes(cert.status) && can.modify && allow('Approve')) b.push(<Button key="m" size="sm" variant="edit-outline" icon="edit" onClick={() => setAct({ kind: 'modify', cert })}>Request modification</Button>)
     if (['Draft', 'Submitted'].includes(cert.status) && (allow('Edit') || allow('Delete'))) b.push(<Button key="d" size="sm" variant="danger-outline" icon="trash" onClick={() => setAct({ kind: 'delete', cert })}>Delete</Button>)
     return b.length ? <div className="flex flex-wrap gap-2 border-t border-line px-4 py-3">{b}</div> : null
   }
@@ -76,7 +76,7 @@ export default function PvcPersonRecord() {
       <PageHeader
         breadcrumbs={[
           { label: 'Police Verification Report (PVC)', to: '/legal/pvc' },
-          { label: 'Police Verification Report (PVC) register', to: '/legal/pvc/persons' },
+          { label: 'Person register', to: '/legal/pvc/persons' },
         ]}
         title={p.name}
         meta={
@@ -108,7 +108,7 @@ export default function PvcPersonRecord() {
               </Button>
             ) : null}
             {allow('Edit') ? (
-              <Button size="sm" variant="secondary" icon={exited ? 'refresh' : 'logOut'} onClick={() => setAct({ kind: exited ? 'reactivate' : 'exit' })}>
+              <Button size="sm" variant={exited ? 'success-outline' : 'danger-outline'} icon={exited ? 'refresh' : 'logOut'} onClick={() => setAct({ kind: exited ? 'reactivate' : 'exit' })}>
                 {exited ? 'Re-activate' : 'Mark exited'}
               </Button>
             ) : null}
@@ -198,9 +198,9 @@ export default function PvcPersonRecord() {
                       {n.acknowledgedBy ? ` · by ${n.acknowledgedBy}` : ''}
                     </p>
                     {allow('Edit') && !['Acknowledged', 'Cancelled'].includes(n.status) ? (
-                      <button type="button" className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setAcking(n)}>
+                      <Button size="sm" variant="brand-outline" icon="check" className="mt-1.5" onClick={() => setAcking(n)}>
                         Record acknowledgement
-                      </button>
+                      </Button>
                     ) : null}
                   </li>
                 ))}
@@ -301,10 +301,10 @@ function RevokeButton({ id, onDone }: { id: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <>
-      <button type="button" className="mt-1 text-xs font-medium text-danger-700 hover:underline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="danger-outline" icon="x" className="mt-1.5" onClick={() => setOpen(true)}>
         Revoke
-      </button>
-      <Modal open={open} onClose={() => setOpen(false)} title="Revoke override" footer={<><Button variant="danger-outline" icon="x" onClick={() => setOpen(false)}>Cancel</Button><Button variant="danger" loading={busy} onClick={async () => { if (reason.trim().length < 3) return; setBusy(true); try { await post(`${PVC_API}/overrides/${enc(id)}/revoke`, { reason: reason.trim() }); setOpen(false); onDone() } catch (e) { toast.error('Could not revoke', errText(e)) } finally { setBusy(false) } }}>Revoke</Button></>}>
+      </Button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Revoke override" footer={<><Button variant="danger-outline" icon="x" onClick={() => setOpen(false)}>Cancel</Button><Button variant="danger" icon="x" loading={busy} onClick={async () => { if (reason.trim().length < 3) return; setBusy(true); try { await post(`${PVC_API}/overrides/${enc(id)}/revoke`, { reason: reason.trim() }); setOpen(false); onDone() } catch (e) { toast.error('Could not revoke', errText(e)) } finally { setBusy(false) } }}>Revoke</Button></>}>
         <Field label="Reason" required htmlFor="rv-reason">
           <Textarea id="rv-reason" rows={3} value={reason} onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setReason(e.target.value)} />
         </Field>
@@ -314,8 +314,8 @@ function RevokeButton({ id, onDone }: { id: string; onDone: () => void }) {
 }
 
 const ACT_META: Record<NonNullable<Act>['kind'], { title: string; button: string; tone: string; needReason: boolean }> = {
-  verify: { title: 'Verify PVC', button: 'Verify', tone: 'success', needReason: false },
-  approve: { title: 'Approve and lock PVC', button: 'Approve and lock', tone: 'success', needReason: false },
+  verify: { title: 'Verify PVC', button: 'Verify', tone: 'primary', needReason: false },
+  approve: { title: 'Approve and lock PVC', button: 'Approve and lock', tone: 'primary', needReason: false },
   'reject-verify': { title: 'Reject PVC', button: 'Reject', tone: 'danger', needReason: true },
   'reject-approve': { title: 'Reject PVC at approval', button: 'Reject', tone: 'danger', needReason: true },
   modify: { title: 'Request modification', button: 'Request modification', tone: 'primary', needReason: true },
@@ -387,7 +387,7 @@ function ActionDialog({ act, person, maxOverrideDays, onClose, onDone }: { act: 
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={m.tone} loading={busy} onClick={submit}>
+          <Button variant={m.tone} icon={m.tone === 'danger' ? 'x' : 'check'} loading={busy} onClick={submit}>
             {m.button}
           </Button>
         </>
@@ -457,7 +457,7 @@ function EditPersonDialog({ open, person, onClose, onDone }: { open: boolean; pe
     }
   }
   return (
-    <Modal open={open} onClose={busy ? undefined : onClose} title="Edit person" description={person.name} footer={<><Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>Cancel</Button><Button loading={busy} onClick={submit}>Save</Button></>}>
+    <Modal open={open} onClose={busy ? undefined : onClose} title="Edit person" description={person.name} footer={<><Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>Cancel</Button><Button icon="check" loading={busy} onClick={submit}>Save</Button></>}>
       <div className="grid gap-3">
         {err ? <Alert>{err}</Alert> : null}
         <Field label="Mobile" htmlFor="ep-mob">
@@ -499,6 +499,7 @@ function AckDialog({ n, onClose, onDone }: { n: Reminder | null; onClose: () => 
             Cancel
           </Button>
           <Button
+            icon="check"
             loading={busy}
             onClick={async () => {
               if (note.trim().length < 3) return setErr('Say how it was acknowledged (phone, visit …)')

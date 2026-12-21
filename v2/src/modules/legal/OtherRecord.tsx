@@ -29,8 +29,7 @@ export default function OtherRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: rq('/legal', a.report) },
-          { label: 'Other documents', to: back },
+          { label: 'Other legal documents', to: back },
         ]}
         title={r.docTitle}
         meta={<StatusPill status={r.status} />}
@@ -57,7 +56,7 @@ export default function OtherRecord() {
               </Button>
             ) : null}
             {pending && a.approve ? (
-              <Button size="sm" variant="success" icon="check" onClick={() => setDecision('Verified')}>
+              <Button size="sm" variant="success-outline" icon="check" onClick={() => setDecision('Verified')}>
                 Verify
               </Button>
             ) : null}
@@ -94,7 +93,7 @@ export default function OtherRecord() {
                     { label: 'Expiry date', value: day(r.expiryDate) },
                   ]),
               { label: 'ATM ID', value: r.atmId },
-              { label: 'Site ID', value: <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
+              { label: 'Site ID', value: <Link to={rq(`/legal/sites/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
               { label: 'FR Name', value: r.franchiseeName },
               { label: 'Mobile number', value: r.mobileNumber },
               { label: 'Model', value: r.model },
@@ -199,7 +198,7 @@ function DecisionModal({ rec, decision, onClose, onDone }: { rec: OtherRec; deci
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={verify ? 'success' : 'danger'} icon={verify ? 'check' : 'x'} loading={busy} onClick={submit}>
+          <Button icon={verify ? 'check' : 'send'} loading={busy} onClick={submit}>
             {verify ? 'Verify' : 'Return'}
           </Button>
         </>

@@ -202,7 +202,7 @@ export default function SiteRegister() {
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: rq('/legal', a.report) }]}
+        breadcrumbs={[{ label: 'Legal documents', to: rq('/legal/documents', a.report) }]}
         title="Legal sites"
         meta={
           list.data ? (
@@ -320,14 +320,14 @@ export default function SiteRegister() {
             loading={list.loading && !list.data}
             rows={pageRows}
             rowKey={(r: R) => r.siteId}
-            onRowClick={(r: R) => navigate(rq(`/legal/${enc(r.siteId)}`, a.report))}
+            onRowClick={(r: R) => navigate(rq(`/legal/sites/${enc(r.siteId)}`, a.report))}
             minWidth={1240}
             empty={
               <EmptyState
                 icon={filtered ? 'search' : 'building'}
                 title={filtered ? 'No matching sites' : 'No sites yet'}
                 description={filtered ? 'Try another search or filter.' : 'Sites appear here as soon as they are created in Site master.'}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : null}
+                action={filtered ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : null}
               />
             }
             columns={pickColumns(pick, [
@@ -349,7 +349,7 @@ export default function SiteRegister() {
                 header: sh('Site ID', 'site'),
                 cell: (r: R) => (
                   <span className="block">
-                    <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={rq(`/legal/sites/${enc(r.siteId)}`, a.report)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
                     <span className="block whitespace-nowrap text-caption text-muted tabular-nums">

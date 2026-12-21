@@ -148,8 +148,8 @@ export const NAV: NavGroup[] = [
     icon: 'scale',
     tile: 'bg-indigo-500',
     links: [
-      c('/legal', 'Legal documents', 'scale', 'loi affidavit agreement pvc cheques'),
-      c('/legal/fm-checks', 'FM checks', 'checkCircle', 'fm cheques'),
+      { ...c('/legal/documents', 'Legal documents', 'scale', 'loi affidavit agreement pvc cheques'), also: ['/legal'] },
+      c('/legal/cheques', 'FM checks', 'checkCircle', 'fm cheques'),
     ],
   },
   {

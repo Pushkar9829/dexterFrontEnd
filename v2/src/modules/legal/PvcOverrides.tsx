@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { get } from '@/lib/api'
 import { downloadCsv } from '@/lib/export'
 import { useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, Select } from '~/ds/ui'
+import { CRISP_CARD, CRISP_SCOPE, Badge, Button, Card, DataTable, EmptyState, ErrorState, PageHeader, Pagination, Select } from '~/ds/ui'
 import { useApi } from '~/lib/useApi'
 import { usePageSize, useUrlFilters } from '~/lib/listState'
 import { PageSwitch } from '~/shell/PageSwitch'
@@ -21,30 +21,37 @@ export default function PvcOverrides() {
   const exportCsv = () =>
     downloadCsv('pvc-override-report', ['Override', 'Person', 'Person type', 'Franchise', 'Type', 'Reason', 'Start', 'End', 'Approved by', 'Status', 'Revoked'], rows.map((o) => [o.overrideId, o.person?.name ?? o.personId, o.person?.personType ?? '', o.person?.franchiseName ?? '', o.kind, o.reason, o.startDate, o.endDate, o.approvedBy?.name ?? '', o.status, o.revoked ? `${o.revoked.name}: ${o.revoked.reason}` : '']))
   return (
-    <div data-fill className="flex min-h-0 flex-1 flex-col">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
-        title="Police Verification Report (PVC) overrides"
+        title="Overrides"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
-              <Badge>{rows.length} {rows.length === 1 ? 'override' : 'overrides'}</Badge>
               {active ? <Badge tone="warning">{active} active</Badge> : null}
             </span>
           ) : null
         }
         singleLine
-        actions={allow('Export') ? <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>Export CSV</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/overrides" />
-      <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 py-2">
-          <Select className="w-44" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <div className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[#dfe5ee] px-3 py-2.5 sm:px-4">
+          <p className="shrink-0 text-body whitespace-nowrap text-muted">
+            <span className="font-semibold text-ink tabular-nums">{rows.length.toLocaleString('en-IN')}</span> {rows.length === 1 ? 'override' : 'overrides'}
+          </p>
+          <span className="flex-1" />
+          <Select className="w-44! shrink-0" value={values.status} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ status: e.target.value })} aria-label="Status">
             <option value="">Any status</option>
             {['Active', 'Scheduled', 'Expired', 'Revoked'].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </Select>
+          {allow('Export') ? (
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} disabled={!rows.length}>
+              Export CSV
+            </Button>
+          ) : null}
         </div>
         {list.error && !list.data ? (
           <ErrorState message={list.error} onRetry={list.reload} />

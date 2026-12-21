@@ -46,7 +46,7 @@ export function entityHref(id?: string, label?: string): string | undefined {
   if (/^LEG-\d+$/.test(v)) {
     // a legal document opens under its site; the site id is part of the label ("Franchise · SITE-…")
     const site = /SITE-[A-Z0-9-]+/i.exec(label ?? '')?.[0]
-    return site ? `/legal/${encodeURIComponent(site.toUpperCase())}/documents/${enc}` : undefined
+    return site ? `/legal/sites/${encodeURIComponent(site.toUpperCase())}/documents/${enc}` : undefined
   }
   if (/^(ATM|FIN|LEG)-\d{4}-\d+$/.test(v)) return `/email/case/${enc}` // tracker ids: the case mailbox
   if (/^BAT-/.test(v)) return `/finance/payouts/monthly/${enc}`

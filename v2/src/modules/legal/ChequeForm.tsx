@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { get, patch, post } from '@/lib/api'
-import { CRISP_SCOPE, Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Textarea } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { useApi } from '~/lib/useApi'
 import { useMasterOptions } from '~/lib/masters'
@@ -140,8 +140,7 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
     <form onSubmit={submit} data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: '/legal' },
-          { label: 'Cheques', to: CHEQUE_BASE },
+          { label: 'Cheques (FM checks)', to: CHEQUE_BASE },
           ...(rec ? [{ label: `Cheque collection · ${rec.siteId}`, to: `${CHEQUE_BASE}/${enc(rec.chequeId)}` }] : []),
         ]}
         title={rec ? 'Edit cheque record' : 'New cheque record'}
@@ -337,14 +336,14 @@ function ChequeFormBody({ rec }: { rec: ChequeRec | null }) {
           </div>
         </Card>
         {/* 19.12.2026: Cancel / save pinned to the bottom while the sections scroll (as the HR forms' bottom bar) */}
-        <Card className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3">
-          <Button size="sm" icon="x" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy} variant="danger-outline">
+        <div className={FORM_BAR}>
+          <Button icon="x" onClick={() => navigate(rec ? `${CHEQUE_BASE}/${enc(rec.chequeId)}` : CHEQUE_BASE)} disabled={busy} variant="danger-outline">
             Cancel
           </Button>
-          <Button type="submit" size="sm" icon="check" loading={busy} disabled={!allowed}>
+          <Button type="submit" icon="check" loading={busy} disabled={!allowed}>
             {rec ? 'Save changes' : 'Create record'}
           </Button>
-        </Card>
+        </div>
       </div>
     </form>
   )

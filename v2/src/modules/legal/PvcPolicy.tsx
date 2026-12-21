@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { put } from '@/lib/api'
 import { useAccess } from '@/lib/access'
 import { ROLES, type Role } from '@/lib/rbac'
-import { Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Switch } from '~/ds/ui'
+import { CRISP_SCOPE, FORM_BAR, Alert, Button, Card, CardHeader, ErrorState, Field, Input, Loading, PageHeader, Select, Switch } from '~/ds/ui'
 import { useToast } from '~/ds/useToast'
 import { PageSwitch } from '~/shell/PageSwitch'
 import { PERSON_TYPES, PVC_API, PVC_PAGES, usePvcPolicy, usePvcRoles, type Policy } from './pvc'
@@ -90,12 +90,11 @@ export default function PvcPolicy() {
   )
   const roleChecks = (k: 'verifierRoles' | 'approverRoles' | 'overrideRoles') => checks(STAFF_ROLES.map((r) => [r, r]), f[k], (v) => set(k, v as Role[]), ro || rolesManaged)
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
-        title="Police Verification Report (PVC) policy"
+        title="Policy"
         meta={f.updatedAt ? <span className="truncate text-xs text-muted">Last changed {when(f.updatedAt)}{f.updatedBy ? ` by ${f.updatedBy}` : ''}</span> : null}
-        actions={can.admin ? <Button size="sm" icon="check" loading={busy} onClick={save}>Save policy</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/policy" />
       {ro ? (
@@ -188,6 +187,13 @@ export default function PvcPolicy() {
           </div>
         </Card>
       </div>
+      {can.admin ? (
+        <div className={`${FORM_BAR} mt-4 justify-end [&>*:first-child]:mr-0!`}>
+          <Button icon="check" loading={busy} onClick={save}>
+            Save policy
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

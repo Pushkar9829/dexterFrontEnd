@@ -279,7 +279,7 @@ export const currentVersion = (d: LegalDoc) => d.versions.find((v) => v.version 
 export const pendingUpload = (d: LegalDoc) => d.uploads.find((u) => u.version === d.version && !u.decision)
 /** POST /legal/docs/:id/reminder: notifies the franchisee app users (logged as an event). */
 export const sendReminder = (docId: string) => post<{ sent: number; text: string }>(`/legal/docs/${enc(docId)}/reminder`)
-export const docPath = (d: Pick<LegalDoc, 'siteId' | 'docId'>) => `/legal/${enc(d.siteId)}/documents/${enc(d.docId)}`
+export const docPath = (d: Pick<LegalDoc, 'siteId' | 'docId'>) => `/legal/sites/${enc(d.siteId)}/documents/${enc(d.docId)}`
 
 /** What the franchisee still has to do for a document (summary + reminders). */
 export function pendingLine(d: LegalDoc) {
@@ -358,8 +358,9 @@ export function FileButton({ file, label = 'View', size = 'sm' }: { file: { file
   return (
     <Button
       size={size}
-      variant="secondary"
+      variant="brand-outline"
       icon="eye"
+      aria-label={label ? undefined : `View ${file.name}`}
       loading={busy}
       onClick={() => {
         setBusy(true)
@@ -584,7 +585,7 @@ export function DeleteDialog({ open, what, onClose, onDelete }: { open: boolean;
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy} data-autofocus>
             Cancel
           </Button>
-          <Button variant="danger" loading={busy} onClick={submit}>
+          <Button variant="danger" icon="trash" loading={busy} onClick={submit}>
             Delete
           </Button>
         </>
@@ -806,7 +807,7 @@ export function EventsCard({ events, exportName, showVersions = true, initialVer
 
 function SortButton({ label, on, dir, onClick }: { label: string; on: boolean; dir: 'asc' | 'desc'; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 whitespace-nowrap hover:text-brand-900" aria-label={`Sort by ${label.toLowerCase()}`}>
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 tracking-[inherit] whitespace-nowrap uppercase hover:text-brand-900" aria-label={`Sort by ${label.toLowerCase()}`}>
       {label}
       <Icon name={on ? 'chevronDown' : 'chevronsUpDown'} size={12} className={on && dir === 'asc' ? 'rotate-180' : on ? '' : 'opacity-50'} />
     </button>

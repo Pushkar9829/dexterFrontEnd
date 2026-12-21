@@ -75,7 +75,6 @@ export default function OtherList() {
     // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters, Export); pinned Actions
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title="Other legal documents"
         meta={
           list.data ? (
@@ -161,7 +160,7 @@ export default function OtherList() {
                 icon={filtered || values.status ? 'search' : 'folder'}
                 title={filtered || values.status ? 'No matching documents' : 'No other legal documents yet'}
                 description={filtered ? 'Try another search or filter.' : 'Record bank mandates, powers of attorney, NOCs, deeds and similar documents per site.'}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${OTHER_BASE}/new`} size="sm" icon="plus">New document</LinkButton> : null}
+                action={filtered ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${OTHER_BASE}/new`} size="sm" icon="plus">New document</LinkButton> : null}
               />
             }
             columns={pickColumns(pick, [

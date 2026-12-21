@@ -15,7 +15,7 @@ export const MODULE_SCREEN: Record<string, string> = {
   Projects: '/projects/active',
   'Site Installation': '/projects/installation',
   Onboarding: '/franchise/registrations',
-  Legal: '/legal',
+  Legal: '/legal/documents',
   Finance: '/finance',
   'Work Management': '/tasks/my',
   'Reports & MIS': '/reports',

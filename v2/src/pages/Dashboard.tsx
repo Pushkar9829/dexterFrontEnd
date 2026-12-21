@@ -40,7 +40,7 @@ const KPI: Record<string, { icon: string; to: string; tone: string; label?: stri
 const KPI_ORDER = ['approvals', 'complaints', 'tasks', 'atms', 'franchises', 'users']
 
 const APPROVALS: { key: keyof NonNullable<Summary['approvals']>; label: string; to: string }[] = [
-  { key: 'legal', label: 'Legal documents', to: '/legal' },
+  { key: 'legal', label: 'Legal documents', to: '/legal/documents' },
   { key: 'installations', label: 'Site installations', to: '/projects/installation' },
   { key: 'applications', label: 'Franchise applications', to: '/franchise/registrations' },
   { key: 'franchises', label: 'Franchise network approval', to: '/franchise/onboarding/approvals?tab=Franchises' },
@@ -127,7 +127,7 @@ export default function Dashboard() {
           : s && !s.kpis
             ? [
                 <StatCard key="s" label="My ATM sites" value={nf(s.sites)} hint={`${nf(s.operational)} operational`} icon="atm" tone="teal" to="/projects/site-master" />,
-                <StatCard key="l" label="Legal actions" value={nf(s.legalActionsPending)} hint="Documents to sign or upload" icon="scale" tone="warning" to="/legal" />,
+                <StatCard key="l" label="Legal actions" value={nf(s.legalActionsPending)} hint="Documents to sign or upload" icon="scale" tone="warning" to="/legal/documents" />,
                 <StatCard key="i" label="Installations" value={nf(s.installationsInProgress)} hint="In progress" icon="wrench" tone="info" to="/projects/installation" />,
                 <StatCard key="b" label="Unread announcements" value={nf(s.unreadBroadcasts)} hint="From Dexter India" icon="megaphone" tone="brand" to="/notifications" />,
               ]

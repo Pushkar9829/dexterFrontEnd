@@ -68,9 +68,9 @@ export const NAV_DESC: Record<string, string> = {
   '/finance/hr-payments': 'Employee payments, allowances and deductions',
   '/system-configuration/company-settings': 'Company, GSTIN and bank details',
   // Legal
-  '/legal': 'LOI, affidavits and agreements',
-  '/legal/data': 'Legal status by site',
-  '/legal/fm-checks': 'FM cheques',
+  '/legal/documents': 'LOI, affidavits and agreements',
+  '/legal/sites': 'Legal status by site',
+  '/legal/cheques': 'FM cheques',
   '/legal/other-documents': 'Other legal paperwork',
   '/legal/pvc': 'PVC compliance, persons, reminders and policy',
   // People

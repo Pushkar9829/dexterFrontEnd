@@ -27,8 +27,7 @@ export default function ChequeRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: rq('/legal', a.report) },
-          { label: 'Cheques', to: back },
+          { label: 'Cheques (FM checks)', to: back },
         ]}
         title={`Cheque collection · ${r.siteId}`}
         meta={<StatusPill status={r.acknowledgement} />}
@@ -54,7 +53,7 @@ export default function ChequeRecord() {
             <CardHeader title="Site and franchise" icon="atm" description={r.chequeId} />
             <DetailList
               items={[
-                { label: 'Site ID', value: <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
+                { label: 'Site ID', value: <Link to={rq(`/legal/sites/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
                 { label: 'ATM ID', value: r.atmId },
                 { label: 'FR name', value: r.franchiseeName },
                 { label: 'Mobile number', value: r.mobileNumber },

@@ -29,17 +29,19 @@ export default function PvcRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: rq('/legal', a.report) },
-          { label: 'Police verification (PVC)', to: back },
+          { label: 'Police Verification Report (PVC)', to: back },
         ]}
         title={r.siteId ? `PVC · ${r.siteId}` : r.pvcId}
-        meta={<StatusPill status={r.status} />}
+        meta={
+          <span className="flex items-center gap-1.5">
+            <StatusPill status={r.status} />
+            {locked ? <Badge>Locked</Badge> : null}
+          </span>
+        }
         actions={
           <>
-            {a.download && r.fileName ? <FileButton file={{ fileId: r.fileId, name: r.fileName }} label="View certificate" /> : null}
-            {locked ? <Badge>Locked</Badge> : null}
             {locked && a.approve ? (
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => setModifying(true)}>
+              <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setModifying(true)}>
                 Request modification
               </Button>
             ) : null}
@@ -62,12 +64,12 @@ export default function PvcRecord() {
           This PVC is {r.status === 'Expired' ? 'expired' : 'approved'} and locked: it cannot be edited or deleted. A Legal approver can request a modification, which keeps the current version in the history and reopens the record.
         </Alert>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <CardHeader title="Certificate details" icon="shield" description={r.pvcId} />
           <DetailList
             items={[
-              { label: 'Site ID', value: <Link to={rq(`/legal/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
+              { label: 'Site ID', value: <Link to={rq(`/legal/sites/${enc(r.siteId)}`, a.report)} className="text-brand-700 hover:underline">{r.siteId}</Link> },
               { label: 'ATM ID', value: r.atmId },
               { label: 'Franchise name', value: r.franchiseName },
               { label: 'Mobile number', value: r.mobileNumber },
@@ -161,7 +163,7 @@ function RequestModification({ open, pvcId, onClose, onDone }: { open: boolean; 
           <Button variant="danger-outline" icon="x" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button loading={busy} onClick={submit}>
+          <Button icon="send" loading={busy} onClick={submit}>
             Request modification
           </Button>
         </>

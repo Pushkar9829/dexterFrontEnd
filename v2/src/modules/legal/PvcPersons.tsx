@@ -53,7 +53,7 @@ export default function PvcPersons() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
-        title="Police Verification Report (PVC) register"
+        title="Person register"
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">

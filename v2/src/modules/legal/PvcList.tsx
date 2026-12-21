@@ -82,8 +82,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       {embedded ? null : (
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
-        title={a.report ? 'PVC status report' : 'Police verification (PVC)'}
+        title={a.report ? 'PVC status report' : 'Police Verification Report (PVC)'}
         meta={
           list.data ? (
             <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -98,6 +97,12 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
             <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
               Refresh
             </Button>
+            {/* 21.12.2026: no tabs here (client 14.12.2026); this opens Compliance, Persons, Reminders, Overrides and Policy */}
+            {a.franchisee ? null : (
+              <LinkButton to="/legal/pvc/persons" variant="brand-outline" size="sm" icon="shield">
+                Persons & compliance
+              </LinkButton>
+            )}
             {a.create ? (
               <LinkButton to="/legal/pvc/new" size="sm" icon="plus">
                 New PVC
@@ -180,7 +185,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 icon={filtered ? 'search' : 'shield'}
                 title={filtered ? 'No matching PVC records' : 'No PVC records yet'}
                 description={filtered ? 'Try another search or filter.' : 'Record each police verification certificate with its issue and expiry dates.'}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to="/legal/pvc/new" size="sm" icon="plus">New PVC</LinkButton> : null}
+                action={filtered ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to="/legal/pvc/new" size="sm" icon="plus">New PVC</LinkButton> : null}
               />
             }
             columns={pickColumns(pick, [
@@ -192,7 +197,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 header: 'ATM ID & Site ID',
                 cell: (r: PvcRec) => (
                   <span className="block">
-                    <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={rec(r)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {r.siteId ? r.atmId || 'ATM pending' : `${r.type ?? 'Person'} · no site`}
                     </Link>
                     <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{r.siteId || r.personId || ''}</span>
@@ -236,7 +241,7 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                 cell: (r: PvcRec) =>
                   r.status === 'Not Generated' ? (
                     a.edit ? (
-                      <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" variant="secondary" icon="plus">
+                      <LinkButton to={`/legal/pvc/${enc(r.pvcId)}/edit`} size="sm" variant="brand-outline" icon="plus">
                         Generate
                       </LinkButton>
                     ) : (

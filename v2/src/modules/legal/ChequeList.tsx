@@ -20,7 +20,7 @@ export const CHEQUE_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor', 'Party Ven
 export const CHEQUE_NEW_TYPES = ['FR', 'SMF', 'MF', 'Employee', 'Vendor']
 export const CHEQUE_DISPATCH_TO = ['Hitachi', 'BOI', 'BOB']
 export const CHEQUE_ACK = ['Acknowledged', 'Pending', 'Received', 'Rejected']
-export const CHEQUE_BASE = '/legal/fm-checks'
+export const CHEQUE_BASE = '/legal/cheques'
 const FILTERS = ['q', 'ack', 'type', 'franchise', 'bank', 'frFrom', 'frTo', 'bankFrom', 'bankTo'] as const
 
 /** Cheques report (FM checks): cheque collections per site (GET /legal/cheques). */
@@ -80,7 +80,6 @@ export default function ChequeList() {
     // 19.12.2026 (design system): crisp page; one-line toolbar (count, status, search, Filters, Export); pinned Actions
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        breadcrumbs={[{ label: 'Legal documents', to: a.report ? '/legal?source=report' : '/legal' }]}
         title={a.report ? 'FM cheques report' : 'Cheques (FM checks)'}
         meta={
           list.data ? (
@@ -171,7 +170,7 @@ export default function ChequeList() {
                 icon={filtered || values.ack ? 'search' : 'banknote'}
                 title={filtered || values.ack ? 'No matching cheque records' : 'No cheque records yet'}
                 description={filtered ? 'Try another search or filter.' : 'Record each cheque collection with its POD details and scans.'}
-                action={filtered ? <Button variant="secondary" size="sm" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">New cheque record</LinkButton> : null}
+                action={filtered ? <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>Clear filters</Button> : a.create ? <LinkButton to={`${CHEQUE_BASE}/new`} size="sm" icon="plus">New cheque record</LinkButton> : null}
               />
             }
             columns={pickColumns(pick, [
@@ -183,7 +182,7 @@ export default function ChequeList() {
                 header: 'Site ID & ATM ID',
                 cell: (r: ChequeRec) => (
                   <span className="block">
-                    <Link to={rec(r)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                    <Link to={rec(r)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                       {r.siteId}
                     </Link>
                     <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{r.atmId || 'ATM pending'}</span>

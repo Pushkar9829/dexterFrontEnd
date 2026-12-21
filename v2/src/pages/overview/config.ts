@@ -90,7 +90,7 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
     sources: { sites: q('/sites/overview'), proj: q('/projects/summary'), apps: q('/onboarding/applications', { limit: 1 }) },
     stats: [
       { from: 'sites', label: 'ATM sites', icon: 'atm', tone: 'teal', to: '/projects/site-master', value: (d) => nf(d.total), hint: (d) => `${nf(d.operational)} operational` },
-      { from: 'sites', label: 'Legal complete', icon: 'scale', to: '/legal', value: (d) => nf(d.legalComplete), hint: (d) => `${pct(d.legalComplete, d.total)} of sites` },
+      { from: 'sites', label: 'Legal complete', icon: 'scale', to: '/legal/documents', value: (d) => nf(d.legalComplete), hint: (d) => `${pct(d.legalComplete, d.total)} of sites` },
       { from: 'sites', label: 'Account mapped', icon: 'landmark', to: '/finance/settlement-bank', value: (d) => nf(d.accountMapped), hint: (d) => `${pct(d.accountMapped, d.total)} of sites` },
       // Submitted applications (Under review / KYC pending): their sites are created on approval.
       { from: 'apps', label: 'Sites awaiting approval', icon: 'clock', tone: 'warning', to: '/franchise/onboarding/approvals?tab=Applications', value: (d) => nf((d.counts?.['Under review'] ?? 0) + (d.counts?.['KYC pending'] ?? 0)), hint: () => 'Applications under review or KYC' },
@@ -193,17 +193,17 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
   Legal: {
     sources: { legal: q('/legal/overview') },
     stats: [
-      { from: 'legal', label: 'Action required', icon: 'scale', tone: 'warning', to: '/legal', value: (d) => nf(d.byStatus?.['Action Required'] ?? 0), hint: (d) => `${nf(d.byStatus?.['Under Review'] ?? 0)} under review` },
-      { from: 'legal', label: 'Overdue', icon: 'clock', tone: 'warning', to: '/legal', value: (d) => nf(d.overdue) },
-      { from: 'legal', label: 'Sites cleared', icon: 'checkCircle', tone: 'success', to: '/legal/data', value: (d) => nf(d.sitesCleared), hint: (d) => `of ${nf(d.sites)} sites (${pct(d.sitesCleared, d.sites)})` },
-      { from: 'legal', label: 'Cheques to acknowledge', icon: 'fileText', to: '/legal/fm-checks', value: (d) => nf(d.chequesPendingAck), hint: (d) => `${nf(d.cheques)} cheques` },
+      { from: 'legal', label: 'Action required', icon: 'scale', tone: 'warning', to: '/legal/documents', value: (d) => nf(d.byStatus?.['Action Required'] ?? 0), hint: (d) => `${nf(d.byStatus?.['Under Review'] ?? 0)} under review` },
+      { from: 'legal', label: 'Overdue', icon: 'clock', tone: 'warning', to: '/legal/documents', value: (d) => nf(d.overdue) },
+      { from: 'legal', label: 'Sites cleared', icon: 'checkCircle', tone: 'success', to: '/legal/sites', value: (d) => nf(d.sitesCleared), hint: (d) => `of ${nf(d.sites)} sites (${pct(d.sitesCleared, d.sites)})` },
+      { from: 'legal', label: 'Cheques to acknowledge', icon: 'fileText', to: '/legal/cheques', value: (d) => nf(d.chequesPendingAck), hint: (d) => `${nf(d.cheques)} cheques` },
       { from: 'legal', label: 'Police verification expiring', icon: 'shield', tone: 'info', to: '/legal/pvc', value: (d) => nf(d.pvcExpiringIn30Days), hint: () => 'In the next 30 days' },
       { from: 'legal', label: 'Other documents to review', icon: 'inbox', to: '/legal/other-documents', value: (d) => nf(d.otherDocsPendingReview) },
     ],
     bars: [
-      { from: 'legal', title: 'Documents by status', icon: 'scale', to: '/legal', items: (d) => bars(d.byStatus) },
-      { from: 'legal', title: 'Documents by type', icon: 'fileText', to: '/legal', items: (d) => bars(countSum((d.byKind ?? []).map((k: Data) => ({ ...k, kind: KIND[k.kind] ?? k.kind })), 'kind', 'count')) },
-      { from: 'legal', title: 'Waiting for action, by type', icon: 'alertCircle', to: '/legal', items: (d) => bars(countSum((d.byKind ?? []).filter((k: Data) => k.status === 'Action Required' || k.status === 'Resubmission Required').map((k: Data) => ({ ...k, kind: KIND[k.kind] ?? k.kind })), 'kind', 'count')) },
+      { from: 'legal', title: 'Documents by status', icon: 'scale', to: '/legal/documents', items: (d) => bars(d.byStatus) },
+      { from: 'legal', title: 'Documents by type', icon: 'fileText', to: '/legal/documents', items: (d) => bars(countSum((d.byKind ?? []).map((k: Data) => ({ ...k, kind: KIND[k.kind] ?? k.kind })), 'kind', 'count')) },
+      { from: 'legal', title: 'Waiting for action, by type', icon: 'alertCircle', to: '/legal/documents', items: (d) => bars(countSum((d.byKind ?? []).filter((k: Data) => k.status === 'Action Required' || k.status === 'Resubmission Required').map((k: Data) => ({ ...k, kind: KIND[k.kind] ?? k.kind })), 'kind', 'count')) },
     ],
   },
 

@@ -173,7 +173,7 @@ export default function LegalDocuments() {
       header: kind === 'AGR' ? 'ATM ID & Site Code' : 'ATM ID & Site ID',
       cell: (d: LegalDoc) => (
         <span className="block">
-          <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+          <Link to={rq(`/legal/sites/${enc(d.siteId)}`, a.report)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
             {d.atmId || 'ATM pending'}
           </Link>
           <span className="block whitespace-nowrap text-caption text-muted tabular-nums">{d.siteId}</span>
@@ -257,11 +257,11 @@ export default function LegalDocuments() {
             <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
               Refresh
             </Button>
-            <LinkButton to={rq('/legal/data', a.report)} variant="secondary" size="sm" icon="building">
+            <LinkButton to={rq('/legal/sites', a.report)} variant="brand-outline" size="sm" icon="building">
               Sites
             </LinkButton>
             {kind === 'PVC' && !fr ? (
-              <LinkButton to="/legal/pvc/persons" variant="secondary" size="sm" icon="shield">
+              <LinkButton to="/legal/pvc/persons" variant="brand-outline" size="sm" icon="shield">
                 Persons & compliance
               </LinkButton>
             ) : null}
@@ -352,7 +352,7 @@ export default function LegalDocuments() {
                 description={filtered ? 'Try another search or filter.' : fr ? 'Documents shared with your franchise show up here.' : 'Share an original for signature, or upload a signed copy received from the franchisee.'}
                 action={
                   filtered ? (
-                    <Button variant="secondary" size="sm" onClick={clearAll}>
+                    <Button variant="secondary" size="sm" icon="x" onClick={clearAll}>
                       Clear filters
                     </Button>
                   ) : null
@@ -377,7 +377,7 @@ export default function LegalDocuments() {
                   const s = sites.get(d.siteId)
                   return (
                     <span className="block min-w-0">
-                      <Link to={rq(`/legal/${enc(d.siteId)}`, a.report)} className="block font-medium text-ink tabular-nums hover:text-brand-700">
+                      <Link to={rq(`/legal/sites/${enc(d.siteId)}`, a.report)} className="block font-medium whitespace-nowrap text-ink tabular-nums hover:text-brand-700">
                         {d.siteId}
                       </Link>
                       <span className="block max-w-[16rem] truncate text-caption text-muted" title={s ? [s.location, s.district, s.state].filter(Boolean).join(', ') : undefined}>

@@ -59,7 +59,7 @@ export default function DocumentRecord() {
 
   if (res.error && !doc) return <ErrorState message={res.error} onRetry={res.reload} />
   if (!doc) return <Loading />
-  if (doc.siteId !== siteId) return <Navigate to={`/legal/${enc(doc.siteId)}/documents/${enc(doc.docId)}${params.toString() ? `?${params}` : ''}`} replace />
+  if (doc.siteId !== siteId) return <Navigate to={`/legal/sites/${enc(doc.siteId)}/documents/${enc(doc.docId)}${params.toString() ? `?${params}` : ''}`} replace />
 
   const m = DOC_META[doc.kind]
   const cur = currentVersion(doc)
@@ -129,8 +129,9 @@ export default function DocumentRecord() {
     <div data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[
-          { label: 'Legal documents', to: rq('/legal', a.report) },
-          { label: doc.siteId, to: rq(`/legal/${enc(doc.siteId)}`, a.report) },
+          { label: 'Legal documents', to: rq('/legal/documents', a.report) },
+          { label: 'Legal sites', to: rq('/legal/sites', a.report) },
+          { label: doc.siteId, to: rq(`/legal/sites/${enc(doc.siteId)}`, a.report) },
         ]}
         title={`${m.title} · ${doc.version}`}
         meta={<StatusPill status={doc.status} />}
@@ -180,7 +181,7 @@ export default function DocumentRecord() {
             a.approve || a.reject ? (
               <span className="flex shrink-0 gap-2">
                 {a.approve ? (
-                  <Button size="sm" variant="success" icon="check" onClick={() => setReview('Approved')}>
+                  <Button size="sm" variant="success-outline" icon="check" onClick={() => setReview('Approved')}>
                     Approve
                   </Button>
                 ) : null}
@@ -234,7 +235,7 @@ export default function DocumentRecord() {
                   {
                     label: 'Site ID',
                     value: (
-                      <Link to={rq(`/legal/${enc(doc.siteId)}`, a.report)} className="text-brand-700 hover:underline">
+                      <Link to={rq(`/legal/sites/${enc(doc.siteId)}`, a.report)} className="text-brand-700 hover:underline">
                         {doc.siteId}
                       </Link>
                     ),
@@ -505,7 +506,7 @@ function CourierTab({ doc, canEdit, onAdd, onUpdate }: { doc: LegalDoc; canEdit:
             header: 'Actions',
             cell: (c: CourierEntry) =>
               canEdit ? (
-                <Button size="sm" variant="secondary" icon="edit" onClick={() => onUpdate(c)}>
+                <Button size="sm" variant="edit-outline" icon="edit" onClick={() => onUpdate(c)}>
                   Update status
                 </Button>
               ) : null,
@@ -522,5 +523,5 @@ export function DocumentAuditRedirect() {
   const [params] = useSearchParams()
   const q = new URLSearchParams(params)
   q.set('tab', 'history')
-  return <Navigate to={`/legal/${enc(siteId)}/documents/${enc(docId)}?${q}`} replace />
+  return <Navigate to={`/legal/sites/${enc(siteId)}/documents/${enc(docId)}?${q}`} replace />
 }

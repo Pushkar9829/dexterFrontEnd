@@ -79,13 +79,13 @@ export default function PvcCompliance() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         breadcrumbs={[{ label: 'Police Verification Report (PVC)', to: '/legal/pvc' }]}
-        title="Police Verification Report (PVC) compliance"
+        title="Compliance dashboard"
         meta={d ? <Badge tone={d.rate >= 95 ? 'success' : d.rate >= 80 ? 'warning' : 'danger'}>{d.rate.toFixed(2)}% compliant</Badge> : null}
         singleLine
         actions={can.admin ? <Button variant="secondary" size="sm" icon="refresh" onClick={runNow}>Run PVC check now</Button> : null}
       />
       <PageSwitch items={PVC_PAGES} active="/legal/pvc/compliance" />
-      <Card className="mb-3 grid shrink-0 grid-cols-6 divide-x divide-line overflow-hidden xl:grid-cols-12">
+      <Card className="mb-3 grid shrink-0 grid-cols-6 divide-x divide-line overflow-hidden">
         {kpis.map((k) => (
           <Link key={k.label} to={k.to} title={k.hint ? `${k.label} · ${k.hint}` : k.label} className="min-w-0 px-2.5 py-1.5 transition hover:bg-sunken">
             <span className="block truncate text-caption text-muted">{k.label}</span>
@@ -93,9 +93,10 @@ export default function PvcCompliance() {
           </Link>
         ))}
       </Card>
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
-        <Card className="self-start">
-          <CardHeader title="Expiry report" icon="calendar" description="Approved PVCs by days left" />
+      {/* 21.12.2026: expiry and person type side by side, franchises full width below (no empty column beside the tables) */}
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
+        <Card className="overflow-hidden">
+          <CardHeader title="Expiry report" icon="calendar" description="By days left" />
           <ul className="divide-y divide-line text-body">
             {(['0-7', '8-15', '16-30', '31-60', 'expired'] as const).map((b) => (
               <li key={b} className="flex items-center justify-between px-4 py-1.5">
@@ -105,16 +106,14 @@ export default function PvcCompliance() {
             ))}
           </ul>
         </Card>
-        <div className="grid min-h-0 gap-3 lg:grid-rows-2">
-          <Card className="flex min-h-56 flex-col overflow-hidden">
-            <CardHeader title="Compliance by franchise" icon="building" description="Franchisee, master franchisee and franchise staff records" />
-            <DataTable loading={loading} rows={d?.byFranchise ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="building" title="No franchise persons yet" />} columns={groupCols('Franchise', (g) => `${P}?frId=${enc(g.key)}`)} />
-          </Card>
-          <Card className="flex min-h-56 flex-col overflow-hidden">
-            <CardHeader title="Compliance by person type" icon="users" />
-            <DataTable loading={loading} rows={d?.byPersonType ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="users" title="No PVC-mandatory persons yet" />} columns={groupCols('Person type', (g) => `${P}?personType=${enc(g.key)}`)} />
-          </Card>
-        </div>
+        <Card className="flex min-h-56 flex-col overflow-hidden">
+          <CardHeader title="Compliance by person type" icon="users" />
+          <DataTable loading={loading} rows={d?.byPersonType ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="users" title="No PVC-mandatory persons yet" />} columns={groupCols('Person type', (g) => `${P}?personType=${enc(g.key)}`)} />
+        </Card>
+        <Card className="flex min-h-56 flex-col overflow-hidden lg:col-span-2">
+          <CardHeader title="Compliance by franchise" icon="building" description="Franchisee, master franchisee and franchise staff records" />
+          <DataTable loading={loading} rows={d?.byFranchise ?? []} rowKey={(g: Group) => g.key} minWidth={640} empty={<EmptyState icon="building" title="No franchise persons yet" />} columns={groupCols('Franchise', (g) => `${P}?frId=${enc(g.key)}`)} />
+        </Card>
       </div>
     </div>
   )
