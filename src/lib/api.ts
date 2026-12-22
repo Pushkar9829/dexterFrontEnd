@@ -18,6 +18,7 @@ let tokens: Tokens | null = (() => {
 })()
 
 export function setTokens(t: { accessToken: string; refreshToken: string; expiresIn: number } | null) {
+  forgetReads()
   tokens = t ? { accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: Date.now() + t.expiresIn * 1000 } : null
   try {
     if (tokens) localStorage.setItem(TK, JSON.stringify(tokens))
@@ -98,14 +99,19 @@ function adoptNewerTokens(): boolean {
   }
 }
 /** One tab at a time (Web Locks: https and localhost); browsers without it just run. */
-const oneTabAtATime = <T>(fn: () => Promise<T>): Promise<T> => (navigator.locks ? (navigator.locks.request('dexter.api.refresh', fn) as Promise<T>) : fn())
+const oneTabAtATime = <T>(fn: () => Promise<T>): Promise<T> =>
+  navigator.locks ? (navigator.locks.request('dexter.api.refresh', fn) as Promise<T>) : fn()
 async function refreshTokens(): Promise<boolean> {
   if (!tokens) return false
   refreshing ??= oneTabAtATime(async () => {
     try {
       if (adoptNewerTokens() && tokens!.expiresAt - Date.now() > 30_000) return true
       if (!tokens) return false
-      const r = await fetch(`${API_URL}/auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: tokens.refreshToken, deviceId: deviceId() }) })
+      const r = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: tokens.refreshToken, deviceId: deviceId() }),
+      })
       if (!r.ok) {
         if (adoptNewerTokens()) return true
         // server restarting or busy: keep the sign-in and try again with the next request
@@ -128,21 +134,43 @@ async function refreshTokens(): Promise<boolean> {
 const sessionEnded = new Set<(code: string) => void>()
 export const onSessionEnded = (fn: (code: string) => void) => (sessionEnded.add(fn), () => sessionEnded.delete(fn))
 
-type Opts = { method?: string; body?: unknown; query?: Record<string, string | number | boolean | undefined | null>; form?: FormData; auth?: boolean; raw?: boolean }
+type Opts = {
+  method?: string
+  body?: unknown
+  query?: Record<string, string | number | boolean | undefined | null>
+  form?: FormData
+  auth?: boolean
+  raw?: boolean
+}
 
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   if (!apiEnabled) throw new ApiError(0, 'API_DISABLED', 'Backend API is not configured (VITE_API_URL).')
-  const q = opts.query ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString() : ''
+  const q = opts.query
+    ? '?' +
+      new URLSearchParams(
+        Object.entries(opts.query)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          .map(([k, v]) => [k, String(v)]),
+      ).toString()
+    : ''
   const doFetch = () => {
     const headers: Record<string, string> = { 'X-Device-Id': deviceId() }
     if (!opts.form) headers['Content-Type'] = 'application/json'
     if (opts.auth !== false && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`
-    return fetch(`${API_URL}${path}${q === '?' ? '' : q}`, { method: opts.method ?? (opts.body || opts.form ? 'POST' : 'GET'), headers, body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined) })
+    return fetch(`${API_URL}${path}${q === '?' ? '' : q}`, {
+      method: opts.method ?? (opts.body || opts.form ? 'POST' : 'GET'),
+      headers,
+      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+    })
   }
+  const saves = !!(opts.body || opts.form || (opts.method && opts.method !== 'GET'))
   if (opts.auth !== false && tokens && tokens.expiresAt - Date.now() < 30_000) await refreshTokens()
-  let res = await doFetch()
+  let res = await doFetch().finally(() => saves && forgetReads())
   if (res.status === 401 && opts.auth !== false && tokens) {
-    const body = await res.clone().json().catch(() => ({}))
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => ({}))
     const code = body?.error?.code ?? ''
     if (code === 'LOGGED_IN_ELSEWHERE' || code === 'IDLE_TIMEOUT' || code === 'SESSION_IDLE' || code === 'SESSION_REVOKED') {
       setTokens(null)
@@ -152,16 +180,42 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
   }
   if (opts.raw) return res as unknown as T
   const text = await res.text()
-  const data = text ? (() => { try { return JSON.parse(text) } catch { return text } })() : undefined
+  const data = text
+    ? (() => {
+        try {
+          return JSON.parse(text)
+        } catch {
+          return text
+        }
+      })()
+    : undefined
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string; details?: unknown } })?.error
     throw new ApiError(res.status, e?.code ?? `HTTP_${res.status}`, e?.message ?? res.statusText, e?.details)
   }
-  if (res.status === 202 && data && typeof data === 'object' && (data as { pendingApproval?: unknown }).pendingApproval === true) throw new PendingApprovalError(data as PendingApprovalBody)
+  if (res.status === 202 && data && typeof data === 'object' && (data as { pendingApproval?: unknown }).pendingApproval === true)
+    throw new PendingApprovalError(data as PendingApprovalBody)
   return data as T
 }
 
-export const get = <T>(p: string, query?: Opts['query']) => api<T>(p, { query })
+/**
+ * Reads still on their way. Two parts of a page that ask for the same thing at the same moment share one request.
+ * Forgotten on every save, live change and sign-in, so a read that starts after a change always asks the server again.
+ */
+const reads = new Map<string, Promise<unknown>>()
+export function forgetReads() {
+  reads.clear()
+}
+export function get<T>(p: string, query?: Opts['query']): Promise<T> {
+  const key = p + JSON.stringify(query ?? null)
+  const running = reads.get(key) as Promise<T> | undefined
+  if (running) return running.then((d) => structuredClone(d)) // its own copy: a page may sort or change what it got
+  const read = api<T>(p, { query })
+  reads.set(key, read)
+  const done = () => void (reads.get(key) === read && reads.delete(key))
+  read.then(done, done)
+  return read
+}
 export const post = <T>(p: string, body?: unknown) => api<T>(p, { method: 'POST', body: body ?? {} })
 export const patch = <T>(p: string, body?: unknown) => api<T>(p, { method: 'PATCH', body: body ?? {} })
 export const put = <T>(p: string, body?: unknown) => api<T>(p, { method: 'PUT', body: body ?? {} })
@@ -185,6 +239,9 @@ export async function uploadFile(file: File, meta: UploadMeta = {}) {
     const v = meta[k]?.trim()
     if (v) form.append(k, v.slice(0, k === 'ref' ? 80 : 60))
   })
-  const r = await api<{ fileId: string; originalName?: string; name?: string; size: number; mime?: string; mimeType?: string }>('/files', { method: 'POST', form })
+  const r = await api<{ fileId: string; originalName?: string; name?: string; size: number; mime?: string; mimeType?: string }>('/files', {
+    method: 'POST',
+    form,
+  })
   return { ...r, name: r.originalName ?? r.name ?? file.name, mime: r.mime ?? r.mimeType ?? file.type }
 }

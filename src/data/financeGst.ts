@@ -1,37 +1,17 @@
 // Finance · GST details (Figma 95:7894 list, 98:7683 record view, 211:19323 edit).
 // Enhanced to match the unified GST Invoice Management & Payout Reconciliation UI.
 import { createStore } from '@/lib/store'
-import { apiEnabled, finDelete, finLoader, finSave, type FinCfg } from './financeApi'
+import { apiEnabled, finLoader, finSave, type FinCfg } from './financeApi'
 import { FRANCHISEES, rng } from './cbrSites'
-import { franchiseNameOf, siteAt } from '@/lib/siteRef'
+import { franchiseNameOf, siteAt } from '@/lib/sites'
+import { MONTHS_LONG } from '@/lib/format'
 
-export const GST_INVOICE_STATUSES = [
-  'Pending at Franchise',
-  'Pending at Team',
-  'Approved',
-  'Reconciled',
-] as const
+export const GST_INVOICE_STATUSES = ['Pending at Franchise', 'Pending at Team', 'Approved', 'Reconciled'] as const
 
 export const GST_PAYMENT_STATUSES = ['Pending', 'Paid'] as const
 
 export type GstInvoiceStatus = (typeof GST_INVOICE_STATUSES)[number]
 export type GstPaymentStatus = (typeof GST_PAYMENT_STATUSES)[number]
-
-export const FIN_YEARS = ['2026-27', '2025-26', '2024-25'] as const
-export const FY_MONTHS = [
-  'April 2026',
-  'May 2026',
-  'June 2026',
-  'July 2026',
-  'August 2026',
-  'September 2026',
-  'October 2026',
-  'November 2026',
-  'December 2026',
-  'January 2027',
-  'February 2027',
-  'March 2027',
-] as const
 
 export const INDIAN_STATES = [
   'Uttar Pradesh',
@@ -93,14 +73,6 @@ export type GstRecord = {
   updatedBy: string
 }
 
-export const DEDUCTION_KEYS = [
-  'tds',
-  'cashShortageDeduction',
-  'disputeDeduction',
-  'chargebackDeduction',
-  'gstRelatedDeduction',
-] as const
-
 export const numOr0 = (v: string | number) => {
   if (typeof v === 'number') return Number.isNaN(v) ? 0 : v
   if (!v) return 0
@@ -115,15 +87,6 @@ export const formatInr = (n: number | string) => {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
-}
-
-export const deductionsOf = (r: Partial<GstRecord>) =>
-  DEDUCTION_KEYS.reduce((s, k) => s + numOr0(r[k] ?? '0'), 0)
-
-export const calcNet = (r: Partial<GstRecord>) => {
-  const inv = numOr0(r.invoiceAmount ?? '0')
-  const ded = deductionsOf(r)
-  return Math.max(0, Math.round((inv - ded) * 100) / 100)
 }
 
 function seed(): GstRecord[] {
@@ -304,7 +267,7 @@ function seed(): GstRecord[] {
     invStatus: GstInvoiceStatus,
     payStatus: GstPaymentStatus,
     monthName: string,
-    fyName = '2026-27'
+    fyName = '2026-27',
   ) => {
     for (let i = 0; i < count; i++) {
       // Site Master site (cbrSites is not a stable source for seeding)
@@ -380,30 +343,90 @@ function seed(): GstRecord[] {
   // Site identity (Site ID / ATM ID / franchise / location) from the common Site Master
   return out.map((g, i) => {
     const site = siteAt(i)
-    return { ...g, siteId: site.siteId, atmId: site.atmId, franchiseeName: franchiseNameOf(site) || g.franchiseeName, locationName: site.location }
+    return {
+      ...g,
+      siteId: site.siteId,
+      atmId: site.atmId,
+      franchiseeName: franchiseNameOf(site) || g.franchiseeName,
+      locationName: site.location,
+    }
   })
 }
 
 const gstRaw = createStore<GstRecord[]>(apiEnabled ? 'dexter.finance.gst.api' : 'dexter.finance.gst.v5', apiEnabled ? () => [] : seed)
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const monthToIso = (m: string) => {
   const x = m.match(/^([A-Za-z]+)\s+(\d{4})$/)
-  const i = x ? MONTHS.indexOf(x[1]) : -1
+  const i = x ? MONTHS_LONG.indexOf(x[1]) : -1
   return i >= 0 ? `${x![2]}-${String(i + 1).padStart(2, '0')}` : /^\d{4}-\d{2}$/.test(m) ? m : undefined
 }
-const isoToMonth = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : m)
+const isoToMonth = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${MONTHS_LONG[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : m)
 /** API mode: GST invoices ↔ /finance/gst-invoices (CGST/SGST/IGST, totals and IRN computed by the server). */
 export const gstCfg: FinCfg<GstRecord> = {
-  key: 'gst-invoices', label: 'GST invoice', get: () => gstRaw.get(), set: (l) => gstRaw.set(l),
-  fields: ['fYear', 'month', 'sapCode', 'franchiseeName', 'contactNo', 'locationName', 'gstNumber', 'state', 'stateCode', 'panNumber', 'address', 'invoiceNumber', 'invoiceDate', 'basicAmount', 'gstRatePct', 'interState', 'roundOff', 'tds', 'cashShortageDeduction', 'disputeDeduction', 'chargebackDeduction', 'gstRelatedDeduction', 'paidAmount', 'paymentDate', 'utrNumber', 'invoiceStatus', 'paymentStatus', 'remark'],
-  money: ['basicAmount', 'cgst', 'sgst', 'invoiceAmount', 'tds', 'cashShortageDeduction', 'disputeDeduction', 'chargebackDeduction', 'gstRelatedDeduction', 'netAmount', 'paidAmount'],
-  moneyFmt: 'grouped2', dates: ['invoiceDate', 'paymentDate'], dateOut: 'dmy', statusField: 'invoiceStatus', blank: () => emptyGst(),
-  fromExtra: (r, f) => ({ month: isoToMonth(String(f.month ?? '')), roundOff: String((Number(r.data.roundOff) || 0) / 100), sn: Number(String(r.recordId).replace(/\D/g, '')) || 0, updatedBy: r.approvedByName ?? r.createdByName ?? '' }),
-  toExtra: (f) => ({ month: monthToIso(f.month), roundOff: Math.max(-99, Math.min(99, Math.round((Number(String(f.roundOff).replace(/[,\s]/g, '')) || 0) * 100))) }),
+  key: 'gst-invoices',
+  label: 'GST invoice',
+  get: () => gstRaw.get(),
+  set: (l) => gstRaw.set(l),
+  fields: [
+    'fYear',
+    'month',
+    'sapCode',
+    'franchiseeName',
+    'contactNo',
+    'locationName',
+    'gstNumber',
+    'state',
+    'stateCode',
+    'panNumber',
+    'address',
+    'invoiceNumber',
+    'invoiceDate',
+    'basicAmount',
+    'gstRatePct',
+    'interState',
+    'roundOff',
+    'tds',
+    'cashShortageDeduction',
+    'disputeDeduction',
+    'chargebackDeduction',
+    'gstRelatedDeduction',
+    'paidAmount',
+    'paymentDate',
+    'utrNumber',
+    'invoiceStatus',
+    'paymentStatus',
+    'remark',
+  ],
+  money: [
+    'basicAmount',
+    'cgst',
+    'sgst',
+    'invoiceAmount',
+    'tds',
+    'cashShortageDeduction',
+    'disputeDeduction',
+    'chargebackDeduction',
+    'gstRelatedDeduction',
+    'netAmount',
+    'paidAmount',
+  ],
+  moneyFmt: 'grouped2',
+  dates: ['invoiceDate', 'paymentDate'],
+  dateOut: 'dmy',
+  statusField: 'invoiceStatus',
+  blank: () => emptyGst(),
+  fromExtra: (r, f) => ({
+    month: isoToMonth(String(f.month ?? '')),
+    roundOff: String((Number(r.data.roundOff) || 0) / 100),
+    sn: Number(String(r.recordId).replace(/\D/g, '')) || 0,
+    updatedBy: r.approvedByName ?? r.createdByName ?? '',
+  }),
+  toExtra: (f) => ({
+    month: monthToIso(f.month),
+    roundOff: Math.max(-99, Math.min(99, Math.round((Number(String(f.roundOff).replace(/[,\s]/g, '')) || 0) * 100))),
+  }),
 }
 /** gstStore.use() also hydrates the register from the backend in API mode. */
 export const gstStore = { ...gstRaw, use: (): GstRecord[] => (finLoader(gstCfg).use(), gstRaw.use()) }
-export const getGst = (id: string) => gstStore.get().find((g) => g.id === id)
 
 export function emptyGst(fy = '2026-27'): GstRecord {
   return {
@@ -463,9 +486,4 @@ export function saveGst(rec: GstRecord): GstRecord {
   gstStore.set((all) => all.map((g) => (g.id === rec.id ? saved : g)))
   if (apiEnabled) void finSave(gstCfg, prev, saved)
   return saved
-}
-
-export function deleteGst(id: string) {
-  if (apiEnabled) void finDelete(gstCfg, id)
-  gstStore.set((all) => all.filter((g) => g.id !== id))
 }

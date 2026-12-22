@@ -1,5 +1,5 @@
 import { createStore } from '@/lib/store'
-import { siteAt, franchiseNameOf } from '@/lib/siteRef'
+import { siteAt, franchiseNameOf } from '@/lib/sites'
 import { patch, post } from '@/lib/api'
 import { apiEnabled, apiCall, createLoader, fetchAll } from './opsApi'
 
@@ -14,7 +14,7 @@ export const HAMP_STATUS_OPTIONS = [
   'Manually can add by setup',
 ] as const
 
-export type HampStatus = typeof HAMP_STATUS_OPTIONS[number] | string
+export type HampStatus = (typeof HAMP_STATUS_OPTIONS)[number] | string
 
 export interface HampRow {
   id: string
@@ -61,8 +61,8 @@ function generateSeedRows(type: HampViewType): HampRow[] {
   return STATUS_DEFAULTS.map((_, idx) => {
     const site = siteAt(idx, (s) => (type === 'CRM' ? s.machineType === 'CRM' : s.machineType !== 'CRM'))
     const sn = idx + 1
-    const cbrVal = sn === 1 ? '02.11.2026' : (sn <= 6 ? (sn % 2 === 0 ? '02.11.2026' : '01.11.2026') : '')
-    const counterVal = sn === 1 ? '02.11.2026' : (sn <= 8 ? (sn % 3 === 0 ? '01.11.2026' : '02.11.2026') : '')
+    const cbrVal = sn === 1 ? '02.11.2026' : sn <= 6 ? (sn % 2 === 0 ? '02.11.2026' : '01.11.2026') : ''
+    const counterVal = sn === 1 ? '02.11.2026' : sn <= 8 ? (sn % 3 === 0 ? '01.11.2026' : '02.11.2026') : ''
 
     return {
       id: `HAMP-${type}-${sn}`,
@@ -83,10 +83,26 @@ function generateSeedRows(type: HampViewType): HampRow[] {
 const seedHamp = (): HampRow[] => [...generateSeedRows('ATM'), ...generateSeedRows('CRM')]
 
 // API mode keeps its own key so the mock-mode demo data is never overwritten.
-export const hampStore = createStore<HampRow[]>(apiEnabled ? 'dexter.api.hamp.v1' : 'dexter_hamp_reports.v2', apiEnabled ? () => [] : seedHamp)
+export const hampStore = createStore<HampRow[]>(
+  apiEnabled ? 'dexter.api.hamp.v1' : 'dexter_hamp_reports.v2',
+  apiEnabled ? () => [] : seedHamp,
+)
 
 // ── Backend (/ops-intel/hamp) ─────────────────────────────────────────
-type ApiHamp = { hampId: string; type: HampViewType; spoc: string; atmId: string; siteId?: string; franchiseeName: string; cbrDate: string; counterDate: string; status: string; remarks?: string; date: string; mobile?: string }
+type ApiHamp = {
+  hampId: string
+  type: HampViewType
+  spoc: string
+  atmId: string
+  siteId?: string
+  franchiseeName: string
+  cbrDate: string
+  counterDate: string
+  status: string
+  remarks?: string
+  date: string
+  mobile?: string
+}
 
 const fromApi = (r: ApiHamp, sn: number): HampRow => ({
   id: r.hampId,
@@ -122,7 +138,8 @@ export function updateHampRow(id: string, updates: Partial<HampRow>) {
   if (!apiEnabled) return
   // optimistic local update; server response replaces the row, a failure reloads the list
   const body: Record<string, string> = {}
-  for (const k of ['status', 'remarks', 'cbrDate', 'counterDate', 'spoc'] as const) if (updates[k] !== undefined) body[k] = String(updates[k])
+  for (const k of ['status', 'remarks', 'cbrDate', 'counterDate', 'spoc'] as const)
+    if (updates[k] !== undefined) body[k] = String(updates[k])
   apiCall(() => patch<ApiHamp>(`/ops-intel/hamp/${encodeURIComponent(id)}`, body), 'HAMP update failed')
     .then((r) => hampStore.set((rows) => rows.map((x) => (x.id === id ? fromApi(r, x.sn) : x))))
     .catch(() => void hampLoader.reload())
@@ -132,7 +149,17 @@ export function updateHampRow(id: string, updates: Partial<HampRow>) {
 export async function addHampRowAsync(row: Omit<HampRow, 'id' | 'sn'> & { type: HampViewType }): Promise<HampRow> {
   if (!apiEnabled) return addHampRow(row)
   const r = await apiCall(
-    () => post<ApiHamp>('/ops-intel/hamp', { type: row.type, spoc: row.spoc, atmOrSite: row.siteId || row.atmId, cbrDate: row.cbrDate, counterDate: row.counterDate, status: row.status, remarks: row.remarks ?? '', date: row.date }),
+    () =>
+      post<ApiHamp>('/ops-intel/hamp', {
+        type: row.type,
+        spoc: row.spoc,
+        atmOrSite: row.siteId || row.atmId,
+        cbrDate: row.cbrDate,
+        counterDate: row.counterDate,
+        status: row.status,
+        remarks: row.remarks ?? '',
+        date: row.date,
+      }),
     'Could not add HAMP row',
   )
   const out = fromApi(r, hampStore.get().filter((x) => x.type === row.type).length + 1)
@@ -153,9 +180,3 @@ export function addHampRow(row: Omit<HampRow, 'id' | 'sn'> & { type: HampViewTyp
   hampStore.set([...current, newRow])
   return newRow
 }
-
-export function resetHampStore() {
-  if (apiEnabled) return void hampLoader.reload()
-  hampStore.reset()
-}
-

@@ -6,7 +6,9 @@ import { emptyForm, seedApplications, type Application, type ApplicantType, type
 
 // API mode (VITE_API_URL): hydrated from GET /onboarding/applications; mutations are applied locally first (the wizard
 // needs a synchronous id) and then sent to the backend in order, per application. Mock mode: localStorage seed only.
-export const applicationStore = createStore<Application[]>(apiEnabled ? 'dexter.applications.api.v1' : 'dexter.applications.v1', () => (apiEnabled ? [] : seedApplications()))
+export const applicationStore = createStore<Application[]>(apiEnabled ? 'dexter.applications.api.v1' : 'dexter.applications.v1', () =>
+  apiEnabled ? [] : seedApplications(),
+)
 
 export const useApplications = () => {
   applicationLoader.use()
@@ -32,7 +34,7 @@ export function saveApplication(id: string | null, form: ApplicationForm, status
     applicantEmail: form.email || existing?.applicantEmail || '—',
     type: existing?.type ?? 'Franchise',
     status,
-    submittedAt: status === 'Draft' ? existing?.submittedAt ?? now : now,
+    submittedAt: status === 'Draft' ? (existing?.submittedAt ?? now) : now,
     updatedAt: now,
     form,
   }
@@ -43,8 +45,16 @@ export function saveApplication(id: string | null, form: ApplicationForm, status
   }
   if (status === 'Under review' && existing?.status !== 'Under review')
     emitWorkflow({
-      module: 'Onboarding', event: 'Submit', refId: app.id,
-      vars: { Record_ID: app.id, Franchise_Name: app.applicantName, Site_ID: form.siteName || undefined, Current_Status: status, Pending_Action: 'Review & approve application' },
+      module: 'Onboarding',
+      event: 'Submit',
+      refId: app.id,
+      vars: {
+        Record_ID: app.id,
+        Franchise_Name: app.applicantName,
+        Site_ID: form.siteName || undefined,
+        Current_Status: status,
+        Pending_Action: 'Review & approve application',
+      },
       nextAction: { title: `Review onboarding application ${app.id} (${app.applicantName})` },
     })
   return app
@@ -71,7 +81,12 @@ export function setStatus(ids: string[], status: AppStatus, note?: string) {
   const event = status === 'Approved' ? 'Approve' : status === 'Rejected' ? 'Reject' : status === 'Under review' ? 'Submit' : null
   if (event)
     changed.forEach((a) =>
-      emitWorkflow({ module: 'Onboarding', event, refId: a.id, vars: { Record_ID: a.id, Franchise_Name: a.applicantName, Current_Status: status } }),
+      emitWorkflow({
+        module: 'Onboarding',
+        event,
+        refId: a.id,
+        vars: { Record_ID: a.id, Franchise_Name: a.applicantName, Current_Status: status },
+      }),
     )
 }
 
@@ -98,14 +113,22 @@ export function deleteApplication(id: string, reason?: string): boolean {
   return true
 }
 
-export const blankForm = emptyForm
-
 // ══════════════════════════════ Backend API ══════════════════════════════
 const TEMP = 'APP-NEW-'
 /** local (temporary) id → server appId, so the wizard can keep saving under the id it was given. */
 const serverId = new Map<string, string>()
 
-type ApiApplication = { appId: string; applicantName: string; applicantEmail: string; type: ApplicantType; status: AppStatus; submittedAt?: string; createdAt?: string; updatedAt?: string; form: Partial<ApplicationForm> }
+type ApiApplication = {
+  appId: string
+  applicantName: string
+  applicantEmail: string
+  type: ApplicantType
+  status: AppStatus
+  submittedAt?: string
+  createdAt?: string
+  updatedAt?: string
+  form: Partial<ApplicationForm>
+}
 
 function fromApi(x: ApiApplication): Application {
   return {
@@ -154,7 +177,9 @@ function remoteSave(app: Application, submit: boolean) {
       form: app.form as unknown as Record<string, unknown>,
       submit,
     }
-    const out = sid ? await put<ApiApplication>(`/onboarding/applications/${sid}`, body) : await post<ApiApplication>('/onboarding/applications', body)
+    const out = sid
+      ? await put<ApiApplication>(`/onboarding/applications/${sid}`, body)
+      : await post<ApiApplication>('/onboarding/applications', body)
     replace(sid ?? app.id, fromApi(out))
     if (!sid) serverId.set(app.id, out.appId)
   })

@@ -1,12 +1,5 @@
 import type { ReactNode } from 'react'
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleHelp,
-  Lock,
-  ShieldCheck,
-  Activity,
-} from 'lucide-react'
+import { CircleAlert, CircleCheck, CircleHelp, Lock, ShieldCheck, Activity } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 export type AuthPanel = 'intro' | 'showcase' | 'status'
@@ -33,16 +26,10 @@ export function AuthLayout({ children, panel: _panel = 'intro' }: { children: Re
 
         {/* Brand Header */}
         <div className="relative z-10 flex items-center gap-3.5">
-          <img
-            src="/dexter-logo.png"
-            alt="Dexter India"
-            className="h-12 w-auto object-contain drop-shadow-md select-none"
-          />
+          <img src="/dexter-logo.png" alt="Dexter India" className="h-12 w-auto object-contain drop-shadow-md select-none" />
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-[17px] font-black tracking-wide text-white drop-shadow-xs">
-                DEXTER INDIA
-              </span>
+              <span className="text-[17px] font-black tracking-wide text-white drop-shadow-xs">DEXTER INDIA</span>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#0066FF] text-white text-[10px] font-black tracking-widest uppercase shadow-xs">
                 CRM
               </span>
@@ -90,9 +77,7 @@ export function AuthLayout({ children, panel: _panel = 'intro' }: { children: Re
       <header className="flex items-center justify-between px-6 pt-5 pb-3 lg:hidden bg-white border-b border-slate-200/80 shadow-2xs">
         <div className="flex items-center gap-2">
           <img src="/dexter-logo.png" alt="Dexter India" className="h-8 w-auto object-contain" />
-          <span className="px-1.5 py-0.5 rounded bg-[#0066FF] text-white text-[9px] font-black uppercase tracking-wider">
-            CRM
-          </span>
+          <span className="px-1.5 py-0.5 rounded bg-[#0066FF] text-white text-[9px] font-black uppercase tracking-wider">CRM</span>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-100 px-2.5 py-1 text-[11px] font-bold text-[#0066FF]">
           <Lock size={11} /> Enterprise Secure
@@ -116,7 +101,7 @@ function NetworkCard({ className }: { className?: string }) {
     <div
       className={cn(
         'rounded-2xl border border-white/15 bg-white/[0.08] p-4.5 backdrop-blur-md shadow-xl transition-all hover:bg-white/[0.1]',
-        className
+        className,
       )}
     >
       {/* Header bar */}
@@ -157,17 +142,7 @@ function NetworkCard({ className }: { className?: string }) {
   )
 }
 
-function Metric({
-  label,
-  value,
-  change,
-  sub,
-}: {
-  label: string
-  value: string
-  change?: string
-  sub?: string
-}) {
+function Metric({ label, value, change, sub }: { label: string; value: string; change?: string; sub?: string }) {
   return (
     <div className="rounded-xl bg-white/[0.07] p-2.5 border border-white/5">
       <div className="text-[10px] font-medium text-blue-200/75 truncate">{label}</div>
@@ -182,13 +157,10 @@ function Metric({
   )
 }
 
-
 export function AuthTitle({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="mb-5">
-      <h1 className="text-[24px] sm:text-[26px] leading-[32px] font-black tracking-tight text-[#0B2A6B]">
-        {title}
-      </h1>
+      <h1 className="text-[24px] sm:text-[26px] leading-[32px] font-black tracking-tight text-[#0B2A6B]">{title}</h1>
       {sub && <p className="mt-1 text-[13px] leading-[21px] text-slate-500 font-medium">{sub}</p>}
     </div>
   )
@@ -200,15 +172,7 @@ const alertStyle = {
   info: { box: 'bg-blue-50 text-blue-700 border border-blue-200', body: 'text-blue-600', Icon: CircleHelp },
 }
 
-export function Alert({
-  tone = 'info',
-  title,
-  children,
-}: {
-  tone?: 'info' | 'error' | 'success'
-  title: string
-  children?: ReactNode
-}) {
+export function Alert({ tone = 'info', title, children }: { tone?: 'info' | 'error' | 'success'; title: string; children?: ReactNode }) {
   const s = alertStyle[tone]
   return (
     <div className={cn('flex gap-2.5 rounded-xl px-3.5 py-3 text-[12px] shadow-2xs', s.box)}>
@@ -219,10 +183,4 @@ export function Alert({
       </div>
     </div>
   )
-}
-
-export function maskIdentity(channel: 'phone' | 'email', value: string) {
-  if (channel === 'phone') return `+91 ••••• ••${value.replace(/\D/g, '').slice(-2)}`
-  const [user, domain] = value.split('@')
-  return `${user.slice(0, 2)}••••@${domain ?? ''}`
 }

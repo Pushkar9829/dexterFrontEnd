@@ -1,0 +1,131 @@
+// One-line descriptions shown on the small page boxes of each sidebar group (keyed by the link's path).
+// A link without one falls back to its search keywords.
+export const NAV_DESC: Record<string, string> = {
+  // Overview
+  '/communication-hub/my-work': 'Tasks and approvals assigned to you',
+  '/communication-hub/notifications': 'Alerts and notices for you',
+  '/reports': 'Registers, data reports and exports',
+  '/identity-and-access/atm-audit-trail': 'Every ATM with a downloadable audit-trail PDF',
+  '/operations/mis': 'MIS reports, AI insights and escalation rules',
+  '/operations/hamp-report': 'HAMP compliance by site and month',
+  '/operations/calling-module': 'Franchisee / site calls, status and follow-ups',
+  '/operations/axis-indent': 'Axis cash indents: raise, approve, issue and withdraw',
+  '/operations/non-txn-sites-penalty': 'Zero-transaction ATM days, complaint dockets and monthly penalties',
+  '/operations/dms-database': 'Daily DMS figures per ATM and the Franchisee ATM Report',
+  '/operations/ai-overview': 'Insights, rules and escalations',
+  '/user/help-support': 'Guides, FAQs and support tickets',
+  // Sites & franchises
+  '/projects/site-master': 'ATM sites, IDs and mappings',
+  '/projects/active': 'Every site, its mapping and lifecycle',
+  '/projects/installation': 'Readiness and site activation',
+  '/projects/site-closure': 'Site closure, FR cheque return, FNF settlement and final approval',
+  '/franchise/master-data': 'Franchise master data: every franchise, tier and ATM',
+  '/projects/apna-app': 'Apna app franchise records',
+  '/franchise/network-registrations': 'Network registration links',
+  '/franchise/mapping': 'Re-map a franchise to a new parent (SMF / MF / Company / Team Leader)',
+  '/franchise/exits': 'Franchise exits and settlement',
+  '/franchise/registrations': 'New franchise applications',
+  '/franchise/kyc': 'Verify franchise documents',
+  // Service
+  '/operations/complaints': 'Tickets, SLAs and escalations',
+  '/operations/reconciliation': 'Failed transactions and charge-back disputes',
+  '/operations/failed-txns-dispute': 'Failed ATM withdrawal disputes and reversals',
+  '/operations/charge-back-dispute': 'Charge-backs raised by issuing banks',
+  '/franchise/uploads': 'Photos and files sent from the app',
+  '/operations/postal-courier': 'Postal mail and courier dispatch',
+  // Cash & ATM operations
+  '/operations/cbr-register': 'CBR replenishment register',
+  '/operations/eod': 'Consolidated report / overview',
+  '/operations/monthly-eod': 'Month-end EOD reconciliation',
+  '/operations/bm-cash-forecast': 'BM site cash indents and loading funds',
+  '/operations/sf-cash-forecast': 'ALF Forecast (SF daily forecast)',
+  '/operations/cbr-overview': 'Datewise consolidated cash balance reports',
+  '/operations/crm-eod-request': 'Cash recycler machine EOD requests',
+  '/operations/cash-loading-overview': 'Self funding CBR and counter verification',
+  '/operations/cash-loading-register': 'Cash loading register',
+  '/operations/alf': 'ALF Forecast register: disbursal and recovery',
+  '/operations/alf-forecast': 'ALF form, SF daily forecast, approvals, disbursal and recovery',
+  '/operations/transaction-data': 'ATM transaction data',
+  '/operations/wla-statements': 'White-label ATM statements',
+  '/operations/rp-rolls': 'Receipt paper roll stock',
+  '/operations/tds-letters': 'TDS letters and certificates',
+  '/finance/site-expenses': 'Rent, electricity and site costs',
+  // Money
+  '/finance/payouts': 'Franchise commission payouts',
+  '/finance/payouts/plans': 'Payout plans and rates',
+  '/finance/payouts/monthly': 'Monthly payout runs',
+  '/finance/payouts/accounts/beneficiaries': 'Franchise payout bank accounts',
+  '/finance/sd': 'Track and manage security deposit details and transactions',
+  '/finance/account-management': 'Partner payouts, settlement bank accounts and TDS compliance',
+  '/finance/clf': 'Cash loading funds, transactions and reconciliation',
+  '/finance/gst': 'GST mapping, invoices and returns',
+  '/finance/tds-compliance': 'TDS challans and compliance',
+  '/finance/settlement-bank': 'Settlement banks and accounts',
+  '/finance/settlement-account': 'New account mapping (WLA, Axis indent, ICICI SR) or change request',
+  '/finance/overage-payments': 'Overage, shortage, ALF, difference and CMT amount payments',
+  '/finance/icici-sr': 'SR requests of ICICI-mapped ATMs and their credit',
+  '/finance/payout-account': 'New payout account mapping or change request',
+  '/finance/hr-payments': 'Employee payments, allowances and deductions',
+  '/system-configuration/company-settings': 'Company, GSTIN and bank details',
+  // Legal
+  '/legal/documents': 'LOI, affidavits and agreements',
+  '/legal/sites': 'Legal status by site',
+  '/legal/cheques': 'FM cheques',
+  '/legal/other-documents': 'Other legal paperwork',
+  '/legal/pvc': 'PVC compliance, persons, reminders and policy',
+  // People
+  '/hrms/employees': 'Staff accounts and onboarding',
+  '/hrms/attendance': 'Punches and shifts',
+  '/hrms/leave': 'Leave and regularisation',
+  '/hrms/expenses': 'Expense claims and reimbursement',
+  // Communication
+  '/communication-hub/email/inbox': 'Company mailbox',
+  '/communication-hub/announcements': 'Notices to staff and franchises',
+  '/communication-hub/push-notifications': 'Push messages to the app',
+  '/communication-hub/team-tasks': 'Team tasks: list and command centre (SLA, workload, reassign)',
+  // Access control
+  '/identity-and-access/users-access': 'Block, unlock and reset users',
+  '/identity-and-access/access-control': 'Roles, permissions, user access and approval chains',
+  '/identity-and-access/devices': 'Approve sign-in devices',
+  '/identity-and-access/sessions': 'Who is signed in now, sign-outs and past sign-ins',
+  '/identity-and-access/alerts': 'Suspicious activity',
+  '/identity-and-access/audit-log': 'Who changed what, and when',
+  // Privacy
+  '/governance/compliance': 'Consents, retention and vendors',
+  '/governance/privacy': 'DPDP modules, contact and legal timelines',
+  '/governance/privacy/consent': 'Consent records and privacy notices',
+  '/governance/privacy/retention': 'Retention rules and deletion queue',
+  '/governance/privacy/vendors': 'Processors and their DPAs',
+  '/governance/privacy/my': 'Your consents and requests',
+  '/governance/privacy/grievances': 'Privacy complaints and SLAs',
+  '/governance/privacy/breaches': 'Breach incidents and reports',
+  '/governance/privacy/rights': 'Access, correction and erasure',
+  // Settings
+  '/master-data/overview': 'Engineer, manager and staff mapping, category masters, TIS register and audit log',
+  '/master-data/categories': 'Master lists and categories',
+  '/projects/engineer-mapping': 'Engineer mapped to each site by ATM ID, with history',
+  '/projects/manager-mapping': 'Manager and Relationship Manager of each site',
+  '/franchise/staff-mapping': 'SMF / MF / Team Leader / Direct Company parent mapping',
+  '/projects/tis-register': 'Who created each TIS, photos, status and remarks',
+  '/master-data/audit': 'Old and new value of every master-data change',
+  '/system-configuration/masters-dropdownlist': 'Every dropdown list: add, rename, reorder, activate / deactivate',
+  '/communication-hub/workflow-tasks': 'Central task list for all modules with escalation and reassignment',
+  '/setup': 'SLA rules, complaint types and notifications',
+  '/system-configuration/address-master': 'Saved dispatch addresses (view only; edit in Postal & courier)',
+  '/operations/masters': 'The 15 operational masters and the complaint master',
+  '/system-configuration/sla-rules': 'SLA and escalation matrix',
+  '/system-configuration/complaint-types': 'Complaint categories, types and FLM required',
+  '/communication-hub/email-log': 'Every e-mail the system sent: to whom, template and delivery status',
+  '/communication-hub/email-templates': 'Email templates',
+  '/system-configuration/security-policy': 'Password, OTP and lockout rules',
+}
+
+/** The box's one-line description: the written one, else the first few search keywords. */
+export function descFor(link: { to: string; keywords?: string; desc?: string }): string {
+  const d = link.desc ?? NAV_DESC[link.to]
+  if (d) return d
+  if (link.to.startsWith('/section/') && link.to.endsWith('/overview'))
+    return 'Key numbers, queues and trends across every page in this area'
+  const words = (link.keywords ?? '').split(/\s+/).filter(Boolean).slice(0, 5).join(' ')
+  return words ? words[0].toUpperCase() + words.slice(1) : ''
+}

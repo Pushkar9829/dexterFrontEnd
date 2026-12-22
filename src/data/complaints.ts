@@ -1,8 +1,8 @@
 import { createStore } from '@/lib/store'
-import { franchiseNameOf, resolveSite } from '@/lib/siteRef'
-import type { Site } from '@/data/network'
-import { pickSite } from '@/data/cbrSites'
-import { apiEnabled, createLoader, fetchAll } from '@/data/opsApi'
+import { franchiseNameOf, resolveSite } from '@/lib/sites'
+import type { Site } from './network'
+import { pickSite } from './cbrSites'
+import { apiEnabled, createLoader, fetchAll } from './opsApi'
 
 /* ------------------------------------------------------------------------------------------------
  * Complaints module mock data (Operations › Complaints).
@@ -47,8 +47,6 @@ const ROLE_PEOPLE: Record<string, string> = {
 /** Client UAT 15.12.2026: registered by the app (franchise / field officer) or by the CRM Executive. */
 export const REPORTING_AUTHORITIES = ['Franchise (by App)', 'CRM Executive (by CRM)', 'Field Officer (by App)']
 export const APP_AUTHORITIES = ['Franchise (by App)', 'Field Officer (by App)']
-/** Values before UAT 15.12.2026 — still shown on older complaints. */
-export const LEGACY_REPORTING_AUTHORITIES = ['Franchise representative (FR)', 'Field Officer', 'Site engineer', 'Bank / sponsor', 'Customer', 'Internal monitoring (NOC)']
 /** Receiving source: App or CRM for the current values; the old wording for older records. */
 export const channelFor = (authority: string) =>
   APP_AUTHORITIES.includes(authority)
@@ -66,12 +64,16 @@ export const channelFor = (authority: string) =>
               : 'Remote monitoring'
 /** dd.mm.yyyy (IST) for a YYYY-MM-DD day or an ISO time. */
 export const dmyOf = (d: string | number) => {
-  const day = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(typeof d === 'number' ? d : Date.parse(d))
+  const day =
+    typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+      ? d
+      : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(typeof d === 'number' ? d : Date.parse(d))
   const [y, m, dd] = day.split('-')
   return `${dd}.${m}.${y}`
 }
 /** E-mail subject (UAT 15.12.2026), same as the server: "<Site ID> || <ATM ID> || <Issue Category> || <dd.mm.yyyy>". */
-export const complaintSubject = (siteId: string, atmId: string, issue: string, day: string | number) => `${siteId} || ${atmId} || ${issue} || ${dmyOf(day)}`
+export const complaintSubject = (siteId: string, atmId: string, issue: string, day: string | number) =>
+  `${siteId} || ${atmId} || ${issue} || ${dmyOf(day)}`
 
 export const CATEGORIES: Record<string, string[]> = {
   'Power & UPS': ['Battery failure', 'UPS alarm', 'Mains power outage'],
@@ -82,7 +84,6 @@ export const CATEGORIES: Record<string, string[]> = {
   'Cooling & environment': ['Cooling fan alarm', 'AC failure'],
   'Software & EJ': ['Application hang', 'EJ upload failure'],
 }
-export const CATEGORY_LIST = Object.keys(CATEGORIES)
 /** Label used in recurring-issue charts. */
 export const RECURRING_LABEL: Record<string, string> = {
   'Power & UPS': 'Power / UPS battery',
@@ -146,7 +147,6 @@ export const DEPARTMENT_FOR: Record<string, Department> = {
 export const REPLACEMENT_GROUPS = ['UPS batteries', 'Card readers', 'Receipt printers', 'Dispenser modules', 'Cooling fans', 'Routers']
 
 export const OWNERS = ['Paras Dubey', 'Rohit Verma', 'Priya Nair', 'Kavita Reddy', 'Amit Desai', 'Rahul Kumar']
-export const SUB_STATUSES = ['Assigned', 'In progress', 'Pending', 'Awaiting spare', 'Awaiting vendor', 'Awaiting repair']
 
 /* --------------------------------------- ATM master --------------------------------------------- */
 
@@ -190,13 +190,100 @@ type StateSetup = {
   engineers: [string, string][]
 }
 const STATES: Record<string, StateSetup> = {
-  MH: { state: 'Maharashtra', franchiseId: 'FR-MH-00124', franchise: 'Shree Sai Financial Services', complainant: 'Rahul Mehta', mobile: '+91 98765 43210', email: 'rahul.mehta@shreesai.in', projectId: 'PRJ-021', project: 'WLA Maharashtra', ssm: 'Suresh Patil', rm: 'Neha Deshmukh', engineers: [['Amit Jadhav', '+91 98220 45180'], ['Manish Kale', '+91 98231 66402']] },
-  GJ: { state: 'Gujarat', franchiseId: 'FR-GJ-00218', franchise: 'Patel Cash Solutions', complainant: 'Kiran Patel', mobile: '+91 98250 11842', email: 'kiran.patel@patelcash.in', projectId: 'PRJ-024', project: 'WLA Gujarat', ssm: 'Hitesh Joshi', rm: 'Jignesh Patel', engineers: [['Kunal Shah', '+91 98793 20415']] },
-  KA: { state: 'Karnataka', franchiseId: 'FR-KA-00076', franchise: 'Namma ATM Network', complainant: 'Manjunath Hegde', mobile: '+91 98450 33721', email: 'manjunath@nammaatm.in', projectId: 'PRJ-026', project: 'WLA Karnataka', ssm: 'Ravi Kumar', rm: 'Lakshmi Rao', engineers: [['Santosh Gowda', '+91 99000 48213']] },
-  UP: { state: 'Uttar Pradesh', franchiseId: 'FR-UP-00305', franchise: 'Awadh Banking Point', complainant: 'Sanjay Srivastava', mobile: '+91 94150 27736', email: 'sanjay@awadhbp.in', projectId: 'PRJ-028', project: 'WLA Uttar Pradesh', ssm: 'Alok Mishra', rm: 'Deepak Singh', engineers: [['Vivek Yadav', '+91 94155 61207']] },
-  TN: { state: 'Tamil Nadu', franchiseId: 'FR-TN-00142', franchise: 'Chennai Cash Point', complainant: 'Karthik Raman', mobile: '+91 98410 72290', email: 'karthik@chennaicash.in', projectId: 'PRJ-031', project: 'WLA Tamil Nadu', ssm: 'Arun Prakash', rm: 'Meenakshi Iyer', engineers: [['Senthil Kumar', '+91 98404 11963']] },
-  RJ: { state: 'Rajasthan', franchiseId: 'FR-RJ-00267', franchise: 'Marudhar Money Services', complainant: 'Mahendra Singh', mobile: '+91 94140 58826', email: 'mahendra@marudharmoney.in', projectId: 'PRJ-033', project: 'WLA Rajasthan', ssm: 'Mahesh Rathore', rm: 'Anil Choudhary', engineers: [['Rakesh Meena', '+91 94141 30778']] },
-  WB: { state: 'West Bengal', franchiseId: 'FR-WB-00183', franchise: 'Bengal Rural Payments', complainant: 'Sourav Ghosh', mobile: '+91 98300 24519', email: 'sourav@bengalrural.in', projectId: 'PRJ-035', project: 'WLA West Bengal', ssm: 'Subhash Das', rm: 'Rina Sen', engineers: [['Arindam Paul', '+91 98311 70642']] },
+  MH: {
+    state: 'Maharashtra',
+    franchiseId: 'FR-MH-00124',
+    franchise: 'Shree Sai Financial Services',
+    complainant: 'Rahul Mehta',
+    mobile: '+91 98765 43210',
+    email: 'rahul.mehta@shreesai.in',
+    projectId: 'PRJ-021',
+    project: 'WLA Maharashtra',
+    ssm: 'Suresh Patil',
+    rm: 'Neha Deshmukh',
+    engineers: [
+      ['Amit Jadhav', '+91 98220 45180'],
+      ['Manish Kale', '+91 98231 66402'],
+    ],
+  },
+  GJ: {
+    state: 'Gujarat',
+    franchiseId: 'FR-GJ-00218',
+    franchise: 'Patel Cash Solutions',
+    complainant: 'Kiran Patel',
+    mobile: '+91 98250 11842',
+    email: 'kiran.patel@patelcash.in',
+    projectId: 'PRJ-024',
+    project: 'WLA Gujarat',
+    ssm: 'Hitesh Joshi',
+    rm: 'Jignesh Patel',
+    engineers: [['Kunal Shah', '+91 98793 20415']],
+  },
+  KA: {
+    state: 'Karnataka',
+    franchiseId: 'FR-KA-00076',
+    franchise: 'Namma ATM Network',
+    complainant: 'Manjunath Hegde',
+    mobile: '+91 98450 33721',
+    email: 'manjunath@nammaatm.in',
+    projectId: 'PRJ-026',
+    project: 'WLA Karnataka',
+    ssm: 'Ravi Kumar',
+    rm: 'Lakshmi Rao',
+    engineers: [['Santosh Gowda', '+91 99000 48213']],
+  },
+  UP: {
+    state: 'Uttar Pradesh',
+    franchiseId: 'FR-UP-00305',
+    franchise: 'Awadh Banking Point',
+    complainant: 'Sanjay Srivastava',
+    mobile: '+91 94150 27736',
+    email: 'sanjay@awadhbp.in',
+    projectId: 'PRJ-028',
+    project: 'WLA Uttar Pradesh',
+    ssm: 'Alok Mishra',
+    rm: 'Deepak Singh',
+    engineers: [['Vivek Yadav', '+91 94155 61207']],
+  },
+  TN: {
+    state: 'Tamil Nadu',
+    franchiseId: 'FR-TN-00142',
+    franchise: 'Chennai Cash Point',
+    complainant: 'Karthik Raman',
+    mobile: '+91 98410 72290',
+    email: 'karthik@chennaicash.in',
+    projectId: 'PRJ-031',
+    project: 'WLA Tamil Nadu',
+    ssm: 'Arun Prakash',
+    rm: 'Meenakshi Iyer',
+    engineers: [['Senthil Kumar', '+91 98404 11963']],
+  },
+  RJ: {
+    state: 'Rajasthan',
+    franchiseId: 'FR-RJ-00267',
+    franchise: 'Marudhar Money Services',
+    complainant: 'Mahendra Singh',
+    mobile: '+91 94140 58826',
+    email: 'mahendra@marudharmoney.in',
+    projectId: 'PRJ-033',
+    project: 'WLA Rajasthan',
+    ssm: 'Mahesh Rathore',
+    rm: 'Anil Choudhary',
+    engineers: [['Rakesh Meena', '+91 94141 30778']],
+  },
+  WB: {
+    state: 'West Bengal',
+    franchiseId: 'FR-WB-00183',
+    franchise: 'Bengal Rural Payments',
+    complainant: 'Sourav Ghosh',
+    mobile: '+91 98300 24519',
+    email: 'sourav@bengalrural.in',
+    projectId: 'PRJ-035',
+    project: 'WLA West Bengal',
+    ssm: 'Subhash Das',
+    rm: 'Rina Sen',
+    engineers: [['Arindam Paul', '+91 98311 70642']],
+  },
 }
 
 // [atmId, area, city, address, model, serial, installed, engineer index]
@@ -205,23 +292,104 @@ const ATM_ROWS: [string, string, string, string, string, string, string, number]
   ['ATM-MH-1045', 'Kothrud', 'Pune', 'Shop 4, Paud Road, Kothrud, Pune 411038', 'NCR SelfServ 22e', 'NCR-PN-221145', '02 Jun 2023', 0],
   ['ATM-MH-1032', 'Hadapsar', 'Pune', '12, Magarpatta Road, Hadapsar, Pune 411028', 'NCR SelfServ 22e', 'NCR-PN-221102', '11 Apr 2023', 0],
   ['ATM-MH-1028', 'Baner', 'Pune', '7, Baner Road, Baner, Pune 411045', 'Hyosung MX 2800T', 'HYO-28-77310', '25 Jan 2023', 0],
-  ['ATM-MH-1041', 'Nashik Road', 'Nashik', '3, Bytco Point, Nashik Road, Nashik 422101', 'NCR SelfServ 22e', 'NCR-PN-221131', '14 May 2023', 1],
+  [
+    'ATM-MH-1041',
+    'Nashik Road',
+    'Nashik',
+    '3, Bytco Point, Nashik Road, Nashik 422101',
+    'NCR SelfServ 22e',
+    'NCR-PN-221131',
+    '14 May 2023',
+    1,
+  ],
   ['ATM-MH-1036', 'Wakad', 'Pune', '22, Datta Mandir Road, Wakad, Pune 411057', 'Hyosung MX 2800T', 'HYO-28-77342', '09 Feb 2023', 1],
   ['ATM-MH-1019', 'Thane West', 'Thane', '5, Gokhale Road, Thane West 400602', 'Diebold 5550', 'DB-55-40917', '30 Nov 2022', 1],
-  ['ATM-GJ-0218', 'Navrangpura', 'Ahmedabad', '14, CG Road, Navrangpura, Ahmedabad 380009', 'NCR SelfServ 22e', 'NCR-AH-118204', '07 Jul 2022', 0],
-  ['ATM-GJ-0220', 'Maninagar', 'Ahmedabad', '9, Jawahar Chowk, Maninagar, Ahmedabad 380008', 'Hyosung MX 2800T', 'HYO-28-60215', '19 Aug 2022', 0],
+  [
+    'ATM-GJ-0218',
+    'Navrangpura',
+    'Ahmedabad',
+    '14, CG Road, Navrangpura, Ahmedabad 380009',
+    'NCR SelfServ 22e',
+    'NCR-AH-118204',
+    '07 Jul 2022',
+    0,
+  ],
+  [
+    'ATM-GJ-0220',
+    'Maninagar',
+    'Ahmedabad',
+    '9, Jawahar Chowk, Maninagar, Ahmedabad 380008',
+    'Hyosung MX 2800T',
+    'HYO-28-60215',
+    '19 Aug 2022',
+    0,
+  ],
   ['ATM-GJ-0231', 'Adajan', 'Surat', '31, Honey Park Road, Adajan, Surat 395009', 'Diebold 5550', 'DB-55-38822', '04 Oct 2022', 0],
-  ['ATM-KA-0076', 'Jayanagar', 'Bengaluru', '45, 11th Main, Jayanagar, Bengaluru 560041', 'NCR SelfServ 22e', 'NCR-BL-090776', '21 Mar 2022', 0],
-  ['ATM-KA-0081', 'Whitefield', 'Bengaluru', '8, ITPL Main Road, Whitefield, Bengaluru 560066', 'Hyosung MX 2800T', 'HYO-28-51081', '16 May 2022', 0],
+  [
+    'ATM-KA-0076',
+    'Jayanagar',
+    'Bengaluru',
+    '45, 11th Main, Jayanagar, Bengaluru 560041',
+    'NCR SelfServ 22e',
+    'NCR-BL-090776',
+    '21 Mar 2022',
+    0,
+  ],
+  [
+    'ATM-KA-0081',
+    'Whitefield',
+    'Bengaluru',
+    '8, ITPL Main Road, Whitefield, Bengaluru 560066',
+    'Hyosung MX 2800T',
+    'HYO-28-51081',
+    '16 May 2022',
+    0,
+  ],
   ['ATM-KA-0094', 'Mysuru Road', 'Mysuru', '2, Mysuru Road, Mysuru 570008', 'Diebold 5550', 'DB-55-31094', '28 Jun 2022', 0],
   ['ATM-UP-0305', 'Hazratganj', 'Lucknow', '17, Hazratganj Market, Lucknow 226001', 'NCR SelfServ 22e', 'NCR-LK-130305', '12 Dec 2022', 0],
-  ['ATM-UP-0311', 'Gomti Nagar', 'Lucknow', '40, Vibhuti Khand, Gomti Nagar, Lucknow 226010', 'Hyosung MX 2800T', 'HYO-28-63311', '23 Jan 2023', 0],
+  [
+    'ATM-UP-0311',
+    'Gomti Nagar',
+    'Lucknow',
+    '40, Vibhuti Khand, Gomti Nagar, Lucknow 226010',
+    'Hyosung MX 2800T',
+    'HYO-28-63311',
+    '23 Jan 2023',
+    0,
+  ],
   ['ATM-UP-0322', 'Civil Lines', 'Kanpur', '6, Mall Road, Civil Lines, Kanpur 208001', 'Diebold 5550', 'DB-55-42322', '06 Mar 2023', 0],
   ['ATM-TN-0142', 'T. Nagar', 'Chennai', '58, Usman Road, T. Nagar, Chennai 600017', 'NCR SelfServ 22e', 'NCR-CH-100142', '15 Sep 2022', 0],
-  ['ATM-TN-0150', 'Anna Nagar', 'Chennai', '11, 2nd Avenue, Anna Nagar, Chennai 600040', 'Hyosung MX 2800T', 'HYO-28-58150', '03 Nov 2022', 0],
-  ['ATM-RJ-0267', 'Malviya Nagar', 'Jaipur', '27, JLN Marg, Malviya Nagar, Jaipur 302017', 'NCR SelfServ 22e', 'NCR-JP-120267', '20 Oct 2022', 0],
+  [
+    'ATM-TN-0150',
+    'Anna Nagar',
+    'Chennai',
+    '11, 2nd Avenue, Anna Nagar, Chennai 600040',
+    'Hyosung MX 2800T',
+    'HYO-28-58150',
+    '03 Nov 2022',
+    0,
+  ],
+  [
+    'ATM-RJ-0267',
+    'Malviya Nagar',
+    'Jaipur',
+    '27, JLN Marg, Malviya Nagar, Jaipur 302017',
+    'NCR SelfServ 22e',
+    'NCR-JP-120267',
+    '20 Oct 2022',
+    0,
+  ],
   ['ATM-RJ-0272', 'Sardarpura', 'Jodhpur', '4, C Road, Sardarpura, Jodhpur 342003', 'Diebold 5550', 'DB-55-36272', '01 Dec 2022', 0],
-  ['ATM-WB-0183', 'Salt Lake', 'Kolkata', 'BD-12, Sector 1, Salt Lake, Kolkata 700064', 'NCR SelfServ 22e', 'NCR-KO-110183', '08 Aug 2022', 0],
+  [
+    'ATM-WB-0183',
+    'Salt Lake',
+    'Kolkata',
+    'BD-12, Sector 1, Salt Lake, Kolkata 700064',
+    'NCR SelfServ 22e',
+    'NCR-KO-110183',
+    '08 Aug 2022',
+    0,
+  ],
   ['ATM-WB-0190', 'Howrah Maidan', 'Howrah', '3, GT Road, Howrah 711101', 'Hyosung MX 2800T', 'HYO-28-55190', '17 Sep 2022', 0],
 ]
 
@@ -229,7 +397,10 @@ const STATE_BY_NAME: Record<string, StateSetup> = Object.fromEntries(Object.valu
 const FALLBACK_SETUP = STATES.MH
 
 /** Complaint-side asset record for a Site Master site (contacts / project / engineer from the state mapping). */
-function atmFromSite(site: Site, extra: { model?: string; serial?: string; installed?: string; eng?: number; legacyAtmId?: string; i?: number } = {}): Atm {
+function atmFromSite(
+  site: Site,
+  extra: { model?: string; serial?: string; installed?: string; eng?: number; legacyAtmId?: string; i?: number } = {},
+): Atm {
   const s = STATE_BY_NAME[site.state] ?? FALLBACK_SETUP
   const [engineer, engineerPhone] = s.engineers[extra.eng ?? 0] ?? s.engineers[0]
   const i = extra.i ?? 0
@@ -249,14 +420,16 @@ function atmFromSite(site: Site, extra: { model?: string; serial?: string; insta
     email: s.email,
     projectId: site.projectId || s.projectId,
     project: s.project,
-    model: extra.model ?? (site.machineType === 'NCR' ? 'NCR SelfServ 22e' : site.machineType === 'Perto' ? 'Perto 5000' : 'Hyosung MX 2800T'),
-    serial: extra.serial ?? `SN-${(site.atmId ?? "").slice(-6)}`,
+    model:
+      extra.model ?? (site.machineType === 'NCR' ? 'NCR SelfServ 22e' : site.machineType === 'Perto' ? 'Perto 5000' : 'Hyosung MX 2800T'),
+    serial: extra.serial ?? `SN-${(site.atmId ?? '').slice(-6)}`,
     installed,
     ssm: s.ssm,
     rm: s.rm,
     engineer,
     engineerPhone,
-    battery: extra.legacyAtmId === 'ATM-MH-1024' ? 'EX-42-09023 · Replaced 09 Sep 2026' : `EX-42-0${7100 + i * 37} · Installed ${installed}`,
+    battery:
+      extra.legacyAtmId === 'ATM-MH-1024' ? 'EX-42-09023 · Replaced 09 Sep 2026' : `EX-42-0${7100 + i * 37} · Installed ${installed}`,
     legacyAtmId: extra.legacyAtmId,
   }
 }
@@ -266,7 +439,12 @@ const usedSites = new Set<string>()
 export const ATM_MASTER: Atm[] = ATM_ROWS.map(([legacyAtmId, , , , model, serial, installed, eng], i) => {
   const stateName = STATES[legacyAtmId.split('-')[1]].state
   const free = (x: Site) => !usedSites.has(x.siteId)
-  const site = pickSite(0, (x) => free(x) && x.state === stateName && x.operational, (x) => free(x) && x.state === stateName, free)
+  const site = pickSite(
+    0,
+    (x) => free(x) && x.state === stateName && x.operational,
+    (x) => free(x) && x.state === stateName,
+    free,
+  )
   usedSites.add(site.siteId)
   return atmFromSite(site, { model, serial, installed, eng, legacyAtmId, i })
 })
@@ -274,7 +452,7 @@ const LEGACY_ATM = new Map(ATM_MASTER.map((a) => [a.legacyAtmId!, a.atmId]))
 /** Old Complaints ATM ID (ATM-MH-1024) → Site Master ATM ID. */
 export const legacyComplaintAtm = (id: string) => LEGACY_ATM.get(id)
 /** Re-point every old ATM-XX-NNNN reference inside seed data at the Site Master ATM ID. */
-const remapLegacyIds = <T,>(v: T): T => JSON.parse(JSON.stringify(v).replace(/ATM-[A-Z]{2}-\d{4}/g, (m) => LEGACY_ATM.get(m) ?? m)) as T
+const remapLegacyIds = <T>(v: T): T => JSON.parse(JSON.stringify(v).replace(/ATM-[A-Z]{2}-\d{4}/g, (m) => LEGACY_ATM.get(m) ?? m)) as T
 
 /** ATM by Site Master ATM ID / Site ID (or a legacy Complaints ID). Any Site Master site resolves, not only the demo set. */
 export const atmById = (id: string): Atm | undefined => {
@@ -304,7 +482,15 @@ export type CTask = { id: string; title: string; owner: string; due: string; dep
 export type CEmail = { id: string; subject: string; status: string; route: string; at: string; meta: string }
 export type VisitStatus = 'Scheduled' | 'Awaiting confirmation' | 'Awaiting spare' | 'Confirmed' | 'Completed'
 export type CVisit = { id: string; at: string; purpose: string; engineer: string; status: VisitStatus; note: string }
-export type CVendor = { id: string; vendor: string; item: string; status: 'Pending' | 'Received'; lastChased?: string; expectedBy?: string; log: string[] }
+export type CVendor = {
+  id: string
+  vendor: string
+  item: string
+  status: 'Pending' | 'Received'
+  lastChased?: string
+  expectedBy?: string
+  log: string[]
+}
 export type SpareStatus = 'Awaiting approval' | 'Approved' | 'In transit' | 'Delivered'
 export type CSpare = { id: string; part: string; model: string; depot: string; status: SpareStatus; eta?: string; cost?: number }
 export type CAudit = { at: string; title: string; meta: string }
@@ -386,28 +572,45 @@ const H = 3_600_000
 export const ist = (d: string, t = '10:00') => `${d}T${t}:00+05:30`
 const addH = (iso: string, h: number) => new Date(Date.parse(iso) + h * H).toISOString()
 
-const fmtParts = (ms: number, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...opts }).format(ms).replace('Sept', 'Sep')
+const fmtParts = (ms: number, opts: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', ...opts }).format(ms).replace('Sept', 'Sep')
 /** "05 Oct, 10:30" */
 export const fmtDT = (iso?: string | number) =>
-  iso == null ? '—' : `${fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short' })}, ${fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { hour: '2-digit', minute: '2-digit', hour12: false })}`
+  iso == null
+    ? '—'
+    : `${fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short' })}, ${fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { hour: '2-digit', minute: '2-digit', hour12: false })}`
 /** "05 Oct 2026" */
-export const fmtDate = (iso?: string | number) => (iso == null || iso === '' ? '—' : fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short', year: 'numeric' }))
+export const fmtDate = (iso?: string | number) =>
+  iso == null || iso === ''
+    ? '—'
+    : fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short', year: 'numeric' })
 /** "05 Oct" */
-export const fmtDay = (iso: string | number) => fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short' })
+export const fmtDay = (iso: string | number) =>
+  fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { day: '2-digit', month: 'short' })
 /** "10:30" */
-export const fmtTime = (iso: string | number) => fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { hour: '2-digit', minute: '2-digit', hour12: false })
+export const fmtTime = (iso: string | number) =>
+  fmtParts(typeof iso === 'number' ? iso : Date.parse(iso), { hour: '2-digit', minute: '2-digit', hour12: false })
 /** IST calendar day "2026-10-05" */
-export const istDay = (iso: string | number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(typeof iso === 'number' ? iso : Date.parse(iso))
+export const istDay = (iso: string | number) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(typeof iso === 'number' ? iso : Date.parse(iso))
 /** "22h 44m" */
 export const fmtDur = (ms: number) => {
   const m = Math.max(0, Math.round(Math.abs(ms) / 60000))
   const h = Math.floor(m / 60)
   return h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`
 }
-export const fmtHours = (h: number) => `${h.toFixed(1)}h`
 export const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`
 
-export type SlaInfo = { deadline: number; remaining: number; breached: boolean; atRisk: boolean; elapsed: number; met?: boolean; label: string; tone: 'red' | 'amber' | 'green' | 'blue' }
+export type SlaInfo = {
+  deadline: number
+  remaining: number
+  breached: boolean
+  atRisk: boolean
+  elapsed: number
+  met?: boolean
+  label: string
+  tone: 'red' | 'amber' | 'green' | 'blue'
+}
 export const AT_RISK_HOURS = 12
 
 export function sla(c: Complaint, now = nowMs()): SlaInfo {
@@ -416,7 +619,16 @@ export function sla(c: Complaint, now = nowMs()): SlaInfo {
   if (c.status === 'Closed') {
     const end = Date.parse(c.closedAt ?? c.receivedAt)
     const met = end <= deadline
-    return { deadline, remaining: deadline - end, breached: !met, atRisk: false, elapsed: end - start, met, label: met ? 'Closed within SLA' : `Closed · breached ${fmtDur(end - deadline)}`, tone: met ? 'green' : 'red' }
+    return {
+      deadline,
+      remaining: deadline - end,
+      breached: !met,
+      atRisk: false,
+      elapsed: end - start,
+      met,
+      label: met ? 'Closed within SLA' : `Closed · breached ${fmtDur(end - deadline)}`,
+      tone: met ? 'green' : 'red',
+    }
   }
   const remaining = deadline - now
   const breached = remaining < 0
@@ -434,7 +646,6 @@ export function sla(c: Complaint, now = nowMs()): SlaInfo {
 
 export const isOpen = (c: Complaint) => c.status === 'Open'
 export const statusLabel = (c: Complaint) => (c.status === 'Closed' ? 'Closed' : /pending|awaiting/i.test(c.subStatus) ? 'Pending' : 'Open')
-export const tatHours = (c: Complaint) => (c.closedAt ? (Date.parse(c.closedAt) - Date.parse(c.receivedAt)) / H : 0)
 export const pendingDays = (receivedIso: string, now = nowMs()) =>
   Math.max(0, Math.round((Date.parse(istDay(now)) - Date.parse(istDay(receivedIso))) / (24 * H)))
 
@@ -604,8 +815,19 @@ function build(b: Base, r: () => number, open: boolean): Complaint {
     audit: [],
   }
   c.channel = channelFor(c.reportingAuthority)
-  c.audit.push({ at: b.at, title: 'Complaint registered', meta: `${c.channel === 'Remote monitoring' ? 'NOC monitoring' : `FR Mobile App · ${atm.complainant}`} · Owner auto-assigned` })
-  c.emails.push({ id: `EM-${b.id.slice(4)}1`, subject: `Docket registered for ${b.atm}`, status: 'Received', route: `HD Team → FR & ${b.owner.split(' ')[0]}`, at: addH(b.at, 0.75), meta: c.docket })
+  c.audit.push({
+    at: b.at,
+    title: 'Complaint registered',
+    meta: `${c.channel === 'Remote monitoring' ? 'NOC monitoring' : `FR Mobile App · ${atm.complainant}`} · Owner auto-assigned`,
+  })
+  c.emails.push({
+    id: `EM-${b.id.slice(4)}1`,
+    subject: `Docket registered for ${b.atm}`,
+    status: 'Received',
+    route: `HD Team → FR & ${b.owner.split(' ')[0]}`,
+    at: addH(b.at, 0.75),
+    meta: c.docket,
+  })
   if (!open) {
     const slaH = SLA_HOURS[b.pri]
     let tat = Math.min(slaH * (0.06 + r() * 0.42), 6 + r() * 30)
@@ -621,8 +843,22 @@ function build(b: Base, r: () => number, open: boolean): Complaint {
     const rep = REPLACEMENT_FOR[b.sub]
     if (rep && r() < rep[1] * 0.6) c.replacement = rep[0]
     const eng = atm.engineer
-    c.tasks.push({ id: '', title: `${FIXES[b.cat]}`, owner: eng, due: addH(b.at, Math.min(realTat, slaH * 0.6)), dependency: 'Field visit', done: true })
-    c.visits.push({ id: '', at: addH(b.at, Math.max(1, realTat - 1.5)), purpose: FIXES[b.cat], engineer: eng, status: 'Completed', note: `${b.atm.replace('ATM', 'SITE').replace(/-[A-Z]{2}-/, '-')} · ${RESOLUTIONS[b.cat]}` })
+    c.tasks.push({
+      id: '',
+      title: `${FIXES[b.cat]}`,
+      owner: eng,
+      due: addH(b.at, Math.min(realTat, slaH * 0.6)),
+      dependency: 'Field visit',
+      done: true,
+    })
+    c.visits.push({
+      id: '',
+      at: addH(b.at, Math.max(1, realTat - 1.5)),
+      purpose: FIXES[b.cat],
+      engineer: eng,
+      status: 'Completed',
+      note: `${b.atm.replace('ATM', 'SITE').replace(/-[A-Z]{2}-/, '-')} · ${RESOLUTIONS[b.cat]}`,
+    })
     c.audit.push({ at: addH(b.at, Math.max(1, realTat - 1.5)), title: 'Field visit completed', meta: `${eng} · ${RESOLUTIONS[b.cat]}` })
     c.audit.push({ at: c.closedAt, title: 'Complaint closed', meta: `${b.owner} · FR sign-off & HD Team validation recorded` })
   } else {
@@ -633,31 +869,244 @@ function build(b: Base, r: () => number, open: boolean): Complaint {
 
 /** Open complaints — hand-crafted so dashboards match the design's story. */
 const OPEN: Base[] = [
-  { id: 'CMP-1048', at: ist('2026-10-05', '10:30'), atm: 'ATM-MH-1024', cat: 'Power & UPS', sub: 'Battery failure', pri: 'Critical', owner: 'Paras Dubey', subStatus: 'In progress', impact: 'Degraded', level: 2, title: 'ATM power backup fails during mains outage' },
-  { id: 'CMP-1039', at: ist('2026-10-06', '05:04'), atm: 'ATM-UP-0305', cat: 'Cash dispenser', sub: 'Dispenser jam', pri: 'Critical', owner: 'Rohit Verma', subStatus: 'Awaiting spare', impact: 'Down', level: 3, title: 'Dispenser jams on every withdrawal' },
-  { id: 'CMP-1052', at: ist('2026-10-05', '10:34'), atm: 'ATM-KA-0076', cat: 'Network', sub: 'Network offline', pri: 'High', owner: 'Priya Nair', subStatus: 'Awaiting vendor', impact: 'Down', level: 2, title: 'ATM offline · no host connectivity' },
-  { id: 'CMP-1044', at: ist('2026-10-05', '12:59'), atm: 'ATM-GJ-0218', cat: 'Power & UPS', sub: 'UPS alarm', pri: 'High', owner: 'Paras Dubey', subStatus: 'Awaiting spare', impact: 'Degraded', level: 2, title: 'UPS alarm and repeated shutdowns' },
-  { id: 'CMP-1055', at: ist('2026-10-04', '15:24'), atm: 'ATM-TN-0142', cat: 'Receipt printer', sub: 'Printer fault', pri: 'Medium', owner: 'Kavita Reddy', subStatus: 'In progress', impact: 'Degraded', title: 'Receipt printer head error' },
-  { id: 'CMP-1057', at: ist('2026-10-05', '16:44'), atm: 'ATM-RJ-0267', cat: 'Cash dispenser', sub: 'Cash sensor error', pri: 'High', owner: 'Amit Desai', subStatus: 'In progress', impact: 'Degraded', title: 'Cash sensor error · partial dispense' },
-  { id: 'CMP-1059', at: ist('2026-10-06', '18:00'), atm: 'ATM-WB-0183', cat: 'Power & UPS', sub: 'Mains power outage', pri: 'Critical', owner: 'Kavita Reddy', subStatus: 'Pending', impact: 'Down', title: 'Site without mains power since evening' },
-  { id: 'CMP-1050', at: ist('2026-10-06', '11:00'), atm: 'ATM-MH-1032', cat: 'Network', sub: 'Network unstable', pri: 'High', owner: 'Paras Dubey', subStatus: 'Awaiting vendor', title: 'Network unstable · transactions timing out' },
-  { id: 'CMP-1046', at: ist('2026-10-05', '14:20'), atm: 'ATM-MH-1028', cat: 'Card reader', sub: 'Card reader fault', pri: 'Medium', owner: 'Paras Dubey', subStatus: 'Awaiting spare', impact: 'Degraded', title: 'Card reader fails on chip cards' },
-  { id: 'CMP-1058', at: ist('2026-10-06', '10:15'), atm: 'ATM-MH-1041', cat: 'Receipt printer', sub: 'Printer fault', pri: 'Medium', owner: 'Paras Dubey', subStatus: 'In progress', title: 'Receipt printer not printing' },
-  { id: 'CMP-1060', at: ist('2026-10-06', '16:40'), atm: 'ATM-GJ-0220', cat: 'Cooling & environment', sub: 'Cooling fan alarm', pri: 'Low', owner: 'Paras Dubey', subStatus: 'Assigned', title: 'Cooling fan alarm active' },
-  { id: 'CMP-1047', at: ist('2026-10-05', '09:45'), atm: 'ATM-MH-1045', cat: 'Power & UPS', sub: 'Battery failure', pri: 'Medium', owner: 'Paras Dubey', subStatus: 'In progress', title: 'Low battery backup at Kothrud ATM' },
-  { id: 'CMP-1033', at: ist('2026-10-04', '09:00'), atm: 'ATM-UP-0311', cat: 'Software & EJ', sub: 'EJ upload failure', pri: 'Low', owner: 'Rohit Verma', subStatus: 'Pending' },
-  { id: 'CMP-1053', at: ist('2026-10-06', '09:30'), atm: 'ATM-UP-0322', cat: 'Power & UPS', sub: 'UPS alarm', pri: 'Medium', owner: 'Rohit Verma', subStatus: 'In progress' },
-  { id: 'CMP-1054', at: ist('2026-10-06', '12:30'), atm: 'ATM-KA-0081', cat: 'Cash dispenser', sub: 'Note reject', pri: 'High', owner: 'Priya Nair', subStatus: 'In progress' },
-  { id: 'CMP-1056', at: ist('2026-10-06', '13:10'), atm: 'ATM-KA-0094', cat: 'Receipt printer', sub: 'Paper jam', pri: 'Low', owner: 'Priya Nair', subStatus: 'Assigned' },
-  { id: 'CMP-1051', at: ist('2026-10-05', '17:00'), atm: 'ATM-GJ-0231', cat: 'Network', sub: 'Router fault', pri: 'Medium', owner: 'Amit Desai', subStatus: 'Pending' },
-  { id: 'CMP-1049', at: ist('2026-10-05', '15:30'), atm: 'ATM-MH-1019', cat: 'Software & EJ', sub: 'Application hang', pri: 'Low', owner: 'Kavita Reddy', subStatus: 'Pending' },
+  {
+    id: 'CMP-1048',
+    at: ist('2026-10-05', '10:30'),
+    atm: 'ATM-MH-1024',
+    cat: 'Power & UPS',
+    sub: 'Battery failure',
+    pri: 'Critical',
+    owner: 'Paras Dubey',
+    subStatus: 'In progress',
+    impact: 'Degraded',
+    level: 2,
+    title: 'ATM power backup fails during mains outage',
+  },
+  {
+    id: 'CMP-1039',
+    at: ist('2026-10-06', '05:04'),
+    atm: 'ATM-UP-0305',
+    cat: 'Cash dispenser',
+    sub: 'Dispenser jam',
+    pri: 'Critical',
+    owner: 'Rohit Verma',
+    subStatus: 'Awaiting spare',
+    impact: 'Down',
+    level: 3,
+    title: 'Dispenser jams on every withdrawal',
+  },
+  {
+    id: 'CMP-1052',
+    at: ist('2026-10-05', '10:34'),
+    atm: 'ATM-KA-0076',
+    cat: 'Network',
+    sub: 'Network offline',
+    pri: 'High',
+    owner: 'Priya Nair',
+    subStatus: 'Awaiting vendor',
+    impact: 'Down',
+    level: 2,
+    title: 'ATM offline · no host connectivity',
+  },
+  {
+    id: 'CMP-1044',
+    at: ist('2026-10-05', '12:59'),
+    atm: 'ATM-GJ-0218',
+    cat: 'Power & UPS',
+    sub: 'UPS alarm',
+    pri: 'High',
+    owner: 'Paras Dubey',
+    subStatus: 'Awaiting spare',
+    impact: 'Degraded',
+    level: 2,
+    title: 'UPS alarm and repeated shutdowns',
+  },
+  {
+    id: 'CMP-1055',
+    at: ist('2026-10-04', '15:24'),
+    atm: 'ATM-TN-0142',
+    cat: 'Receipt printer',
+    sub: 'Printer fault',
+    pri: 'Medium',
+    owner: 'Kavita Reddy',
+    subStatus: 'In progress',
+    impact: 'Degraded',
+    title: 'Receipt printer head error',
+  },
+  {
+    id: 'CMP-1057',
+    at: ist('2026-10-05', '16:44'),
+    atm: 'ATM-RJ-0267',
+    cat: 'Cash dispenser',
+    sub: 'Cash sensor error',
+    pri: 'High',
+    owner: 'Amit Desai',
+    subStatus: 'In progress',
+    impact: 'Degraded',
+    title: 'Cash sensor error · partial dispense',
+  },
+  {
+    id: 'CMP-1059',
+    at: ist('2026-10-06', '18:00'),
+    atm: 'ATM-WB-0183',
+    cat: 'Power & UPS',
+    sub: 'Mains power outage',
+    pri: 'Critical',
+    owner: 'Kavita Reddy',
+    subStatus: 'Pending',
+    impact: 'Down',
+    title: 'Site without mains power since evening',
+  },
+  {
+    id: 'CMP-1050',
+    at: ist('2026-10-06', '11:00'),
+    atm: 'ATM-MH-1032',
+    cat: 'Network',
+    sub: 'Network unstable',
+    pri: 'High',
+    owner: 'Paras Dubey',
+    subStatus: 'Awaiting vendor',
+    title: 'Network unstable · transactions timing out',
+  },
+  {
+    id: 'CMP-1046',
+    at: ist('2026-10-05', '14:20'),
+    atm: 'ATM-MH-1028',
+    cat: 'Card reader',
+    sub: 'Card reader fault',
+    pri: 'Medium',
+    owner: 'Paras Dubey',
+    subStatus: 'Awaiting spare',
+    impact: 'Degraded',
+    title: 'Card reader fails on chip cards',
+  },
+  {
+    id: 'CMP-1058',
+    at: ist('2026-10-06', '10:15'),
+    atm: 'ATM-MH-1041',
+    cat: 'Receipt printer',
+    sub: 'Printer fault',
+    pri: 'Medium',
+    owner: 'Paras Dubey',
+    subStatus: 'In progress',
+    title: 'Receipt printer not printing',
+  },
+  {
+    id: 'CMP-1060',
+    at: ist('2026-10-06', '16:40'),
+    atm: 'ATM-GJ-0220',
+    cat: 'Cooling & environment',
+    sub: 'Cooling fan alarm',
+    pri: 'Low',
+    owner: 'Paras Dubey',
+    subStatus: 'Assigned',
+    title: 'Cooling fan alarm active',
+  },
+  {
+    id: 'CMP-1047',
+    at: ist('2026-10-05', '09:45'),
+    atm: 'ATM-MH-1045',
+    cat: 'Power & UPS',
+    sub: 'Battery failure',
+    pri: 'Medium',
+    owner: 'Paras Dubey',
+    subStatus: 'In progress',
+    title: 'Low battery backup at Kothrud ATM',
+  },
+  {
+    id: 'CMP-1033',
+    at: ist('2026-10-04', '09:00'),
+    atm: 'ATM-UP-0311',
+    cat: 'Software & EJ',
+    sub: 'EJ upload failure',
+    pri: 'Low',
+    owner: 'Rohit Verma',
+    subStatus: 'Pending',
+  },
+  {
+    id: 'CMP-1053',
+    at: ist('2026-10-06', '09:30'),
+    atm: 'ATM-UP-0322',
+    cat: 'Power & UPS',
+    sub: 'UPS alarm',
+    pri: 'Medium',
+    owner: 'Rohit Verma',
+    subStatus: 'In progress',
+  },
+  {
+    id: 'CMP-1054',
+    at: ist('2026-10-06', '12:30'),
+    atm: 'ATM-KA-0081',
+    cat: 'Cash dispenser',
+    sub: 'Note reject',
+    pri: 'High',
+    owner: 'Priya Nair',
+    subStatus: 'In progress',
+  },
+  {
+    id: 'CMP-1056',
+    at: ist('2026-10-06', '13:10'),
+    atm: 'ATM-KA-0094',
+    cat: 'Receipt printer',
+    sub: 'Paper jam',
+    pri: 'Low',
+    owner: 'Priya Nair',
+    subStatus: 'Assigned',
+  },
+  {
+    id: 'CMP-1051',
+    at: ist('2026-10-05', '17:00'),
+    atm: 'ATM-GJ-0231',
+    cat: 'Network',
+    sub: 'Router fault',
+    pri: 'Medium',
+    owner: 'Amit Desai',
+    subStatus: 'Pending',
+  },
+  {
+    id: 'CMP-1049',
+    at: ist('2026-10-05', '15:30'),
+    atm: 'ATM-MH-1019',
+    cat: 'Software & EJ',
+    sub: 'Application hang',
+    pri: 'Low',
+    owner: 'Kavita Reddy',
+    subStatus: 'Pending',
+  },
 ]
 
 /** Pre-period history (for repeats, asset history and prior-period comparison). */
 const HISTORY_FIXED: Base[] = [
-  { id: 'CMP-0914', at: ist('2026-08-18', '11:20'), atm: 'ATM-MH-1024', cat: 'Network', sub: 'Network unstable', pri: 'Medium', owner: 'Paras Dubey', title: 'Network link unstable' },
-  { id: 'CMP-0982', at: ist('2026-09-09', '09:10'), atm: 'ATM-MH-1024', cat: 'Power & UPS', sub: 'Battery failure', pri: 'High', owner: 'Paras Dubey', title: 'Battery replacement' },
-  { id: 'CMP-0997', at: ist('2026-09-15', '12:40'), atm: 'ATM-UP-0305', cat: 'Cash dispenser', sub: 'Dispenser jam', pri: 'High', owner: 'Rohit Verma', title: 'Repeated dispenser jams' },
+  {
+    id: 'CMP-0914',
+    at: ist('2026-08-18', '11:20'),
+    atm: 'ATM-MH-1024',
+    cat: 'Network',
+    sub: 'Network unstable',
+    pri: 'Medium',
+    owner: 'Paras Dubey',
+    title: 'Network link unstable',
+  },
+  {
+    id: 'CMP-0982',
+    at: ist('2026-09-09', '09:10'),
+    atm: 'ATM-MH-1024',
+    cat: 'Power & UPS',
+    sub: 'Battery failure',
+    pri: 'High',
+    owner: 'Paras Dubey',
+    title: 'Battery replacement',
+  },
+  {
+    id: 'CMP-0997',
+    at: ist('2026-09-15', '12:40'),
+    atm: 'ATM-UP-0305',
+    cat: 'Cash dispenser',
+    sub: 'Dispenser jam',
+    pri: 'High',
+    owner: 'Rohit Verma',
+    title: 'Repeated dispenser jams',
+  },
 ]
 
 const DAY_COUNTS: [string, number][] = [
@@ -684,7 +1133,7 @@ const PRI_WEIGHTS: [Priority, number][] = [
   ['Medium', 0.38],
   ['Low', 0.2],
 ]
-const pick = <T,>(r: () => number, xs: [T, number][]) => {
+const pick = <T>(r: () => number, xs: [T, number][]) => {
   let x = r()
   for (const [v, w] of xs) {
     if ((x -= w) <= 0) return v
@@ -707,16 +1156,39 @@ function seedComplaints(): Complaint[] {
     let cat = pick(r, CAT_WEIGHTS)
     const atm = r() < 0.3 ? HOT_ATMS[Math.floor(r() * HOT_ATMS.length)] : RANDOM_ATMS[Math.floor(r() * RANDOM_ATMS.length)].legacyAtmId!
     // keep the hand-crafted ATM stories (open complaints / fixed history) free of random look-alikes
-    for (let i = 0; reserved.has(`${atm}|${cat}`) && i < CAT_WEIGHTS.length; i++) cat = CAT_WEIGHTS[(CAT_WEIGHTS.findIndex(([c]) => c === cat) + 1) % CAT_WEIGHTS.length][0]
+    for (let i = 0; reserved.has(`${atm}|${cat}`) && i < CAT_WEIGHTS.length; i++)
+      cat = CAT_WEIGHTS[(CAT_WEIGHTS.findIndex(([c]) => c === cat) + 1) % CAT_WEIGHTS.length][0]
     const subs = CATEGORIES[cat]
     const sub = cat === 'Power & UPS' && r() < 0.6 ? 'Battery failure' : subs[Math.floor(r() * subs.length)]
-    return { id, at: ist(day, `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`), atm, cat, sub, pri: pick(r, PRI_WEIGHTS), owner: OWNERS[Math.floor(r() * OWNERS.length)] }
+    return {
+      id,
+      at: ist(day, `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`),
+      atm,
+      cat,
+      sub,
+      pri: pick(r, PRI_WEIGHTS),
+      owner: OWNERS[Math.floor(r() * OWNERS.length)],
+    }
   }
 
   // history: fixed + 13 generated in 24–30 Sep (prior period)
   HISTORY_FIXED.forEach((b) => out.push(build(b, r, false)))
   const histIds = [986, 987, 988, 989, 990, 991, 992, 993, 994, 995, 996, 998, 999]
-  const histDays = ['2026-09-24', '2026-09-25', '2026-09-25', '2026-09-26', '2026-09-26', '2026-09-27', '2026-09-28', '2026-09-28', '2026-09-29', '2026-09-29', '2026-09-30', '2026-09-30', '2026-09-30']
+  const histDays = [
+    '2026-09-24',
+    '2026-09-25',
+    '2026-09-25',
+    '2026-09-26',
+    '2026-09-26',
+    '2026-09-27',
+    '2026-09-28',
+    '2026-09-28',
+    '2026-09-29',
+    '2026-09-29',
+    '2026-09-30',
+    '2026-09-30',
+    '2026-09-30',
+  ]
   histIds.forEach((n, i) => {
     const c = build(randomBase(`CMP-0${n}`, histDays[i]), r, false)
     // prior period ran a little slower
@@ -738,8 +1210,10 @@ function seedComplaints(): Complaint[] {
     const day = closedSlots[Math.min(i, closedSlots.length - 1)]
     const base = randomBase(id, day)
     if (id === 'CMP-1008') Object.assign(base, { atm: 'ATM-KA-0076', cat: 'Network', sub: 'Network unstable', pri: 'Medium' as Priority })
-    if (id === 'CMP-1021') Object.assign(base, { atm: 'ATM-RJ-0267', cat: 'Cash dispenser', sub: 'Cash sensor error', pri: 'High' as Priority })
-    if (id === 'CMP-1027') Object.assign(base, { atm: 'ATM-MH-1036', cat: 'Software & EJ', sub: 'EJ upload failure', pri: 'Low' as Priority })
+    if (id === 'CMP-1021')
+      Object.assign(base, { atm: 'ATM-RJ-0267', cat: 'Cash dispenser', sub: 'Cash sensor error', pri: 'High' as Priority })
+    if (id === 'CMP-1027')
+      Object.assign(base, { atm: 'ATM-MH-1036', cat: 'Software & EJ', sub: 'EJ upload failure', pri: 'Low' as Priority })
     out.push(build(base, r, false))
   })
   OPEN.forEach((b) => out.push(build(b, r, true)))
@@ -770,18 +1244,69 @@ function seedComplaints(): Complaint[] {
   k.tasks = [
     { id: 'TSK-2081', title: 'Confirm spare battery dispatch', owner: 'Paras Dubey', due: ist(today, '11:00'), dependency: 'Vendor' },
     { id: 'TSK-2078', title: 'Follow up on docket DX-78142', owner: 'Paras Dubey', due: ist(today, '09:00'), dependency: 'HD Team' },
-    { id: 'TSK-2083', title: 'Charging test & battery replacement', owner: 'Amit Jadhav', due: ist(today, '14:00'), dependency: 'Field visit' },
+    {
+      id: 'TSK-2083',
+      title: 'Charging test & battery replacement',
+      owner: 'Amit Jadhav',
+      due: ist(today, '14:00'),
+      dependency: 'Field visit',
+    },
   ]
   k.emails = [
-    { id: 'EM-10483', subject: 'Re: DX-78142 · Battery dispatch confirmation', status: 'Awaiting reply', route: 'Exide service desk → Paras', at: ist(today, '08:45'), meta: 'ETA awaited' },
-    { id: 'EM-10482', subject: 'Docket registered for ATM-MH-1024', status: 'Received', route: 'HD Team → FR & Paras', at: ist('2026-10-05', '11:15'), meta: 'DX-78142' },
-    { id: 'EM-10481', subject: 'Power backup failure reported', status: 'Linked', route: 'Rahul Mehta → HD Team', at: ist('2026-10-05', '10:30'), meta: '2 attachments' },
+    {
+      id: 'EM-10483',
+      subject: 'Re: DX-78142 · Battery dispatch confirmation',
+      status: 'Awaiting reply',
+      route: 'Exide service desk → Paras',
+      at: ist(today, '08:45'),
+      meta: 'ETA awaited',
+    },
+    {
+      id: 'EM-10482',
+      subject: 'Docket registered for ATM-MH-1024',
+      status: 'Received',
+      route: 'HD Team → FR & Paras',
+      at: ist('2026-10-05', '11:15'),
+      meta: 'DX-78142',
+    },
+    {
+      id: 'EM-10481',
+      subject: 'Power backup failure reported',
+      status: 'Linked',
+      route: 'Rahul Mehta → HD Team',
+      at: ist('2026-10-05', '10:30'),
+      meta: '2 attachments',
+    },
   ]
   k.visits = [
-    { id: 'FV-0921', at: ist(today, '14:00'), purpose: 'Battery replacement & UPS test', engineer: 'Amit Jadhav', status: 'Awaiting spare', note: 'SITE-1024 · Dispatch approval pending' },
-    { id: 'FV-0912', at: ist('2026-10-05', '16:20'), purpose: 'Initial diagnosis', engineer: 'Amit Jadhav', status: 'Completed', note: '10.8V load reading · Report FV-0912' },
+    {
+      id: 'FV-0921',
+      at: ist(today, '14:00'),
+      purpose: 'Battery replacement & UPS test',
+      engineer: 'Amit Jadhav',
+      status: 'Awaiting spare',
+      note: 'SITE-1024 · Dispatch approval pending',
+    },
+    {
+      id: 'FV-0912',
+      at: ist('2026-10-05', '16:20'),
+      purpose: 'Initial diagnosis',
+      engineer: 'Amit Jadhav',
+      status: 'Completed',
+      note: '10.8V load reading · Report FV-0912',
+    },
   ]
-  k.vendors = [{ id: 'VD-301', vendor: 'Exide service desk', item: 'Dispatch acknowledgment', status: 'Pending', lastChased: ist(today, '08:45'), expectedBy: ist(today, '11:00'), log: ['07 Oct, 08:45 · Chased by Paras Dubey · ETA awaited'] }]
+  k.vendors = [
+    {
+      id: 'VD-301',
+      vendor: 'Exide service desk',
+      item: 'Dispatch acknowledgment',
+      status: 'Pending',
+      lastChased: ist(today, '08:45'),
+      expectedBy: ist(today, '11:00'),
+      log: ['07 Oct, 08:45 · Chased by Paras Dubey · ETA awaited'],
+    },
+  ]
   k.audit = [
     { at: ist('2026-10-05', '10:30'), title: 'Complaint registered', meta: 'FR Mobile App · Rahul Mehta · Owner auto-assigned' },
     { at: ist('2026-10-05', '16:35'), title: 'Diagnosis added', meta: 'Amit Jadhav · Voltage evidence attached' },
@@ -808,45 +1333,215 @@ function seedComplaints(): Complaint[] {
   h.outcomeRemark = 'EX-42-09023 installed'
   h.downtimeH = 3.2
   h.replacement = 'UPS batteries'
-  h.visits = [{ id: 'FV-0874', at: ist('2026-09-09', '11:40'), purpose: 'Previous battery replacement', engineer: 'Amit Jadhav', status: 'Completed', note: 'Linked CMP-0982 · EX-42-09023 installed' }]
+  h.visits = [
+    {
+      id: 'FV-0874',
+      at: ist('2026-09-09', '11:40'),
+      purpose: 'Previous battery replacement',
+      engineer: 'Amit Jadhav',
+      status: 'Completed',
+      note: 'Linked CMP-0982 · EX-42-09023 installed',
+    },
+  ]
   const h2 = get('CMP-0914')
   h2.outcomeRemark = 'Router reset and SIM reseated'
   h2.downtimeH = 1.1
 
   // other open complaints
   const T = (cid: string, task: CTask) => get(cid).tasks.push(task)
-  T('CMP-1044', { id: 'TSK-2072', title: 'Approve replacement estimate', owner: 'Paras Dubey', due: ist('2026-10-06', '17:00'), dependency: 'Spare part' })
-  T('CMP-1050', { id: 'TSK-2069', title: 'Confirm network test results', owner: 'Paras Dubey', due: ist('2026-10-06', '18:00'), dependency: 'Vendor' })
-  T('CMP-1058', { id: 'TSK-2086', title: 'Review engineer evidence', owner: 'Paras Dubey', due: ist(today, '16:00'), dependency: 'Field visit' })
-  T('CMP-1046', { id: 'TSK-2090', title: 'Update FR on card reader ETA', owner: 'Paras Dubey', due: ist(today, '13:30'), dependency: 'Spare part' })
-  T('CMP-1060', { id: 'TSK-2091', title: 'Schedule cooling fan replacement', owner: 'Paras Dubey', due: ist('2026-10-08', '10:00'), dependency: 'Field visit' })
-  T('CMP-1047', { id: 'TSK-2092', title: 'HD Team reminder · battery test request', owner: 'Paras Dubey', due: ist(today, '10:00'), dependency: 'HD Team' })
-  T('CMP-1039', { id: 'TSK-2074', title: 'Approve dispenser module replacement', owner: 'Rohit Verma', due: ist(today, '10:30'), dependency: 'Spare part' })
-  T('CMP-1052', { id: 'TSK-2088', title: 'Run overnight network stability diagnostics', owner: 'Priya Nair', due: ist(today, '15:00'), dependency: 'Vendor' })
-  T('CMP-1055', { id: 'TSK-2076', title: 'Source printer head from Chennai depot', owner: 'Kavita Reddy', due: ist(today, '12:00'), dependency: 'Spare part' })
-  T('CMP-1057', { id: 'TSK-2079', title: 'Replace cash sensor and test dispense', owner: 'Rakesh Meena', due: ist(today, '13:00'), dependency: 'Field visit' })
-  T('CMP-1059', { id: 'TSK-2093', title: 'Confirm DISCOM restoration ETA', owner: 'Kavita Reddy', due: ist(today, '11:30'), dependency: 'External' })
-  T('CMP-1033', { id: 'TSK-2066', title: 'Re-run EJ upload after patch', owner: 'Rohit Verma', due: ist('2026-10-08', '12:00'), dependency: 'HD Team' })
-  T('CMP-1053', { id: 'TSK-2094', title: 'UPS load test', owner: 'Vivek Yadav', due: ist('2026-10-08', '11:00'), dependency: 'Field visit' })
-  T('CMP-1054', { id: 'TSK-2095', title: 'Clean note validator', owner: 'Santosh Gowda', due: ist(today, '17:00'), dependency: 'Field visit' })
-  T('CMP-1056', { id: 'TSK-2096', title: 'Replace paper guide', owner: 'Santosh Gowda', due: ist('2026-10-09', '12:00'), dependency: 'Field visit' })
+  T('CMP-1044', {
+    id: 'TSK-2072',
+    title: 'Approve replacement estimate',
+    owner: 'Paras Dubey',
+    due: ist('2026-10-06', '17:00'),
+    dependency: 'Spare part',
+  })
+  T('CMP-1050', {
+    id: 'TSK-2069',
+    title: 'Confirm network test results',
+    owner: 'Paras Dubey',
+    due: ist('2026-10-06', '18:00'),
+    dependency: 'Vendor',
+  })
+  T('CMP-1058', {
+    id: 'TSK-2086',
+    title: 'Review engineer evidence',
+    owner: 'Paras Dubey',
+    due: ist(today, '16:00'),
+    dependency: 'Field visit',
+  })
+  T('CMP-1046', {
+    id: 'TSK-2090',
+    title: 'Update FR on card reader ETA',
+    owner: 'Paras Dubey',
+    due: ist(today, '13:30'),
+    dependency: 'Spare part',
+  })
+  T('CMP-1060', {
+    id: 'TSK-2091',
+    title: 'Schedule cooling fan replacement',
+    owner: 'Paras Dubey',
+    due: ist('2026-10-08', '10:00'),
+    dependency: 'Field visit',
+  })
+  T('CMP-1047', {
+    id: 'TSK-2092',
+    title: 'HD Team reminder · battery test request',
+    owner: 'Paras Dubey',
+    due: ist(today, '10:00'),
+    dependency: 'HD Team',
+  })
+  T('CMP-1039', {
+    id: 'TSK-2074',
+    title: 'Approve dispenser module replacement',
+    owner: 'Rohit Verma',
+    due: ist(today, '10:30'),
+    dependency: 'Spare part',
+  })
+  T('CMP-1052', {
+    id: 'TSK-2088',
+    title: 'Run overnight network stability diagnostics',
+    owner: 'Priya Nair',
+    due: ist(today, '15:00'),
+    dependency: 'Vendor',
+  })
+  T('CMP-1055', {
+    id: 'TSK-2076',
+    title: 'Source printer head from Chennai depot',
+    owner: 'Kavita Reddy',
+    due: ist(today, '12:00'),
+    dependency: 'Spare part',
+  })
+  T('CMP-1057', {
+    id: 'TSK-2079',
+    title: 'Replace cash sensor and test dispense',
+    owner: 'Rakesh Meena',
+    due: ist(today, '13:00'),
+    dependency: 'Field visit',
+  })
+  T('CMP-1059', {
+    id: 'TSK-2093',
+    title: 'Confirm DISCOM restoration ETA',
+    owner: 'Kavita Reddy',
+    due: ist(today, '11:30'),
+    dependency: 'External',
+  })
+  T('CMP-1033', {
+    id: 'TSK-2066',
+    title: 'Re-run EJ upload after patch',
+    owner: 'Rohit Verma',
+    due: ist('2026-10-08', '12:00'),
+    dependency: 'HD Team',
+  })
+  T('CMP-1053', {
+    id: 'TSK-2094',
+    title: 'UPS load test',
+    owner: 'Vivek Yadav',
+    due: ist('2026-10-08', '11:00'),
+    dependency: 'Field visit',
+  })
+  T('CMP-1054', {
+    id: 'TSK-2095',
+    title: 'Clean note validator',
+    owner: 'Santosh Gowda',
+    due: ist(today, '17:00'),
+    dependency: 'Field visit',
+  })
+  T('CMP-1056', {
+    id: 'TSK-2096',
+    title: 'Replace paper guide',
+    owner: 'Santosh Gowda',
+    due: ist('2026-10-09', '12:00'),
+    dependency: 'Field visit',
+  })
   T('CMP-1051', { id: 'TSK-2097', title: 'Swap router SIM', owner: 'Kunal Shah', due: ist('2026-10-08', '15:00'), dependency: 'Vendor' })
-  T('CMP-1049', { id: 'TSK-2098', title: 'Push application patch remotely', owner: 'Kavita Reddy', due: ist('2026-10-09', '10:00'), dependency: 'HD Team' })
+  T('CMP-1049', {
+    id: 'TSK-2098',
+    title: 'Push application patch remotely',
+    owner: 'Kavita Reddy',
+    due: ist('2026-10-09', '10:00'),
+    dependency: 'HD Team',
+  })
 
   const V = (cid: string, v: CVisit) => get(cid).visits.unshift(v)
-  V('CMP-1046', { id: 'FV-0922', at: ist(today, '15:00'), purpose: 'Card reader diagnostics', engineer: 'Amit Jadhav', status: 'Awaiting confirmation', note: 'SITE-1028 · Confirmation due' })
-  V('CMP-1058', { id: 'FV-0923', at: ist(today, '17:00'), purpose: 'Printer test & FR sign-off', engineer: 'Manish Kale', status: 'Confirmed', note: 'SITE-1041 · Confirmed' })
-  V('CMP-1039', { id: 'FV-0919', at: ist(today, '12:00'), purpose: 'Dispenser module swap', engineer: 'Vivek Yadav', status: 'Awaiting spare', note: 'SITE-0305 · Module approval pending' })
-  V('CMP-1057', { id: 'FV-0920', at: ist(today, '13:00'), purpose: 'Cash sensor replacement', engineer: 'Rakesh Meena', status: 'Confirmed', note: 'SITE-0267 · Confirmed' })
-  V('CMP-1052', { id: 'FV-0918', at: ist(today, '11:30'), purpose: 'Router swap with Airtel engineer', engineer: 'Santosh Gowda', status: 'Awaiting confirmation', note: 'SITE-0076 · Vendor slot pending' })
+  V('CMP-1046', {
+    id: 'FV-0922',
+    at: ist(today, '15:00'),
+    purpose: 'Card reader diagnostics',
+    engineer: 'Amit Jadhav',
+    status: 'Awaiting confirmation',
+    note: 'SITE-1028 · Confirmation due',
+  })
+  V('CMP-1058', {
+    id: 'FV-0923',
+    at: ist(today, '17:00'),
+    purpose: 'Printer test & FR sign-off',
+    engineer: 'Manish Kale',
+    status: 'Confirmed',
+    note: 'SITE-1041 · Confirmed',
+  })
+  V('CMP-1039', {
+    id: 'FV-0919',
+    at: ist(today, '12:00'),
+    purpose: 'Dispenser module swap',
+    engineer: 'Vivek Yadav',
+    status: 'Awaiting spare',
+    note: 'SITE-0305 · Module approval pending',
+  })
+  V('CMP-1057', {
+    id: 'FV-0920',
+    at: ist(today, '13:00'),
+    purpose: 'Cash sensor replacement',
+    engineer: 'Rakesh Meena',
+    status: 'Confirmed',
+    note: 'SITE-0267 · Confirmed',
+  })
+  V('CMP-1052', {
+    id: 'FV-0918',
+    at: ist(today, '11:30'),
+    purpose: 'Router swap with Airtel engineer',
+    engineer: 'Santosh Gowda',
+    status: 'Awaiting confirmation',
+    note: 'SITE-0076 · Vendor slot pending',
+  })
 
-  get('CMP-1050').vendors = [{ id: 'VD-302', vendor: 'Airtel', item: 'Link stability report', status: 'Pending', lastChased: ist('2026-10-06', '17:10'), expectedBy: ist(today, '12:00'), log: ['06 Oct, 17:10 · Callback scheduled for 12:00'] }]
-  get('CMP-1052').vendors = [{ id: 'VD-303', vendor: 'Airtel', item: 'Link restoration', status: 'Pending', lastChased: ist(today, '08:30'), expectedBy: ist(today, '11:30'), log: ['07 Oct, 08:30 · Chased by Priya Nair'] }]
-  get('CMP-1059').vendors = [{ id: 'VD-304', vendor: 'CESC (DISCOM)', item: 'Mains restoration ETA', status: 'Pending', expectedBy: ist(today, '12:00'), log: [] }]
-  get('CMP-1044').spares = [{ id: 'SP-511', part: 'UPS battery', model: 'EX-42Ah', depot: 'Ahmedabad depot', status: 'Awaiting approval', cost: 4800 }]
-  get('CMP-1046').spares = [{ id: 'SP-512', part: 'Card reader', model: 'NCR-CR22', depot: 'Pune depot', status: 'In transit', eta: ist(today, '13:00') }]
-  get('CMP-1039').spares = [{ id: 'SP-509', part: 'Dispenser module', model: 'NCR S2', depot: 'Lucknow depot', status: 'Awaiting approval', cost: 18500 }]
-  get('CMP-1055').spares = [{ id: 'SP-510', part: 'Printer head', model: 'TP-07', depot: 'Chennai depot', status: 'Approved', eta: ist('2026-10-07', '16:00') }]
+  get('CMP-1050').vendors = [
+    {
+      id: 'VD-302',
+      vendor: 'Airtel',
+      item: 'Link stability report',
+      status: 'Pending',
+      lastChased: ist('2026-10-06', '17:10'),
+      expectedBy: ist(today, '12:00'),
+      log: ['06 Oct, 17:10 · Callback scheduled for 12:00'],
+    },
+  ]
+  get('CMP-1052').vendors = [
+    {
+      id: 'VD-303',
+      vendor: 'Airtel',
+      item: 'Link restoration',
+      status: 'Pending',
+      lastChased: ist(today, '08:30'),
+      expectedBy: ist(today, '11:30'),
+      log: ['07 Oct, 08:30 · Chased by Priya Nair'],
+    },
+  ]
+  get('CMP-1059').vendors = [
+    { id: 'VD-304', vendor: 'CESC (DISCOM)', item: 'Mains restoration ETA', status: 'Pending', expectedBy: ist(today, '12:00'), log: [] },
+  ]
+  get('CMP-1044').spares = [
+    { id: 'SP-511', part: 'UPS battery', model: 'EX-42Ah', depot: 'Ahmedabad depot', status: 'Awaiting approval', cost: 4800 },
+  ]
+  get('CMP-1046').spares = [
+    { id: 'SP-512', part: 'Card reader', model: 'NCR-CR22', depot: 'Pune depot', status: 'In transit', eta: ist(today, '13:00') },
+  ]
+  get('CMP-1039').spares = [
+    { id: 'SP-509', part: 'Dispenser module', model: 'NCR S2', depot: 'Lucknow depot', status: 'Awaiting approval', cost: 18500 },
+  ]
+  get('CMP-1055').spares = [
+    { id: 'SP-510', part: 'Printer head', model: 'TP-07', depot: 'Chennai depot', status: 'Approved', eta: ist('2026-10-07', '16:00') },
+  ]
 
   get('CMP-1039').escalations = [
     { level: 2, at: ist('2026-10-06', '14:00'), note: 'Repeat dispenser failure · manual escalation' },
@@ -862,20 +1557,108 @@ function seedComplaints(): Complaint[] {
   get('CMP-1050').lastAction = 'Airtel callback scheduled for 12:00'
   get('CMP-1046').lastAction = 'Card reader in transit from Pune depot'
   get('CMP-1047').lastAction = 'HD Team reviewing battery test request'
-  get('CMP-1047').details = 'The FR reports that the ATM powers down within five minutes of a mains outage. Please test battery capacity and UPS charging output. The ATM is currently operational on mains power.'
+  get('CMP-1047').details =
+    'The FR reports that the ATM powers down within five minutes of a mains outage. Please test battery capacity and UPS charging output. The ATM is currently operational on mains power.'
   get('CMP-1039').lastAction = 'Dispenser module awaiting approval'
   get('CMP-1052').lastAction = 'Airtel link restoration chased'
 
   const P = (id: string, p: Partial<AiInfo>) => Object.assign(get(id).ai!, p)
-  P('CMP-1052', { score: 92, confidence: 93, horizon: 'Next 2h', horizonH: 2, prediction: 'SLA breach', reason: 'Network vendor delay', driver: 'Vendor response delay', faultLabel: 'Carrier outage', faultConfidence: 90, summary: 'Intermittent link failures match earlier network complaints on this ATM (CMP-1008). Airtel has not confirmed restoration; the router swap visit is not yet confirmed.', nextAction: 'Chase Airtel for a restoration ETA and confirm the router swap slot.' })
-  P('CMP-1044', { score: 87, confidence: 91, horizon: 'Next 4h', horizonH: 4, prediction: 'SLA breach', reason: 'Spare not approved', driver: 'Spare part ETA', faultLabel: 'UPS battery fault', faultConfidence: 89, summary: 'The UPS alarm points to a failed battery string. The replacement estimate (₹4,800) has been awaiting approval since 05 Oct.', nextAction: 'Approve the replacement estimate so the Ahmedabad depot can dispatch today.' })
-  P('CMP-1057', { score: 84, confidence: 86, horizon: 'Next 8h', horizonH: 8, prediction: 'SLA breach', reason: 'Repeat cash sensor fault', driver: 'Repeated failure', faultLabel: 'Cash sensor fault', faultConfidence: 88 })
-  P('CMP-1050', { score: 81, confidence: 82, horizon: 'Next 12h', horizonH: 12, prediction: 'Escalation', reason: 'Vendor callback overdue', driver: 'Vendor response delay', faultLabel: 'Carrier instability', faultConfidence: 84 })
-  P('CMP-1046', { score: 80, confidence: 81, horizon: 'Next 18h', horizonH: 18, prediction: 'SLA breach', reason: 'Visit confirmation missing', driver: 'Visit not confirmed', faultLabel: 'Card reader fault', faultConfidence: 86 })
-  P('CMP-1039', { score: 78, confidence: 84, horizon: 'Next 6h', horizonH: 6, prediction: 'Extended downtime', reason: 'Dispenser module awaiting approval', driver: 'Spare part ETA' })
-  P('CMP-1059', { score: 76, confidence: 79, horizon: 'Next 9h', horizonH: 9, prediction: 'SLA breach', reason: 'Site power restoration pending', driver: 'Visit not confirmed' })
-  P('CMP-1055', { score: 72, confidence: 75, horizon: 'Next 7h', horizonH: 7, prediction: 'SLA breach', reason: 'Printer spare in transit', driver: 'Spare part ETA' })
-  P('CMP-1047', { score: 66, confidence: 72, horizon: 'Next 24h', horizonH: 24, prediction: 'Escalation', reason: 'Repeat battery complaint risk', driver: 'Repeated failure' })
+  P('CMP-1052', {
+    score: 92,
+    confidence: 93,
+    horizon: 'Next 2h',
+    horizonH: 2,
+    prediction: 'SLA breach',
+    reason: 'Network vendor delay',
+    driver: 'Vendor response delay',
+    faultLabel: 'Carrier outage',
+    faultConfidence: 90,
+    summary:
+      'Intermittent link failures match earlier network complaints on this ATM (CMP-1008). Airtel has not confirmed restoration; the router swap visit is not yet confirmed.',
+    nextAction: 'Chase Airtel for a restoration ETA and confirm the router swap slot.',
+  })
+  P('CMP-1044', {
+    score: 87,
+    confidence: 91,
+    horizon: 'Next 4h',
+    horizonH: 4,
+    prediction: 'SLA breach',
+    reason: 'Spare not approved',
+    driver: 'Spare part ETA',
+    faultLabel: 'UPS battery fault',
+    faultConfidence: 89,
+    summary: 'The UPS alarm points to a failed battery string. The replacement estimate (₹4,800) has been awaiting approval since 05 Oct.',
+    nextAction: 'Approve the replacement estimate so the Ahmedabad depot can dispatch today.',
+  })
+  P('CMP-1057', {
+    score: 84,
+    confidence: 86,
+    horizon: 'Next 8h',
+    horizonH: 8,
+    prediction: 'SLA breach',
+    reason: 'Repeat cash sensor fault',
+    driver: 'Repeated failure',
+    faultLabel: 'Cash sensor fault',
+    faultConfidence: 88,
+  })
+  P('CMP-1050', {
+    score: 81,
+    confidence: 82,
+    horizon: 'Next 12h',
+    horizonH: 12,
+    prediction: 'Escalation',
+    reason: 'Vendor callback overdue',
+    driver: 'Vendor response delay',
+    faultLabel: 'Carrier instability',
+    faultConfidence: 84,
+  })
+  P('CMP-1046', {
+    score: 80,
+    confidence: 81,
+    horizon: 'Next 18h',
+    horizonH: 18,
+    prediction: 'SLA breach',
+    reason: 'Visit confirmation missing',
+    driver: 'Visit not confirmed',
+    faultLabel: 'Card reader fault',
+    faultConfidence: 86,
+  })
+  P('CMP-1039', {
+    score: 78,
+    confidence: 84,
+    horizon: 'Next 6h',
+    horizonH: 6,
+    prediction: 'Extended downtime',
+    reason: 'Dispenser module awaiting approval',
+    driver: 'Spare part ETA',
+  })
+  P('CMP-1059', {
+    score: 76,
+    confidence: 79,
+    horizon: 'Next 9h',
+    horizonH: 9,
+    prediction: 'SLA breach',
+    reason: 'Site power restoration pending',
+    driver: 'Visit not confirmed',
+  })
+  P('CMP-1055', {
+    score: 72,
+    confidence: 75,
+    horizon: 'Next 7h',
+    horizonH: 7,
+    prediction: 'SLA breach',
+    reason: 'Printer spare in transit',
+    driver: 'Spare part ETA',
+  })
+  P('CMP-1047', {
+    score: 66,
+    confidence: 72,
+    horizon: 'Next 24h',
+    horizonH: 24,
+    prediction: 'Escalation',
+    reason: 'Repeat battery complaint risk',
+    driver: 'Repeated failure',
+  })
 
   // assign ids to generated tasks / visits
   let tsk = 1900
@@ -891,8 +1674,14 @@ function seedComplaints(): Complaint[] {
 /* ------------------------------------------- stores --------------------------------------------- */
 
 // API mode keeps separate keys so the mock demo data is never overwritten.
-export const complaintStore = createStore<Complaint[]>(apiEnabled ? 'dexter.api.complaints.v1' : 'dexter.complaints.v2', apiEnabled ? () => [] : seedComplaints)
-export const maintenanceStore = createStore<MaintenanceTask[]>(apiEnabled ? 'dexter.api.complaints.maintenance.v1' : 'dexter.complaints.maintenance.v2', () => [])
+export const complaintStore = createStore<Complaint[]>(
+  apiEnabled ? 'dexter.api.complaints.v1' : 'dexter.complaints.v2',
+  apiEnabled ? () => [] : seedComplaints,
+)
+export const maintenanceStore = createStore<MaintenanceTask[]>(
+  apiEnabled ? 'dexter.api.complaints.maintenance.v1' : 'dexter.complaints.maintenance.v2',
+  () => [],
+)
 
 export type ComplaintDraft = Record<string, unknown> & { savedAt?: number }
 export const draftStore = createStore<ComplaintDraft | null>('dexter.complaints.draft.v2', () => null)
@@ -915,15 +1704,23 @@ export const setLastOpened = (id: string) => {
 
 /** Next free task id across complaints, maintenance tasks and AI recommendations. */
 export function nextTaskId(extra: string[] = []) {
-  const ids = [
-    ...complaintStore.get().flatMap((c) => c.tasks.map((t) => t.id)),
-    ...maintenanceStore.get().map((m) => m.id),
-    ...extra,
-  ]
+  const ids = [...complaintStore.get().flatMap((c) => c.tasks.map((t) => t.id)), ...maintenanceStore.get().map((m) => m.id), ...extra]
   return `TSK-${maxNum(ids, 'TSK-') + 1}`
 }
-export const nextComplaintId = () => `CMP-${maxNum(complaintStore.get().map((c) => c.id), 'CMP-') + 1}`
-export const nextVisitId = () => `FV-0${maxNum(complaintStore.get().flatMap((c) => c.visits.map((v) => v.id)), 'FV-') + 1}`
+export const nextComplaintId = () =>
+  `CMP-${
+    maxNum(
+      complaintStore.get().map((c) => c.id),
+      'CMP-',
+    ) + 1
+  }`
+export const nextVisitId = () =>
+  `FV-0${
+    maxNum(
+      complaintStore.get().flatMap((c) => c.visits.map((v) => v.id)),
+      'FV-',
+    ) + 1
+  }`
 
 /** Immutable update of one complaint, optionally appending an audit entry. */
 export function updateComplaint(id: string, fn: (c: Complaint) => Partial<Complaint>, audit?: { title: string; meta: string }) {
@@ -937,22 +1734,59 @@ export function updateComplaint(id: string, fn: (c: Complaint) => Partial<Compla
   )
 }
 
-
 /* ------------------------------------- backend (/complaints) ------------------------------------ */
 // API mode: complaints come from the backend. Fields the backend has no concept of (workflow tasks, emails,
 // visits, vendor / spare dependencies, AI prediction) stay local enrichments kept across reloads.
 
 type ApiUpdate = { at: string; by: string; byRole: string; kind: string; text: string; subStatus?: string; fileIds: string[] }
 export type ApiComplaint = {
-  complaintId: string; receivedAt: string; reportingAuthority: string; channel: string; raisedVia?: string; raisedByName?: string
-  atmId: string; siteId: string; frId: string; franchiseName: string; state: string; component: string; category: string; subcategory: string
-  priority: Priority; slaHours: number; slaStartAt: string; slaDueAt: string; responseDueAt: string; respondedAt?: string
-  title: string; details: string; attachments: string[]; department: Department; docket: string; ticketNo?: string; owner?: string; ownerName?: string; assignedAt?: string
-  status: 'Open' | 'Resolved' | 'Closed'; subStatus: string; impact: Impact; updates: ApiUpdate[]; proposedFix: string
+  complaintId: string
+  receivedAt: string
+  reportingAuthority: string
+  channel: string
+  raisedVia?: string
+  raisedByName?: string
+  atmId: string
+  siteId: string
+  frId: string
+  franchiseName: string
+  state: string
+  component: string
+  category: string
+  subcategory: string
+  priority: Priority
+  slaHours: number
+  slaStartAt: string
+  slaDueAt: string
+  responseDueAt: string
+  respondedAt?: string
+  title: string
+  details: string
+  attachments: string[]
+  department: Department
+  docket: string
+  ticketNo?: string
+  owner?: string
+  ownerName?: string
+  assignedAt?: string
+  status: 'Open' | 'Resolved' | 'Closed'
+  subStatus: string
+  impact: Impact
+  updates: ApiUpdate[]
+  proposedFix: string
   resolution?: { outcome: Exclude<Outcome, 'Pending'>; note: string; at: string; by: string; replacement?: string; downtimeH?: number }
-  frSignOff: boolean; hdValidation: boolean; closedAt?: string; closedBy?: string; slaMet?: boolean; slaBreached: boolean
-  escalationLevel: number; escalations: { level: number; at: string; note: string; to: string }[]; reopens: { at: string; by: string; reason: string }[]
-  history?: { at: string; by: string; text: string }[]; slaState?: string; repeatCount?: number
+  frSignOff: boolean
+  hdValidation: boolean
+  closedAt?: string
+  closedBy?: string
+  slaMet?: boolean
+  slaBreached: boolean
+  escalationLevel: number
+  escalations: { level: number; at: string; note: string; to: string }[]
+  reopens: { at: string; by: string; reason: string }[]
+  history?: { at: string; by: string; text: string }[]
+  slaState?: string
+  repeatCount?: number
 }
 
 /** Backend → frontend complaint. `prev` carries the local-only enrichments (tasks, emails, visits, …). */
@@ -988,7 +1822,7 @@ export function complaintFromApi(r: ApiComplaint, prev?: Complaint): Complaint {
     respondedAt: r.respondedAt,
     reminderDate: prev?.reminderDate,
     lastReminder: prev?.lastReminder,
-    lastAction: last ? last.text : r.resolution ? `Resolved · ${r.resolution.note}` : prev?.lastAction ?? 'Complaint logged',
+    lastAction: last ? last.text : r.resolution ? `Resolved · ${r.resolution.note}` : (prev?.lastAction ?? 'Complaint logged'),
     remark: prev?.remark ?? '',
     proposedFix: r.proposedFix ?? '',
     outcome: r.resolution?.outcome ?? 'Pending',
@@ -1009,7 +1843,7 @@ export function complaintFromApi(r: ApiComplaint, prev?: Complaint): Complaint {
     visits: prev?.visits ?? [],
     vendors: prev?.vendors ?? [],
     spares: prev?.spares ?? [],
-    audit: audit.length ? audit : prev?.audit ?? [],
+    audit: audit.length ? audit : (prev?.audit ?? []),
     ai: prev?.ai ?? (FIXES[r.category] ? aiDefault(r, r.slaBreached ? 70 : 40) : undefined),
   }
 }

@@ -4,10 +4,10 @@
 // with money in integer paise and ISO dates. The frontend registers keep display values (rupee strings such as
 // "2,50,000", DD-MM-YYYY dates, 12-hour times) and a domain status field. One adapter per module config converts
 // both ways. Saves mirror to the backend (create / patch / submit / approve / reject / correct) and re-hydrate.
-import { ApiError, apiEnabled, del, get, patch, post } from '@/lib/api'
-import { createLoader, fetchAll, toastError, type LoadState } from './opsApi'
+import { ApiError, apiEnabled, del, patch, post } from '@/lib/api'
+import { createLoader, fetchAll, toastError } from './opsApi'
 import { getSession } from '@/lib/auth'
-import { toast } from '@/components/ui/Toast'
+import { toast } from '@/lib/toast'
 
 /**
  * Franchisee sessions (mobile app) are refused on /finance/* (no franchise self-service endpoints for the finance
@@ -32,7 +32,21 @@ function statusEvent(prev: string | undefined, next: string | undefined): 'Submi
 
 export { apiEnabled }
 
-export type BRec = { recordId: string; module: string; status: 'Draft' | 'Submitted' | 'Approved' | 'Rejected'; data: Record<string, unknown>; siteId?: string; atmId?: string; frId?: string; version: number; createdByName?: string; approvedByName?: string; createdAt?: string; updatedAt?: string; ext?: Record<string, unknown> }
+export type BRec = {
+  recordId: string
+  module: string
+  status: 'Draft' | 'Submitted' | 'Approved' | 'Rejected'
+  data: Record<string, unknown>
+  siteId?: string
+  atmId?: string
+  frId?: string
+  version: number
+  createdByName?: string
+  approvedByName?: string
+  createdAt?: string
+  updatedAt?: string
+  ext?: Record<string, unknown>
+}
 type AnyRec = { id: string }
 const R = (x: unknown) => x as Record<string, unknown>
 
@@ -69,7 +83,6 @@ export type FinCfg<F extends AnyRec> = {
 }
 
 // ── converters ────────────────────────────────────────────────────────────
-export const paiseToStr = (p: unknown) => ((Number(p) || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const fmtMoney = (p: unknown, f: FinCfg<AnyRec>['moneyFmt']) => {
   const r = (Number(p) || 0) / 100
   if (f === 'plain') return String(Math.round(r * 100) / 100)
@@ -89,7 +102,9 @@ export const toIso = (s: unknown) => {
   return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined
 }
 const to24 = (s: unknown) => {
-  const m = String(s ?? '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i)
+  const m = String(s ?? '')
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i)
   if (!m) return undefined
   let h = Number(m[1])
   if (m[3]) {
@@ -110,7 +125,6 @@ const to12 = (s: unknown) => {
 // ── server state per record (workflow status, version) ────────────────────
 const serverMeta = new Map<string, { status: BRec['status']; version: number }>()
 const mk = (key: string, id: string) => `${key}|${id}`
-export const serverStatusOf = (key: string, id: string) => serverMeta.get(mk(key, id))?.status
 
 export function fromApi<F extends AnyRec>(cfg: FinCfg<F>, r: BRec): F {
   const inv = Object.fromEntries(Object.entries(cfg.rename ?? {}).map(([a, b]) => [b, a]))
@@ -148,7 +162,10 @@ export function toApi<F extends AnyRec>(cfg: FinCfg<F>, f: F): Record<string, un
   })
   const fa = R(f).atmId
   const fs = R(f).siteId
-  const site = { atmId: typeof fa === 'string' && fa.trim() ? fa.trim() : undefined, siteId: typeof fs === 'string' && fs.trim() ? fs.trim() : undefined }
+  const site = {
+    atmId: typeof fa === 'string' && fa.trim() ? fa.trim() : undefined,
+    siteId: typeof fs === 'string' && fs.trim() ? fs.trim() : undefined,
+  }
   return { ...body, ...site, ...(cfg.toExtra?.(f, body) ?? {}) }
 }
 
@@ -167,8 +184,6 @@ export function finLoader<F extends AnyRec>(cfg: FinCfg<F>) {
   }
   return l
 }
-/** Hook for the register's `use…()` data hook: hydrates once in API mode. */
-export const useFinLoad = <F extends AnyRec>(cfg: FinCfg<F>): LoadState => finLoader(cfg).use()
 
 /**
  * Mirror a save of one register record. `prev` is the frontend record before the change (undefined = new).
@@ -183,7 +198,11 @@ export function finSave<F extends AnyRec>(cfg: FinCfg<F>, prev: F | undefined, n
   }
   const base = `/finance/${cfg.key}`
   const isDraft = cfg.draftField ? Boolean(R(next)[cfg.draftField]) : false
-  const ev = cfg.event ? cfg.event(prev, next) : cfg.statusField ? statusEvent(prev ? String(R(prev)[cfg.statusField] ?? '') : undefined, String(R(next)[cfg.statusField] ?? '')) : undefined
+  const ev = cfg.event
+    ? cfg.event(prev, next)
+    : cfg.statusField
+      ? statusEvent(prev ? String(R(prev)[cfg.statusField] ?? '') : undefined, String(R(next)[cfg.statusField] ?? ''))
+      : undefined
   return run(cfg, `${cfg.label} not saved`, async () => {
     const meta = prev ? serverMeta.get(mk(cfg.key, prev.id)) : undefined
     const body = toApi(cfg, next)
@@ -199,7 +218,8 @@ export function finSave<F extends AnyRec>(cfg: FinCfg<F>, prev: F | undefined, n
       if (ev === 'Approve') await post(`${base}/${id}/approve`, {})
     } else if (meta.status === 'Submitted') {
       if (ev === 'Approve') await post(`${base}/${id}/approve`, {})
-      else if (ev === 'Reject') await post(`${base}/${id}/reject`, { reason: reason || `Rejected (${String(R(next)[cfg.statusField!] ?? '')})` })
+      else if (ev === 'Reject')
+        await post(`${base}/${id}/reject`, { reason: reason || `Rejected (${String(R(next)[cfg.statusField!] ?? '')})` })
       else throw new Error('This record is waiting for checker approval on the server — approve or reject it before editing.')
     } else {
       await post(`${base}/${id}/correct`, { reason: reason && reason.length >= 5 ? reason : 'Corrected in the register', changes: body })
@@ -211,22 +231,17 @@ export function finDelete<F extends AnyRec>(cfg: FinCfg<F>, id: string): Promise
   if (!serverMeta.has(mk(cfg.key, id))) return Promise.resolve(true)
   return run(cfg, `${cfg.label} not deleted`, () => del(`/finance/${cfg.key}/${encodeURIComponent(id)}`))
 }
-/** Explicit workflow action (checker buttons). */
-export function finAction<F extends AnyRec>(cfg: FinCfg<F>, id: string, action: 'submit' | 'approve' | 'reject', reason?: string): Promise<boolean> {
-  if (!apiEnabled) return Promise.resolve(true)
-  const body = action === 'reject' ? { reason: reason && reason.length >= 3 ? reason : 'Rejected' } : action === 'approve' ? { note: reason } : undefined
-  return run(cfg, `${cfg.label} ${action} failed`, () => post(`/finance/${cfg.key}/${encodeURIComponent(id)}/${action}`, body))
-}
 async function run<F extends AnyRec>(cfg: FinCfg<F>, label: string, fn: () => Promise<unknown>): Promise<boolean> {
   let ok = true
   try {
     await fn()
   } catch (e) {
     ok = false
-    toastError(e instanceof ApiError && e.code === 'MAKER_CHECKER' ? new Error('Maker-checker: another user must approve this record.') : e, label)
+    toastError(
+      e instanceof ApiError && e.code === 'MAKER_CHECKER' ? new Error('Maker-checker: another user must approve this record.') : e,
+      label,
+    )
   }
   await finLoader(cfg).reload()
   return ok
 }
-/** Server summary (GET /finance/summary) for hub cards. */
-export const financeSummary = () => get<Record<string, unknown>>('/finance/summary')

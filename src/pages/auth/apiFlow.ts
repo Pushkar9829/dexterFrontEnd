@@ -5,7 +5,7 @@ import { api, apiEnabled, ApiError, deviceId, setTokens } from '@/lib/api'
 import { signInAs, type Session } from '@/lib/auth'
 import { applyServerRights, type ServerRights } from '@/lib/rbac'
 import { policyStore } from '@/data/security'
-import { describeBrowser, initialsOf } from './flow'
+import { describeBrowser, initialsOf } from './who'
 
 export const DEMO_DEVICE_ID = 'demo-web-device'
 
@@ -179,13 +179,19 @@ export function authErrorText(e: unknown): { title: string; text: string } {
   const d = (e.details ?? {}) as { attemptsLeft?: number; until?: string }
   switch (e.code) {
     case 'INVALID_CREDENTIALS':
-      return { title: 'Sign-in failed', text: `The mobile number / email or password is incorrect.${d.attemptsLeft !== undefined ? ` ${d.attemptsLeft} attempt(s) left before the account is locked.` : ''}` }
+      return {
+        title: 'Sign-in failed',
+        text: `The mobile number / email or password is incorrect.${d.attemptsLeft !== undefined ? ` ${d.attemptsLeft} attempt(s) left before the account is locked.` : ''}`,
+      }
     case 'ACCOUNT_LOCKED':
       return { title: 'Account locked', text: e.message }
     case 'ACCOUNT_INACTIVE':
       return { title: 'Account not active', text: e.message }
     case 'OTP_INVALID':
-      return { title: 'Code not accepted', text: `Incorrect code.${d.attemptsLeft !== undefined ? ` ${d.attemptsLeft} attempt(s) left.` : ''}` }
+      return {
+        title: 'Code not accepted',
+        text: `Incorrect code.${d.attemptsLeft !== undefined ? ` ${d.attemptsLeft} attempt(s) left.` : ''}`,
+      }
     case 'OTP_EXPIRED':
       return { title: 'Code expired', text: 'This code has expired. Request a new one.' }
     case 'OTP_USED':

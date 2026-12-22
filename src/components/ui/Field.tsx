@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Check, CircleAlert, Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
@@ -42,7 +42,11 @@ export function Input({ label, required, error, hint, leading, trailing, classNa
         )}
       >
         {leading}
-        <input id={fieldId} {...rest} className="h-full w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-muted/70" />
+        <input
+          id={fieldId}
+          {...rest}
+          className="h-full w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-muted/70"
+        />
         {trailing ?? (error ? <CircleAlert size={18} className="shrink-0 text-brand-red" aria-hidden /> : null)}
       </div>
       <FieldMessage error={error} hint={hint} />
@@ -57,7 +61,12 @@ export function PasswordInput(props: Omit<InputProps, 'type' | 'trailing'>) {
       {...props}
       type={show ? 'text' : 'password'}
       trailing={
-        <button type="button" onClick={() => setShow((s) => !s)} className="text-primary" aria-label={show ? 'Hide password' : 'Show password'}>
+        <button
+          type="button"
+          onClick={() => setShow((s) => !s)}
+          className="text-primary"
+          aria-label={show ? 'Hide password' : 'Show password'}
+        >
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       }
@@ -90,7 +99,10 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div className={cn('grid gap-1 rounded-lg border border-line bg-surface p-1', className)} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+    <div
+      className={cn('grid gap-1 rounded-lg border border-line bg-surface p-1', className)}
+      style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -98,7 +110,9 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             'h-8 rounded-md text-[13px] transition-colors',
-            value === o.value ? 'bg-white font-semibold text-primary shadow-[0_2px_8px_-2px_rgba(16,24,40,0.18)]' : 'text-muted hover:text-ink',
+            value === o.value
+              ? 'bg-white font-semibold text-primary shadow-[0_2px_8px_-2px_rgba(16,24,40,0.18)]'
+              : 'text-muted hover:text-ink',
           )}
         >
           {o.label}
@@ -108,7 +122,17 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Checkbox({ checked, onChange, label, className }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; className?: string }) {
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  className,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label?: ReactNode
+  className?: string
+}) {
   return (
     <label className={cn('inline-flex cursor-pointer items-center gap-2.5 text-[12.5px] text-muted select-none', className)}>
       <span
@@ -122,80 +146,5 @@ export function Checkbox({ checked, onChange, label, className }: { checked: boo
       <input type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
-  )
-}
-
-/** Six single-digit boxes with auto-advance, backspace and paste. */
-export function OtpInput({ value, onChange, error, length = 6 }: { value: string; onChange: (v: string) => void; error?: boolean; length?: number }) {
-  const refs = useRef<(HTMLInputElement | null)[]>([])
-  // Cells are kept positionally (a blank box must not shift later digits), and updated
-  // functionally so fast typing across boxes never works from a stale copy.
-  const [digits, setDigits] = useState<string[]>(() => Array.from({ length }, (_, i) => value[i] ?? ''))
-
-  useEffect(() => {
-    if (value === '' && digits.some(Boolean)) setDigits(Array(length).fill(''))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value])
-
-  const update = (fn: (prev: string[]) => string[]) =>
-    setDigits((prev) => {
-      const next = fn(prev)
-      onChange(next.every(Boolean) ? next.join('') : next.join('').slice(0, next.indexOf('')))
-      return next
-    })
-
-  const set = (i: number, d: string) =>
-    update((prev) => {
-      const next = prev.slice()
-      next[i] = d
-      return next
-    })
-
-  return (
-    <div className="flex gap-2.5 sm:gap-3">
-      {digits.map((d, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el
-          }}
-          value={d}
-          inputMode="numeric"
-          autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          aria-label={`Digit ${i + 1}`}
-          onChange={(e) => {
-            const typed = e.target.value.replace(/\D/g, '')
-            // SMS autofill / bulk input lands several digits in one box: spread them forward.
-            const incoming = typed.length > 1 && d ? typed.replace(d, '') || typed.slice(-1) : typed
-            if (incoming.length > 1) {
-              update((prev) => {
-                const next = prev.slice()
-                for (let k = 0; k < incoming.length && i + k < length; k++) next[i + k] = incoming[k]
-                return next
-              })
-              refs.current[Math.min(i + incoming.length, length - 1)]?.focus()
-              return
-            }
-            set(i, incoming)
-            if (incoming && i < length - 1) refs.current[i + 1]?.focus()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Backspace' && !d && i > 0) refs.current[i - 1]?.focus()
-          }}
-          onPaste={(e) => {
-            const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length)
-            if (p) {
-              e.preventDefault()
-              update(() => Array.from({ length }, (_, k) => p[k] ?? ''))
-              refs.current[Math.min(p.length, length - 1)]?.focus()
-            }
-          }}
-          className={cn(
-            'h-12 w-full min-w-0 rounded-lg border bg-white text-center text-[20px] font-semibold outline-none transition-shadow focus:ring-3 sm:h-[50px]',
-            error ? 'border-brand-red bg-red-50/40 focus:ring-red-100' : 'border-line focus:border-primary focus:ring-primary/10',
-          )}
-        />
-      ))}
-    </div>
   )
 }

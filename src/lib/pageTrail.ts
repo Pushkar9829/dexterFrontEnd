@@ -6,7 +6,13 @@ import { createContext } from 'react'
  * that are pages of the same group: every header reads  Group › [parent page in the group] › Page.
  */
 /** box: when this page is what a section box opens, that box's name and what it does (shown as the page's title and line). */
-export type PageTrail = { label: string; to: string; links?: { to: string; label: string; also?: string[] }[]; parent?: { label: string; to: string }; box?: { label: string; desc?: string } | null }
+export type PageTrail = {
+  label: string
+  to: string
+  links?: { to: string; label: string; also?: string[] }[]
+  parent?: { label: string; to: string }
+  box?: { label: string; desc?: string } | null
+}
 export const PageTrailContext = createContext<PageTrail | null>(null)
 
 /** The crumbs a header shows inside v2 for a page whose own path is `own` (old-app crumbs into other groups are dropped). */
@@ -34,7 +40,8 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
     let best: { label: string; to: string; len: number } | null = null
     for (const l of parents)
       for (const to of [l.to, ...(l.also ?? [])])
-        if (to !== '/' && here.startsWith(`${to.split('?')[0]}/`) && (!best || to.length > best.len)) best = { label: l.label, to: l.to, len: to.length }
+        if (to !== '/' && here.startsWith(`${to.split('?')[0]}/`) && (!best || to.length > best.len))
+          best = { label: l.label, to: l.to, len: to.length }
     if (best && best.label !== title) keep.push({ label: best.label, to: best.to })
   }
   const last = keep.slice(-1)
@@ -43,8 +50,10 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
     let box: { label: string; to: string; len: number } | null = null
     for (const l of parents)
       for (const to of [l.to, ...(l.also ?? [])])
-        if (to !== '/' && last[0].to.startsWith(`${to.split('?')[0]}/`) && (!box || to.length > box.len)) box = { label: l.label, to: l.to, len: to.length }
-    if (box && box.label !== last[0].label && box.label !== title) return [{ label: section.label, to: section.to }, { label: box.label, to: box.to }, last[0]]
+        if (to !== '/' && last[0].to.startsWith(`${to.split('?')[0]}/`) && (!box || to.length > box.len))
+          box = { label: l.label, to: l.to, len: to.length }
+    if (box && box.label !== last[0].label && box.label !== title)
+      return [{ label: section.label, to: section.to }, { label: box.label, to: box.to }, last[0]]
   }
   return [{ label: section.label, to: section.to }, ...last]
 }

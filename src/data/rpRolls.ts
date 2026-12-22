@@ -1,5 +1,5 @@
 import type { Site } from './network'
-import { franchiseNameOf } from '@/lib/siteRef'
+import { franchiseNameOf } from '@/lib/sites'
 import { pickSite } from './cbrSites'
 import { createStore } from '@/lib/store'
 import { del, get, patch, post, uploadFile } from '@/lib/api'
@@ -39,7 +39,14 @@ export interface RpRollRecord {
 /** client UAT 16.12.2026: machine types for the entry form / list filter. */
 export const RP_MACHINE_TYPES = ['NCR', 'CRM', 'Perto'] as const
 /** Site Master machine → RP machine type ('' when it is none of NCR / CRM / Perto). */
-export const rpMachineOf = (m?: string) => RP_MACHINE_TYPES.find((x) => x.toLowerCase() === String(m ?? '').trim().toLowerCase()) ?? ''
+export const rpMachineOf = (m?: string) =>
+  RP_MACHINE_TYPES.find(
+    (x) =>
+      x.toLowerCase() ===
+      String(m ?? '')
+        .trim()
+        .toLowerCase(),
+  ) ?? ''
 
 const KNOWN_ATMS_RAW = [
   {
@@ -143,16 +150,7 @@ export const HUB_LOCATIONS_LIST = [
   'JAIPUR - MCRM5020',
 ]
 
-export const DELIVERY_STATUSES = [
-  'All Status',
-  'Delivered',
-  'In Transit',
-  'Dispatched',
-  'Out for Delivery',
-  'Pending',
-  'Delayed',
-  'RTO',
-]
+export const DELIVERY_STATUSES = ['All Status', 'Delivered', 'In Transit', 'Dispatched', 'Out for Delivery', 'Pending', 'Delayed', 'RTO']
 
 const INITIAL_RAW: RpRollRecord[] = [
   {
@@ -410,10 +408,20 @@ function siteFor(legacyAtm: string, stateUpper: string): Site {
   siteForLegacy.set(legacyAtm, s)
   return s
 }
-function toSiteMaster<T extends { atmId: string; siteId: string; franchiseeName: string; frAddressWithPin: string; state: string; pinCode: string }>(r: T): T {
+function toSiteMaster<
+  T extends { atmId: string; siteId: string; franchiseeName: string; frAddressWithPin: string; state: string; pinCode: string },
+>(r: T): T {
   if (!r.atmId) return r
   const s = siteFor(r.atmId, r.state)
-  return { ...r, atmId: s.atmId, siteId: s.siteId, franchiseeName: franchiseNameOf(s), frAddressWithPin: `${s.address}, ${s.state} ${s.pin}`, state: s.state.toUpperCase(), pinCode: s.pin }
+  return {
+    ...r,
+    atmId: s.atmId,
+    siteId: s.siteId,
+    franchiseeName: franchiseNameOf(s),
+    frAddressWithPin: `${s.address}, ${s.state} ${s.pin}`,
+    state: s.state.toUpperCase(),
+    pinCode: s.pin,
+  }
 }
 
 export const KNOWN_ATMS = KNOWN_ATMS_RAW.map(toSiteMaster)
@@ -448,11 +456,9 @@ export function saveStoredRpRolls(records: RpRollRecord[]): void {
 
 export function addRpRollRecord(newEntry: Omit<RpRollRecord, 'id' | 'sn'>): RpRollRecord {
   const current = getStoredRpRolls()
-  
+
   // Find first empty row or append
-  const emptyIndex = current.findIndex(
-    (r) => !r.atmId && !r.franchiseeName && !r.despatchChallanNo
-  )
+  const emptyIndex = current.findIndex((r) => !r.atmId && !r.franchiseeName && !r.despatchChallanNo)
 
   const newRecord: RpRollRecord = {
     ...newEntry,
@@ -507,15 +513,35 @@ export function resetStoredRpRolls(): RpRollRecord[] {
   return INITIAL_RP_ROLLS
 }
 
-
 // ── Backend (/ops-intel/rp-rolls) ───────────────────────────────────────
 // API mode: records come from the server; the localStorage functions above stay the mock-mode path.
 export const RP_API_STATUSES = ['Delivered', 'In Transit', 'Dispatched', 'Out for Delivery', 'Pending', 'Delayed', 'RTO'] as const
 type ApiRp = {
-  rpId: string; atmId: string; siteId: string; frId: string; franchiseeName: string; hubLocation: string; frAddressWithPin: string; frNumber: string
-  state: string; pinCode: string; despatchChallanNo: string; courierName: string; docketNo: string; rolls: number; dispatchDate: string
-  deliveryStatus: string; deliveryStatusDate: string; remarks: string; documentFileId?: string
-  source?: string; requestedDate?: string; requestNote?: string; machineType?: string; mobile?: string; podNumber?: string
+  rpId: string
+  atmId: string
+  siteId: string
+  frId: string
+  franchiseeName: string
+  hubLocation: string
+  frAddressWithPin: string
+  frNumber: string
+  state: string
+  pinCode: string
+  despatchChallanNo: string
+  courierName: string
+  docketNo: string
+  rolls: number
+  dispatchDate: string
+  deliveryStatus: string
+  deliveryStatusDate: string
+  remarks: string
+  documentFileId?: string
+  source?: string
+  requestedDate?: string
+  requestNote?: string
+  machineType?: string
+  mobile?: string
+  podNumber?: string
 }
 
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -578,7 +604,14 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
   if (!apiEnabled) return addRpRollRecord(newEntry)
   // explicit delivery status (v2 form, client UAT 16.12.2026) or, as before, a status typed in Remarks
   const remark = (newEntry.remarks || '').trim()
-  const pick = (v?: string) => RP_API_STATUSES.find((x) => x.toLowerCase() === String(v ?? '').trim().toLowerCase())
+  const pick = (v?: string) =>
+    RP_API_STATUSES.find(
+      (x) =>
+        x.toLowerCase() ===
+        String(v ?? '')
+          .trim()
+          .toLowerCase(),
+    )
   const status = pick(newEntry.status) ?? pick(remark)
   const dispatchDate = rpDateToIso(newEntry.dispatchDate)
   if (!dispatchDate) throw new Error('Dispatch date must be a date such as 19-Nov-2026')
@@ -606,10 +639,25 @@ export async function addRpRollRecordAsync(newEntry: Omit<RpRollRecord, 'id' | '
 }
 
 /** client UAT 15.12.2026: dak desk fills the dispatch of a franchise request / corrects a dispatch (PATCH, audited). */
-export type RpDispatchPatch = { despatchChallanNo?: string; podNumber?: string; courierName?: string; docketNo?: string; dispatchDate?: string; deliveryStatus?: string; deliveryStatusDate?: string; remarks?: string; hubLocation?: string; machineType?: string; frAddressWithPin?: string; frNumber?: string }
+export type RpDispatchPatch = {
+  despatchChallanNo?: string
+  podNumber?: string
+  courierName?: string
+  docketNo?: string
+  dispatchDate?: string
+  deliveryStatus?: string
+  deliveryStatusDate?: string
+  remarks?: string
+  hubLocation?: string
+  machineType?: string
+  frAddressWithPin?: string
+  frNumber?: string
+}
 /** keepEmpty: fields sent even when '' (the edit form clears a remark / POD number). */
 export async function updateRpRollAsync(id: string, p: RpDispatchPatch, keepEmpty: (keyof RpDispatchPatch)[] = []): Promise<void> {
-  const body = Object.fromEntries(Object.entries(p).filter(([k, v]) => v !== undefined && (v !== '' || keepEmpty.includes(k as keyof RpDispatchPatch))))
+  const body = Object.fromEntries(
+    Object.entries(p).filter(([k, v]) => v !== undefined && (v !== '' || keepEmpty.includes(k as keyof RpDispatchPatch))),
+  )
   await apiCall(() => patch<ApiRp>(`/ops-intel/rp-rolls/${encodeURIComponent(id)}`, body), 'Could not update the RP roll dispatch')
   await rpLoader.reload()
 }
@@ -634,10 +682,19 @@ export async function bulkUploadRpRollsAsync(fileName: string, grid: string[][])
   const norm = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '')
   const col = (...names: string[]) => head.findIndex((h) => names.map(norm).includes(norm(h)))
   const at = {
-    atm: col('ATM ID', 'Site ID'), hub: col('Hub Locations', 'Hub Location'), addr: col('FR Address with PIN Code'), num: col('FR Number'),
-    challan: col('POD Number', 'POD No', 'Despatch Challan No', 'Despatch Challan', 'Despatch Challan No.'), courier: col('Logistic Name', 'Logistics Company', 'Dispatched Via Courier Name', 'Courier Name'), docket: col('Docket No', 'Docket No.', 'Docket Number'),
-    disp: col('Dispatch Date'), del: col('Delivery Status (Date)', 'Delivery Date'), status: col('Current Status', 'Status / Remarks', 'Remarks', 'Delivery Status'), machine: col('Machine Type'),
-    addr2: col('Delivery Address'), num2: col('Mobile'),
+    atm: col('ATM ID', 'Site ID'),
+    hub: col('Hub Locations', 'Hub Location'),
+    addr: col('FR Address with PIN Code'),
+    num: col('FR Number'),
+    challan: col('POD Number', 'POD No', 'Despatch Challan No', 'Despatch Challan', 'Despatch Challan No.'),
+    courier: col('Logistic Name', 'Logistics Company', 'Dispatched Via Courier Name', 'Courier Name'),
+    docket: col('Docket No', 'Docket No.', 'Docket Number'),
+    disp: col('Dispatch Date'),
+    del: col('Delivery Status (Date)', 'Delivery Date'),
+    status: col('Current Status', 'Status / Remarks', 'Remarks', 'Delivery Status'),
+    machine: col('Machine Type'),
+    addr2: col('Delivery Address'),
+    num2: col('Mobile'),
   }
   if (at.atm < 0) throw new Error('The sheet needs an "ATM ID" column (download the sample CSV for the layout)')
   const v = (r: string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -645,10 +702,18 @@ export async function bulkUploadRpRollsAsync(fileName: string, grid: string[][])
     const remark = v(r, at.status)
     const status = RP_API_STATUSES.find((x) => x.toLowerCase() === remark.toLowerCase())
     return {
-      atmOrSite: v(r, at.atm), hubLocation: v(r, at.hub), frAddressWithPin: v(r, at.addr) || v(r, at.addr2), frNumber: v(r, at.num) || v(r, at.num2), podNumber: v(r, at.challan),
+      atmOrSite: v(r, at.atm),
+      hubLocation: v(r, at.hub),
+      frAddressWithPin: v(r, at.addr) || v(r, at.addr2),
+      frNumber: v(r, at.num) || v(r, at.num2),
+      podNumber: v(r, at.challan),
       ...(v(r, at.machine) ? { machineType: rpMachineOf(v(r, at.machine)) || v(r, at.machine) } : {}),
-      courierName: v(r, at.courier), docketNo: v(r, at.docket), dispatchDate: rpDateToIso(v(r, at.disp)), deliveryStatus: status ?? 'Dispatched',
-      deliveryStatusDate: rpDateToIso(v(r, at.del)), remarks: status ? '' : remark,
+      courierName: v(r, at.courier),
+      docketNo: v(r, at.docket),
+      dispatchDate: rpDateToIso(v(r, at.disp)),
+      deliveryStatus: status ?? 'Dispatched',
+      deliveryStatusDate: rpDateToIso(v(r, at.del)),
+      remarks: status ? '' : remark,
     }
   })
   if (!rows.length) throw new Error('The sheet has no data rows')

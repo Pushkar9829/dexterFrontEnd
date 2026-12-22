@@ -1,6 +1,6 @@
 import { createStore } from '@/lib/store'
 import { del, get, post } from '@/lib/api'
-import { apiEnabled, background, createLoader } from '@/data/bizApi'
+import { apiEnabled, background, createLoader } from './bizApi'
 
 export interface PushNotification {
   id: string
@@ -132,11 +132,17 @@ const SEED_NOTIFICATIONS: PushNotification[] = [
 
 export const pushNotificationStore = createStore<PushNotification[]>(
   apiEnabled ? 'dexter_push_notifications_api_v1' : 'dexter_push_notifications_v1',
-  () => (apiEnabled ? [] : SEED_NOTIFICATIONS)
+  () => (apiEnabled ? [] : SEED_NOTIFICATIONS),
 )
 
 // ── backend adapter (API mode): /broadcasts/push campaigns ─────────────────
-type ApiCampaign = Omit<PushNotification, 'id' | 'status' | 'color' | 'read'> & { campaignId: string; status: PushNotification['status']; enabled?: boolean; sentAt?: string; sentCount?: number }
+type ApiCampaign = Omit<PushNotification, 'id' | 'status' | 'color' | 'read'> & {
+  campaignId: string
+  status: PushNotification['status']
+  enabled?: boolean
+  sentAt?: string
+  sentCount?: number
+}
 const fromApi = (c: ApiCampaign): PushNotification => ({
   id: c.campaignId,
   campaignName: c.campaignName,
@@ -187,11 +193,7 @@ export function createPushNotification(data: {
 
   const isScheduled = data.fromDate > now.toISOString().slice(0, 10)
   const isExpired = data.toDate < now.toISOString().slice(0, 10)
-  const status: 'Active' | 'Scheduled' | 'Expired' = isExpired
-    ? 'Expired'
-    : isScheduled
-    ? 'Scheduled'
-    : 'Active'
+  const status: 'Active' | 'Scheduled' | 'Expired' = isExpired ? 'Expired' : isScheduled ? 'Scheduled' : 'Active'
 
   const newRecord: PushNotification = {
     id,
@@ -216,7 +218,18 @@ export function createPushNotification(data: {
     // optimistic row (temporary id) replaced by the server campaign (PN-YYYY-NNN); sent immediately when active
     background(
       async () => {
-        const c = await post<ApiCampaign>('/broadcasts/push', { campaignName: data.campaignName, title: data.title, description: data.description, organizationUnits: data.organizationUnits, departments: data.departments, designations: data.designations, audience: data.audience || undefined, fromDate: data.fromDate, toDate: data.toDate, priority: data.priority ?? 'High' })
+        const c = await post<ApiCampaign>('/broadcasts/push', {
+          campaignName: data.campaignName,
+          title: data.title,
+          description: data.description,
+          organizationUnits: data.organizationUnits,
+          departments: data.departments,
+          designations: data.designations,
+          audience: data.audience || undefined,
+          fromDate: data.fromDate,
+          toDate: data.toDate,
+          priority: data.priority ?? 'High',
+        })
         pushNotificationStore.set((prev) => [fromApi(c), ...prev.filter((p) => p.id !== id)])
       },
       'Could not create push notification',
@@ -245,8 +258,7 @@ export function toggleNotificationStatus(id: string) {
             status: p.status === 'Active' ? 'Expired' : 'Active',
             updatedAt: new Date().toISOString(),
           }
-        : p
-    )
+        : p,
+    ),
   )
 }
-

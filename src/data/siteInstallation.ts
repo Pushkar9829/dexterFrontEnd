@@ -9,11 +9,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
 import { currentRole, type Role } from '@/lib/rbac'
-import { checklistStore, emitWorkflow, wfStore, wid, nowIso, actorName, type ChecklistItem, type Notice, type WfTask } from '@/data/workflow'
-import { siteStore, updateSite, type Site, type StepState } from '@/data/network'
-import { franchiseStore, dossierFor } from '@/data/franchises'
+import { checklistStore, emitWorkflow, wfStore, wid, nowIso, actorName, type ChecklistItem, type Notice, type WfTask } from './workflow'
+import { siteStore, updateSite, type Site, type StepState } from './network'
+import { franchiseStore, dossierFor } from './franchises'
 import { apiEnabled, api, get, post, put, patch as apiPatch, uploadFile } from '@/lib/api'
-import { createLoader, errMsg, fetchAll, toastError } from '@/data/bizApi'
+import { createLoader, errMsg, fetchAll, toastError } from './bizApi'
 
 // ── Types ────────────────────────────────────────────────────────────────
 export type StageKey = 'info' | 'tis' | 'readiness' | 'equipment' | 'activation' | 'documentation' | 'final'
@@ -83,8 +83,23 @@ export type Activation = {
   crmReview: ItemReview
   crmRemark?: string
 }
-export type InstallStatus = 'In Progress' | 'Submitted by Franchise' | 'Correction Requested' | 'Pending Admin Approval' | 'Rejected by Admin' | 'Approved' | 'Reopened'
-export const INSTALL_STATUSES: InstallStatus[] = ['In Progress', 'Submitted by Franchise', 'Correction Requested', 'Pending Admin Approval', 'Rejected by Admin', 'Approved', 'Reopened']
+export type InstallStatus =
+  | 'In Progress'
+  | 'Submitted by Franchise'
+  | 'Correction Requested'
+  | 'Pending Admin Approval'
+  | 'Rejected by Admin'
+  | 'Approved'
+  | 'Reopened'
+export const INSTALL_STATUSES: InstallStatus[] = [
+  'In Progress',
+  'Submitted by Franchise',
+  'Correction Requested',
+  'Pending Admin Approval',
+  'Rejected by Admin',
+  'Approved',
+  'Reopened',
+]
 export type Approval = 'Not Submitted' | 'Pending' | 'Approved' | 'Rejected'
 export type HistoryEntry = { id: string; at: string; by: string; role: ActorRole; action: string; detail?: string }
 export type ApprovedVersion = {
@@ -142,7 +157,14 @@ export type InstallRecord = {
   updatedAt: string
 }
 export type InstallState = { records: InstallRecord[] }
-export type InstallEngineers = { atmEngineerName: string; atmEngineerNumber: string; upsEngineerName: string; upsEngineerNumber: string; networkEngineerName: string; networkEngineerNumber: string }
+export type InstallEngineers = {
+  atmEngineerName: string
+  atmEngineerNumber: string
+  upsEngineerName: string
+  upsEngineerNumber: string
+  networkEngineerName: string
+  networkEngineerNumber: string
+}
 
 // ── Documentation & account fields (§5.5 D) ──────────────────────────────
 export const DOC_FIELDS: { key: string; label: string; ref?: string }[] = [
@@ -154,13 +176,22 @@ export const DOC_FIELDS: { key: string; label: string; ref?: string }[] = [
   { key: 'payout', label: 'Payout Account Status', ref: 'Linked account reference' },
   { key: 'gst', label: 'GST Status', ref: 'Linked GST record' },
 ]
-export const DOC_STATUSES = ['Pending', 'Submitted', 'Complete', 'N/A']
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 /** Checklist statuses that mean the item is finished (Sumit's values + earlier v2 ones stored records may hold) — same list as the backend. */
 export const DONE_STATUSES: readonly string[] = [
-  'Done', 'Complete', 'Completed', 'Received', 'Installed', 'Delivered', 'Installation Done', 'Working / Live', 'Configured / Live',
-  'Router (Substitute) - Delivered', 'Router (Substitute) - Installation Done', 'Company name',
+  'Done',
+  'Complete',
+  'Completed',
+  'Received',
+  'Installed',
+  'Delivered',
+  'Installation Done',
+  'Working / Live',
+  'Configured / Live',
+  'Router (Substitute) - Delivered',
+  'Router (Substitute) - Installation Done',
+  'Company name',
 ]
 /** N/A and Sumit's "Not Required" are excluded from completion. */
 export const isNA = (s?: string) => s === 'N/A' || s === 'Not Required'
@@ -182,14 +213,23 @@ export function itemLabel(stage: PhotoStage, key: string) {
 /** Applicable mandatory items (N/A excluded from the denominator — §9.2). */
 export function stageCounts(r: InstallRecord, stage: EntryStage) {
   // UAT §7.6 (same rule as the server): Apna App registration follows the first transaction — not counted until done
-  const keys = stage === 'documentation' ? DOC_FIELDS.map((d) => d.key).filter((k) => k !== 'apnaApp' || isDone(r.documentation[k]?.status)) : checklistItems(stage).filter((i) => i.mandatory).map((i) => i.key)
+  const keys =
+    stage === 'documentation'
+      ? DOC_FIELDS.map((d) => d.key).filter((k) => k !== 'apnaApp' || isDone(r.documentation[k]?.status))
+      : checklistItems(stage)
+          .filter((i) => i.mandatory)
+          .map((i) => i.key)
   const entries = keys.map((k) => r[stage][k] ?? blank())
   const applicable = entries.filter((e) => !isNA(e.status))
   const done = applicable.filter((e) => isDone(e.status)).length
   return { done, total: applicable.length, pct: applicable.length ? Math.round((done / applicable.length) * 100) : 100 }
 }
 export const activationDone = (r: InstallRecord) =>
-  r.activation.techLive === 'Live' && !!r.activation.techLiveDate && r.activation.cashLive === 'Live' && !!r.activation.cashLiveDate && activePhotos(r, 'activation').length > 0
+  r.activation.techLive === 'Live' &&
+  !!r.activation.techLiveDate &&
+  r.activation.cashLive === 'Live' &&
+  !!r.activation.cashLiveDate &&
+  activePhotos(r, 'activation').length > 0
 
 /** Installation completion % — completed mandatory items ÷ applicable items (§9.2). */
 export function installCompletion(r: InstallRecord) {
@@ -217,21 +257,33 @@ export function tisStageState(site?: Pick<Site, 'tis' | 'steps'>): StageState {
 export function stageState(r: InstallRecord, stage: StageKey): StageState {
   if (stage === 'info') return 'Complete'
   if (stage === 'tis') return tisStageState(siteStore.get().sites.find((s) => s.siteId === r.siteId))
-  if (stage === 'final') return r.approval === 'Approved' ? 'Complete' : r.approval === 'Pending' ? 'In Progress' : r.approval === 'Rejected' ? 'Correction' : 'Not Started'
+  if (stage === 'final')
+    return r.approval === 'Approved'
+      ? 'Complete'
+      : r.approval === 'Pending'
+        ? 'In Progress'
+        : r.approval === 'Rejected'
+          ? 'Correction'
+          : 'Not Started'
   if (hasCorrection(r, stage)) return 'Correction'
   if (stage === 'activation') {
     if (activationDone(r)) return 'Complete'
-    return r.activation.techLive === 'Live' || r.activation.cashLive === 'Live' || activePhotos(r, 'activation').length ? 'In Progress' : 'Not Started'
+    return r.activation.techLive === 'Live' || r.activation.cashLive === 'Live' || activePhotos(r, 'activation').length
+      ? 'In Progress'
+      : 'Not Started'
   }
   const c = stageCounts(r, stage)
   return c.done === c.total ? 'Complete' : c.done > 0 ? 'In Progress' : 'Not Started'
 }
 /** Current stage = first stage that is not complete (TIS is shown in order but never holds the installation). */
-export const currentStage = (r: InstallRecord) => STAGES.find((s) => s.key !== 'tis' && stageState(r, s.key) !== 'Complete') ?? STAGES[STAGES.length - 1]!
+export const currentStage = (r: InstallRecord) =>
+  STAGES.find((s) => s.key !== 'tis' && stageState(r, s.key) !== 'Complete') ?? STAGES[STAGES.length - 1]!
 
 /** Overall status — system-calculated (§5.5 E). */
 export function overallStatus(r: InstallRecord): 'Complete' | 'Incomplete' {
-  const ok = (['readiness', 'equipment', 'documentation'] as const).every((s) => stageCounts(r, s).done === stageCounts(r, s).total) && activationDone(r)
+  const ok =
+    (['readiness', 'equipment', 'documentation'] as const).every((s) => stageCounts(r, s).done === stageCounts(r, s).total) &&
+    activationDone(r)
   return ok ? 'Complete' : 'Incomplete'
 }
 
@@ -254,7 +306,13 @@ export function validateForSubmission(r: InstallRecord): string[] {
       .forEach((i) => {
         const e = r[stage][i.key]
         // an item read live from its source register (TIS) carries its proof there — same rule as the server
-        if (e && isDone(e.status) && !(e as { linked?: string }).linked && !activePhotos(r, stage, i.key).some((p) => p.review === 'Accepted')) out.push(`${i.label}: at least one accepted photo is required`)
+        if (
+          e &&
+          isDone(e.status) &&
+          !(e as { linked?: string }).linked &&
+          !activePhotos(r, stage, i.key).some((p) => p.review === 'Accepted')
+        )
+          out.push(`${i.label}: at least one accepted photo is required`)
       }),
   )
   return out
@@ -268,7 +326,9 @@ export const isAdminRole = (r: Role = currentRole()) => r === 'Super Admin' || r
  */
 export const isCrmRole = (r: Role = currentRole()) => {
   const a = accessFor(r)
-  return a ? a.actions.Edit || a.actions.Verify || a.actions.Start : isAdminRole(r) || r === 'Project Head' || r === 'Project Team' || r === 'Operations Team'
+  return a
+    ? a.actions.Edit || a.actions.Verify || a.actions.Start
+    : isAdminRole(r) || r === 'Project Head' || r === 'Project Team' || r === 'Operations Team'
 }
 export const canReopen = (r: Role = currentRole()) => accessFor(r)?.actions.Reopen ?? (r === 'Super Admin' || r === 'Admin')
 /** Data is editable when not locked and not waiting for Admin. */
@@ -354,8 +414,19 @@ const PLANS: Plan[] = [
 
 function snapshotOf(r: InstallRecord) {
   return JSON.stringify({
-    readiness: r.readiness, equipment: r.equipment, documentation: r.documentation, activation: r.activation, finalRemarks: r.finalRemarks,
-    photos: activePhotos(r).map((p) => ({ id: p.id, item: `${p.stage}/${p.itemKey}`, name: p.name, review: p.review, uploadedBy: p.uploadedBy, uploadedAt: p.uploadedAt })),
+    readiness: r.readiness,
+    equipment: r.equipment,
+    documentation: r.documentation,
+    activation: r.activation,
+    finalRemarks: r.finalRemarks,
+    photos: activePhotos(r).map((p) => ({
+      id: p.id,
+      item: `${p.stage}/${p.itemKey}`,
+      name: p.name,
+      review: p.review,
+      uploadedBy: p.uploadedBy,
+      uploadedAt: p.uploadedAt,
+    })),
   })
 }
 
@@ -364,45 +435,124 @@ function seedRecord(site: Site, n: number, plan: Plan, executive: string, crm: s
   const started = plan.approved ? apprAgo + 25 + (n % 10) : 20 + ((n * 7) % 40)
   const gps = `${(18 + (n % 9)).toFixed(4)}, ${(73 + (n % 7)).toFixed(4)}`
   const photos: InstallPhoto[] = []
-  const history: HistoryEntry[] = [{ id: wid('IH'), at: iso(started), by: executive, role: 'CRM', action: 'Installation started', detail: `Linked to Site Master ${site.siteId}` }]
+  const history: HistoryEntry[] = [
+    {
+      id: wid('IH'),
+      at: iso(started),
+      by: executive,
+      role: 'CRM',
+      action: 'Installation started',
+      detail: `Linked to Site Master ${site.siteId}`,
+    },
+  ]
   const fill = (stage: 'readiness' | 'equipment') => {
     const items = checklistItems(stage)
     const out: Record<string, ChecklistEntry> = {}
     const doneN = Math.round(items.length * plan.level)
     items.forEach((it, i) => {
       const done = i < doneN
-      const status = it.key === 'vsat_company' ? (done ? 'Company name' : 'N/A') : done ? firstDoneStatus(it.statuses) : i === items.length - 1 && n % 3 === 0 && stage === 'readiness' ? 'N/A' : 'Pending'
+      const status =
+        it.key === 'vsat_company'
+          ? done
+            ? 'Company name'
+            : 'N/A'
+          : done
+            ? firstDoneStatus(it.statuses)
+            : i === items.length - 1 && n % 3 === 0 && stage === 'readiness'
+              ? 'N/A'
+              : 'Pending'
       const pendingPhoto = !!plan.pendingReview && i >= doneN - 2
-      out[it.key] = { status, value: it.key === 'vsat_company' && done ? ['Hughes', 'Airtel', 'Nelco'][n % 3] : undefined, crmReview: done && !pendingPhoto ? 'Verified' : 'Not Reviewed', updatedBy: 'Franchise', updatedAt: iso(Math.max(1, started - 3 - i)) }
+      out[it.key] = {
+        status,
+        value: it.key === 'vsat_company' && done ? ['Hughes', 'Airtel', 'Nelco'][n % 3] : undefined,
+        crmReview: done && !pendingPhoto ? 'Verified' : 'Not Reviewed',
+        updatedBy: 'Franchise',
+        updatedAt: iso(Math.max(1, started - 3 - i)),
+      }
       if (done && it.photos === 'Multiple') {
         const count = 1 + ((n + i) % 2)
         for (let k = 0; k < count; k++)
           photos.push({
-            id: wid('PH'), siteId: site.siteId, stage, itemKey: it.key, name: `${it.label} ${k + 1}.jpg`, dataUrl: mockPhoto(it.label, gps, TONES[(i + k) % 4]), source: 'GPS Camera', gps,
-            uploadedBy: 'Franchise', uploadedByRole: 'Franchise', uploadedAt: iso(Math.max(1, started - 3 - i)), review: pendingPhoto ? 'Pending Review' : 'Accepted',
-            reviewedBy: pendingPhoto ? undefined : crm, reviewedAt: pendingPhoto ? undefined : iso(Math.max(1, started - 4 - i)),
+            id: wid('PH'),
+            siteId: site.siteId,
+            stage,
+            itemKey: it.key,
+            name: `${it.label} ${k + 1}.jpg`,
+            dataUrl: mockPhoto(it.label, gps, TONES[(i + k) % 4]),
+            source: 'GPS Camera',
+            gps,
+            uploadedBy: 'Franchise',
+            uploadedByRole: 'Franchise',
+            uploadedAt: iso(Math.max(1, started - 3 - i)),
+            review: pendingPhoto ? 'Pending Review' : 'Accepted',
+            reviewedBy: pendingPhoto ? undefined : crm,
+            reviewedAt: pendingPhoto ? undefined : iso(Math.max(1, started - 4 - i)),
           })
       }
     })
     return out
   }
   const readiness = fill('readiness')
-  const equipment = plan.level >= 0.5 ? fill('equipment') : Object.fromEntries(checklistItems('equipment').map((i) => [i.key, blank(i.key === 'vsat_company' ? 'N/A' : 'Pending')]))
+  const equipment =
+    plan.level >= 0.5
+      ? fill('equipment')
+      : Object.fromEntries(checklistItems('equipment').map((i) => [i.key, blank(i.key === 'vsat_company' ? 'N/A' : 'Pending')]))
   const full = plan.level >= 1
   const documentation: Record<string, ChecklistEntry> = Object.fromEntries(
     DOC_FIELDS.map((d, i) => {
       const legalKey = d.key === 'loi' ? 'LOI' : d.key === 'affidavit' ? 'Affidavit' : d.key === 'agreement' ? 'Agreement' : undefined
       const fromLegal = legalKey ? site.legal[legalKey].final === 'Complete' : false
-      const status = full || fromLegal || (plan.level > 0.6 && i % 2 === 0) ? 'Complete' : plan.level > 0.3 && i % 3 === 0 ? 'Submitted' : 'Pending'
-      const entry: ChecklistEntry = { status, value: d.key === 'payout' && status === 'Complete' ? `PAY-${site.siteId.slice(-4)}` : d.key === 'gst' && status === 'Complete' ? `GST-REG-${site.siteId.slice(-4)}` : undefined, crmReview: status === 'Complete' && !plan.pendingReview ? 'Verified' : 'Not Reviewed' }
+      const status =
+        full || fromLegal || (plan.level > 0.6 && i % 2 === 0) ? 'Complete' : plan.level > 0.3 && i % 3 === 0 ? 'Submitted' : 'Pending'
+      const entry: ChecklistEntry = {
+        status,
+        value:
+          d.key === 'payout' && status === 'Complete'
+            ? `PAY-${site.siteId.slice(-4)}`
+            : d.key === 'gst' && status === 'Complete'
+              ? `GST-REG-${site.siteId.slice(-4)}`
+              : undefined,
+        crmReview: status === 'Complete' && !plan.pendingReview ? 'Verified' : 'Not Reviewed',
+      }
       return [d.key, entry]
     }),
   )
   const activation: Activation = full
-    ? { techLive: 'Live', techLiveDate: ymd(-6 - n), cashLive: 'Live', cashLiveDate: ymd(-3 - n), projectionDate: ymd(-2), remarks: 'Live with first transaction.', crmReview: 'Verified' }
-    : { techLive: plan.level > 0.7 ? 'Live' : 'Pending', techLiveDate: plan.level > 0.7 ? ymd(-2) : '', cashLive: 'Pending', cashLiveDate: '', projectionDate: ymd(-8 + ((n * 5) % 30)), remarks: '', crmReview: 'Not Reviewed' }
+    ? {
+        techLive: 'Live',
+        techLiveDate: ymd(-6 - n),
+        cashLive: 'Live',
+        cashLiveDate: ymd(-3 - n),
+        projectionDate: ymd(-2),
+        remarks: 'Live with first transaction.',
+        crmReview: 'Verified',
+      }
+    : {
+        techLive: plan.level > 0.7 ? 'Live' : 'Pending',
+        techLiveDate: plan.level > 0.7 ? ymd(-2) : '',
+        cashLive: 'Pending',
+        cashLiveDate: '',
+        projectionDate: ymd(-8 + ((n * 5) % 30)),
+        remarks: '',
+        crmReview: 'Not Reviewed',
+      }
   if (full)
-    photos.push({ id: wid('PH'), siteId: site.siteId, stage: 'activation', itemKey: 'proof', name: 'Activation proof.jpg', dataUrl: mockPhoto('Activation proof', gps, '#047857'), source: 'GPS Camera', gps, uploadedBy: 'Franchise', uploadedByRole: 'Franchise', uploadedAt: iso(4), review: 'Accepted', reviewedBy: crm, reviewedAt: iso(3) })
+    photos.push({
+      id: wid('PH'),
+      siteId: site.siteId,
+      stage: 'activation',
+      itemKey: 'proof',
+      name: 'Activation proof.jpg',
+      dataUrl: mockPhoto('Activation proof', gps, '#047857'),
+      source: 'GPS Camera',
+      gps,
+      uploadedBy: 'Franchise',
+      uploadedByRole: 'Franchise',
+      uploadedAt: iso(4),
+      review: 'Accepted',
+      reviewedBy: crm,
+      reviewedAt: iso(3),
+    })
 
   if (plan.rejectPhoto) {
     const p = photos.find((x) => x.stage === 'readiness')
@@ -412,13 +562,37 @@ function seedRecord(site: Site, n: number, plan: Plan, executive: string, crm: s
       p.reviewedAt = iso(2)
       p.rejectReason = 'Photo is blurred — signage text not readable. Please re-upload in daylight.'
       readiness[p.itemKey] = { ...readiness[p.itemKey], crmReview: 'Correction Requested', crmRemark: p.rejectReason }
-      history.unshift({ id: wid('IH'), at: iso(2), by: crm, role: 'CRM', action: 'Photo rejected · correction requested', detail: `${p.name}: ${p.rejectReason}` })
+      history.unshift({
+        id: wid('IH'),
+        at: iso(2),
+        by: crm,
+        role: 'CRM',
+        action: 'Photo rejected · correction requested',
+        detail: `${p.name}: ${p.rejectReason}`,
+      })
     }
   }
   const rec: InstallRecord = {
-    id: `INS-${String(n + 1).padStart(4, '0')}`, siteId: site.siteId, frId: site.frId, executive, crmExecutive: crm, startedAt: iso(started), startedBy: executive, targetDate: ymd(-10 + ((n * 11) % 50)),
-    readiness, equipment, documentation, activation, photos, finalRemarks: full ? 'All stages verified on site visit.' : '', status: plan.status,
-    approval: 'Not Submitted', locked: false, versions: [], history, updatedAt: iso(1),
+    id: `INS-${String(n + 1).padStart(4, '0')}`,
+    siteId: site.siteId,
+    frId: site.frId,
+    executive,
+    crmExecutive: crm,
+    startedAt: iso(started),
+    startedBy: executive,
+    targetDate: ymd(-10 + ((n * 11) % 50)),
+    readiness,
+    equipment,
+    documentation,
+    activation,
+    photos,
+    finalRemarks: full ? 'All stages verified on site visit.' : '',
+    status: plan.status,
+    approval: 'Not Submitted',
+    locked: false,
+    versions: [],
+    history,
+    updatedAt: iso(1),
   }
   if (plan.status === 'Submitted by Franchise') {
     rec.franchiseSubmittedAt = iso(1)
@@ -428,7 +602,13 @@ function seedRecord(site: Site, n: number, plan: Plan, executive: string, crm: s
     rec.submittedBy = crm
     rec.submittedAt = iso(plan.approved ? apprAgo + 2 : plan.reopened ? 10 : 3)
     rec.approval = 'Pending'
-    rec.history.unshift({ id: wid('IH'), at: rec.submittedAt, by: crm, role: 'CRM', action: 'Verified record submitted for Admin approval' })
+    rec.history.unshift({
+      id: wid('IH'),
+      at: rec.submittedAt,
+      by: crm,
+      role: 'CRM',
+      action: 'Verified record submitted for Admin approval',
+    })
   }
   if (plan.status === 'Rejected by Admin') {
     rec.approval = 'Rejected'
@@ -441,26 +621,60 @@ function seedRecord(site: Site, n: number, plan: Plan, executive: string, crm: s
     rec.approvedBy = 'Meera Iyer'
     rec.approvedAt = iso(plan.approved ? apprAgo : 8)
     rec.locked = true
-    rec.versions = [{ version: 1, approvedAt: rec.approvedAt, approvedBy: 'Meera Iyer', remarks: 'Approved after site verification.', snapshot: snapshotOf(rec) }]
+    rec.versions = [
+      {
+        version: 1,
+        approvedAt: rec.approvedAt,
+        approvedBy: 'Meera Iyer',
+        remarks: 'Approved after site verification.',
+        snapshot: snapshotOf(rec),
+      },
+    ]
     rec.history.unshift({ id: wid('IH'), at: rec.approvedAt, by: 'Meera Iyer', role: 'Admin', action: 'Admin approved · data locked (v1)' })
   }
   if (plan.reopened) {
     rec.locked = false
     rec.approval = 'Not Submitted'
-    rec.versions[0] = { ...rec.versions[0], reopenedAt: iso(2), reopenedBy: 'Meera Iyer', reopenReason: 'Payout account changed by franchise — amendment required.' }
+    rec.versions[0] = {
+      ...rec.versions[0],
+      reopenedAt: iso(2),
+      reopenedBy: 'Meera Iyer',
+      reopenReason: 'Payout account changed by franchise — amendment required.',
+    }
     rec.documentation.payout = { ...rec.documentation.payout, status: 'Pending', value: undefined, crmReview: 'Not Reviewed' }
-    rec.history.unshift({ id: wid('IH'), at: iso(2), by: 'Meera Iyer', role: 'Admin', action: 'Reopened for amendment', detail: rec.versions[0].reopenReason })
+    rec.history.unshift({
+      id: wid('IH'),
+      at: iso(2),
+      by: 'Meera Iyer',
+      role: 'Admin',
+      action: 'Reopened for amendment',
+      detail: rec.versions[0].reopenReason,
+    })
   }
   return rec
 }
 
 function seed(): InstallState {
   const sites = siteStore.get().sites
-  const running = sites.filter((s) => s.steps.tis?.status === 'Completed' && s.steps.siteSetup?.status !== 'Completed').slice(0, PLANS.length)
+  const running = sites
+    .filter((s) => s.steps.tis?.status === 'Completed' && s.steps.siteSetup?.status !== 'Completed')
+    .slice(0, PLANS.length)
   const done = sites.filter((s) => s.steps.siteSetup?.status === 'Completed' && s.steps.assetsDelivery?.status === 'Completed').slice(0, 5)
   const records: InstallRecord[] = []
-  running.forEach((s, i) => records.push(seedRecord(s, i, PLANS[i], PROJECT_EXECUTIVES[i % PROJECT_EXECUTIVES.length], CRM_EXECUTIVES[i % 2])))
-  done.forEach((s, i) => records.push(seedRecord(s, running.length + i, { status: 'Approved', level: 1, approved: true }, PROJECT_EXECUTIVES[(i + 1) % PROJECT_EXECUTIVES.length], CRM_EXECUTIVES[i % 2])))
+  running.forEach((s, i) =>
+    records.push(seedRecord(s, i, PLANS[i], PROJECT_EXECUTIVES[i % PROJECT_EXECUTIVES.length], CRM_EXECUTIVES[i % 2])),
+  )
+  done.forEach((s, i) =>
+    records.push(
+      seedRecord(
+        s,
+        running.length + i,
+        { status: 'Approved', level: 1, approved: true },
+        PROJECT_EXECUTIVES[(i + 1) % PROJECT_EXECUTIVES.length],
+        CRM_EXECUTIVES[i % 2],
+      ),
+    ),
+  )
   seedTasks(records)
   return { records }
 }
@@ -485,14 +699,29 @@ function seedTasks(records: InstallRecord[]) {
     const due = created + 2 * DAY
     const overdue = due < Date.now()
     tasks.push({
-      id: wid('TSK'), module: 'Site Installation', refId: r.id, siteId: r.siteId, title: `${m[0]} – ${r.siteId}`, assignedTo: m[1], assignedBy: 'System', createdAt: new Date(created).toISOString(), dueAt: new Date(due).toISOString(),
-      priority: r.status === 'Pending Admin Approval' ? 'High' : 'Medium', status: overdue ? 'Overdue' : 'Pending', escalationLevel: overdue ? (age > 8 ? 3 : 2) : 1, emailRefs: [], history: [{ at: new Date(created).toISOString(), by: 'System', text: 'Created (demo seed)' }],
+      id: wid('TSK'),
+      module: 'Site Installation',
+      refId: r.id,
+      siteId: r.siteId,
+      title: `${m[0]} – ${r.siteId}`,
+      assignedTo: m[1],
+      assignedBy: 'System',
+      createdAt: new Date(created).toISOString(),
+      dueAt: new Date(due).toISOString(),
+      priority: r.status === 'Pending Admin Approval' ? 'High' : 'Medium',
+      status: overdue ? 'Overdue' : 'Pending',
+      escalationLevel: overdue ? (age > 8 ? 3 : 2) : 1,
+      emailRefs: [],
+      history: [{ at: new Date(created).toISOString(), by: 'System', text: 'Created (demo seed)' }],
     })
   })
   if (tasks.length) wfStore.set((s) => ({ ...s, tasks: [...tasks, ...s.tasks] }))
 }
 
-export const siteInstallationStore = createStore<InstallState>(apiEnabled ? 'dexter.siteInstallation.api.v1' : 'dexter.siteInstallation.v2', () => (apiEnabled ? { records: [] } : seed()))
+export const siteInstallationStore = createStore<InstallState>(
+  apiEnabled ? 'dexter.siteInstallation.api.v1' : 'dexter.siteInstallation.v2',
+  () => (apiEnabled ? { records: [] } : seed()),
+)
 /** Installation records (API mode: hydrated from /installations — or /my/installations for a franchisee — on first use). */
 export const useSiteInstallations = () => {
   installLoader.use()
@@ -501,7 +730,9 @@ export const useSiteInstallations = () => {
 export const getInstall = (id: string) => siteInstallationStore.get().records.find((r) => r.id === id)
 /** Latest installation record of a site (running first). */
 export const installForSite = (s: InstallState, siteId: string) =>
-  s.records.filter((r) => r.siteId === siteId).sort((a, b) => Number(isRunning(b)) - Number(isRunning(a)) || b.startedAt.localeCompare(a.startedAt))[0]
+  s.records
+    .filter((r) => r.siteId === siteId)
+    .sort((a, b) => Number(isRunning(b)) - Number(isRunning(a)) || b.startedAt.localeCompare(a.startedAt))[0]
 
 // ── Mutations ────────────────────────────────────────────────────────────
 export type Result = { ok: true } | { ok: false; error: string }
@@ -515,7 +746,14 @@ function patch(id: string, fn: (r: InstallRecord) => InstallRecord) {
 const emitWf = (...a: Parameters<typeof emitWorkflow>) => {
   if (!apiEnabled) emitWorkflow(...a)
 }
-const hist = (role: ActorRole, action: string, detail?: string): HistoryEntry => ({ id: wid('IH'), at: nowIso(), by: role === 'Franchise' ? 'Franchise' : actorName(), role, action, detail })
+const hist = (role: ActorRole, action: string, detail?: string): HistoryEntry => ({
+  id: wid('IH'),
+  at: nowIso(),
+  by: role === 'Franchise' ? 'Franchise' : actorName(),
+  role,
+  action,
+  detail,
+})
 
 function varsFor(r: InstallRecord) {
   const fr = franchiseStore.get().find((f) => f.id === r.frId)
@@ -528,13 +766,30 @@ export const franchiseEmail = (frId: string) => {
 /** In-app / push alert without touching tasks (photo upload, rejection — §12). */
 function notify(r: InstallRecord, to: 'Franchise' | 'CRM' | 'Admin', text: string) {
   if (apiEnabled) return // the backend notifies (in-app + push) in API mode
-  const addr = to === 'Franchise' ? (franchiseEmail(r.frId) ?? 'franchise@partner.example') : to === 'Admin' ? 'meera.iyer@dexterindia.in' : 'kiran.rao@dexterindia.in'
-  const n: Notice = { id: wid('NTF'), at: nowIso(), to: addr, channel: to === 'Franchise' ? 'Mobile push' : 'In-app', module: 'Site Installation', refId: r.id, text, read: false }
+  const addr =
+    to === 'Franchise'
+      ? (franchiseEmail(r.frId) ?? 'franchise@partner.example')
+      : to === 'Admin'
+        ? 'meera.iyer@dexterindia.in'
+        : 'kiran.rao@dexterindia.in'
+  const n: Notice = {
+    id: wid('NTF'),
+    at: nowIso(),
+    to: addr,
+    channel: to === 'Franchise' ? 'Mobile push' : 'In-app',
+    module: 'Site Installation',
+    refId: r.id,
+    text,
+    read: false,
+  }
   wfStore.set((s) => ({ ...s, notices: [n, ...s.notices].slice(0, 3000) }))
 }
 
 /** §5.2 — never creates a duplicate: returns the running record if the site already has one. */
-export function startInstallation(siteId: string, input: { executive: string; crmExecutive: string; targetDate: string }): { record: InstallRecord; existed: boolean } | { error: string } {
+export function startInstallation(
+  siteId: string,
+  input: { executive: string; crmExecutive: string; targetDate: string },
+): { record: InstallRecord; existed: boolean } | { error: string } {
   const site = siteStore.get().sites.find((s) => s.siteId === siteId)
   if (!site) return { error: 'Site is not in the Site Master. Create the Master Data record first.' }
   const existing = siteInstallationStore.get().records.find((r) => r.siteId === siteId && isRunning(r))
@@ -542,50 +797,137 @@ export function startInstallation(siteId: string, input: { executive: string; cr
   const n = siteInstallationStore.get().records.length
   const rec: InstallRecord = {
     id: `INS-${String(n + 1).padStart(4, '0')}`,
-    siteId, frId: site.frId, executive: input.executive, crmExecutive: input.crmExecutive, startedAt: nowIso(), startedBy: actorName(), targetDate: input.targetDate,
+    siteId,
+    frId: site.frId,
+    executive: input.executive,
+    crmExecutive: input.crmExecutive,
+    startedAt: nowIso(),
+    startedBy: actorName(),
+    targetDate: input.targetDate,
     readiness: Object.fromEntries(checklistItems('readiness').map((i) => [i.key, blank()])),
     equipment: Object.fromEntries(checklistItems('equipment').map((i) => [i.key, blank(i.key === 'vsat_company' ? 'N/A' : 'Pending')])),
     documentation: Object.fromEntries(
       DOC_FIELDS.map((d) => {
         const legalKey = d.key === 'loi' ? 'LOI' : d.key === 'affidavit' ? 'Affidavit' : d.key === 'agreement' ? 'Agreement' : undefined
-        const pre = legalKey && site.legal[legalKey].final === 'Complete' ? 'Complete' : d.key === 'payout' && site.payout?.status === 'Mapped' ? 'Complete' : d.key === 'wla' && site.account?.approval === 'Approved' ? 'Complete' : 'Pending'
-        return [d.key, { ...blank(pre), value: d.key === 'payout' && pre === 'Complete' ? site.payout?.accountNo.replace(/\d(?=\d{4})/g, 'X') : undefined }]
+        const pre =
+          legalKey && site.legal[legalKey].final === 'Complete'
+            ? 'Complete'
+            : d.key === 'payout' && site.payout?.status === 'Mapped'
+              ? 'Complete'
+              : d.key === 'wla' && site.account?.approval === 'Approved'
+                ? 'Complete'
+                : 'Pending'
+        return [
+          d.key,
+          {
+            ...blank(pre),
+            value: d.key === 'payout' && pre === 'Complete' ? site.payout?.accountNo.replace(/\d(?=\d{4})/g, 'X') : undefined,
+          },
+        ]
       }),
     ),
-    activation: { techLive: 'Pending', techLiveDate: '', cashLive: 'Pending', cashLiveDate: '', projectionDate: input.targetDate, remarks: '', crmReview: 'Not Reviewed' },
-    photos: [], finalRemarks: '', status: 'In Progress', approval: 'Not Submitted', locked: false, versions: [],
-    history: [hist('CRM', 'Installation started', `Linked to Site Master ${siteId} · Executive ${input.executive} · CRM ${input.crmExecutive}`)], updatedAt: nowIso(),
+    activation: {
+      techLive: 'Pending',
+      techLiveDate: '',
+      cashLive: 'Pending',
+      cashLiveDate: '',
+      projectionDate: input.targetDate,
+      remarks: '',
+      crmReview: 'Not Reviewed',
+    },
+    photos: [],
+    finalRemarks: '',
+    status: 'In Progress',
+    approval: 'Not Submitted',
+    locked: false,
+    versions: [],
+    history: [
+      hist('CRM', 'Installation started', `Linked to Site Master ${siteId} · Executive ${input.executive} · CRM ${input.crmExecutive}`),
+    ],
+    updatedAt: nowIso(),
   }
   // ensure unique id even after deletions in other tabs
   while (siteInstallationStore.get().records.some((r) => r.id === rec.id)) rec.id = `${rec.id}A`
   siteInstallationStore.set((s) => ({ records: [rec, ...s.records] }))
-  updateSite(siteId, (s) => ({ installation: 'In Progress', steps: { ...s.steps, siteSetup: { ...s.steps.siteSetup, status: s.steps.siteSetup.status === 'Completed' ? 'Completed' : 'In Progress', updatedAt: nowIso() } } }), { action: 'Site Installation started', after: rec.id })
-  emitWf({ module: 'Site Installation', event: 'Assign', refId: rec.id, vars: varsFor(rec), nextAction: { title: `Initial readiness checklist pending – ${siteId}`, ownerId: 'EMP-005', dueHours: 72 } })
+  updateSite(
+    siteId,
+    (s) => ({
+      installation: 'In Progress',
+      steps: {
+        ...s.steps,
+        siteSetup: {
+          ...s.steps.siteSetup,
+          status: s.steps.siteSetup.status === 'Completed' ? 'Completed' : 'In Progress',
+          updatedAt: nowIso(),
+        },
+      },
+    }),
+    { action: 'Site Installation started', after: rec.id },
+  )
+  emitWf({
+    module: 'Site Installation',
+    event: 'Assign',
+    refId: rec.id,
+    vars: varsFor(rec),
+    nextAction: { title: `Initial readiness checklist pending – ${siteId}`, ownerId: 'EMP-005', dueHours: 72 },
+  })
   notify(rec, 'Franchise', `New site available: ${siteId} — please update the Initial Readiness checklist`)
   notify(rec, 'CRM', `Site ${siteId} assigned — ${input.executive} (Project Executive) informed`)
   return { record: rec, existed: false }
 }
 
-export function updateEntry(id: string, stage: EntryStage, key: string, next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'franchiseRemark'>>, role: ActorRole): Result {
+export function updateEntry(
+  id: string,
+  stage: EntryStage,
+  key: string,
+  next: Partial<Pick<ChecklistEntry, 'status' | 'value' | 'franchiseRemark'>>,
+  role: ActorRole,
+): Result {
   const r = getInstall(id)
   if (!r) return fail('Record not found')
-  if (!isEditable(r)) return fail(r.locked ? 'Approved data is locked. An authorized Admin must reopen it.' : 'Record is with Admin for approval — editing is blocked.')
+  if (!isEditable(r))
+    return fail(
+      r.locked ? 'Approved data is locked. An authorized Admin must reopen it.' : 'Record is with Admin for approval — editing is blocked.',
+    )
   const prev = r[stage][key] ?? blank()
-  const label = stage === 'documentation' ? DOC_FIELDS.find((d) => d.key === key)?.label : checklistItems(stage).find((i) => i.key === key)?.label
-  const changes = [next.status !== undefined && next.status !== prev.status ? `${prev.status} → ${next.status}` : '', next.value !== undefined && next.value !== prev.value ? `value "${next.value}"` : ''].filter(Boolean).join(', ')
+  const label =
+    stage === 'documentation' ? DOC_FIELDS.find((d) => d.key === key)?.label : checklistItems(stage).find((i) => i.key === key)?.label
+  const changes = [
+    next.status !== undefined && next.status !== prev.status ? `${prev.status} → ${next.status}` : '',
+    next.value !== undefined && next.value !== prev.value ? `value "${next.value}"` : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
   const statusChanged = next.status !== undefined && next.status !== prev.status
-  const review: ItemReview = prev.crmReview === 'Correction Requested' && role === 'Franchise' ? 'Not Reviewed' : prev.crmReview === 'Verified' && statusChanged && role === 'Franchise' ? 'Not Reviewed' : prev.crmReview
+  const review: ItemReview =
+    prev.crmReview === 'Correction Requested' && role === 'Franchise'
+      ? 'Not Reviewed'
+      : prev.crmReview === 'Verified' && statusChanged && role === 'Franchise'
+        ? 'Not Reviewed'
+        : prev.crmReview
   patch(id, (x) => ({
     ...x,
-    [stage]: { ...x[stage], [key]: { ...prev, ...next, crmReview: review, updatedBy: role === 'Franchise' ? 'Franchise' : actorName(), updatedAt: nowIso() } },
+    [stage]: {
+      ...x[stage],
+      [key]: { ...prev, ...next, crmReview: review, updatedBy: role === 'Franchise' ? 'Franchise' : actorName(), updatedAt: nowIso() },
+    },
     status: x.status === 'Submitted by Franchise' && role === 'Franchise' ? 'In Progress' : x.status,
-    history: changes || next.franchiseRemark ? [hist(role, `${label ?? key} updated`, changes || `Remark: ${next.franchiseRemark}`), ...x.history] : x.history,
+    history:
+      changes || next.franchiseRemark
+        ? [hist(role, `${label ?? key} updated`, changes || `Remark: ${next.franchiseRemark}`), ...x.history]
+        : x.history,
   }))
-  remote(id, () => apiPatch(`${base(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value }))
+  remote(id, () =>
+    apiPatch(`${base(role)}/${id}/entries/${stage}/${key}`, role === 'Franchise' ? next : { status: next.status, value: next.value }),
+  )
   return OK
 }
 
-export function updateActivation(id: string, input: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>> & { atmId?: string }, role: ActorRole): Result {
+export function updateActivation(
+  id: string,
+  input: Partial<Omit<Activation, 'crmReview' | 'crmRemark'>> & { atmId?: string },
+  role: ActorRole,
+): Result {
   const { atmId, ...next } = input
   const r = getInstall(id)
   if (!r) return fail('Record not found')
@@ -594,7 +936,16 @@ export function updateActivation(id: string, input: Partial<Omit<Activation, 'cr
   const detail = Object.entries(next)
     .map(([k, v]) => `${k}: ${prev[k] || '—'} → ${String(v) || '—'}`)
     .join(', ')
-  patch(id, (x) => ({ ...x, ...(atmId !== undefined ? { atmId: atmId.trim().toUpperCase() } : {}), activation: { ...x.activation, ...next, crmReview: role === 'Franchise' && x.activation.crmReview === 'Correction Requested' ? 'Not Reviewed' : x.activation.crmReview }, history: [hist(role, 'Operational activation updated', detail), ...x.history] }))
+  patch(id, (x) => ({
+    ...x,
+    ...(atmId !== undefined ? { atmId: atmId.trim().toUpperCase() } : {}),
+    activation: {
+      ...x.activation,
+      ...next,
+      crmReview: role === 'Franchise' && x.activation.crmReview === 'Correction Requested' ? 'Not Reviewed' : x.activation.crmReview,
+    },
+    history: [hist(role, 'Operational activation updated', detail), ...x.history],
+  }))
   remote(id, () => apiPatch(`${base(role)}/${id}/activation`, input))
   return OK
 }
@@ -603,7 +954,12 @@ export function updateActivation(id: string, input: Partial<Omit<Activation, 'cr
 export function setFinalDetails(id: string, next: { statusDate?: string; engineers?: Partial<InstallEngineers> }): Result {
   const r = getInstall(id)
   if (!r || !isEditable(r)) return fail('Record is locked.')
-  patch(id, (x) => ({ ...x, ...(next.statusDate !== undefined ? { statusDate: next.statusDate } : {}), ...(next.engineers ? { engineers: { ...x.engineers, ...next.engineers } } : {}), history: [hist('CRM', 'Final status / engineers contact details updated'), ...x.history] }))
+  patch(id, (x) => ({
+    ...x,
+    ...(next.statusDate !== undefined ? { statusDate: next.statusDate } : {}),
+    ...(next.engineers ? { engineers: { ...x.engineers, ...next.engineers } } : {}),
+    history: [hist('CRM', 'Final status / engineers contact details updated'), ...x.history],
+  }))
   remote(id, () => apiPatch(`/installations/${id}/final-details`, next))
   return OK
 }
@@ -616,31 +972,77 @@ export function setFinalRemarks(id: string, text: string): Result {
   return OK
 }
 
-export function addPhoto(id: string, input: { stage: PhotoStage; itemKey: string; name: string; dataUrl: string; source: InstallPhoto['source']; gps?: string; role: ActorRole; replacesId?: string; file?: File }): Result {
+export function addPhoto(
+  id: string,
+  input: {
+    stage: PhotoStage
+    itemKey: string
+    name: string
+    dataUrl: string
+    source: InstallPhoto['source']
+    gps?: string
+    role: ActorRole
+    replacesId?: string
+    file?: File
+  },
+): Result {
   const r = getInstall(id)
   if (!r) return fail('Record not found')
   if (!isEditable(r)) return fail('Record is locked or with Admin — uploads are blocked.')
   const fr = input.role === 'Franchise'
   const photo: InstallPhoto = {
-    id: wid('PH'), siteId: r.siteId, stage: input.stage, itemKey: input.itemKey, name: input.name, dataUrl: input.dataUrl, source: input.source, gps: input.gps,
-    uploadedBy: fr ? 'Franchise' : actorName(), uploadedByRole: input.role, uploadedAt: nowIso(), review: fr ? 'Pending Review' : 'Accepted',
-    reviewedBy: fr ? undefined : actorName(), reviewedAt: fr ? undefined : nowIso(), replacesId: input.replacesId,
+    id: wid('PH'),
+    siteId: r.siteId,
+    stage: input.stage,
+    itemKey: input.itemKey,
+    name: input.name,
+    dataUrl: input.dataUrl,
+    source: input.source,
+    gps: input.gps,
+    uploadedBy: fr ? 'Franchise' : actorName(),
+    uploadedByRole: input.role,
+    uploadedAt: nowIso(),
+    review: fr ? 'Pending Review' : 'Accepted',
+    reviewedBy: fr ? undefined : actorName(),
+    reviewedAt: fr ? undefined : nowIso(),
+    replacesId: input.replacesId,
   }
   patch(id, (x) => {
-    const next: InstallRecord = { ...x, photos: [...x.photos.map((p) => (p.id === input.replacesId ? { ...p, replacedById: photo.id } : p)), photo] }
+    const next: InstallRecord = {
+      ...x,
+      photos: [...x.photos.map((p) => (p.id === input.replacesId ? { ...p, replacedById: photo.id } : p)), photo],
+    }
     // a replaced rejected photo clears the correction flag on the franchise side (CRM re-reviews)
     if (fr && input.stage !== 'activation' && next[input.stage][input.itemKey]?.crmReview === 'Correction Requested')
       next[input.stage] = { ...next[input.stage], [input.itemKey]: { ...next[input.stage][input.itemKey], crmReview: 'Not Reviewed' } }
-    if (fr && input.stage === 'activation' && next.activation.crmReview === 'Correction Requested') next.activation = { ...next.activation, crmReview: 'Not Reviewed' }
-    next.history = [hist(input.role, input.replacesId ? 'Photo replaced' : 'Photo uploaded', `${itemLabel(input.stage, input.itemKey)} · ${input.name}${input.replacesId ? ` (replaces ${input.replacesId}; original kept in audit)` : ''} · ${input.source}${input.gps ? ` · GPS ${input.gps}` : ''}`), ...x.history]
+    if (fr && input.stage === 'activation' && next.activation.crmReview === 'Correction Requested')
+      next.activation = { ...next.activation, crmReview: 'Not Reviewed' }
+    next.history = [
+      hist(
+        input.role,
+        input.replacesId ? 'Photo replaced' : 'Photo uploaded',
+        `${itemLabel(input.stage, input.itemKey)} · ${input.name}${input.replacesId ? ` (replaces ${input.replacesId}; original kept in audit)` : ''} · ${input.source}${input.gps ? ` · GPS ${input.gps}` : ''}`,
+      ),
+      ...x.history,
+    ]
     return next
   })
   remote(id, async () => {
     // real image → POST /files (fileId); the mock GPS stamp has no file and is recorded by name only
-    const fileId = input.file ? (await uploadFile(input.file, { purpose: 'installation-photo', entity: 'SiteInstallation', ref: id })).fileId : undefined
+    const fileId = input.file
+      ? (await uploadFile(input.file, { purpose: 'installation-photo', entity: 'SiteInstallation', ref: id })).fileId
+      : undefined
     if (fileId) photoCache.set(fileId, input.dataUrl)
     else photoCache.set(`${input.stage}|${input.itemKey}|${input.name}`, input.dataUrl)
-    return post(`${base(input.role)}/${id}/photos`, { stage: input.stage, itemKey: input.itemKey, name: input.name, fileId, source: input.source, gps: input.gps, replacesId: input.replacesId })
+    return post(`${base(input.role)}/${id}/photos`, {
+      stage: input.stage,
+      itemKey: input.itemKey,
+      name: input.name,
+      fileId,
+      source: input.source,
+      gps: input.gps,
+      replacesId: input.replacesId,
+    })
   })
   if (fr) {
     notify(r, 'CRM', `Photo uploaded for ${r.siteId} (${itemLabel(input.stage, input.itemKey)}) — CRM review pending`)
@@ -656,17 +1058,42 @@ export function reviewPhoto(id: string, photoId: string, decision: 'Accepted' | 
   if (!isEditable(r)) return fail('Record is locked.')
   if (decision === 'Rejected' && !reason.trim()) return fail('A rejection reason is required.')
   patch(id, (x) => {
-    const next: InstallRecord = { ...x, photos: x.photos.map((q) => (q.id === photoId ? { ...q, review: decision, reviewedBy: actorName(), reviewedAt: nowIso(), rejectReason: decision === 'Rejected' ? reason : undefined } : q)) }
+    const next: InstallRecord = {
+      ...x,
+      photos: x.photos.map((q) =>
+        q.id === photoId
+          ? {
+              ...q,
+              review: decision,
+              reviewedBy: actorName(),
+              reviewedAt: nowIso(),
+              rejectReason: decision === 'Rejected' ? reason : undefined,
+            }
+          : q,
+      ),
+    }
     if (decision === 'Rejected') {
       const stage = p.stage
       if (stage === 'activation') next.activation = { ...next.activation, crmReview: 'Correction Requested', crmRemark: reason }
-      else next[stage] = { ...next[stage], [p.itemKey]: { ...(next[stage][p.itemKey] ?? blank()), crmReview: 'Correction Requested', crmRemark: reason } }
+      else
+        next[stage] = {
+          ...next[stage],
+          [p.itemKey]: { ...(next[stage][p.itemKey] ?? blank()), crmReview: 'Correction Requested', crmRemark: reason },
+        }
       next.status = 'Correction Requested'
     }
-    next.history = [hist('CRM', decision === 'Rejected' ? 'Photo rejected · correction requested' : 'Photo accepted', `${p.name}${reason ? `: ${reason}` : ''}`), ...x.history]
+    next.history = [
+      hist(
+        'CRM',
+        decision === 'Rejected' ? 'Photo rejected · correction requested' : 'Photo accepted',
+        `${p.name}${reason ? `: ${reason}` : ''}`,
+      ),
+      ...x.history,
+    ]
     return next
   })
-  if (decision === 'Rejected') notify(r, 'Franchise', `Photo rejected for ${r.siteId} (${itemLabel(p.stage, p.itemKey)}): ${reason} — please re-upload`)
+  if (decision === 'Rejected')
+    notify(r, 'Franchise', `Photo rejected for ${r.siteId} (${itemLabel(p.stage, p.itemKey)}): ${reason} — please re-upload`)
   remote(id, () => post(`/installations/${id}/photos/${photoId}/review`, { decision, reason: reason || undefined }))
   return OK
 }
@@ -681,14 +1108,27 @@ export function deletePhoto(id: string, photoId: string, reason: string): Result
   patch(id, (x) => ({
     ...x,
     photos: x.photos.map((q) => (q.id === photoId ? { ...q, deleted: { by: actorName(), at: nowIso(), reason } } : q)),
-    history: [hist('CRM', 'Photo deleted (soft delete)', `${p.name} · uploaded by ${p.uploadedBy} on ${new Date(p.uploadedAt).toLocaleString('en-IN')} · reason: ${reason}`), ...x.history],
+    history: [
+      hist(
+        'CRM',
+        'Photo deleted (soft delete)',
+        `${p.name} · uploaded by ${p.uploadedBy} on ${new Date(p.uploadedAt).toLocaleString('en-IN')} · reason: ${reason}`,
+      ),
+      ...x.history,
+    ],
   }))
   remote(id, () => api(`/installations/${id}/photos/${photoId}`, { method: 'DELETE', body: { reason } }))
   return OK
 }
 
 /** CRM item-wise review (verify / request correction). */
-export function reviewEntry(id: string, stage: EntryStage | 'activation', key: string, decision: 'Verified' | 'Correction Requested', remark = ''): Result {
+export function reviewEntry(
+  id: string,
+  stage: EntryStage | 'activation',
+  key: string,
+  decision: 'Verified' | 'Correction Requested',
+  remark = '',
+): Result {
   const r = getInstall(id)
   if (!r || !isEditable(r)) return fail('Record is locked.')
   if (decision === 'Correction Requested' && !remark.trim()) return fail('Enter the correction remark for the franchise.')
@@ -698,7 +1138,10 @@ export function reviewEntry(id: string, stage: EntryStage | 'activation', key: s
     if (stage === 'activation') next.activation = { ...x.activation, crmReview: decision, crmRemark: remark || undefined }
     else next[stage] = { ...x[stage], [key]: { ...(x[stage][key] ?? blank()), crmReview: decision, crmRemark: remark || undefined } }
     if (decision === 'Correction Requested') next.status = 'Correction Requested'
-    next.history = [hist('CRM', decision === 'Verified' ? `Verified: ${label}` : `Correction requested: ${label}`, remark || undefined), ...x.history]
+    next.history = [
+      hist('CRM', decision === 'Verified' ? `Verified: ${label}` : `Correction requested: ${label}`, remark || undefined),
+      ...x.history,
+    ]
     return next
   })
   if (decision === 'Correction Requested') notify(r, 'Franchise', `Correction requested on ${r.siteId} (${label}): ${remark}`)
@@ -711,8 +1154,19 @@ export function requestCorrection(id: string, remark: string): Result {
   const r = getInstall(id)
   if (!r || !isEditable(r)) return fail('Record is locked.')
   if (!remark.trim()) return fail('Enter the correction remark.')
-  patch(id, (x) => ({ ...x, status: 'Correction Requested', history: [hist('CRM', 'Correction requested from franchise', remark), ...x.history] }))
-  emitWf({ module: 'Site Installation', event: 'Return', refId: r.id, vars: { ...varsFor(r), Current_Status: 'Correction Requested', Pending_Action: remark }, nextAction: { title: `Franchise correction pending – ${r.siteId}`, ownerId: 'EMP-005', dueHours: 48 }, franchiseEmail: franchiseEmail(r.frId) })
+  patch(id, (x) => ({
+    ...x,
+    status: 'Correction Requested',
+    history: [hist('CRM', 'Correction requested from franchise', remark), ...x.history],
+  }))
+  emitWf({
+    module: 'Site Installation',
+    event: 'Return',
+    refId: r.id,
+    vars: { ...varsFor(r), Current_Status: 'Correction Requested', Pending_Action: remark },
+    nextAction: { title: `Franchise correction pending – ${r.siteId}`, ownerId: 'EMP-005', dueHours: 48 },
+    franchiseEmail: franchiseEmail(r.frId),
+  })
   notify(r, 'Franchise', `Correction requested on ${r.siteId}: ${remark}`)
   remote(id, () => post(`/installations/${id}/request-correction`, { remark }))
   return OK
@@ -725,8 +1179,26 @@ export function franchiseSubmit(id: string, remark = ''): Result {
   const openRejected = activePhotos(r).filter((p) => p.review === 'Rejected').length
   if (openRejected) return fail(`${openRejected} rejected photo(s) must be replaced before resubmitting.`)
   const resub = r.status === 'Correction Requested' || r.status === 'Rejected by Admin'
-  patch(id, (x) => ({ ...x, status: 'Submitted by Franchise', franchiseSubmittedAt: nowIso(), history: [hist('Franchise', resub ? 'Correction resubmitted for CRM verification' : 'Stage submitted for CRM verification', remark || undefined), ...x.history] }))
-  emitWf({ module: 'Site Installation', event: 'Pending', refId: r.id, vars: { ...varsFor(r), Current_Status: 'Submitted by Franchise' }, nextAction: { title: `CRM verification – franchise submission ${r.siteId}`, ownerId: 'EMP-005', dueHours: 24 } })
+  patch(id, (x) => ({
+    ...x,
+    status: 'Submitted by Franchise',
+    franchiseSubmittedAt: nowIso(),
+    history: [
+      hist(
+        'Franchise',
+        resub ? 'Correction resubmitted for CRM verification' : 'Stage submitted for CRM verification',
+        remark || undefined,
+      ),
+      ...x.history,
+    ],
+  }))
+  emitWf({
+    module: 'Site Installation',
+    event: 'Pending',
+    refId: r.id,
+    vars: { ...varsFor(r), Current_Status: 'Submitted by Franchise' },
+    nextAction: { title: `CRM verification – franchise submission ${r.siteId}`, ownerId: 'EMP-005', dueHours: 24 },
+  })
   notify(r, 'Franchise', `Submission received for ${r.siteId} — CRM verification in progress`)
   remote(id, () => post(`${base('Franchise')}/${id}/submit`, { remark: remark || undefined }))
   return OK
@@ -739,9 +1211,23 @@ export function submitForApproval(id: string): Result {
   if (!isCrmRole()) return fail('Only CRM / Project Executive or Admin can submit a verified stage.')
   if (!isEditable(r)) return fail('Record is locked or already with Admin.')
   const issues = validateForSubmission(r)
-  if (issues.length) return fail(`Final checklist validation failed: ${issues[0]}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`)
-  patch(id, (x) => ({ ...x, status: 'Pending Admin Approval', approval: 'Pending', submittedBy: actorName(), submittedAt: nowIso(), history: [hist('CRM', 'Verified record submitted for Admin approval'), ...x.history] }))
-  emitWf({ module: 'Site Installation', event: 'Submit', refId: r.id, vars: { ...varsFor(r), Current_Status: 'Pending Admin Approval' }, nextAction: { title: `Admin approval – Site Installation ${r.siteId}`, ownerId: 'EMP-002', dueHours: 48, priority: 'High' } })
+  if (issues.length)
+    return fail(`Final checklist validation failed: ${issues[0]}${issues.length > 1 ? ` (+${issues.length - 1} more)` : ''}`)
+  patch(id, (x) => ({
+    ...x,
+    status: 'Pending Admin Approval',
+    approval: 'Pending',
+    submittedBy: actorName(),
+    submittedAt: nowIso(),
+    history: [hist('CRM', 'Verified record submitted for Admin approval'), ...x.history],
+  }))
+  emitWf({
+    module: 'Site Installation',
+    event: 'Submit',
+    refId: r.id,
+    vars: { ...varsFor(r), Current_Status: 'Pending Admin Approval' },
+    nextAction: { title: `Admin approval – Site Installation ${r.siteId}`, ownerId: 'EMP-002', dueHours: 48, priority: 'High' },
+  })
   notify(r, 'Franchise', `${r.siteId} submitted for Admin approval`)
   remote(id, () => post(`/installations/${id}/submit`))
   return OK
@@ -755,16 +1241,45 @@ export function adminDecision(id: string, decision: 'Approved' | 'Rejected', rem
   if (r.status !== 'Pending Admin Approval') return fail('Record is not pending Admin approval.')
   if (decision === 'Rejected' && !remarks.trim()) return fail('Rejection remarks are required.')
   if (decision === 'Rejected') {
-    patch(id, (x) => ({ ...x, status: 'Rejected by Admin', approval: 'Rejected', adminRemarks: remarks, history: [hist('Admin', 'Admin rejected', remarks), ...x.history] }))
-    emitWf({ module: 'Site Installation', event: 'Reject', refId: r.id, vars: { ...varsFor(r), Current_Status: 'Rejected by Admin', Pending_Action: remarks }, nextAction: { title: `CRM correction task – Admin rejected ${r.siteId}`, ownerId: 'EMP-005', dueHours: 48 }, franchiseEmail: franchiseEmail(r.frId) })
+    patch(id, (x) => ({
+      ...x,
+      status: 'Rejected by Admin',
+      approval: 'Rejected',
+      adminRemarks: remarks,
+      history: [hist('Admin', 'Admin rejected', remarks), ...x.history],
+    }))
+    emitWf({
+      module: 'Site Installation',
+      event: 'Reject',
+      refId: r.id,
+      vars: { ...varsFor(r), Current_Status: 'Rejected by Admin', Pending_Action: remarks },
+      nextAction: { title: `CRM correction task – Admin rejected ${r.siteId}`, ownerId: 'EMP-005', dueHours: 48 },
+      franchiseEmail: franchiseEmail(r.frId),
+    })
     notify(r, 'Franchise', `Admin returned ${r.siteId} for correction: ${remarks}`)
     remote(id, () => post(`/installations/${id}/decision`, { decision, remarks }))
     return OK
   }
   const at = nowIso()
   patch(id, (x) => {
-    const version: ApprovedVersion = { version: x.versions.length + 1, approvedAt: at, approvedBy: actorName(), remarks, snapshot: snapshotOf(x) }
-    return { ...x, status: 'Approved', approval: 'Approved', approvedBy: actorName(), approvedAt: at, adminRemarks: remarks, locked: true, versions: [...x.versions, version], history: [hist('Admin', `Admin approved · data locked (v${version.version})`, remarks || undefined), ...x.history] }
+    const version: ApprovedVersion = {
+      version: x.versions.length + 1,
+      approvedAt: at,
+      approvedBy: actorName(),
+      remarks,
+      snapshot: snapshotOf(x),
+    }
+    return {
+      ...x,
+      status: 'Approved',
+      approval: 'Approved',
+      approvedBy: actorName(),
+      approvedAt: at,
+      adminRemarks: remarks,
+      locked: true,
+      versions: [...x.versions, version],
+      history: [hist('Admin', `Admin approved · data locked (v${version.version})`, remarks || undefined), ...x.history],
+    }
   })
   const approved = getInstall(id)
   if (approved) syncToSiteMaster(approved)
@@ -778,7 +1293,8 @@ export function adminDecision(id: string, decision: 'Approved' | 'Rejected', rem
 /** Only approved data becomes authoritative Site Master data (§6.1 critical control). */
 function syncToSiteMaster(r: InstallRecord) {
   if (apiEnabled) return // the backend syncs the Site Master on approval
-  const step = (s: StepState, done: boolean): StepState => (done ? { ...s, status: 'Completed', updatedAt: nowIso(), remark: `Synced from approved installation ${r.id}` } : s)
+  const step = (s: StepState, done: boolean): StepState =>
+    done ? { ...s, status: 'Completed', updatedAt: nowIso(), remark: `Synced from approved installation ${r.id}` } : s
   const rc = stageCounts(r, 'readiness')
   const ec = stageCounts(r, 'equipment')
   updateSite(
@@ -786,7 +1302,12 @@ function syncToSiteMaster(r: InstallRecord) {
     (s) => ({
       installation: 'Completed',
       operational: r.activation.cashLive === 'Live' ? true : s.operational,
-      steps: { ...s.steps, siteSetup: step(s.steps.siteSetup, rc.done === rc.total), assetsDelivery: step(s.steps.assetsDelivery, ec.done === ec.total), firstTxn: step(s.steps.firstTxn, r.activation.cashLive === 'Live') },
+      steps: {
+        ...s.steps,
+        siteSetup: step(s.steps.siteSetup, rc.done === rc.total),
+        assetsDelivery: step(s.steps.assetsDelivery, ec.done === ec.total),
+        firstTxn: step(s.steps.firstTxn, r.activation.cashLive === 'Live'),
+      },
     }),
     { action: 'Approved installation synced', before: 'Installation in progress', after: `${r.id} v${r.versions.length} approved` },
   )
@@ -800,11 +1321,22 @@ export function reopenRecord(id: string, reason: string): Result {
   if (!r.locked) return fail('Record is not locked.')
   if (!reason.trim()) return fail('A reopen reason is required.')
   patch(id, (x) => ({
-    ...x, status: 'Reopened', approval: 'Not Submitted', locked: false,
-    versions: x.versions.map((v, i) => (i === x.versions.length - 1 ? { ...v, reopenedAt: nowIso(), reopenedBy: actorName(), reopenReason: reason } : v)),
+    ...x,
+    status: 'Reopened',
+    approval: 'Not Submitted',
+    locked: false,
+    versions: x.versions.map((v, i) =>
+      i === x.versions.length - 1 ? { ...v, reopenedAt: nowIso(), reopenedBy: actorName(), reopenReason: reason } : v,
+    ),
     history: [hist('Admin', 'Reopened for amendment', reason), ...x.history],
   }))
-  emitWf({ module: 'Site Installation', event: 'Return', refId: r.id, vars: { ...varsFor(r), Current_Status: 'Reopened', Pending_Action: reason }, nextAction: { title: `Amendment after reopen – ${r.siteId}`, ownerId: 'EMP-005', dueHours: 72 } })
+  emitWf({
+    module: 'Site Installation',
+    event: 'Return',
+    refId: r.id,
+    vars: { ...varsFor(r), Current_Status: 'Reopened', Pending_Action: reason },
+    nextAction: { title: `Amendment after reopen – ${r.siteId}`, ownerId: 'EMP-005', dueHours: 72 },
+  })
   remote(id, () => post(`/installations/${id}/reopen`, { reason }))
   return OK
 }
@@ -814,7 +1346,14 @@ export function reassign(id: string, field: 'executive' | 'crmExecutive', to: st
   if (!r) return fail('Record not found')
   if (!reason.trim()) return fail('A reason is required.')
   if (r.locked) return fail('Record is locked.')
-  patch(id, (x) => ({ ...x, [field]: to, history: [hist('CRM', field === 'executive' ? 'Project Executive changed' : 'CRM Executive changed', `${x[field]} → ${to}: ${reason}`), ...x.history] }))
+  patch(id, (x) => ({
+    ...x,
+    [field]: to,
+    history: [
+      hist('CRM', field === 'executive' ? 'Project Executive changed' : 'CRM Executive changed', `${x[field]} → ${to}: ${reason}`),
+      ...x.history,
+    ],
+  }))
   remote(id, () => post(`/installations/${id}/reassign`, { field, to, reason }))
   return OK
 }
@@ -825,14 +1364,60 @@ export function exportInstallations(rows: { r: InstallRecord; franchise: string;
   const eItems = checklistItems('equipment')
   downloadCsv(
     name,
-    ['Installation ID', 'Site ID', 'Franchise', 'Location', 'Model', 'Project Executive', 'CRM Executive', 'Status', 'Admin Approval', 'Current Stage', 'Completion %', ...rItems.map((i) => i.label), ...eItems.map((i) => i.label), 'Tech Live', 'Tech Live Date', 'Cash Live', 'Cash Live Date', 'Projection Completion Date', ...DOC_FIELDS.map((d) => d.label), 'Overall Status', 'Submitted By', 'Submitted At', 'Approved By', 'Approved At'],
+    [
+      'Installation ID',
+      'Site ID',
+      'Franchise',
+      'Location',
+      'Model',
+      'Project Executive',
+      'CRM Executive',
+      'Status',
+      'Admin Approval',
+      'Current Stage',
+      'Completion %',
+      ...rItems.map((i) => i.label),
+      ...eItems.map((i) => i.label),
+      'Tech Live',
+      'Tech Live Date',
+      'Cash Live',
+      'Cash Live Date',
+      'Projection Completion Date',
+      ...DOC_FIELDS.map((d) => d.label),
+      'Overall Status',
+      'Submitted By',
+      'Submitted At',
+      'Approved By',
+      'Approved At',
+    ],
     rows.map(({ r, franchise, location, model }) => [
-      r.id, r.siteId, franchise, location, model, r.executive, r.crmExecutive, r.status, r.approval, currentStage(r).label, `${installCompletion(r).pct}%`,
+      r.id,
+      r.siteId,
+      franchise,
+      location,
+      model,
+      r.executive,
+      r.crmExecutive,
+      r.status,
+      r.approval,
+      currentStage(r).label,
+      `${installCompletion(r).pct}%`,
       ...rItems.map((i) => r.readiness[i.key]?.status ?? 'Pending'),
       ...eItems.map((i) => (i.key === 'vsat_company' ? (r.equipment[i.key]?.value ?? 'N/A') : (r.equipment[i.key]?.status ?? 'Pending'))),
-      r.activation.techLive, r.activation.techLiveDate, r.activation.cashLive, r.activation.cashLiveDate, r.activation.projectionDate,
-      ...DOC_FIELDS.map((d) => `${r.documentation[d.key]?.status ?? 'Pending'}${r.documentation[d.key]?.value ? ` (${r.documentation[d.key]?.value})` : ''}`),
-      overallStatus(r), r.submittedBy ?? '', r.submittedAt ?? '', r.approvedBy ?? '', r.approvedAt ?? '',
+      r.activation.techLive,
+      r.activation.techLiveDate,
+      r.activation.cashLive,
+      r.activation.cashLiveDate,
+      r.activation.projectionDate,
+      ...DOC_FIELDS.map(
+        (d) =>
+          `${r.documentation[d.key]?.status ?? 'Pending'}${r.documentation[d.key]?.value ? ` (${r.documentation[d.key]?.value})` : ''}`,
+      ),
+      overallStatus(r),
+      r.submittedBy ?? '',
+      r.submittedAt ?? '',
+      r.approvedBy ?? '',
+      r.approvedAt ?? '',
     ]),
   )
 }
@@ -848,7 +1433,12 @@ const base = (role?: ActorRole) => (role === 'Franchise' || currentRole() === 'F
 /** Photo previews: the backend keeps the file (fileId) but no inline image; keep the local preview per upload. */
 const photoCache = new Map<string, string>()
 
-type ApiPhoto = Omit<InstallPhoto, 'id' | 'siteId' | 'dataUrl' | 'deleted'> & { photoId: string; fileId?: string; dataUrl?: string; deleted?: { by: string; at: string; reason: string } | null }
+type ApiPhoto = Omit<InstallPhoto, 'id' | 'siteId' | 'dataUrl' | 'deleted'> & {
+  photoId: string
+  fileId?: string
+  dataUrl?: string
+  deleted?: { by: string; at: string; reason: string } | null
+}
 type ApiInstall = Omit<InstallRecord, 'id' | 'photos' | 'history' | 'versions'> & {
   installId: string
   photos?: ApiPhoto[]
@@ -905,15 +1495,25 @@ function fromApi(x: ApiInstall, prev?: InstallRecord): InstallRecord {
     locked: !!x.locked,
     // the list endpoint omits versions / history — keep what a detail call loaded
     versions: x.versions?.length
-      ? x.versions.map((v) => ({ ...v, approvedAt: String(v.approvedAt), snapshot: typeof v.snapshot === 'string' ? v.snapshot : JSON.stringify(v.snapshot ?? {}) }))
+      ? x.versions.map((v) => ({
+          ...v,
+          approvedAt: String(v.approvedAt),
+          snapshot: typeof v.snapshot === 'string' ? v.snapshot : JSON.stringify(v.snapshot ?? {}),
+        }))
       : (prev?.versions ?? []),
-    history: x.history?.length ? x.history.map((h, i) => ({ ...h, at: String(h.at), id: `IH-${x.installId}-${x.history!.length - i}` })) : (prev?.history ?? []),
+    history: x.history?.length
+      ? x.history.map((h, i) => ({ ...h, at: String(h.at), id: `IH-${x.installId}-${x.history!.length - i}` }))
+      : (prev?.history ?? []),
     updatedAt: String(x.updatedAt ?? nowIso()),
   }
 }
 
 function upsert(rec: InstallRecord) {
-  siteInstallationStore.set((s) => (s.records.some((r) => r.id === rec.id) ? { records: s.records.map((r) => (r.id === rec.id ? rec : r)) } : { records: [rec, ...s.records] }))
+  siteInstallationStore.set((s) =>
+    s.records.some((r) => r.id === rec.id)
+      ? { records: s.records.map((r) => (r.id === rec.id ? rec : r)) }
+      : { records: [rec, ...s.records] },
+  )
 }
 
 /** Re-fetch one record (full detail: photos, versions, history). */
@@ -937,7 +1537,9 @@ export const installLoader = createLoader('site installations', async () => {
   const franchisee = currentRole() === 'Franchisee'
   const [items, cfg] = await Promise.all([
     franchisee ? get<{ items: ApiInstall[] }>('/my/installations').then((r) => r.items) : fetchAll<ApiInstall>('/installations'),
-    franchisee ? Promise.resolve(null) : get<{ readiness: ChecklistItem[]; equipment: ChecklistItem[] }>('/installations/checklists').catch(() => null),
+    franchisee
+      ? Promise.resolve(null)
+      : get<{ readiness: ChecklistItem[]; equipment: ChecklistItem[] }>('/installations/checklists').catch(() => null),
   ])
   if (cfg?.readiness && cfg.equipment) checklistStore.set({ readiness: cfg.readiness, equipment: cfg.equipment })
   const prev = new Map(siteInstallationStore.get().records.map((r) => [r.id, r]))
@@ -945,7 +1547,10 @@ export const installLoader = createLoader('site installations', async () => {
 })
 
 /** API-mode start (§5.2): POST /installations → 201 new record, or 200 {existed:true} with the running one. Mock mode: sync start. */
-export async function startInstallationAsync(siteId: string, input: { executive: string; crmExecutive: string; targetDate: string }): Promise<{ record: InstallRecord; existed: boolean } | { error: string }> {
+export async function startInstallationAsync(
+  siteId: string,
+  input: { executive: string; crmExecutive: string; targetDate: string },
+): Promise<{ record: InstallRecord; existed: boolean } | { error: string }> {
   if (!apiEnabled) return startInstallation(siteId, input)
   try {
     const out = await post<{ record: ApiInstall; existed: boolean }>('/installations', { site: siteId, ...input })
@@ -958,38 +1563,77 @@ export async function startInstallationAsync(siteId: string, input: { executive:
   }
 }
 
-
 // ══════════════════════════════ Executives, access, contacts, AI (backend) ══════════════════════════════
 export type FunctionalRole = 'Project Executive' | 'CRM Executive' | 'Onboarding Executive'
-export const FUNCTIONAL_ROLES: FunctionalRole[] = ['Project Executive', 'CRM Executive', 'Onboarding Executive']
 export type StaffContact = { employeeId: string; name: string; email: string; mobile: string; designation?: string }
-export type FranchiseContact = { frId: string; name: string; contactMobile: string; contactEmail: string; mf: { frId: string; name: string } | null; smf: { frId: string; name: string } | null }
-export type Executive = { employeeId: string; name: string; designation?: string; department?: string; email?: string; mobile?: string; roles: FunctionalRole[] }
+export type FranchiseContact = {
+  frId: string
+  name: string
+  contactMobile: string
+  contactEmail: string
+  mf: { frId: string; name: string } | null
+  smf: { frId: string; name: string } | null
+}
+export type Executive = {
+  employeeId: string
+  name: string
+  designation?: string
+  department?: string
+  email?: string
+  mobile?: string
+  roles: FunctionalRole[]
+}
 export type InstallAction = 'View' | 'Start' | 'Edit' | 'Upload' | 'Verify' | 'Submit' | 'Assign' | 'Approve' | 'Reopen' | 'CreateSite'
-export type InstallAccess = { full: boolean; functionalRoles: FunctionalRole[]; actions: Record<InstallAction, boolean>; scope: 'All' | 'Assigned' }
+export type InstallAccess = {
+  full: boolean
+  functionalRoles: FunctionalRole[]
+  actions: Record<InstallAction, boolean>
+  scope: 'All' | 'Assigned'
+}
 
 /** Offline demo mapping (mirrors the backend default DEFAULT_PROJECT_USER_ROLES). */
-const DEMO_ROLES: Record<string, FunctionalRole[]> = { 'EMP-009': ['Project Executive', 'CRM Executive', 'Onboarding Executive'], 'EMP-010': ['Project Executive', 'Onboarding Executive'], 'EMP-005': ['CRM Executive'], 'EMP-006': ['CRM Executive'] }
+const DEMO_ROLES: Record<string, FunctionalRole[]> = {
+  'EMP-009': ['Project Executive', 'CRM Executive', 'Onboarding Executive'],
+  'EMP-010': ['Project Executive', 'Onboarding Executive'],
+  'EMP-005': ['CRM Executive'],
+  'EMP-006': ['CRM Executive'],
+}
 
 const execCache = new Map<string, Promise<Executive[]>>()
 /** Employees holding a functional role — the Project / CRM Executive dropdowns. */
 export function loadExecutives(role?: FunctionalRole): Promise<Executive[]> {
   if (!apiEnabled) {
-    return import('@/data/workflow').then(({ hierarchyStore }) =>
-      hierarchyStore.get().employees
-        .filter((e) => e.status === 'Active' && DEMO_ROLES[e.id] && (!role || DEMO_ROLES[e.id]!.includes(role)))
-        .map((e) => ({ employeeId: e.id, name: e.name, designation: e.designation, department: e.department, email: e.email, roles: DEMO_ROLES[e.id]! })),
+    return import('./workflow').then(({ hierarchyStore }) =>
+      hierarchyStore
+        .get()
+        .employees.filter((e) => e.status === 'Active' && DEMO_ROLES[e.id] && (!role || DEMO_ROLES[e.id]!.includes(role)))
+        .map((e) => ({
+          employeeId: e.id,
+          name: e.name,
+          designation: e.designation,
+          department: e.department,
+          email: e.email,
+          roles: DEMO_ROLES[e.id]!,
+        })),
     )
   }
   const key = role ?? '*'
-  if (!execCache.has(key)) execCache.set(key, get<{ items: Executive[] }>('/installations/executives', role ? { role } : undefined).then((r) => r.items).catch((e) => (execCache.delete(key), Promise.reject(e))))
+  if (!execCache.has(key))
+    execCache.set(
+      key,
+      get<{ items: Executive[] }>('/installations/executives', role ? { role } : undefined)
+        .then((r) => r.items)
+        .catch((e) => (execCache.delete(key), Promise.reject(e))),
+    )
   return execCache.get(key)!
 }
 export function useExecutives(role?: FunctionalRole) {
   const [items, setItems] = useState<Executive[] | null>(null)
   useEffect(() => {
     let live = true
-    loadExecutives(role).then((x) => live && setItems(x)).catch(() => live && setItems([]))
+    loadExecutives(role)
+      .then((x) => live && setItems(x))
+      .catch(() => live && setItems([]))
     return () => {
       live = false
     }
@@ -1043,7 +1687,24 @@ export function useInstallAccess() {
 }
 
 /** New Site Installation auto-fetch (§5.2) from the backend: Site Master basics, LOI, franchise contact (master record). */
-export type SiteInfo = { siteId: string; atmId: string; frId: string; model: string; location: string; city: string; district: string; state: string; pin: string; address: string; loiNumber: string; siteName: string; executive: string; executiveId: string; franchise: FranchiseContact | null; running: { installId: string; status: string } | null }
+export type SiteInfo = {
+  siteId: string
+  atmId: string
+  frId: string
+  model: string
+  location: string
+  city: string
+  district: string
+  state: string
+  pin: string
+  address: string
+  loiNumber: string
+  siteName: string
+  executive: string
+  executiveId: string
+  franchise: FranchiseContact | null
+  running: { installId: string; status: string } | null
+}
 export function useSiteInfo(ref?: string) {
   const [info, setInfo] = useState<SiteInfo | null | undefined>(undefined)
   useEffect(() => {
@@ -1059,7 +1720,10 @@ export function useSiteInfo(ref?: string) {
   return info
 }
 /** FR contact for a franchise: API → backend franchise record (contactMobile / contactEmail); offline demo → seeded dossier. */
-export function franchiseContactOf(fr: Parameters<typeof dossierFor>[0] | undefined, apiContact?: FranchiseContact | null): { mobile?: string; email?: string } {
+export function franchiseContactOf(
+  fr: Parameters<typeof dossierFor>[0] | undefined,
+  apiContact?: FranchiseContact | null,
+): { mobile?: string; email?: string } {
   if (apiEnabled) return { mobile: apiContact?.contactMobile || undefined, email: apiContact?.contactEmail || undefined }
   const d = fr ? dossierFor(fr) : undefined
   return { mobile: d?.contactNumber, email: d?.email }
@@ -1077,9 +1741,28 @@ export type AiSummary = {
   overdue: number
   blocked: number
   pending: Record<string, number>
-  recommendations: { siteId: string; loiNumber: string; franchise: string; pending: string[]; module: string; nextAction: string; responsible: string; priority: 'High' | 'Medium' | 'Low'; daysLate: number }[]
+  recommendations: {
+    siteId: string
+    loiNumber: string
+    franchise: string
+    pending: string[]
+    module: string
+    nextAction: string
+    responsible: string
+    priority: 'High' | 'Medium' | 'Low'
+    daysLate: number
+  }[]
   trend: { monthly: { period: string; completed: number }[]; quarterly: { period: string; completed: number }[] }
-  kpis: { siteCompletionPct: number; installationCompletionPct: number | null; approvalTatDays: number | null; installTatDays: number | null; overdue: number; rejectionRatePct: number | null; completedInPeriod: number; startedInPeriod: number }
+  kpis: {
+    siteCompletionPct: number
+    installationCompletionPct: number | null
+    approvalTatDays: number | null
+    installTatDays: number | null
+    overdue: number
+    rejectionRatePct: number | null
+    completedInPeriod: number
+    startedInPeriod: number
+  }
   employees: { name: string; sites: number; completed: number; incomplete: number }[]
   summary: string
   runId?: string
@@ -1103,7 +1786,12 @@ export function useAiSummary(days: number, opts: { log?: boolean } = {}) {
   return { ...state, refresh: () => setTick((t) => t + 1) }
 }
 /** Persist a browser-side AI run in the server AI log (API mode); returns the run id. */
-export async function logAiRun(kind: string, inputs: Record<string, unknown>, outputs: Record<string, unknown>, version?: string): Promise<string | undefined> {
+export async function logAiRun(
+  kind: string,
+  inputs: Record<string, unknown>,
+  outputs: Record<string, unknown>,
+  version?: string,
+): Promise<string | undefined> {
   if (!apiEnabled) return undefined
   try {
     return (await post<{ runId: string }>('/projects/ai-log', { kind, inputs, outputs, version })).runId

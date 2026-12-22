@@ -1,45 +1,188 @@
-@import "tailwindcss";
+@import 'tailwindcss' source('./');
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Type scale (docs/ui-design-system.md): six sizes, one job each. Never write text-[Npx] in a screen. */
+  --text-caption: 11px; /* table headers, badges, hints */
+  --text-label: 12px; /* field labels, meta lines, small buttons (text-xs is the same size) */
+  --text-body: 13px; /* table cells, values, inputs, buttons */
+  --text-title: 15px; /* card and popup titles */
+  --text-page: 18px; /* record and page headings */
+  --text-stat: 22px; /* KPI numbers */
+
+  --color-ink: #101828;
+  --color-ink-soft: #344054;
+  --color-muted: #667085;
+  --color-subtle: #94a3b8;
+  --color-canvas: #f6f8fc;
+  --color-paper: #ffffff;
+  --color-sunken: #f1f5f9;
+  --color-line: #d9e0ec;
+  --color-line-strong: #c3cbd9;
+
+  --color-brand-50: #eaf0fb;
+  --color-brand-100: #d6e2f7;
+  --color-brand-200: #b3c6ee;
+  --color-brand-500: #0066ff;
+  --color-brand-600: #1e3f95;
+  --color-brand-700: #19347c;
+  --color-brand-800: #142b6f;
+
+  /* Dexter India original palette (current app), used by the original sign-in screens */
   --color-navy-950: #101a33;
   --color-navy-900: #14213e;
   --color-navy-800: #1e2b46;
   --color-navy-700: #263f74;
   --color-banner: #152e74;
   --color-auth: #142b6f;
-
   --color-primary: #1e3f95;
   --color-primary-hover: #19347c;
   --color-primary-soft: #eaf0fb;
   --color-bright: #0066ff;
-
   --color-brand-red: #e52429;
   --color-accent-blue: #1675f8;
   --color-accent-green: #009b73;
   --color-accent-purple: #7439ed;
   --color-accent-amber: #f5a524;
-
   --color-surface: #f6f8fc;
-  --color-line: #d9e0ec;
   --color-line-soft: #e8edf5;
-  --color-ink: #101828;
   --color-ink-2: #344054;
-  --color-muted: #667085;
+
+  --color-success-50: #ecfdf5;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-danger-50: #fef2f2;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-warning-50: #fffbeb;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-info-50: #eff6ff;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.25), 0 4px 10px -4px rgb(15 23 42 / 0.1);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in: slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-sheet-up: sheet-up 240ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  /* mobile app bottom sheets */
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
 }
 
-html, body, #root { height: 100%; }
-body {
-  @apply bg-surface text-ink font-sans antialiased;
-  font-size: 14px;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Long unbroken text (ids, file names, emails, URLs) breaks instead of pushing a card wider on phones.
+     `break-word` (not `anywhere`) leaves min-content sizing alone, so table columns do not squeeze. */
+    overflow-wrap: break-word;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  /* 22.12.2026 (client): one tick-box look on every form — 16px, brand blue. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    accent-color: var(--color-brand-600);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  ::selection {
+    background: var(--color-brand-200);
+  }
 }
 
-/* thin scrollbars for sidebar & grids */
-.scroll-thin { scrollbar-width: thin; scrollbar-color: #c3cbd9 transparent; }
-.scroll-dark { scrollbar-width: thin; scrollbar-color: #2c3b5e transparent; }
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
 
-/* Hide scrollbars completely for mobile viewports and cards */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* from the current app */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #c3cbd9 transparent;
+}
 .no-scrollbar::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
@@ -49,17 +192,141 @@ body {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
 }
-
-/* Remove up/down spinner arrows from number inputs */
 input.no-spin::-webkit-outer-spin-button,
-input.no-spin::-webkit-inner-spin-button,
-.no-spin::-webkit-outer-spin-button,
-.no-spin::-webkit-inner-spin-button {
+input.no-spin::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-input.no-spin,
-.no-spin {
+input.no-spin {
   -moz-appearance: textfield;
-  appearance: textfield;
+}
+
+/* UAT 05.12.2026 (app p3): light colour scheme everywhere, so native inputs, selects and date pickers keep dark text on phones in dark mode. */
+:root {
+  color-scheme: light only;
+}
+
+/*
+ * 18.12.2026 (UI cleanup) · "Navy Pro": navy sidebar + one colour per section (--c, from shell/sectionTone).
+ * The sidebar tile, the open-section bar and that section's boxes all use the same colour.
+ */
+.nv-side {
+  background: linear-gradient(180deg, #0b1f4d 0%, #0a1a3f 100%);
+  color: #cbd5e1;
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+}
+.nv-item {
+  color: #cbd5e1;
+}
+.nv-item:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+.nv-item .nv-ic {
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  color: color-mix(in srgb, var(--c) 55%, white);
+}
+.nv-item.nv-on {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-weight: 600;
+}
+.nv-item.nv-on::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--c);
+}
+.nv-item.nv-on .nv-ic {
+  background: var(--c);
+  color: #fff;
+  box-shadow: 0 4px 14px -3px var(--c);
+}
+
+.nv-box {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 170px;
+  flex-direction: column;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid var(--c);
+  border-radius: 14px;
+  padding: 16px;
+  background-color: #fff;
+  background-image: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--c) 11%, transparent) 0, transparent 55%);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.nv-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.nv-box:focus-visible {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+.nv-box-ic {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 78%, white), var(--c));
+  box-shadow: 0 6px 14px -5px var(--c);
+}
+.nv-box-title {
+  color: #0f172a;
+}
+.nv-box:hover .nv-box-title {
+  color: color-mix(in srgb, var(--c) 82%, black);
+}
+.nv-box-go {
+  color: color-mix(in srgb, var(--c) 82%, black);
+}
+
+/* 18.12.2026 (crisp cards, Masters only for now): a shade deeper page behind the cards so they stand apart. */
+.bg-canvas:has([data-crisp-page]) {
+  background-color: #eef2f8;
+}
+
+/* 19.12.2026 (client): pinned breadcrumb header — same colour as the page behind it so rows scroll under it unseen */
+header[data-page-header] {
+  background-color: var(--color-canvas);
+}
+[data-crisp-page] header[data-page-header] {
+  background-color: #eef2f8;
+}
+
+/* 19.12.2026 (format scan): one table header and one card-title size on every cleaned-up page */
+@layer utilities {
+  [data-crisp-page] thead th {
+    border-color: #dfe5ee;
+    background-color: #f4f6fa;
+    color: var(--color-ink-soft);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  [data-crisp-page] [data-card-title] {
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+
+/* 18.12.2026: a list that still scrolls (wheel, Shift + wheel / trackpad sideways, keys) but shows no scrollbars.
+   Browsers that honour scrollbar-width cannot hide only the horizontal bar, so both are hidden. */
+@utility no-hscrollbar {
+  scrollbar-width: none !important;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

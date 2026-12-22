@@ -1,47 +1,46 @@
-# Dexter India · Operator CRM — Frontend
+# Dexter India · Operator CRM: Frontend
 
-React 19 + Vite + TypeScript + Tailwind CSS v4. Built from the Figma file **DEXTER-MODULES** (page "COMPLETE FLOW").
-No backend yet — all data is mock data in `src/data/`, ready to be swapped for API calls.
+React 19, TypeScript, Vite, Tailwind CSS v4. One app: the office console and the franchisee phone app (`/mobile`).
 
 ## Run
 
 ```bash
 npm install
-npm run dev      # http://localhost:5310
-npm run build
+npm run dev        # http://localhost:5320, /api goes to the backend on port 4310
+npm run build      # type check + build, output in dist/
 ```
 
-## Demo sign-in (mock)
+Copy `.env.example` to `.env.local` first. `VITE_API_URL` is the address of the backend; without it the app shows demo data where there is some, and a note on pages that need the backend.
 
-- Any valid Indian mobile (10 digits, starts 6–9) or email + any password → signs in.
-- Password `wrong` → shows the "Incorrect password" state.
-- OTP: any 6 digits → passes; `000000` → shows the "Code expired" state.
-- Data you create or edit in any module is kept in this browser's localStorage under `dexter.*` keys; clear them to reset to the demo data.
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | checks the types |
+| `npm run lint` | finds likely mistakes |
+| `npm run format` | formats every file the same way (Prettier); run it before a commit |
 
-## Structure
+## Folders
 
 ```
 src/
-  components/layout   AppShell, Sidebar (full module nav), Topbar
-  components/ui       Button, Badge, Card/PageHeader, KpiCard/StatCard, Field (inputs, OTP, segmented), Pagination
-  components/grid     ExcelGrid — Excel-style grid used across modules (sort, filter, columns, export, selection, inline edit)
-  data/               mock data + nav config
-  pages/auth          Login, OTP, Forgot password, Create password, Success screens
-  pages/              Dashboard, Notices, onboarding/, franchise/, legal/, projects/, reports/, finance/, cbr/, tasks/, email/, complaints/
-                      (each module exports its routes from routes.tsx; Placeholder covers menu items with no design yet)
+  App.tsx, main.tsx   start of the app and its addresses
+  routes/             old addresses and where they lead now, the phone app addresses
+  shell/              menu, header, page access
+  modules/            one folder per section; its routes.tsx lists the pages
+    account  admin  closure  finance  franchise  legal  operations  payouts
+    people  reports  service  setup  sites  workflow
+    common            parts used by several sections (file viewer, audit trail)
+    franchiseApp      Sumit's franchise app (/franchise-app)
+  pages/              pages outside the sections: sign-in, dashboard, my work, notifications
+  mobile/             franchisee phone app (/mobile), also packed into the Android app
+  ds/                 shared UI pieces: buttons, tables, forms, popups, list bar
+  components/ui/      older UI pieces, only for screens not yet moved to ds/
+  data/               data stores and API calls
+  lib/                API client, sign-in, access rules, dates and money, small helpers
+docs/                 design rules, module notes, phone app references
 ```
 
-## Build phases
+## Rules
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Shell, shared components, Auth (desktop + mobile), Dashboard, Notices | ✅ |
-| 2 | Onboarding — Applications list + 7-step WLA application form | ✅ |
-| 3 | Franchise Management — hub, registration, tier lists, master data, dossier, KYC, SD | ✅ |
-| 4 | Legal (register, site legal summary, document detail, audit, franchisee mobile app) + Projects (active/archived, record, audit) | ✅ |
-| 5 | Reports — Unified hub (44 reports) + 8 financial reports (BS, Axis & ICD, CLF, SD, FFM EOD, Overage, DLR2, DLR3) | ✅ |
-| 6 | Finance (GST, Payout) + CBR (consolidated, daily, EOD summary, mobile) | ✅ |
-| 7 | Tasks (command center, workspace, task detail) + Email (inbox/sent/drafts, compose with AI) | ✅ |
-| 8 | Complaints (create, 360, management/operations/asset/AI dashboards) | ✅ |
-
-Note: "Export .xlsx" currently downloads a CSV (opens in Excel); real .xlsx export will come from the backend.
+- Import with `@/…` (= `src/…`); inside the same folder use `./…`.
+- Before writing a UI piece or a helper, look in `ds/` and `lib/`. Dates and money always go through `lib/format.ts`.
+- The design rules are in `docs/ui-design-system.md`.

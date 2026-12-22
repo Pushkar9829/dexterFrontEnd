@@ -19,15 +19,31 @@ import {
   type OtpChallenge,
   type OtpPurpose,
 } from './flow'
-import { useNow } from './useNow'
+import { useNow } from '@/lib/useNow'
 
 const LEN = 6
 
 /** Six positional digit boxes (fully controlled — blanks are kept as spaces). */
-export function OtpBoxes({ value, onChange, error, disabled }: { value: string; onChange: (v: string) => void; error?: boolean; disabled?: boolean }) {
+export function OtpBoxes({
+  value,
+  onChange,
+  error,
+  disabled,
+}: {
+  value: string
+  onChange: (v: string) => void
+  error?: boolean
+  disabled?: boolean
+}) {
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const cells = Array.from({ length: LEN }, (_, i) => (value[i] ?? ' ').trim())
-  const emit = (next: string[]) => onChange(next.map((c) => c || ' ').join('').trimEnd())
+  const emit = (next: string[]) =>
+    onChange(
+      next
+        .map((c) => c || ' ')
+        .join('')
+        .trimEnd(),
+    )
 
   return (
     <div className="flex gap-2.5 sm:gap-3">
@@ -137,7 +153,11 @@ export function OtpStep({
     }
     setChallenge(r.challenge)
     setLeft(attemptsLeft(purpose, account.id))
-    setMsg({ tone: 'success', title: r.challenge.sends > 1 ? 'New code sent' : 'Code sent', text: `A 6-digit code was sent to ${destination}. Earlier codes no longer work.` })
+    setMsg({
+      tone: 'success',
+      title: r.challenge.sends > 1 ? 'New code sent' : 'Code sent',
+      text: `A 6-digit code was sent to ${destination}. Earlier codes no longer work.`,
+    })
   }
 
   const submit = (e: FormEvent) => {
@@ -152,12 +172,22 @@ export function OtpStep({
     setCode('')
     if (r === 'restricted') {
       setRestricted(otpRestrictedUntil(account.id))
-      setMsg({ tone: 'error', title: 'Too many incorrect codes', text: `Verification is temporarily restricted for ${OTP_RESTRICT_MINUTES} minutes. Your Admin has been alerted.` })
+      setMsg({
+        tone: 'error',
+        title: 'Too many incorrect codes',
+        text: `Verification is temporarily restricted for ${OTP_RESTRICT_MINUTES} minutes. Your Admin has been alerted.`,
+      })
       onFailure?.('OTP attempt limit exceeded')
       return
     }
     const text =
-      r === 'expired' ? 'This code has expired. Request a new code.' : r === 'used' ? 'This code was already used. Each OTP works only once — request a new one.' : r === 'missing' ? 'Request a code first.' : `Incorrect code. ${attemptsLeft(purpose, account.id)} attempt(s) left.`
+      r === 'expired'
+        ? 'This code has expired. Request a new code.'
+        : r === 'used'
+          ? 'This code was already used. Each OTP works only once — request a new one.'
+          : r === 'missing'
+            ? 'Request a code first.'
+            : `Incorrect code. ${attemptsLeft(purpose, account.id)} attempt(s) left.`
     setMsg({ tone: 'error', title: r === 'wrong' ? 'Incorrect code' : 'Code not valid', text })
     onFailure?.(r === 'wrong' ? 'Wrong OTP' : `OTP ${r}`)
   }
@@ -191,13 +221,19 @@ export function OtpStep({
             <span className={cn('font-medium', expired ? 'text-brand-red' : 'text-muted')}>
               {expired ? 'Code expired' : `Code valid for ${fmtClock(challenge.expiresAt - now)}`} · {left} attempt(s) left
             </span>
-            <button type="button" disabled={!canResend} onClick={send} className="font-semibold text-primary disabled:font-medium disabled:text-muted/60">
+            <button
+              type="button"
+              disabled={!canResend}
+              onClick={send}
+              className="font-semibold text-primary disabled:font-medium disabled:text-muted/60"
+            >
               Resend OTP ({resendsLeft(challenge)} left)
             </button>
           </div>
           {live && (
             <DevHint>
-              code sent to {destination} is <strong className="font-mono tracking-widest">{challenge.code}</strong> (valid {policy.otpValidityMinutes} min, single use).
+              code sent to {destination} is <strong className="font-mono tracking-widest">{challenge.code}</strong> (valid{' '}
+              {policy.otpValidityMinutes} min, single use).
             </DevHint>
           )}
           <Button type="submit" size="lg" block disabled={!otpComplete(code) || busy || isRestricted || expired}>
@@ -214,7 +250,17 @@ const LEVELS = ['Too weak', 'Weak', 'Fair', 'Good', 'Strong']
 const COLORS = ['bg-line', 'bg-brand-red', 'bg-accent-amber', 'bg-accent-blue', 'bg-accent-green']
 
 /** New password + confirm, checked against the central policy (§4) and password history. */
-export function NewPasswordForm({ account, submitLabel, onSubmit, footer }: { account: SecurityAccount | null; submitLabel: string; onSubmit: (pw: string) => void; footer?: ReactNode }) {
+export function NewPasswordForm({
+  account,
+  submitLabel,
+  onSubmit,
+  footer,
+}: {
+  account: SecurityAccount | null
+  submitLabel: string
+  onSubmit: (pw: string) => void
+  footer?: ReactNode
+}) {
   const policy = usePolicy()
   const rules = passwordRules(policy)
   const [pw, setPw] = useState('')
@@ -287,7 +333,9 @@ export function NewPasswordForm({ account, submitLabel, onSubmit, footer }: { ac
           {error}
         </Alert>
       ) : (
-        <Alert title="Security requirement">Your new password cannot match your current password or any of your last {policy.passwordHistory} passwords.</Alert>
+        <Alert title="Security requirement">
+          Your new password cannot match your current password or any of your last {policy.passwordHistory} passwords.
+        </Alert>
       )}
 
       <Button type="submit" size="lg" block disabled={!ok}>

@@ -3,7 +3,21 @@ import { AppDownloadLink } from './AppDownloadLink'
 import { ApiLogin } from './ApiAuth'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { LoaderCircle, Mail, Phone, Lock, Eye, EyeOff, ArrowRight, Headphones, X, Users, RefreshCw, ShieldAlert, KeyRound } from 'lucide-react'
+import {
+  LoaderCircle,
+  Mail,
+  Phone,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Headphones,
+  X,
+  Users,
+  RefreshCw,
+  ShieldAlert,
+  KeyRound,
+} from 'lucide-react'
 import { logSecurity, nowIso, raiseAlert, recordLogin, updateAccount, usePolicy, useSecurity, type SecurityAccount } from '@/data/security'
 import { cn } from '@/lib/cn'
 import { AuthLayout, Alert } from './AuthLayout'
@@ -112,7 +126,11 @@ function MockLogin() {
     if (!validate()) return
     if (captchaNeeded && Number(captchaAnswer) !== captcha.a + captcha.b) {
       refreshCaptcha()
-      setNotice({ tone: 'error', title: 'Security check failed', text: 'The answer was not correct. Solve the new challenge and try again.' })
+      setNotice({
+        tone: 'error',
+        title: 'Security check failed',
+        text: 'The answer was not correct. Solve the new challenge and try again.',
+      })
       return
     }
 
@@ -129,7 +147,13 @@ function MockLogin() {
 
     // Locked / Blocked / Disabled accounts cannot sign in (§9).
     if (acc && acc.status !== 'Active') {
-      recordLogin({ accountId: acc.id, name: acc.name, ...meta, status: acc.status === 'Locked' ? 'Locked' : 'Blocked', reason: `Sign-in attempt on ${acc.status.toLowerCase()} account` })
+      recordLogin({
+        accountId: acc.id,
+        name: acc.name,
+        ...meta,
+        status: acc.status === 'Locked' ? 'Locked' : 'Blocked',
+        reason: `Sign-in attempt on ${acc.status.toLowerCase()} account`,
+      })
       if (acc.status === 'Locked') {
         const at = unlockTime(acc)
         setNotice({
@@ -139,7 +163,12 @@ function MockLogin() {
             ? `Too many failed attempts. The account unlocks automatically at ${at.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}, or contact your Admin to unlock it.`
             : 'Account locked — contact your Admin to unlock.',
         })
-      } else setNotice({ tone: 'error', title: `Account ${acc.status.toLowerCase()}`, text: `This account is ${acc.status.toLowerCase()}. Contact your Admin.` })
+      } else
+        setNotice({
+          tone: 'error',
+          title: `Account ${acc.status.toLowerCase()}`,
+          text: `This account is ${acc.status.toLowerCase()}. Contact your Admin.`,
+        })
       return
     }
 
@@ -152,20 +181,44 @@ function MockLogin() {
       }
       const n = acc.failedAttempts + 1
       if (n >= policy.maxFailedAttempts) {
-        updateAccount(acc.id, { status: 'Locked', failedAttempts: n, lockedAt: nowIso(), lockReason: `${n} failed password attempts` }, { actor: 'System', action: 'Account locked', detail: `${n} failed password attempts from ${meta.ip}` })
+        updateAccount(
+          acc.id,
+          { status: 'Locked', failedAttempts: n, lockedAt: nowIso(), lockReason: `${n} failed password attempts` },
+          { actor: 'System', action: 'Account locked', detail: `${n} failed password attempts from ${meta.ip}` },
+        )
         recordLogin({ accountId: acc.id, name: acc.name, ...meta, status: 'Locked', reason: 'Max failed attempts reached' })
-        raiseAlert({ kind: 'Repeated failed logins', accountId: acc.id, name: acc.name, detail: `${n} wrong passwords from ${meta.ip} (${meta.device}) — account locked`, severity: 'High' })
+        raiseAlert({
+          kind: 'Repeated failed logins',
+          accountId: acc.id,
+          name: acc.name,
+          detail: `${n} wrong passwords from ${meta.ip} (${meta.device}) — account locked`,
+          severity: 'High',
+        })
         setNotice({
           tone: 'error',
           title: 'Account locked',
-          text: policy.lockoutMinutes > 0 ? `Too many failed attempts. Try again after ${policy.lockoutMinutes} minutes or contact your Admin to unlock.` : 'Account locked — contact your Admin to unlock.',
+          text:
+            policy.lockoutMinutes > 0
+              ? `Too many failed attempts. Try again after ${policy.lockoutMinutes} minutes or contact your Admin to unlock.`
+              : 'Account locked — contact your Admin to unlock.',
         })
         return
       }
       updateAccount(acc.id, { failedAttempts: n })
       recordLogin({ accountId: acc.id, name: acc.name, ...meta, status: 'Failed', reason: 'Wrong password' })
-      if (n === policy.captchaAfterAttempts) raiseAlert({ kind: 'Multiple unauthorized attempts', accountId: acc.id, name: acc.name, detail: `${n} wrong passwords from ${meta.ip} — CAPTCHA enforced`, severity: 'Medium' })
-      setNotice({ tone: 'error', title: 'Sign-in failed', text: `The mobile number / email or password is incorrect. ${policy.maxFailedAttempts - n} attempt(s) left before the account is locked.` })
+      if (n === policy.captchaAfterAttempts)
+        raiseAlert({
+          kind: 'Multiple unauthorized attempts',
+          accountId: acc.id,
+          name: acc.name,
+          detail: `${n} wrong passwords from ${meta.ip} — CAPTCHA enforced`,
+          severity: 'Medium',
+        })
+      setNotice({
+        tone: 'error',
+        title: 'Sign-in failed',
+        text: `The mobile number / email or password is incorrect. ${policy.maxFailedAttempts - n} attempt(s) left before the account is locked.`,
+      })
       return
     }
 
@@ -174,7 +227,13 @@ function MockLogin() {
     setUnknownFails(0)
     setCaptchaAnswer('')
     startPending(acc, location)
-    logSecurity({ actor: acc.name, action: 'Password verified (1st factor)', target: acc.id, detail: channel === 'phone' ? 'Mobile number + password' : 'Email + password', ip: meta.ip })
+    logSecurity({
+      actor: acc.name,
+      action: 'Password verified (1st factor)',
+      target: acc.id,
+      detail: channel === 'phone' ? 'Mobile number + password' : 'Email + password',
+      ip: meta.ip,
+    })
     navigate(nextRoute())
   }
 
@@ -218,7 +277,9 @@ function MockLogin() {
                   onClick={() => handleSelectPersona(acc)}
                   className={cn(
                     'rounded-lg border px-2 py-1 text-[11px] font-bold transition-all cursor-pointer',
-                    active ? 'border-blue-200 bg-white text-[#0066FF] shadow-xs' : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900',
+                    active
+                      ? 'border-blue-200 bg-white text-[#0066FF] shadow-xs'
+                      : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900',
                     acc.status !== 'Active' && 'text-rose-600',
                   )}
                 >
@@ -270,7 +331,10 @@ function MockLogin() {
         {/* Authentication method (Sumit's label). v2 always asks for the password first, then the OTP as the second factor. */}
         <div>
           <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">AUTHENTICATION METHOD</span>
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold" aria-label="Authentication method: password, then OTP verification">
+          <div
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold"
+            aria-label="Authentication method: password, then OTP verification"
+          >
             <span className={segBtn(true)}>
               <Lock size={13.5} />
               <span>Password</span>
@@ -285,7 +349,9 @@ function MockLogin() {
         {channel === 'phone' ? (
           <div>
             <div className={inputBox}>
-              <div className="h-10 px-2.5 rounded-xl bg-blue-50/80 text-[#0066FF] font-black text-xs flex items-center justify-center shrink-0 border border-blue-100">+91</div>
+              <div className="h-10 px-2.5 rounded-xl bg-blue-50/80 text-[#0066FF] font-black text-xs flex items-center justify-center shrink-0 border border-blue-100">
+                +91
+              </div>
               <div className="flex-1 min-w-0">
                 <label htmlFor="login-phone" className="block text-[10px] font-bold text-slate-400 tracking-tight leading-none mb-1">
                   Registered mobile number
@@ -302,7 +368,12 @@ function MockLogin() {
                 />
               </div>
               {phone && (
-                <button type="button" onClick={() => setPhone('')} aria-label="Clear mobile number" className="p-1 text-slate-300 hover:text-slate-500 rounded-full cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setPhone('')}
+                  aria-label="Clear mobile number"
+                  className="p-1 text-slate-300 hover:text-slate-500 rounded-full cursor-pointer"
+                >
                   <X size={14} />
                 </button>
               )}
@@ -331,7 +402,12 @@ function MockLogin() {
                 />
               </div>
               {email && (
-                <button type="button" onClick={() => setEmail('')} aria-label="Clear email" className="p-1 text-slate-300 hover:text-slate-500 rounded-full cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setEmail('')}
+                  aria-label="Clear email"
+                  className="p-1 text-slate-300 hover:text-slate-500 rounded-full cursor-pointer"
+                >
                   <X size={14} />
                 </button>
               )}
@@ -361,7 +437,12 @@ function MockLogin() {
                 className="w-full bg-transparent text-[13.5px] font-bold text-slate-900 focus:outline-none placeholder:text-slate-300"
               />
             </div>
-            <button type="button" onClick={() => setShowPassword((s) => !s)} className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Toggle password visibility">
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              aria-label="Toggle password visibility"
+            >
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
@@ -387,7 +468,12 @@ function MockLogin() {
                 placeholder="?"
                 className="h-10 w-20 rounded-lg border border-amber-200 bg-white px-2 text-center text-[15px] font-bold focus:outline-none focus:ring-4 focus:ring-amber-500/10"
               />
-              <button type="button" onClick={refreshCaptcha} aria-label="New challenge" className="p-2 text-amber-700 hover:text-amber-900 cursor-pointer">
+              <button
+                type="button"
+                onClick={refreshCaptcha}
+                aria-label="New challenge"
+                className="p-2 text-amber-700 hover:text-amber-900 cursor-pointer"
+              >
                 <RefreshCw size={15} />
               </button>
             </div>
@@ -434,11 +520,16 @@ function MockLogin() {
           )}
         </button>
 
-        <p className="text-center text-[11px] text-slate-500">A one-time code or authenticator check follows your password (two-factor authentication).</p>
+        <p className="text-center text-[11px] text-slate-500">
+          A one-time code or authenticator check follows your password (two-factor authentication).
+        </p>
 
         <div className="pt-2 text-center space-y-2">
           <div>
-            <a href="tel:18002084444" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0066FF] cursor-pointer">
+            <a
+              href="tel:18002084444"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0066FF] cursor-pointer"
+            >
               <Headphones size={14} className="text-[#0066FF]" />
               <span>
                 Need Help? Contact <strong className="text-[#0066FF] font-bold underline">Operations Desk (1800-208-4444)</strong>

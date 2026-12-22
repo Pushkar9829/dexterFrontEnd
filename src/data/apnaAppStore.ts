@@ -113,10 +113,7 @@ export const SEED_APNA_APP_REGISTRATIONS: ApnaAppRegistration[] = [
   },
 ]
 
-export const apnaAppStore = createStore<ApnaAppRegistration[]>(
-  'dexter.apna_app.registrations.v1',
-  () => SEED_APNA_APP_REGISTRATIONS,
-)
+export const apnaAppStore = createStore<ApnaAppRegistration[]>('dexter.apna_app.registrations.v1', () => SEED_APNA_APP_REGISTRATIONS)
 
 export const useApnaAppRegistrations = () => apnaAppStore.use()
 

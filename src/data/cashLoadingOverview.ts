@@ -1,5 +1,5 @@
 import { createStore } from '@/lib/store'
-import { siteAt, franchiseNameOf } from '@/lib/siteRef'
+import { siteAt, franchiseNameOf } from '@/lib/sites'
 
 export type SfMachineType = 'NCR' | 'Perto' | 'CRM'
 
@@ -14,7 +14,7 @@ export const SF_STATUS_OPTIONS = [
   'Manually can add by setup',
 ] as const
 
-export type SfStatus = typeof SF_STATUS_OPTIONS[number] | string
+export type SfStatus = (typeof SF_STATUS_OPTIONS)[number] | string
 
 export interface CashLoadingOverviewRow {
   id: string
@@ -75,9 +75,8 @@ function generateOverviewRows(): CashLoadingOverviewRow[] {
   })
 }
 
-export const cashLoadingOverviewStore = createStore<CashLoadingOverviewRow[]>(
-  'dexter_cash_loading_overview_sf.v2',
-  () => generateOverviewRows(),
+export const cashLoadingOverviewStore = createStore<CashLoadingOverviewRow[]>('dexter_cash_loading_overview_sf.v2', () =>
+  generateOverviewRows(),
 )
 
 export function updateOverviewRow(id: string, updates: Partial<CashLoadingOverviewRow>) {
@@ -98,8 +97,3 @@ export function addOverviewRow(row: Omit<CashLoadingOverviewRow, 'id' | 'sn'>) {
   cashLoadingOverviewStore.set([...current, newRow])
   return newRow
 }
-
-export function resetOverviewStore() {
-  cashLoadingOverviewStore.reset()
-}
-

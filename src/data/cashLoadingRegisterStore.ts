@@ -1,5 +1,5 @@
 import { createStore } from '@/lib/store'
-import { franchiseNameOf, siteAt } from '@/lib/siteRef'
+import { franchiseNameOf, siteAt } from '@/lib/sites'
 import { downloadCsv } from '@/lib/export'
 import { useMemo } from 'react'
 import { clBalance, makeCashMaster, type CashRecord } from './cbr'
@@ -33,7 +33,10 @@ export interface CashLoadingRow {
 }
 
 // Self Funding (Cash Loading) sites from the common Site Master.
-const SAMPLE_ATMS = Array.from({ length: 8 }, (_, i) => siteAt(i * 3, (s) => s.siteType === 'SF')).map((s) => ({ atmId: s.atmId, mfName: franchiseNameOf(s) }))
+const SAMPLE_ATMS = Array.from({ length: 8 }, (_, i) => siteAt(i * 3, (s) => s.siteType === 'SF')).map((s) => ({
+  atmId: s.atmId,
+  mfName: franchiseNameOf(s),
+}))
 
 export const INITIAL_LOADING_RECORDS: CashLoadingRow[] = Array.from({ length: 32 }, (_, i) => {
   const rowNo = i + 1
@@ -58,7 +61,7 @@ export const INITIAL_LOADING_RECORDS: CashLoadingRow[] = Array.from({ length: 32
     date: dateStr,
     atmId: atmObj.atmId,
     mfName: atmObj.mfName,
-    indentNo: `IND-${(atmObj.atmId ?? "").slice(-5)}-${String(100 + rowNo).padStart(3, '0')}`,
+    indentNo: `IND-${(atmObj.atmId ?? '').slice(-5)}-${String(100 + rowNo).padStart(3, '0')}`,
     eodTime: `${String(9 + (i % 8)).padStart(2, '0')}:${String(15 + (i % 4) * 10).padStart(2, '0')}`,
     openingBalance: baseOpening,
     dispense,
@@ -68,22 +71,18 @@ export const INITIAL_LOADING_RECORDS: CashLoadingRow[] = Array.from({ length: 32
     physicalCash: physical,
     loading,
     closingBalance,
-    remarks:
-      hasOverage
-        ? 'Overage of ₹1,500 detected in physical verification'
-        : hasShortage
+    remarks: hasOverage
+      ? 'Overage of ₹1,500 detected in physical verification'
+      : hasShortage
         ? 'Shortage of ₹1,000 flagged for CRA recount'
         : hasPurge
-        ? 'Purge bin cleared; ₹2,000 diverted to vault'
-        : 'Routine cash loading verified',
+          ? 'Purge bin cleared; ₹2,000 diverted to vault'
+          : 'Routine cash loading verified',
     switchBalance,
   }
 })
 
-export const cashLoadingRegisterStore = createStore<CashLoadingRow[]>(
-  'dexter_cash_loading_register_v2',
-  () => INITIAL_LOADING_RECORDS,
-)
+export const cashLoadingRegisterStore = createStore<CashLoadingRow[]>('dexter_cash_loading_register_v2', () => INITIAL_LOADING_RECORDS)
 
 /**
  * API mode: there is no backend "daily loading sheet"; the rows are derived from the live Cash Loading Master
@@ -131,9 +130,7 @@ export function useCashLoadingRegister() {
       })
     },
     updateRow: (no: number, updates: Partial<CashLoadingRow>) => {
-      cashLoadingRegisterStore.set((prev) =>
-        prev.map((r) => (r.no === no ? { ...r, ...updates } : r)),
-      )
+      cashLoadingRegisterStore.set((prev) => prev.map((r) => (r.no === no ? { ...r, ...updates } : r)))
     },
     deleteRow: (no: number) => {
       cashLoadingRegisterStore.set((prev) => prev.filter((r) => r.no !== no))
@@ -186,4 +183,3 @@ export function exportCashLoadingRegisterCsv(
 
   downloadCsv(filename, headers, rows)
 }
-

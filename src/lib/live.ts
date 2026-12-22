@@ -1,7 +1,7 @@
 // Real-time refresh (08.12.2026): one Server-Sent-Events stream per tab (GET /live/stream) announces every write any
 // user makes. Screens never get data from it — they re-read through their own API (useApi, store loaders), so every
 // panel shows the same, current record without a manual reload. Also refreshes when the tab becomes visible again.
-import { api, apiEnabled, hasTokens } from './api'
+import { api, apiEnabled, forgetReads, hasTokens } from './api'
 import { getSession, isFranchiseSession } from './auth'
 
 export type LiveChange = { id: number; at: string; method: string; area: string; path: string; by?: string; byName?: string }
@@ -21,11 +21,6 @@ export function onLiveChange(fn: Listener): () => void {
   listeners.add(fn)
   return () => void listeners.delete(fn)
 }
-export const liveConnected = () => connected
-export function onLiveStatus(fn: (on: boolean) => void): () => void {
-  statusListeners.add(fn)
-  return () => void statusListeners.delete(fn)
-}
 const setConnected = (on: boolean) => {
   if (connected === on) return
   connected = on
@@ -44,6 +39,7 @@ function flush() {
   if (!pending.length) return
   const batch = pending
   pending = []
+  forgetReads()
   listeners.forEach((l) => {
     try {
       l(batch)

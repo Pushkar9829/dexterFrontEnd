@@ -32,9 +32,11 @@ export function Pagination({
             onChange={(e) => onPageSize?.(Number(e.target.value))}
             className="h-[30px] appearance-none rounded-md border border-line bg-white pr-3 pl-7 text-[11px] font-semibold text-ink outline-none"
           >
-            {[...new Set([pageSize, 10, 25, 50])].sort((x, y) => x - y).map((n) => (
-              <option key={n}>{n}</option>
-            ))}
+            {[...new Set([pageSize, 10, 25, 50])]
+              .sort((x, y) => x - y)
+              .map((n) => (
+                <option key={n}>{n}</option>
+              ))}
           </select>
           <ChevronDown size={13} className="pointer-events-none absolute top-[8.5px] left-2 text-ink-2" />
         </label>
@@ -45,7 +47,9 @@ export function Pagination({
         >
           <ChevronLeft size={13} /> Previous
         </button>
-        <span className="grid h-[30px] min-w-[30px] place-items-center rounded-md bg-primary-soft px-2 font-semibold text-primary">{page}</span>
+        <span className="grid h-[30px] min-w-[30px] place-items-center rounded-md bg-primary-soft px-2 font-semibold text-primary">
+          {page}
+        </span>
         <span>of {pages}</span>
         <button
           disabled={page >= pages}

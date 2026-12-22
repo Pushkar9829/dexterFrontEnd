@@ -6,7 +6,14 @@ export type YesNo = 'Yes' | 'No' | ''
 
 export type FileRef = { name: string; size: number } | null
 
-export type AtmRow = { atmId: string; bank: string; siteType: '' | 'Onsite' | 'Offsite'; distance: string; direction: string; avgTxn: string }
+export type AtmRow = {
+  atmId: string
+  bank: string
+  siteType: '' | 'Onsite' | 'Offsite'
+  distance: string
+  direction: string
+  avgTxn: string
+}
 
 export const DOCUMENTS = [
   'Power Point Presentation (PPT) (With below mentioned images)',
@@ -340,14 +347,21 @@ export const TIS_TYPES = ['Full TIS', 'SIS TIS', 'NO TIS']
 export const PROJECT_TYPES = ['WLA Franchise Model']
 export const BUSINESS_TYPES = ['Individual', 'Proprietorship', 'Partnership', 'Private Limited', 'LLP', 'Public Limited']
 export const PLANS = ['Sapphire', 'Topaz', 'Emerald']
-export const APPLICANT_TYPES: ApplicantType[] = ['Franchise', 'Master Franchise', 'Super Master Franchise']
-export const STATUSES: AppStatus[] = ['Under review', 'KYC pending', 'Approved', 'Rejected', 'Draft']
 
 export const FRANCHISE_CATEGORIES = ['Super Master Franchise', 'Master Franchise'] as const
 export const TERRITORY_TYPES = ['State', 'Region / Zone', 'District', 'Tehsil / Block'] as const
 export const TERRITORY_EXCLUSIVITIES = ['Exclusive', 'Non-exclusive', 'As per Agreement'] as const
 export const APPLICATION_SOURCES = ['Direct', 'Employee', 'Vendor', 'Referral', 'Other'] as const
-export const APPLICANT_TYPES_OPTIONS = ['Individual', 'Proprietorship', 'Partnership', 'LLP', 'Pvt. Ltd.', 'Public Ltd.', 'HUF', 'Other'] as const
+export const APPLICANT_TYPES_OPTIONS = [
+  'Individual',
+  'Proprietorship',
+  'Partnership',
+  'LLP',
+  'Pvt. Ltd.',
+  'Public Ltd.',
+  'HUF',
+  'Other',
+] as const
 export const BUSINESS_NATURES = [
   'Financial Services & ATM Operations',
   'Retail Banking & Banking Correspondent (BC) Network',
@@ -355,26 +369,25 @@ export const BUSINESS_NATURES = [
   'Distribution & Telecom Services',
   'FMCG & Retail Operations',
   'Information Technology & Professional Services',
-  'Other'
+  'Other',
 ] as const
 export const QUALIFICATIONS = ['Below Class X', 'Class X', 'Class XII', 'Graduate', 'Postgraduate and Above'] as const
 export const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to disclose'] as const
 export const MARITAL_STATUS_OPTIONS = ['Married', 'Single', 'Divorced', 'Widowed'] as const
-export const LANGUAGES_LIST = ['Hindi', 'English', 'Marathi', 'Gujarati', 'Kannada', 'Tamil', 'Telugu', 'Bengali', 'Punjabi', 'Odia'] as const
 export const OFFICE_OWNERSHIPS = ['Own', 'Rented', 'Shared'] as const
 export const INVESTMENT_RANGES = [
   '₹15 Lakhs – ₹25 Lakhs',
   '₹25 Lakhs – ₹50 Lakhs',
   '₹50 Lakhs – ₹1 Crore',
   '₹1 Crore – ₹2.5 Crores',
-  'Above ₹2.5 Crores'
+  'Above ₹2.5 Crores',
 ] as const
 export const INCOME_RANGES = [
   'Below ₹1 Lakh',
   '₹1 Lakh – ₹2.5 Lakhs',
   '₹2.5 Lakhs – ₹5 Lakhs',
   '₹5 Lakhs – ₹10 Lakhs',
-  'Above ₹10 Lakhs'
+  'Above ₹10 Lakhs',
 ] as const
 export const KYC_VERIFICATION_STATUSES = ['Pending', 'Verified', 'Rejected', 'Resubmission Required'] as const
 export const BANK_ACCOUNT_TYPES = ['Current', 'Savings', 'Other'] as const
@@ -384,7 +397,7 @@ export const PAYMENT_PURPOSES = [
   'Super Master Franchise License Fee',
   'Security Deposit (Refundable)',
   'Territory Processing Fee',
-  'Onboarding & Tech Setup Kit'
+  'Onboarding & Tech Setup Kit',
 ] as const
 export const PAYMENT_MODES = ['NEFT / RTGS', 'UPI', 'Cheque', 'Demand Draft', 'Net Banking', 'Other'] as const
 export const INTERNAL_DECISION_OPTIONS = ['Approved', 'Rejected', 'On Hold', 'Resubmission Required'] as const
@@ -392,25 +405,78 @@ export const FRANCHISE_LOGIN_STATUSES = ['Active', 'Inactive', 'Not Created', 'S
 export const TERRITORY_MAPPING_STATUSES = ['Pending', 'Mapped', 'Verified'] as const
 export const SUBMISSION_STATUS_OPTIONS = ['Draft', 'Submitted', 'Returned', 'Completed'] as const
 
-
 const emptyAtm = (): AtmRow => ({ atmId: '', bank: '', siteType: '', distance: '', direction: '', avgTxn: '' })
 
 export function emptyForm(): ApplicationForm {
   return {
-    siteName: '', state: '', city: '', circle: '', district: '', pinCode: '', landmark: '', rbiCategory: '',
-    siteAddress: '', latitude: '', longitude: '', siteType: '', tisType: '', projectType: 'WLA Franchise Model',
-    businessType: '', plan: '', existingAtmId: '', applicantPhoto: null,
-    franchiseName: '', nameOnCheque: '', contactNumber: '', alternateNumber: '', email: '', corrAddress: '',
-    corrLandmark: '', corrDistrict: '', corrState: '', corrPin: '', bankName: '', branchName: '', accountNumber: '', ifsc: '',
-    shopOwnerName: '', shopOwnerNumber: '', totalArea: '', offeredArea: '', carpetArea: '', depth: '', width: '', height: '',
-    totalFrontage: '', frontageOffered: '', lSignage: '', vsat: '', acOdu: '', powerAvailable: '', meterType: '',
-    meterDetail: '', powerHours: '', signageWidth: '', signageHeight: '', shopStatus: '', shutter: '',
-    craCoverage: '', craAgency: '', proposedBranch: '', branchManager: '', branchManagerNumber: '', solIfsc: '',
-    branchDistance: '', nearestAtms: Array.from({ length: 5 }, emptyAtm), hitachiAtms: Array.from({ length: 2 }, emptyAtm),
+    siteName: '',
+    state: '',
+    city: '',
+    circle: '',
+    district: '',
+    pinCode: '',
+    landmark: '',
+    rbiCategory: '',
+    siteAddress: '',
+    latitude: '',
+    longitude: '',
+    siteType: '',
+    tisType: '',
+    projectType: 'WLA Franchise Model',
+    businessType: '',
+    plan: '',
+    existingAtmId: '',
+    applicantPhoto: null,
+    franchiseName: '',
+    nameOnCheque: '',
+    contactNumber: '',
+    alternateNumber: '',
+    email: '',
+    corrAddress: '',
+    corrLandmark: '',
+    corrDistrict: '',
+    corrState: '',
+    corrPin: '',
+    bankName: '',
+    branchName: '',
+    accountNumber: '',
+    ifsc: '',
+    shopOwnerName: '',
+    shopOwnerNumber: '',
+    totalArea: '',
+    offeredArea: '',
+    carpetArea: '',
+    depth: '',
+    width: '',
+    height: '',
+    totalFrontage: '',
+    frontageOffered: '',
+    lSignage: '',
+    vsat: '',
+    acOdu: '',
+    powerAvailable: '',
+    meterType: '',
+    meterDetail: '',
+    powerHours: '',
+    signageWidth: '',
+    signageHeight: '',
+    shopStatus: '',
+    shutter: '',
+    craCoverage: '',
+    craAgency: '',
+    proposedBranch: '',
+    branchManager: '',
+    branchManagerNumber: '',
+    solIfsc: '',
+    branchDistance: '',
+    nearestAtms: Array.from({ length: 5 }, emptyAtm),
+    hitachiAtms: Array.from({ length: 2 }, emptyAtm),
     signature: null,
     documents: DOCUMENTS.map(() => ({ status: '' as YesNo, file: null })),
     images: IMAGE_SLOTS.map(() => null),
-    siteNumber: '', sourcedBy: '', sourcingCode: '',
+    siteNumber: '',
+    sourcedBy: '',
+    sourcingCode: '',
     // Master Franchise initial values
     masterFranchiseId: '',
     partnerId: '',
@@ -663,14 +729,17 @@ export function seedApplications(): Application[] {
       shutter: 'Yes',
       // Master & Super Master specific values
       masterFranchiseId: isMaster
-        ? (type === 'Super Master Franchise' ? `SMF-${code}-${String(100 + i).padStart(4, '0')}` : `MF-${code}-${String(200 + i).padStart(4, '0')}`)
+        ? type === 'Super Master Franchise'
+          ? `SMF-${code}-${String(100 + i).padStart(4, '0')}`
+          : `MF-${code}-${String(200 + i).padStart(4, '0')}`
         : '',
       partnerId: isMaster ? `PTN-2026-${String(100 + i)}` : '',
-      franchiseCategory: (type === 'Master Franchise' || type === 'Super Master Franchise') ? type : '',
+      franchiseCategory: type === 'Master Franchise' || type === 'Super Master Franchise' ? type : '',
       territoryType: type === 'Super Master Franchise' ? 'State' : 'District',
       regionZone: LOCATIONS[state]?.circles[0] ?? `${city} Zone`,
       tehsilBlock: `${city} Central`,
-      proposedOperationalTerritory: type === 'Super Master Franchise' ? `Entire State of ${state} (All Districts)` : `${city} District & Adjoining Tehsils`,
+      proposedOperationalTerritory:
+        type === 'Super Master Franchise' ? `Entire State of ${state} (All Districts)` : `${city} District & Adjoining Tehsils`,
       territoryExclusivity: 'Exclusive',
       applicationSource: 'Direct',
       referredBy: '',

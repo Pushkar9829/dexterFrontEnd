@@ -1,5 +1,5 @@
 import { createStore } from '@/lib/store'
-import { ist, legacyComplaintAtm } from '@/data/complaints'
+import { ist, legacyComplaintAtm } from './complaints'
 
 /* Preventive recommendations issued by the (demo) Service Risk model. Decisions persist locally. */
 
@@ -45,7 +45,8 @@ function seed(): Recommendation[] {
       context: 'CMP-1048 · ATM-MH-1024 · Pune',
       body: 'Battery failed again within 27 days. Check charging voltage and wiring during the scheduled field visit.',
       rationaleTitle: 'Investigate charging faults before another replacement',
-      rationale: 'ATM-MH-1024 has a recent battery replacement and a new power complaint. Validate charging voltage, wiring and load before accepting a new battery.',
+      rationale:
+        'ATM-MH-1024 has a recent battery replacement and a new power complaint. Validate charging voltage, wiring and load before accepting a new battery.',
       confidence: 94,
       complaintId: 'CMP-1048',
       atmId: 'ATM-MH-1024',
@@ -59,7 +60,8 @@ function seed(): Recommendation[] {
       context: 'Pattern: Power backup · repeat complaints',
       body: 'Batteries were replaced repeatedly this period. Audit replacement quality and stock spares in Pune and Ahmedabad.',
       rationaleTitle: 'Reduce spare lead time on repeat power faults',
-      rationale: 'Power / UPS complaints are the largest repeat pattern. Spare dispatch delay is the main predicted breach driver on CMP-1048 and CMP-1044.',
+      rationale:
+        'Power / UPS complaints are the largest repeat pattern. Spare dispatch delay is the main predicted breach driver on CMP-1048 and CMP-1044.',
       confidence: 89,
       owner: 'Paras Dubey',
       issuedAt: ist('2026-10-06', '09:00'),
@@ -109,7 +111,21 @@ function seed(): Recommendation[] {
       owner: 'Rohit Verma',
       issuedAt: ist('2026-10-06', '15:00'),
     }),
-    R({ id: 'REC-045', title: 'Clean note validators before weekend load', context: 'Pattern: Note reject · Karnataka', body: 'Reject-bin counts are rising on Bengaluru ATMs.', rationaleTitle: 'Reject counts trending up', rationale: 'Two note-reject complaints in Karnataka this period.', confidence: 77, owner: 'Priya Nair', issuedAt: ist('2026-10-05', '09:00'), status: 'Rejected', decidedAt: ist('2026-10-05', '16:00'), decidedBy: 'Priya Nair', rejectReason: 'Already covered by monthly PM schedule' }),
+    R({
+      id: 'REC-045',
+      title: 'Clean note validators before weekend load',
+      context: 'Pattern: Note reject · Karnataka',
+      body: 'Reject-bin counts are rising on Bengaluru ATMs.',
+      rationaleTitle: 'Reject counts trending up',
+      rationale: 'Two note-reject complaints in Karnataka this period.',
+      confidence: 77,
+      owner: 'Priya Nair',
+      issuedAt: ist('2026-10-05', '09:00'),
+      status: 'Rejected',
+      decidedAt: ist('2026-10-05', '16:00'),
+      decidedBy: 'Priya Nair',
+      rejectReason: 'Already covered by monthly PM schedule',
+    }),
     ...[
       ['REC-044', 'Replace printer heads on TP-07 batch', 'Pattern: Receipt printer', 'Kavita Reddy', '2026-10-01', '2026-10-01'],
       ['REC-043', 'Swap SIMs to dual-carrier on repeat sites', 'Pattern: Network interruption', 'Priya Nair', '2026-10-01', '2026-10-02'],

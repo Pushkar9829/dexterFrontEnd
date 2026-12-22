@@ -1,15 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { ToastProvider } from '@/ds/ToastProvider'
+import App from './App'
 import './index.css'
-import App from './App.tsx'
 
-// Installable app build (VITE_APP_SHELL=mobile): the franchisee app is the only screen, so start on /mobile.
+// Android app build (VITE_APP_SHELL=mobile): always open on the franchise app.
 if (import.meta.env.VITE_APP_SHELL === 'mobile' && !window.location.pathname.startsWith('/mobile')) {
   window.history.replaceState(null, '', '/mobile')
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </BrowserRouter>
   </StrictMode>,
 )

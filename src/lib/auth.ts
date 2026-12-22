@@ -47,13 +47,6 @@ export type Session = {
   watermark?: string | null
 }
 
-export const DEMO_USER: Session = {
-  name: 'Paras Dubey',
-  role: 'Super administrator',
-  initials: 'PD',
-  email: 'parasdubey@gmail.com',
-}
-
 /**
  * Franchise (own-franchise) user signed in — the franchise app. Staff-only endpoints (GET /live/stream, import
  * batches …) refuse them with 403, so shared loaders skip those calls. Staff sessions → false (unchanged).
@@ -72,14 +65,8 @@ export function getSession(): Session | null {
   }
 }
 
-export function signIn() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(DEMO_USER))
-  } catch {
-    /* storage blocked — ignore */
-  }
-  notify()
-}
+/** Name of the signed-in person, as written on records and in the audit trail. */
+export const currentUserName = () => getSession()?.name ?? 'Unknown user'
 
 /** Sign in as a specific person / role (demo personas on the login page; API mode: from the backend user). */
 export function signInAs(s: Session) {

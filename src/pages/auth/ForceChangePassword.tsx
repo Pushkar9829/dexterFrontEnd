@@ -15,7 +15,8 @@ function MockForceChangePassword() {
   const [pending] = useState(readPending)
   const acc = pending ? security.accounts.find((a) => a.id === pending.accountId) : undefined
 
-  if (!pending || !acc || !pending.mfaDone || !pending.deviceDone || !pending.sessionDone || pending.pwChanged) return <Navigate to="/login" replace />
+  if (!pending || !acc || !pending.mfaDone || !pending.deviceDone || !pending.sessionDone || pending.pwChanged)
+    return <Navigate to="/login" replace />
 
   const submit = (pw: string) => {
     const reason = acc.mustChangePassword ? 'Admin-set default password replaced' : 'Expired password replaced'

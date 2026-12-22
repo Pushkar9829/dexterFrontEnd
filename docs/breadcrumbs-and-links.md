@@ -1,156 +1,156 @@
 # Dexter v2: breadcrumbs, tabs, links and buttons
 
-Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo account (meera.iyer). Pages the Admin role cannot open are not in this list. Each page was opened from its own section, so the breadcrumb is the one a user sees when they come from the sidebar. "Opens" is the address the link goes to; buttons that open a dialog, save, approve or delete were **not** clicked, so they show the label only. Record IDs in addresses are written as `:id`.
+Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo account (meera.iyer). Pages the Admin role cannot open are not in this list. Each page was opened from its own section, so the breadcrumb is the one a user sees when they come from the sidebar. "Opens" is the address the link goes to; buttons that open a dialog, save, approve or delete were **not** clicked, so they show the label only. Record IDs in addresses are written as `:id`. Communication Hub addresses were updated on 22 Dec 2026, when those pages moved under `/communication-hub/...`; its button names are from the first crawl.
 
 ## Communication Hub
 
 ### /section/communication-hub/overview
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Overview
-- Link **Waiting for approval254** → `/my-work`
-- Link **Overdue tasks192** → `/tasks/command-center`
+- Link **Waiting for approval254** → `/communication-hub/my-work`
+- Link **Overdue tasks192** → `/communication-hub/team-tasks/command-center`
 - Buttons: Refresh
 
-### /my-work
+### /communication-hub/my-work
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › My work
 
-### /notifications
+### /communication-hub/notifications
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Notifications
 - Buttons: Refresh, Export CSV, Mark all read
 - Row buttons: Mark read, Open
 
-### /email/inbox
+### /communication-hub/email/inbox
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Email
 - **Tabs:**
-  - **Inbox (18)** → `/email/inbox?range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **DXUP70035** → `/email/case/DXUP70035`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
-    - Link **CMP-000004** → `/email/case/CMP-000004`
-    - Link **CMP-000005** → `/email/case/CMP-000005`
-    - Link **CMP-000006** → `/email/case/CMP-000006`
-    - Link **CMP-000007** → `/email/case/CMP-000007`
-    - Link **CMP-000008** → `/email/case/CMP-000008`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
+  - **Inbox (18)** → `/communication-hub/email/inbox?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **DXUP70035** → `/communication-hub/email/case/DXUP70035`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
+    - Link **CMP-000004** → `/communication-hub/email/case/CMP-000004`
+    - Link **CMP-000005** → `/communication-hub/email/case/CMP-000005`
+    - Link **CMP-000006** → `/communication-hub/email/case/CMP-000006`
+    - Link **CMP-000007** → `/communication-hub/email/case/CMP-000007`
+    - Link **CMP-000008** → `/communication-hub/email/case/CMP-000008`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Archive], [Mark as read], [Unstar], [Mark as unread]
-  - **Starred** → `/email/inbox?folder=starred&range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000002** → `/email/case/CMP-000002`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
+  - **Starred** → `/communication-hub/email/starred?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000002** → `/communication-hub/email/case/CMP-000002`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Unstar], [Archive], [Mark as unread], [Mark as read]
-  - **Sent** → `/email/sent?range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000002** → `/email/case/CMP-000002`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
-    - Link **SIT-AHM-0001** → `/email/case/SIT-AHM-0001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
-    - Link **GST-0001** → `/email/case/GST-0001`
-    - Link **CHQ-00001** → `/email/case/CHQ-00001`
+  - **Sent** → `/communication-hub/email/sent?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000002** → `/communication-hub/email/case/CMP-000002`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
+    - Link **SIT-AHM-0001** → `/communication-hub/email/case/SIT-AHM-0001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
+    - Link **GST-0001** → `/communication-hub/email/case/GST-0001`
+    - Link **CHQ-00001** → `/communication-hub/email/case/CHQ-00001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Unstar], [Archive], [Star]
-  - **Scheduled** → `/email/sent?folder=scheduled&range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
+  - **Scheduled** → `/communication-hub/email/scheduled?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Archive]
-  - **Drafts** → `/email/drafts?range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000004** → `/email/case/CMP-000004`
-    - Link **CHQ-00001** → `/email/case/CHQ-00001`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
+  - **Drafts** → `/communication-hub/email/drafts?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000004** → `/communication-hub/email/case/CMP-000004`
+    - Link **CHQ-00001** → `/communication-hub/email/case/CHQ-00001`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows]
-  - **Archived** → `/email/inbox?folder=archived&range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
+  - **Archived** → `/communication-hub/email/archived?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **All** → `/email/inbox?folder=archived&range=30`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
+  - **All** → `/communication-hub/email/archived?range=30`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **Assigned to me** → `/email/inbox?folder=archived&range=30&tab=assigned`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
+  - **Assigned to me** → `/communication-hub/email/archived?range=30&tab=assigned`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **Mentions** → `/email/inbox?folder=archived&range=30&tab=mentions`
-    - Link **Compose** → `/email/inbox/compose`
+  - **Mentions** → `/communication-hub/email/archived?range=30&tab=mentions`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], All time, Clear filters
 
-### /work-management/broadcast
+### /communication-hub/announcements
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Announcements
-- Link **Reports** → `/work-management/broadcast/reports`
-- Link **New announcement** → `/work-management/broadcast/create`
+- Link **Reports** → `/communication-hub/announcements/reports`
+- Link **New announcement** → `/communication-hub/announcements/create`
 - Buttons: Export
 - Row buttons: Approve, Changes, [Reject], Reschedule, Cancel
 
-### /governance/push-notifications
+### /communication-hub/push-notifications
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Push notifications
 - Buttons: Create push notification
 - Row buttons: [Preview], Deactivate, [Delete], Activate
 
-### /setup/email-templates
+### /communication-hub/email-templates
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Email templates
-- Link **Email log** → `/setup/email-log`
+- Link **Email log** → `/communication-hub/email-log`
 - Buttons: New template, Reset, Export CSV
-- Row link **ACCESS_CHAIN_STEP_DUE** (each row) → `/setup/email-templates/ACCESS_CHAIN_STEP_DUE`
-- Row link **ALF_VERIFY** (each row) → `/setup/email-templates/ALF_VERIFY`
-- Row link **CBR_APPROVE** (each row) → `/setup/email-templates/CBR_APPROVE`
-- Row link **CBR_SUBMIT** (each row) → `/setup/email-templates/CBR_SUBMIT`
-- Row link **CBR_VERIFY** (each row) → `/setup/email-templates/CBR_VERIFY`
-- Row link **CHARGEBACK_PENDING** (each row) → `/setup/email-templates/CHARGEBACK_PENDING`
-- Row link **CL_APPROVE** (each row) → `/setup/email-templates/CL_APPROVE`
-- Row link **CL_SUBMIT** (each row) → `/setup/email-templates/CL_SUBMIT`
-- Row link **COMPLAINT_ASSIGN** (each row) → `/setup/email-templates/COMPLAINT_ASSIGN`
-- Row link **DISPUTE_APPROVE** (each row) → `/setup/email-templates/DISPUTE_APPROVE`
+- Row link **ACCESS_CHAIN_STEP_DUE** (each row) → `/communication-hub/email-templates/ACCESS_CHAIN_STEP_DUE`
+- Row link **ALF_VERIFY** (each row) → `/communication-hub/email-templates/ALF_VERIFY`
+- Row link **CBR_APPROVE** (each row) → `/communication-hub/email-templates/CBR_APPROVE`
+- Row link **CBR_SUBMIT** (each row) → `/communication-hub/email-templates/CBR_SUBMIT`
+- Row link **CBR_VERIFY** (each row) → `/communication-hub/email-templates/CBR_VERIFY`
+- Row link **CHARGEBACK_PENDING** (each row) → `/communication-hub/email-templates/CHARGEBACK_PENDING`
+- Row link **CL_APPROVE** (each row) → `/communication-hub/email-templates/CL_APPROVE`
+- Row link **CL_SUBMIT** (each row) → `/communication-hub/email-templates/CL_SUBMIT`
+- Row link **COMPLAINT_ASSIGN** (each row) → `/communication-hub/email-templates/COMPLAINT_ASSIGN`
+- Row link **DISPUTE_APPROVE** (each row) → `/communication-hub/email-templates/DISPUTE_APPROVE`
 
-### /setup/email-log
+### /communication-hub/email-log
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Email log
 - Buttons: Reset, Export CSV
-- Row link **TASK_OVERDUE** (each row) → `/setup/email-templates/TASK_OVERDUE`
+- Row link **TASK_OVERDUE** (each row) → `/communication-hub/email-templates/TASK_OVERDUE`
 - Row buttons: View
 
-### /work-management/workflow-tasks
+### /communication-hub/workflow-tasks
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Workflow tasks
 - Buttons: Simulate module event, Run escalation check, Columns9/13, Download
 
-### /tasks
+### /communication-hub/team-tasks
 
 - **Breadcrumb:** Communication Hub (/section/communication-hub) › Team tasks
 - **Tabs:**
-  - **Task list** → `/tasks`
-    - Link **Create task** → `/tasks/create`
+  - **Task list** → `/communication-hub/team-tasks`
+    - Link **Create task** → `/communication-hub/team-tasks/create`
     - Buttons: Export CSV, Quick create
     - Row buttons: Reassign
-  - **Command centre** → `/tasks/command-center`
-    - Link **Team tasks** → `/tasks`
-    - Link **Create task** → `/tasks/create`
-    - Link **Tasks in period98 open · 1 closed** → `/tasks?tab=all`
-    - Link **Overdue (open)0** → `/tasks?tab=overdue`
-    - Link **Awaiting approval1** → `/tasks?tab=approval`
-    - Link **Waiting / blocked2** → `/tasks?tab=blocked`
-    - Link **Operations** → `/tasks?tab=blocked&department=Operations`
-    - Link **WT-1009** → `/tasks/my/WT-1009`
-    - Link **Projects** → `/tasks?tab=blocked&department=Projects`
-    - Link **WT-1008** → `/tasks/my/WT-1008`
+  - **Command centre** → `/communication-hub/team-tasks/command-center`
+    - Link **Team tasks** → `/communication-hub/team-tasks`
+    - Link **Create task** → `/communication-hub/team-tasks/create`
+    - Link **Tasks in period98 open · 1 closed** → `/communication-hub/team-tasks?tab=all`
+    - Link **Overdue (open)0** → `/communication-hub/team-tasks?tab=overdue`
+    - Link **Awaiting approval1** → `/communication-hub/team-tasks?tab=approval`
+    - Link **Waiting / blocked2** → `/communication-hub/team-tasks?tab=blocked`
+    - Link **Operations** → `/communication-hub/team-tasks?tab=blocked&department=Operations`
+    - Link **WT-1009** → `/communication-hub/team-tasks/my/WT-1009`
+    - Link **Projects** → `/communication-hub/team-tasks?tab=blocked&department=Projects`
+    - Link **WT-1008** → `/communication-hub/team-tasks/my/WT-1008`
     - Buttons: Reassign tasks
-    - Row link **Franchise** (each row) → `/tasks?tab=all&department=Franchise`
-    - Row link **Operations** (each row) → `/tasks?tab=all&department=Operations`
-    - Row link **Projects** (each row) → `/tasks?tab=all&department=Projects`
+    - Row link **Franchise** (each row) → `/communication-hub/team-tasks?tab=all&department=Franchise`
+    - Row link **Operations** (each row) → `/communication-hub/team-tasks?tab=all&department=Operations`
+    - Row link **Projects** (each row) → `/communication-hub/team-tasks?tab=all&department=Projects`
 
 ## Franchise Network
 
@@ -1131,110 +1131,110 @@ Crawled on 20 Dec 2026 on http://localhost:5322, signed in as the **Admin** demo
 - Row link **[Site installation · In Progress]** (each row) → `/projects/installation/:id?source=report`
 - Row buttons: [Related modules]
 
-### /tasks/my?source=report
+### /communication-hub/team-tasks/my?source=report
 
 - **Breadcrumb:** MIS & Reports (/section/mis-and-reports) › Reports (/reports) › Task report
 - **Tabs:**
-  - **Task list** → `/tasks`
+  - **Task list** → `/communication-hub/team-tasks`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Create task** → `/tasks/create`
+    - Link **Create task** → `/communication-hub/team-tasks/create`
     - Buttons: Export CSV, Quick create
     - Row buttons: Reassign
-  - **Command centre** → `/tasks/command-center`
+  - **Command centre** → `/communication-hub/team-tasks/command-center`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Team tasks** → `/tasks`
-    - Link **Create task** → `/tasks/create`
-    - Link **Tasks in period98 open · 1 closed** → `/tasks?tab=all`
-    - Link **Overdue (open)0** → `/tasks?tab=overdue`
-    - Link **Awaiting approval1** → `/tasks?tab=approval`
-    - Link **Waiting / blocked2** → `/tasks?tab=blocked`
-    - Link **Operations** → `/tasks?tab=blocked&department=Operations`
-    - Link **WT-1009** → `/tasks/my/WT-1009`
-    - Link **Projects** → `/tasks?tab=blocked&department=Projects`
-    - Link **WT-1008** → `/tasks/my/WT-1008`
+    - Link **Team tasks** → `/communication-hub/team-tasks`
+    - Link **Create task** → `/communication-hub/team-tasks/create`
+    - Link **Tasks in period98 open · 1 closed** → `/communication-hub/team-tasks?tab=all`
+    - Link **Overdue (open)0** → `/communication-hub/team-tasks?tab=overdue`
+    - Link **Awaiting approval1** → `/communication-hub/team-tasks?tab=approval`
+    - Link **Waiting / blocked2** → `/communication-hub/team-tasks?tab=blocked`
+    - Link **Operations** → `/communication-hub/team-tasks?tab=blocked&department=Operations`
+    - Link **WT-1009** → `/communication-hub/team-tasks/my/WT-1009`
+    - Link **Projects** → `/communication-hub/team-tasks?tab=blocked&department=Projects`
+    - Link **WT-1008** → `/communication-hub/team-tasks/my/WT-1008`
     - Buttons: Reassign tasks
-    - Row link **Franchise** (each row) → `/tasks?tab=all&department=Franchise`
-    - Row link **Operations** (each row) → `/tasks?tab=all&department=Operations`
-    - Row link **Projects** (each row) → `/tasks?tab=all&department=Projects`
+    - Row link **Franchise** (each row) → `/communication-hub/team-tasks?tab=all&department=Franchise`
+    - Row link **Operations** (each row) → `/communication-hub/team-tasks?tab=all&department=Operations`
+    - Row link **Projects** (each row) → `/communication-hub/team-tasks?tab=all&department=Projects`
 
-### /email/inbox?source=report
+### /communication-hub/email/inbox?source=report
 
 - **Breadcrumb:** MIS & Reports (/section/mis-and-reports) › Reports (/reports) › Email tracker
 - **Tabs:**
-  - **Inbox (18)** → `/email/inbox?range=30`
+  - **Inbox (18)** → `/communication-hub/email/inbox?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **DXUP70035** → `/email/case/DXUP70035`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
-    - Link **CMP-000004** → `/email/case/CMP-000004`
-    - Link **CMP-000005** → `/email/case/CMP-000005`
-    - Link **CMP-000006** → `/email/case/CMP-000006`
-    - Link **CMP-000007** → `/email/case/CMP-000007`
-    - Link **CMP-000008** → `/email/case/CMP-000008`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **DXUP70035** → `/communication-hub/email/case/DXUP70035`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
+    - Link **CMP-000004** → `/communication-hub/email/case/CMP-000004`
+    - Link **CMP-000005** → `/communication-hub/email/case/CMP-000005`
+    - Link **CMP-000006** → `/communication-hub/email/case/CMP-000006`
+    - Link **CMP-000007** → `/communication-hub/email/case/CMP-000007`
+    - Link **CMP-000008** → `/communication-hub/email/case/CMP-000008`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Archive], [Mark as read], [Unstar], [Mark as unread]
-  - **Starred** → `/email/inbox?folder=starred&range=30`
+  - **Starred** → `/communication-hub/email/starred?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000002** → `/email/case/CMP-000002`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000002** → `/communication-hub/email/case/CMP-000002`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Unstar], [Archive], [Mark as unread], [Mark as read]
-  - **Sent** → `/email/sent?range=30`
+  - **Sent** → `/communication-hub/email/sent?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000002** → `/email/case/CMP-000002`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
-    - Link **SIT-JAI-0001** → `/email/case/SIT-JAI-0001`
-    - Link **SIT-AHM-0001** → `/email/case/SIT-AHM-0001`
-    - Link **CMP-000003** → `/email/case/CMP-000003`
-    - Link **GST-0001** → `/email/case/GST-0001`
-    - Link **CHQ-00001** → `/email/case/CHQ-00001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000002** → `/communication-hub/email/case/CMP-000002`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
+    - Link **SIT-JAI-0001** → `/communication-hub/email/case/SIT-JAI-0001`
+    - Link **SIT-AHM-0001** → `/communication-hub/email/case/SIT-AHM-0001`
+    - Link **CMP-000003** → `/communication-hub/email/case/CMP-000003`
+    - Link **GST-0001** → `/communication-hub/email/case/GST-0001`
+    - Link **CHQ-00001** → `/communication-hub/email/case/CHQ-00001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Unstar], [Archive], [Star]
-  - **Scheduled** → `/email/sent?folder=scheduled&range=30`
+  - **Scheduled** → `/communication-hub/email/scheduled?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **BAT-00001** → `/email/case/BAT-00001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **BAT-00001** → `/communication-hub/email/case/BAT-00001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Archive]
-  - **Drafts** → `/email/drafts?range=30`
+  - **Drafts** → `/communication-hub/email/drafts?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **CMP-000004** → `/email/case/CMP-000004`
-    - Link **CHQ-00001** → `/email/case/CHQ-00001`
-    - Link **CMP-000001** → `/email/case/CMP-000001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **CMP-000004** → `/communication-hub/email/case/CMP-000004`
+    - Link **CHQ-00001** → `/communication-hub/email/case/CHQ-00001`
+    - Link **CMP-000001** → `/communication-hub/email/case/CMP-000001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows]
-  - **Archived** → `/email/inbox?folder=archived&range=30`
+  - **Archived** → `/communication-hub/email/archived?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **All** → `/email/inbox?folder=archived&range=30`
+  - **All** → `/communication-hub/email/archived?range=30`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
-    - Link **LEG-AFF-SIT-AHM-0001** → `/email/case/LEG-AFF-SIT-AHM-0001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
+    - Link **LEG-AFF-SIT-AHM-0001** → `/communication-hub/email/case/LEG-AFF-SIT-AHM-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **Assigned to me** → `/email/inbox?folder=archived&range=30&tab=assigned`
+  - **Assigned to me** → `/communication-hub/email/archived?range=30&tab=assigned`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
-    - Link **SIT-PNQ-0001** → `/email/case/SIT-PNQ-0001`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
+    - Link **SIT-PNQ-0001** → `/communication-hub/email/case/SIT-PNQ-0001`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], [Star], [Move to inbox], [Mark as read], [Mark as unread]
-  - **Mentions** → `/email/inbox?folder=archived&range=30&tab=mentions`
+  - **Mentions** → `/communication-hub/email/archived?range=30&tab=mentions`
     - Link **Communication Hub** → `/section/communication-hub`
-    - Link **Compose** → `/email/inbox/compose`
+    - Link **Compose** → `/communication-hub/email/inbox/compose`
     - Buttons: Inbox18, Starred, Sent, Scheduled, Drafts, Archived, [Show search options], [Refresh], [Newer], [Older], [Compact rows], All time, Clear filters
 
-### /work-management/broadcast/all?source=report
+### /communication-hub/announcements?source=report
 
 - **Breadcrumb:** MIS & Reports (/section/mis-and-reports) › Reports (/reports) › Notifications broadcast
-- Link **New announcement** → `/work-management/broadcast/create`
+- Link **New announcement** → `/communication-hub/announcements/create`
 - Buttons: Export
 - Row buttons: Approve, Changes, [Reject], Reschedule, Cancel
 

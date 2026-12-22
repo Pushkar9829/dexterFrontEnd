@@ -32,7 +32,13 @@ function MockDeviceVerify() {
   }
   const verified = () => {
     patchPending({ deviceVerified: true })
-    logSecurity({ actor: acc.name, action: 'New device verified (email OTP)', target: acc.id, detail: `${pending.device} · ${pending.deviceId}`, ip: pending.ip })
+    logSecurity({
+      actor: acc.name,
+      action: 'New device verified (email OTP)',
+      target: acc.id,
+      detail: `${pending.device} · ${pending.deviceId}`,
+      ip: pending.ip,
+    })
     advance()
   }
 
@@ -52,7 +58,10 @@ function MockDeviceVerify() {
   if (pending.deviceMode === 'rejected')
     return (
       <AuthLayout panel="status">
-        <AuthTitle title="This device is not authorised" sub="An Admin has rejected or deactivated this device for your account. Sign-in from it is blocked." />
+        <AuthTitle
+          title="This device is not authorised"
+          sub="An Admin has rejected or deactivated this device for your account. Sign-in from it is blocked."
+        />
         <div className="space-y-4">
           {deviceCard}
           <Alert tone="error" title="Access blocked">
@@ -68,11 +77,20 @@ function MockDeviceVerify() {
   if (pending.deviceMode === 'waiting')
     return (
       <AuthLayout panel="status">
-        <AuthTitle title="Waiting for Admin approval of this device" sub={<>{acc.name}, this device is not yet registered to your account. Field and franchise users can sign in only from an Admin-approved device.</>} />
+        <AuthTitle
+          title="Waiting for Admin approval of this device"
+          sub={
+            <>
+              {acc.name}, this device is not yet registered to your account. Field and franchise users can sign in only from an
+              Admin-approved device.
+            </>
+          }
+        />
         <div className="space-y-4">
           {deviceCard}
           <Alert title="What happens next">
-            Your Admin has been notified. Once the device is approved under Security → Devices, sign in again (or press “Check approval”). Approving a new device deactivates the old one if required.
+            Your Admin has been notified. Once the device is approved under Security → Devices, sign in again (or press “Check approval”).
+            Approving a new device deactivates the old one if required.
           </Alert>
           <Button size="lg" block onClick={advance}>
             <Hourglass size={18} /> Check approval
@@ -88,13 +106,28 @@ function MockDeviceVerify() {
 
   return (
     <AuthLayout panel="showcase">
-      <AuthTitle title="Verify this new device" sub={<>You are signing in from a device that is not registered to your account. Enter the code we emailed to {maskEmail(acc.email)}.</>} />
+      <AuthTitle
+        title="Verify this new device"
+        sub={
+          <>You are signing in from a device that is not registered to your account. Enter the code we emailed to {maskEmail(acc.email)}.</>
+        }
+      />
       <div className="space-y-4">
         {deviceCard}
-        <OtpStep purpose="device" account={acc} destination={maskEmail(acc.email)} onVerified={verified} autoSent submitLabel="Verify device" />
+        <OtpStep
+          purpose="device"
+          account={acc}
+          destination={maskEmail(acc.email)}
+          onVerified={verified}
+          autoSent
+          submitLabel="Verify device"
+        />
         {policy.deviceChangeNeedsApproval && (
           <DevHint>
-            after verification the device is added as “Pending Approval”. {isFieldRole(String(acc.role)) ? 'As a field / franchise user you must then wait for Admin approval.' : 'Office roles may continue; the Admin still approves or rejects the device.'}
+            after verification the device is added as “Pending Approval”.{' '}
+            {isFieldRole(String(acc.role))
+              ? 'As a field / franchise user you must then wait for Admin approval.'
+              : 'Office roles may continue; the Admin still approves or rejects the device.'}
           </DevHint>
         )}
         <div className="text-center">

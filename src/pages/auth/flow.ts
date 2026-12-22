@@ -20,6 +20,9 @@ import {
   type SecurityPolicy,
 } from '@/data/security'
 import { signInAs } from '@/lib/auth'
+import { describeBrowser, initialsOf } from './who'
+
+export { describeBrowser, initialsOf }
 
 /** Demo password for every seeded account until it is changed in this browser. */
 export const DEMO_PASSWORD = 'Dexter@2026'
@@ -66,14 +69,6 @@ export function mockHash(text: string) {
 
 export const accountById = (id: string) => securityStore.get().accounts.find((a) => a.id === id)
 export { findAccount }
-export const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('')
-
 export function maskEmail(email: string) {
   const [user, domain] = email.split('@')
   return `${user.slice(0, 2)}••••@${domain ?? ''}`
@@ -89,16 +84,6 @@ export function browserDeviceId() {
   const id = `web-${part()}-${part()}-${part()}`
   writeJson(localStorage, DEVICE_KEY, id)
   return id
-}
-
-export function describeBrowser() {
-  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
-  const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Unknown OS'
-  const m = /Edg\/(\d+)/.exec(ua) ?? /OPR\/(\d+)/.exec(ua) ?? /Firefox\/(\d+)/.exec(ua) ?? /Chrome\/(\d+)/.exec(ua) ?? /Version\/(\d+).*Safari/.exec(ua)
-  const name = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
-  const browser = m ? `${name} ${m[1]}` : name
-  const platform: Device['platform'] = os === 'Android' || os === 'iOS' || os === 'macOS' ? os : 'Windows'
-  return { os, browser, platform, label: `${os} · ${browser}` }
 }
 
 /** Mock public IP (the server reads the real one from the request). Stable per browser. */
@@ -118,7 +103,10 @@ export function detectLocation(timeoutMs = 4000): Promise<string> {
     const timer = setTimeout(() => finish(NO_LOCATION), timeoutMs)
     try {
       navigator.geolocation.getCurrentPosition(
-        (pos) => finish(`${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)} (±${Math.round(pos.coords.accuracy)} m, browser location)`),
+        (pos) =>
+          finish(
+            `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)} (±${Math.round(pos.coords.accuracy)} m, browser location)`,
+          ),
         () => finish(NO_LOCATION),
         { timeout: timeoutMs, maximumAge: 10 * 60_000 },
       )
@@ -160,8 +148,17 @@ export function passwordExpired(acc: SecurityAccount, policy: SecurityPolicy) {
 /** Auto-unlock when the policy has a timed lockout. Returns the (possibly updated) account. */
 export function applyAutoUnlock(acc: SecurityAccount): SecurityAccount {
   const p = policyStore.get()
-  if (acc.status === 'Locked' && p.lockoutMinutes > 0 && acc.lockedAt && Date.now() >= new Date(acc.lockedAt).getTime() + p.lockoutMinutes * 60_000) {
-    updateAccount(acc.id, { status: 'Active', failedAttempts: 0, lockedAt: undefined, lockReason: undefined }, { actor: 'System', action: 'Account auto-unlocked', detail: `Lockout period of ${p.lockoutMinutes} min elapsed` })
+  if (
+    acc.status === 'Locked' &&
+    p.lockoutMinutes > 0 &&
+    acc.lockedAt &&
+    Date.now() >= new Date(acc.lockedAt).getTime() + p.lockoutMinutes * 60_000
+  ) {
+    updateAccount(
+      acc.id,
+      { status: 'Active', failedAttempts: 0, lockedAt: undefined, lockReason: undefined },
+      { actor: 'System', action: 'Account auto-unlocked', detail: `Lockout period of ${p.lockoutMinutes} min elapsed` },
+    )
     return accountById(acc.id) ?? acc
   }
   return acc
@@ -174,7 +171,15 @@ export function unlockTime(acc: SecurityAccount) {
 
 // ── OTP (email / SMS) and TOTP ───────────────────────────────────────────
 export type OtpPurpose = 'mfa-email' | 'mfa-sms' | 'device' | 'reset'
-export type OtpChallenge = { purpose: OtpPurpose; accountId: string; code: string; issuedAt: number; expiresAt: number; sends: number; used: boolean }
+export type OtpChallenge = {
+  purpose: OtpPurpose
+  accountId: string
+  code: string
+  issuedAt: number
+  expiresAt: number
+  sends: number
+  used: boolean
+}
 const otpKey = (p: OtpPurpose) => `dexter.auth.otp.${p}`
 const ATTEMPT_KEY = 'dexter.auth.otpAttempts'
 const RESTRICT_KEY = 'dexter.auth.otpRestrict'
@@ -194,13 +199,26 @@ export type IssueResult = { ok: true; challenge: OtpChallenge } | { ok: false; r
 export function issueOtp(purpose: OtpPurpose, accountId: string): IssueResult {
   const p = policyStore.get()
   const until = otpRestrictedUntil(accountId)
-  if (until) return { ok: false, reason: `Verification is temporarily restricted until ${new Date(until).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.` }
+  if (until)
+    return {
+      ok: false,
+      reason: `Verification is temporarily restricted until ${new Date(until).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.`,
+    }
   const prev = readOtp(purpose, accountId)
   const continuing = prev && !prev.used && Date.now() - prev.issuedAt < 15 * 60_000
   const sends = continuing ? prev.sends + 1 : 1
-  if (sends - 1 > p.otpResendLimit) return { ok: false, reason: `Resend limit reached (${p.otpResendLimit}). Wait a few minutes or contact your Admin.` }
+  if (sends - 1 > p.otpResendLimit)
+    return { ok: false, reason: `Resend limit reached (${p.otpResendLimit}). Wait a few minutes or contact your Admin.` }
   const now = Date.now()
-  const challenge: OtpChallenge = { purpose, accountId, code: String(Math.floor(100000 + Math.random() * 900000)), issuedAt: now, expiresAt: now + p.otpValidityMinutes * 60_000, sends, used: false }
+  const challenge: OtpChallenge = {
+    purpose,
+    accountId,
+    code: String(Math.floor(100000 + Math.random() * 900000)),
+    issuedAt: now,
+    expiresAt: now + p.otpValidityMinutes * 60_000,
+    sends,
+    used: false,
+  }
   writeJson(sessionStorage, otpKey(purpose), challenge)
   if (!continuing) resetAttempts(purpose, accountId)
   return { ok: true, challenge }
@@ -214,7 +232,8 @@ function resetAttempts(purpose: string, accountId: string) {
   delete a[`${purpose}:${accountId}`]
   writeJson(sessionStorage, ATTEMPT_KEY, a)
 }
-export const attemptsLeft = (purpose: string, accountId: string) => Math.max(0, policyStore.get().otpVerifyAttempts - (attempts()[`${purpose}:${accountId}`] ?? 0))
+export const attemptsLeft = (purpose: string, accountId: string) =>
+  Math.max(0, policyStore.get().otpVerifyAttempts - (attempts()[`${purpose}:${accountId}`] ?? 0))
 
 /** Count a wrong code; after policy.otpVerifyAttempts the account's OTP verification is restricted. */
 function failAttempt(purpose: string, acc: SecurityAccount): 'wrong' | 'restricted' {
@@ -229,7 +248,13 @@ function failAttempt(purpose: string, acc: SecurityAccount): 'wrong' | 'restrict
   writeJson(localStorage, RESTRICT_KEY, map)
   delete a[k]
   writeJson(sessionStorage, ATTEMPT_KEY, a)
-  raiseAlert({ kind: 'Attempt limit exceeded', accountId: acc.id, name: acc.name, detail: `${p.otpVerifyAttempts} wrong verification codes (${purpose}) — verification restricted for ${OTP_RESTRICT_MINUTES} min`, severity: 'High' })
+  raiseAlert({
+    kind: 'Attempt limit exceeded',
+    accountId: acc.id,
+    name: acc.name,
+    detail: `${p.otpVerifyAttempts} wrong verification codes (${purpose}) — verification restricted for ${OTP_RESTRICT_MINUTES} min`,
+    severity: 'High',
+  })
   logSecurity({ actor: acc.name, action: 'OTP verification restricted', target: acc.id, detail: purpose })
   return 'restricted'
 }
@@ -251,12 +276,14 @@ const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 /** Demo TOTP secret (the server generates and stores the real one, encrypted). */
 export function totpSecret(accountId: string) {
   let out = ''
-  for (let i = 0; out.length < 16; i++) for (const ch of mockHash(`totp:${accountId}:${i}`)) if (out.length < 16) out += B32[parseInt(ch, 16) * 2 + (i % 2)]
+  for (let i = 0; out.length < 16; i++)
+    for (const ch of mockHash(`totp:${accountId}:${i}`)) if (out.length < 16) out += B32[parseInt(ch, 16) * 2 + (i % 2)]
   return out
 }
 export const totpStep = (at = Date.now()) => Math.floor(at / 30_000)
 /** Demo 6-digit TOTP for a 30-second step (a real app uses RFC 6238 HMAC-SHA1). */
-export const totpCode = (accountId: string, step = totpStep()) => String(parseInt(mockHash(`${totpSecret(accountId)}:${step}`), 16) % 1_000_000).padStart(6, '0')
+export const totpCode = (accountId: string, step = totpStep()) =>
+  String(parseInt(mockHash(`${totpSecret(accountId)}:${step}`), 16) % 1_000_000).padStart(6, '0')
 
 const TOTP_USED_KEY = 'dexter.auth.totpUsed'
 export function verifyTotp(acc: SecurityAccount, code: string): VerifyResult {
@@ -379,7 +406,10 @@ export function terminateBrowserSession(reason = 'Signed out') {
   const s = securityStore.get().sessions.find((x) => x.id === id)
   if (s) {
     terminateSessions(s.accountId, (x) => x.id === id)
-    securityStore.set((st) => ({ ...st, logins: st.logins.map((l) => (l.sessionId === id && !l.logoutAt ? { ...l, logoutAt: nowIso() } : l)) }))
+    securityStore.set((st) => ({
+      ...st,
+      logins: st.logins.map((l) => (l.sessionId === id && !l.logoutAt ? { ...l, logoutAt: nowIso() } : l)),
+    }))
     logSecurity({ actor: s.name, action: reason, target: id })
   }
   writeJson(localStorage, CURRENT_SESSION_KEY, null)
@@ -393,13 +423,26 @@ export function transferSession() {
   const others = conflictingSessions(acc.id)
   const ids = new Set(others.map((o) => o.id))
   terminateSessions(acc.id, (x) => ids.has(x.id))
-  logSecurity({ actor: acc.name, action: 'Session transferred', target: acc.id, detail: `Ended ${others.map((o) => `${o.id} (${o.device})`).join(', ')} → ${p.device}`, ip: p.ip })
-  raiseAlert({ kind: 'Second-system login', accountId: acc.id, name: acc.name, detail: `Session transferred to ${p.device} (${p.ip}) after confirmation; previous session on ${others[0]?.device ?? 'another system'} ended`, severity: 'Medium' })
+  logSecurity({
+    actor: acc.name,
+    action: 'Session transferred',
+    target: acc.id,
+    detail: `Ended ${others.map((o) => `${o.id} (${o.device})`).join(', ')} → ${p.device}`,
+    ip: p.ip,
+  })
+  raiseAlert({
+    kind: 'Second-system login',
+    accountId: acc.id,
+    name: acc.name,
+    detail: `Session transferred to ${p.device} (${p.ip}) after confirmation; previous session on ${others[0]?.device ?? 'another system'} ended`,
+    severity: 'Medium',
+  })
   writePending({ ...p, sessionDone: true, sessionConflict: false })
 }
 
 // ── devices (§8) ─────────────────────────────────────────────────────────
-const devicesFor = (accountId: string, deviceId: string) => securityStore.get().devices.filter((d) => d.accountId === accountId && d.deviceIdentifier === deviceId)
+const devicesFor = (accountId: string, deviceId: string) =>
+  securityStore.get().devices.filter((d) => d.accountId === accountId && d.deviceIdentifier === deviceId)
 
 function addDevice(p: Pending, acc: SecurityAccount, status: Device['status'], approvedBy?: string) {
   const d: Device = {
@@ -416,7 +459,13 @@ function addDevice(p: Pending, acc: SecurityAccount, status: Device['status'], a
     lastSeenAt: nowIso(),
   }
   securityStore.set((s) => ({ ...s, devices: [d, ...s.devices] }))
-  logSecurity({ actor: acc.name, action: status === 'Registered' ? 'Device registered' : 'Device registration requested', target: d.id, detail: `${p.device} · ${p.deviceId}`, ip: p.ip })
+  logSecurity({
+    actor: acc.name,
+    action: status === 'Registered' ? 'Device registered' : 'Device registration requested',
+    target: d.id,
+    detail: `${p.device} · ${p.deviceId}`,
+    ip: p.ip,
+  })
 }
 
 /** Returns the device route when a device step is needed, or null when the device is fine. Mutates `p`. */
@@ -432,7 +481,13 @@ function resolveDevice(p: Pending, acc: SecurityAccount, policy: SecurityPolicy)
     p.deviceMode = 'rejected'
     once(p, 'device-rejected', () => {
       record(p, acc, 'Blocked', 'Device rejected / deactivated by Admin')
-      raiseAlert({ kind: 'Unauthorized device change', accountId: acc.id, name: acc.name, detail: `Sign-in from a rejected / deactivated device (${p.device}, ${p.ip})`, severity: 'High' })
+      raiseAlert({
+        kind: 'Unauthorized device change',
+        accountId: acc.id,
+        name: acc.name,
+        detail: `Sign-in from a rejected / deactivated device (${p.device}, ${p.ip})`,
+        severity: 'High',
+      })
     })
     return '/login/device'
   }
@@ -443,7 +498,14 @@ function resolveDevice(p: Pending, acc: SecurityAccount, policy: SecurityPolicy)
     once(p, 'device-waiting', () => {
       record(p, acc, 'Blocked', 'Device awaiting Admin approval')
       const hasOther = securityStore.get().devices.some((d) => d.accountId === acc.id && d.status === 'Registered')
-      if (hasOther) raiseAlert({ kind: 'Unauthorized device change', accountId: acc.id, name: acc.name, detail: `New device ${p.device} tried to sign in; waiting for Admin approval`, severity: 'Medium' })
+      if (hasOther)
+        raiseAlert({
+          kind: 'Unauthorized device change',
+          accountId: acc.id,
+          name: acc.name,
+          detail: `New device ${p.device} tried to sign in; waiting for Admin approval`,
+          severity: 'Medium',
+        })
     })
     return '/login/device'
   }
@@ -451,7 +513,13 @@ function resolveDevice(p: Pending, acc: SecurityAccount, policy: SecurityPolicy)
   if (policy.newDeviceVerification && !p.deviceVerified) {
     p.deviceMode = 'verify'
     once(p, 'device-new', () => {
-      raiseAlert({ kind: 'New device', accountId: acc.id, name: acc.name, detail: `Sign-in from a new device: ${p.device} · ${p.ip} · ${p.location}`, severity: 'Medium' })
+      raiseAlert({
+        kind: 'New device',
+        accountId: acc.id,
+        name: acc.name,
+        detail: `Sign-in from a new device: ${p.device} · ${p.ip} · ${p.location}`,
+        severity: 'Medium',
+      })
       issueOtp('device', acc.id)
     })
     return '/login/device'
@@ -511,7 +579,13 @@ export function nextRoute(): string {
       if (policy.secondSystem === 'Block')
         once(p, 'second-system', () => {
           record(p, acc, 'Blocked', `Second-system login blocked — active on ${others[0].device}`)
-          raiseAlert({ kind: 'Second-system login', accountId: acc.id, name: acc.name, detail: `Sign-in attempt from ${p.device} (${p.ip}) while active on ${others[0].device} (${others[0].ip}) — blocked`, severity: 'High' })
+          raiseAlert({
+            kind: 'Second-system login',
+            accountId: acc.id,
+            name: acc.name,
+            detail: `Sign-in attempt from ${p.device} (${p.ip}) while active on ${others[0].device} (${others[0].ip}) — blocked`,
+            severity: 'High',
+          })
         })
       return go('/login/session')
     }
@@ -545,7 +619,13 @@ function finishLogin(p: Pending, acc: SecurityAccount) {
   writeJson(localStorage, BROWSER_SESSIONS_KEY, [ev.sessionId, ...mine].slice(0, 50))
   writeJson(localStorage, CURRENT_SESSION_KEY, ev.sessionId)
   updateAccount(acc.id, { lastLoginAt: nowIso(), failedAttempts: 0 })
-  logSecurity({ actor: acc.name, action: 'Signed in', target: ev.sessionId, detail: `Web portal · 2nd factor: ${p.mfaMethod ?? '—'} · ${p.device}`, ip: p.ip })
+  logSecurity({
+    actor: acc.name,
+    action: 'Signed in',
+    target: ev.sessionId,
+    detail: `Web portal · 2nd factor: ${p.mfaMethod ?? '—'} · ${p.device}`,
+    ip: p.ip,
+  })
   signInAs({ name: acc.name, role: String(acc.role), initials: initialsOf(acc.name), email: acc.email })
   clearPending()
 }

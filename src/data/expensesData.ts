@@ -31,67 +31,6 @@ export const DEFAULT_EMPLOYEE: EmployeeInfo = {
   reportingMonth: 'Aug-26',
 }
 
-export const TOP_EXPENSE_HEADS = [
-  { sn: 1, name: 'Fuel & Vehicle Running Expenses', claims: 38, amount: 142560, percent: 16.3 },
-  { sn: 2, name: 'Accommodation Expenses', claims: 24, amount: 118400, percent: 13.6 },
-  { sn: 3, name: 'Travel Allowance (TA)', claims: 20, amount: 98000, percent: 11.2 },
-  { sn: 4, name: 'Client Meeting Expenses', claims: 16, amount: 76500, percent: 8.8 },
-  { sn: 5, name: 'Office Utilities', claims: 12, amount: 65200, percent: 7.5 },
-  { sn: 6, name: 'Office Stationery', claims: 18, amount: 52780, percent: 6.0 },
-  { sn: 7, name: 'Local Transportation (Auto/Taxi/Bus)', claims: 21, amount: 49320, percent: 5.7 },
-  { sn: 8, name: 'Courier & Postage Expenses', claims: 25, amount: 46880, percent: 5.4 },
-]
-
-export const ALL_EXPENSE_HEADS = [
-  'Accommodation Expenses',
-  'Client Meeting Expenses',
-  'Courier & Postage Expenses',
-  'Field Miscellaneous Expenses',
-  'Field Refreshments',
-  'Field Visit Conveyance',
-  'Fuel & Vehicle Running Expenses',
-  'Hospitality Expenses',
-  'Incentive',
-  'Local Transportation (Auto/Taxi/Bus)',
-  'Office Utilities',
-  'Office Stationery',
-  'Speed Post',
-  'Recharge (Mobile/Internet)',
-  'Office Supplies',
-  'ATM Hardware Maintenance',
-  'Toll & Parking Charges',
-  'Vehicle Repair & Service',
-  'Staff Welfare & Tea',
-  'Printing & Photocopying',
-  'Bank & Demand Draft Charges',
-  'Legal Notarization & Stamp Fees',
-  'Emergency Site Consumables',
-  'Other Operational Expenses',
-]
-
-export interface ExpenseReportRow {
-  sn: number
-  head: string
-  office: number
-  field: number
-  other: number
-  total: number
-  claims: number
-}
-
-export const EXPENSE_SUMMARY_REPORT_DATA: ExpenseReportRow[] = [
-  { sn: 1, head: 'Accommodation Expenses', office: 42000, field: 58400, other: 18000, total: 118400, claims: 24 },
-  { sn: 2, head: 'Client Meeting Expenses', office: 28750, field: 41500, other: 6250, total: 76500, claims: 16 },
-  { sn: 3, head: 'Courier & Postage Expenses', office: 18940, field: 21860, other: 6080, total: 46880, claims: 25 },
-  { sn: 4, head: 'Field Miscellaneous Expenses', office: 0, field: 24600, other: 3200, total: 27800, claims: 9 },
-  { sn: 5, head: 'Field Refreshments', office: 0, field: 17850, other: 5300, total: 23150, claims: 11 },
-  { sn: 6, head: 'Field Visit Conveyance', office: 0, field: 36420, other: 8100, total: 44520, claims: 14 },
-  { sn: 7, head: 'Fuel & Vehicle Running Expenses', office: 18460, field: 110300, other: 13800, total: 142560, claims: 38 },
-  { sn: 8, head: 'Hospitality Expenses', office: 22000, field: 35000, other: 8500, total: 65500, claims: 12 },
-  { sn: 9, head: 'Incentive', office: 0, field: 48000, other: 7500, total: 55500, claims: 7 },
-  { sn: 10, head: 'Local Transportation (Auto/Taxi/Bus)', office: 14320, field: 28600, other: 6400, total: 49320, claims: 21 },
-]
-
 export const INITIAL_OFFICE_EXPENSES: ExpenseClaimItem[] = [
   {
     id: 'off-1',

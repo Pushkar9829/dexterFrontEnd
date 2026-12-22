@@ -3,15 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, FileText, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
-export type HubTileTheme =
-  | 'blue'
-  | 'purple'
-  | 'emerald'
-  | 'amber'
-  | 'rose'
-  | 'cyan'
-  | 'indigo'
-  | 'teal'
+export type HubTileTheme = 'blue' | 'purple' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'indigo' | 'teal'
 
 interface ThemeConfig {
   topBar: string
@@ -164,17 +156,7 @@ export interface HubTileProps {
   customWatermark?: ReactNode
 }
 
-export function HubTile({
-  title,
-  sub,
-  to,
-  Icon,
-  theme = 'blue',
-  tag,
-  badge,
-  reportsCount,
-  actionText,
-}: HubTileProps) {
+export function HubTile({ title, sub, to, Icon, theme = 'blue', tag, badge, reportsCount, actionText }: HubTileProps) {
   const t = THEMES[theme] || THEMES.blue
 
   return (
@@ -185,15 +167,12 @@ export function HubTile({
         'min-h-[200px] sm:min-h-[205px] transition-all duration-300 ease-out',
         'hover:-translate-y-1 hover:shadow-xl',
         t.cardBorderHover,
-        t.cardShadowHover
+        t.cardShadowHover,
       )}
     >
       {/* Top Accent Gradient Line */}
       <span
-        className={cn(
-          'absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r transition-all duration-300 group-hover:h-[4px]',
-          t.topBar
-        )}
+        className={cn('absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r transition-all duration-300 group-hover:h-[4px]', t.topBar)}
       />
 
       {/* Decorative Bottom-Right Soft Arc */}
@@ -208,7 +187,7 @@ export function HubTile({
         className={cn(
           'pointer-events-none absolute -bottom-10 -right-10 h-44 w-44 rounded-full bg-gradient-to-br blur-2xl transition-all duration-500',
           'opacity-35 group-hover:scale-125 group-hover:opacity-90',
-          t.ambientGradient
+          t.ambientGradient,
         )}
       />
 
@@ -219,7 +198,7 @@ export function HubTile({
           'pointer-events-none absolute -right-3 -bottom-3 transition-all duration-500 ease-out',
           'group-hover:scale-110 group-hover:-rotate-6',
           t.watermarkColor,
-          t.watermarkHover
+          t.watermarkHover,
         )}
       >
         <Icon size={120} strokeWidth={1.2} />
@@ -234,7 +213,7 @@ export function HubTile({
               'grid h-11 w-11 place-items-center rounded-xl transition-all duration-300',
               'group-hover:scale-105',
               t.iconBg,
-              t.iconShadow
+              t.iconShadow,
             )}
           >
             <Icon size={22} strokeWidth={2} />
@@ -245,7 +224,7 @@ export function HubTile({
               <span
                 className={cn(
                   'inline-flex items-center text-[10.5px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border',
-                  t.tagBadge
+                  t.tagBadge,
                 )}
               >
                 {tag}
@@ -254,13 +233,10 @@ export function HubTile({
             <span
               className={cn(
                 'grid h-8 w-8 place-items-center rounded-full border border-line-soft bg-surface text-ink-2 transition-all duration-300',
-                t.arrowHover
+                t.arrowHover,
               )}
             >
-              <ArrowRight
-                size={15}
-                className="transition-transform duration-200 group-hover:translate-x-0.5"
-              />
+              <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </span>
           </div>
         </div>
@@ -269,16 +245,14 @@ export function HubTile({
         <div
           className={cn(
             'mt-3.5 text-[15.5px] sm:text-[16.5px] font-bold tracking-tight text-ink transition-colors duration-200',
-            t.titleHover
+            t.titleHover,
           )}
         >
           {title}
         </div>
 
         {/* Subtitle / Description */}
-        <p className="mt-1.5 text-[12px] sm:text-[12.5px] leading-relaxed text-muted line-clamp-2 max-w-[250px]">
-          {sub}
-        </p>
+        <p className="mt-1.5 text-[12px] sm:text-[12.5px] leading-relaxed text-muted line-clamp-2 max-w-[250px]">{sub}</p>
       </div>
 
       {/* Card Footer */}
@@ -298,16 +272,14 @@ export function HubTile({
             <span
               className={cn(
                 'inline-flex items-center gap-1 font-semibold transition-all duration-200 group-hover:translate-x-0.5',
-                t.footerText
+                t.footerText,
               )}
             >
               {actionText || 'Open module'}
               <ArrowRight size={12} />
             </span>
             {badge && (
-              <span className="text-[11px] text-muted font-medium bg-surface px-2 py-0.5 rounded border border-line-soft">
-                {badge}
-              </span>
+              <span className="text-[11px] text-muted font-medium bg-surface px-2 py-0.5 rounded border border-line-soft">{badge}</span>
             )}
           </>
         )}

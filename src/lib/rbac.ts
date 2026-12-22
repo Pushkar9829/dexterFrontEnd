@@ -3,8 +3,7 @@
 import { toAccessPath } from './pathAlias'
 import { useSyncExternalStore } from 'react'
 import { getSession, setSessionRole } from './auth'
-import { apiEnabled, get, patch as apiPatch, post, put } from './api'
-import { toast } from '@/components/ui/Toast'
+import { apiEnabled } from './api'
 import { BASELINE_KEY, accessCan, allows, engineActive } from './access'
 
 export type Role =
@@ -22,14 +21,38 @@ export type Role =
   | 'Franchisee'
 
 export const ROLES: Role[] = [
-  'Super Admin', 'Admin', 'Sub-Admin', 'Project Head', 'Project Team', 'Finance Team', 'Legal Team',
-  'Operations Team', 'MIS Team', 'Field Officer / Team Leader', 'Engineer', 'Franchisee',
+  'Super Admin',
+  'Admin',
+  'Sub-Admin',
+  'Project Head',
+  'Project Team',
+  'Finance Team',
+  'Legal Team',
+  'Operations Team',
+  'MIS Team',
+  'Field Officer / Team Leader',
+  'Engineer',
+  'Franchisee',
 ]
 
-export type Action = 'View' | 'Create' | 'Edit' | 'Delete' | 'Approve' | 'Reject' | 'Assign' | 'Export' | 'Import' | 'Close' | 'Print' | 'Copy' | 'Download'
-export const ACTIONS: Action[] = ['View', 'Create', 'Edit', 'Delete', 'Approve', 'Reject', 'Assign', 'Export', 'Import', 'Close', 'Print', 'Copy', 'Download']
+export type Action =
+  'View' | 'Create' | 'Edit' | 'Delete' | 'Approve' | 'Reject' | 'Assign' | 'Export' | 'Import' | 'Close' | 'Print' | 'Copy' | 'Download'
+export const ACTIONS: Action[] = [
+  'View',
+  'Create',
+  'Edit',
+  'Delete',
+  'Approve',
+  'Reject',
+  'Assign',
+  'Export',
+  'Import',
+  'Close',
+  'Print',
+  'Copy',
+  'Download',
+]
 export type DataScope = 'Company' | 'Project' | 'Region' | 'Team' | 'Employee' | 'Franchise'
-export const DATA_SCOPES: DataScope[] = ['Company', 'Project', 'Region', 'Team', 'Employee', 'Franchise']
 
 /** Master Data visibility (§19.1). 'full' = overview + database, 'project' / 'finance' / 'legal' = only their part, 'none' = hidden. */
 export type MasterAccess = 'full' | 'project' | 'finance' | 'legal' | 'none'
@@ -76,30 +99,6 @@ let perms: Record<Role, Action[]> = (() => {
 })()
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
-export function setRolePerms(role: Role, actions: Action[]) {
-  const prev = perms[role]
-  perms = { ...perms, [role]: actions }
-  if (apiEnabled) {
-    // Optimistic; the server is the source of truth (PUT /rbac/roles/:role/actions), rolled back on error.
-    emit()
-    put<{ actions?: Action[] }>(`/rbac/roles/${encodeURIComponent(role)}/actions`, { actions })
-      .then((res) => {
-        if (res?.actions) setPermsNoPersist({ ...perms, [role]: res.actions })
-      })
-      .catch((e: Error) => {
-        setPermsNoPersist({ ...perms, [role]: prev })
-        toast(e.message || 'Could not save the role rights.', 'error')
-      })
-    return
-  }
-  try {
-    localStorage.setItem(permKey, JSON.stringify(perms))
-  } catch {
-    /* ignore */
-  }
-  emit()
-}
-export const getRolePerms = () => perms
 
 export function currentRole(): Role {
   const r = getSession()?.role
@@ -135,7 +134,8 @@ export function usePerms() {
 }
 
 /** Global (baseline) action right. Engine 'new': Identity & Access › Access control › Baseline action rights (lib/access). */
-export const can = (action: Action, role: Role = currentRole()) => accessCan(BASELINE_KEY, action, () => (perms[role] ?? []).includes(action), role)
+export const can = (action: Action, role: Role = currentRole()) =>
+  accessCan(BASELINE_KEY, action, () => (perms[role] ?? []).includes(action), role)
 /** Master Data level. Engine 'new': derived from the master-data catalogue keys (overview = full, else the part). */
 export const masterAccess = (role: Role = currentRole()): MasterAccess => {
   const m = engineActive(role)
@@ -158,12 +158,19 @@ export function routeBlock(pathname: string, role: Role = currentRole()): string
   if (pathname.startsWith('/master-data')) {
     if (ma === 'none') return 'Master Data is a confidential administrative database and is not available to your role.'
     const sub = pathname.split('/')[2] ?? ''
-    if (ma === 'finance' && !['', 'sites', 'accounts'].includes(sub) && !pathname.startsWith('/master-data/sites/')) return 'Finance users can only work on Account Mapping.'
-    if (ma === 'legal' && !['', 'sites', 'legal-tracking'].includes(sub) && !pathname.startsWith('/master-data/sites/')) return 'Legal users can only work on legal tracking.'
-    if (ma !== 'full' && (sub === '' || sub === 'overview' || sub === 'audit' || sub === 'setup-tracker')) return 'The Master Data Overview and AI analysis are limited to Admin and Project Head.'
+    if (ma === 'finance' && !['', 'sites', 'accounts'].includes(sub) && !pathname.startsWith('/master-data/sites/'))
+      return 'Finance users can only work on Account Mapping.'
+    if (ma === 'legal' && !['', 'sites', 'legal-tracking'].includes(sub) && !pathname.startsWith('/master-data/sites/'))
+      return 'Legal users can only work on legal tracking.'
+    if (ma !== 'full' && (sub === '' || sub === 'overview' || sub === 'audit' || sub === 'setup-tracker'))
+      return 'The Master Data Overview and AI analysis are limited to Admin and Project Head.'
     return null
   }
-  if (pathname.startsWith('/governance/security-admin') || pathname.startsWith('/governance/roles') || pathname.startsWith('/governance/atm-audit-trail')) {
+  if (
+    pathname.startsWith('/governance/security-admin') ||
+    pathname.startsWith('/governance/roles') ||
+    pathname.startsWith('/governance/atm-audit-trail')
+  ) {
     return role === 'Super Admin' || role === 'Admin' ? null : 'Security administration is limited to Super Admin and Admin.'
   }
   // Payout Management roles (Payout spec §18): Admin, Finance, Payout team, Approver, Viewer (MIS = view only).
@@ -174,7 +181,12 @@ export function routeBlock(pathname: string, role: Role = currentRole()): string
   if (pathname.startsWith('/franchise/transfers') && pathname.endsWith('/approve')) {
     return role === 'Super Admin' ? null : 'Only Super Admin can give the final transfer approval.'
   }
-  if (role === 'Franchisee' && !pathname.startsWith('/user') && !pathname.startsWith('/dashboard') && !pathname.startsWith('/governance/privacy/my')) {
+  if (
+    role === 'Franchisee' &&
+    !pathname.startsWith('/user') &&
+    !pathname.startsWith('/dashboard') &&
+    !pathname.startsWith('/governance/privacy/my')
+  ) {
     return 'Franchise users use the mobile application. Only your profile, dashboard and privacy requests are available on the web portal.'
   }
   return null
@@ -190,8 +202,6 @@ export type ServerRights = {
   modules: Record<string, Action[]>
   opsRole?: string
 }
-/** Server role record (GET /rbac/roles). */
-export type ServerRole = { role: Role; actions: Action[]; masterAccess: MasterAccess; dataScope: DataScope; system?: boolean; updatedAt?: string; updatedBy?: string }
 
 let serverRights: ServerRights | null = null
 export const getServerRights = () => serverRights
@@ -214,52 +224,4 @@ export function applyServerRights(r: ServerRights) {
   }
   moduleHooks.forEach((f) => f(r))
   emit()
-}
-
-/** GET /rbac/me → apply. */
-export async function syncMyRights() {
-  if (!apiEnabled) return null
-  const r = await get<ServerRights>('/rbac/me')
-  applyServerRights(r)
-  return r
-}
-
-/** Admin: GET /rbac/roles → global action rights + master access of every role. */
-export async function loadRoles(): Promise<ServerRole[]> {
-  if (!apiEnabled) return ROLES.map((role) => ({ role, actions: perms[role], masterAccess: MASTER_ACCESS[role], dataScope: 'Company' }))
-  const res = await get<{ items: ServerRole[] } | ServerRole[]>('/rbac/roles')
-  const items = Array.isArray(res) ? res : res.items
-  const next = { ...perms }
-  for (const it of items) {
-    if (!(ROLES as string[]).includes(it.role)) continue
-    next[it.role] = it.actions
-    MASTER_ACCESS[it.role] = it.masterAccess
-  }
-  setPermsNoPersist(next)
-  return items
-}
-
-/** Admin: replace a role's global action rights (PUT /rbac/roles/:role/actions). Mock mode: local only. */
-export async function saveRolePerms(role: Role, actions: Action[]) {
-  if (!apiEnabled) return setRolePerms(role, actions)
-  const res = await put<ServerRole>(`/rbac/roles/${encodeURIComponent(role)}/actions`, { actions })
-  setPermsNoPersist({ ...perms, [role]: res?.actions ?? actions })
-}
-
-/** Admin: change a role's master-data access / data scope (PATCH /rbac/roles/:role). */
-export async function saveRoleAccess(role: Role, body: { masterAccess?: MasterAccess; dataScope?: DataScope }) {
-  if (!apiEnabled) {
-    if (body.masterAccess) MASTER_ACCESS[role] = body.masterAccess
-    emit()
-    return
-  }
-  const res = await apiPatch<ServerRole>(`/rbac/roles/${encodeURIComponent(role)}`, body)
-  MASTER_ACCESS[role] = res?.masterAccess ?? body.masterAccess ?? MASTER_ACCESS[role]
-  emit()
-}
-
-/** Admin: POST /rbac/reset-defaults, then reload roles. */
-export async function resetRolesOnServer() {
-  await post('/rbac/reset-defaults')
-  await loadRoles()
 }

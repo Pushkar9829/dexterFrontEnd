@@ -20,14 +20,22 @@ function MockCreatePassword() {
     setPassword(acc, pw)
     const ended = terminateSessions(acc.id)
     updateAccount(acc.id, { mustChangePassword: false, failedAttempts: 0 })
-    logSecurity({ actor: acc.name, action: 'Password reset via email OTP', target: acc.id, detail: `${ended} active session(s) terminated` })
+    logSecurity({
+      actor: acc.name,
+      action: 'Password reset via email OTP',
+      target: acc.id,
+      detail: `${ended} active session(s) terminated`,
+    })
     writeReset(null)
     navigate('/forgot-password/done', { replace: true })
   }
 
   return (
     <AuthLayout panel="showcase">
-      <AuthTitle title="Create a new password" sub="Set a strong password for secure access to ATM and cash-management operations. All other signed-in sessions will be ended." />
+      <AuthTitle
+        title="Create a new password"
+        sub="Set a strong password for secure access to ATM and cash-management operations. All other signed-in sessions will be ended."
+      />
       <NewPasswordForm
         account={acc}
         submitLabel="Reset Password"

@@ -20,7 +20,9 @@ export function ResetSuccess() {
       <div className="py-10 text-center">
         <SuccessIcon />
         <h1 className="mt-5 text-[26px] font-bold">Password reset successfully</h1>
-        <p className="mt-2 text-[15px] text-muted">Your account is protected with the new password. Sign in to continue managing your operations.</p>
+        <p className="mt-2 text-[15px] text-muted">
+          Your account is protected with the new password. Sign in to continue managing your operations.
+        </p>
         <Button size="lg" block className="mt-7" onClick={() => navigate('/login', { replace: true })}>
           Return to Sign In
         </Button>

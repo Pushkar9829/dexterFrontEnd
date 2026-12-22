@@ -25,11 +25,17 @@ function MockForgotPassword() {
     if (!valid) return
     const acc = findAccount(value)
     if (!acc) {
-      setError(`We could not find an active account with this ${channel === 'phone' ? 'mobile number' : 'email'}. Check it or contact your Admin.`)
+      setError(
+        `We could not find an active account with this ${channel === 'phone' ? 'mobile number' : 'email'}. Check it or contact your Admin.`,
+      )
       return
     }
     if (acc.status !== 'Active') {
-      setError(acc.status === 'Locked' ? 'Account locked — contact your Admin to unlock.' : `This account is ${acc.status.toLowerCase()}. Contact your Admin.`)
+      setError(
+        acc.status === 'Locked'
+          ? 'Account locked — contact your Admin to unlock.'
+          : `This account is ${acc.status.toLowerCase()}. Contact your Admin.`,
+      )
       return
     }
     const r = issueOtp('reset', acc.id)
@@ -38,7 +44,12 @@ function MockForgotPassword() {
       return
     }
     writeReset({ accountId: acc.id, verified: false, startedAt: Date.now() })
-    logSecurity({ actor: acc.name, action: 'Password reset requested', target: acc.id, detail: channel === 'phone' ? 'SMS OTP' : 'Email OTP' })
+    logSecurity({
+      actor: acc.name,
+      action: 'Password reset requested',
+      target: acc.id,
+      detail: channel === 'phone' ? 'SMS OTP' : 'Email OTP',
+    })
     navigate('/verify-otp', { state: { channel, identity: channel === 'phone' ? acc.mobile : acc.email, flow: 'reset' } })
   }
 
@@ -61,8 +72,13 @@ function MockForgotPassword() {
           />
         ) : (
           <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-surface p-1">
-            <span className="grid h-8 place-items-center rounded-md bg-white text-[13px] font-semibold text-primary shadow-[0_2px_8px_-2px_rgba(16,24,40,0.18)]">Email</span>
-            <span title="Available after SMS gateway API integration" className="flex h-8 cursor-not-allowed items-center justify-center gap-1 rounded-md text-[13px] text-muted/60">
+            <span className="grid h-8 place-items-center rounded-md bg-white text-[13px] font-semibold text-primary shadow-[0_2px_8px_-2px_rgba(16,24,40,0.18)]">
+              Email
+            </span>
+            <span
+              title="Available after SMS gateway API integration"
+              className="flex h-8 cursor-not-allowed items-center justify-center gap-1 rounded-md text-[13px] text-muted/60"
+            >
               <MessageSquare size={13} /> Phone (SMS)
             </span>
           </div>
@@ -94,7 +110,9 @@ function MockForgotPassword() {
             hint="Use the email linked to your Dexter India profile."
           />
         )}
-        {!policy.smsOtpEnabled && <p className="-mt-2 text-[11.5px] text-amber-700">Phone (SMS OTP): Available after SMS gateway API integration.</p>}
+        {!policy.smsOtpEnabled && (
+          <p className="-mt-2 text-[11.5px] text-amber-700">Phone (SMS OTP): Available after SMS gateway API integration.</p>
+        )}
         {error && (
           <Alert tone="error" title="Cannot send the code">
             {error}
@@ -108,7 +126,9 @@ function MockForgotPassword() {
             Back to sign in
           </Link>
         </div>
-        <Alert title="Need administrator help?">If your registered email has changed, your Admin can verify you and issue a default password.</Alert>
+        <Alert title="Need administrator help?">
+          If your registered email has changed, your Admin can verify you and issue a default password.
+        </Alert>
       </form>
     </AuthLayout>
   )

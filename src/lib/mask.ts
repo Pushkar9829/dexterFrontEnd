@@ -7,4 +7,3 @@ export const maskEmail = (v?: string) => {
   return `${u.slice(0, 2)}${'•'.repeat(Math.max(2, u.length - 2))}@${d}`
 }
 export const maskPan = (v?: string) => (!v ? '—' : v.length < 10 ? v : `${v.slice(0, 2)}•••••${v.slice(7)}`)
-export const maskAadhaar = (v?: string) => (!v ? '—' : `XXXX XXXX ${v.replace(/\D/g, '').slice(-4)}`)

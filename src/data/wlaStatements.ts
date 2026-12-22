@@ -4,19 +4,20 @@
 // Master. Returned statements are replaced by a new version (replacement history kept). Upload raises a CRM
 // verification task through the workflow engine (UAT 15).
 import { createStore } from '@/lib/store'
-import { downloadCsv } from '@/lib/export'
-import { siteStore, type Site } from '@/data/network'
-import { getFranchise } from '@/data/franchises'
-import { actorName, emitWorkflow, logAudit, nowIso } from '@/data/workflow'
+import { siteStore, type Site } from './network'
+import { actorName, emitWorkflow, logAudit, nowIso } from './workflow'
 import { get, post } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 import { currentRole } from '@/lib/rbac'
-import { apiCall, apiEnabled, createLoader, fetchAll } from '@/data/opsApi'
-import { downloadAuthed, uploadDoc, type OcrPreview } from '@/data/docsApi'
+import { apiCall, apiEnabled, createLoader, fetchAll } from './opsApi'
+import { downloadAuthed, uploadDoc } from './docsApi'
+import { frNameOf } from './eodStore'
 
 export type WlaStatus = 'Pending Verification' | 'Accepted' | 'Returned' | 'Rejected' | 'Replaced' | 'Processed' | 'Withdrawn'
 /** 'Processed' (Finance, locked) exists only with the backend. */
-export const WLA_STATUSES: WlaStatus[] = apiEnabled ? ['Pending Verification', 'Accepted', 'Processed', 'Returned', 'Rejected', 'Replaced', 'Withdrawn'] : ['Pending Verification', 'Accepted', 'Returned', 'Rejected', 'Replaced', 'Withdrawn']
+export const WLA_STATUSES: WlaStatus[] = apiEnabled
+  ? ['Pending Verification', 'Accepted', 'Processed', 'Returned', 'Rejected', 'Replaced', 'Withdrawn']
+  : ['Pending Verification', 'Accepted', 'Returned', 'Rejected', 'Replaced', 'Withdrawn']
 /** The uploader may withdraw a statement until it is processed (backend WLA_WITHDRAWABLE). */
 export const WLA_WITHDRAWABLE: WlaStatus[] = ['Pending Verification', 'Returned', 'Accepted']
 /** The backend file store accepts PDF / JPG / PNG only. */
@@ -24,8 +25,19 @@ export const WLA_WITHDRAWABLE: WlaStatus[] = ['Pending Verification', 'Returned'
 export const WLA_FILE_TYPES = ['pdf']
 export const WLA_MAX_MB = 10
 
-export type WlaCheck = { key: 'fileType' | 'size' | 'readable' | 'period' | 'account' | 'duplicate'; label: string; ok: boolean; note?: string }
-export type WlaReviewCheck = { readable: boolean; accountVisible: boolean; periodVisible: boolean; chequeVisible: boolean; documentCorrect: boolean }
+export type WlaCheck = {
+  key: 'fileType' | 'size' | 'readable' | 'period' | 'account' | 'duplicate'
+  label: string
+  ok: boolean
+  note?: string
+}
+export type WlaReviewCheck = {
+  readable: boolean
+  accountVisible: boolean
+  periodVisible: boolean
+  chequeVisible: boolean
+  documentCorrect: boolean
+}
 export const REVIEW_LABELS: Record<keyof WlaReviewCheck, string> = {
   readable: 'Statement is readable',
   accountVisible: 'Account number visible & matches mapped WLA account',
@@ -84,25 +96,36 @@ export type WlaStatement = {
 }
 
 const mask = (n: string) => (n.length > 4 ? `XXXX${n.slice(-4)}` : n)
-export const frNameOf = (frId: string) => getFranchise(frId)?.name ?? frId
 export const wlaFrUser = (frId: string) => `${frNameOf(frId)} (Franchise user)`
-export const accountOf = (s: Site) => (s.account ? { ref: `${s.account.type} · ${mask(s.account.accountNo)}`, bank: s.account.bank, approved: s.account.approval === 'Approved' } : null)
+export const accountOf = (s: Site) =>
+  s.account
+    ? { ref: `${s.account.type} · ${mask(s.account.accountNo)}`, bank: s.account.bank, approved: s.account.approval === 'Approved' }
+    : null
 export const periodRange = (p: string) => {
   const [y, m] = p.split('-').map(Number)
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
   return { from: `${p}-01`, to: `${p}-${String(last).padStart(2, '0')}` }
 }
-export const periodLabel = (p: string) => (p ? new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—')
-
-/** Sites that can have a WLA statement: the franchise's sites with a mapped WLA account. */
-export const wlaSitesOf = (sites: Site[], frId?: string) => sites.filter((s) => (!frId || s.frId === frId))
+export const periodLabel = (p: string) =>
+  p ? new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—'
 
 function seed(): WlaStatement[] {
-  const sites = siteStore.get().sites.filter((s) => s.account).slice(0, 14)
+  const sites = siteStore
+    .get()
+    .sites.filter((s) => s.account)
+    .slice(0, 14)
   const out: WlaStatement[] = []
   const plan: [WlaStatus, string][] = [
-    ['Accepted', '2026-09'], ['Accepted', '2026-10'], ['Pending Verification', '2026-10'], ['Returned', '2026-10'], ['Rejected', '2026-09'],
-    ['Pending Verification', '2026-10'], ['Accepted', '2026-09'], ['Pending Verification', '2026-10'], ['Accepted', '2026-10'], ['Returned', '2026-09'],
+    ['Accepted', '2026-09'],
+    ['Accepted', '2026-10'],
+    ['Pending Verification', '2026-10'],
+    ['Returned', '2026-10'],
+    ['Rejected', '2026-09'],
+    ['Pending Verification', '2026-10'],
+    ['Accepted', '2026-09'],
+    ['Pending Verification', '2026-10'],
+    ['Accepted', '2026-10'],
+    ['Returned', '2026-09'],
   ]
   plan.forEach(([status, period], i) => {
     const s = sites[i % sites.length]
@@ -113,18 +136,47 @@ function seed(): WlaStatement[] {
     const up = `2026-11-${String(2 + i).padStart(2, '0')}T10:${String(10 + i).padStart(2, '0')}:00.000Z`
     const id = `WLA-2026-${String(1001 + i)}`
     const rec: WlaStatement = {
-      id, version: 1, rootId: id, frId: s.frId, franchiseName: frNameOf(s.frId), siteId: s.siteId, atmId: s.atmId, wlaAccount: acc.ref, bank: acc.bank, period, periodFrom: from, periodTo: to,
-      file: { name: `WLA_${s.atmId}_${period.replace('-', '')}.pdf`, size: 420_000 + i * 13_000, type: 'pdf' }, passwordProtected: i % 4 === 0, readableFlag: true,
-      checks: [], channel: i % 3 === 2 ? 'Web (on behalf)' : 'Mobile App', uploadedBy: fu, uploadedAt: up, status,
-      history: [{ at: up, by: fu, action: 'Uploaded' }], access: [],
+      id,
+      version: 1,
+      rootId: id,
+      frId: s.frId,
+      franchiseName: frNameOf(s.frId),
+      siteId: s.siteId,
+      atmId: s.atmId,
+      wlaAccount: acc.ref,
+      bank: acc.bank,
+      period,
+      periodFrom: from,
+      periodTo: to,
+      file: { name: `WLA_${s.atmId}_${period.replace('-', '')}.pdf`, size: 420_000 + i * 13_000, type: 'pdf' },
+      passwordProtected: i % 4 === 0,
+      readableFlag: true,
+      checks: [],
+      channel: i % 3 === 2 ? 'Web (on behalf)' : 'Mobile App',
+      uploadedBy: fu,
+      uploadedAt: up,
+      status,
+      history: [{ at: up, by: fu, action: 'Uploaded' }],
+      access: [],
     }
     rec.checks = runChecks({ site: s, period, fileName: rec.file.name, size: rec.file.size, readable: true }, [])
     if (status !== 'Pending Verification') {
       const ok = status === 'Accepted'
-      rec.review = { readable: status !== 'Returned', accountVisible: ok || status === 'Returned', periodVisible: true, chequeVisible: ok, documentCorrect: status !== 'Rejected' }
+      rec.review = {
+        readable: status !== 'Returned',
+        accountVisible: ok || status === 'Returned',
+        periodVisible: true,
+        chequeVisible: ok,
+        documentCorrect: status !== 'Rejected',
+      }
       rec.verifiedBy = i % 2 ? 'Kiran Rao' : 'Sanjay Gupta'
       rec.verifiedAt = `2026-11-${String(4 + i).padStart(2, '0')}T12:00:00.000Z`
-      rec.reason = status === 'Returned' ? 'Statement pages 2–3 are blurred; cheque numbers not readable. Upload a clear copy.' : status === 'Rejected' ? 'Uploaded document is a passbook photo of a different account, not the WLA statement.' : undefined
+      rec.reason =
+        status === 'Returned'
+          ? 'Statement pages 2–3 are blurred; cheque numbers not readable. Upload a clear copy.'
+          : status === 'Rejected'
+            ? 'Uploaded document is a passbook photo of a different account, not the WLA statement.'
+            : undefined
       rec.history.push({ at: rec.verifiedAt, by: rec.verifiedBy, action: status, remark: rec.reason })
     }
     out.push(rec)
@@ -140,24 +192,64 @@ export const useWlaStatements = () => {
 }
 
 /** §6 step 2 — validation. */
-export function runChecks(i: { site?: Site; period: string; fileName: string; size: number; readable: boolean }, existing: WlaStatement[], replacingId?: string): WlaCheck[] {
+export function runChecks(
+  i: { site?: Site; period: string; fileName: string; size: number; readable: boolean },
+  existing: WlaStatement[],
+  replacingId?: string,
+): WlaCheck[] {
   const ext = i.fileName.split('.').pop()?.toLowerCase() ?? ''
   const acc = i.site ? accountOf(i.site) : null
   const now = new Date().toISOString().slice(0, 7)
-  const dup = existing.find((x) => x.siteId === i.site?.siteId && x.period === i.period && (x.status === 'Pending Verification' || x.status === 'Accepted') && x.id !== replacingId)
+  const dup = existing.find(
+    (x) =>
+      x.siteId === i.site?.siteId &&
+      x.period === i.period &&
+      (x.status === 'Pending Verification' || x.status === 'Accepted') &&
+      x.id !== replacingId,
+  )
   return [
     { key: 'fileType', label: 'File type (PDF only)', ok: WLA_FILE_TYPES.includes(ext), note: ext ? `.${ext}` : 'no file' },
     { key: 'size', label: `Size ≤ ${WLA_MAX_MB} MB and not empty`, ok: i.size > 0 && i.size <= WLA_MAX_MB * 1024 * 1024 },
     { key: 'readable', label: 'Readable (not blurred / corrupt / password shared)', ok: i.readable },
-    { key: 'period', label: 'Statement month is not in the future', ok: !!i.period && i.period <= now, note: i.period ? periodLabel(i.period) : 'not selected' },
-    { key: 'account', label: 'Mapped WLA account exists for the site', ok: !!acc, note: acc ? `${acc.bank} · ${acc.ref}${acc.approved ? '' : ' (mapping approval pending)'}` : 'No account mapped in Site Master' },
-    { key: 'duplicate', label: 'No other pending / accepted statement for this site & month', ok: !dup, note: dup ? `${dup.id} (${dup.status}) — use replacement` : undefined },
+    {
+      key: 'period',
+      label: 'Statement month is not in the future',
+      ok: !!i.period && i.period <= now,
+      note: i.period ? periodLabel(i.period) : 'not selected',
+    },
+    {
+      key: 'account',
+      label: 'Mapped WLA account exists for the site',
+      ok: !!acc,
+      note: acc ? `${acc.bank} · ${acc.ref}${acc.approved ? '' : ' (mapping approval pending)'}` : 'No account mapped in Site Master',
+    },
+    {
+      key: 'duplicate',
+      label: 'No other pending / accepted statement for this site & month',
+      ok: !dup,
+      note: dup ? `${dup.id} (${dup.status}) — use replacement` : undefined,
+    },
   ]
 }
 
-export type WlaUploadInput = { siteId: string; period: string; file: { name: string; size: number } | null; passwordProtected: boolean; password?: string; readable: boolean; remarks: string; replacingId?: string; hitachiCode?: string; clDate?: string; actionTaken?: WlaAction | '' }
+export type WlaUploadInput = {
+  siteId: string
+  period: string
+  file: { name: string; size: number } | null
+  passwordProtected: boolean
+  password?: string
+  readable: boolean
+  remarks: string
+  replacingId?: string
+  hitachiCode?: string
+  clDate?: string
+  actionTaken?: WlaAction | ''
+}
 
-export function uploadWla(i: WlaUploadInput, channel: WlaStatement['channel']): { error?: string; checks?: WlaCheck[]; rec?: WlaStatement } {
+export function uploadWla(
+  i: WlaUploadInput,
+  channel: WlaStatement['channel'],
+): { error?: string; checks?: WlaCheck[]; rec?: WlaStatement } {
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
   if (!site) return { error: 'Select the site / ATM' }
   if (!i.period) return { error: 'Select the statement month' }
@@ -165,7 +257,8 @@ export function uploadWla(i: WlaUploadInput, channel: WlaStatement['channel']): 
   if (i.passwordProtected && !i.password?.trim()) return { error: 'Password-protected file: enter the password so CRM can open it' }
   const list = wlaStore.get()
   const prev = i.replacingId ? list.find((x) => x.id === i.replacingId) : undefined
-  if (i.replacingId && (!prev || (prev.status !== 'Returned' && prev.status !== 'Withdrawn'))) return { error: 'Only a Returned or Withdrawn statement can be replaced' }
+  if (i.replacingId && (!prev || (prev.status !== 'Returned' && prev.status !== 'Withdrawn')))
+    return { error: 'Only a Returned or Withdrawn statement can be replaced' }
   const checks = runChecks({ site, period: i.period, fileName: i.file.name, size: i.file.size, readable: i.readable }, list, i.replacingId)
   const failed = checks.filter((c) => !c.ok)
   if (failed.length) return { error: `Validation failed: ${failed.map((c) => c.label).join('; ')}`, checks }
@@ -176,19 +269,68 @@ export function uploadWla(i: WlaUploadInput, channel: WlaStatement['channel']): 
   const id = `WLA-2026-${n}`
   const ext = i.file.name.split('.').pop()?.toLowerCase() ?? ''
   const rec: WlaStatement = {
-    id, version: prev ? prev.version + 1 : 1, rootId: prev?.rootId ?? id, replaces: prev?.id, frId: site.frId, franchiseName: frNameOf(site.frId), siteId: site.siteId, atmId: site.atmId,
-    wlaAccount: acc.ref, bank: acc.bank, period: i.period, periodFrom: from, periodTo: to, file: { name: i.file.name, size: i.file.size, type: ext }, passwordProtected: i.passwordProtected, readableFlag: i.readable,
-    checks, channel, uploadedBy: maker, uploadedAt: nowIso(), status: 'Pending Verification', remarks: i.remarks.trim() || undefined,
-    hitachiCode: i.hitachiCode?.trim() || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined,
-    history: [{ at: nowIso(), by: maker, action: prev ? `Uploaded replacement v${prev.version + 1} for ${prev.id}` : 'Uploaded', remark: i.remarks.trim() || undefined }], access: [],
+    id,
+    version: prev ? prev.version + 1 : 1,
+    rootId: prev?.rootId ?? id,
+    replaces: prev?.id,
+    frId: site.frId,
+    franchiseName: frNameOf(site.frId),
+    siteId: site.siteId,
+    atmId: site.atmId,
+    wlaAccount: acc.ref,
+    bank: acc.bank,
+    period: i.period,
+    periodFrom: from,
+    periodTo: to,
+    file: { name: i.file.name, size: i.file.size, type: ext },
+    passwordProtected: i.passwordProtected,
+    readableFlag: i.readable,
+    checks,
+    channel,
+    uploadedBy: maker,
+    uploadedAt: nowIso(),
+    status: 'Pending Verification',
+    remarks: i.remarks.trim() || undefined,
+    hitachiCode: i.hitachiCode?.trim() || undefined,
+    clDate: i.clDate || undefined,
+    actionTaken: i.actionTaken || undefined,
+    history: [
+      {
+        at: nowIso(),
+        by: maker,
+        action: prev ? `Uploaded replacement v${prev.version + 1} for ${prev.id}` : 'Uploaded',
+        remark: i.remarks.trim() || undefined,
+      },
+    ],
+    access: [],
   }
   const task = emitWorkflow({
-    module: 'WLA Statement', event: 'Submit', refId: id,
-    vars: { Record_ID: id, Site_ID: site.siteId, ATM_ID: site.atmId, Franchise_Name: rec.franchiseName, Current_Status: 'Pending Verification' },
+    module: 'WLA Statement',
+    event: 'Submit',
+    refId: id,
+    vars: {
+      Record_ID: id,
+      Site_ID: site.siteId,
+      ATM_ID: site.atmId,
+      Franchise_Name: rec.franchiseName,
+      Current_Status: 'Pending Verification',
+    },
     nextAction: { title: `Verify WLA statement ${periodLabel(i.period)} – ${site.atmId}`, dueHours: 48, priority: 'Medium' },
   })
   rec.taskId = task?.id
-  wlaStore.set((l) => [rec, ...l.map((x) => (x.id === prev?.id ? { ...x, status: 'Replaced' as const, replacedBy: id, history: [...x.history, { at: nowIso(), by: maker, action: `Replaced by ${id}` }] } : x))])
+  wlaStore.set((l) => [
+    rec,
+    ...l.map((x) =>
+      x.id === prev?.id
+        ? {
+            ...x,
+            status: 'Replaced' as const,
+            replacedBy: id,
+            history: [...x.history, { at: nowIso(), by: maker, action: `Replaced by ${id}` }],
+          }
+        : x,
+    ),
+  ])
   return { rec, checks }
 }
 
@@ -196,10 +338,30 @@ export function reviewWla(id: string, decision: 'Accepted' | 'Returned' | 'Rejec
   const r = wlaStore.get().find((x) => x.id === id)
   if (!r || r.status !== 'Pending Verification') return 'Only pending statements can be reviewed'
   if (r.uploadedBy === actorName()) return 'Maker-checker: you uploaded this statement'
-  if (decision === 'Accepted' && Object.values(review).some((v) => !v)) return 'All review checks must pass to accept — otherwise return or reject with a reason'
+  if (decision === 'Accepted' && Object.values(review).some((v) => !v))
+    return 'All review checks must pass to accept — otherwise return or reject with a reason'
   if (decision !== 'Accepted' && !reason.trim()) return `A reason is required to mark the statement ${decision}`
-  wlaStore.set((l) => l.map((x) => (x.id === id ? { ...x, status: decision, review, reason: reason.trim() || undefined, verifiedBy: actorName(), verifiedAt: nowIso(), history: [...x.history, { at: nowIso(), by: actorName(), action: decision, remark: reason.trim() || undefined }] } : x)))
-  emitWorkflow({ module: 'WLA Statement', event: decision === 'Accepted' ? 'Approve' : decision === 'Returned' ? 'Return' : 'Reject', refId: id, vars: { Record_ID: id, Site_ID: r.siteId, ATM_ID: r.atmId, Franchise_Name: r.franchiseName, Current_Status: decision } })
+  wlaStore.set((l) =>
+    l.map((x) =>
+      x.id === id
+        ? {
+            ...x,
+            status: decision,
+            review,
+            reason: reason.trim() || undefined,
+            verifiedBy: actorName(),
+            verifiedAt: nowIso(),
+            history: [...x.history, { at: nowIso(), by: actorName(), action: decision, remark: reason.trim() || undefined }],
+          }
+        : x,
+    ),
+  )
+  emitWorkflow({
+    module: 'WLA Statement',
+    event: decision === 'Accepted' ? 'Approve' : decision === 'Returned' ? 'Return' : 'Reject',
+    refId: id,
+    vars: { Record_ID: id, Site_ID: r.siteId, ATM_ID: r.atmId, Franchise_Name: r.franchiseName, Current_Status: decision },
+  })
   return null
 }
 
@@ -208,32 +370,88 @@ export function logWlaAccess(id: string, by: string, action: 'View' | 'Download'
   logAudit('WLA Statement', id, `Statement ${action.toLowerCase()}ed`, by)
 }
 
-export function exportWlaCsv(rows: WlaStatement[], name = 'wla-statement-master') {
-  downloadCsv(name, ['ID', 'Version', 'Replaces', 'Franchise', 'Site ID', 'ATM ID', 'WLA account', 'Bank', 'Period', 'File', 'Channel', 'Uploaded by', 'Uploaded at', 'Status', 'Reason', 'Verified by', 'Verified at'], rows.map((r) => [
-    r.id, String(r.version), r.replaces ?? '', r.franchiseName, r.siteId, r.atmId, r.wlaAccount, r.bank, r.period, r.file.name, r.channel, r.uploadedBy, r.uploadedAt, r.status, r.reason ?? '', r.verifiedBy ?? '', r.verifiedAt ?? '',
-  ]))
-}
-
 // ── API mode (backend /wla-statements) ───────────────────────────────────
 type ApiWla = {
-  wlaId: string; version: number; rootId: string; replaces?: string; replacedBy?: string; frId: string; franchiseName: string; siteId: string; atmId: string; wlaAccount: string; bank: string
-  period: string; periodFrom: string; periodTo: string; file: { fileId: string; name: string; size: number; mimeType?: string }; passwordProtected: boolean; readable: boolean
-  checks: { key: string; label: string; ok: boolean; note?: string }[]; channel: WlaStatement['channel']; uploadedBy: string; uploadedByName?: string; uploadedAt: string; status: WlaStatus
-  review?: WlaReviewCheck; reason?: string; remarks?: string; hitachiCode?: string; clDate?: string; actionTaken?: WlaAction; verifiedBy?: string; verifiedByName?: string; verifiedAt?: string; processedByName?: string; processedAt?: string
-  withdrawnByName?: string; withdrawnAt?: string; withdrawReason?: string
-  history?: { at: string; by: string; text: string }[]; access?: { at: string; by?: string; byName?: string; action: 'View' | 'Download' | 'Withdraw' }[]
+  wlaId: string
+  version: number
+  rootId: string
+  replaces?: string
+  replacedBy?: string
+  frId: string
+  franchiseName: string
+  siteId: string
+  atmId: string
+  wlaAccount: string
+  bank: string
+  period: string
+  periodFrom: string
+  periodTo: string
+  file: { fileId: string; name: string; size: number; mimeType?: string }
+  passwordProtected: boolean
+  readable: boolean
+  checks: { key: string; label: string; ok: boolean; note?: string }[]
+  channel: WlaStatement['channel']
+  uploadedBy: string
+  uploadedByName?: string
+  uploadedAt: string
+  status: WlaStatus
+  review?: WlaReviewCheck
+  reason?: string
+  remarks?: string
+  hitachiCode?: string
+  clDate?: string
+  actionTaken?: WlaAction
+  verifiedBy?: string
+  verifiedByName?: string
+  verifiedAt?: string
+  processedByName?: string
+  processedAt?: string
+  withdrawnByName?: string
+  withdrawnAt?: string
+  withdrawReason?: string
+  history?: { at: string; by: string; text: string }[]
+  access?: { at: string; by?: string; byName?: string; action: 'View' | 'Download' | 'Withdraw' }[]
 }
 
 export function fromApiWla(r: ApiWla): WlaStatement {
   return {
-    id: r.wlaId, version: r.version, rootId: r.rootId, replaces: r.replaces, replacedBy: r.replacedBy, frId: r.frId, franchiseName: r.franchiseName, siteId: r.siteId, atmId: r.atmId,
-    wlaAccount: r.wlaAccount, bank: r.bank, period: r.period, periodFrom: r.periodFrom, periodTo: r.periodTo,
+    id: r.wlaId,
+    version: r.version,
+    rootId: r.rootId,
+    replaces: r.replaces,
+    replacedBy: r.replacedBy,
+    frId: r.frId,
+    franchiseName: r.franchiseName,
+    siteId: r.siteId,
+    atmId: r.atmId,
+    wlaAccount: r.wlaAccount,
+    bank: r.bank,
+    period: r.period,
+    periodFrom: r.periodFrom,
+    periodTo: r.periodTo,
     file: { name: r.file?.name ?? '', size: r.file?.size ?? 0, type: (r.file?.name ?? '').split('.').pop()?.toLowerCase() ?? '' },
     fileId: r.file?.fileId,
-    passwordProtected: r.passwordProtected, readableFlag: r.readable, checks: (r.checks ?? []) as WlaCheck[], channel: r.channel,
-    uploadedBy: r.uploadedByName ?? r.uploadedBy, uploadedById: r.uploadedBy, uploadedAt: r.uploadedAt, status: r.status, review: r.review, reason: r.reason, remarks: r.remarks, hitachiCode: r.hitachiCode, clDate: r.clDate, actionTaken: r.actionTaken,
-    withdrawnBy: r.withdrawnByName, withdrawnAt: r.withdrawnAt, withdrawReason: r.withdrawReason,
-    verifiedBy: r.verifiedByName ?? r.verifiedBy, verifiedAt: r.verifiedAt, processedBy: r.processedByName, processedAt: r.processedAt,
+    passwordProtected: r.passwordProtected,
+    readableFlag: r.readable,
+    checks: (r.checks ?? []) as WlaCheck[],
+    channel: r.channel,
+    uploadedBy: r.uploadedByName ?? r.uploadedBy,
+    uploadedById: r.uploadedBy,
+    uploadedAt: r.uploadedAt,
+    status: r.status,
+    review: r.review,
+    reason: r.reason,
+    remarks: r.remarks,
+    hitachiCode: r.hitachiCode,
+    clDate: r.clDate,
+    actionTaken: r.actionTaken,
+    withdrawnBy: r.withdrawnByName,
+    withdrawnAt: r.withdrawnAt,
+    withdrawReason: r.withdrawReason,
+    verifiedBy: r.verifiedByName ?? r.verifiedBy,
+    verifiedAt: r.verifiedAt,
+    processedBy: r.processedByName,
+    processedAt: r.processedAt,
     history: (r.history ?? []).map((h) => ({ at: h.at, by: h.by, action: h.text })),
     access: (r.access ?? []).map((a) => ({ at: a.at, by: a.byName ?? a.by ?? '', action: a.action })),
   }
@@ -249,7 +467,11 @@ const upsertWla = (r: ApiWla) => {
 }
 
 /** Upload (API: POST /files → POST /wla-statements; mock: local). `raw` is the real File picked by the user. */
-export async function uploadWlaAsync(i: WlaUploadInput, channel: WlaStatement['channel'], raw?: File | null): Promise<{ error?: string; checks?: WlaCheck[]; rec?: WlaStatement }> {
+export async function uploadWlaAsync(
+  i: WlaUploadInput,
+  channel: WlaStatement['channel'],
+  raw?: File | null,
+): Promise<{ error?: string; checks?: WlaCheck[]; rec?: WlaStatement }> {
   if (!apiEnabled) return uploadWla(i, channel)
   const site = siteStore.get().sites.find((s) => s.siteId === i.siteId)
   if (!site) return { error: 'Select the site / ATM' }
@@ -260,8 +482,20 @@ export async function uploadWlaAsync(i: WlaUploadInput, channel: WlaStatement['c
   if (i.passwordProtected && !i.password?.trim()) return { error: 'Password-protected file: enter the password so CRM can open it' }
   try {
     const fileId = await uploadDoc(raw, { purpose: 'wla-statement', entity: 'WlaStatement' })
-    const r = await apiCall(() => post<ApiWla>('/wla-statements', { site: site.siteId, period: i.period, fileId, readable: i.readable, passwordProtected: i.passwordProtected, remarks: i.remarks.trim() || undefined, replacingId: i.replacingId,
-      hitachiCode: i.hitachiCode?.trim() || undefined, clDate: i.clDate || undefined, actionTaken: i.actionTaken || undefined }))
+    const r = await apiCall(() =>
+      post<ApiWla>('/wla-statements', {
+        site: site.siteId,
+        period: i.period,
+        fileId,
+        readable: i.readable,
+        passwordProtected: i.passwordProtected,
+        remarks: i.remarks.trim() || undefined,
+        replacingId: i.replacingId,
+        hitachiCode: i.hitachiCode?.trim() || undefined,
+        clDate: i.clDate || undefined,
+        actionTaken: i.actionTaken || undefined,
+      }),
+    )
     const rec = upsertWla(r)
     if (i.replacingId) void wlaLoader.reload()
     return { rec, checks: rec.checks }
@@ -271,11 +505,20 @@ export async function uploadWlaAsync(i: WlaUploadInput, channel: WlaStatement['c
   }
 }
 
-export async function reviewWlaAsync(id: string, decision: 'Accepted' | 'Returned' | 'Rejected', review: WlaReviewCheck, reason: string): Promise<string | null> {
+export async function reviewWlaAsync(
+  id: string,
+  decision: 'Accepted' | 'Returned' | 'Rejected',
+  review: WlaReviewCheck,
+  reason: string,
+): Promise<string | null> {
   if (!apiEnabled) return reviewWla(id, decision, review, reason)
   if (decision !== 'Accepted' && !reason.trim()) return `A reason is required to mark the statement ${decision}`
   try {
-    upsertWla(await apiCall(() => post<ApiWla>(`/wla-statements/${encodeURIComponent(id)}/review`, { decision, review, reason: reason.trim() || undefined })))
+    upsertWla(
+      await apiCall(() =>
+        post<ApiWla>(`/wla-statements/${encodeURIComponent(id)}/review`, { decision, review, reason: reason.trim() || undefined }),
+      ),
+    )
     return null
   } catch (e) {
     return (e as Error).message
@@ -325,7 +568,21 @@ export async function withdrawWlaAsync(id: string, reason: string): Promise<stri
     const r = wlaStore.get().find((x) => x.id === id)
     if (!r || !WLA_WITHDRAWABLE.includes(r.status)) return `A ${r?.status ?? 'missing'} statement can no longer be withdrawn`
     const by = actorName()
-    wlaStore.set((l) => l.map((x) => (x.id === id ? { ...x, status: 'Withdrawn' as const, withdrawnBy: by, withdrawnAt: nowIso(), withdrawReason: reason.trim(), history: [...x.history, { at: nowIso(), by, action: 'Withdrawn', remark: reason.trim() }], access: [...x.access, { at: nowIso(), by, action: 'Withdraw' as const }] } : x)))
+    wlaStore.set((l) =>
+      l.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              status: 'Withdrawn' as const,
+              withdrawnBy: by,
+              withdrawnAt: nowIso(),
+              withdrawReason: reason.trim(),
+              history: [...x.history, { at: nowIso(), by, action: 'Withdrawn', remark: reason.trim() }],
+              access: [...x.access, { at: nowIso(), by, action: 'Withdraw' as const }],
+            }
+          : x,
+      ),
+    )
     logAudit('WLA Statement', id, 'WLA statement withdrawn', reason.trim())
     return null
   }
@@ -337,7 +594,12 @@ export async function withdrawWlaAsync(id: string, reason: string): Promise<stri
   }
 }
 
-type ApiAccessLog = { total: number; views: number; downloads: number; items: { at: string; by?: string; byName?: string; action: 'View' | 'Download' | 'Withdraw'; channel?: string; frId?: string }[] }
+type ApiAccessLog = {
+  total: number
+  views: number
+  downloads: number
+  items: { at: string; by?: string; byName?: string; action: 'View' | 'Download' | 'Withdraw'; channel?: string; frId?: string }[]
+}
 /**
  * Staff oversight: GET /wla-statements/:id/access-log ({total, views, downloads, items} newest first). Reading it does
  * not add a View entry. Fills the record's access list (oldest first, as the local log). API mode only.
@@ -348,9 +610,4 @@ export async function loadWlaAccessLog(id: string) {
   const access = [...r.items].reverse().map((a) => ({ at: a.at, by: a.byName ?? a.by ?? '', action: a.action }))
   wlaStore.set((l) => l.map((x) => (x.id === id ? { ...x, access } : x)))
   return r
-}
-
-/** OCR suggestion for an uploaded file (always to be confirmed by the user). */
-export async function wlaOcrPreview(fileId: string) {
-  return apiCall(() => post<OcrPreview>('/wla-statements/ocr-preview', { fileId }))
 }

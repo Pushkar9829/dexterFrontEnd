@@ -1,8 +1,8 @@
 import { createStore } from '@/lib/store'
-import { apiEnabled, del, patch, post } from '@/lib/api'
-import { apiCall, createLoader, fetchAll } from '@/data/bizApi'
-import { isoToSlash, legalIsFranchisee, slashToIso, snOf } from '@/data/legalApi'
-import { franchiseNameOf, siteAt } from '@/lib/siteRef'
+import { apiEnabled } from '@/lib/api'
+import { createLoader, fetchAll } from './bizApi'
+import { isoToSlash, legalIsFranchisee, snOf } from './legalApi'
+import { franchiseNameOf, siteAt } from '@/lib/sites'
 
 export type PvcStatus = 'Active' | 'Pending' | 'Not Generated' | 'Signature Pending'
 
@@ -214,60 +214,20 @@ const pvcFromApi = (p: ApiPvc): PvcRecord => ({
   updatedAt: p.updatedAt,
 })
 
-function pvcToApi(p: Partial<PvcRecord>) {
-  const b: Record<string, unknown> = {}
-  const copy = ['siteLoi', 'franchiseName', 'model', 'status', 'fileId', 'fileName', 'remark'] as const
-  copy.forEach((k) => {
-    if (p[k] !== undefined) b[k] = p[k]
-  })
-  if (p.mobileNumber !== undefined) b.mobileNumber = (p.mobileNumber ?? '').replace(/[^\d+]/g, '').slice(-15)
-  if (p.email !== undefined) b.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) ? p.email : ''
-  if (p.pvcDate !== undefined) b.pvcDate = slashToIso(p.pvcDate)
-  if (p.expiryDate !== undefined) b.expiryDate = slashToIso(p.expiryDate)
-  if (p.fileSizeKb !== undefined) b.fileSizeKb = Math.max(0, Math.round(p.fileSizeKb))
-  return b
-}
-
 /** Hydration: staff GET /legal/pvc; Franchisee GET /my/legal/pvc (own franchise, read-only, deleted hidden). */
 export const pvcLoader = createLoader('PVC records', async () => {
   const items = await fetchAll<ApiPvc>(legalIsFranchisee() ? '/my/legal/pvc' : '/legal/pvc')
   pvcStore.set({ records: items.map(pvcFromApi) })
 })
 
-const upsert = (r: PvcRecord) => pvcStore.set((s) => ({ records: s.records.some((x) => x.id === r.id) ? s.records.map((x) => (x.id === r.id ? r : x)) : [r, ...s.records] }))
-
 export const usePvcRecords = () => {
   pvcLoader.use()
   return pvcStore.use()
 }
-export const usePvcLoad = () => pvcLoader.use()
-
-export function getPvcRecord(id: string): PvcRecord | undefined {
-  return pvcStore.get().records.find((r) => r.id === id || r.siteId === id)
-}
-
-/** Create. API mode: POST /legal/pvc (Site Master validated, audited). */
-export async function savePvcRecord(payload: Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>): Promise<PvcRecord> {
-  if (!apiEnabled || legalIsFranchisee()) return addPvcRecord(payload)
-  const r = await apiCall(() => post<ApiPvc>('/legal/pvc', { siteId: payload.siteId, ...pvcToApi(payload) }), 'Save failed')
-  const rec = pvcFromApi(r)
-  upsert(rec)
-  return rec
-}
-
-/** Update. API mode: PATCH /legal/pvc/:id. */
-export async function savePvcUpdate(id: string, payload: Partial<Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>>): Promise<boolean> {
-  if (!apiEnabled || legalIsFranchisee()) return updatePvcRecord(id, payload)
-  const r = await apiCall(() => patch<ApiPvc>(`/legal/pvc/${encodeURIComponent(id)}`, pvcToApi(payload)), 'Update failed')
-  upsert(pvcFromApi(r))
-  return true
-}
 
 // ───────────── Local (mock mode / franchise app) ─────────────
 
-export function addPvcRecord(
-  payload: Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>
-): PvcRecord {
+export function addPvcRecord(payload: Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>): PvcRecord {
   const current = pvcStore.get().records
   const nextSn = current.length > 0 ? Math.max(...current.map((r) => r.sn)) + 1 : 1
   const id = `PVC-${String(nextSn).padStart(3, '0')}`
@@ -289,10 +249,7 @@ export function addPvcRecord(
   return record
 }
 
-export function updatePvcRecord(
-  id: string,
-  payload: Partial<Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>>
-): boolean {
+export function updatePvcRecord(id: string, payload: Partial<Omit<PvcRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>>): boolean {
   const state = pvcStore.get()
   const exists = state.records.some((r) => r.id === id)
   if (!exists) return false
@@ -300,31 +257,7 @@ export function updatePvcRecord(
   const now = new Date().toISOString()
   pvcStore.set((s) => ({
     ...s,
-    records: s.records.map((r) =>
-      r.id === id ? { ...r, ...payload, updatedAt: now } : r
-    ),
-  }))
-
-  return true
-}
-
-/** Soft delete. API mode: DELETE /legal/pvc/:id {reason} (kept in the DB with deletedAt / deleteReason, audited). */
-export async function removePvcRecord(id: string, reason: string): Promise<boolean> {
-  if (!apiEnabled || legalIsFranchisee()) return deletePvcRecord(id)
-  await apiCall(() => del(`/legal/pvc/${encodeURIComponent(id)}`, { reason }), 'Delete failed')
-  pvcStore.set((s) => ({ ...s, records: s.records.filter((r) => r.id !== id) }))
-  return true
-}
-
-/** Local delete (mock mode). */
-export function deletePvcRecord(id: string): boolean {
-  const state = pvcStore.get()
-  const exists = state.records.some((r) => r.id === id)
-  if (!exists) return false
-
-  pvcStore.set((s) => ({
-    ...s,
-    records: s.records.filter((r) => r.id !== id),
+    records: s.records.map((r) => (r.id === id ? { ...r, ...payload, updatedAt: now } : r)),
   }))
 
   return true

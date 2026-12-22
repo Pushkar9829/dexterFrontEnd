@@ -5,7 +5,15 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { Fingerprint, KeyRound, LoaderCircle, Mail, MessageSquare, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
-import { logSecurity, updateAccount, usePolicy, useSecurity, type MfaMethod, type SecurityAccount, type SecurityPolicy } from '@/data/security'
+import {
+  logSecurity,
+  updateAccount,
+  usePolicy,
+  useSecurity,
+  type MfaMethod,
+  type SecurityAccount,
+  type SecurityPolicy,
+} from '@/data/security'
 import { Alert, AuthLayout, AuthTitle } from './AuthLayout'
 import { DevHint, OtpBoxes, OtpStep } from './parts'
 import {
@@ -25,14 +33,21 @@ import {
   verifyTotp,
   OTP_RESTRICT_MINUTES,
 } from './flow'
-import { useNow } from './useNow'
+import { useNow } from '@/lib/useNow'
 
 type Option = { method: MfaMethod; label: string; sub: string; Icon: typeof Mail; disabled?: string }
 
 function optionsFor(acc: SecurityAccount, policy: SecurityPolicy): Option[] {
   const list: Option[] = []
-  if (policy.emailOtpEnabled) list.push({ method: 'Email OTP', label: 'Email OTP', sub: `6-digit code to ${maskEmail(acc.email)}`, Icon: Mail })
-  if (policy.totpEnabled) list.push({ method: 'Authenticator (TOTP)', label: 'Authenticator app', sub: 'Google / Microsoft Authenticator code', Icon: Smartphone })
+  if (policy.emailOtpEnabled)
+    list.push({ method: 'Email OTP', label: 'Email OTP', sub: `6-digit code to ${maskEmail(acc.email)}`, Icon: Mail })
+  if (policy.totpEnabled)
+    list.push({
+      method: 'Authenticator (TOTP)',
+      label: 'Authenticator app',
+      sub: 'Google / Microsoft Authenticator code',
+      Icon: Smartphone,
+    })
   list.push({
     method: 'SMS OTP',
     label: 'SMS OTP',
@@ -69,7 +84,8 @@ function MockMfa() {
     navigate('/login', { replace: true })
   }
 
-  if (!acc.mfaEnrolled && policy.totpEnabled) return <TotpEnrol acc={acc} onDone={() => complete('Authenticator (TOTP) — new enrolment')} onFail={fail} onBack={back} />
+  if (!acc.mfaEnrolled && policy.totpEnabled)
+    return <TotpEnrol acc={acc} onDone={() => complete('Authenticator (TOTP) — new enrolment')} onFail={fail} onBack={back} />
 
   return (
     <AuthLayout panel="showcase">
@@ -87,10 +103,17 @@ function MockMfa() {
                 className={cn(
                   'flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all',
                   o.disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-70' : 'cursor-pointer',
-                  active ? 'border-[#0066FF] bg-blue-50/50 ring-4 ring-blue-500/10' : !o.disabled && 'border-slate-200 hover:border-blue-300',
+                  active
+                    ? 'border-[#0066FF] bg-blue-50/50 ring-4 ring-blue-500/10'
+                    : !o.disabled && 'border-slate-200 hover:border-blue-300',
                 )}
               >
-                <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-xl border', active ? 'border-blue-200 bg-white text-[#0066FF]' : 'border-slate-200 bg-white text-slate-500')}>
+                <span
+                  className={cn(
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-xl border',
+                    active ? 'border-blue-200 bg-white text-[#0066FF]' : 'border-slate-200 bg-white text-slate-500',
+                  )}
+                >
                   <o.Icon size={17} />
                 </span>
                 <span className="min-w-0">
@@ -107,9 +130,29 @@ function MockMfa() {
             Every MFA method is switched off in the security policy. Contact your Admin.
           </Alert>
         )}
-        {method === 'Email OTP' && <OtpStep key="email" purpose="mfa-email" account={acc} destination={maskEmail(acc.email)} onVerified={() => complete('Email OTP')} onFailure={fail} />}
-        {method === 'SMS OTP' && <OtpStep key="sms" purpose="mfa-sms" account={acc} destination={maskMobile(acc.mobile)} onVerified={() => complete('SMS OTP')} onFailure={fail} />}
-        {method === 'Authenticator (TOTP)' && <TotpForm key="totp" acc={acc} submitLabel="Verify & Continue" onOk={() => complete('Authenticator (TOTP)')} onFail={fail} />}
+        {method === 'Email OTP' && (
+          <OtpStep
+            key="email"
+            purpose="mfa-email"
+            account={acc}
+            destination={maskEmail(acc.email)}
+            onVerified={() => complete('Email OTP')}
+            onFailure={fail}
+          />
+        )}
+        {method === 'SMS OTP' && (
+          <OtpStep
+            key="sms"
+            purpose="mfa-sms"
+            account={acc}
+            destination={maskMobile(acc.mobile)}
+            onVerified={() => complete('SMS OTP')}
+            onFailure={fail}
+          />
+        )}
+        {method === 'Authenticator (TOTP)' && (
+          <TotpForm key="totp" acc={acc} submitLabel="Verify & Continue" onOk={() => complete('Authenticator (TOTP)')} onFail={fail} />
+        )}
         {method === 'Passkey' && <PasskeyStep acc={acc} onOk={() => complete('Passkey')} />}
 
         <div className="text-center">
@@ -124,7 +167,17 @@ function MockMfa() {
 }
 
 /** 6-digit authenticator code entry; each 30-second code works once. */
-function TotpForm({ acc, submitLabel, onOk, onFail }: { acc: SecurityAccount; submitLabel: string; onOk: () => void; onFail: (r: string) => void }) {
+function TotpForm({
+  acc,
+  submitLabel,
+  onOk,
+  onFail,
+}: {
+  acc: SecurityAccount
+  submitLabel: string
+  onOk: () => void
+  onFail: (r: string) => void
+}) {
   const now = useNow()
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
@@ -140,11 +193,17 @@ function TotpForm({ acc, submitLabel, onOk, onFail }: { acc: SecurityAccount; su
     setCode('')
     if (r === 'restricted') {
       setRestricted(otpRestrictedUntil(acc.id))
-      setMsg(`Too many incorrect codes. Verification is temporarily restricted for ${OTP_RESTRICT_MINUTES} minutes. Your Admin has been alerted.`)
+      setMsg(
+        `Too many incorrect codes. Verification is temporarily restricted for ${OTP_RESTRICT_MINUTES} minutes. Your Admin has been alerted.`,
+      )
       onFail('Authenticator attempt limit exceeded')
       return
     }
-    setMsg(r === 'used' ? 'This code was already used. Wait for the next code in your app.' : `Incorrect code. ${attemptsLeft('totp', acc.id)} attempt(s) left.`)
+    setMsg(
+      r === 'used'
+        ? 'This code was already used. Wait for the next code in your app.'
+        : `Incorrect code. ${attemptsLeft('totp', acc.id)} attempt(s) left.`,
+    )
     onFail(r === 'used' ? 'Authenticator code reused' : 'Wrong authenticator code')
   }
 
@@ -222,7 +281,12 @@ function MockQr({ seed }: { seed: string }) {
       if (f.inside ? f.on : parseInt(mockHash(`${seed}:${x}:${y}`).slice(0, 2), 16) % 2 === 0) cells.push([x, y])
     }
   return (
-    <svg viewBox={`-1 -1 ${N + 2} ${N + 2}`} className="h-36 w-36 rounded-lg border border-slate-200 bg-white" role="img" aria-label="Authenticator QR code (demo)">
+    <svg
+      viewBox={`-1 -1 ${N + 2} ${N + 2}`}
+      className="h-36 w-36 rounded-lg border border-slate-200 bg-white"
+      role="img"
+      aria-label="Authenticator QR code (demo)"
+    >
       {cells.map(([x, y]) => (
         <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#0B2A6B" />
       ))}
@@ -231,16 +295,33 @@ function MockQr({ seed }: { seed: string }) {
 }
 
 /** First-time MFA enrolment: scan QR / enter key, then confirm one code. */
-function TotpEnrol({ acc, onDone, onFail, onBack }: { acc: SecurityAccount; onDone: () => void; onFail: (r: string) => void; onBack: () => void }) {
+function TotpEnrol({
+  acc,
+  onDone,
+  onFail,
+  onBack,
+}: {
+  acc: SecurityAccount
+  onDone: () => void
+  onFail: (r: string) => void
+  onBack: () => void
+}) {
   const secret = totpSecret(acc.id)
   const grouped = secret.match(/.{1,4}/g)?.join(' ') ?? secret
   const confirm = () => {
-    updateAccount(acc.id, { mfaEnrolled: true, mfaMethod: 'Authenticator (TOTP)' }, { actor: acc.name, action: 'MFA enrolled', detail: 'Authenticator app (TOTP)' })
+    updateAccount(
+      acc.id,
+      { mfaEnrolled: true, mfaMethod: 'Authenticator (TOTP)' },
+      { actor: acc.name, action: 'MFA enrolled', detail: 'Authenticator app (TOTP)' },
+    )
     onDone()
   }
   return (
     <AuthLayout panel="showcase">
-      <AuthTitle title="Set up two-step verification" sub={<>Two-factor authentication is mandatory for {String(acc.role)}. Link an authenticator app to finish signing in.</>} />
+      <AuthTitle
+        title="Set up two-step verification"
+        sub={<>Two-factor authentication is mandatory for {String(acc.role)}. Link an authenticator app to finish signing in.</>}
+      />
       <div className="space-y-4">
         <ol className="space-y-1 text-[12.5px] text-slate-600">
           <li>1. Open Google Authenticator or Microsoft Authenticator on your phone.</li>

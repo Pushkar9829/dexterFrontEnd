@@ -53,7 +53,10 @@ function MockSessionConflict() {
         {others.length > 0 ? (
           <div className="space-y-2">
             {others.map((s) => (
-              <div key={s.id} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-[12px] text-slate-600">
+              <div
+                key={s.id}
+                className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-[12px] text-slate-600"
+              >
                 <Monitor size={18} className="mt-0.5 shrink-0 text-[#0066FF]" />
                 <div className="min-w-0">
                   <div className="font-bold text-slate-800">
@@ -102,7 +105,8 @@ function MockSessionConflict() {
         ) : (
           <>
             <Alert tone="error" title="Access blocked">
-              Sign out on the other system first, or ask your Admin to terminate that session. This attempt has been reported as a second-system login.
+              Sign out on the other system first, or ask your Admin to terminate that session. This attempt has been reported as a
+              second-system login.
             </Alert>
             <Button variant="secondary" size="lg" block onClick={advance}>
               <RefreshCw size={18} /> I have signed out there — try again

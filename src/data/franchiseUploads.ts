@@ -1,7 +1,7 @@
 // Franchise uploads (mobile Upload Center + Legal › KYC) — backend /franchise-uploads.
 // The franchise submits with a real file (POST /files first); CRM / Operations verify on the web
 // (Operations › Franchise Uploads). Mock mode (no backend) keeps the old local-only lists in pages/mobile.
-import { apiEnabled, get, post, uploadFile } from '@/lib/api'
+import { apiEnabled, post, uploadFile } from '@/lib/api'
 import { createStore } from '@/lib/store'
 import { apiCall } from './opsApi'
 import { createLoader, fetchAll } from './bizApi'
@@ -56,24 +56,21 @@ export type NewFranchiseUpload = {
 export async function submitFranchiseUpload(d: NewFranchiseUpload): Promise<FranchiseUpload> {
   if (!apiEnabled) throw new Error('Franchise uploads need the backend')
   const u = await apiCall(async () => {
-    const { fileId } = await uploadFile(d.file, { purpose: d.kind === 'KYC' ? 'franchise-kyc' : 'franchise-upload', entity: 'FranchiseUpload' })
+    const { fileId } = await uploadFile(d.file, {
+      purpose: d.kind === 'KYC' ? 'franchise-kyc' : 'franchise-upload',
+      entity: 'FranchiseUpload',
+    })
     return post<FranchiseUpload>('/franchise-uploads', {
-      kind: d.kind, siteId: d.siteId || undefined, category: d.category, title: d.title ?? '', remarks: d.remarks ?? '', docType: d.docType ?? '', docNumber: d.docNumber ?? '', fileId,
+      kind: d.kind,
+      siteId: d.siteId || undefined,
+      category: d.category,
+      title: d.title ?? '',
+      remarks: d.remarks ?? '',
+      docType: d.docType ?? '',
+      docNumber: d.docNumber ?? '',
+      fileId,
     })
   }, 'Upload failed')
-  put(u)
-  return u
-}
-
-/** CRM / Operations decision. Reject needs a reason (server-enforced). */
-export async function reviewFranchiseUpload(uploadId: string, decision: 'Approved' | 'Rejected', remark = ''): Promise<FranchiseUpload> {
-  const u = await apiCall(() => post<FranchiseUpload>(`/franchise-uploads/${encodeURIComponent(uploadId)}/review`, { decision, remark }), 'Review failed')
-  put(u)
-  return u
-}
-
-export const fetchFranchiseUpload = async (uploadId: string) => {
-  const u = await get<FranchiseUpload>(`/franchise-uploads/${encodeURIComponent(uploadId)}`)
   put(u)
   return u
 }

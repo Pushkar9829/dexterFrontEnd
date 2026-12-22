@@ -1,24 +1,18 @@
 // Franchise network + Master Data (site master) — shared model for the
 // "Franchise & Master Data Management" spec (20.11.2026).
 // Mock only: everything lives in localStorage via createStore until the backend exists.
+import { rng } from '@/lib/helpers'
 import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
 import { onLiveChange } from '@/lib/live'
 import { getSession } from '@/lib/auth'
 import { ApiError, apiEnabled, get, patch as apiPatch, post, put } from '@/lib/api'
-import { toast } from '@/components/ui/Toast'
+import { toast } from '@/lib/toast'
 import { franchiseStore, STATE_CODE, type Franchise, type Tier } from './franchises'
 import { LOCATIONS } from './applications'
 
 // ── helpers ──────────────────────────────────────────────────────────────
-function rng(seed: number) {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
-const pick = <T,>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)]
+const pick = <T>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)]
 export const nowIso = () => new Date().toISOString()
 let seq = 0
 export const uid = (p: string) => `${p}-${Date.now().toString(36).toUpperCase()}${(seq++).toString(36).toUpperCase()}`
@@ -26,28 +20,93 @@ export const CURRENT_ACTOR = 'Paras Dubey'
 
 // ── Category masters (Admin can add more) — spec §8 ──────────────────────
 export type CategoryKey =
-  | 'projectTypes' | 'plans' | 'siteTypes' | 'settlementTypes' | 'machineTypes' | 'engineerTypes' | 'tisCreatedBy'
-  | 'banks' | 'bankBranches' | 'craAgencies' | 'vendors' | 'states' | 'districts' | 'cities' | 'payeeAccounts'
-export type CategoryItem = { code: string; name: string; description?: string; category?: string; active: boolean; contact?: string; mobile?: string; email?: string; gstin?: string; amount?: number }
+  | 'projectTypes'
+  | 'plans'
+  | 'siteTypes'
+  | 'settlementTypes'
+  | 'machineTypes'
+  | 'engineerTypes'
+  | 'tisCreatedBy'
+  | 'banks'
+  | 'bankBranches'
+  | 'craAgencies'
+  | 'vendors'
+  | 'states'
+  | 'districts'
+  | 'cities'
+  | 'payeeAccounts'
+export type CategoryItem = {
+  code: string
+  name: string
+  description?: string
+  category?: string
+  active: boolean
+  contact?: string
+  mobile?: string
+  email?: string
+  gstin?: string
+  amount?: number
+}
 export type Categories = Record<CategoryKey, CategoryItem[]>
 
 /** `parent` = what the item's `category` field holds for dependent masters (district → state, branch → bank …); `auto` = code generated when left blank. */
-export const CATEGORY_META: Record<CategoryKey, { title: string; sub: string; withCategory?: boolean; parent?: string; auto?: boolean; upload?: string }> = {
+export const CATEGORY_META: Record<
+  CategoryKey,
+  { title: string; sub: string; withCategory?: boolean; parent?: string; auto?: boolean; upload?: string }
+> = {
   projectTypes: { title: 'Project Type', sub: 'HPY, XYZ, BANK and other project types (§8.1)' },
-  plans: { title: 'Plan Type', sub: 'Plan ID, plan name, plan category and the plan’s Security Deposit amount — the Required SD is checked against it (§8.2, UAT 07.12 §2)', withCategory: true },
+  plans: {
+    title: 'Plan Type',
+    sub: 'Plan ID, plan name, plan category and the plan’s Security Deposit amount — the Required SD is checked against it (§8.2, UAT 07.12 §2)',
+    withCategory: true,
+  },
   siteTypes: { title: 'Type of Sites', sub: 'FFM / SF / CRA / BM — links project, investment, finance and operations workflow (§8.3)' },
   settlementTypes: { title: 'Account / Settlement Type', sub: 'WLA Account, Axis Indent, ICICI Bank (§8.4)' },
   machineTypes: { title: 'ATM Machine Type', sub: 'NCR, Perto, CRM (§8.5)' },
   engineerTypes: { title: 'Engineer Type', sub: 'ATM / UPS / Network (§12.1)' },
   tisCreatedBy: { title: 'TIS Created By', sub: 'Franchise, Master Franchise, WLA Operator, Other (§16)' },
-  states: { title: 'States', sub: 'State list for onboarding — empty = built-in list of all states / UTs (UAT 06.12 §1)', auto: true, upload: 'State' },
-  districts: { title: 'Districts', sub: 'District → State mapping; selecting a state shows only its districts (UAT 06.12 §1)', parent: 'State', auto: true, upload: 'State, District' },
-  cities: { title: 'Cities', sub: 'City → State | District mapping (UAT 06.12 §1)', parent: 'State|District', auto: true, upload: 'State, District, City' },
-  banks: { title: 'Banks', sub: 'Bank list for bank dropdowns — empty = built-in list of Indian banks (UAT 06.12 §6)', auto: true, upload: 'Bank' },
-  bankBranches: { title: 'Bank Branches', sub: 'Branch → Bank mapping; selecting a bank shows its branches (UAT 06.12 §9–10)', parent: 'Bank', auto: true, upload: 'Bank, Branch' },
+  states: {
+    title: 'States',
+    sub: 'State list for onboarding — empty = built-in list of all states / UTs (UAT 06.12 §1)',
+    auto: true,
+    upload: 'State',
+  },
+  districts: {
+    title: 'Districts',
+    sub: 'District → State mapping; selecting a state shows only its districts (UAT 06.12 §1)',
+    parent: 'State',
+    auto: true,
+    upload: 'State, District',
+  },
+  cities: {
+    title: 'Cities',
+    sub: 'City → State | District mapping (UAT 06.12 §1)',
+    parent: 'State|District',
+    auto: true,
+    upload: 'State, District, City',
+  },
+  banks: {
+    title: 'Banks',
+    sub: 'Bank list for bank dropdowns — empty = built-in list of Indian banks (UAT 06.12 §6)',
+    auto: true,
+    upload: 'Bank',
+  },
+  bankBranches: {
+    title: 'Bank Branches',
+    sub: 'Branch → Bank mapping; selecting a bank shows its branches (UAT 06.12 §9–10)',
+    parent: 'Bank',
+    auto: true,
+    upload: 'Bank, Branch',
+  },
   craAgencies: { title: 'CRA Agencies', sub: 'Registered CRA agencies (UAT 06.12 §8)', auto: true, upload: 'Agency' },
   vendors: { title: 'Vendors', sub: 'Registered vendors for "Source By"; a unique vendor code is generated (UAT 06.12 §12)', auto: true },
-  payeeAccounts: { title: 'HPY / vendor accounts', sub: 'Account numbers a Security Deposit is paid into: HPY and other vendors, listed by vendor category (UAT 07.12 §1)', parent: 'Vendor category', auto: true, upload: 'Vendor category, Account number' },
+  payeeAccounts: {
+    title: 'HPY / vendor accounts',
+    sub: 'Account numbers a Security Deposit is paid into: HPY and other vendors, listed by vendor category (UAT 07.12 §1)',
+    parent: 'Vendor category',
+    auto: true,
+    upload: 'Vendor category, Account number',
+  },
 }
 
 const seedCategories = (): Categories => ({
@@ -100,9 +159,23 @@ const seedCategories = (): Categories => ({
 })
 export const categoryStore = createStore<Categories>('dexter.categories.v1', seedCategories)
 export const useCategories = () => categoryStore.use()
-const toItem = (c: CategoryItem): CategoryItem => ({ code: c.code, name: c.name, description: c.description, category: c.category, active: c.active ?? true, contact: c.contact, mobile: c.mobile, email: c.email, gstin: c.gstin, amount: c.amount })
+const toItem = (c: CategoryItem): CategoryItem => ({
+  code: c.code,
+  name: c.name,
+  description: c.description,
+  category: c.category,
+  active: c.active ?? true,
+  contact: c.contact,
+  mobile: c.mobile,
+  email: c.email,
+  gstin: c.gstin,
+  amount: c.amount,
+})
 /** Adds a master item; resolves with the saved item (its generated code) or undefined when it failed. */
-export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'active' | 'code'> & { code?: string }): Promise<CategoryItem | undefined> {
+export function addCategoryItem(
+  key: CategoryKey,
+  item: Omit<CategoryItem, 'active' | 'code'> & { code?: string },
+): Promise<CategoryItem | undefined> {
   if (apiEnabled) {
     return post<CategoryItem>(`/categories/${key}`, { ...item, code: item.code || undefined })
       .then((c) => {
@@ -116,7 +189,20 @@ export function addCategoryItem(key: CategoryKey, item: Omit<CategoryItem, 'acti
       })
   }
   const list = categoryStore.get()[key] ?? []
-  const prefix = ({ banks: 'BNK', bankBranches: 'BR', craAgencies: 'CRA', vendors: 'VEN', states: 'ST', districts: 'DT', cities: 'CT', plans: 'PL', payeeAccounts: 'PA' } as Partial<Record<CategoryKey, string>>)[key] ?? 'IT'
+  const prefix =
+    (
+      {
+        banks: 'BNK',
+        bankBranches: 'BR',
+        craAgencies: 'CRA',
+        vendors: 'VEN',
+        states: 'ST',
+        districts: 'DT',
+        cities: 'CT',
+        plans: 'PL',
+        payeeAccounts: 'PA',
+      } as Partial<Record<CategoryKey, string>>
+    )[key] ?? 'IT'
   const code = (key !== 'vendors' && item.code) || `${prefix}-${String(list.length + 1).padStart(4, '0')}`
   const it = { ...item, code, active: true }
   categoryStore.set((c) => ({ ...c, [key]: [...(c[key] ?? []), it] }))
@@ -132,7 +218,9 @@ export async function bulkAddCategoryItems(key: CategoryKey, rows: { name: strin
   }
   let added = 0
   for (const row of rows) {
-    const have = (categoryStore.get()[key] ?? []).some((x) => x.name.toLowerCase() === row.name.toLowerCase() && (x.category ?? '').toLowerCase() === (row.category ?? '').toLowerCase())
+    const have = (categoryStore.get()[key] ?? []).some(
+      (x) => x.name.toLowerCase() === row.name.toLowerCase() && (x.category ?? '').toLowerCase() === (row.category ?? '').toLowerCase(),
+    )
     if (have) continue
     await addCategoryItem(key, row)
     added++
@@ -142,7 +230,9 @@ export async function bulkAddCategoryItems(key: CategoryKey, rows: { name: strin
 export function toggleCategoryItem(key: CategoryKey, code: string) {
   if (apiEnabled) {
     post<CategoryItem>(`/categories/${key}/${encodeURIComponent(code)}/toggle`)
-      .then((c) => categoryStore.set((cs) => ({ ...cs, [key]: (cs[key] ?? []).map((x) => (x.code === code ? { ...x, active: c.active } : x)) })))
+      .then((c) =>
+        categoryStore.set((cs) => ({ ...cs, [key]: (cs[key] ?? []).map((x) => (x.code === code ? { ...x, active: c.active } : x)) })),
+      )
       .catch((e: Error) => toast(e.message || 'Could not change the category item.', 'error'))
     return
   }
@@ -151,8 +241,34 @@ export function toggleCategoryItem(key: CategoryKey, code: string) {
 }
 
 // ── People: team leaders, engineers, managers / RM ───────────────────────
-export type Person = { id: string; name: string; mobile: string; email: string; empCode?: string; department?: string; reportingManager?: string; type?: string }
-const FIRST = ['Amit', 'Rahul', 'Suresh', 'Vikas', 'Neha', 'Pooja', 'Rakesh', 'Sanjay', 'Deepak', 'Anil', 'Kavita', 'Manoj', 'Ritu', 'Ajay', 'Sunil', 'Kiran']
+export type Person = {
+  id: string
+  name: string
+  mobile: string
+  email: string
+  empCode?: string
+  department?: string
+  reportingManager?: string
+  type?: string
+}
+const FIRST = [
+  'Amit',
+  'Rahul',
+  'Suresh',
+  'Vikas',
+  'Neha',
+  'Pooja',
+  'Rakesh',
+  'Sanjay',
+  'Deepak',
+  'Anil',
+  'Kavita',
+  'Manoj',
+  'Ritu',
+  'Ajay',
+  'Sunil',
+  'Kiran',
+]
 const LAST = ['Sharma', 'Verma', 'Singh', 'Yadav', 'Gupta', 'Patel', 'Kumar', 'Mishra', 'Joshi', 'Chauhan', 'Rao', 'Nair']
 function people(prefix: string, n: number, seed: number, extra: (r: () => number, i: number) => Partial<Person> = () => ({})): Person[] {
   const r = rng(seed)
@@ -169,11 +285,23 @@ function people(prefix: string, n: number, seed: number, extra: (r: () => number
 }
 export const TEAM_LEADERS = people('TL', 8, 5, () => ({ department: 'Field Operations' }))
 export const ENGINEERS = people('ENG', 24, 7, (r) => ({ type: pick(r, ['ATM', 'UPS', 'Network'] as const) }))
-export const MANAGERS = people('RM', 10, 9, (r, i) => ({ empCode: `DX-EMP-${2040 + i}`, department: pick(r, ['Project', 'Operations', 'CRM']), reportingManager: 'Meera Iyer' }))
+export const MANAGERS = people('RM', 10, 9, (r, i) => ({
+  empCode: `DX-EMP-${2040 + i}`,
+  department: pick(r, ['Project', 'Operations', 'CRM']),
+  reportingManager: 'Meera Iyer',
+}))
 
 // ── Hierarchy & entity — spec §1, §3, §5, §24.2 ──────────────────────────
 export type EntityType = 'Individual' | 'Partnership' | 'Private Limited' | 'Firm' | 'Proprietorship' | 'LLP' | 'Public Limited'
-export const ENTITY_TYPES: EntityType[] = ['Individual', 'Proprietorship', 'Partnership', 'LLP', 'Private Limited', 'Public Limited', 'Firm']
+export const ENTITY_TYPES: EntityType[] = [
+  'Individual',
+  'Proprietorship',
+  'Partnership',
+  'LLP',
+  'Private Limited',
+  'Public Limited',
+  'Firm',
+]
 export const ENTITY_DOCS: Record<EntityType, string[]> = {
   Individual: ['PAN', 'KYC (Aadhaar / permitted)'],
   Partnership: ['Partnership Deed', 'PAN', 'KYC'],
@@ -190,7 +318,16 @@ export const COMPANY: ParentRef = { kind: 'Company', id: 'DEXTER', name: 'Dexter
 export type NetworkStatus = 'Draft' | 'Pending Approval' | 'Active' | 'Inactive' | 'Hold' | 'Suspended' | 'Exited'
 export const NETWORK_STATUSES: NetworkStatus[] = ['Draft', 'Pending Approval', 'Active', 'Inactive', 'Hold', 'Suspended', 'Exited']
 
-export type MappingHistory = { id: string; from?: ParentRef; to: ParentRef; at: string; by: string; approvedBy?: string; reason: string; transferId?: string }
+export type MappingHistory = {
+  id: string
+  from?: ParentRef
+  to: ParentRef
+  at: string
+  by: string
+  approvedBy?: string
+  reason: string
+  transferId?: string
+}
 export type NetworkNode = {
   frId: string // franchise id (FR-xx-xxxxx) — works for SMF / MF / FR
   tier: Tier
@@ -210,7 +347,7 @@ export type NetworkNode = {
 }
 export type NetworkState = { nodes: Record<string, NetworkNode> }
 
-const TIER_CODE: Record<Tier, string> = { 'Super Master': 'SMF', Master: 'MF', Franchise: 'FR' }
+export const TIER_CODE: Record<Tier, string> = { 'Super Master': 'SMF', Master: 'MF', Franchise: 'FR' }
 export const tierCode = (t: Tier) => TIER_CODE[t]
 
 function seedNetwork(): NetworkState {
@@ -247,7 +384,9 @@ function seedNetwork(): NetworkState {
       nocPending: r() < 0.06,
       reportingManager: pick(r, MANAGERS).name,
       assignedTeam: pick(r, ['CRM North', 'CRM West', 'CRM South', 'CRM East']),
-      history: [{ id: uid('MAP'), to: parent, at: ad.toISOString(), by: 'CRM Team', approvedBy: 'Admin', reason: 'Initial onboarding mapping' }],
+      history: [
+        { id: uid('MAP'), to: parent, at: ad.toISOString(), by: 'CRM Team', approvedBy: 'Admin', reason: 'Initial onboarding mapping' },
+      ],
       entityHistory: [],
     }
   })
@@ -261,9 +400,21 @@ export function nodeOf(f: Franchise): NetworkNode {
   const n = networkStore.get().nodes[f.id]
   if (n) return n
   const node: NetworkNode = {
-    frId: f.id, tier: f.tier, code: `${TIER_CODE[f.tier]}-NEW`, partnerCode: '—', entity: 'Individual', parent: COMPANY, status: 'Pending Approval',
-    agreementNo: '', agreementDate: '', agreementValidTill: '', nocPending: false, reportingManager: '', assignedTeam: '',
-    history: [{ id: uid('MAP'), to: COMPANY, at: nowIso(), by: CURRENT_ACTOR, reason: 'Created' }], entityHistory: [],
+    frId: f.id,
+    tier: f.tier,
+    code: `${TIER_CODE[f.tier]}-NEW`,
+    partnerCode: '—',
+    entity: 'Individual',
+    parent: COMPANY,
+    status: 'Pending Approval',
+    agreementNo: '',
+    agreementDate: '',
+    agreementValidTill: '',
+    nocPending: false,
+    reportingManager: '',
+    assignedTeam: '',
+    history: [{ id: uid('MAP'), to: COMPANY, at: nowIso(), by: CURRENT_ACTOR, reason: 'Created' }],
+    entityHistory: [],
   }
   networkStore.set((s) => ({ nodes: { ...s.nodes, [f.id]: node } }))
   return node
@@ -277,7 +428,13 @@ export function remapParent(frId: string, to: ParentRef, reason: string, opts: {
   if (!node) return
   const h: MappingHistory = { id: uid('MAP'), from: node.parent, to, at: nowIso(), by: CURRENT_ACTOR, reason, ...opts }
   updateNode(frId, { parent: to, history: [h, ...node.history] })
-  logMasterAudit({ entity: 'Hierarchy', ref: frId, action: 'Parent mapping changed', before: `${node.parent.kind} ${node.parent.name}`, after: `${to.kind} ${to.name}` })
+  logMasterAudit({
+    entity: 'Hierarchy',
+    ref: frId,
+    action: 'Parent mapping changed',
+    before: `${node.parent.kind} ${node.parent.name}`,
+    after: `${to.kind} ${to.name}`,
+  })
 }
 /** Children of a parent (MFs under an SMF, FRs under an MF, …). */
 export const childrenOf = (s: NetworkState, parentId: string) => Object.values(s.nodes).filter((n) => n.parent.id === parentId)
@@ -304,7 +461,11 @@ export type StepState = { status: StepStatus; assignedTo: string; since: string;
 
 export type LegalDocKey = 'LOI' | 'Affidavit' | 'Agreement' | 'KYC' | 'PVC'
 export const LEGAL_SEQUENCE: LegalDocKey[] = ['LOI', 'Affidavit', 'Agreement', 'KYC', 'PVC']
-export type LegalTrack = { upload: 'Uploaded' | 'Pending'; verification: 'Pending' | 'Verified' | 'Rejected' | 'Re-upload Required'; final: 'Complete' | 'Pending' }
+export type LegalTrack = {
+  upload: 'Uploaded' | 'Pending'
+  verification: 'Pending' | 'Verified' | 'Rejected' | 'Re-upload Required'
+  final: 'Complete' | 'Pending'
+}
 
 export type AccountMapping = {
   type: string // settlement type code
@@ -319,31 +480,105 @@ export type AccountMapping = {
 }
 export type PayoutMapping = { bank: string; accountNo: string; ifsc: string; status: 'Mapped' | 'Pending' }
 /** Pending payout-mapping change (API: PUT /sites/:id/payout → 202). The current mapping stays in force until approved. */
-export type PayoutRequest = { bank: string; accountNo: string; ifsc: string; status: 'Pending'; requestedBy?: string; requestedByName?: string; requestedAt?: string }
+export type PayoutRequest = {
+  bank: string
+  accountNo: string
+  ifsc: string
+  status: 'Pending'
+  requestedBy?: string
+  requestedByName?: string
+  requestedAt?: string
+}
 /** Pending settlement-status change (API: POST /sites/:id/account/settlement). */
-export type SettlementRequest = { to: AccountMapping['settlement']; reason: string; requestedBy?: string; requestedByName?: string; requestedAt?: string }
-export type SettlementChange = { from: string; to: string; reason?: string; requestedByName?: string; requestedAt?: string; decision: 'Approved' | 'Rejected'; decidedByName?: string; decidedAt?: string; remark?: string }
+export type SettlementRequest = {
+  to: AccountMapping['settlement']
+  reason: string
+  requestedBy?: string
+  requestedByName?: string
+  requestedAt?: string
+}
+export type SettlementChange = {
+  from: string
+  to: string
+  reason?: string
+  requestedByName?: string
+  requestedAt?: string
+  decision: 'Approved' | 'Rejected'
+  decidedByName?: string
+  decidedAt?: string
+  remark?: string
+}
 export type EngineerAssignment = { engineerId: string; name: string; mobile: string; type: string; assignedOn: string; assignedBy: string }
-export type ManagerAssignment = { managerId: string; name: string; empCode: string; mobile: string; email: string; department: string; reportingManager: string; mappedOn: string }
+export type ManagerAssignment = {
+  managerId: string
+  name: string
+  empCode: string
+  mobile: string
+  email: string
+  department: string
+  reportingManager: string
+  mappedOn: string
+}
 /** UAT 08.12 §7.2: the TIS works (Back Room / Cabinet model decides which of the two applies). */
 export const TIS_WORKS = [
-  { key: 'backRoom', label: 'Back Room' }, { key: 'stand', label: 'Stand' }, { key: 'cabinet', label: 'Cabinet' }, { key: 'frontDoor', label: 'Front Door' },
-  { key: 'civil', label: 'Civil Work' }, { key: 'paint', label: 'Paint' }, { key: 'electrical', label: 'Electrical' },
+  { key: 'backRoom', label: 'Back Room' },
+  { key: 'stand', label: 'Stand' },
+  { key: 'cabinet', label: 'Cabinet' },
+  { key: 'frontDoor', label: 'Front Door' },
+  { key: 'civil', label: 'Civil Work' },
+  { key: 'paint', label: 'Paint' },
+  { key: 'electrical', label: 'Electrical' },
 ] as const
 export type TisWorkKey = (typeof TIS_WORKS)[number]['key']
 export const TIS_WORK_STATUSES = ['Pending', 'In Progress', 'Completed', 'N/A'] as const
 /** Client 08.12.2026: one photo per work row (replaces the free TIS photo counter). */
-export type TisWork = { status: (typeof TIS_WORK_STATUSES)[number]; vendor?: string; remark?: string; photoFileId?: string; photoName?: string }
+export type TisWork = {
+  status: (typeof TIS_WORK_STATUSES)[number]
+  vendor?: string
+  remark?: string
+  photoFileId?: string
+  photoName?: string
+}
 /** UAT 08.12 §7.1: Site Feasibility Report — inspection + report; the TIS vendor is assigned from it. */
-export type SfrDetails = { status: 'Pending' | 'Done'; inspectedOn?: string; inspectedBy?: string; reportFileId?: string; reportName?: string; vendor?: string; remark?: string }
-export type TisDetails = { createdBy: string; otherName?: string; responsible: string; createdOn: string; photos: number; verification: 'Pending' | 'Verified' | 'Rejected'; verifiedBy?: string; remarks?: string; /** client 09.12: TIS closed on this date (replaces verify / verified by / remarks / SFR) */ closedOn?: string; model?: 'Back Room' | 'Cabinet'; sfr?: SfrDetails; works?: Partial<Record<TisWorkKey, TisWork>> }
+export type SfrDetails = {
+  status: 'Pending' | 'Done'
+  inspectedOn?: string
+  inspectedBy?: string
+  reportFileId?: string
+  reportName?: string
+  vendor?: string
+  remark?: string
+}
+export type TisDetails = {
+  createdBy: string
+  otherName?: string
+  responsible: string
+  createdOn: string
+  photos: number
+  verification: 'Pending' | 'Verified' | 'Rejected'
+  verifiedBy?: string
+  remarks?: string
+  /** client 09.12: TIS closed on this date (replaces verify / verified by / remarks / SFR) */ closedOn?: string
+  model?: 'Back Room' | 'Cabinet'
+  sfr?: SfrDetails
+  works?: Partial<Record<TisWorkKey, TisWork>>
+}
 /** Works that apply for the chosen model (same rule as the backend). */
 /** Works that apply for the chosen model (same rule as the backend): Cabinet → no Back Room / Stand; Back Room → no Cabinet. */
-export const tisWorksFor = (model?: TisDetails['model']) => TIS_WORKS.filter((w) => !(model === 'Back Room' && w.key === 'cabinet') && !(model === 'Cabinet' && (w.key === 'backRoom' || w.key === 'stand')))
+export const tisWorksFor = (model?: TisDetails['model']) =>
+  TIS_WORKS.filter(
+    (w) => !(model === 'Back Room' && w.key === 'cabinet') && !(model === 'Cabinet' && (w.key === 'backRoom' || w.key === 'stand')),
+  )
 /** Body of PUT /sites/:id/tis — every field, so a save never drops the SFR / works recorded elsewhere. */
 export const tisBody = (t: TisDetails) => ({
-  createdBy: t.createdBy, otherName: t.otherName || undefined, responsible: t.responsible, createdOn: t.createdOn.slice(0, 10), photos: t.photos,
-  closedOn: t.closedOn || undefined, model: t.model, works: t.works,
+  createdBy: t.createdBy,
+  otherName: t.otherName || undefined,
+  responsible: t.responsible,
+  createdOn: t.createdOn.slice(0, 10),
+  photos: t.photos,
+  closedOn: t.closedOn || undefined,
+  model: t.model,
+  works: t.works,
 })
 
 export type Site = {
@@ -395,7 +630,10 @@ export const deptUsers = DEPT_USERS
 
 function seedSites(): SiteState {
   const r = rng(33)
-  const frs = franchiseStore.get().filter((f) => f.tier === 'Franchise').slice(0, 140)
+  const frs = franchiseStore
+    .get()
+    .filter((f) => f.tier === 'Franchise')
+    .slice(0, 140)
   const cats = seedCategories()
   const sites: Site[] = []
   let siteNo = 1
@@ -413,11 +651,22 @@ function seedSites(): SiteState {
         if (i < doneCount) status = 'Completed'
         else if (i === doneCount) status = pick(r, ['Pending', 'In Progress', 'Email Submitted', 'On Hold', 'Pending'] as StepStatus[])
         else status = i === doneCount + 1 ? 'Pending' : 'Not Started'
-        steps[s.key] = { status, assignedTo: pick(r, DEPT_USERS[s.dept]), since: new Date(today - daysAgo * 86400_000).toISOString(), remark: status === 'On Hold' ? 'Awaiting franchisee documents' : undefined }
+        steps[s.key] = {
+          status,
+          assignedTo: pick(r, DEPT_USERS[s.dept]),
+          since: new Date(today - daysAgo * 86400_000).toISOString(),
+          remark: status === 'On Hold' ? 'Awaiting franchisee documents' : undefined,
+        }
       })
       const lt = (): LegalTrack => {
         const x = r()
-        return x < 0.55 ? { upload: 'Uploaded', verification: 'Verified', final: 'Complete' } : x < 0.75 ? { upload: 'Uploaded', verification: 'Pending', final: 'Pending' } : x < 0.82 ? { upload: 'Uploaded', verification: 'Re-upload Required', final: 'Pending' } : { upload: 'Pending', verification: 'Pending', final: 'Pending' }
+        return x < 0.55
+          ? { upload: 'Uploaded', verification: 'Verified', final: 'Complete' }
+          : x < 0.75
+            ? { upload: 'Uploaded', verification: 'Pending', final: 'Pending' }
+            : x < 0.82
+              ? { upload: 'Uploaded', verification: 'Re-upload Required', final: 'Pending' }
+              : { upload: 'Pending', verification: 'Pending', final: 'Pending' }
       }
       const legal = Object.fromEntries(LEGAL_SEQUENCE.map((d) => [d, lt()])) as Record<LegalDocKey, LegalTrack>
       const accDone = steps.accountMapping.status === 'Completed'
@@ -445,20 +694,58 @@ function seedSites(): SiteState {
         investment: (Math.floor(r() * 8) + 4) * 100000,
         operational: steps.firstTxn.status === 'Completed',
         monthlyTxns: steps.firstTxn.status === 'Completed' ? Math.floor(r() * 4000) + 400 : 0,
-        account: accDone || r() < 0.4 ? {
-          type: st, bank, holder: f.name, accountNo: String(Math.floor(r() * 9e11) + 1e11), ifsc: `${bank.slice(0, 4).toUpperCase()}0${String(Math.floor(r() * 900000) + 100000)}`,
-          branch: `${city} Main`, mappedOn: new Date(today - Math.floor(r() * 200) * 86400_000).toISOString().slice(0, 10), approval: accDone ? 'Approved' : 'Pending', settlement: accDone ? 'Active' : 'Pending',
-        } : undefined,
+        account:
+          accDone || r() < 0.4
+            ? {
+                type: st,
+                bank,
+                holder: f.name,
+                accountNo: String(Math.floor(r() * 9e11) + 1e11),
+                ifsc: `${bank.slice(0, 4).toUpperCase()}0${String(Math.floor(r() * 900000) + 100000)}`,
+                branch: `${city} Main`,
+                mappedOn: new Date(today - Math.floor(r() * 200) * 86400_000).toISOString().slice(0, 10),
+                approval: accDone ? 'Approved' : 'Pending',
+                settlement: accDone ? 'Active' : 'Pending',
+              }
+            : undefined,
         accountHistory: [],
-        payout: accDone ? { bank: pick(r, BANKS), accountNo: String(Math.floor(r() * 9e11) + 1e11), ifsc: 'HDFC0001234', status: 'Mapped' } : { bank: '', accountNo: '', ifsc: '', status: 'Pending' },
-        engineer: eng ? { engineerId: eng.id, name: eng.name, mobile: eng.mobile, type: eng.type ?? 'ATM', assignedOn: new Date(today - Math.floor(r() * 120) * 86400_000).toISOString().slice(0, 10), assignedBy: 'Manoj Kumar' } : undefined,
+        payout: accDone
+          ? { bank: pick(r, BANKS), accountNo: String(Math.floor(r() * 9e11) + 1e11), ifsc: 'HDFC0001234', status: 'Mapped' }
+          : { bank: '', accountNo: '', ifsc: '', status: 'Pending' },
+        engineer: eng
+          ? {
+              engineerId: eng.id,
+              name: eng.name,
+              mobile: eng.mobile,
+              type: eng.type ?? 'ATM',
+              assignedOn: new Date(today - Math.floor(r() * 120) * 86400_000).toISOString().slice(0, 10),
+              assignedBy: 'Manoj Kumar',
+            }
+          : undefined,
         engineerHistory: [],
-        manager: { managerId: mgr.id, name: mgr.name, empCode: mgr.empCode ?? '', mobile: mgr.mobile, email: mgr.email, department: mgr.department ?? '', reportingManager: mgr.reportingManager ?? '', mappedOn: '2026-06-01' },
-        managerHistory: [],
-        tis: steps.tis.status === 'Not Started' ? undefined : {
-          createdBy: tisBy.name, otherName: tisBy.code === 'OTHER' ? 'Sharma Infra Services' : undefined, responsible: f.owner, createdOn: new Date(today - Math.floor(r() * 150) * 86400_000).toISOString().slice(0, 10),
-          photos: Math.floor(r() * 6) + 2, verification: steps.tis.status === 'Completed' ? 'Verified' : 'Pending', verifiedBy: steps.tis.status === 'Completed' ? 'Rohit Verma' : undefined,
+        manager: {
+          managerId: mgr.id,
+          name: mgr.name,
+          empCode: mgr.empCode ?? '',
+          mobile: mgr.mobile,
+          email: mgr.email,
+          department: mgr.department ?? '',
+          reportingManager: mgr.reportingManager ?? '',
+          mappedOn: '2026-06-01',
         },
+        managerHistory: [],
+        tis:
+          steps.tis.status === 'Not Started'
+            ? undefined
+            : {
+                createdBy: tisBy.name,
+                otherName: tisBy.code === 'OTHER' ? 'Sharma Infra Services' : undefined,
+                responsible: f.owner,
+                createdOn: new Date(today - Math.floor(r() * 150) * 86400_000).toISOString().slice(0, 10),
+                photos: Math.floor(r() * 6) + 2,
+                verification: steps.tis.status === 'Completed' ? 'Verified' : 'Pending',
+                verifiedBy: steps.tis.status === 'Completed' ? 'Rohit Verma' : undefined,
+              },
         steps,
         legal,
         installation: steps.siteSetup.status,
@@ -470,16 +757,23 @@ function seedSites(): SiteState {
 }
 export const siteStore = createStore<SiteState>('dexter.sites.v1', seedSites)
 // Sites cached before the ATM ID became optional may have none: normalise once on load.
-if (siteStore.get().sites?.some((x) => typeof x.atmId !== 'string')) siteStore.set((st) => ({ sites: st.sites.map((x) => (typeof x.atmId === 'string' ? x : { ...x, atmId: '' })) }))
+if (siteStore.get().sites?.some((x) => typeof x.atmId !== 'string'))
+  siteStore.set((st) => ({ sites: st.sites.map((x) => (typeof x.atmId === 'string' ? x : { ...x, atmId: '' })) }))
 export const useSites = () => siteStore.use()
 export const getSiteById = (s: SiteState, siteId: string) => s.sites.find((x) => x.siteId === siteId)
 /** Auto-fetch by ATM ID (§9.3 design rule): any module picking an ATM ID gets the site's basic info. */
 export const siteByAtm = (atmId: string) => siteStore.get().sites.find((x) => x.atmId.toLowerCase() === atmId.trim().toLowerCase())
 
-export function updateSite(siteId: string, patch: Partial<Site> | ((s: Site) => Partial<Site>), audit?: { action: string; before?: string; after?: string }) {
+export function updateSite(
+  siteId: string,
+  patch: Partial<Site> | ((s: Site) => Partial<Site>),
+  audit?: { action: string; before?: string; after?: string },
+) {
   const before = siteStore.get().sites.find((x) => x.siteId === siteId)
   siteStore.set((st) => ({
-    sites: st.sites.map((x) => (x.siteId === siteId ? { ...x, ...(typeof patch === 'function' ? patch(x) : patch), updatedAt: nowIso() } : x)),
+    sites: st.sites.map((x) =>
+      x.siteId === siteId ? { ...x, ...(typeof patch === 'function' ? patch(x) : patch), updatedAt: nowIso() } : x,
+    ),
   }))
   if (apiEnabled) {
     // API mode: optimistic update, then the matching backend endpoint(s); rolled back on error. The server audits.
@@ -489,38 +783,59 @@ export function updateSite(siteId: string, patch: Partial<Site> | ((s: Site) => 
   }
   if (audit) logMasterAudit({ entity: 'Site', ref: siteId, ...audit })
 }
-export function addSite(site: Site) {
-  siteStore.set((st) => ({ sites: [site, ...st.sites] }))
-  if (apiEnabled) return createSiteOnServer(site) // POST /sites (unique Site ID / ATM ID enforced server-side)
-  logMasterAudit({ entity: 'Site', ref: site.siteId, action: 'Site created', after: site.atmId })
-}
 
 /** Overall completion % and whether the project is still Incomplete (§10.2: incomplete until all mandatory steps). */
 export function completionOf(s: Site) {
   const done = COMPLETION_STEPS.filter((c) => s.steps[c.key]?.status === 'Completed').length
-  return { done, total: COMPLETION_STEPS.length, pct: Math.round((done / COMPLETION_STEPS.length) * 100), complete: done === COMPLETION_STEPS.length }
+  return {
+    done,
+    total: COMPLETION_STEPS.length,
+    pct: Math.round((done / COMPLETION_STEPS.length) * 100),
+    complete: done === COMPLETION_STEPS.length,
+  }
 }
 export const projectStatusOf = (s: Site) => (completionOf(s).complete ? 'Completed' : 'Incomplete')
 export const legalStatusOf = (s: Site) => (LEGAL_SEQUENCE.every((d) => s.legal[d].final === 'Complete') ? 'Complete' : 'Pending')
-export const agreementStatusOf = (s: Site) => s.legal.Agreement.final === 'Complete' ? 'Complete' : 'Pending'
+export const agreementStatusOf = (s: Site) => (s.legal.Agreement.final === 'Complete' ? 'Complete' : 'Pending')
 export const accountStatusOf = (s: Site) => (s.account?.approval === 'Approved' ? 'Mapped' : s.account ? 'Approval Pending' : 'Pending')
 
 /** Pending activities across sites (§11.3): one row per non-complete step. */
 export function pendingActivities(st: SiteState) {
-  const rows: { siteId: string; atmId: string; frId: string; dept: Department; work: string; assignedTo: string; since: string; status: StepStatus; days: number }[] = []
+  const rows: {
+    siteId: string
+    atmId: string
+    frId: string
+    dept: Department
+    work: string
+    assignedTo: string
+    since: string
+    status: StepStatus
+    days: number
+  }[] = []
   const now = Date.now()
   st.sites.forEach((s) =>
     COMPLETION_STEPS.forEach((c) => {
       const step = s.steps[c.key]
       if (step && step.status !== 'Completed' && step.status !== 'Not Started')
-        rows.push({ siteId: s.siteId, atmId: s.atmId, frId: s.frId, dept: c.dept, work: c.label.split(' (')[0], assignedTo: step.assignedTo, since: step.since, status: step.status, days: Math.max(0, Math.round((now - new Date(step.since).getTime()) / 86400_000)) })
+        rows.push({
+          siteId: s.siteId,
+          atmId: s.atmId,
+          frId: s.frId,
+          dept: c.dept,
+          work: c.label.split(' (')[0],
+          assignedTo: step.assignedTo,
+          since: step.since,
+          status: step.status,
+          days: Math.max(0, Math.round((now - new Date(step.since).getTime()) / 86400_000)),
+        })
     }),
   )
   return rows
 }
 
 // ── Transfers & portability — spec §6 ────────────────────────────────────
-export type TransferType = 'MF to MF' | 'SMF to SMF' | 'SMF to Team Leader' | 'SMF to Company' | 'MF to Company' | 'FR to FR/MF' | 'Team Leader to Company'
+export type TransferType =
+  'MF to MF' | 'SMF to SMF' | 'SMF to Team Leader' | 'SMF to Company' | 'MF to Company' | 'FR to FR/MF' | 'Team Leader to Company'
 export const TRANSFER_TYPES: { type: TransferType; desc: string }[] = [
   { type: 'MF to MF', desc: 'Move an MF from one SMF to another SMF' },
   { type: 'SMF to SMF', desc: "Move an SMF's network to another SMF" },
@@ -533,7 +848,15 @@ export const TRANSFER_TYPES: { type: TransferType; desc: string }[] = [
 export type TransferScope = 'SMF' | 'MF' | 'FR' | 'Selected Sites' | 'Entire Network'
 export type TransferStatus = 'Pending' | 'Under Review' | 'Approved' | 'Rejected' | 'Completed'
 /** NOC-based workflow (§3.4). */
-export const TRANSFER_STAGES = ['Transfer Request', 'NOC Submission', 'New Parent Acceptance', 'CRM / Admin Verification', 'Final Approval (Super Admin)', 'New Mapping', 'History Preserved'] as const
+export const TRANSFER_STAGES = [
+  'Transfer Request',
+  'NOC Submission',
+  'New Parent Acceptance',
+  'CRM / Admin Verification',
+  'Final Approval (Super Admin)',
+  'New Mapping',
+  'History Preserved',
+] as const
 export type TransferRequest = {
   id: string // TRF-xxxx
   type: TransferType
@@ -579,13 +902,42 @@ function seedPortability(): PortabilityState {
   const mf = frs.filter((f) => f.tier === 'Master')
   const fr = frs.filter((f) => f.tier === 'Franchise')
   const P = (f: Franchise, kind: ParentKind): ParentRef => ({ kind, id: f.id, name: f.name })
-  const mk = (i: number, type: TransferType, subj: Franchise, from: ParentRef, to: ParentRef, stage: number, status: TransferStatus): TransferRequest => ({
-    id: `TRF-${String(1041 + i)}`, type, requestedOn: new Date(Date.UTC(2026, 9, 2 + i * 3)).toISOString(), requestedBy: 'Rohit Verma', subjectIds: [subj.id], siteIds: [],
-    scope: type.startsWith('SMF') ? 'Entire Network' : type.startsWith('MF') ? 'MF' : 'FR', current: from, next: to, reason: pick(rng(i + 3), ['Business restructuring', 'Franchisee request', 'Parent exiting the network', 'Territory realignment']),
-    documents: { noc: stage > 1 ? 'NOC_signed.pdf' : undefined, requestLetter: 'Request_letter.pdf', supporting: [] }, emailRef: `CRM/${2026}/${400 + i}`, correspondence: 'Email thread with both parents attached',
-    crmVerified: stage > 3, crmVerifiedBy: stage > 3 ? 'Vikram Mehta' : undefined, newParentAccepted: stage > 2,
-    adminApproval: status === 'Approved' || status === 'Completed' ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Approved', remark: 'Approved' } : status === 'Rejected' ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Rejected', remark: 'NOC not valid' } : undefined,
-    nocOverride: false, effectiveDate: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10), stage, status, log: [{ at: new Date(Date.UTC(2026, 9, 2 + i * 3)).toISOString(), by: 'Rohit Verma', text: 'Transfer request raised' }],
+  const mk = (
+    i: number,
+    type: TransferType,
+    subj: Franchise,
+    from: ParentRef,
+    to: ParentRef,
+    stage: number,
+    status: TransferStatus,
+  ): TransferRequest => ({
+    id: `TRF-${String(1041 + i)}`,
+    type,
+    requestedOn: new Date(Date.UTC(2026, 9, 2 + i * 3)).toISOString(),
+    requestedBy: 'Rohit Verma',
+    subjectIds: [subj.id],
+    siteIds: [],
+    scope: type.startsWith('SMF') ? 'Entire Network' : type.startsWith('MF') ? 'MF' : 'FR',
+    current: from,
+    next: to,
+    reason: pick(rng(i + 3), ['Business restructuring', 'Franchisee request', 'Parent exiting the network', 'Territory realignment']),
+    documents: { noc: stage > 1 ? 'NOC_signed.pdf' : undefined, requestLetter: 'Request_letter.pdf', supporting: [] },
+    emailRef: `CRM/${2026}/${400 + i}`,
+    correspondence: 'Email thread with both parents attached',
+    crmVerified: stage > 3,
+    crmVerifiedBy: stage > 3 ? 'Vikram Mehta' : undefined,
+    newParentAccepted: stage > 2,
+    adminApproval:
+      status === 'Approved' || status === 'Completed'
+        ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Approved', remark: 'Approved' }
+        : status === 'Rejected'
+          ? { by: 'Paras Dubey', at: new Date(Date.UTC(2026, 9, 5 + i * 3)).toISOString(), decision: 'Rejected', remark: 'NOC not valid' }
+          : undefined,
+    nocOverride: false,
+    effectiveDate: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10),
+    stage,
+    status,
+    log: [{ at: new Date(Date.UTC(2026, 9, 2 + i * 3)).toISOString(), by: 'Rohit Verma', text: 'Transfer request raised' }],
   })
   // Demo entries only where the franchises they name exist (an empty or small network — e.g. a cleared demo
   // database — must not crash every page that reads this store).
@@ -597,11 +949,54 @@ function seedPortability(): PortabilityState {
       ...(ok(smf[2]) ? [mk(2, 'SMF to Company', smf[2], COMPANY, COMPANY, 4, 'Under Review')] : []),
       ...(ok(mf[4], smf[3]) ? [mk(3, 'MF to Company', mf[4], P(smf[3], 'SMF'), COMPANY, 6, 'Completed')] : []),
       ...(ok(fr[9], mf[5], mf[6]) ? [mk(4, 'FR to FR/MF', fr[9], P(mf[5], 'MF'), P(mf[6], 'MF'), 4, 'Rejected')] : []),
-      ...(ok(smf[4]) ? [mk(5, 'SMF to Team Leader', smf[4], COMPANY, { kind: 'Team Leader', id: TEAM_LEADERS[0].id, name: TEAM_LEADERS[0].name }, 2, 'Pending')] : []),
+      ...(ok(smf[4])
+        ? [
+            mk(
+              5,
+              'SMF to Team Leader',
+              smf[4],
+              COMPANY,
+              { kind: 'Team Leader', id: TEAM_LEADERS[0].id, name: TEAM_LEADERS[0].name },
+              2,
+              'Pending',
+            ),
+          ]
+        : []),
     ],
     exits: [
-      ...(ok(fr[12]) ? [{ id: 'EXT-0201', frId: fr[12].id, tier: 'Franchise', requestedOn: '2026-10-28T10:00:00.000Z', reason: 'Closing business', settlementCleared: false, documentsReturned: false, nocIssued: false, status: 'Under Review', log: [{ at: '2026-10-28T10:00:00.000Z', by: 'Priya Nair', text: 'Exit requested' }] }] as ExitRequest[] : []),
-      ...(ok(smf[5]) ? [{ id: 'EXT-0202', frId: smf[5].id, tier: 'Super Master', requestedOn: '2026-11-04T10:00:00.000Z', reason: 'Retirement', networkTo: COMPANY, settlementCleared: true, documentsReturned: true, nocIssued: false, status: 'Requested', log: [{ at: '2026-11-04T10:00:00.000Z', by: 'Rohit Verma', text: 'Exit requested' }] }] as ExitRequest[] : []),
+      ...(ok(fr[12])
+        ? ([
+            {
+              id: 'EXT-0201',
+              frId: fr[12].id,
+              tier: 'Franchise',
+              requestedOn: '2026-10-28T10:00:00.000Z',
+              reason: 'Closing business',
+              settlementCleared: false,
+              documentsReturned: false,
+              nocIssued: false,
+              status: 'Under Review',
+              log: [{ at: '2026-10-28T10:00:00.000Z', by: 'Priya Nair', text: 'Exit requested' }],
+            },
+          ] as ExitRequest[])
+        : []),
+      ...(ok(smf[5])
+        ? ([
+            {
+              id: 'EXT-0202',
+              frId: smf[5].id,
+              tier: 'Super Master',
+              requestedOn: '2026-11-04T10:00:00.000Z',
+              reason: 'Retirement',
+              networkTo: COMPANY,
+              settlementCleared: true,
+              documentsReturned: true,
+              nocIssued: false,
+              status: 'Requested',
+              log: [{ at: '2026-11-04T10:00:00.000Z', by: 'Rohit Verma', text: 'Exit requested' }],
+            },
+          ] as ExitRequest[])
+        : []),
     ],
   }
 }
@@ -609,7 +1004,16 @@ export const portabilityStore = createStore<PortabilityState>('dexter.portabilit
 export const usePortability = () => portabilityStore.use()
 
 // ── Master data audit log (§25.1) ────────────────────────────────────────
-export type MasterAudit = { id: string; at: string; by: string; entity: string; ref: string; action: string; before?: string; after?: string }
+export type MasterAudit = {
+  id: string
+  at: string
+  by: string
+  entity: string
+  ref: string
+  action: string
+  before?: string
+  after?: string
+}
 export const masterAuditStore = createStore<MasterAudit[]>('dexter.masterAudit.v1', () => [])
 export function logMasterAudit(e: Omit<MasterAudit, 'id' | 'at' | 'by'> & { by?: string }) {
   masterAuditStore.set((l) => [{ id: uid('AUD'), at: nowIso(), by: e.by ?? CURRENT_ACTOR, ...e }, ...l].slice(0, 2000))
@@ -626,10 +1030,27 @@ type ApiPage<T> = { items: T[]; total: number; pages: number }
 const LEGAL_DEFAULT: LegalTrack = { upload: 'Pending', verification: 'Pending', final: 'Pending' }
 /** Backend site (possibly field-projected for Finance / Legal / Project parts) → frontend Site. */
 export function toSite(x: Partial<Site> & { siteId: string; atmId: string; createdAt?: string }): Site {
-  const legal = Object.fromEntries(LEGAL_SEQUENCE.map((d) => [d, { ...LEGAL_DEFAULT, ...(x.legal?.[d] ?? {}) }])) as Record<LegalDocKey, LegalTrack>
+  const legal = Object.fromEntries(LEGAL_SEQUENCE.map((d) => [d, { ...LEGAL_DEFAULT, ...(x.legal?.[d] ?? {}) }])) as Record<
+    LegalDocKey,
+    LegalTrack
+  >
   return {
-    projectId: '', frId: '', projectType: '', plan: '', siteType: '', machineType: '', location: '', address: '', state: '', district: '', pin: '',
-    investment: 0, operational: false, monthlyTxns: 0, installation: 'Not Started', updatedAt: x.createdAt ?? nowIso(),
+    projectId: '',
+    frId: '',
+    projectType: '',
+    plan: '',
+    siteType: '',
+    machineType: '',
+    location: '',
+    address: '',
+    state: '',
+    district: '',
+    pin: '',
+    investment: 0,
+    operational: false,
+    monthlyTxns: 0,
+    installation: 'Not Started',
+    updatedAt: x.createdAt ?? nowIso(),
     ...x,
     // A site may exist before its ATM ID (entered at Tech live) — keep it a string so every lookup stays safe.
     atmId: x.atmId ?? '',
@@ -688,10 +1109,42 @@ export async function loadSite(siteId: string) {
   return s
 }
 function mergeSite(s: Site) {
-  siteStore.set((st) => (st.sites.some((x) => x.siteId === s.siteId) ? { sites: st.sites.map((x) => (x.siteId === s.siteId ? { ...x, ...s, accountHistory: s.accountHistory.length ? s.accountHistory : x.accountHistory, engineerHistory: s.engineerHistory.length ? s.engineerHistory : x.engineerHistory, managerHistory: s.managerHistory.length ? s.managerHistory : x.managerHistory } : x)) } : { sites: [s, ...st.sites] }))
+  siteStore.set((st) =>
+    st.sites.some((x) => x.siteId === s.siteId)
+      ? {
+          sites: st.sites.map((x) =>
+            x.siteId === s.siteId
+              ? {
+                  ...x,
+                  ...s,
+                  accountHistory: s.accountHistory.length ? s.accountHistory : x.accountHistory,
+                  engineerHistory: s.engineerHistory.length ? s.engineerHistory : x.engineerHistory,
+                  managerHistory: s.managerHistory.length ? s.managerHistory : x.managerHistory,
+                }
+              : x,
+          ),
+        }
+      : { sites: [s, ...st.sites] },
+  )
 }
 
-const BASE_FIELDS = ['atmId', 'projectId', 'projectType', 'plan', 'siteType', 'machineType', 'modelNo', 'location', 'address', 'state', 'district', 'pin', 'investment', 'operational', 'monthlyTxns'] as const
+export const BASE_FIELDS = [
+  'atmId',
+  'projectId',
+  'projectType',
+  'plan',
+  'siteType',
+  'machineType',
+  'modelNo',
+  'location',
+  'address',
+  'state',
+  'district',
+  'pin',
+  'investment',
+  'operational',
+  'monthlyTxns',
+] as const
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const enc = encodeURIComponent
 
@@ -708,19 +1161,47 @@ async function pushSiteChange(before: Site, after: Site): Promise<Site | null> {
   if (!same(before.account, after.account) && after.account) {
     const a = after.account
     const b = before.account
-    const onlyDecision = b && same({ ...b, approval: undefined, settlement: undefined, decidedBy: undefined }, { ...a, approval: undefined, settlement: undefined, decidedBy: undefined })
-    if (onlyDecision && a.approval !== b.approval && (a.approval === 'Approved' || a.approval === 'Rejected')) await run(post<Site>(`/sites/${id}/account/decision`, { decision: a.approval }))
-    else if (onlyDecision && a.settlement !== b.settlement) throw new ApiError(0, 'NOT_SUPPORTED', 'Settlement status changes go through requestSettlementChange (maker-checker).')
-    else if (!onlyDecision) await run(put<Site>(`/sites/${id}/account`, { type: a.type, bank: a.bank, holder: a.holder, accountNo: a.accountNo, ifsc: a.ifsc, branch: a.branch }))
+    const onlyDecision =
+      b &&
+      same(
+        { ...b, approval: undefined, settlement: undefined, decidedBy: undefined },
+        { ...a, approval: undefined, settlement: undefined, decidedBy: undefined },
+      )
+    if (onlyDecision && a.approval !== b.approval && (a.approval === 'Approved' || a.approval === 'Rejected'))
+      await run(post<Site>(`/sites/${id}/account/decision`, { decision: a.approval }))
+    else if (onlyDecision && a.settlement !== b.settlement)
+      throw new ApiError(0, 'NOT_SUPPORTED', 'Settlement status changes go through requestSettlementChange (maker-checker).')
+    else if (!onlyDecision)
+      await run(
+        put<Site>(`/sites/${id}/account`, {
+          type: a.type,
+          bank: a.bank,
+          holder: a.holder,
+          accountNo: a.accountNo,
+          ifsc: a.ifsc,
+          branch: a.branch,
+        }),
+      )
   }
-  if (!same(before.payout, after.payout) && after.payout) await run(put<Site>(`/sites/${id}/payout`, { bank: after.payout.bank, accountNo: after.payout.accountNo, ifsc: after.payout.ifsc }))
+  if (!same(before.payout, after.payout) && after.payout)
+    await run(put<Site>(`/sites/${id}/payout`, { bank: after.payout.bank, accountNo: after.payout.accountNo, ifsc: after.payout.ifsc }))
   if (!same(before.engineer, after.engineer) && after.engineer) {
     const e = after.engineer
     await run(put<Site>(`/sites/${id}/engineer`, { engineerId: e.engineerId, name: e.name, mobile: e.mobile, type: e.type }))
   }
   if (!same(before.manager, after.manager) && after.manager) {
     const m = after.manager
-    await run(put<Site>(`/sites/${id}/manager`, { managerId: m.managerId, name: m.name, empCode: m.empCode, mobile: m.mobile, email: m.email, department: m.department, reportingManager: m.reportingManager }))
+    await run(
+      put<Site>(`/sites/${id}/manager`, {
+        managerId: m.managerId,
+        name: m.name,
+        empCode: m.empCode,
+        mobile: m.mobile,
+        email: m.email,
+        department: m.department,
+        reportingManager: m.reportingManager,
+      }),
+    )
   }
   if (!same(before.tis, after.tis) && after.tis) {
     const t = after.tis
@@ -750,22 +1231,6 @@ async function pushSiteChange(before: Site, after: Site): Promise<Site | null> {
 }
 
 // ── Maker-checker requests on the Site Master (API mode; callers handle mock mode locally) ──
-const siteCall = async (p: Promise<Site>) => {
-  const s = toSite(await p)
-  mergeSite(s)
-  return s
-}
-/** PUT /sites/:id/payout → 202 with a Pending `payoutRequest`; the current mapping stays until a different user approves. */
-export const requestPayoutChange = (siteId: string, p: { bank: string; accountNo: string; ifsc: string }) => siteCall(put<Site>(`/sites/${enc(siteId)}/payout`, p))
-/** POST /sites/:id/payout/decision — maker-checker (`MAKER_CHECKER`); a remark is required to reject. */
-export const decidePayoutChange = (siteId: string, decision: 'Approved' | 'Rejected', remark?: string) =>
-  siteCall(post<Site>(`/sites/${enc(siteId)}/payout/decision`, { decision, ...(remark?.trim() ? { remark: remark.trim() } : {}) }))
-/** POST /sites/:id/account/settlement — opens a settlement-status change request (reason ≥ 3 chars). */
-export const requestSettlementChange = (siteId: string, status: AccountMapping['settlement'], reason: string) =>
-  siteCall(post<Site>(`/sites/${enc(siteId)}/account/settlement`, { status, reason: reason.trim() }))
-/** POST /sites/:id/account/settlement/decision — maker-checker; a remark is required to reject. */
-export const decideSettlementChange = (siteId: string, decision: 'Approved' | 'Rejected', remark?: string) =>
-  siteCall(post<Site>(`/sites/${enc(siteId)}/account/settlement/decision`, { decision, ...(remark?.trim() ? { remark: remark.trim() } : {}) }))
 
 function syncSite(before: Site, after: Site) {
   pushSiteChange(before, after)
@@ -776,17 +1241,6 @@ function syncSite(before: Site, after: Site) {
       toast(e.message || 'The server rejected the change.', 'error')
     })
 }
-function createSiteOnServer(site: Site) {
-  post<Site>('/sites', {
-    siteId: site.siteId, atmId: site.atmId, frId: site.frId, projectId: site.projectId || undefined, projectType: site.projectType, plan: site.plan, siteType: site.siteType,
-    machineType: site.machineType, modelNo: site.modelNo || undefined, location: site.location, address: site.address, state: site.state, district: site.district, pin: site.pin, investment: Math.round(site.investment) || undefined,
-  })
-    .then((s) => mergeSite(toSite(s)))
-    .catch((e: Error) => {
-      siteStore.set((st) => ({ sites: st.sites.filter((x) => x.siteId !== site.siteId) }))
-      toast(e.message || 'The server rejected the new site.', 'error')
-    })
-}
 
 // ── Category masters ──
 export async function loadCategories() {
@@ -794,25 +1248,79 @@ export async function loadCategories() {
   const r = await get<Record<CategoryKey, CategoryItem[]>>('/categories')
   categoryStore.set((c) => {
     const next = { ...c }
-    for (const k of Object.keys(CATEGORY_META) as CategoryKey[]) if (r[k]) next[k] = r[k].map((i) => ({ code: i.code, name: i.name, description: i.description, category: i.category, active: i.active, amount: i.amount }))
+    for (const k of Object.keys(CATEGORY_META) as CategoryKey[])
+      if (r[k])
+        next[k] = r[k].map((i) => ({
+          code: i.code,
+          name: i.name,
+          description: i.description,
+          category: i.category,
+          active: i.active,
+          amount: i.amount,
+        }))
     return next
   })
 }
 
 // ── Franchise network (GET /franchises → franchiseStore + networkStore) ──
 export type ApiFranchise = {
-  frId: string; name: string; tier: Tier; code: string; partnerCode?: string; state: string; city: string; atms: number; kyc: Franchise['kyc']; status: NetworkStatus; owner?: string; entity: EntityType
-  parent: ParentRef; agreementNo?: string; agreementDate?: string; agreementValidTill?: string; nocPending?: boolean; reportingManager?: string; assignedTeam?: string
-  mappingHistory?: MappingHistory[]; entityHistory?: NetworkNode['entityHistory']; updatedAt?: string
+  frId: string
+  name: string
+  tier: Tier
+  code: string
+  partnerCode?: string
+  state: string
+  city: string
+  atms: number
+  kyc: Franchise['kyc']
+  status: NetworkStatus
+  owner?: string
+  entity: EntityType
+  parent: ParentRef
+  agreementNo?: string
+  agreementDate?: string
+  agreementValidTill?: string
+  nocPending?: boolean
+  reportingManager?: string
+  assignedTeam?: string
+  mappingHistory?: MappingHistory[]
+  entityHistory?: NetworkNode['entityHistory']
+  updatedAt?: string
 }
-export const toFranchise = (f: ApiFranchise): Franchise => ({ id: f.frId, name: f.name, tier: f.tier, state: f.state, city: f.city, atms: f.atms, kyc: f.kyc, status: f.status === 'Active' ? 'Active' : 'Inactive', owner: f.owner ?? '', updatedAt: f.updatedAt ?? nowIso() })
+export const toFranchise = (f: ApiFranchise): Franchise => ({
+  id: f.frId,
+  name: f.name,
+  tier: f.tier,
+  state: f.state,
+  city: f.city,
+  atms: f.atms,
+  kyc: f.kyc,
+  status: f.status === 'Active' ? 'Active' : 'Inactive',
+  owner: f.owner ?? '',
+  updatedAt: f.updatedAt ?? nowIso(),
+})
 export const toNode = (f: ApiFranchise): NetworkNode => ({
-  frId: f.frId, tier: f.tier, code: f.code, partnerCode: f.partnerCode ?? '—', entity: f.entity, parent: f.parent, status: f.status, agreementNo: f.agreementNo ?? '', agreementDate: f.agreementDate ?? '',
-  agreementValidTill: f.agreementValidTill ?? '', nocPending: !!f.nocPending, reportingManager: f.reportingManager ?? '', assignedTeam: f.assignedTeam ?? '', history: f.mappingHistory ?? [], entityHistory: f.entityHistory ?? [],
+  frId: f.frId,
+  tier: f.tier,
+  code: f.code,
+  partnerCode: f.partnerCode ?? '—',
+  entity: f.entity,
+  parent: f.parent,
+  status: f.status,
+  agreementNo: f.agreementNo ?? '',
+  agreementDate: f.agreementDate ?? '',
+  agreementValidTill: f.agreementValidTill ?? '',
+  nocPending: !!f.nocPending,
+  reportingManager: f.reportingManager ?? '',
+  assignedTeam: f.assignedTeam ?? '',
+  history: f.mappingHistory ?? [],
+  entityHistory: f.entityHistory ?? [],
 })
 /** Merge one backend franchise into both stores. */
 export function mergeFranchise(f: ApiFranchise) {
-  franchiseStore.set((list) => (list.some((x) => x.id === f.frId) ? list.map((x) => (x.id === f.frId ? toFranchise(f) : x)) : [toFranchise(f), ...list]))
+  franchiseStore.set((list) =>
+    list.some((x) => x.id === f.frId) ? list.map((x) => (x.id === f.frId ? toFranchise(f) : x)) : [toFranchise(f), ...list],
+  )
   networkStore.set((s) => ({ nodes: { ...s.nodes, [f.frId]: toNode(f) } }))
 }
 let networkLoaded: Promise<boolean> | null = null
@@ -880,7 +1388,12 @@ let masterRole = ''
 const used = new Set<MasterSlice>() // shown on screen before the profile arrived
 const asked = new Set<MasterSlice>()
 const firstLoad: Record<MasterSlice, () => Promise<unknown>> = {
-  sites: () => (masterRole === 'Franchisee' ? loadMySites() : loadSites().then((ok) => (ok ? undefined : loadSiteDirectory())).catch(() => loadSiteDirectory())),
+  sites: () =>
+    masterRole === 'Franchisee'
+      ? loadMySites()
+      : loadSites()
+          .then((ok) => (ok ? undefined : loadSiteDirectory()))
+          .catch(() => loadSiteDirectory()),
   network: () => (masterRole === 'Franchisee' ? Promise.resolve() : loadNetwork()),
   categories: loadCategories,
 }
@@ -921,13 +1434,38 @@ if (apiEnabled) {
 /** Master-data audit (GET /audit?category=data, entities Site / Category / Franchise). */
 export async function loadMasterAudit() {
   if (!apiEnabled) return
-  type A = { _id: string; at: string; actor?: { name?: string }; entity: string; ref: string; action: string; diff?: { path: string; before?: unknown; after?: unknown }[] }
-  const rows = (await Promise.all(['Site', 'Category', 'Franchise'].map((entity) => get<ApiPage<A>>('/audit', { category: 'data', entity, limit: 200, sort: '-at' }).then((r) => r.items).catch(() => [] as A[])))).flat()
+  type A = {
+    _id: string
+    at: string
+    actor?: { name?: string }
+    entity: string
+    ref: string
+    action: string
+    diff?: { path: string; before?: unknown; after?: unknown }[]
+  }
+  const rows = (
+    await Promise.all(
+      ['Site', 'Category', 'Franchise'].map((entity) =>
+        get<ApiPage<A>>('/audit', { category: 'data', entity, limit: 200, sort: '-at' })
+          .then((r) => r.items)
+          .catch(() => [] as A[]),
+      ),
+    )
+  ).flat()
   const s = (v: unknown) => (v === undefined ? undefined : typeof v === 'string' ? v : JSON.stringify(v))
   masterAuditStore.set(
     rows
       .sort((a, b) => b.at.localeCompare(a.at))
-      .map((a) => ({ id: a._id, at: a.at, by: a.actor?.name ?? 'System', entity: a.entity === 'Franchise' ? 'Hierarchy' : a.entity, ref: a.ref, action: a.action, before: s(a.diff?.[0]?.before), after: s(a.diff?.[0]?.after) })),
+      .map((a) => ({
+        id: a._id,
+        at: a.at,
+        by: a.actor?.name ?? 'System',
+        entity: a.entity === 'Franchise' ? 'Hierarchy' : a.entity,
+        ref: a.ref,
+        action: a.action,
+        before: s(a.diff?.[0]?.before),
+        after: s(a.diff?.[0]?.after),
+      })),
   )
 }
 
@@ -938,7 +1476,17 @@ export function useMasterLoad(which: ('sites' | 'categories' | 'network' | 'audi
   useEffect(() => {
     if (!apiEnabled) return
     let alive = true
-    Promise.all(which.map((w) => (w === 'sites' ? loadSites(!justAsked(sitesAt)) : w === 'categories' ? loadCategories() : w === 'network' ? loadNetwork(!justAsked(networkAt)) : loadMasterAudit())))
+    Promise.all(
+      which.map((w) =>
+        w === 'sites'
+          ? loadSites(!justAsked(sitesAt))
+          : w === 'categories'
+            ? loadCategories()
+            : w === 'network'
+              ? loadNetwork(!justAsked(networkAt))
+              : loadMasterAudit(),
+      ),
+    )
       .then(() => alive && setState({ loading: false, error: null }))
       .catch((e: Error) => alive && setState({ loading: false, error: e.message }))
     return () => {

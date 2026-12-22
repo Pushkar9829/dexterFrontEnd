@@ -1,6 +1,6 @@
 import { createStore } from '@/lib/store'
-import { apiEnabled, finDelete, finLoader, finSave, type FinCfg } from './financeApi'
-import { franchiseNameOf, resolveSite, siteAt } from '@/lib/siteRef'
+import { apiEnabled, finLoader, finSave, type FinCfg } from './financeApi'
+import { franchiseNameOf, resolveSite, siteAt } from '@/lib/sites'
 
 export interface ClfRecord {
   id: string
@@ -41,19 +41,6 @@ export interface ClfRecord {
   updatedAt?: string
 }
 
-export const CLF_STATUS = [
-  '1st',
-  '2nd',
-  '3rd',
-  '4th',
-  '5th',
-  '6th',
-  '7th',
-  '8th',
-  '9th',
-  '10th',
-] as const
-
 export const CLF_SETTLEMENT_BANKS = [
   'Axis Indent',
   'WLA Account',
@@ -66,16 +53,6 @@ export const CLF_SETTLEMENT_BANKS = [
   'Axis Bank',
   'Kotak Mahindra Bank',
   'Punjab National Bank',
-] as const
-
-export const CLF_PAYMENT_TYPES = [
-  'Select Payment Type',
-  'NEFT',
-  'RTGS',
-  'IMPS',
-  'UPI',
-  'Axis Indent',
-  'ICICI SR',
 ] as const
 
 export interface MasterAtmAccount {
@@ -436,10 +413,10 @@ function seedClf(): ClfRecord[] {
     const status = statusPool[i % statusPool.length]
     const amount = amounts[i % amounts.length]
     const day = String((i % 28) + 1).padStart(2, '0')
-    const month = String(((i % 12) + 1)).padStart(2, '0')
+    const month = String((i % 12) + 1).padStart(2, '0')
     const hour = String(9 + (i % 10)).padStart(2, '0')
     const min = String((i * 7) % 60).padStart(2, '0')
-    const isPm = (9 + (i % 10)) >= 12 ? 'PM' : 'AM'
+    const isPm = 9 + (i % 10) >= 12 ? 'PM' : 'AM'
     const atmSuffix = String(i + 10).padStart(3, '0')
 
     moreRows.push({
@@ -482,13 +459,46 @@ function seedClf(): ClfRecord[] {
   })
 }
 
-export const clfStore = createStore<ClfRecord[]>(apiEnabled ? 'dexter.finance.clf.api' : 'dexter.finance.clf.v5', apiEnabled ? () => [] : seedClf)
+export const clfStore = createStore<ClfRecord[]>(
+  apiEnabled ? 'dexter.finance.clf.api' : 'dexter.finance.clf.v5',
+  apiEnabled ? () => [] : seedClf,
+)
 
 /** API mode: CLF payments ↔ /finance/clf (amount in paise, ISO dates, HH:mm time). */
 export const clfCfg: FinCfg<ClfRecord> = {
-  key: 'clf', label: 'CLF payment', get: () => clfStore.get(), set: (l) => clfStore.set(l),
-  fields: ['clfStatus', 'clfAmount', 'hpyCode', 'hpyAccount', 'cashLiveDate', 'paymentType', 'paymentDate', 'transactionDate', 'transferTime', 'settlementBank', 'nameAsPerPan', 'panNumber', 'beneficiaryName', 'bankName', 'accountNumber', 'ifscCode', 'utr', 'senderName', 'senderAccountNumber', 'senderIfsc', 'franchiseeName', 'franchiseeNo'],
-  money: ['clfAmount'], dates: ['cashLiveDate', 'paymentDate', 'transactionDate'], dateOut: 'dmy', times: ['transferTime'], draftField: 'isDraft',
+  key: 'clf',
+  label: 'CLF payment',
+  get: () => clfStore.get(),
+  set: (l) => clfStore.set(l),
+  fields: [
+    'clfStatus',
+    'clfAmount',
+    'hpyCode',
+    'hpyAccount',
+    'cashLiveDate',
+    'paymentType',
+    'paymentDate',
+    'transactionDate',
+    'transferTime',
+    'settlementBank',
+    'nameAsPerPan',
+    'panNumber',
+    'beneficiaryName',
+    'bankName',
+    'accountNumber',
+    'ifscCode',
+    'utr',
+    'senderName',
+    'senderAccountNumber',
+    'senderIfsc',
+    'franchiseeName',
+    'franchiseeNo',
+  ],
+  money: ['clfAmount'],
+  dates: ['cashLiveDate', 'paymentDate', 'transactionDate'],
+  dateOut: 'dmy',
+  times: ['transferTime'],
+  draftField: 'isDraft',
   fromExtra: (_r, f) => ({ frBank: f.bankName ?? '', holder: f.beneficiaryName ?? f.nameAsPerPan ?? '' }),
   toExtra: (f) => (f.paymentType === 'Select Payment Type' ? { paymentType: undefined } : {}),
 }
@@ -501,11 +511,7 @@ export const useClfRecords = (): ClfRecord[] => {
 export function getClfRecord(id: string): ClfRecord | undefined {
   const all = clfStore.get()
   return all.find(
-    (c) =>
-      c.id === id ||
-      c.utr.toLowerCase() === id.toLowerCase() ||
-      c.hpyAccount === id ||
-      c.atmId.toLowerCase() === id.toLowerCase(),
+    (c) => c.id === id || c.utr.toLowerCase() === id.toLowerCase() || c.hpyAccount === id || c.atmId.toLowerCase() === id.toLowerCase(),
   )
 }
 
@@ -540,47 +546,4 @@ export function saveClfRecord(record: ClfRecord): ClfRecord {
   if (apiEnabled) void finSave(clfCfg, existing, toSave)
 
   return toSave
-}
-
-export function deleteClfRecord(id: string) {
-  if (apiEnabled) void finDelete(clfCfg, id)
-  clfStore.set((list) => list.filter((c) => c.id !== id))
-}
-
-export function createEmptyClfRecord(): ClfRecord {
-  const master = Object.values(ATM_MASTER_DATA)[0]
-  return {
-    id: '',
-    siteId: master.siteId,
-    atmId: master.atmId,
-    franchiseeName: master.franchiseName,
-    franchiseeNo: master.franchiseNo,
-    cashLiveDate: '01/08/2025',
-    clfStatus: '1st',
-    hpyAccount: master.hpyAccount,
-    clfAmount: '2,50,000',
-    paymentDate: '18-10-2026',
-    transferTime: '12:00 PM',
-    frBank: master.bankName,
-    holder: master.holder,
-    utr: '',
-    settlementBank: 'Axis Indent',
-
-    hpyCode: master.hpyCode,
-    transactionDate: '18-10-2026',
-    nameAsPerPan: master.nameAsPerPan,
-    panNumber: master.panNumber,
-    accountNumber: master.accountNumber,
-    beneficiaryName: master.beneficiaryName,
-    bankName: master.bankName,
-    ifscCode: master.ifscCode,
-
-    paymentType: 'NEFT',
-    clfCount: '1st',
-    senderName: '',
-    senderContact: '',
-    senderAccountNumber: '',
-    senderIfsc: '',
-    isDraft: false,
-  }
 }

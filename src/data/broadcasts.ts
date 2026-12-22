@@ -1,19 +1,10 @@
 import { createStore } from '@/lib/store'
-import { downloadCsv } from '@/lib/export'
-import { get, patch, post } from '@/lib/api'
+import { get } from '@/lib/api'
 import { getSession } from '@/lib/auth'
-import { toast } from '@/components/ui/Toast'
-import { apiCall, apiEnabled, background, createLoader, fetchAll } from '@/data/bizApi'
+import { apiEnabled, createLoader, fetchAll } from './bizApi'
 
 export type BroadcastPriority = 'Critical' | 'Urgent' | 'Important' | 'Normal'
-export type BroadcastStatus =
-  | 'Published'
-  | 'Scheduled'
-  | 'Pending Approval'
-  | 'Draft'
-  | 'Rejected'
-  | 'Changes Requested'
-  | 'Approved'
+export type BroadcastStatus = 'Published' | 'Scheduled' | 'Pending Approval' | 'Draft' | 'Rejected' | 'Changes Requested' | 'Approved'
 
 export interface BroadcastRecord {
   id: string
@@ -89,7 +80,8 @@ Regards, Operations Department`,
     recipientsCount: 40,
     priority: 'Urgent',
     language: 'English',
-    message: 'All regional coordinators must verify EOD slips and upload countersigned docket receipts before 6:00 PM daily. Delays impact settlement SLA.',
+    message:
+      'All regional coordinators must verify EOD slips and upload countersigned docket receipts before 6:00 PM daily. Delays impact settlement SLA.',
     publishType: 'Scheduled',
     scheduledFor: '5 Nov 2026, 10:30',
     date: '5 Nov 2026',
@@ -111,7 +103,8 @@ Regards, Operations Department`,
     recipientsCount: 600,
     priority: 'Important',
     language: 'English + Hindi',
-    message: 'Dexter India wishes all franchisees and partners a joyous and prosperous Diwali. Regional offices will observe holidays on 12-14 Nov 2026. ATM cash operations will remain 24/7.',
+    message:
+      'Dexter India wishes all franchisees and partners a joyous and prosperous Diwali. Regional offices will observe holidays on 12-14 Nov 2026. ATM cash operations will remain 24/7.',
     publishType: 'Scheduled',
     scheduledFor: '6 Nov 2026, 11:00',
     date: '7 Nov 2026',
@@ -174,7 +167,8 @@ Regards, Operations Department`,
     recipientsCount: 56,
     priority: 'Urgent',
     language: 'English',
-    message: 'New Hitachi Money Spot co-branding specifications are now live. All sites transitioning to CRM must deploy the revised lollipop and dual camera housing.',
+    message:
+      'New Hitachi Money Spot co-branding specifications are now live. All sites transitioning to CRM must deploy the revised lollipop and dual camera housing.',
     publishType: 'Scheduled',
     scheduledFor: '9 Nov 2026, 09:00',
     date: '6 Nov 2026',
@@ -195,7 +189,8 @@ Regards, Operations Department`,
     recipientsCount: 46,
     priority: 'Important',
     language: 'English',
-    message: 'Franchisees exceeding 4,000 monthly dispense transactions will qualify for the 15% interchange bonus under WLA Aspire Scheme.',
+    message:
+      'Franchisees exceeding 4,000 monthly dispense transactions will qualify for the 15% interchange bonus under WLA Aspire Scheme.',
     publishType: 'Scheduled',
     scheduledFor: '10 Nov 2026, 10:30',
     date: '8 Nov 2026',
@@ -216,7 +211,8 @@ Regards, Operations Department`,
     recipientsCount: 96,
     priority: 'Normal',
     language: 'English + Hindi',
-    message: 'Field engineers must complete the 6-point maintenance checklist on the mobile app within 30 minutes of arriving at the ATM lobby.',
+    message:
+      'Field engineers must complete the 6-point maintenance checklist on the mobile app within 30 minutes of arriving at the ATM lobby.',
     publishType: 'Instant',
     scheduledFor: '11 Nov 2026, 11:00',
     date: '3 Nov 2026',
@@ -237,7 +233,8 @@ Regards, Operations Department`,
     recipientsCount: 518,
     priority: 'Critical',
     language: 'English',
-    message: 'Core database indexing is scheduled between 02:00 AM and 04:30 AM this Sunday. Real-time balance queries will temporarily failover to standby.',
+    message:
+      'Core database indexing is scheduled between 02:00 AM and 04:30 AM this Sunday. Real-time balance queries will temporarily failover to standby.',
     publishType: 'Scheduled',
     scheduledFor: '12 Nov 2026, 14:00',
     date: '5 Nov 2026',
@@ -300,7 +297,8 @@ Regards, Operations Department`,
     recipientsCount: 515,
     priority: 'Normal',
     language: 'English',
-    message: 'Monthly interchange revenue sharing will be credited to registered settlement accounts on or before the 10th of every calendar month.',
+    message:
+      'Monthly interchange revenue sharing will be credited to registered settlement accounts on or before the 10th of every calendar month.',
     publishType: 'Instant',
     scheduledFor: '15 Nov 2026, 09:30',
     date: '4 Nov 2026',
@@ -322,7 +320,8 @@ Regards, Operations Department`,
     recipientsCount: 319,
     priority: 'Critical',
     language: 'English + Hindi',
-    message: 'Cash loading must be confirmed in the ERP before 11:00 AM on all Cash Live sites from 10 Nov 2026. Every mismatch must be reported in the same-day CBR.',
+    message:
+      'Cash loading must be confirmed in the ERP before 11:00 AM on all Cash Live sites from 10 Nov 2026. Every mismatch must be reported in the same-day CBR.',
     publishType: 'Instant',
     date: '3 Nov 2026',
     status: 'Pending Approval',
@@ -458,10 +457,20 @@ function seed(): BroadcastState {
 }
 
 // API mode keeps its own cache key so mock seeds never mix with server rows.
-export const broadcastStore = createStore<BroadcastState>(apiEnabled ? 'dexter.broadcasts.api.v1' : 'dexter.broadcasts.v1', apiEnabled ? () => ({ broadcasts: [], selectedId: null }) : seed)
+export const broadcastStore = createStore<BroadcastState>(
+  apiEnabled ? 'dexter.broadcasts.api.v1' : 'dexter.broadcasts.v1',
+  apiEnabled ? () => ({ broadcasts: [], selectedId: null }) : seed,
+)
 
 // ── backend adapter (API mode) ─────────────────────────────────────────────
-type ApiAudience = { allStaff: boolean; allFranchisees: boolean; roles: string[]; departments: string[]; franchiseIds: string[]; states: string[] }
+type ApiAudience = {
+  allStaff: boolean
+  allFranchisees: boolean
+  roles: string[]
+  departments: string[]
+  franchiseIds: string[]
+  states: string[]
+}
 export type ApiBroadcast = {
   broadcastId: string
   title: string
@@ -492,7 +501,8 @@ export type ApiBroadcast = {
   ackAt?: string
   stats?: { readPercentage: number }
 }
-const prettyDay = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+const prettyDay = (iso?: string) =>
+  iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 const prettyDayTime = (iso?: string) => {
   if (!iso) return undefined
   const d = new Date(iso)
@@ -530,7 +540,9 @@ export function fromApiBroadcast(b: ApiBroadcast, readPct?: number): BroadcastRe
     priority: b.priority,
     language: b.language ?? 'English',
     message: b.message ?? '',
-    attachment: b.attachment ? { name: b.attachment.name, size: b.attachment.sizeKb ? `${(b.attachment.sizeKb / 1024).toFixed(1)} MB` : '' } : undefined,
+    attachment: b.attachment
+      ? { name: b.attachment.name, size: b.attachment.sizeKb ? `${(b.attachment.sizeKb / 1024).toFixed(1)} MB` : '' }
+      : undefined,
     publishType: b.publishType ?? 'Instant',
     scheduledFor: prettyDayTime(b.scheduledFor),
     date: prettyDay(b.publishedAt ?? b.scheduledFor ?? b.submittedAt ?? b.createdAt),
@@ -547,71 +559,16 @@ export function fromApiBroadcast(b: ApiBroadcast, readPct?: number): BroadcastRe
   }
 }
 
-const STAFF_ROLES = ['Super Admin', 'Admin', 'Sub-Admin', 'Project Head', 'Project Team', 'Finance Team', 'Legal Team', 'Operations Team', 'MIS Team', 'Field Officer / Team Leader', 'Engineer']
-const DEPARTMENTS = ['Management', 'Administration', 'Operations', 'Finance', 'Projects', 'Legal', 'Field Operations', 'Technical']
-/** UI audience group labels ("Operations (38)", "Cash Live Franchisees (142)") → backend audience. Unknown labels → all staff. */
-export function toApiAudience(groups: string[]): ApiAudience {
-  const a: ApiAudience = { allStaff: false, allFranchisees: false, roles: [], departments: [], franchiseIds: [], states: [] }
-  for (const raw of groups) {
-    const g = raw.replace(/\s*\(\d+\)\s*$/, '').trim()
-    const low = g.toLowerCase()
-    const role = STAFF_ROLES.find((r) => r.toLowerCase() === low)
-    const dept = DEPARTMENTS.find((d) => d.toLowerCase() === low)
-    if (/franchis/.test(low)) a.allFranchisees = true
-    else if (role) a.roles.push(role)
-    else if (dept) a.departments.push(dept)
-    else if (/^all\b|staff|corporate|employees/.test(low)) a.allStaff = true
-    else if (/field/.test(low)) a.departments.push('Field Operations')
-    else if (/manager|hod|head/.test(low)) a.departments.push('Management')
-    else if (/cash|operation|eod|cbr/.test(low)) a.departments.push('Operations')
-    else if (/financ|account|audit/.test(low)) a.departments.push('Finance')
-    else if (/legal|compliance/.test(low)) a.departments.push('Legal')
-    else if (/project|install/.test(low)) a.departments.push('Projects')
-    else if (/tech|engineer/.test(low)) a.departments.push('Technical')
-    else a.allStaff = true
-  }
-  a.departments = [...new Set(a.departments)]
-  if (!a.allStaff && !a.allFranchisees && !a.roles.length && !a.departments.length) a.allStaff = true
-  return a
-}
-/** Loose "Schedule - 05 Nov 2026, 10:30 AM" / ISO / datetime-local → ISO, or undefined when unparseable or not in the future. */
-export function parseSchedule(text?: string): string | undefined {
-  if (!text) return undefined
-  const t = text.replace(/^\s*schedule[d]?\s*[-:–]\s*/i, '').replace(',', '').trim()
-  const d = new Date(t)
-  if (Number.isNaN(d.getTime()) || d.getTime() <= Date.now() + 60_000) return undefined
-  return d.toISOString()
-}
-const CHANNEL_MAP: Record<string, string> = { 'IN-APP': 'In-App', EMAIL: 'Email', WHATSAPP: 'WhatsApp', SMS: 'SMS', PUSH: 'Push', 'ALL CHANNELS': 'All Channels', INAPP: 'In-App' }
-function toApiBody(item: Partial<Omit<BroadcastRecord, 'id' | 'date'>>, submit: boolean) {
-  const scheduledFor = parseSchedule(item.scheduledFor)
-  const channels = [...new Set((item.channels ?? ['In-App']).map((c) => CHANNEL_MAP[c.toUpperCase()]).filter(Boolean))]
-  const sizeKb = item.attachment ? Math.round((parseFloat(item.attachment.size) || 0) * (/mb/i.test(item.attachment.size) ? 1024 : 1)) : 0
-  return {
-    title: item.title,
-    subject: item.subject ?? '',
-    type: item.type,
-    audienceLabel: item.audience ?? '',
-    audience: toApiAudience(item.audienceGroups?.length ? item.audienceGroups : [item.audience ?? 'All Staff']),
-    priority: item.priority,
-    language: item.language,
-    message: item.message,
-    publishType: scheduledFor ? 'Scheduled' : 'Instant',
-    ...(scheduledFor ? { scheduledFor } : {}),
-    channels: channels.length ? channels : ['In-App'],
-    ackRequired: item.ackRequired,
-    approvalLevel: item.approvalLevel,
-    ...(item.attachment ? { attachment: { name: item.attachment.name, sizeKb } } : {}),
-    submit,
-  }
-}
 const isFranchiseeUser = () => /franchisee/i.test(getSession()?.role ?? '')
 
 export const broadcastsLoader = createLoader('broadcasts', async () => {
   if (isFranchiseeUser()) {
     const r = await get<{ items: ApiBroadcast[] }>('/my/broadcasts')
     // own deliveries are always addressed to the franchise
-    const rows = r.items.map((b) => ({ ...fromApiBroadcast(b), audience: b.audienceLabel && /franchis/i.test(b.audienceLabel) ? b.audienceLabel : 'All Franchisees' }))
+    const rows = r.items.map((b) => ({
+      ...fromApiBroadcast(b),
+      audience: b.audienceLabel && /franchis/i.test(b.audienceLabel) ? b.audienceLabel : 'All Franchisees',
+    }))
     broadcastStore.set((s) => ({ ...s, broadcasts: rows }))
     return
   }
@@ -622,142 +579,9 @@ export const broadcastsLoader = createLoader('broadcasts', async () => {
   const pct = new Map(reports.items.map((r) => [r.broadcastId, r.readPercentage]))
   broadcastStore.set((s) => ({ ...s, broadcasts: items.map((b) => fromApiBroadcast(b, pct.get(b.broadcastId))) }))
 })
-const resync = () => void broadcastsLoader.reload()
-const replaceOne = (b: ApiBroadcast) =>
-  broadcastStore.set((s) => {
-    const prev = s.broadcasts.find((x) => x.id === b.broadcastId)
-    const rec = fromApiBroadcast(b, prev?.readPercentage)
-    return { ...s, broadcasts: prev ? s.broadcasts.map((x) => (x.id === b.broadcastId ? rec : x)) : [rec, ...s.broadcasts] }
-  })
 
 /** Store hook; in API mode hydrates from GET /broadcasts (+ /broadcasts/reports read %), franchisees from GET /my/broadcasts. */
 export const useBroadcasts = () => {
   broadcastsLoader.use()
   return broadcastStore.use()
 }
-/** Loading / error state of the broadcast hydration (API mode). */
-export const useBroadcastsLoad = () => broadcastsLoader.use()
-
-/** API mode: mark a delivered broadcast read / acknowledged (staff /broadcasts, franchisee /my/broadcasts). */
-export async function markBroadcastRead(id: string, ack = false) {
-  if (!apiEnabled) return
-  const base = isFranchiseeUser() ? '/my/broadcasts' : '/broadcasts'
-  await apiCall(() => post(`${base}/${id}/${ack ? 'ack' : 'read'}`))
-}
-
-export async function addBroadcast(item: Omit<BroadcastRecord, 'id' | 'date'>): Promise<boolean> {
-  if (apiEnabled) {
-    try {
-      const b = await apiCall(() => post<ApiBroadcast>('/broadcasts', toApiBody(item, item.status !== 'Draft')), 'Could not save broadcast')
-      replaceOne(b)
-      return true
-    } catch {
-      return false
-    }
-  }
-  broadcastStore.set((s) => {
-    const id = `BR-2611-${String(1041 + s.broadcasts.length)}`
-    const now = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    const created: BroadcastRecord = {
-      ...item,
-      id,
-      date: now,
-    }
-    return {
-      ...s,
-      broadcasts: [created, ...s.broadcasts],
-    }
-  })
-  return true
-}
-
-export function updateBroadcast(id: string, change: Partial<BroadcastRecord>) {
-  if (apiEnabled) {
-    // backend: only the author edits a Draft / Changes Requested / Rejected broadcast (409 LOCKED otherwise);
-    // an approved Scheduled broadcast cannot be cancelled or rescheduled.
-    const cur = broadcastStore.get().broadcasts.find((b) => b.id === id)
-    if (cur?.status === 'Scheduled') {
-      toast(`${id} is approved and scheduled — the backend does not allow changing it any more.`, 'error')
-      return
-    }
-    const body: Record<string, unknown> =
-      change.title !== undefined || change.message !== undefined || change.audienceGroups !== undefined ? toApiBody({ ...cur, ...change }, change.status === 'Pending Approval') : {}
-    if (change.scheduledFor !== undefined) {
-      const iso = parseSchedule(change.scheduledFor)
-      Object.assign(body, iso ? { publishType: 'Scheduled', scheduledFor: iso } : { publishType: 'Instant' })
-    }
-    if (change.status === 'Pending Approval') body.submit = true
-    background(async () => replaceOne(await patch<ApiBroadcast>(`/broadcasts/${id}`, body)), 'Could not update broadcast', resync)
-    return
-  }
-  broadcastStore.set((s) => ({
-    ...s,
-    broadcasts: s.broadcasts.map((b) => (b.id === id ? { ...b, ...change } : b)),
-  }))
-}
-
-export function approveBroadcast(id: string, remarks?: string) {
-  if (apiEnabled) {
-    background(async () => replaceOne(await post<ApiBroadcast>(`/broadcasts/${id}/decision`, { decision: 'Approve', remarks: remarks?.trim() || undefined })), 'Decision failed', resync)
-    return
-  }
-  broadcastStore.set((s) => ({
-    ...s,
-    broadcasts: s.broadcasts.map((b) =>
-      b.id === id
-        ? b.publishType === 'Scheduled'
-          ? { ...b, status: 'Scheduled', reviewerRemarks: remarks, approvedBy: getSession()?.name }
-          : { ...b, status: 'Published', readPercentage: 96, reviewerRemarks: remarks, approvedBy: getSession()?.name }
-        : b
-    ),
-  }))
-}
-
-export function rejectBroadcast(id: string, remarks?: string) {
-  if (apiEnabled) {
-    background(async () => replaceOne(await post<ApiBroadcast>(`/broadcasts/${id}/decision`, { decision: 'Reject', remarks: remarks?.trim() || 'Rejected' })), 'Decision failed', resync)
-    return
-  }
-  broadcastStore.set((s) => ({
-    ...s,
-    broadcasts: s.broadcasts.map((b) =>
-      b.id === id ? { ...b, status: 'Rejected', reviewerRemarks: remarks } : b
-    ),
-  }))
-}
-
-export function requestChangesBroadcast(id: string, remarks?: string) {
-  if (apiEnabled) {
-    background(async () => replaceOne(await post<ApiBroadcast>(`/broadcasts/${id}/decision`, { decision: 'Request Changes', remarks: remarks?.trim() || 'Changes requested' })), 'Decision failed', resync)
-    return
-  }
-  broadcastStore.set((s) => ({
-    ...s,
-    broadcasts: s.broadcasts.map((b) =>
-      b.id === id ? { ...b, status: 'Changes Requested', reviewerRemarks: remarks } : b
-    ),
-  }))
-}
-
-export function setSelectedBroadcast(id: string | null) {
-  broadcastStore.set((s) => ({ ...s, selectedId: id }))
-}
-
-export function exportBroadcastsCsv(records: BroadcastRecord[], filename = 'dexter-broadcasts') {
-  const headers = ['Broadcast ID', 'Title', 'Subject', 'Type', 'Audience', 'Recipients', 'Priority', 'Status', 'Date', 'Read %', 'Channels']
-  const rows = records.map((r) => [
-    r.id,
-    r.title,
-    r.subject,
-    r.type,
-    r.audience,
-    String(r.recipientsCount),
-    r.priority,
-    r.status,
-    r.date,
-    `${r.readPercentage}%`,
-    r.channels.join(', '),
-  ])
-  downloadCsv(filename, headers, rows)
-}
-

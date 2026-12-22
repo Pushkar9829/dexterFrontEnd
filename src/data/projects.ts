@@ -3,14 +3,15 @@
 // only adds the project-level fields that Master Data does not hold (LOI number, site name/category,
 // ownership, project dates, closure) — keyed by the same unique Site ID, never duplicating the site.
 // Lifecycle and consolidated pending categories are always derived from live siteStore + installation data.
+import { rng } from '@/lib/helpers'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
-import { completionOf, logMasterAudit, siteStore, type NetworkState, type Site } from '@/data/network'
-import { franchiseStore, STATE_CODE, type Franchise } from '@/data/franchises'
-import { actorName, nowIso, wid } from '@/data/workflow'
-import { PROJECT_EXECUTIVES, isRunning, stageCounts, type InstallRecord, type InstallState } from '@/data/siteInstallation'
+import { completionOf, logMasterAudit, siteStore, type NetworkState, type Site } from './network'
+import { franchiseStore, STATE_CODE, type Franchise } from './franchises'
+import { actorName, nowIso, wid } from './workflow'
+import { PROJECT_EXECUTIVES, isRunning, stageCounts, type InstallRecord, type InstallState } from './siteInstallation'
 import { apiEnabled, get, post, patch as apiPatch } from '@/lib/api'
-import { createLoader, fetchAll, toastError } from '@/data/bizApi'
+import { createLoader, fetchAll, toastError } from './bizApi'
 
 // ── Lifecycle (§4.5) ─────────────────────────────────────────────────────
 export type Lifecycle = 'Pipeline' | 'Active' | 'Incomplete' | 'Completed' | 'Closed' | 'Archived'
@@ -23,11 +24,29 @@ export const LIFECYCLE_MEANING: Record<Lifecycle, string> = {
   Closed: 'Project / site formally closed by an authorized decision',
   Archived: 'Historical record retained for reference; not part of active work',
 }
-export const LIFECYCLE_COLOR: Record<Lifecycle, string> = { Pipeline: '#64748b', Active: '#2563eb', Incomplete: '#f59e0b', Completed: '#10b981', Closed: '#7c3aed', Archived: '#94a3b8' }
+export const LIFECYCLE_COLOR: Record<Lifecycle, string> = {
+  Pipeline: '#64748b',
+  Active: '#2563eb',
+  Incomplete: '#f59e0b',
+  Completed: '#10b981',
+  Closed: '#7c3aed',
+  Archived: '#94a3b8',
+}
 
 // ── Consolidated pending categories (§4.5 highlight, §6.2) ───────────────
-export type PendingCategory = 'Legal – Incomplete' | 'Agreement – Incomplete' | 'Site Installation – Incomplete' | 'Documentation – Incomplete' | 'Account Setup – Incomplete'
-export const PENDING_CATEGORIES: PendingCategory[] = ['Legal – Incomplete', 'Agreement – Incomplete', 'Site Installation – Incomplete', 'Documentation – Incomplete', 'Account Setup – Incomplete']
+export type PendingCategory =
+  | 'Legal – Incomplete'
+  | 'Agreement – Incomplete'
+  | 'Site Installation – Incomplete'
+  | 'Documentation – Incomplete'
+  | 'Account Setup – Incomplete'
+export const PENDING_CATEGORIES: PendingCategory[] = [
+  'Legal – Incomplete',
+  'Agreement – Incomplete',
+  'Site Installation – Incomplete',
+  'Documentation – Incomplete',
+  'Account Setup – Incomplete',
+]
 export const PENDING_MODULE: Record<PendingCategory, string> = {
   'Legal – Incomplete': 'Legal',
   'Agreement – Incomplete': 'Legal · Agreement',
@@ -38,9 +57,15 @@ export const PENDING_MODULE: Record<PendingCategory, string> = {
 export type PendingItem = { cat: PendingCategory; to: string }
 
 export const SITE_CATEGORIES = ['Metro', 'Urban', 'Semi-Urban', 'Rural']
-export const MODEL_NAMES: Record<string, string> = { FFM: 'FFM · Full Funding', SF: 'SF · Self Funding', CRA: 'CRA · Cash Replacement', BM: 'BM · Business Model' }
+export const MODEL_NAMES: Record<string, string> = {
+  FFM: 'FFM · Full Funding',
+  SF: 'SF · Self Funding',
+  CRA: 'CRA · Cash Replacement',
+  BM: 'BM · Business Model',
+}
 /** Funding model label; "(default)" while it is the FFM default set at registration (nobody chose it). */
-export const modelOf = (s: Site) => `${MODEL_NAMES[s.siteType] ?? s.siteType}${(s as Site & { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}`
+export const modelOf = (s: Site) =>
+  `${MODEL_NAMES[s.siteType] ?? s.siteType}${(s as Site & { siteTypeDefaulted?: boolean }).siteTypeDefaulted ? ' (default)' : ''}`
 export { PROJECT_EXECUTIVES }
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -71,13 +96,6 @@ export type ProjectEvent = { id: string; ref: string; siteId: string; at: string
 export type ProjectState = { projects: Project[]; audit: ProjectEvent[] }
 
 // ── Seed ─────────────────────────────────────────────────────────────────
-function rng(seed: number) {
-  let s = seed
-  return () => {
-    s = (s * 9301 + 49297) % 233280
-    return s / 233280
-  }
-}
 const OWNERS = ['Ramesh Kumar', 'Sunita Devi', 'Mahesh Patel', 'Anil Sharma', 'Kavya Reddy', 'Harish Gupta', 'Farhan Ali', 'Lata Joshi']
 const DAY = 86400_000
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10)
@@ -111,24 +129,53 @@ function seed(): ProjectState {
     const x = r()
     if (!completionOf(s).complete && x < 0.07) {
       const status = x < 0.03 ? 'Closed' : 'Archived'
-      const reason = status === 'Closed' ? 'Site dropped — landlord withdrew consent (management decision)' : 'Duplicate proposal merged into a newer site record'
+      const reason =
+        status === 'Closed'
+          ? 'Site dropped — landlord withdrew consent (management decision)'
+          : 'Duplicate proposal merged into a newer site record'
       const at = new Date(today - Math.floor(r() * 90) * DAY).toISOString()
       p.closure = { status, at, by: 'Paras Dubey', reason }
       if (status === 'Archived') Object.assign(p, { archived: true, archivedAt: at, archiveReason: reason })
-      audit.push({ id: wid('PEV'), ref: p.id, siteId: s.siteId, at, by: 'Paras Dubey', action: `Project ${status.toLowerCase()}`, detail: reason })
+      audit.push({
+        id: wid('PEV'),
+        ref: p.id,
+        siteId: s.siteId,
+        at,
+        by: 'Paras Dubey',
+        action: `Project ${status.toLowerCase()}`,
+        detail: reason,
+      })
     }
     if (r() < 0.12) {
       const from = PROJECT_EXECUTIVES[(PROJECT_EXECUTIVES.indexOf(p.executive) + 1) % PROJECT_EXECUTIVES.length]
       const at = new Date(createdT + 30 * DAY).toISOString()
-      p.ownership.push({ id: wid('OWN'), at, by: 'Rohit Verma', field: 'Project Executive', from, to: p.executive, reason: 'Workload rebalancing' })
+      p.ownership.push({
+        id: wid('OWN'),
+        at,
+        by: 'Rohit Verma',
+        field: 'Project Executive',
+        from,
+        to: p.executive,
+        reason: 'Workload rebalancing',
+      })
     }
-    audit.push({ id: wid('PEV'), ref: p.id, siteId: s.siteId, at: p.createdAt, by: p.createdBy, action: 'Site Master record created', detail: `${p.siteId} · ${p.loiNumber}` })
+    audit.push({
+      id: wid('PEV'),
+      ref: p.id,
+      siteId: s.siteId,
+      at: p.createdAt,
+      by: p.createdBy,
+      action: 'Site Master record created',
+      detail: `${p.siteId} · ${p.loiNumber}`,
+    })
     return p
   })
   return { projects, audit }
 }
 
-export const projectStore = createStore<ProjectState>(apiEnabled ? 'dexter.projects.api.v1' : 'dexter.projects.v2', () => (apiEnabled ? { projects: [], audit: [] } : seed()))
+export const projectStore = createStore<ProjectState>(apiEnabled ? 'dexter.projects.api.v1' : 'dexter.projects.v2', () =>
+  apiEnabled ? { projects: [], audit: [] } : seed(),
+)
 /** Project overlays (API mode: hydrated from GET /projects on first use). */
 export const useProjects = () => {
   projectLoader.use()
@@ -138,12 +185,24 @@ export const useProjects = () => {
 /** Default overlay for sites created in Master Data after the seed (Pipeline until execution starts). */
 export function defaultProject(s: Site): Project {
   return {
-    id: s.projectId, siteId: s.siteId, loiNumber: '', siteName: s.location, siteCategory: '', siteOwner: '', executive: 'Unassigned', createdAt: s.updatedAt, createdBy: 'Master Data',
-    targetDate: isoDay(new Date(s.updatedAt).getTime() + 180 * DAY), archived: false, updatedAt: s.updatedAt, updatedBy: 'Master Data', ownership: [],
+    id: s.projectId,
+    siteId: s.siteId,
+    loiNumber: '',
+    siteName: s.location,
+    siteCategory: '',
+    siteOwner: '',
+    executive: 'Unassigned',
+    createdAt: s.updatedAt,
+    createdBy: 'Master Data',
+    targetDate: isoDay(new Date(s.updatedAt).getTime() + 180 * DAY),
+    archived: false,
+    updatedAt: s.updatedAt,
+    updatedBy: 'Master Data',
+    ownership: [],
   }
 }
-export const projectForSite = (st: ProjectState, site: Site) => st.projects.find((p) => p.siteId === site.siteId) ?? defaultProject(site)
-export const projectAudit = (st: ProjectState, siteId: string) => st.audit.filter((e) => e.siteId === siteId).sort((a, b) => b.at.localeCompare(a.at))
+export const projectAudit = (st: ProjectState, siteId: string) =>
+  st.audit.filter((e) => e.siteId === siteId).sort((a, b) => b.at.localeCompare(a.at))
 
 // ── Derivations ──────────────────────────────────────────────────────────
 const NON_AGREEMENT_LEGAL = ['LOI', 'Affidavit', 'KYC', 'PVC'] as const
@@ -152,11 +211,25 @@ export function pendingOf(site: Site, install?: InstallRecord): PendingItem[] {
   const out: PendingItem[] = []
   if (NON_AGREEMENT_LEGAL.some((d) => site.legal[d].final !== 'Complete')) out.push({ cat: 'Legal – Incomplete', to: '/legal' })
   if (site.legal.Agreement.final !== 'Complete') out.push({ cat: 'Agreement – Incomplete', to: '/legal/agreement' })
-  const instPending = install ? install.status !== 'Approved' : site.steps.siteSetup?.status !== 'Completed' || site.steps.assetsDelivery?.status !== 'Completed'
-  if (instPending) out.push({ cat: 'Site Installation – Incomplete', to: install ? `/projects/installation/${install.id}` : `/projects/installation/new?site=${encodeURIComponent(site.siteId)}` })
-  const docPending = site.steps.tis?.status !== 'Completed' || site.steps.final?.status !== 'Completed' || (!!install && isRunning(install) && stageCounts(install, 'documentation').done < stageCounts(install, 'documentation').total)
+  const instPending = install
+    ? install.status !== 'Approved'
+    : site.steps.siteSetup?.status !== 'Completed' || site.steps.assetsDelivery?.status !== 'Completed'
+  if (instPending)
+    out.push({
+      cat: 'Site Installation – Incomplete',
+      to: install ? `/projects/installation/${install.id}` : `/projects/installation/new?site=${encodeURIComponent(site.siteId)}`,
+    })
+  const docPending =
+    site.steps.tis?.status !== 'Completed' ||
+    site.steps.final?.status !== 'Completed' ||
+    (!!install && isRunning(install) && stageCounts(install, 'documentation').done < stageCounts(install, 'documentation').total)
   if (docPending) out.push({ cat: 'Documentation – Incomplete', to: `/master-data/sites/${encodeURIComponent(site.siteId)}` })
-  if (site.steps.accountMapping?.status !== 'Completed' || site.steps.sdMapping?.status !== 'Completed' || site.account?.approval !== 'Approved') out.push({ cat: 'Account Setup – Incomplete', to: '/finance/settlement-bank/account-mapping' })
+  if (
+    site.steps.accountMapping?.status !== 'Completed' ||
+    site.steps.sdMapping?.status !== 'Completed' ||
+    site.account?.approval !== 'Approved'
+  )
+    out.push({ cat: 'Account Setup – Incomplete', to: '/finance/settlement-bank/account-mapping' })
   return out
 }
 
@@ -166,7 +239,10 @@ export function pendingOf(site: Site, install?: InstallRecord): PendingItem[] {
  */
 let completionRules: { default: string[]; byModel: Record<string, string[]> } | null = null
 export function completionFor(site: Site) {
-  const keys = (completionRules && (completionRules.byModel[site.siteType]?.length ? completionRules.byModel[site.siteType] : completionRules.default)) || null
+  const keys =
+    (completionRules &&
+      (completionRules.byModel[site.siteType]?.length ? completionRules.byModel[site.siteType] : completionRules.default)) ||
+    null
   if (!keys?.length) return completionOf(site)
   const done = keys.filter((k) => site.steps[k]?.status === 'Completed').length
   return { done, total: keys.length, pct: Math.round((done / keys.length) * 100), complete: done === keys.length }
@@ -174,12 +250,6 @@ export function completionFor(site: Site) {
 
 /** Past the target date and not finished — shown as its own "Overdue" flag, not as a lifecycle. */
 export const isOverdueProject = (p: Project, now = Date.now()) => !!p.targetDate && new Date(p.targetDate).getTime() < now
-/** Blocked: step on hold, legal rejected, installation rejected / returned for correction. */
-export const isBlockedProject = (site: Site, install?: InstallRecord) =>
-  Object.values(site.steps).some((s) => s.status === 'On Hold') ||
-  Object.values(site.legal).some((l) => l.verification === 'Rejected' || l.verification === 'Re-upload Required') ||
-  install?.status === 'Rejected by Admin' ||
-  install?.status === 'Correction Requested'
 
 /**
  * Lifecycle (§4.5): Incomplete = execution started and one or more mandatory activities or module approvals are
@@ -198,7 +268,8 @@ export function incompleteReason(p: Project, site: Site, install?: InstallRecord
   if (install?.status === 'Correction Requested') return 'Franchise correction pending'
   const hold = Object.entries(site.steps).find(([, s]) => s.status === 'On Hold')
   if (hold) return `Step on hold: ${hold[1].remark ?? hold[0]}`
-  if (Object.values(site.legal).some((l) => l.verification === 'Re-upload Required' || l.verification === 'Rejected')) return 'Legal document re-upload required'
+  if (Object.values(site.legal).some((l) => l.verification === 'Re-upload Required' || l.verification === 'Rejected'))
+    return 'Legal document re-upload required'
   const first = pendingOf(site, install)[0]
   if (first) return `${first.cat.replace(' – Incomplete', '')} pending`
   if (isOverdueProject(p)) return 'Target completion date passed'
@@ -238,7 +309,13 @@ export type SiteMasterRow = {
   overdue: boolean
 }
 
-export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: InstallState, frs: Franchise[], net: NetworkState): SiteMasterRow[] {
+export function buildSiteMasterRows(
+  sites: Site[],
+  ps: ProjectState,
+  inst: InstallState,
+  frs: Franchise[],
+  net: NetworkState,
+): SiteMasterRow[] {
   const frMap = new Map(frs.map((f) => [f.id, f]))
   const pMap = new Map(ps.projects.map((p) => [p.siteId, p]))
   const iMap = new Map<string, InstallRecord>()
@@ -261,7 +338,13 @@ export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: Insta
     const comp = completionFor(site)
     const fin = site.steps.final
     return {
-      p, site, fr, frName: fr?.name ?? site.frId, hier, install, lifecycle,
+      p,
+      site,
+      fr,
+      frName: fr?.name ?? site.frId,
+      hier,
+      install,
+      lifecycle,
       location: `${site.district}, ${site.state}`,
       model: modelOf(site),
       pending: lifecycle === 'Completed' || lifecycle === 'Closed' || lifecycle === 'Archived' ? [] : pendingOf(site, install),
@@ -274,7 +357,15 @@ export function buildSiteMasterRows(sites: Site[], ps: ProjectState, inst: Insta
 
 // ── Mutations (all audited) ──────────────────────────────────────────────
 export type Result = { ok: true } | { ok: false; error: string }
-const ev = (p: Project, action: string, detail?: string): ProjectEvent => ({ id: wid('PEV'), ref: p.id, siteId: p.siteId, at: nowIso(), by: actorName(), action, detail })
+const ev = (p: Project, action: string, detail?: string): ProjectEvent => ({
+  id: wid('PEV'),
+  ref: p.id,
+  siteId: p.siteId,
+  at: nowIso(),
+  by: actorName(),
+  action,
+  detail,
+})
 
 function ensure(siteId: string): Project | undefined {
   const st = projectStore.get()
@@ -293,7 +384,13 @@ export function isLoiUnique(loi: string, siteId: string) {
   return !!v && !projectStore.get().projects.some((p) => p.siteId !== siteId && p.loiNumber.trim().toLowerCase() === v)
 }
 
-const FIELD_LABEL: Record<string, string> = { loiNumber: 'LOI Number', siteName: 'Site Name', siteCategory: 'Site Category', startDate: 'Project Start Date', targetDate: 'Target Completion Date' }
+const FIELD_LABEL: Record<string, string> = {
+  loiNumber: 'LOI Number',
+  siteName: 'Site Name',
+  siteCategory: 'Site Category',
+  startDate: 'Project Start Date',
+  targetDate: 'Target Completion Date',
+}
 export type EditableFields = Partial<Pick<Project, 'loiNumber' | 'siteName' | 'siteCategory' | 'startDate' | 'targetDate'>>
 
 export function saveProject(siteId: string, next: EditableFields): Result {
@@ -322,7 +419,17 @@ export function changeOwnership(siteId: string, field: OwnershipField, to: strin
   if (from === to) return { ok: false, error: 'No change' }
   const change: OwnershipChange = { id: wid('OWN'), at: nowIso(), by: actorName(), field, from, to, reason }
   projectStore.set((s) => ({
-    projects: s.projects.map((x) => (x.siteId === siteId ? { ...x, ...(field === 'Project Executive' ? { executive: to } : { siteOwner: to }), ownership: [change, ...x.ownership], updatedAt: nowIso(), updatedBy: actorName() } : x)),
+    projects: s.projects.map((x) =>
+      x.siteId === siteId
+        ? {
+            ...x,
+            ...(field === 'Project Executive' ? { executive: to } : { siteOwner: to }),
+            ownership: [change, ...x.ownership],
+            updatedAt: nowIso(),
+            updatedBy: actorName(),
+          }
+        : x,
+    ),
     audit: [ev(p, `${field} changed`, `${from || '—'} → ${to}: ${reason}`), ...s.audit],
   }))
   if (!apiEnabled) logMasterAudit({ entity: 'Site', ref: siteId, action: `${field} changed`, before: from, after: to, by: actorName() })
@@ -336,7 +443,19 @@ export function closeProject(siteId: string, status: 'Closed' | 'Archived', reas
   if (!reason.trim()) return { ok: false, error: 'A reason is required' }
   const at = nowIso()
   projectStore.set((s) => ({
-    projects: s.projects.map((x) => (x.siteId === siteId ? { ...x, closure: { status, at, by: actorName(), reason }, archived: status === 'Archived', archivedAt: status === 'Archived' ? at : undefined, archiveReason: status === 'Archived' ? reason : undefined, updatedAt: at, updatedBy: actorName() } : x)),
+    projects: s.projects.map((x) =>
+      x.siteId === siteId
+        ? {
+            ...x,
+            closure: { status, at, by: actorName(), reason },
+            archived: status === 'Archived',
+            archivedAt: status === 'Archived' ? at : undefined,
+            archiveReason: status === 'Archived' ? reason : undefined,
+            updatedAt: at,
+            updatedBy: actorName(),
+          }
+        : x,
+    ),
     audit: [ev(p, `Project ${status.toLowerCase()}`, reason), ...s.audit],
   }))
   remote(siteId, () => post(`/projects/${encodeURIComponent(siteId)}/close`, { status, reason }))
@@ -348,7 +467,19 @@ export function restoreProject(siteId: string, reason: string): Result {
   if (!p?.closure) return { ok: false, error: 'Project is not closed / archived' }
   if (!reason.trim()) return { ok: false, error: 'A reason is required' }
   projectStore.set((s) => ({
-    projects: s.projects.map((x) => (x.siteId === siteId ? { ...x, closure: undefined, archived: false, archivedAt: undefined, archiveReason: undefined, updatedAt: nowIso(), updatedBy: actorName() } : x)),
+    projects: s.projects.map((x) =>
+      x.siteId === siteId
+        ? {
+            ...x,
+            closure: undefined,
+            archived: false,
+            archivedAt: undefined,
+            archiveReason: undefined,
+            updatedAt: nowIso(),
+            updatedBy: actorName(),
+          }
+        : x,
+    ),
     audit: [ev(p, `Restored from ${p.closure!.status}`, reason), ...s.audit],
   }))
   remote(siteId, () => post(`/projects/${encodeURIComponent(siteId)}/restore`, { reason }))
@@ -360,7 +491,10 @@ export function startProject(siteId: string) {
   if (apiEnabled) return void refreshProject(siteId).catch(() => undefined)
   const p = ensure(siteId)
   if (!p || p.startDate) return
-  projectStore.set((s) => ({ projects: s.projects.map((x) => (x.siteId === siteId ? { ...x, startDate: isoDay(Date.now()) } : x)), audit: [ev(p, 'Project execution started', 'Installation workflow initiated'), ...s.audit] }))
+  projectStore.set((s) => ({
+    projects: s.projects.map((x) => (x.siteId === siteId ? { ...x, startDate: isoDay(Date.now()) } : x)),
+    audit: [ev(p, 'Project execution started', 'Installation workflow initiated'), ...s.audit],
+  }))
 }
 
 /** Site/LOI search for New Site Installation (§5.2): exact Site ID, LOI number or ATM ID. */
@@ -379,7 +513,9 @@ export function suggestSites(query: string, limit = 6): { site: Site; loi: strin
   const loi = new Map(projectStore.get().projects.map((p) => [p.siteId, p.loiNumber]))
   return siteStore
     .get()
-    .sites.filter((s) => s.siteId.toLowerCase().includes(q) || s.atmId.toLowerCase().includes(q) || (loi.get(s.siteId) ?? '').toLowerCase().includes(q))
+    .sites.filter(
+      (s) => s.siteId.toLowerCase().includes(q) || s.atmId.toLowerCase().includes(q) || (loi.get(s.siteId) ?? '').toLowerCase().includes(q),
+    )
     .slice(0, limit)
     .map((site) => ({ site, loi: loi.get(site.siteId) ?? '' }))
 }
@@ -387,10 +523,55 @@ export function suggestSites(query: string, limit = 6): { site: Site; loi: strin
 export function exportSiteMaster(rows: SiteMasterRow[], name: string) {
   downloadCsv(
     name,
-    ['S.N.', 'Site ID', 'LOI Number', 'Site Name', 'Franchise', 'Franchise ID', 'Master Franchise', 'Super Master Franchise', 'State', 'District', 'PIN', 'Address', 'Model', 'Project Type', 'Site Category', 'Site Owner', 'Project Executive', 'Created', 'Start', 'Target', 'Lifecycle', 'Pending Modules', 'Completion %'],
+    [
+      'S.N.',
+      'Site ID',
+      'LOI Number',
+      'Site Name',
+      'Franchise',
+      'Franchise ID',
+      'Master Franchise',
+      'Super Master Franchise',
+      'State',
+      'District',
+      'PIN',
+      'Address',
+      'Model',
+      'Project Type',
+      'Site Category',
+      'Site Owner',
+      'Project Executive',
+      'Created',
+      'Start',
+      'Target',
+      'Lifecycle',
+      'Pending Modules',
+      'Completion %',
+    ],
     rows.map((r, i) => [
-      String(i + 1), r.site.siteId, r.p.loiNumber, r.p.siteName, r.frName, r.site.frId, r.hier.mf, r.hier.smf, r.site.state, r.site.district, r.site.pin, r.site.address, r.model, r.site.projectType, r.p.siteCategory, r.p.siteOwner, r.p.executive,
-      r.p.createdAt.slice(0, 10), r.p.startDate ?? '', r.p.targetDate, r.lifecycle, r.pending.map((x) => x.cat).join('; '), `${r.pct}%`,
+      String(i + 1),
+      r.site.siteId,
+      r.p.loiNumber,
+      r.p.siteName,
+      r.frName,
+      r.site.frId,
+      r.hier.mf,
+      r.hier.smf,
+      r.site.state,
+      r.site.district,
+      r.site.pin,
+      r.site.address,
+      r.model,
+      r.site.projectType,
+      r.p.siteCategory,
+      r.p.siteOwner,
+      r.p.executive,
+      r.p.createdAt.slice(0, 10),
+      r.p.startDate ?? '',
+      r.p.targetDate,
+      r.lifecycle,
+      r.pending.map((x) => x.cat).join('; '),
+      `${r.pct}%`,
     ]),
   )
 }
@@ -402,8 +583,21 @@ export function exportSiteMaster(rows: SiteMasterRow[], name: string) {
 
 type ApiClosure = { status: 'Closed' | 'Archived'; at: string; by: string; reason: string }
 type ApiProjectRow = {
-  projectId: string; siteId: string; loiNumber?: string; siteName?: string; siteCategory?: string; siteOwner?: string; executive?: string; executiveId?: string
-  startDate?: string; targetDate?: string; closure?: ApiClosure | null; createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string
+  projectId: string
+  siteId: string
+  loiNumber?: string
+  siteName?: string
+  siteCategory?: string
+  siteOwner?: string
+  executive?: string
+  executiveId?: string
+  startDate?: string
+  targetDate?: string
+  closure?: ApiClosure | null
+  createdAt?: string
+  createdBy?: string
+  updatedAt?: string
+  updatedBy?: string
 }
 type ApiProjectDetail = ApiProjectRow & {
   ownership?: { at: string; by: string; field: OwnershipField; from: string; to: string; reason: string }[]
@@ -436,7 +630,10 @@ function projectFromApi(x: ApiProjectRow, prev?: Project): Project {
 }
 
 export const projectLoader = createLoader('Site Master projects', async () => {
-  const [rows, rules] = await Promise.all([fetchAll<ApiProjectRow>('/projects'), get<{ completion: { default: string[]; byModel: Record<string, string[]> } }>('/installations/rules').catch(() => null)])
+  const [rows, rules] = await Promise.all([
+    fetchAll<ApiProjectRow>('/projects'),
+    get<{ completion: { default: string[]; byModel: Record<string, string[]> } }>('/installations/rules').catch(() => null),
+  ])
   if (rules?.completion) completionRules = rules.completion
   const prev = new Map(projectStore.get().projects.map((p) => [p.siteId, p]))
   projectStore.set((s) => ({ ...s, projects: rows.map((r) => projectFromApi(r, prev.get(r.siteId))) }))
@@ -451,7 +648,15 @@ export async function refreshProject(siteId: string) {
     ...projectFromApi(d, prev),
     ownership: (d.ownership ?? []).map((o, i) => ({ ...o, at: String(o.at), id: `OWN-${siteId}-${i}` })),
   }
-  const events: ProjectEvent[] = (d.events ?? []).map((e) => ({ id: e.eventId, ref: e.ref, siteId: e.siteId, at: String(e.at), by: e.by, action: e.action, detail: e.detail }))
+  const events: ProjectEvent[] = (d.events ?? []).map((e) => ({
+    id: e.eventId,
+    ref: e.ref,
+    siteId: e.siteId,
+    at: String(e.at),
+    by: e.by,
+    action: e.action,
+    detail: e.detail,
+  }))
   projectStore.set((s) => ({
     projects: s.projects.some((x) => x.siteId === siteId) ? s.projects.map((x) => (x.siteId === siteId ? p : x)) : [...s.projects, p],
     audit: [...events, ...s.audit.filter((e) => e.siteId !== siteId)],

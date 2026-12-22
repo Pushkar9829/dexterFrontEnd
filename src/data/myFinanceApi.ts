@@ -13,7 +13,10 @@ import { sdCfg } from './financeSdStore'
 import { acChangeCfg } from './financeSettlementBank'
 
 export type MyFinanceKind = 'gst-invoices' | 'clf' | 'security-deposits' | 'ac-change-requests'
-export type MyFinanceSummary = { frId: string; modules: Record<MyFinanceKind, Record<'Draft' | 'Submitted' | 'Approved' | 'Rejected', number>> }
+export type MyFinanceSummary = {
+  frId: string
+  modules: Record<MyFinanceKind, Record<'Draft' | 'Submitted' | 'Approved' | 'Rejected', number>>
+}
 
 /** API mode with a Franchisee session → /my/finance is the source; preview roles (Admins) keep the local path. */
 export const myFinanceApiOn = () => apiEnabled && getSession()?.role === 'Franchisee'

@@ -1,0 +1,122 @@
+// Shared pieces for the v2 Payouts area. Business rules, stores and API calls are the current app's own
+// (`@/data/payout`, `@/data/payoutApi`, `./*/model, ./*/lib`); only the screens are new.
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { StatusBadge, statusLabel, statusTone } from '@/ds/StatusBadge'
+import { Alert, Badge } from '@/ds/ui'
+import { apiEnabled, usePayoutData } from '@/data/payoutApi'
+import type { LoadState } from '@/data/opsApi'
+import { fmtDay, fmtDayTime, fmtMonth, fromPaise, todayIso } from '@/lib/format'
+
+/** ₹ with Indian grouping from paise; paise shown only when there are any. */
+export const inr = (paise: number | null | undefined) => fromPaise(paise)
+
+/** "2026-09" → "Sep 2026". */
+export const monthName = (m?: string) => fmtMonth(m)
+
+/** Date only, IST. Accepts YYYY-MM-DD or ISO. */
+export const dateOnly = (d?: string | null) => fmtDay(d)
+
+/** Date and 24-hour time, IST. */
+export const dateTime = (d?: string | null) => fmtDayTime(d)
+
+export const today = todayIso
+
+// An expired plan or mapping has only run its course, so it is grey here, not red.
+const STATUS_TONE: Record<string, string> = { Expired: 'neutral' }
+const STATUS_LABEL: Record<string, string> = { 'Pending Approval': 'Waiting for approval' }
+
+export const toneOf = (status?: string) => statusTone(status, STATUS_TONE)
+export const labelOf = (status?: string) => (status ? (STATUS_LABEL[status] ?? statusLabel(status)) : '—')
+
+export function Status({ value }: { value?: string; dot?: boolean }) {
+  return <StatusBadge value={value} map={STATUS_TONE} label={labelOf(value)} />
+}
+
+/** The Payouts area: one strip of direct links shared by every payout screen. */
+export const AREA = [
+  { value: '/finance/payouts', label: 'Overview', icon: 'dashboard' },
+  // the current app's analytics page (was its "Payout Overview (AI)" tab): filters, KPIs, reconciliation, P&L, insights
+  { value: '/finance/payouts/analytics', label: 'Analytics', icon: 'sparkles' },
+  { value: '/finance/payouts/monthly', label: 'Payout runs', icon: 'banknote' },
+  { value: '/finance/payouts/plans', label: 'Plans', icon: 'layers' },
+  { value: '/finance/payouts/accounts/beneficiaries', label: 'Accounts', icon: 'landmark' },
+  { value: '/finance/team-leaders', label: 'Team leader', icon: 'users' },
+  { value: '/finance/business-model', label: 'Business model', icon: 'building' },
+  { value: '/finance/franchise', label: 'Registers', icon: 'list' },
+  { value: '/finance/payouts/reports', label: 'Reports', icon: 'chart' },
+] as const
+
+/** `current` is the area tab to highlight; pages outside the strip (rules, audit) pass '' so no tab is selected. */
+/** Client 12.12.2026: the payout area tab strip (Overview · Analytics · Payout runs · Plans · Accounts · …) is removed;
+ *  the pages open from Finance & Accounts. Kept as a no-op so every page's layout stays the same. */
+export function AreaTabs(_props: { current: (typeof AREA)[number]['value'] | '' }) {
+  return null
+}
+
+/** API mode: hydrates every payout store (same loaders as the current app's payout screens). */
+export function PayoutDataNotice() {
+  return <LoadNotice state={usePayoutData()} />
+}
+
+/** Load / error notice for a given load state (screens that load only part of the payout data). */
+export function LoadNotice({ state: st }: { state: LoadState }) {
+  if (!apiEnabled) return null
+  if (st.error)
+    return (
+      <Alert tone="error" className="mb-2 shrink-0 !py-1.5 text-label">
+        <span className="block truncate" title={`Some payout data could not be loaded: ${st.error}`}>
+          Some payout data could not be loaded: {st.error}
+        </span>
+      </Alert>
+    )
+  if (st.loading && !st.loaded)
+    return (
+      <Alert tone="info" className="mb-2 shrink-0 !py-1.5 text-label">
+        Loading payout data from the server…
+      </Alert>
+    )
+  return null
+}
+
+/** True while the first API load has not finished (lists show skeletons instead of an empty state). */
+export function useFirstLoad() {
+  return isFirstLoad(usePayoutData())
+}
+export const isFirstLoad = (st: LoadState) => apiEnabled && !st.loaded && st.loading
+
+export type SelectEvent = React.ChangeEvent<HTMLSelectElement>
+export type InputEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+
+/** A small header figure (PageHeader `meta`), optionally a link, with the long explanation in `title`. */
+export function MetaBadge({ tone = 'neutral', to, title, children }: { tone?: string; to?: string; title?: string; children: ReactNode }) {
+  const b = <Badge tone={tone}>{children}</Badge>
+  if (to)
+    return (
+      <Link to={to} title={title} className="rounded-full hover:opacity-80">
+        {b}
+      </Link>
+    )
+  return title ? <span title={title}>{b}</span> : b
+}
+
+/** A long notice cut to one line (full text in the tooltip); `action` stays at the right. */
+export function NoteLine({
+  tone = 'info',
+  text,
+  action,
+  className = 'mb-2',
+}: {
+  tone?: 'info' | 'warning' | 'error' | 'success'
+  text: string
+  action?: ReactNode
+  className?: string
+}) {
+  return (
+    <Alert tone={tone} className={`${className} shrink-0 !items-center !py-1 text-label`} action={action}>
+      <span className="block truncate" title={text}>
+        {text}
+      </span>
+    </Alert>
+  )
+}

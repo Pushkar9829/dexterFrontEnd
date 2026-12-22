@@ -1,9 +1,9 @@
-// Shared plumbing for the Operations data modules when the backend API is enabled (VITE_API_URL).
+// Shared plumbing for all data modules when the backend API is enabled (VITE_API_URL).
 // In mock mode (apiEnabled = false) none of this runs: the createStore seeds stay the source of truth.
 import { onLiveChange } from '@/lib/live'
 import { useEffect, useSyncExternalStore } from 'react'
 import { apiEnabled, ApiError, get, isPendingApproval } from '@/lib/api'
-import { toast } from '@/components/ui/Toast'
+import { toast } from '@/lib/toast'
 
 export { apiEnabled }
 
@@ -14,21 +14,35 @@ export const fromPaise = (paise: number | null | undefined) => (Number(paise) ||
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number; pages: number }
 
-/** Fetch every page of a paginated list endpoint (backend caps limit at 200). */
-export async function fetchAll<T>(path: string, query: Record<string, string | number | boolean | undefined | null> = {}, maxPages = 25): Promise<T[]> {
+/** Fetch every page of a paginated list endpoint (backend caps limit at 200). Plain arrays pass through. */
+export async function fetchAll<T>(
+  path: string,
+  query: Record<string, string | number | boolean | undefined | null> = {},
+  maxPages = 25,
+): Promise<T[]> {
   const out: T[] = []
   for (let page = 1; page <= maxPages; page++) {
-    const r = await get<Page<T> | T[]>(path, { ...query, page, limit: 200 })
+    const r = await get<Page<T> | T[] | { items: T[] }>(path, { ...query, page, limit: 200 })
     if (Array.isArray(r)) return r
-    out.push(...r.items)
-    if (page >= (r.pages ?? 1)) break
+    out.push(...(r.items ?? []))
+    if (!('pages' in r) || page >= (r.pages ?? 1)) break
   }
   return out
 }
 
 /** Human message for an API failure. */
 export function errMsg(e: unknown): string {
-  if (e instanceof ApiError) return e.message || e.code
+  if (e instanceof ApiError) {
+    const d = Array.isArray(e.details)
+      ? (e.details as { path?: string; message?: string }[]).map((x) => (x?.path ? `${x.path}: ${x.message}` : x?.message)).filter(Boolean)
+      : []
+    const issues = (e.details as { issues?: unknown[] } | undefined)?.issues
+    const iss = Array.isArray(issues)
+      ? issues.map((x) => (typeof x === 'string' ? x : (x as { message?: string })?.message)).filter(Boolean)
+      : []
+    const extra = [...d, ...iss].slice(0, 3).join('; ')
+    return (e.message || e.code) + (extra ? ` — ${extra}` : '')
+  }
   if (e instanceof Error) return e.message
   return String(e)
 }
@@ -122,19 +136,9 @@ export function createLoader(name: string, fn: () => Promise<void>) {
 /** Mount-time loader for several loaders at once; returns combined state. */
 export function useLoaders(...loaders: { use(): LoadState }[]): LoadState {
   const states = loaders.map((l) => l.use())
-  return { loading: states.some((s) => s.loading), error: states.find((s) => s.error)?.error ?? null, loaded: states.every((s) => s.loaded) }
-}
-
-/** ISO date-time → 'dd-mm-yyyy' (frontend display convention). */
-export const isoToDmy = (iso?: string | null) => {
-  if (!iso) return ''
-  const d = iso.slice(0, 10).split('-')
-  return d.length === 3 ? `${d[2]}-${d[1]}-${d[0]}` : iso
-}
-/** 'dd-mm-yyyy' or 'dd/mm/yyyy' → 'yyyy-mm-dd' (pass-through for ISO). */
-export const dmyToIso = (s?: string | null) => {
-  if (!s) return ''
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
-  const m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/)
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s
+  return {
+    loading: states.some((s) => s.loading),
+    error: states.find((s) => s.error)?.error ?? null,
+    loaded: states.every((s) => s.loaded),
+  }
 }

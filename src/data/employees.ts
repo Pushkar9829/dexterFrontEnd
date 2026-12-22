@@ -114,15 +114,7 @@ export interface Employee {
   updatedAt: string
 }
 
-export const DEPARTMENTS = [
-  'WLA',
-  'Operations',
-  'Field Service',
-  'IT & Networks',
-  'Finance',
-  'HR',
-  'Legal & Governance',
-]
+export const DEPARTMENTS = ['WLA', 'Operations', 'Field Service', 'IT & Networks', 'Finance', 'HR', 'Legal & Governance']
 
 export const DESIGNATIONS = [
   'Support Executive',
@@ -163,13 +155,7 @@ export const REPORTING_MANAGERS = [
   'Meenakshi Sundaram (DIT0088) - Lead Network Architect',
 ]
 
-export const VENDORS = [
-  'Direct Payroll',
-  'CMS Info Systems',
-  'SIS Security Ltd',
-  'Writer Safeguard India',
-  'Brinks Arya Pvt Ltd',
-]
+export const VENDORS = ['Direct Payroll', 'CMS Info Systems', 'SIS Security Ltd', 'Writer Safeguard India', 'Brinks Arya Pvt Ltd']
 
 export const BANKS = [
   'State Bank of India',

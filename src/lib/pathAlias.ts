@@ -7,6 +7,27 @@
  * covered by other rows). Unexact rows move the address and everything under it, e.g. /operations/tds/report.
  */
 export const MOVES: { from: string; to: string; exact?: boolean }[] = [
+  // Communication Hub (22.12.2026)
+  { from: '/my-work', to: '/communication-hub/my-work' },
+  { from: '/notifications', to: '/communication-hub/notifications' },
+  { from: '/email', to: '/communication-hub/email/inbox', exact: true },
+  { from: '/email', to: '/communication-hub/email' },
+  { from: '/work-management/broadcast/overview', to: '/communication-hub/announcements', exact: true },
+  { from: '/work-management/broadcast/all', to: '/communication-hub/announcements', exact: true },
+  { from: '/work-management/broadcast/assistant', to: '/communication-hub/announcements/create', exact: true },
+  { from: '/work-management/broadcast', to: '/communication-hub/announcements' },
+  { from: '/broadcast/overview', to: '/communication-hub/announcements', exact: true },
+  { from: '/broadcast/all', to: '/communication-hub/announcements', exact: true },
+  { from: '/broadcast/assistant', to: '/communication-hub/announcements/create', exact: true },
+  { from: '/broadcast', to: '/communication-hub/announcements' },
+  { from: '/governance/push-notifications', to: '/communication-hub/push-notifications' },
+  { from: '/push-notifications', to: '/communication-hub/push-notifications' },
+  { from: '/setup/email-templates', to: '/communication-hub/email-templates' },
+  { from: '/setup/email-log', to: '/communication-hub/email-log' },
+  { from: '/work-management/workflow-tasks', to: '/communication-hub/workflow-tasks' },
+  { from: '/work-management', to: '/communication-hub/team-tasks', exact: true },
+  { from: '/tasks/new', to: '/communication-hub/team-tasks/create', exact: true },
+  { from: '/tasks', to: '/communication-hub/team-tasks' },
   // Projects
   { from: '/master-data/sites', to: '/projects/site-master' },
   { from: '/master-data/engineers', to: '/projects/engineer-mapping' },
@@ -83,8 +104,7 @@ export const MOVES: { from: string; to: string; exact?: boolean }[] = [
   { from: '/operations/daak', to: '/operations/postal-courier' },
 ]
 
-const matches = (path: string, base: string, exact?: boolean) =>
-  exact ? path === base : path === base || path.startsWith(`${base}/`)
+const matches = (path: string, base: string, exact?: boolean) => (exact ? path === base : path === base || path.startsWith(`${base}/`))
 
 /** For links and redirects: /master-data/sites/SIT-1 → /projects/site-master/SIT-1 (other paths unchanged). */
 export function toNewPath(path: string): string {

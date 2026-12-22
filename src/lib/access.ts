@@ -18,7 +18,18 @@ import { apiEnabled, get } from './api'
 import { getSession } from './auth'
 
 export type AccessEngine = 'legacy' | 'shadow' | 'new'
-export type AccessOverride = { id: string; key: string; action: string; effect: 'Grant' | 'Revoke'; reason: string; by: string; at: string; expiresAt?: string; legacyId?: string; expired?: boolean }
+export type AccessOverride = {
+  id: string
+  key: string
+  action: string
+  effect: 'Grant' | 'Revoke'
+  reason: string
+  by: string
+  at: string
+  expiresAt?: string
+  legacyId?: string
+  expired?: boolean
+}
 export type AccessEffective = {
   userId: string | null
   role: string
@@ -43,16 +54,40 @@ export type AccessCatalogModule = { key: string; label: string; actions: string[
 
 /** Canonical catalogue key per legacy source — same table as the backend (catalog.ts LEGACY_MODULE_KEY / LEGACY_OPS_KEY). */
 export const LEGACY_MODULE_KEY: Record<string, string> = {
-  Legal: 'legal.documents', Finance: 'finance.sd', Onboarding: 'franchise.registrations', Franchise: 'franchise.master', Tasks: 'comm.tasks',
-  Reports: 'mis.reports', HRMS: 'hr.attendance', Email: 'comm.email', Broadcast: 'comm.announcements', Users: 'hr.employees',
-  Complaints: 'ops.complaints-dashboard', Setup: 'system.setup',
+  Legal: 'legal.documents',
+  Finance: 'finance.sd',
+  Onboarding: 'franchise.registrations',
+  Franchise: 'franchise.master',
+  Tasks: 'comm.tasks',
+  Reports: 'mis.reports',
+  HRMS: 'hr.attendance',
+  Email: 'comm.email',
+  Broadcast: 'comm.announcements',
+  Users: 'hr.employees',
+  Complaints: 'ops.complaints-dashboard',
+  Setup: 'system.setup',
 }
 export const LEGACY_OPS_KEY: Record<string, string> = {
-  CBR: 'ops.cbr', 'Cash Loading': 'ops.cash-loading', ALF: 'ops.alf', 'Routine EOD': 'ops.routine-eod', 'Cash Audit EOD': 'ops.cash-audit-eod',
-  'Monthly EOD': 'ops.monthly-eod', 'WLA Statement': 'ops.wla-statement', 'TDS Letter': 'ops.tds-letter', 'Transaction Data': 'ops.txn-data',
-  'Postal / Courier': 'ops.postal', 'Field Transaction Dispute': 'ops.field-dispute', 'Chargeback Dispute': 'ops.chargeback', Forecasting: 'ops.forecasting',
-  Complaint: 'ops.complaints', 'MIS & Reports': 'mis.ops-mis', 'AI Overview': 'mis.ai-overview', Calling: 'ops.calling', DMS: 'ops.dms',
-  'WLA Indent': 'ops.wla-indent', Penalty: 'ops.penalty',
+  CBR: 'ops.cbr',
+  'Cash Loading': 'ops.cash-loading',
+  ALF: 'ops.alf',
+  'Routine EOD': 'ops.routine-eod',
+  'Cash Audit EOD': 'ops.cash-audit-eod',
+  'Monthly EOD': 'ops.monthly-eod',
+  'WLA Statement': 'ops.wla-statement',
+  'TDS Letter': 'ops.tds-letter',
+  'Transaction Data': 'ops.txn-data',
+  'Postal / Courier': 'ops.postal',
+  'Field Transaction Dispute': 'ops.field-dispute',
+  'Chargeback Dispute': 'ops.chargeback',
+  Forecasting: 'ops.forecasting',
+  Complaint: 'ops.complaints',
+  'MIS & Reports': 'mis.ops-mis',
+  'AI Overview': 'mis.ai-overview',
+  Calling: 'ops.calling',
+  DMS: 'ops.dms',
+  'WLA Indent': 'ops.wla-indent',
+  Penalty: 'ops.penalty',
 }
 /** Grants on this key are the old global action rights (lib/rbac `can`). */
 export const BASELINE_KEY = 'identity.baseline-actions'
@@ -70,7 +105,12 @@ type CatalogResponse = { sections: { modules: AccessCatalogModule[] }[] }
 function loadCatalog() {
   if (catalog) return Promise.resolve(catalog)
   return get<CatalogResponse>('/access/catalog')
-    .then((c) => (catalog = c.sections.flatMap((s) => s.modules.map((m) => ({ key: m.key, label: m.label, actions: m.actions, paths: m.paths ?? [], panels: m.panels })))))
+    .then(
+      (c) =>
+        (catalog = c.sections.flatMap((s) =>
+          s.modules.map((m) => ({ key: m.key, label: m.label, actions: m.actions, paths: m.paths ?? [], panels: m.panels })),
+        )),
+    )
     .catch(() => null)
 }
 
@@ -180,7 +220,7 @@ export function modulesForPath(path: string, mods: AccessCatalogModule[] | null 
     for (const cp of m.paths) {
       const hit = cp === '/' ? p === '/' : p === cp || p.startsWith(`${cp}/`)
       if (!hit) continue
-      if (cp.length > best) (best = cp.length), (out = [m])
+      if (cp.length > best) ((best = cp.length), (out = [m]))
       else if (cp.length === best && !out.includes(m)) out.push(m)
     }
   return out
@@ -194,7 +234,8 @@ export function useAccess() {
     can: (key: string, action: string, legacy: Legacy, role?: string) => accessCan(key, action, legacy, role),
     canAny: (key: string, actions: string[], legacy: Legacy, role?: string) => accessCanAny(key, actions, legacy, role),
     /** Approval-chain step button: canChain('ops.alf.request', 'Approve', legacyRule). */
-    canChain: (chainKey: string, transition: string | string[], legacy: Legacy, role?: string) => accessCanChain(chainKey, transition, legacy, role),
+    canChain: (chainKey: string, transition: string | string[], legacy: Legacy, role?: string) =>
+      accessCanChain(chainKey, transition, legacy, role),
     loading,
     perms,
     engine: (perms?.engine ?? 'legacy') as AccessEngine,

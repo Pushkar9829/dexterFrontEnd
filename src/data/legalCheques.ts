@@ -1,9 +1,8 @@
 import { createStore } from '@/lib/store'
-import { api, apiEnabled, patch, post } from '@/lib/api'
-import { apiCall, createLoader, fetchAll } from '@/data/bizApi'
-import { useLegal } from '@/data/legal'
-import { isoToSlash, legalIsFranchisee, mobile10, slashToIso, snOf } from '@/data/legalApi'
-import { franchiseNameOf, siteAt } from '@/lib/siteRef'
+import { apiEnabled } from '@/lib/api'
+import { createLoader, fetchAll } from './bizApi'
+import { isoToSlash, legalIsFranchisee, snOf } from './legalApi'
+import { franchiseNameOf, siteAt } from '@/lib/sites'
 
 export type ChequeCollectionType = 'Employee' | 'SMF' | 'MF' | 'FR' | 'Party Vendor'
 export type ChequeAcknowledgementStatus = 'Acknowledged' | 'Pending' | 'Received' | 'Rejected'
@@ -179,17 +178,29 @@ const SEED_CHEQUE_RECORDS_RAW: ChequeRecord[] = [
     dispatchedBy: 'Vikram Joshi',
     receivedBy: 'Alok Sharma',
     documentType: 'Cheque Scan PDF',
-    documents: [
-      { name: 'OmFinserve_Cheques_Scan.pdf', sizeKb: 2150, type: 'application/pdf' },
-    ],
+    documents: [{ name: 'OmFinserve_Cheques_Scan.pdf', sizeKb: 2150, type: 'application/pdf' }],
     handoverStaff: 'Paras Dubey',
     remark: 'Awaiting bank clearance report',
     chequeEntries: [
-      { id: 'entry-1', sn: 1, bankName: 'State Bank of India', accountNumber: '38291048592', chequeNumber: '119284', allottedTo: 'Hitachi' },
+      {
+        id: 'entry-1',
+        sn: 1,
+        bankName: 'State Bank of India',
+        accountNumber: '38291048592',
+        chequeNumber: '119284',
+        allottedTo: 'Hitachi',
+      },
       { id: 'entry-2', sn: 2, bankName: 'State Bank of India', accountNumber: '38291048592', chequeNumber: '119285', allottedTo: 'Dexter' },
       { id: 'entry-3', sn: 3, bankName: 'State Bank of India', accountNumber: '38291048592', chequeNumber: '119286', allottedTo: 'Both' },
       { id: 'entry-4', sn: 4, bankName: 'State Bank of India', accountNumber: '38291048592', chequeNumber: '119287', allottedTo: 'Bank' },
-      { id: 'entry-5', sn: 5, bankName: 'State Bank of India', accountNumber: '38291048592', chequeNumber: '119288', allottedTo: 'Hitachi' },
+      {
+        id: 'entry-5',
+        sn: 5,
+        bankName: 'State Bank of India',
+        accountNumber: '38291048592',
+        chequeNumber: '119288',
+        allottedTo: 'Hitachi',
+      },
     ],
     createdAt: '2025-08-15T11:20:00.000Z',
     updatedAt: '2025-08-20T16:10:00.000Z',
@@ -250,9 +261,7 @@ const SEED_CHEQUE_RECORDS_RAW: ChequeRecord[] = [
     dispatchedBy: 'Gaurav Mishra',
     receivedBy: 'Deepak Verma',
     documentType: 'Cheque Scan PDF',
-    documents: [
-      { name: 'Madhav_AxisCheques.pdf', sizeKb: 1950, type: 'application/pdf' },
-    ],
+    documents: [{ name: 'Madhav_AxisCheques.pdf', sizeKb: 1950, type: 'application/pdf' }],
     handoverStaff: 'Paras Dubey',
     remark: 'Received at Mumbai branch office',
     chequeEntries: [
@@ -285,17 +294,50 @@ const SEED_CHEQUE_RECORDS_RAW: ChequeRecord[] = [
     dispatchedBy: 'Karthik Raja',
     receivedBy: 'M. Anand',
     documentType: 'Cheque Scan PDF',
-    documents: [
-      { name: 'Shakti_PNB_Cheques.pdf', sizeKb: 1420, type: 'application/pdf' },
-    ],
+    documents: [{ name: 'Shakti_PNB_Cheques.pdf', sizeKb: 1420, type: 'application/pdf' }],
     handoverStaff: 'Paras Dubey',
     remark: 'Verified and linked to Daak item DAAK-2025-0482',
     chequeEntries: [
-      { id: 'entry-1', sn: 1, bankName: 'Punjab National Bank', accountNumber: '184900210008472', chequeNumber: '554910', allottedTo: 'Hitachi' },
-      { id: 'entry-2', sn: 2, bankName: 'Punjab National Bank', accountNumber: '184900210008472', chequeNumber: '554911', allottedTo: 'Dexter' },
-      { id: 'entry-3', sn: 3, bankName: 'Punjab National Bank', accountNumber: '184900210008472', chequeNumber: '554912', allottedTo: 'Bank' },
-      { id: 'entry-4', sn: 4, bankName: 'Punjab National Bank', accountNumber: '184900210008472', chequeNumber: '554913', allottedTo: 'Both' },
-      { id: 'entry-5', sn: 5, bankName: 'Punjab National Bank', accountNumber: '184900210008472', chequeNumber: '554914', allottedTo: 'Dexter' },
+      {
+        id: 'entry-1',
+        sn: 1,
+        bankName: 'Punjab National Bank',
+        accountNumber: '184900210008472',
+        chequeNumber: '554910',
+        allottedTo: 'Hitachi',
+      },
+      {
+        id: 'entry-2',
+        sn: 2,
+        bankName: 'Punjab National Bank',
+        accountNumber: '184900210008472',
+        chequeNumber: '554911',
+        allottedTo: 'Dexter',
+      },
+      {
+        id: 'entry-3',
+        sn: 3,
+        bankName: 'Punjab National Bank',
+        accountNumber: '184900210008472',
+        chequeNumber: '554912',
+        allottedTo: 'Bank',
+      },
+      {
+        id: 'entry-4',
+        sn: 4,
+        bankName: 'Punjab National Bank',
+        accountNumber: '184900210008472',
+        chequeNumber: '554913',
+        allottedTo: 'Both',
+      },
+      {
+        id: 'entry-5',
+        sn: 5,
+        bankName: 'Punjab National Bank',
+        accountNumber: '184900210008472',
+        chequeNumber: '554914',
+        allottedTo: 'Dexter',
+      },
     ],
     createdAt: '2025-08-25T09:10:00.000Z',
     updatedAt: '2025-08-27T17:20:00.000Z',
@@ -353,28 +395,11 @@ const chequeFromApi = (c: ApiCheque): ChequeRecord => ({
   updatedAt: c.updatedAt,
 })
 
-/** Frontend record → backend body (dates ISO, mobile 10 digits, entries without UI ids). */
-function chequeToApi(p: Partial<ChequeRecord>) {
-  const b: Record<string, unknown> = {}
-  const copy = ['franchiseeName', 'model', 'type', 'frBankName', 'frPod', 'hitachiChequeNumber', 'dexterChequeNumber', 'podToBank', 'acknowledgement', 'dispatchedBy', 'receivedBy', 'documentType', 'handoverStaff', 'remark'] as const
-  copy.forEach((k) => {
-    if (p[k] !== undefined) b[k] = p[k]
-  })
-  if (p.mobileNumber !== undefined) b.mobileNumber = mobile10(p.mobileNumber)
-  if (p.frPodDate !== undefined) b.frPodDate = slashToIso(p.frPodDate)
-  if (p.bankPodDate !== undefined) b.bankPodDate = slashToIso(p.bankPodDate)
-  if (p.documents !== undefined) b.documents = p.documents.map((d) => ({ name: d.name, sizeKb: Math.max(0, Math.round(d.sizeKb || 0)), type: d.type || 'application/pdf', fileId: d.fileId }))
-  if (p.chequeEntries !== undefined) b.chequeEntries = p.chequeEntries.map((e, i) => ({ sn: e.sn || i + 1, bankName: e.bankName, accountNumber: String(e.accountNumber).replace(/\D/g, ''), chequeNumber: String(e.chequeNumber).trim(), allottedTo: e.allottedTo }))
-  return b
-}
-
 /** Hydration: staff GET /legal/cheques; Franchisee GET /my/legal/cheques (own franchise, read-only, deleted hidden). */
 export const chequesLoader = createLoader('cheque records', async () => {
   const items = await fetchAll<ApiCheque>(legalIsFranchisee() ? '/my/legal/cheques' : '/legal/cheques')
   chequesStore.set({ records: items.map(chequeFromApi) })
 })
-
-const upsert = (r: ChequeRecord) => chequesStore.set((s) => ({ records: s.records.some((x) => x.id === r.id) ? s.records.map((x) => (x.id === r.id ? r : x)) : [r, ...s.records] }))
 
 export function useChequeRecords() {
   const load = chequesLoader.use()
@@ -385,40 +410,9 @@ export function useChequeRecords() {
   }
 }
 
-export function getChequeRecord(id: string): ChequeRecord | undefined {
-  return chequesStore.get().records.find((r) => r.id === id)
-}
-
-/** Create a record. API mode: POST /legal/cheques (Site Master validated, audited) → server record. */
-export async function saveChequeRecord(payload: Omit<ChequeRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>): Promise<ChequeRecord> {
-  if (!apiEnabled || legalIsFranchisee()) return addChequeRecord(payload)
-  const r = await apiCall(() => post<ApiCheque>('/legal/cheques', { siteId: payload.siteId, ...chequeToApi(payload) }), 'Save failed')
-  const rec = chequeFromApi(r)
-  upsert(rec)
-  return rec
-}
-
-/** Update a record. API mode: PATCH /legal/cheques/:id. */
-export async function saveChequeUpdate(id: string, payload: Partial<Omit<ChequeRecord, 'id' | 'sn' | 'createdAt'>>): Promise<boolean> {
-  if (!apiEnabled || legalIsFranchisee()) return updateChequeRecord(id, payload)
-  const r = await apiCall(() => patch<ApiCheque>(`/legal/cheques/${encodeURIComponent(id)}`, chequeToApi(payload)), 'Update failed')
-  upsert(chequeFromApi(r))
-  return true
-}
-
-/** Soft delete. API mode: DELETE /legal/cheques/:id {reason} (mandatory; deletedAt / deleteReason kept, audited). */
-export async function removeChequeRecord(id: string, reason: string): Promise<boolean> {
-  if (!apiEnabled || legalIsFranchisee()) return deleteChequeRecord(id)
-  await apiCall(() => api(`/legal/cheques/${encodeURIComponent(id)}`, { method: 'DELETE', body: { reason } }), 'Delete failed')
-  chequesStore.set((s) => ({ records: s.records.filter((r) => r.id !== id) }))
-  return true
-}
-
 // ───────────── Local (mock mode / franchise app) ─────────────
 
-export function addChequeRecord(
-  payload: Omit<ChequeRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>
-): ChequeRecord {
+export function addChequeRecord(payload: Omit<ChequeRecord, 'id' | 'sn' | 'createdAt' | 'updatedAt'>): ChequeRecord {
   const state = chequesStore.get()
   const nextSn = state.records.length > 0 ? Math.max(...state.records.map((r) => r.sn)) + 1 : 1
   const numId = String(nextSn).padStart(3, '0')
@@ -441,10 +435,7 @@ export function addChequeRecord(
   return newRecord
 }
 
-export function updateChequeRecord(
-  id: string,
-  payload: Partial<Omit<ChequeRecord, 'id' | 'sn' | 'createdAt'>>
-): boolean {
+export function updateChequeRecord(id: string, payload: Partial<Omit<ChequeRecord, 'id' | 'sn' | 'createdAt'>>): boolean {
   const state = chequesStore.get()
   const exists = state.records.some((r) => r.id === id)
   if (!exists) return false
@@ -452,34 +443,8 @@ export function updateChequeRecord(
   const now = new Date().toISOString()
   chequesStore.set((s) => ({
     ...s,
-    records: s.records.map((r) =>
-      r.id === id ? { ...r, ...payload, updatedAt: now } : r
-    ),
+    records: s.records.map((r) => (r.id === id ? { ...r, ...payload, updatedAt: now } : r)),
   }))
 
   return true
-}
-
-export function deleteChequeRecord(id: string): boolean {
-  const state = chequesStore.get()
-  const exists = state.records.some((r) => r.id === id)
-  if (!exists) return false
-
-  chequesStore.set((s) => ({
-    ...s,
-    records: s.records.filter((r) => r.id !== id),
-  }))
-
-  return true
-}
-
-export type ChequeSiteOption = (typeof KNOWN_SITES)[number]
-/**
- * Sites offered on the legal register forms. Mock: KNOWN_SITES. API mode: the legal workspace sites
- * (GET /legal/docs + /legal/sites, hydrated by data/legal) — bank / contact presets are not part of the backend site.
- */
-export function useLegalSiteOptions(): ChequeSiteOption[] {
-  const legal = useLegal()
-  if (!apiEnabled) return KNOWN_SITES
-  return legal.sites.map((s) => ({ siteId: s.id, atmId: s.atmId, franchiseeName: s.franchiseName, mobileNumber: s.contactNumber, model: s.model, bankName: '', accountNumber: '' }))
 }

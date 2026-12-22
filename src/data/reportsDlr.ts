@@ -17,7 +17,14 @@ function dates(end: string, n: number) {
 }
 
 // ── Summary (CBR upload tracker) ──────────────────────────────────────────
-export type DlrSummaryRow = { id: string; atmId: string; franchise: string; frId: string; cbrDate: string; uploaded: 'Uploaded' | 'Pending' }
+export type DlrSummaryRow = {
+  id: string
+  atmId: string
+  franchise: string
+  frId: string
+  cbrDate: string
+  uploaded: 'Uploaded' | 'Pending'
+}
 
 function seedSummary(kind: DlrKind): DlrSummaryRow[] {
   return SITES.map((s, i) => {
@@ -44,7 +51,11 @@ export const dlrDetailStores = {
   dlr3: createStore<Record<string, Row[]>>('dexter.reports.dlr3-detail.v1', () => ({})),
 }
 
-const siteIndex = (atmId: string) => Math.max(0, SITES.findIndex((s) => s.atmId === atmId))
+const siteIndex = (atmId: string) =>
+  Math.max(
+    0,
+    SITES.findIndex((s) => s.atmId === atmId),
+  )
 
 function seedDlr2(atmId: string): Row[] {
   const r = rng(101 + siteIndex(atmId) * 13)
@@ -77,14 +88,33 @@ function seedDlr2(atmId: string): Row[] {
       settlementDiff: String(diff),
       loadingDate: d,
       amountLoaded: `500×${n500} / 200×${n200} / 100×${n100}`,
-      remark: diff < 0 ? 'Shortage raised with settlement team' : diff > 0 ? 'Excess adjusted in next settlement' : counter !== dispense ? 'Counter mismatch — CBR checked' : '',
+      remark:
+        diff < 0
+          ? 'Shortage raised with settlement team'
+          : diff > 0
+            ? 'Excess adjusted in next settlement'
+            : counter !== dispense
+              ? 'Counter mismatch — CBR checked'
+              : '',
     }
   })
 }
 
 export const DLR3_AMOUNT_KEYS = [
-  'opening', 'dispensed', 'purge', 'beforeRepl', 'loaded', 'overage', 'shortage',
-  'closing', 'fundsReceived', 'bankWithdrawal', 'wlaClosing', 'cashInHand', 'actualDispense', 'physical2300',
+  'opening',
+  'dispensed',
+  'purge',
+  'beforeRepl',
+  'loaded',
+  'overage',
+  'shortage',
+  'closing',
+  'fundsReceived',
+  'bankWithdrawal',
+  'wlaClosing',
+  'cashInHand',
+  'actualDispense',
+  'physical2300',
 ] as const
 
 /** one row per date × denomination (100/200/500); the "Total=" row is computed, never stored */
@@ -139,11 +169,23 @@ export function dlrRowsFor(kind: DlrKind, atmId: string): Row[] {
 
 export function saveDlr(kind: DlrKind, atmId: string, rows: Row[]) {
   dlrDetailStores[kind].set((m) => ({ ...m, [atmId]: rows }))
-  const latest = rows.map((r) => (kind === 'dlr2' ? r.fundsDate : r.date)).filter(Boolean).sort().pop() ?? ''
+  const latest =
+    rows
+      .map((r) => (kind === 'dlr2' ? r.fundsDate : r.date))
+      .filter(Boolean)
+      .sort()
+      .pop() ?? ''
   dlrSummaryStores[kind].set((list) => {
     const site = SITES.find((s) => s.atmId === atmId)
     const exists = list.some((x) => x.atmId === atmId)
-    const upd: DlrSummaryRow = { id: atmId, atmId, franchise: site?.franchise ?? '', frId: site?.frId ?? '', cbrDate: latest, uploaded: 'Uploaded' }
+    const upd: DlrSummaryRow = {
+      id: atmId,
+      atmId,
+      franchise: site?.franchise ?? '',
+      frId: site?.frId ?? '',
+      cbrDate: latest,
+      uploaded: 'Uploaded',
+    }
     return exists ? list.map((x) => (x.atmId === atmId ? { ...x, cbrDate: latest || x.cbrDate, uploaded: 'Uploaded' } : x)) : [...list, upd]
   })
 }

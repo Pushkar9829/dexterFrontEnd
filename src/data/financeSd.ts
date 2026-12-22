@@ -1,9 +1,4 @@
-export type SecurityDepositStatus =
-  | 'Verified'
-  | 'Pending Verification'
-  | 'Under Review'
-  | 'Refunded'
-  | 'Disputed'
+export type SecurityDepositStatus = 'Verified' | 'Pending Verification' | 'Under Review' | 'Refunded' | 'Disputed'
 
 export type SdPaymentType = 'NEFT' | 'RTGS' | 'IMPS' | 'Cheque' | 'UPI' | 'Direct Transfer' | 'Cash'
 
@@ -45,16 +40,6 @@ export interface SecurityDeposit {
   updatedAt: string
 }
 
-export const SD_PAYMENT_TYPES: SdPaymentType[] = [
-  'NEFT',
-  'RTGS',
-  'IMPS',
-  'Cheque',
-  'UPI',
-  'Direct Transfer',
-  'Cash',
-]
-
 export const SD_BANKS = [
   'HDFC Bank',
   'State Bank of India',
@@ -66,19 +51,6 @@ export const SD_BANKS = [
   'Canara Bank',
   'Union Bank of India',
 ]
-
-export const DEPOSIT_CATEGORIES = [
-  'Initial Security Deposit',
-  'Additional ATM Deposit',
-  'Equipment Caution Deposit',
-  'Top-up Deposit',
-  'Franchise Renewal Deposit',
-]
-
-export function inr(v: string | number) {
-  const n = Number(v)
-  return v === '' || Number.isNaN(n) ? '₹ 0' : `₹ ${n.toLocaleString('en-IN')}`
-}
 
 export function createEmptySecurityDeposit(): SecurityDeposit {
   return {

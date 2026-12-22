@@ -1,10 +1,9 @@
 // Security Framework (19.11.2026) — shared mock model for login, MFA, sessions, devices,
 // lockout, alerts and policy administration. The real enforcement belongs on the
 // server (spec §6, §14, §22); this store only simulates it for the UI / UAT walkthrough.
-import { useEffect, useState } from 'react'
 import { createStore } from '@/lib/store'
 import type { Role } from '@/lib/rbac'
-import { apiEnabled, get, patch, post } from '@/lib/api'
+import { get, patch, post } from '@/lib/api'
 
 export const nowIso = () => new Date().toISOString()
 let seq = 0
@@ -49,7 +48,20 @@ export type SecurityPolicy = {
   updatedAt: string
   updatedBy: string
 }
-const ALL_ROLES = ['Super Admin', 'Admin', 'Sub-Admin', 'Finance Team', 'Field Officer / Team Leader', 'Franchisee', 'Project Head', 'Project Team', 'Legal Team', 'Operations Team', 'MIS Team', 'Engineer']
+const ALL_ROLES = [
+  'Super Admin',
+  'Admin',
+  'Sub-Admin',
+  'Finance Team',
+  'Field Officer / Team Leader',
+  'Franchisee',
+  'Project Head',
+  'Project Team',
+  'Legal Team',
+  'Operations Team',
+  'MIS Team',
+  'Engineer',
+]
 export const DEFAULT_POLICY: SecurityPolicy = {
   minPasswordLength: 10,
   requireUpper: true,
@@ -91,8 +103,23 @@ export const policyStore = createStore<SecurityPolicy>('dexter.securityPolicy.v1
 export const usePolicy = () => policyStore.use()
 /** Fields still waiting for a final value from Dexter management (§24). */
 export const PENDING_DECISIONS: (keyof SecurityPolicy)[] = [
-  'minPasswordLength', 'passwordExpiryDays', 'passwordHistory', 'maxFailedAttempts', 'lockoutMinutes', 'otpResendLimit', 'otpVerifyAttempts',
-  'sessionIdleMinutes', 'accessTokenMinutes', 'refreshTokenDays', 'deviceChangeNeedsApproval', 'secondSystem', 'auditRetentionDays', 'backupFrequency', 'rpoHours', 'rtoHours', 'alertRecipients',
+  'minPasswordLength',
+  'passwordExpiryDays',
+  'passwordHistory',
+  'maxFailedAttempts',
+  'lockoutMinutes',
+  'otpResendLimit',
+  'otpVerifyAttempts',
+  'sessionIdleMinutes',
+  'accessTokenMinutes',
+  'refreshTokenDays',
+  'deviceChangeNeedsApproval',
+  'secondSystem',
+  'auditRetentionDays',
+  'backupFrequency',
+  'rpoHours',
+  'rtoHours',
+  'alertRecipients',
 ]
 
 export function passwordRules(p: SecurityPolicy = policyStore.get()) {
@@ -171,7 +198,16 @@ export type ActiveSession = {
 export type SecurityAlert = {
   id: string
   at: string
-  kind: 'New device' | 'Unusual IP' | 'Unusual location' | 'Repeated failed logins' | 'Multiple unauthorized attempts' | 'Suspicious session' | 'Unauthorized device change' | 'Attempt limit exceeded' | 'Second-system login'
+  kind:
+    | 'New device'
+    | 'Unusual IP'
+    | 'Unusual location'
+    | 'Repeated failed logins'
+    | 'Multiple unauthorized attempts'
+    | 'Suspicious session'
+    | 'Unauthorized device change'
+    | 'Attempt limit exceeded'
+    | 'Second-system login'
   accountId: string
   name: string
   detail: string
@@ -193,48 +229,241 @@ export type SecurityState = {
 }
 
 function seed(): SecurityState {
-  const A = (id: string, name: string, role: string, mobile: string, email: string, extra: Partial<SecurityAccount> = {}): SecurityAccount => ({
-    id, name, role, mobile, email, status: 'Active', failedAttempts: 0, mfaMethod: 'Email OTP', mfaEnrolled: true, mustChangePassword: false, passwordChangedAt: '2026-10-01T09:00:00.000Z', ...extra,
+  const A = (
+    id: string,
+    name: string,
+    role: string,
+    mobile: string,
+    email: string,
+    extra: Partial<SecurityAccount> = {},
+  ): SecurityAccount => ({
+    id,
+    name,
+    role,
+    mobile,
+    email,
+    status: 'Active',
+    failedAttempts: 0,
+    mfaMethod: 'Email OTP',
+    mfaEnrolled: true,
+    mustChangePassword: false,
+    passwordChangedAt: '2026-10-01T09:00:00.000Z',
+    ...extra,
   })
   const accounts = [
-    A('USR-001', 'Paras Dubey', 'Super Admin', '9876543210', 'admin@dexterindia.com', { mfaMethod: 'Authenticator (TOTP)', lastLoginAt: '2026-11-23T04:10:00.000Z' }),
+    A('USR-001', 'Paras Dubey', 'Super Admin', '9876543210', 'admin@dexterindia.com', {
+      mfaMethod: 'Authenticator (TOTP)',
+      lastLoginAt: '2026-11-23T04:10:00.000Z',
+    }),
     A('USR-002', 'Meera Iyer', 'Admin', '9822012345', 'meera.iyer@dexterindia.in', { lastLoginAt: '2026-11-22T11:00:00.000Z' }),
     A('USR-003', 'Vikram Mehta', 'Operations Team', '9719020867', 'ops.lead@dexterindia.in', { lastLoginAt: '2026-11-23T03:20:00.000Z' }),
     A('USR-004', 'Priya Nair', 'Finance Team', '9811122233', 'priya.nair@dexterindia.in'),
     A('USR-005', 'Kavita Rao', 'Legal Team', '9833344455', 'kavita.rao@dexterindia.in'),
     A('USR-006', 'Rohit Verma', 'Project Head', '9844455566', 'rohit.verma@dexterindia.in'),
-    A('USR-007', 'Arjun Sethi', 'Sub-Admin', '9855566677', 'arjun.sethi@dexterindia.in', { status: 'Locked', failedAttempts: 5, lockedAt: '2026-11-22T17:42:00.000Z', lockReason: '5 failed password attempts' }),
+    A('USR-007', 'Arjun Sethi', 'Sub-Admin', '9855566677', 'arjun.sethi@dexterindia.in', {
+      status: 'Locked',
+      failedAttempts: 5,
+      lockedAt: '2026-11-22T17:42:00.000Z',
+      lockReason: '5 failed password attempts',
+    }),
     A('USR-008', 'Deepak Joshi', 'MIS Team', '9866677788', 'deepak.joshi@dexterindia.in', { mfaEnrolled: false }),
     A('USR-009', 'Ranjeet Pal', 'Franchisee', '8126817131', 'ranjeetpal@gmail.com', { lastLoginAt: '2026-11-21T08:00:00.000Z' }),
     A('USR-010', 'Manoj Kumar', 'Field Officer / Team Leader', '9877788899', 'manoj.kumar@dexterindia.in', { mustChangePassword: true }),
   ]
   const devices: Device[] = [
-    { id: 'DEV-01', accountId: 'USR-009', platform: 'Android', model: 'Samsung Galaxy M34', imei: '35•••••••••4421', deviceIdentifier: 'a1f4-9c2e-77b0', attestation: 'Passed', rooted: false, status: 'Registered', registeredAt: '2026-09-12T10:00:00.000Z', approvedBy: 'Meera Iyer', lastSeenAt: '2026-11-21T08:00:00.000Z' },
-    { id: 'DEV-02', accountId: 'USR-010', platform: 'Android', model: 'Redmi Note 12', imei: '86•••••••••9912', deviceIdentifier: 'b7d2-11ac-4e9f', attestation: 'Passed', rooted: false, status: 'Registered', registeredAt: '2026-08-02T10:00:00.000Z', approvedBy: 'Paras Dubey', lastSeenAt: '2026-11-22T14:00:00.000Z' },
-    { id: 'DEV-03', accountId: 'USR-010', platform: 'Android', model: 'Vivo Y56', imei: '35•••••••••1180', deviceIdentifier: 'c9e1-52bb-08aa', attestation: 'Passed', rooted: false, status: 'Pending Approval', registeredAt: '2026-11-22T15:30:00.000Z', lastSeenAt: '2026-11-22T15:30:00.000Z' },
-    { id: 'DEV-04', accountId: 'USR-009', platform: 'Android', model: 'Unknown (rooted)', imei: '99•••••••••0001', deviceIdentifier: 'f0f0-dead-beef', attestation: 'Failed', rooted: true, status: 'Rejected', registeredAt: '2026-11-10T21:05:00.000Z', lastSeenAt: '2026-11-10T21:05:00.000Z' },
-    { id: 'DEV-05', accountId: 'USR-003', platform: 'iOS', model: 'iPhone 14', deviceIdentifier: 'e3a9-77cd-2b10', attestation: 'Passed', rooted: false, status: 'Registered', registeredAt: '2026-07-19T10:00:00.000Z', approvedBy: 'Paras Dubey', lastSeenAt: '2026-11-23T03:20:00.000Z' },
+    {
+      id: 'DEV-01',
+      accountId: 'USR-009',
+      platform: 'Android',
+      model: 'Samsung Galaxy M34',
+      imei: '35•••••••••4421',
+      deviceIdentifier: 'a1f4-9c2e-77b0',
+      attestation: 'Passed',
+      rooted: false,
+      status: 'Registered',
+      registeredAt: '2026-09-12T10:00:00.000Z',
+      approvedBy: 'Meera Iyer',
+      lastSeenAt: '2026-11-21T08:00:00.000Z',
+    },
+    {
+      id: 'DEV-02',
+      accountId: 'USR-010',
+      platform: 'Android',
+      model: 'Redmi Note 12',
+      imei: '86•••••••••9912',
+      deviceIdentifier: 'b7d2-11ac-4e9f',
+      attestation: 'Passed',
+      rooted: false,
+      status: 'Registered',
+      registeredAt: '2026-08-02T10:00:00.000Z',
+      approvedBy: 'Paras Dubey',
+      lastSeenAt: '2026-11-22T14:00:00.000Z',
+    },
+    {
+      id: 'DEV-03',
+      accountId: 'USR-010',
+      platform: 'Android',
+      model: 'Vivo Y56',
+      imei: '35•••••••••1180',
+      deviceIdentifier: 'c9e1-52bb-08aa',
+      attestation: 'Passed',
+      rooted: false,
+      status: 'Pending Approval',
+      registeredAt: '2026-11-22T15:30:00.000Z',
+      lastSeenAt: '2026-11-22T15:30:00.000Z',
+    },
+    {
+      id: 'DEV-04',
+      accountId: 'USR-009',
+      platform: 'Android',
+      model: 'Unknown (rooted)',
+      imei: '99•••••••••0001',
+      deviceIdentifier: 'f0f0-dead-beef',
+      attestation: 'Failed',
+      rooted: true,
+      status: 'Rejected',
+      registeredAt: '2026-11-10T21:05:00.000Z',
+      lastSeenAt: '2026-11-10T21:05:00.000Z',
+    },
+    {
+      id: 'DEV-05',
+      accountId: 'USR-003',
+      platform: 'iOS',
+      model: 'iPhone 14',
+      deviceIdentifier: 'e3a9-77cd-2b10',
+      attestation: 'Passed',
+      rooted: false,
+      status: 'Registered',
+      registeredAt: '2026-07-19T10:00:00.000Z',
+      approvedBy: 'Paras Dubey',
+      lastSeenAt: '2026-11-23T03:20:00.000Z',
+    },
   ]
-  const L = (i: number, acc: SecurityAccount, at: string, status: LoginEvent['status'], ip: string, location: string, device: string, reason?: string): LoginEvent => ({ id: `LG-${9000 + i}`, accountId: acc.id, name: acc.name, at, ip, location, device, sessionId: `SES-${7000 + i}`, status, reason, logoutAt: status === 'Success' ? new Date(new Date(at).getTime() + 3 * 3600_000).toISOString() : undefined })
+  const L = (
+    i: number,
+    acc: SecurityAccount,
+    at: string,
+    status: LoginEvent['status'],
+    ip: string,
+    location: string,
+    device: string,
+    reason?: string,
+  ): LoginEvent => ({
+    id: `LG-${9000 + i}`,
+    accountId: acc.id,
+    name: acc.name,
+    at,
+    ip,
+    location,
+    device,
+    sessionId: `SES-${7000 + i}`,
+    status,
+    reason,
+    logoutAt: status === 'Success' ? new Date(new Date(at).getTime() + 3 * 3600_000).toISOString() : undefined,
+  })
   const logins: LoginEvent[] = [
     L(1, accounts[0], '2026-11-23T04:10:00.000Z', 'Success', '103.21.58.14', 'Noida, Uttar Pradesh', 'Windows · Chrome 131'),
     L(2, accounts[2], '2026-11-23T03:20:00.000Z', 'Success', '49.36.112.7', 'Gurugram, Haryana', 'iOS · Dexter App 2.4'),
     L(3, accounts[6], '2026-11-22T17:40:00.000Z', 'Failed', '182.68.4.90', 'Delhi', 'Windows · Edge 130', 'Wrong password'),
     L(4, accounts[6], '2026-11-22T17:42:00.000Z', 'Locked', '182.68.4.90', 'Delhi', 'Windows · Edge 130', 'Max failed attempts reached'),
     L(5, accounts[8], '2026-11-21T08:00:00.000Z', 'Success', '106.205.9.3', 'Lucknow, Uttar Pradesh', 'Android · Dexter App 2.4'),
-    L(6, accounts[8], '2026-11-10T21:05:00.000Z', 'Blocked', '185.220.101.4', 'Frankfurt, Germany (VPN)', 'Android (rooted)', 'Unregistered rooted device'),
+    L(
+      6,
+      accounts[8],
+      '2026-11-10T21:05:00.000Z',
+      'Blocked',
+      '185.220.101.4',
+      'Frankfurt, Germany (VPN)',
+      'Android (rooted)',
+      'Unregistered rooted device',
+    ),
     L(7, accounts[1], '2026-11-22T11:00:00.000Z', 'Success', '103.21.58.20', 'Noida, Uttar Pradesh', 'macOS · Safari 18'),
-    L(8, accounts[3], '2026-11-22T09:15:00.000Z', 'MFA Failed', '103.21.58.31', 'Noida, Uttar Pradesh', 'Windows · Chrome 131', 'Wrong OTP'),
+    L(
+      8,
+      accounts[3],
+      '2026-11-22T09:15:00.000Z',
+      'MFA Failed',
+      '103.21.58.31',
+      'Noida, Uttar Pradesh',
+      'Windows · Chrome 131',
+      'Wrong OTP',
+    ),
   ]
   const sessions: ActiveSession[] = [
-    { id: 'SES-7001', accountId: 'USR-001', name: 'Paras Dubey', role: 'Super Admin', device: 'Windows PC (Office-07)', browser: 'Chrome 131 · 3 tabs', ip: '103.21.58.14', location: 'Noida, UP', startedAt: '2026-11-23T04:10:00.000Z', lastActiveAt: '2026-11-23T05:02:00.000Z', status: 'Terminated' },
-    { id: 'SES-7002', accountId: 'USR-003', name: 'Vikram Mehta', role: 'Operations Team', device: 'iPhone 14', browser: 'Dexter App 2.4', ip: '49.36.112.7', location: 'Gurugram, HR', startedAt: '2026-11-23T03:20:00.000Z', lastActiveAt: '2026-11-23T04:48:00.000Z', status: 'Active' },
-    { id: 'SES-7007', accountId: 'USR-002', name: 'Meera Iyer', role: 'Admin', device: 'MacBook Air', browser: 'Safari 18 · 1 tab', ip: '103.21.58.20', location: 'Noida, UP', startedAt: '2026-11-22T11:00:00.000Z', lastActiveAt: '2026-11-22T13:40:00.000Z', status: 'Idle' },
+    {
+      id: 'SES-7001',
+      accountId: 'USR-001',
+      name: 'Paras Dubey',
+      role: 'Super Admin',
+      device: 'Windows PC (Office-07)',
+      browser: 'Chrome 131 · 3 tabs',
+      ip: '103.21.58.14',
+      location: 'Noida, UP',
+      startedAt: '2026-11-23T04:10:00.000Z',
+      lastActiveAt: '2026-11-23T05:02:00.000Z',
+      status: 'Terminated',
+    },
+    {
+      id: 'SES-7002',
+      accountId: 'USR-003',
+      name: 'Vikram Mehta',
+      role: 'Operations Team',
+      device: 'iPhone 14',
+      browser: 'Dexter App 2.4',
+      ip: '49.36.112.7',
+      location: 'Gurugram, HR',
+      startedAt: '2026-11-23T03:20:00.000Z',
+      lastActiveAt: '2026-11-23T04:48:00.000Z',
+      status: 'Active',
+    },
+    {
+      id: 'SES-7007',
+      accountId: 'USR-002',
+      name: 'Meera Iyer',
+      role: 'Admin',
+      device: 'MacBook Air',
+      browser: 'Safari 18 · 1 tab',
+      ip: '103.21.58.20',
+      location: 'Noida, UP',
+      startedAt: '2026-11-22T11:00:00.000Z',
+      lastActiveAt: '2026-11-22T13:40:00.000Z',
+      status: 'Idle',
+    },
   ]
   const alerts: SecurityAlert[] = [
-    { id: 'ALT-301', at: '2026-11-22T17:42:00.000Z', kind: 'Repeated failed logins', accountId: 'USR-007', name: 'Arjun Sethi', detail: '5 wrong passwords in 2 minutes from 182.68.4.90 — account locked', severity: 'High', status: 'Open', notified: ['security@dexterindia.com', 'Arjun Sethi'] },
-    { id: 'ALT-298', at: '2026-11-10T21:05:00.000Z', kind: 'Unusual location', accountId: 'USR-009', name: 'Ranjeet Pal', detail: 'Login attempt from Frankfurt via VPN on an unregistered rooted device', severity: 'High', status: 'Resolved', notified: ['security@dexterindia.com', 'Ranjeet Pal'] },
-    { id: 'ALT-305', at: '2026-11-22T15:30:00.000Z', kind: 'Unauthorized device change', accountId: 'USR-010', name: 'Manoj Kumar', detail: 'New phone (Vivo Y56) tried to sign in; waiting for Admin approval', severity: 'Medium', status: 'Open', notified: ['security@dexterindia.com'] },
+    {
+      id: 'ALT-301',
+      at: '2026-11-22T17:42:00.000Z',
+      kind: 'Repeated failed logins',
+      accountId: 'USR-007',
+      name: 'Arjun Sethi',
+      detail: '5 wrong passwords in 2 minutes from 182.68.4.90 — account locked',
+      severity: 'High',
+      status: 'Open',
+      notified: ['security@dexterindia.com', 'Arjun Sethi'],
+    },
+    {
+      id: 'ALT-298',
+      at: '2026-11-10T21:05:00.000Z',
+      kind: 'Unusual location',
+      accountId: 'USR-009',
+      name: 'Ranjeet Pal',
+      detail: 'Login attempt from Frankfurt via VPN on an unregistered rooted device',
+      severity: 'High',
+      status: 'Resolved',
+      notified: ['security@dexterindia.com', 'Ranjeet Pal'],
+    },
+    {
+      id: 'ALT-305',
+      at: '2026-11-22T15:30:00.000Z',
+      kind: 'Unauthorized device change',
+      accountId: 'USR-010',
+      name: 'Manoj Kumar',
+      detail: 'New phone (Vivo Y56) tried to sign in; waiting for Admin approval',
+      severity: 'Medium',
+      status: 'Open',
+      notified: ['security@dexterindia.com'],
+    },
   ]
   return { accounts, devices, logins, sessions, alerts, audit: [] }
 }
@@ -254,7 +483,10 @@ export const findAccount = (identity: string) => {
 }
 export function raiseAlert(a: Omit<SecurityAlert, 'id' | 'at' | 'status' | 'notified'>) {
   const p = policyStore.get()
-  securityStore.set((s) => ({ ...s, alerts: [{ id: sid('ALT'), at: nowIso(), status: 'Open', notified: [...p.alertRecipients, a.name], ...a }, ...s.alerts] }))
+  securityStore.set((s) => ({
+    ...s,
+    alerts: [{ id: sid('ALT'), at: nowIso(), status: 'Open', notified: [...p.alertRecipients, a.name], ...a }, ...s.alerts],
+  }))
 }
 export function recordLogin(e: Omit<LoginEvent, 'id' | 'at' | 'sessionId'>) {
   const ev: LoginEvent = { id: sid('LG'), at: nowIso(), sessionId: sid('SES'), ...e }
@@ -266,36 +498,179 @@ export function recordLogin(e: Omit<LoginEvent, 'id' | 'at' | 'sessionId'>) {
 // The store keeps its shape; `loadSecurity()` fills it from the server and the `securityApi` mutations
 // call the backend and then reload the affected slice.
 type Page<T> = { items: T[]; total: number }
-type ApiUserRow = { liveSessions?: number; userId: string; name: string; role: string; mobile: string; email: string; status: SecurityAccount['status']; failedAttempts?: number; lockedAt?: string; lockReason?: string; mfaMethod?: MfaMethod; mfaEnrolled?: boolean; mustChangePassword?: boolean; passwordChangedAt?: string; lastLoginAt?: string; franchiseId?: string; employeeId?: string }
-type ApiDevice = { userName?: string; deviceId: string; userId: string; platform: string; model: string; imei?: string; deviceIdentifier: string; attestation?: Device['attestation']; rooted?: boolean; status: Device['status']; registeredAt: string; approvedBy?: string; lastSeenAt: string }
-type ApiSession = { sessionId: string; userId: string; name: string; role: string; device: string; userAgent?: string; ip?: string; location?: string; startedAt: string; lastSeenAt: string; status: 'Active' | 'Revoked'; revokedReason?: string }
-type ApiLogin = { _id?: string; userId: string; name: string; at: string; logoutAt?: string; ip?: string; location?: string; device?: string; sessionId?: string; status: LoginEvent['status']; reason?: string }
-type ApiAlert = { accountStatus?: SecurityAccount['status']; alertId: string; at: string; kind: SecurityAlert['kind']; userId: string; name: string; detail: string; severity: SecurityAlert['severity']; status: SecurityAlert['status']; notified?: string[] }
-type ApiAudit = { _id: string; at: string; actor?: { name?: string }; action: string; entity?: string; ref?: string; detail?: string; ip?: string; outcome?: string }
+type ApiUserRow = {
+  liveSessions?: number
+  userId: string
+  name: string
+  role: string
+  mobile: string
+  email: string
+  status: SecurityAccount['status']
+  failedAttempts?: number
+  lockedAt?: string
+  lockReason?: string
+  mfaMethod?: MfaMethod
+  mfaEnrolled?: boolean
+  mustChangePassword?: boolean
+  passwordChangedAt?: string
+  lastLoginAt?: string
+  franchiseId?: string
+  employeeId?: string
+}
+type ApiDevice = {
+  userName?: string
+  deviceId: string
+  userId: string
+  platform: string
+  model: string
+  imei?: string
+  deviceIdentifier: string
+  attestation?: Device['attestation']
+  rooted?: boolean
+  status: Device['status']
+  registeredAt: string
+  approvedBy?: string
+  lastSeenAt: string
+}
+type ApiSession = {
+  sessionId: string
+  userId: string
+  name: string
+  role: string
+  device: string
+  userAgent?: string
+  ip?: string
+  location?: string
+  startedAt: string
+  lastSeenAt: string
+  status: 'Active' | 'Revoked'
+  revokedReason?: string
+}
+type ApiLogin = {
+  _id?: string
+  userId: string
+  name: string
+  at: string
+  logoutAt?: string
+  ip?: string
+  location?: string
+  device?: string
+  sessionId?: string
+  status: LoginEvent['status']
+  reason?: string
+}
+type ApiAlert = {
+  accountStatus?: SecurityAccount['status']
+  alertId: string
+  at: string
+  kind: SecurityAlert['kind']
+  userId: string
+  name: string
+  detail: string
+  severity: SecurityAlert['severity']
+  status: SecurityAlert['status']
+  notified?: string[]
+}
+type ApiAudit = {
+  _id: string
+  at: string
+  actor?: { name?: string }
+  action: string
+  entity?: string
+  ref?: string
+  detail?: string
+  ip?: string
+  outcome?: string
+}
 
 export const toAccount = (u: ApiUserRow): SecurityAccount => ({
-  id: u.userId, name: u.name, role: u.role, mobile: u.mobile, email: u.email, status: u.status, failedAttempts: u.failedAttempts ?? 0, lockedAt: u.lockedAt, lockReason: u.lockReason,
-  mfaMethod: u.mfaMethod ?? 'Email OTP', mfaEnrolled: u.mfaEnrolled ?? true, mustChangePassword: !!u.mustChangePassword, passwordChangedAt: u.passwordChangedAt ?? '', lastLoginAt: u.lastLoginAt, liveSessions: u.liveSessions,
+  id: u.userId,
+  name: u.name,
+  role: u.role,
+  mobile: u.mobile,
+  email: u.email,
+  status: u.status,
+  failedAttempts: u.failedAttempts ?? 0,
+  lockedAt: u.lockedAt,
+  lockReason: u.lockReason,
+  mfaMethod: u.mfaMethod ?? 'Email OTP',
+  mfaEnrolled: u.mfaEnrolled ?? true,
+  mustChangePassword: !!u.mustChangePassword,
+  passwordChangedAt: u.passwordChangedAt ?? '',
+  lastLoginAt: u.lastLoginAt,
+  liveSessions: u.liveSessions,
 })
 export const toDevice = (d: ApiDevice): Device => ({
-  id: d.deviceId, accountId: d.userId, platform: (['Android', 'iOS', 'Windows', 'macOS'].includes(d.platform) ? d.platform : 'Windows') as Device['platform'], model: d.model, imei: d.imei, deviceIdentifier: d.deviceIdentifier,
-  attestation: d.attestation ?? 'Not supported', rooted: !!d.rooted, status: d.status, registeredAt: d.registeredAt, approvedBy: d.approvedBy, lastSeenAt: d.lastSeenAt, userName: d.userName,
+  id: d.deviceId,
+  accountId: d.userId,
+  platform: (['Android', 'iOS', 'Windows', 'macOS'].includes(d.platform) ? d.platform : 'Windows') as Device['platform'],
+  model: d.model,
+  imei: d.imei,
+  deviceIdentifier: d.deviceIdentifier,
+  attestation: d.attestation ?? 'Not supported',
+  rooted: !!d.rooted,
+  status: d.status,
+  registeredAt: d.registeredAt,
+  approvedBy: d.approvedBy,
+  lastSeenAt: d.lastSeenAt,
+  userName: d.userName,
 })
 export function toSession(x: ApiSession, idleMin: number): ActiveSession {
   const idle = Date.now() - new Date(x.lastSeenAt).getTime() > idleMin * 60_000
   return {
-    id: x.sessionId, accountId: x.userId, name: x.name, role: x.role, device: x.device, browser: x.userAgent ?? '', ip: x.ip ?? '', location: x.location ?? '',
-    startedAt: x.startedAt, lastActiveAt: x.lastSeenAt, status: x.status === 'Revoked' ? 'Terminated' : idle ? 'Idle' : 'Active',
+    id: x.sessionId,
+    accountId: x.userId,
+    name: x.name,
+    role: x.role,
+    device: x.device,
+    browser: x.userAgent ?? '',
+    ip: x.ip ?? '',
+    location: x.location ?? '',
+    startedAt: x.startedAt,
+    lastActiveAt: x.lastSeenAt,
+    status: x.status === 'Revoked' ? 'Terminated' : idle ? 'Idle' : 'Active',
   }
 }
-export const toLogin = (l: ApiLogin, i: number): LoginEvent => ({ id: l._id ?? `LG-${i}`, accountId: l.userId, name: l.name, at: l.at, logoutAt: l.logoutAt, ip: l.ip ?? '', location: l.location ?? '', device: l.device ?? '', sessionId: l.sessionId ?? '', status: l.status, reason: l.reason })
-export const toAlert = (a: ApiAlert): SecurityAlert => ({ id: a.alertId, at: a.at, kind: a.kind, accountId: a.userId, name: a.name, detail: a.detail, severity: a.severity, status: a.status, notified: a.notified ?? [], accountStatus: a.accountStatus })
-export const toAudit = (a: ApiAudit): SecurityAuditEvent => ({ id: a._id, at: a.at, actor: a.actor?.name ?? 'System', action: a.action, target: [a.entity, a.ref].filter(Boolean).join(' '), detail: a.detail, ip: a.ip })
+export const toLogin = (l: ApiLogin, i: number): LoginEvent => ({
+  id: l._id ?? `LG-${i}`,
+  accountId: l.userId,
+  name: l.name,
+  at: l.at,
+  logoutAt: l.logoutAt,
+  ip: l.ip ?? '',
+  location: l.location ?? '',
+  device: l.device ?? '',
+  sessionId: l.sessionId ?? '',
+  status: l.status,
+  reason: l.reason,
+})
+export const toAlert = (a: ApiAlert): SecurityAlert => ({
+  id: a.alertId,
+  at: a.at,
+  kind: a.kind,
+  accountId: a.userId,
+  name: a.name,
+  detail: a.detail,
+  severity: a.severity,
+  status: a.status,
+  notified: a.notified ?? [],
+  accountStatus: a.accountStatus,
+})
+export const toAudit = (a: ApiAudit): SecurityAuditEvent => ({
+  id: a._id,
+  at: a.at,
+  actor: a.actor?.name ?? 'System',
+  action: a.action,
+  target: [a.entity, a.ref].filter(Boolean).join(' '),
+  detail: a.detail,
+  ip: a.ip,
+})
 
 const all = { limit: 200 }
 /** The shared lists below are only read again after a change when a (classic) screen has loaded them. */
 let hydrated = false
-const again = (...loads: (() => Promise<void>)[]) => (hydrated ? Promise.all(loads.map((f) => f())).then(() => undefined) : Promise.resolve())
+const again = (...loads: (() => Promise<void>)[]) =>
+  hydrated ? Promise.all(loads.map((f) => f())).then(() => undefined) : Promise.resolve()
 /** Security policy (GET /security/settings — Super Admin / Admin). */
 export async function loadPolicy() {
   const p = await get<Partial<SecurityPolicy>>('/security/settings')
@@ -315,40 +690,9 @@ export async function loadSessions() {
   const idle = policyStore.get().sessionIdleMinutes
   securityStore.set((s) => ({ ...s, sessions: r.items.map((x) => toSession(x, idle)) }))
 }
-export async function loadLogins() {
-  const r = await get<Page<ApiLogin>>('/security/login-events', { ...all, sort: '-at' })
-  securityStore.set((s) => ({ ...s, logins: r.items.map(toLogin) }))
-}
 export async function loadAlerts() {
   const r = await get<Page<ApiAlert>>('/security/alerts', { ...all, sort: '-at' })
   securityStore.set((s) => ({ ...s, alerts: r.items.map(toAlert) }))
-}
-export async function loadSecurityAudit() {
-  const r = await get<Page<ApiAudit>>('/audit', { ...all, category: 'security', sort: '-at' })
-  securityStore.set((s) => ({ ...s, audit: r.items.map(toAudit) }))
-}
-
-/** Hydrate everything the Security pages show. Failing slices are reported, the others still load. */
-export async function loadSecurity() {
-  if (!apiEnabled) return []
-  hydrated = true
-  await loadPolicy().catch(() => undefined)
-  const res = await Promise.allSettled([loadAccounts(), loadDevices(), loadSessions(), loadLogins(), loadAlerts(), loadSecurityAudit()])
-  return res.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => (r.reason as Error)?.message ?? 'Load failed')
-}
-
-/** Page hook: loads the security data once per mount in API mode. */
-export function useSecurityLoad() {
-  const [state, setState] = useState<{ loading: boolean; error: string | null }>({ loading: apiEnabled, error: null })
-  const reload = () => {
-    if (!apiEnabled) return
-    setState((s) => ({ ...s, loading: true }))
-    loadSecurity()
-      .then((errs) => setState({ loading: false, error: errs.length ? errs[0] : null }))
-      .catch((e: Error) => setState({ loading: false, error: e.message }))
-  }
-  useEffect(reload, [])
-  return { ...state, reload }
 }
 
 /** Backend mutations (API mode). Each refreshes the slice it changed. */
