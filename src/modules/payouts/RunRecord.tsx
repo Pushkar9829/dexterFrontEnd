@@ -1,6 +1,7 @@
 // /finance/payouts/monthly/:batchId: one payout run. Same rules and calls as the current batch screen:
 // submit → approve / reject (maker-checker), hold / release hold, adjustment entries with a second-user decision,
 // release to the bank, UTRs, failures and line holds (Release & UTR tab), approval trail, line and original-file downloads.
+import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { can, useRole } from '@/lib/rbac'
@@ -297,6 +298,8 @@ function RunRecordView({ batchId }: { batchId: string }) {
     else toast(out.error, 'error')
   }
 
+  // MIS & Reports shows the run only: no button that changes it, no way into the processing screens (client 23.12.2026)
+  const report = isReportView()
   const draftLike = batch.status === 'Draft' || batch.status === 'Uploaded' || batch.status === 'Validated'
   const preApproval = PRE_APPROVAL.includes(batch.status)
   const lineRows = lines.slice((linePage - 1) * lineLimit, linePage * lineLimit)
@@ -312,15 +315,17 @@ function RunRecordView({ batchId }: { batchId: string }) {
           <>
             <Status value={batch.status} />
             {/* current batch screen's "← Monthly Payout": processing in this run's own mode */}
-            <LinkButton
-              to={`/finance/payouts/monthly?mode=${mode}`}
-              variant="brand-outline"
-              size="sm"
-              icon="play"
-              title={`Open ${TYPE_LABEL[batch.type].toLowerCase()} processing`}
-            >
-              Monthly payout
-            </LinkButton>
+            {report ? null : (
+              <LinkButton
+                to={`/finance/payouts/monthly?mode=${mode}`}
+                variant="brand-outline"
+                size="sm"
+                icon="play"
+                title={`Open ${TYPE_LABEL[batch.type].toLowerCase()} processing`}
+              >
+                Monthly payout
+              </LinkButton>
+            )}
           </>
         }
         actions={
@@ -347,59 +352,63 @@ function RunRecordView({ batchId }: { batchId: string }) {
                 Original file
               </Button>
             ) : null}
-            {batch.status !== 'Rejected' ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="plus"
-                disabled={!can('Edit') || !lines.length}
-                onClick={() => (setAdjLine(lines[0]?.id ?? ''), setDialog('adjust'))}
-              >
-                Adjustment entry
-              </Button>
-            ) : null}
-            {batch.status === 'On Hold' ? (
-              <Button variant="secondary" size="sm" icon="play" disabled={!can('Approve')} loading={busy === 'unhold'} onClick={unhold}>
-                Release hold
-              </Button>
-            ) : batch.status !== 'Completed' && batch.status !== 'Rejected' ? (
-              <Button variant="secondary" size="sm" icon="pause" disabled={!can('Edit')} onClick={() => setDialog('hold')}>
-                Hold
-              </Button>
-            ) : null}
-            {draftLike ? (
-              <Button size="sm" icon="send" loading={busy === 'submit'} onClick={submit}>
-                Submit for approval
-              </Button>
-            ) : null}
-            {preApproval ? (
+            {report ? null : (
               <>
-                <Button
-                  variant="danger-outline"
-                  size="sm"
-                  icon="x"
-                  disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === currentUserName()}
-                  onClick={() => setDialog('reject')}
-                >
-                  Reject
-                </Button>
-                <Button
-                  variant="success-outline"
-                  size="sm"
-                  icon="check"
-                  disabled={!!(signoff.reason ?? block)}
-                  title={signoff.reason ?? block ?? undefined}
-                  onClick={() => setDialog('approve')}
-                >
-                  Approve
-                </Button>
+                {batch.status !== 'Rejected' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="plus"
+                    disabled={!can('Edit') || !lines.length}
+                    onClick={() => (setAdjLine(lines[0]?.id ?? ''), setDialog('adjust'))}
+                  >
+                    Adjustment entry
+                  </Button>
+                ) : null}
+                {batch.status === 'On Hold' ? (
+                  <Button variant="secondary" size="sm" icon="play" disabled={!can('Approve')} loading={busy === 'unhold'} onClick={unhold}>
+                    Release hold
+                  </Button>
+                ) : batch.status !== 'Completed' && batch.status !== 'Rejected' ? (
+                  <Button variant="secondary" size="sm" icon="pause" disabled={!can('Edit')} onClick={() => setDialog('hold')}>
+                    Hold
+                  </Button>
+                ) : null}
+                {draftLike ? (
+                  <Button size="sm" icon="send" loading={busy === 'submit'} onClick={submit}>
+                    Submit for approval
+                  </Button>
+                ) : null}
+                {preApproval ? (
+                  <>
+                    <Button
+                      variant="danger-outline"
+                      size="sm"
+                      icon="x"
+                      disabled={!canChain(PB, 'Approve', () => can('Approve') || can('Reject')) || batch.maker === currentUserName()}
+                      onClick={() => setDialog('reject')}
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      variant="success-outline"
+                      size="sm"
+                      icon="check"
+                      disabled={!!(signoff.reason ?? block)}
+                      title={signoff.reason ?? block ?? undefined}
+                      onClick={() => setDialog('approve')}
+                    >
+                      Approve
+                    </Button>
+                  </>
+                ) : null}
               </>
-            ) : null}
+            )}
           </>
         }
       />
 
-      {block && preApproval ? (
+      {block && preApproval && !report ? (
         <Alert tone="warning" className="mb-3" title="Cannot approve yet">
           {block}
           {batch.type === 'Auto Reconciliation' && unresolved > 0 ? (

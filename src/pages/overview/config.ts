@@ -534,7 +534,6 @@ export const OVERVIEWS: Record<string, OverviewDef> = {
         label: 'Finance approvals',
         icon: 'checkCircle',
         tone: 'warning',
-        to: '/finance?tab=approvals',
         value: (d) => nf(d.pendingApprovals),
         hint: () => 'Pending at Finance or Admin',
       },

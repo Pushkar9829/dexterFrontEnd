@@ -7,8 +7,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { cx } from './cx'
 
 const BASE =
-  'w-full border-separate border-spacing-0 text-left [&>thead>tr>th]:border-b [&>thead>tr>th]:border-[#dfe5ee] [&>thead>tr>th]:bg-[#f4f6fa] [&>thead>tr>th]:text-caption [&>thead>tr>th]:font-bold [&>thead>tr>th]:tracking-wider [&>thead>tr>th]:whitespace-nowrap [&>thead>tr>th]:text-ink-soft [&>thead>tr>th]:uppercase [&>tbody>tr>td]:border-line [&>tbody>tr:not(:last-child)>td]:border-b [&>tfoot>tr>td]:border-t [&>tfoot>tr>td]:border-line [&>tfoot>tr>td]:bg-sunken [&>tfoot>tr>td]:font-semibold'
-const NORMAL = 'text-body [&>thead>tr>th]:px-4 [&>thead>tr>th]:py-2 [&_td:not([colspan])]:px-4 [&_td:not([colspan])]:py-2'
+  'w-full border-separate border-spacing-0 text-left [&>thead>tr>th]:border-b [&>thead>tr>th]:border-[#dfe5ee] [&>thead>tr>th]:bg-[#f4f6fa] [&>thead>tr>th]:text-caption [&>thead>tr>th]:font-semibold [&>thead>tr>th]:whitespace-nowrap [&>thead>tr>th]:text-ink-soft [&>tbody>tr>td]:border-line [&>tbody>tr:not(:last-child)>td]:border-b [&>tfoot>tr>td]:border-t [&>tfoot>tr>td]:border-line [&>tfoot>tr>td]:bg-sunken [&>tfoot>tr>td]:font-semibold'
+const NORMAL = 'text-body [&>thead>tr>th]:px-3 [&>thead>tr>th]:py-2 [&_td:not([colspan])]:px-3 [&_td:not([colspan])]:py-2'
 const DENSE = 'text-label [&>thead>tr>th]:px-3 [&>thead>tr>th]:py-1.5 [&_td:not([colspan])]:px-3 [&_td:not([colspan])]:py-1.5'
 
 export function Table({

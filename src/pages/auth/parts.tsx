@@ -84,7 +84,7 @@ export function OtpBoxes({
             }
           }}
           className={cn(
-            'h-12 w-full min-w-0 rounded-lg border bg-white text-center text-[20px] font-semibold outline-none transition-shadow focus:ring-3 disabled:bg-slate-50 disabled:text-slate-400 sm:h-[50px]',
+            'h-12 w-full min-w-0 rounded-lg border bg-white text-center text-[20px] font-semibold outline-none transition-shadow focus:ring-3 disabled:bg-slate-50 disabled:text-slate-500 sm:h-[50px]',
             error ? 'border-brand-red bg-red-50/40 focus:ring-red-100' : 'border-line focus:border-primary focus:ring-primary/10',
           )}
         />

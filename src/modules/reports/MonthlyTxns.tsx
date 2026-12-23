@@ -1,358 +1,38 @@
-// Monthly TXNs history (/reports/monthly-txns and /reports/txn-data-report).
-// Current app: pages/reports/MonthlyTxnsReport.tsx (no server source there: browser-generated figures).
-// API mode: GET /reports/monthly/txns-daily computes the month from Transaction Data (txn_records, records returned for
-// correction left out) joined with the Site Master / installation / franchise; months, filters and "no data" come
-// from the server. Without a backend the current screen's generated figures stay, behind the "Sample data" banner.
-// Kept: Month & Year (required), Site / ATM / Model / Franchisee filters applied by Search, Reset, rows per page
-// (10 / 20 / 50 / 100), two rows per ATM (TXN Count / TXN Amount) across every day of the month, CSV / "Excel"
-// download (Reports › Export right, guarded), empty state. Applied filters, page and rows per page live in the URL.
-import { useMemo, useRef, useState } from 'react'
-import { apiEnabled, get } from '@/lib/api'
+// Monthly TXNs (/reports/monthly-txns and /reports/txn-data-report). View only: nothing on this page changes data.
+// GET /reports/monthly/txns-daily computes the month from Transaction Data (txn_records, records returned for correction
+// left out) joined with the Site Master / installation / franchise. Every figure and chart here is worked out from those
+// rows, so Analytics and Daily data always agree and both follow the same month, search and filters (kept in the URL).
+import { useMemo } from 'react'
+import { get } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { downloadCsv } from '@/lib/export'
 import { guardAct, useCanIn } from '@/lib/guard'
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, Loading, PageHeader, Pagination, Select } from '@/ds/ui'
-import { fmtDay } from '@/lib/format'
+import { fmtDay, fromPaise } from '@/lib/format'
+import { FilterField, FiltersButton, ListBar } from '@/ds/ListBar'
+import { Panel } from '@/ds/Panel'
+import { Table } from '@/ds/Table'
+import { Tabs } from '@/ds/kit'
+import {
+  Alert,
+  Badge,
+  Button,
+  CRISP_CARD,
+  CRISP_SCOPE,
+  Card,
+  EmptyState,
+  ErrorState,
+  Loading,
+  PageHeader,
+  Pagination,
+  Segmented,
+  Select,
+  StatCard,
+} from '@/ds/ui'
 import { useToast } from '@/ds/useToast'
-import { DownloadMenu, REPORTS_CRUMB, SampleBanner, monthLabel, onSelect, pickLimit, thisMonth, useAppliedFilters } from './shared'
 import { dotDate } from '@/data/cbrSites'
+import { REPORTS_CRUMB, monthLabel, onSelect, pickLimit, thisMonth, useAppliedFilters } from './shared'
+import { ColumnChart, RankBars, shortRupees, type BarPoint, type RankRow } from './charts'
 
-type AtmRecord = { sn: number; atmId: string; model: string; cashLiveDate: string; siteId: string; name: string }
-
-const BASE_RECORDS: AtmRecord[] = [
-  { sn: 1, atmId: 'ATM-100234', model: 'Garnet Model', cashLiveDate: '12.04.2025', siteId: 'ST-MH-PUN-00124', name: 'Om Sai Enterprises' },
-  {
-    sn: 2,
-    atmId: 'ATM-100235',
-    model: 'Sapphire Model',
-    cashLiveDate: '15.06.2025',
-    siteId: 'ST-KA-BLR-00125',
-    name: 'Balaji Financial Services',
-  },
-  {
-    sn: 3,
-    atmId: 'ATM-100236',
-    model: 'Diamond Model',
-    cashLiveDate: '20.08.2025',
-    siteId: 'ST-TN-CHN-00126',
-    name: 'Shree Ganesh Associates',
-  },
-  {
-    sn: 4,
-    atmId: 'ATM-100237',
-    model: 'Platinum Model',
-    cashLiveDate: '05.09.2025',
-    siteId: 'ST-DL-DEL-00127',
-    name: 'Apex Logistics & Fin',
-  },
-  {
-    sn: 5,
-    atmId: 'ATM-100238',
-    model: 'Garnet Model',
-    cashLiveDate: '10.10.2025',
-    siteId: 'ST-MH-MUM-00128',
-    name: 'Star FinTech Solutions',
-  },
-  {
-    sn: 6,
-    atmId: 'ATM-100239',
-    model: 'Sapphire Model',
-    cashLiveDate: '01.11.2025',
-    siteId: 'ST-UP-LKO-00129',
-    name: 'Avadh Communication',
-  },
-  {
-    sn: 7,
-    atmId: 'ATM-100240',
-    model: 'Diamond Model',
-    cashLiveDate: '18.11.2025',
-    siteId: 'ST-GJ-AHM-00130',
-    name: 'Sardar Patel Digital Hub',
-  },
-  {
-    sn: 8,
-    atmId: 'ATM-100241',
-    model: 'Platinum Model',
-    cashLiveDate: '25.12.2025',
-    siteId: 'ST-RJ-JAI-00131',
-    name: 'Marwar Financial Center',
-  },
-  { sn: 9, atmId: 'ATM-100242', model: 'Garnet Model', cashLiveDate: '14.01.2026', siteId: 'ST-WB-KOL-00132', name: 'Howrah ATM Services' },
-  { sn: 10, atmId: 'ATM-100243', model: 'Sapphire Model', cashLiveDate: '28.02.2026', siteId: 'ST-MP-IND-00133', name: 'Malwa Cash Point' },
-]
-
-const MONTH_YEAR_OPTIONS = [
-  { label: 'May 2025', month: 4, year: 2025 },
-  { label: 'June 2025', month: 5, year: 2025 },
-  { label: 'July 2025', month: 6, year: 2025 },
-  { label: 'August 2025', month: 7, year: 2025 },
-  { label: 'September 2025', month: 8, year: 2025 },
-  { label: 'October 2025', month: 9, year: 2025 },
-  { label: 'November 2025', month: 10, year: 2025 },
-  { label: 'December 2025', month: 11, year: 2025 },
-  { label: 'January 2026', month: 0, year: 2026 },
-  { label: 'February 2026', month: 1, year: 2026 },
-  { label: 'March 2026', month: 2, year: 2026 },
-  { label: 'April 2026', month: 3, year: 2026 },
-  { label: 'May 2026', month: 4, year: 2026 },
-  { label: 'October 2026', month: 9, year: 2026 },
-  { label: 'November 2026', month: 10, year: 2026 },
-]
-const DEFAULT_MONTH = 'May 2025'
-const LIMITS = [10, 20, 50, 100]
-
-/** Same deterministic sample figures as the current screen. */
-function dailyTxn(atmId: string, day: number, monthIndex: number, year: number) {
-  const seed = atmId.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0) + (year % 100)
-  const weekend = (day + monthIndex * 2) % 7 === 0 || (day + monthIndex * 2) % 7 === 6
-  const count = 85 + ((seed * 17 + day * 13) % 95) + (weekend ? 35 : 0)
-  const avg = 2800 + ((seed * 7 + day * 23) % 800)
-  return { count: count.toString(), amount: (count * avg).toLocaleString('en-IN') }
-}
-
-const DEFAULTS = { month: DEFAULT_MONTH, site: '', atm: '', model: '', fr: '' }
-type Draft = typeof DEFAULTS
-const uniq = (key: keyof AtmRecord) => [...new Set(BASE_RECORDS.map((r) => String(r[key])))].sort()
-const SITE_OPTIONS = uniq('siteId')
-const ATM_OPTIONS = uniq('atmId')
-const MODEL_OPTIONS = uniq('model')
-const FR_OPTIONS = uniq('name')
-
-export default function MonthlyTxns() {
-  return apiEnabled ? <ServerMonthlyTxns /> : <SampleMonthlyTxns />
-}
-
-function SampleMonthlyTxns() {
-  const toast = useToast()
-  const allowRep = useCanIn('Reports')
-  const { values: applied, page, limitRaw, write } = useAppliedFilters(DEFAULTS)
-  const limit = pickLimit(limitRaw, LIMITS, 20)
-  const [draft, setDraft] = useState<Draft>(applied)
-  const monthRef = useRef<HTMLDivElement>(null)
-  const set = (k: keyof Draft) => onSelect((v) => setDraft((d) => ({ ...d, [k]: v })))
-
-  const cfg = MONTH_YEAR_OPTIONS.find((m) => m.label === applied.month) ?? MONTH_YEAR_OPTIONS[0]
-  const dates = useMemo(() => {
-    const days = new Date(cfg.year, cfg.month + 1, 0).getDate()
-    const mm = String(cfg.month + 1).padStart(2, '0')
-    return Array.from({ length: days }, (_, i) => `${String(i + 1).padStart(2, '0')}.${mm}.${cfg.year}`)
-  }, [cfg])
-
-  const filtered = useMemo(
-    () =>
-      BASE_RECORDS.filter(
-        (r) =>
-          (!applied.site || r.siteId === applied.site) &&
-          (!applied.atm || r.atmId === applied.atm) &&
-          (!applied.model || r.model === applied.model) &&
-          (!applied.fr || r.name === applied.fr),
-      ),
-    [applied.site, applied.atm, applied.model, applied.fr],
-  )
-  const pages = Math.max(1, Math.ceil(filtered.length / limit))
-  const current = Math.min(page, pages)
-  const start = (current - 1) * limit
-  const visible = filtered.slice(start, start + limit)
-
-  const search = () => {
-    write({ ...draft })
-    toast.info('Filters applied to monthly TXN report')
-  }
-  const reset = () => {
-    setDraft(DEFAULTS)
-    write({ ...DEFAULTS })
-    toast.info('Filters reset to default')
-  }
-
-  const exportCsv = () => {
-    if (!guardAct('Reports', 'Export', 'export reports')) return
-    if (!filtered.length) {
-      toast.info('No records to export')
-      return
-    }
-    const headers = ['S.N.', 'ATM ID', 'Model', 'Cash Live Date', 'Site ID', 'Name', 'Particulars', ...dates]
-    const rows: string[][] = []
-    filtered.forEach((rec, idx) => {
-      const base = [String(idx + 1), rec.atmId, rec.model, rec.cashLiveDate, rec.siteId, rec.name]
-      const vals = dates.map((_, d) => dailyTxn(rec.atmId, d + 1, cfg.month, cfg.year))
-      rows.push([...base, 'TXN Count', ...vals.map((v) => v.count)])
-      rows.push([...base, 'TXN Amount', ...vals.map((v) => v.amount)])
-    })
-    downloadCsv(`Monthly_TXNs_Report_${cfg.label.replace(/\s+/g, '_')}`, headers, rows)
-    toast.success(`Exported Monthly TXN Report (${cfg.label}) to CSV`)
-  }
-
-  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
-  const td = 'border-r border-b border-line px-3 py-2 whitespace-nowrap'
-
-  return (
-    <div className="pb-6">
-      <PageHeader
-        title="Monthly TXNs History"
-        breadcrumbs={[REPORTS_CRUMB, { label: 'TXN Data Report' }]}
-        actions={
-          <>
-            <Button variant="ghost" size="sm" icon="filter" onClick={() => monthRef.current?.querySelector('select')?.focus()}>
-              Add filter option
-            </Button>
-            {allowRep('Export') ? (
-              <DownloadMenu
-                items={[
-                  { label: 'Export CSV', icon: 'fileText', onClick: exportCsv },
-                  { label: 'Export Excel', icon: 'file', onClick: exportCsv },
-                ]}
-              />
-            ) : null}
-          </>
-        }
-      />
-      <p className="-mt-2 mb-3 text-body text-muted">View transaction count and amount for each ATM with date-wise details.</p>
-      <SampleBanner>
-        The ATM list and the daily TXN count / amount are generated in the browser. There is no server source for this report yet; do not
-        use these figures.
-      </SampleBanner>
-
-      <Card className="mb-3 p-4">
-        <p className="mb-3 text-body text-muted">Use these filters to generate the monthly TXN report.</p>
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          <div ref={monthRef}>
-            <Field label="Month & Year" required>
-              <Select value={draft.month} onChange={set('month')} aria-label="Month & Year">
-                {MONTH_YEAR_OPTIONS.map((o) => (
-                  <option key={o.label}>{o.label}</option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <Field label="Site ID">
-            <Select value={draft.site} onChange={set('site')} aria-label="Site ID">
-              <option value="">All Sites</option>
-              {SITE_OPTIONS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="ATM ID">
-            <Select value={draft.atm} onChange={set('atm')} aria-label="ATM ID">
-              <option value="">All ATM</option>
-              {ATM_OPTIONS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Model">
-            <Select value={draft.model} onChange={set('model')} aria-label="Model">
-              <option value="">All Models</option>
-              {MODEL_OPTIONS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Franchisee Name">
-            <Select value={draft.fr} onChange={set('fr')} aria-label="Franchisee Name">
-              <option value="">All Franchisee</option>
-              {FR_OPTIONS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
-            Reset
-          </Button>
-          <Button size="sm" icon="search" onClick={search}>
-            Search
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-body font-semibold text-ink">TXN Data Report - {cfg.label}</h2>
-          <span className="text-label text-muted">
-            Total Records: <b className="text-ink tabular-nums">{filtered.length}</b>
-          </span>
-        </div>
-        {visible.length === 0 ? (
-          <EmptyState icon="search" title="No transaction records found matching your filters." />
-        ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 900 + dates.length * 85 }}>
-              <thead>
-                <tr className="text-center">
-                  <th className={th}>S.N.</th>
-                  <th className={th}>ATM ID</th>
-                  <th className={th}>Model</th>
-                  <th className={th}>Cash Live Date</th>
-                  <th className={th}>Site ID</th>
-                  <th className={`${th} text-left`}>Name</th>
-                  <th className={`${th} text-left`}>Particulars</th>
-                  {dates.map((d) => (
-                    <th key={d} className={th}>
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.flatMap((rec, i) => {
-                  const vals = dates.map((_, d) => dailyTxn(rec.atmId, d + 1, cfg.month, cfg.year))
-                  return [
-                    <tr key={rec.atmId} className="hover:bg-brand-50/30">
-                      <td rowSpan={2} className={`${td} text-center text-muted tabular-nums`}>
-                        {start + i + 1}
-                      </td>
-                      <td rowSpan={2} className={`${td} text-center font-medium tabular-nums`}>
-                        {rec.atmId}
-                      </td>
-                      <td rowSpan={2} className={`${td} text-center`}>
-                        {rec.model}
-                      </td>
-                      <td rowSpan={2} className={`${td} text-center tabular-nums`}>
-                        {fmtDay(rec.cashLiveDate)}
-                      </td>
-                      <td rowSpan={2} className={`${td} text-center text-brand-700 tabular-nums`}>
-                        {rec.siteId}
-                      </td>
-                      <td rowSpan={2} className={td}>
-                        {rec.name}
-                      </td>
-                      <td className={`${td} bg-sunken font-medium`}>TXN Count</td>
-                      {vals.map((v, d) => (
-                        <td key={d} className={`${td} text-center tabular-nums`}>
-                          {v.count}
-                        </td>
-                      ))}
-                    </tr>,
-                    <tr key={`${rec.atmId}-amt`} className="hover:bg-brand-50/30">
-                      <td className={`${td} bg-sunken font-medium`}>TXN Amount</td>
-                      {vals.map((v, d) => (
-                        <td key={d} className={`${td} text-center text-caption text-ink-soft tabular-nums`}>
-                          {v.amount}
-                        </td>
-                      ))}
-                    </tr>,
-                  ]
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination
-          page={current}
-          limit={limit}
-          total={filtered.length}
-          limits={LIMITS}
-          onPage={(p: number) => write({ page: p })}
-          onLimit={(n: number) => write({ limit: n })}
-        />
-      </Card>
-    </div>
-  )
-}
-
-// ── API mode: computed on the server from Transaction Data ─────────────────────────────────────────
 type TxnRow = {
   atmId: string
   siteId: string
@@ -360,6 +40,7 @@ type TxnRow = {
   franchiseName: string
   model: string
   cashLiveDate: string
+  /** null = nothing entered for that day; 0 = entered with no transactions */
   counts: (number | null)[]
   amountsPaise: (number | null)[]
   totalCount: number
@@ -374,254 +55,536 @@ type TxnOut = {
   months: string[]
   options: { sites: string[]; atms: string[]; models: string[]; franchises: { frId: string; name: string }[] }
   rows: TxnRow[]
-  totals: { atms: number; txnCount: number; amountPaise: number; unverifiedDays: number }
 }
-const rupees = (paise: number | null) => (paise === null ? '' : (paise / 100).toLocaleString('en-IN'))
-const SERVER_DEFAULTS = { month: '', site: '', atm: '', model: '', fr: '' }
-type ServerDraft = typeof SERVER_DEFAULTS
+type Metric = 'count' | 'amount'
 
-function ServerMonthlyTxns() {
+const LIMITS = [10, 20, 50, 100]
+const DEFAULTS = { month: '', site: '', atm: '', model: '', fr: '', q: '', view: 'analytics', metric: 'count' }
+/** after the days: what else the report holds for the ATM (client 23.12.2026: every report shows all its data) */
+const AFTER = ['Days Entered', 'Days Not Verified', 'Franchise ID']
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const num = (n: number) => Math.round(n).toLocaleString('en-IN')
+const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
+const sum = (xs: (number | null)[]) => xs.reduce<number>((a, x) => a + (x ?? 0), 0)
+const previousMonth = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number)
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}
+const weekdayOf = (iso: string) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7
+
+function searchRows(rows: TxnRow[], q: string) {
+  const text = q.trim().toLowerCase()
+  return text ? rows.filter((r) => [r.atmId, r.siteId, r.franchiseName].some((v) => v.toLowerCase().includes(text))) : rows
+}
+
+/** One line per ATM → one figure per day, null when no ATM has an entry for that day. */
+function perDay(rows: TxnRow[], days: string[]) {
+  return days.map((date, i) => {
+    const entered = rows.filter((r) => r.counts[i] !== null)
+    return {
+      date,
+      atms: entered.length,
+      count: entered.length ? sum(entered.map((r) => r.counts[i])) : null,
+      amount: entered.length ? sum(entered.map((r) => r.amountsPaise[i])) : null,
+    }
+  })
+}
+
+export default function MonthlyTxns() {
   const toast = useToast()
-  const allowRep = useCanIn('Reports')
-  const { values: applied, page, limitRaw, write } = useAppliedFilters(SERVER_DEFAULTS)
+  const can = useCanIn('Reports')
+  const { values: f, page, limitRaw, write } = useAppliedFilters(DEFAULTS)
   const limit = pickLimit(limitRaw, LIMITS, 20)
-  const month = applied.month || thisMonth()
-  const [draft, setDraft] = useState<ServerDraft>({ ...applied, month })
-  const monthRef = useRef<HTMLDivElement>(null)
-  const set = (k: keyof ServerDraft) => onSelect((v) => setDraft((d) => ({ ...d, [k]: v })))
-  const q = useApi(
-    () =>
-      get<TxnOut>('/reports/monthly/txns-daily', {
-        month,
-        siteId: applied.site || undefined,
-        atmId: applied.atm || undefined,
-        model: applied.model || undefined,
-        frId: applied.fr || undefined,
-      }),
-    [month, applied.site, applied.atm, applied.model, applied.fr],
-  )
-  const out = q.data
-  const months = useMemo(() => [...new Set([thisMonth(), month, ...(out?.months ?? [])])].sort().reverse(), [out?.months, month])
-  const rows = out?.rows ?? []
-  const pages = Math.max(1, Math.ceil(rows.length / limit))
-  const current = Math.min(page, pages)
-  const start = (current - 1) * limit
-  const visible = rows.slice(start, start + limit)
-  const dates = (out?.days ?? []).map(dotDate)
-  const label = monthLabel(month)
+  const month = f.month || thisMonth()
+  const before = previousMonth(month)
+  const daily = f.view === 'daily'
+  const metric: Metric = f.metric === 'amount' ? 'amount' : 'count'
 
-  const search = () => write({ ...draft })
-  const reset = () => {
-    const d = { ...SERVER_DEFAULTS, month: thisMonth() }
-    setDraft(d)
-    write({ ...SERVER_DEFAULTS })
-  }
+  const load = (m: string) =>
+    get<TxnOut>('/reports/monthly/txns-daily', {
+      month: m,
+      siteId: f.site || undefined,
+      atmId: f.atm || undefined,
+      model: f.model || undefined,
+      frId: f.fr || undefined,
+    })
+  const deps = [f.site, f.atm, f.model, f.fr]
+  const q = useApi(() => load(month), [month, ...deps])
+  const prev = useApi(() => load(before), [before, ...deps])
+
+  const out = q.data
+  const allRows = out?.rows
+  const rows = useMemo(() => searchRows(allRows ?? [], f.q), [allRows, f.q])
+  const prevRows = useMemo(() => searchRows(prev.data?.rows ?? [], f.q), [prev.data, f.q])
+  const months = [...new Set([thisMonth(), month, ...(out?.months ?? [])])].sort().reverse()
+  const label = monthLabel(month)
+  const filterCount = [f.site, f.atm, f.model, f.fr].filter(Boolean).length
+  const resetFilters = () => write({ site: '', atm: '', model: '', fr: '' })
+  const txns = sum(rows.map((r) => r.totalCount))
+  const prevHasTxns = prevRows.some((r) => r.totalCount > 0)
+
   const exportCsv = () => {
     if (!guardAct('Reports', 'Export', 'export reports')) return
-    if (!rows.length) return toast.info('No records to export')
-    const headers = ['S.N.', 'ATM ID', 'Model', 'Cash Live Date', 'Site ID', 'Name', 'Particulars', ...dates]
-    const out: string[][] = []
-    rows.forEach((r, i) => {
-      const base = [String(i + 1), r.atmId, r.model, dotDate(r.cashLiveDate), r.siteId, r.franchiseName]
-      out.push([...base, 'TXN Count', ...r.counts.map((c) => (c === null ? '' : String(c)))])
-      out.push([...base, 'TXN Amount', ...r.amountsPaise.map(rupees)])
-    })
-    downloadCsv(`Monthly_TXNs_Report_${label.replace(/\s+/g, '_')}`, headers, out)
+    if (!out || !rows.length) return toast.info('No records to export')
+    const headers = [
+      'S.N.',
+      'ATM ID',
+      'Model',
+      'Cash Live Date',
+      'Site ID',
+      'Name',
+      'Particulars',
+      ...out.days.map(dotDate),
+      'Total',
+      ...AFTER,
+    ]
+    const rupees = (paise: number | null) => (paise === null ? '' : (paise / 100).toLocaleString('en-IN'))
+    downloadCsv(
+      `Monthly_TXNs_Report_${label.replace(/\s+/g, '_')}`,
+      headers,
+      rows.flatMap((r, i) => {
+        const base = [String(i + 1), r.atmId, r.model, dotDate(r.cashLiveDate), r.siteId, r.franchiseName]
+        const after = [String(r.days), String(r.unverifiedDays), r.frId]
+        return [
+          [...base, 'TXN Count', ...r.counts.map((c) => (c === null ? '' : String(c))), String(r.totalCount), ...after],
+          [...base, 'TXN Amount', ...r.amountsPaise.map(rupees), rupees(r.totalAmountPaise), ...after],
+        ]
+      }),
+    )
     toast.success(`Exported Monthly TXN Report (${label}) to CSV`)
   }
-  const th = 'border-r border-b border-brand-100 bg-brand-50 px-3 py-2 text-caption font-semibold whitespace-nowrap text-brand-800'
-  const td = 'border-r border-b border-line px-3 py-2 whitespace-nowrap'
-  const opt = (xs: string[]) => xs.map((x) => <option key={x}>{x}</option>)
+
+  const options = (xs: string[] = []) =>
+    xs.map((x) => (
+      <option key={x} value={x}>
+        {x}
+      </option>
+    ))
+  const bar = (
+    <ListBar
+      count={out ? rows.length : null}
+      of={allRows?.length}
+      noun={['ATM', 'ATMs']}
+      note={out && daily ? `${plural(txns, 'TXN')} · ${fromPaise(sum(rows.map((r) => r.totalAmountPaise)), 'none')}` : undefined}
+      loading={q.loading && !!out}
+      view={
+        <Select className="w-44! shrink-0" value={month} onChange={onSelect((v) => write({ month: v }))} aria-label="Month & Year">
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {monthLabel(m)}
+            </option>
+          ))}
+        </Select>
+      }
+      search={{ value: f.q, onChange: (v) => write({ q: v }, true), placeholder: 'Search ATM, site, franchisee' }}
+    >
+      <FiltersButton count={filterCount} onReset={resetFilters}>
+        <FilterField label="Site ID">
+          <Select value={f.site} onChange={onSelect((v) => write({ site: v }))} aria-label="Site ID">
+            <option value="">All sites</option>
+            {options(out?.options.sites)}
+          </Select>
+        </FilterField>
+        <FilterField label="ATM ID">
+          <Select value={f.atm} onChange={onSelect((v) => write({ atm: v }))} aria-label="ATM ID">
+            <option value="">All ATMs</option>
+            {options(out?.options.atms)}
+          </Select>
+        </FilterField>
+        <FilterField label="Model">
+          <Select value={f.model} onChange={onSelect((v) => write({ model: v }))} aria-label="Model">
+            <option value="">All models</option>
+            {options(out?.options.models)}
+          </Select>
+        </FilterField>
+        <FilterField label="Franchisee Name">
+          <Select value={f.fr} onChange={onSelect((v) => write({ fr: v }))} aria-label="Franchisee Name">
+            <option value="">All franchisees</option>
+            {(out?.options.franchises ?? []).map((x) => (
+              <option key={x.frId} value={x.frId}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
+      </FiltersButton>
+      {can('Export') ? (
+        <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+          Export CSV
+        </Button>
+      ) : null}
+    </ListBar>
+  )
+
+  const showPrevious = prevHasTxns ? (
+    <Button variant="brand-outline" size="sm" icon="eye" onClick={() => write({ month: before })}>
+      Open {monthLabel(before)}
+    </Button>
+  ) : null
+  const problem = q.error ? (
+    <ErrorState title="Could not load the monthly TXN report" message={q.error} onRetry={q.reload} />
+  ) : !out ? (
+    <Loading />
+  ) : !out.available ? (
+    <EmptyState
+      icon="inbox"
+      title={`No transaction data for ${label}`}
+      description="Nothing has been entered or imported in Transaction Data for this month yet."
+      action={showPrevious}
+    />
+  ) : !rows.length ? (
+    <EmptyState icon="search" title="No ATM matches your search or filters" />
+  ) : null
 
   return (
-    <div className="pb-6">
+    <div data-crisp-page data-fill={daily || undefined} className={daily ? 'flex min-h-0 flex-1 flex-col' : `space-y-3 ${CRISP_SCOPE}`}>
       <PageHeader
-        title="Monthly TXNs History"
-        breadcrumbs={[REPORTS_CRUMB, { label: 'TXN Data Report' }]}
+        title="Monthly TXNs"
+        breadcrumbs={[REPORTS_CRUMB, { label: 'Monthly TXNs' }]}
+        info="Transaction count and amount for each ATM, day by day, from the Transaction Data register. View only. A dash means nothing was entered for that day; 0 means the day was entered with no transactions. Days still waiting for verification are included; records returned for correction are left out."
         actions={
           <>
-            <Button variant="ghost" size="sm" icon="filter" onClick={() => monthRef.current?.querySelector('select')?.focus()}>
-              Add filter option
+            <Tabs
+              chips
+              className="!mb-0"
+              value={daily ? 'daily' : 'analytics'}
+              onChange={(v: string) => write({ view: v })}
+              tabs={[
+                { value: 'analytics', label: 'Analytics', icon: 'chart' },
+                { value: 'daily', label: 'Daily data', icon: 'list' },
+              ]}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="refresh"
+              onClick={() => {
+                q.reload()
+                prev.reload()
+              }}
+            >
+              Refresh
             </Button>
-            {allowRep('Export') ? (
-              <DownloadMenu
-                items={[
-                  { label: 'Export CSV', icon: 'fileText', onClick: exportCsv },
-                  { label: 'Export Excel', icon: 'file', onClick: exportCsv },
-                ]}
-              />
-            ) : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-body text-muted">
-        Transaction count and amount for each ATM, day by day, from the Transaction Data register.
-      </p>
-      {out && out.totals.unverifiedDays > 0 ? (
-        <Alert tone="info" className="mb-3">
-          {out.totals.unverifiedDays} ATM-day{out.totals.unverifiedDays > 1 ? 's are' : ' is'} still pending verification and included
-          below. Records returned for correction are left out.
-        </Alert>
-      ) : null}
-
-      <Card className="mb-3 p-4">
-        <p className="mb-3 text-body text-muted">Use these filters to generate the monthly TXN report.</p>
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          <div ref={monthRef}>
-            <Field label="Month & Year" required>
-              <Select value={draft.month || month} onChange={set('month')} aria-label="Month & Year">
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {monthLabel(m)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <Field label="Site ID">
-            <Select value={draft.site} onChange={set('site')} aria-label="Site ID">
-              <option value="">All Sites</option>
-              {opt(out?.options.sites ?? [])}
-            </Select>
-          </Field>
-          <Field label="ATM ID">
-            <Select value={draft.atm} onChange={set('atm')} aria-label="ATM ID">
-              <option value="">All ATM</option>
-              {opt(out?.options.atms ?? [])}
-            </Select>
-          </Field>
-          <Field label="Model">
-            <Select value={draft.model} onChange={set('model')} aria-label="Model">
-              <option value="">All Models</option>
-              {opt(out?.options.models ?? [])}
-            </Select>
-          </Field>
-          <Field label="Franchisee Name">
-            <Select value={draft.fr} onChange={set('fr')} aria-label="Franchisee Name">
-              <option value="">All Franchisee</option>
-              {(out?.options.franchises ?? []).map((f) => (
-                <option key={f.frId} value={f.frId}>
-                  {f.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
-            Reset
-          </Button>
-          <Button size="sm" icon="search" onClick={search}>
-            Search
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-body font-semibold text-ink">TXN Data Report - {label}</h2>
-          {out ? (
-            <span className="flex flex-wrap items-center gap-3 text-label text-muted">
-              <span>
-                Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
-              </span>
-              <span>
-                TXNs: <b className="text-ink tabular-nums">{out.totals.txnCount.toLocaleString('en-IN')}</b>
-              </span>
-              <span>
-                Amount: <b className="text-ink tabular-nums">₹{rupees(out.totals.amountPaise)}</b>
-              </span>
-            </span>
+      {daily ? (
+        <Card className={`flex min-h-0 flex-1 flex-col ${CRISP_CARD}`}>
+          {bar}
+          {problem ?? (
+            <>
+              <DailyTable rows={rows.slice((page - 1) * limit, page * limit)} days={out?.days ?? []} from={(page - 1) * limit} />
+              <Pagination
+                page={page}
+                limit={limit}
+                total={rows.length}
+                limits={LIMITS}
+                onPage={(p: number) => write({ page: p })}
+                onLimit={(n: number) => write({ limit: n })}
+              />
+            </>
+          )}
+        </Card>
+      ) : (
+        <>
+          <Card className="[&>[data-list-bar]]:rounded-[14px]! [&>[data-list-bar]]:border-b-0">{bar}</Card>
+          {problem ? (
+            <Card>{problem}</Card>
+          ) : out ? (
+            <>
+              {txns === 0 ? (
+                <Alert tone="info" title={`No transactions recorded for ${label}`} action={showPrevious}>
+                  Every day entered so far has zero transactions.
+                </Alert>
+              ) : null}
+              <Analytics
+                rows={rows}
+                prevRows={prev.data ? prevRows : null}
+                days={out.days}
+                month={month}
+                before={before}
+                metric={metric}
+                onMetric={(m) => write({ metric: m })}
+                onAtm={(atm) => write({ atm, view: 'daily' })}
+                onFranchise={(fr) => write({ fr })}
+              />
+            </>
           ) : null}
-        </div>
-        {q.error ? (
-          <ErrorState title="Could not load the monthly TXN report" message={q.error} onRetry={q.reload} />
-        ) : !out ? (
-          <Loading />
-        ) : !out.available ? (
-          <EmptyState
-            icon="inbox"
-            title={`No transaction data for ${label}`}
-            description="Nothing has been entered or imported in Transaction Data for this month yet."
-          />
-        ) : visible.length === 0 ? (
-          <EmptyState icon="search" title="No transaction records found matching your filters." />
-        ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 900 + dates.length * 85 }}>
-              <thead>
-                <tr className="text-center">
-                  {['S.N.', 'ATM ID', 'Model', 'Cash Live Date', 'Site ID'].map((h) => (
-                    <th key={h} className={th}>
-                      {h}
-                    </th>
-                  ))}
-                  <th className={`${th} text-left`}>Name</th>
-                  <th className={`${th} text-left`}>Particulars</th>
-                  {dates.map((d) => (
-                    <th key={d} className={th}>
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.flatMap((r, i) => [
-                  <tr key={r.atmId} className="hover:bg-brand-50/30">
-                    <td rowSpan={2} className={`${td} text-center text-muted tabular-nums`}>
-                      {start + i + 1}
-                    </td>
-                    <td rowSpan={2} className={`${td} text-center font-medium tabular-nums`}>
-                      {r.atmId}
-                      {r.unverifiedDays ? (
-                        <div className="mt-1">
-                          <Badge tone="warning">{r.unverifiedDays} unverified</Badge>
-                        </div>
-                      ) : null}
-                    </td>
-                    <td rowSpan={2} className={`${td} text-center`}>
-                      {r.model || '-'}
-                    </td>
-                    <td rowSpan={2} className={`${td} text-center tabular-nums`}>
-                      {dotDate(r.cashLiveDate) || '-'}
-                    </td>
-                    <td rowSpan={2} className={`${td} text-center text-brand-700 tabular-nums`}>
-                      {r.siteId}
-                    </td>
-                    <td rowSpan={2} className={td}>
-                      {r.franchiseName}
-                    </td>
-                    <td className={`${td} bg-sunken font-medium`}>TXN Count</td>
-                    {r.counts.map((c, d) => (
-                      <td key={d} className={`${td} text-center tabular-nums ${c === null ? 'text-muted' : ''}`}>
-                        {c === null ? '-' : c}
-                      </td>
-                    ))}
-                  </tr>,
-                  <tr key={`${r.atmId}-amt`} className="hover:bg-brand-50/30">
-                    <td className={`${td} bg-sunken font-medium`}>TXN Amount</td>
-                    {r.amountsPaise.map((a, d) => (
-                      <td key={d} className={`${td} text-center text-caption text-ink-soft tabular-nums`}>
-                        {a === null ? '-' : rupees(a)}
-                      </td>
-                    ))}
-                  </tr>,
-                ])}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {out && out.available ? (
-          <Pagination
-            page={current}
-            limit={limit}
-            total={rows.length}
-            limits={LIMITS}
-            onPage={(p: number) => write({ page: p })}
-            onLimit={(n: number) => write({ limit: n })}
-          />
-        ) : null}
-      </Card>
+        </>
+      )}
     </div>
+  )
+}
+
+/** Two lines per ATM (count, amount) across every day; the ATM and the line name stay in view while the days scroll. */
+function DailyTable({ rows, days, from }: { rows: TxnRow[]; days: string[]; from: number }) {
+  const pin = 'sticky z-[5] bg-paper'
+  const pinHead = 'sticky! z-20!'
+  const [c1, c2, c3] = ['-left-px w-14 min-w-14', 'left-[55px] w-36 min-w-36', 'left-[199px] w-32 min-w-32']
+  const edge = 'shadow-[inset_-1px_0_0_#dfe5ee]'
+  return (
+    <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
+      <Table
+        dense
+        aria-label="Transaction count and amount per ATM and day"
+        className="[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10"
+      >
+        <thead>
+          <tr>
+            <th className={`${pinHead} ${c1}`}>S.N.</th>
+            <th className={`${pinHead} ${c2}`}>ATM ID</th>
+            <th>Model</th>
+            <th>Cash Live Date</th>
+            <th>Site ID</th>
+            <th>Name</th>
+            <th className={`${pinHead} ${c3} ${edge}`}>Particulars</th>
+            {days.map((d) => (
+              <th key={d} className="text-right!">
+                {dotDate(d)}
+              </th>
+            ))}
+            <th className="text-right!">Total</th>
+            {AFTER.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.flatMap((r, i) => [
+            <tr key={r.atmId}>
+              <td rowSpan={2} className={`${pin} ${c1} text-muted`}>
+                {from + i + 1}
+              </td>
+              <td rowSpan={2} className={`${pin} ${c2} font-medium`}>
+                {r.atmId}
+                {r.unverifiedDays ? (
+                  <div className="mt-0.5">
+                    <Badge tone="warning">{r.unverifiedDays} unverified</Badge>
+                  </div>
+                ) : null}
+              </td>
+              <td rowSpan={2}>{r.model || '—'}</td>
+              <td rowSpan={2} className="whitespace-nowrap">
+                {fmtDay(r.cashLiveDate)}
+              </td>
+              <td rowSpan={2} className="whitespace-nowrap">
+                {r.siteId}
+              </td>
+              <td rowSpan={2} className="min-w-44">
+                {r.franchiseName}
+              </td>
+              <td className={`${pin} ${c3} ${edge} font-medium`}>TXN Count</td>
+              {r.counts.map((c, d) => (
+                <td key={d} className={`text-right tabular-nums ${c ? '' : 'text-muted'}`}>
+                  {c === null ? '—' : num(c)}
+                </td>
+              ))}
+              <td className="text-right font-semibold tabular-nums">{num(r.totalCount)}</td>
+              <td rowSpan={2} className="tabular-nums">
+                {num(r.days)}
+              </td>
+              <td rowSpan={2} className="tabular-nums">
+                {num(r.unverifiedDays)}
+              </td>
+              <td rowSpan={2} className="whitespace-nowrap">
+                {r.frId}
+              </td>
+            </tr>,
+            <tr key={`${r.atmId}-amt`}>
+              <td className={`${pin} ${c3} ${edge} font-medium`}>TXN Amount</td>
+              {r.amountsPaise.map((a, d) => (
+                <td key={d} className={`text-right whitespace-nowrap tabular-nums ${a ? '' : 'text-muted'}`}>
+                  {fromPaise(a)}
+                </td>
+              ))}
+              <td className="text-right font-semibold whitespace-nowrap tabular-nums">{fromPaise(r.totalAmountPaise)}</td>
+            </tr>,
+          ])}
+        </tbody>
+      </Table>
+    </div>
+  )
+}
+
+function Analytics({
+  rows,
+  prevRows,
+  days,
+  month,
+  before,
+  metric,
+  onMetric,
+  onAtm,
+  onFranchise,
+}: {
+  rows: TxnRow[]
+  /** null while loading */
+  prevRows: TxnRow[] | null
+  days: string[]
+  month: string
+  before: string
+  metric: Metric
+  onMetric: (m: Metric) => void
+  onAtm: (atmId: string) => void
+  onFranchise: (frId: string) => void
+}) {
+  const byCount = metric === 'count'
+  const format = byCount ? num : shortRupees
+  const what = byCount ? 'transactions' : 'transaction amount'
+  const valueOf = (r: TxnRow) => (byCount ? r.totalCount : r.totalAmountPaise)
+
+  const daysData = useMemo(() => perDay(rows, days), [rows, days])
+  const txns = sum(rows.map((r) => r.totalCount))
+  const amount = sum(rows.map((r) => r.totalAmountPaise))
+  const atmDays = sum(daysData.map((d) => d.atms))
+  const active = rows.filter((r) => r.totalCount > 0)
+  const pending = sum(rows.map((r) => r.unverifiedDays))
+  const pendingAtms = rows.filter((r) => r.unverifiedDays > 0).length
+
+  // The running month is compared with the same days of the month before, never with all of it.
+  const lastDay = daysData.reduce((last, d, i) => (d.atms ? i + 1 : last), 0)
+  const partial = month === thisMonth() && lastDay < days.length
+  const versus = (now: number, pick: (r: TxnRow) => (number | null)[]) => {
+    if (!prevRows) return 'Comparing…'
+    const old = sum(prevRows.map((r) => sum(partial ? pick(r).slice(0, lastDay) : pick(r))))
+    const name = partial ? `1 to ${lastDay} ${monthLabel(before)}` : monthLabel(before)
+    if (!old) return `No transactions in ${name}`
+    const change = Math.round(((now - old) / old) * 100)
+    return change === 0 ? `Same as ${name}` : `${change > 0 ? '▲' : '▼'} ${Math.abs(change)}% against ${name}`
+  }
+
+  const trend: BarPoint[] = daysData.map((d) => ({
+    label: String(Number(d.date.slice(8))),
+    full: `${WEEKDAYS[weekdayOf(d.date)]}, ${fmtDay(d.date)}`,
+    value: byCount ? d.count : d.amount,
+    note: d.atms ? `${plural(d.atms, 'ATM')} entered` : undefined,
+  }))
+  const withData = trend.filter((d) => d.value)
+  const best = withData.reduce<BarPoint | null>((a, d) => (!a || (d.value ?? 0) > (a.value ?? 0) ? d : a), null)
+
+  // Average per ATM entered, so a weekday with more ATMs entered does not look busier than it is.
+  const weekdays: BarPoint[] = WEEKDAYS.map((label, w) => {
+    const same = daysData.filter((d) => weekdayOf(d.date) === w)
+    const atms = sum(same.map((d) => d.atms))
+    const total = sum(same.map((d) => (byCount ? d.count : d.amount)))
+    return { label, full: WEEKDAYS_LONG[w], value: atms ? Math.round(total / atms) : null, note: 'Average per ATM per day' }
+  })
+
+  const group = (key: (r: TxnRow) => string, name: (r: TxnRow) => string): RankRow[] => {
+    const m = new Map<string, { label: string; value: number; atms: number }>()
+    for (const r of rows) {
+      const g = m.get(key(r)) ?? { label: name(r), value: 0, atms: 0 }
+      m.set(key(r), { ...g, value: g.value + valueOf(r), atms: g.atms + 1 })
+    }
+    return [...m]
+      .map(([k, g]) => ({ key: k, label: g.label, sub: plural(g.atms, 'ATM'), value: g.value }))
+      .sort((a, b) => b.value - a.value)
+  }
+  const models = group(
+    (r) => r.model || '-',
+    (r) => r.model || 'Model not set',
+  )
+  const franchises = group(
+    (r) => r.frId,
+    (r) => r.franchiseName,
+  ).filter((r) => r.value > 0)
+  const ranked: RankRow[] = active
+    .map((r) => ({ key: r.atmId, label: r.atmId, sub: r.franchiseName, value: valueOf(r) }))
+    .sort((a, b) => b.value - a.value)
+  const idle = rows.length - active.length
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+        <StatCard label="Transactions" value={num(txns)} icon="receipt" hint={versus(txns, (r) => r.counts)} />
+        <StatCard label="Transaction amount" value={shortRupees(amount)} icon="banknote" hint={versus(amount, (r) => r.amountsPaise)} />
+        <StatCard
+          label="ATMs with transactions"
+          value={`${num(active.length)} of ${num(rows.length)}`}
+          icon="building"
+          hint={idle ? `${plural(idle, 'ATM')} entered with none` : 'Every ATM entered had some'}
+        />
+        <StatCard
+          label="Transactions per ATM per day"
+          value={atmDays ? (txns / atmDays).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : '—'}
+          icon="chart"
+          hint={`Over ${plural(atmDays, 'ATM day')} entered`}
+        />
+        <StatCard
+          label="Average amount per transaction"
+          value={txns ? fromPaise(amount / txns, 'none') : '—'}
+          icon="receipt"
+          hint="Amount ÷ transactions"
+        />
+        <StatCard
+          label="Waiting for verification"
+          value={num(pending)}
+          icon="clock"
+          tone={pending ? 'warning' : undefined}
+          hint={pending ? `ATM days, across ${plural(pendingAtms, 'ATM')}; included here` : 'Every day is verified'}
+        />
+      </div>
+
+      {txns ? (
+        <>
+          <Panel
+            title={byCount ? 'Transactions per day' : 'Transaction amount per day'}
+            icon="chart"
+            description={best ? `Busiest: ${best.full}, ${format(best.value ?? 0)}` : undefined}
+            action={
+              <Segmented
+                neutral
+                label="Show"
+                value={metric}
+                onChange={onMetric}
+                options={[
+                  { value: 'count', label: 'TXN count' },
+                  { value: 'amount', label: 'TXN amount' },
+                ]}
+              />
+            }
+          >
+            <ColumnChart data={trend} format={format} label={`Total ${what} for each day of ${monthLabel(month)}`} />
+          </Panel>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Panel title="By day of the week" icon="calendar" description={`Average ${what} per ATM`}>
+              <ColumnChart data={weekdays} format={format} height={200} label={`Average ${what} per ATM for each day of the week`} />
+            </Panel>
+            <Panel title="By model" icon="layers" description={`Total ${what}`}>
+              <RankBars rows={models} format={format} />
+            </Panel>
+            <Panel title="Top 10 ATMs" icon="trendingUp" description={`Highest ${what}`}>
+              <RankBars
+                rows={ranked.slice(0, 10)}
+                format={format}
+                onPick={onAtm}
+                pickHint="See its daily data"
+                empty="No transactions this month"
+              />
+            </Panel>
+            <Panel title="Lowest 10 ATMs" icon="list" description={idle ? `${plural(idle, 'ATM')} with none not shown` : `Lowest ${what}`}>
+              <RankBars
+                rows={ranked.slice(-10).reverse()}
+                format={format}
+                onPick={onAtm}
+                pickHint="See its daily data"
+                empty="No transactions this month"
+              />
+            </Panel>
+            <Panel title="Top 10 franchisees" icon="users" description={`Highest ${what}`} className="lg:col-span-2">
+              <RankBars
+                rows={franchises.slice(0, 10)}
+                format={format}
+                onPick={onFranchise}
+                pickHint="Show only this franchisee"
+                empty="No transactions this month"
+              />
+            </Panel>
+          </div>
+        </>
+      ) : null}
+    </>
   )
 }

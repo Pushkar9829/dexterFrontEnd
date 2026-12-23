@@ -296,13 +296,12 @@ export function useLegalAccess() {
 
 export function ViewOnlyNote() {
   const a = useLegalAccess()
-  const text = a.report
-    ? 'Report view: records are read-only here.'
-    : a.franchisee
-      ? "Your franchise's legal records. Ask the legal team for any correction."
-      : a.viewOnly
-        ? 'View only: your role cannot create, edit or approve in Legal.'
-        : null
+  if (a.report) return null
+  const text = a.franchisee
+    ? "Your franchise's legal records. Ask the legal team for any correction."
+    : a.viewOnly
+      ? 'View only: your role cannot create, edit or approve in Legal.'
+      : null
   if (!text) return null
   // One slim line (full text in the tooltip when it is cut).
   return (

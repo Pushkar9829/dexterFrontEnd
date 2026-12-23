@@ -158,7 +158,7 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
             ]}
           />
         ) : (
-          <p className="text-[12px] text-muted">Enter an ATM or Site ID from the Site Master.</p>
+          <p className="text-label text-muted">Enter an ATM or Site ID from the Site Master.</p>
         )}
       </Panel>
     </div>
@@ -192,7 +192,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
     <div className="space-y-4">
       <Panel title="1 · Load file" sub={`CSV columns: ${IMPORT_HEADERS.join(', ')} (header row optional; dates yyyy-mm-dd or dd-mm-yyyy)`}>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 text-[12px] font-semibold text-ink hover:bg-surface">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 text-label font-semibold text-ink hover:bg-surface">
             <FileUp size={15} /> Choose CSV
             <input type="file" accept=".csv,text/csv,text/plain" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
           </label>
@@ -207,7 +207,7 @@ function ImportFile({ onDone }: { onDone: () => void }) {
           >
             Load sample
           </Button>
-          <span className="text-[12px] text-muted">{fileName}</span>
+          <span className="text-label text-muted">{fileName}</span>
         </div>
         <TextAreaField
           className="mt-3"

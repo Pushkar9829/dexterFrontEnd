@@ -97,14 +97,14 @@ export default function FranchiseeApp() {
     <div>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3 max-sm:hidden">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">Franchisee App</h1>
-          <p className="mt-1 text-[14px] text-muted">
+          <h1 className="text-stat font-semibold tracking-tight">Franchisee App</h1>
+          <p className="mt-1 text-body text-muted">
             Mobile preview · signed in as {persona.name} · uploads and downloads sync to Legal Data and the document audit log
           </p>
         </div>
         <Link
           to={doc ? `/legal/${doc.siteId}/documents/${doc.id}` : `/legal/${site.id}`}
-          className="text-[13px] font-semibold text-primary hover:underline"
+          className="text-body font-semibold text-primary hover:underline"
         >
           Open in Legal workspace →
         </Link>
@@ -119,13 +119,13 @@ export default function FranchiseeApp() {
               <header className="mb-5 flex items-center gap-2.5">
                 <span className="h-8 w-1 rounded-full bg-brand-red" />
                 <div className="leading-tight">
-                  <div className="text-[20px] font-bold text-primary">Dexter India</div>
-                  <div className="text-[9px] font-semibold tracking-wide text-ink-2">OPERATIONS CRM</div>
+                  <div className="text-page font-bold text-primary">Dexter India</div>
+                  <div className="text-caption font-semibold tracking-wide text-ink-2">OPERATIONS CRM</div>
                 </div>
                 <button
                   aria-label="Profile"
                   onClick={() => go('profile')}
-                  className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-primary-soft text-[12px] font-bold text-primary"
+                  className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-primary-soft text-label font-bold text-primary"
                 >
                   {persona.name
                     .split(' ')
@@ -149,7 +149,7 @@ export default function FranchiseeApp() {
                   key={key}
                   onClick={() => go(key)}
                   className={cn(
-                    'flex flex-col items-center gap-1 py-1 text-[11px]',
+                    'flex flex-col items-center gap-1 py-1 text-caption',
                     tab === key ? 'font-semibold text-primary' : 'text-muted',
                   )}
                 >
@@ -213,14 +213,14 @@ function Dashboard({
   const attention = docs.filter((d) => d.status === 'Action Required' || d.status === 'Resubmission Required').length
   return (
     <div>
-      <h2 className="text-[24px] font-bold tracking-tight">Your documents</h2>
-      <p className="mt-1 text-[13px] text-ink-2">
+      <h2 className="text-stat font-bold tracking-tight">Your documents</h2>
+      <p className="mt-1 text-body text-ink-2">
         {persona} · {site.franchiseName}
       </p>
 
       <label className="relative mt-5 block rounded-xl bg-primary-soft px-4 py-3.5">
-        <span className="block text-[14px] font-semibold text-primary">{site.location}</span>
-        <span className="mt-1.5 block text-[12px] text-ink-2">
+        <span className="block text-body font-semibold text-primary">{site.location}</span>
+        <span className="mt-1.5 block text-label text-ink-2">
           Site {site.id} · ATM {site.atmId || 'not mapped'}
         </span>
         <ChevronDown size={18} className="absolute top-4 right-4 text-primary" />
@@ -238,14 +238,14 @@ function Dashboard({
         </select>
       </label>
 
-      <div className="mt-4 flex items-center justify-between text-[13px]">
+      <div className="mt-4 flex items-center justify-between text-body">
         <span className={cn('flex items-center gap-2', attention ? 'text-amber-700' : 'text-emerald-700')}>
           {attention ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
           {attention
             ? `${attention} document${attention > 1 ? 's' : ''} need${attention > 1 ? '' : 's'} your attention`
             : 'You are all caught up'}
         </span>
-        <span className="text-[12px] text-muted">{docs.length} total</span>
+        <span className="text-label text-muted">{docs.length} total</span>
       </div>
 
       {LEGAL_STATUSES.map((st) => {
@@ -254,8 +254,8 @@ function Dashboard({
         return (
           <section key={st} className="mt-5">
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold text-ink">{st}</h3>
-              <span className="grid h-6 min-w-6 place-items-center rounded-md bg-slate-100 px-1.5 text-[11px] text-ink-2">
+              <h3 className="text-body font-semibold text-ink">{st}</h3>
+              <span className="grid h-6 min-w-6 place-items-center rounded-md bg-slate-100 px-1.5 text-caption text-ink-2">
                 {group.length}
               </span>
             </div>
@@ -268,11 +268,11 @@ function Dashboard({
                 >
                   <div className="flex items-center gap-2">
                     <FileText size={17} className={cn('shrink-0', ICON_TONE[d.status])} />
-                    <span className="min-w-0 flex-1 text-[14px] font-semibold">{DOC_META[d.kind].title}</span>
-                    <span className="text-[11px] text-muted">{d.version}</span>
+                    <span className="min-w-0 flex-1 text-body font-semibold">{DOC_META[d.kind].title}</span>
+                    <span className="text-caption text-muted">{d.version}</span>
                   </div>
-                  <div className="mt-2 text-[12px] text-muted">{cardLine(d)}</div>
-                  <div className="mt-2 flex items-center justify-between text-[13px] font-semibold text-primary">
+                  <div className="mt-2 text-label text-muted">{cardLine(d)}</div>
+                  <div className="mt-2 flex items-center justify-between text-body font-semibold text-primary">
                     {ACTION[d.status]} <ChevronRight size={16} />
                   </div>
                 </button>
@@ -282,7 +282,7 @@ function Dashboard({
         )
       })}
 
-      <p className="mt-5 text-[12px] text-muted">
+      <p className="mt-5 text-label text-muted">
         Last synced {fmtDateTime(new Date().toISOString())}. We’ll notify you when your submissions are reviewed.
       </p>
     </div>
@@ -339,41 +339,41 @@ function AgreementAction({
 
   return (
     <div>
-      <Link to={`/franchisee-app?site=${site.id}`} className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-primary">
+      <Link to={`/franchisee-app?site=${site.id}`} className="mb-4 inline-flex items-center gap-1.5 text-body text-primary">
         <ArrowLeft size={15} /> Back to documents
       </Link>
-      <h2 className="text-[24px] font-bold tracking-tight">{m.title}</h2>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">
-        <StatusBadge status={doc.status} className="text-[11px]" />
+      <h2 className="text-stat font-bold tracking-tight">{m.title}</h2>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-body text-muted">
+        <StatusBadge status={doc.status} className="text-caption" />
         {doc.version} · Current version
       </div>
-      <div className="mt-2 text-[13px] text-muted">
+      <div className="mt-2 text-body text-muted">
         {doc.id} · {site.location.replace(' · ', ', ')}
       </div>
 
       <div className="mt-5 rounded-xl border border-line bg-surface px-4 py-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <div className="text-[12px] text-muted">Site ID</div>
-            <div className="mt-1 text-[14px] font-semibold">{site.id}</div>
+            <div className="text-label text-muted">Site ID</div>
+            <div className="mt-1 text-body font-semibold">{site.id}</div>
           </div>
           <div>
-            <div className="text-[12px] text-muted">ATM ID</div>
-            <div className="mt-1 text-[14px] font-semibold">{site.atmId || 'Not mapped'}</div>
+            <div className="text-label text-muted">ATM ID</div>
+            <div className="mt-1 text-body font-semibold">{site.atmId || 'Not mapped'}</div>
           </div>
         </div>
-        <div className="mt-3 text-[12px] text-muted">
+        <div className="mt-3 text-label text-muted">
           {site.franchiseName} · {site.franchiseId}
         </div>
       </div>
 
       {canUpload && (
         <>
-          <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-amber-50 px-3.5 py-3 text-[13px] text-amber-700">
+          <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-amber-50 px-3.5 py-3 text-body text-amber-700">
             <CalendarClock size={16} className="shrink-0" /> Upload your signed copy by {fmtDate(doc.dueDate)}.
           </div>
           {doc.status === 'Resubmission Required' && doc.feedback && (
-            <div className="mt-3 rounded-lg bg-red-50 px-3.5 py-3 text-[12px] text-red-800">
+            <div className="mt-3 rounded-lg bg-red-50 px-3.5 py-3 text-label text-red-800">
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle size={14} /> Legal team feedback
               </div>
@@ -381,38 +381,38 @@ function AgreementAction({
             </div>
           )}
 
-          <h3 className="mt-6 mb-3 text-[16px] font-semibold">1. Download the original</h3>
+          <h3 className="mt-6 mb-3 text-title font-semibold">1. Download the original</h3>
           <div className="flex items-center gap-3 rounded-xl border border-line px-4 py-3.5">
             <FileText size={22} className="shrink-0 text-ink-2" />
             <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold">
+              <div className="truncate text-body font-semibold">
                 {m.short} · {doc.version}.pdf
               </div>
-              <div className="mt-0.5 text-[12px] text-muted">
+              <div className="mt-0.5 text-label text-muted">
                 PDF · {cur.sizeMb} MB · {cur.pages} pages
               </div>
             </div>
           </div>
           <button
             onClick={download}
-            className="mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white text-[14px] font-semibold text-ink hover:bg-surface"
+            className="mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white text-body font-semibold text-ink hover:bg-surface"
           >
             <Download size={16} className="text-ink-2" /> Download original file
           </button>
 
-          <h3 className="mt-6 mb-2 text-[16px] font-semibold">2. Sign every page</h3>
-          <p className="text-[13px] text-ink-2">
+          <h3 className="mt-6 mb-2 text-title font-semibold">2. Sign every page</h3>
+          <p className="text-body text-ink-2">
             Print {doc.version} and sign all {cur.pages} pages. {signText}, then scan every page into one clear PDF.
           </p>
-          {prev && <p className="mt-2 text-[12px] text-primary">Use this revised original, not the previous {prev.version}.</p>}
+          {prev && <p className="mt-2 text-label text-primary">Use this revised original, not the previous {prev.version}.</p>}
 
-          <h3 className="mt-6 mb-3 text-[16px] font-semibold">3. Upload the signed version</h3>
+          <h3 className="mt-6 mb-3 text-title font-semibold">3. Upload the signed version</h3>
           {file ? (
             <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
               <FileText size={18} className="shrink-0 text-emerald-600" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-semibold">{file.name}</div>
-                <div className="text-[12px] text-muted">
+                <div className="truncate text-body font-semibold">{file.name}</div>
+                <div className="text-label text-muted">
                   {file.size > 1024 * 1024
                     ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
                     : `${Math.max(1, Math.round(file.size / 1024))} KB`}{' '}
@@ -429,13 +429,13 @@ function AgreementAction({
               className="flex w-full flex-col items-center rounded-xl border border-dashed border-line bg-surface px-4 py-5 text-center"
             >
               <UploadCloud size={22} className="text-primary" />
-              <span className="mt-2 text-[13px] font-semibold text-ink">No signed file selected</span>
-              <span className="mt-1 text-[12px] text-muted">
+              <span className="mt-2 text-body font-semibold text-ink">No signed file selected</span>
+              <span className="mt-1 text-label text-muted">
                 One PDF · Maximum {MAX_MB} MB · All {cur.pages} pages
               </span>
             </button>
           )}
-          {err && <p className="mt-1.5 text-[12px] text-brand-red">{err}</p>}
+          {err && <p className="mt-1.5 text-label text-brand-red">{err}</p>}
           <input
             ref={input}
             type="file"
@@ -448,16 +448,16 @@ function AgreementAction({
           />
           <button
             onClick={submit}
-            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[14px] font-semibold text-white hover:bg-primary-hover"
+            className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-body font-semibold text-white hover:bg-primary-hover"
           >
             <Upload size={16} /> {file ? 'Submit signed version' : 'Upload signed version'}
           </button>
           {file && (
-            <button onClick={() => input.current?.click()} className="mt-1.5 w-full text-center text-[12px] font-semibold text-primary">
+            <button onClick={() => input.current?.click()} className="mt-1.5 w-full text-center text-label font-semibold text-primary">
               Choose a different file
             </button>
           )}
-          <p className="mt-3 text-[12px] text-muted">
+          <p className="mt-3 text-label text-muted">
             Select a file to submit for legal review. Once submitted, the status changes to Under Review and you cannot replace the file
             during review.
           </p>
@@ -465,8 +465,8 @@ function AgreementAction({
       )}
 
       {doc.status === 'Under Review' && up && (
-        <div className="mt-4 rounded-xl bg-blue-50 p-4 text-[12px]">
-          <div className="flex items-center gap-1.5 font-semibold text-blue-800">
+        <div className="mt-4 rounded-xl bg-brand-50 p-4 text-label">
+          <div className="flex items-center gap-1.5 font-semibold text-brand-800">
             <Lock size={14} /> Submission under review
           </div>
           <p className="mt-1.5 text-ink-2">
@@ -477,21 +477,21 @@ function AgreementAction({
       )}
 
       {doc.status === 'Approved' && (
-        <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-[12px]">
+        <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-label">
           <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
             <CheckCircle2 size={14} /> Approved by the legal team
           </div>
           <p className="mt-1.5 text-ink-2">{up ? `${up.file} · approved ${fmtDate(up.reviewedAt)}` : 'Signed copy verified.'}</p>
           <button
             onClick={download}
-            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white text-[13px] font-semibold text-ink"
+            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white text-body font-semibold text-ink"
           >
             <Download size={15} /> Download signed copy
           </button>
         </div>
       )}
 
-      <button onClick={onHelp} className="mt-5 inline-flex items-center gap-2 text-[13px] font-semibold text-primary">
+      <button onClick={onHelp} className="mt-5 inline-flex items-center gap-2 text-body font-semibold text-primary">
         <HelpCircle size={16} /> Need help? Contact the legal team
       </button>
     </div>
@@ -516,19 +516,19 @@ function HomeScreen({
   const count = (st: LegalStatus) => all.filter(({ d }) => d.status === st).length
   return (
     <div>
-      <h2 className="text-[20px] font-semibold">Hello, {persona.split(' ')[0]}</h2>
-      <p className="text-[12px] text-muted">
+      <h2 className="text-page font-semibold">Hello, {persona.split(' ')[0]}</h2>
+      <p className="text-label text-muted">
         {sites.length} sites · {all.length} legal documents
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {(['Action Required', 'Resubmission Required', 'Under Review', 'Approved'] as LegalStatus[]).map((st) => (
           <div key={st} className="rounded-xl border border-line bg-white p-3">
-            <div className="text-[22px] font-semibold">{count(st)}</div>
-            <div className="text-[11px] text-muted">{st}</div>
+            <div className="text-stat font-semibold">{count(st)}</div>
+            <div className="text-caption text-muted">{st}</div>
           </div>
         ))}
       </div>
-      <h3 className="mt-4 mb-2 text-[13px] font-semibold">Next deadlines</h3>
+      <h3 className="mt-4 mb-2 text-body font-semibold">Next deadlines</h3>
       {todo.length ? (
         <div className="space-y-2">
           {todo.map(({ d, s }) => (
@@ -538,10 +538,10 @@ function HomeScreen({
               className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-white p-3 text-left"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-semibold">
+                <div className="text-body font-semibold">
                   {DOC_META[d.kind].title} {d.version}
                 </div>
-                <div className="truncate text-[11px] text-muted">
+                <div className="truncate text-caption text-muted">
                   {s.location} · Due {fmtDate(d.dueDate)}
                 </div>
               </div>
@@ -550,7 +550,7 @@ function HomeScreen({
           ))}
         </div>
       ) : (
-        <p className="rounded-xl bg-emerald-50 p-3 text-[12px] text-emerald-800">
+        <p className="rounded-xl bg-emerald-50 p-3 text-label text-emerald-800">
           Nothing is due. All submissions are with the legal team or approved.
         </p>
       )}
@@ -564,23 +564,23 @@ function SupportScreen() {
   const [err, setErr] = useState('')
   return (
     <div>
-      <h2 className="text-[20px] font-semibold">Support</h2>
-      <p className="text-[12px] text-muted">Legal team · Mon–Sat, 09:30–18:30 IST</p>
+      <h2 className="text-page font-semibold">Support</h2>
+      <p className="text-label text-muted">Legal team · Mon–Sat, 09:30–18:30 IST</p>
       <div className="mt-3 space-y-2">
-        <a href="tel:+912067891234" className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-3 text-[13px]">
+        <a href="tel:+912067891234" className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-3 text-body">
           <Phone size={16} className="text-primary" /> +91 20 6789 1234
         </a>
-        <a href="mailto:legal@dexterindia.in" className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-3 text-[13px]">
+        <a href="mailto:legal@dexterindia.in" className="flex items-center gap-2.5 rounded-xl border border-line bg-white p-3 text-body">
           <Mail size={16} className="text-primary" /> legal@dexterindia.in
         </a>
       </div>
       <div className="mt-4 rounded-xl border border-line bg-white p-3">
-        <div className="mb-2 text-[13px] font-semibold">Message the legal team</div>
+        <div className="mb-2 text-body font-semibold">Message the legal team</div>
         <select
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           aria-label="Topic"
-          className="mb-2 h-9 w-full rounded-lg border border-line bg-white px-2 text-[13px]"
+          className="mb-2 h-9 w-full rounded-lg border border-line bg-white px-2 text-body"
         >
           {['Document upload', 'Signing instructions', 'Deadline extension', 'Other'].map((t) => (
             <option key={t}>{t}</option>
@@ -594,16 +594,16 @@ function SupportScreen() {
             setErr('')
           }}
           placeholder="Describe your question"
-          className="w-full rounded-lg border border-line p-2 text-[13px] outline-none focus:border-primary"
+          className="w-full rounded-lg border border-line p-2 text-body outline-none focus:border-primary"
         />
-        {err && <p className="text-[11px] text-brand-red">{err}</p>}
+        {err && <p className="text-caption text-brand-red">{err}</p>}
         <button
           onClick={() => {
             if (msg.trim().length < 10) return setErr('Please write at least 10 characters.')
             toast(`Message sent to the legal team · ${topic}`)
             setMsg('')
           }}
-          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-[13px] font-semibold text-white"
+          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-body font-semibold text-white"
         >
           <Send size={15} /> Send message
         </button>
@@ -616,18 +616,18 @@ function ProfileScreen({ site, sites }: { site: LegalSite; sites: LegalSite[] })
   return (
     <div>
       <div className="flex items-center gap-3">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-[18px] font-bold text-white">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-page font-bold text-white">
           {site.signatory
             .split(' ')
             .map((p) => p[0])
             .join('')}
         </span>
         <div>
-          <h2 className="text-[18px] font-semibold">{site.signatory}</h2>
-          <p className="text-[12px] text-muted">Franchisee · Authorized signatory</p>
+          <h2 className="text-page font-semibold">{site.signatory}</h2>
+          <p className="text-label text-muted">Franchisee · Authorized signatory</p>
         </div>
       </div>
-      <dl className="mt-4 divide-y divide-line-soft rounded-xl border border-line bg-white text-[13px]">
+      <dl className="mt-4 divide-y divide-line-soft rounded-xl border border-line bg-white text-body">
         {[
           ['Franchise', site.franchiseName],
           ['Franchise ID', `${site.franchiseId} · ${site.tier}`],
@@ -640,18 +640,18 @@ function ProfileScreen({ site, sites }: { site: LegalSite; sites: LegalSite[] })
           </div>
         ))}
       </dl>
-      <h3 className="mt-4 mb-2 text-[13px] font-semibold">Your sites</h3>
+      <h3 className="mt-4 mb-2 text-body font-semibold">Your sites</h3>
       <div className="space-y-2">
         {sites.map((s) => (
           <Link key={s.id} to={`/franchisee-app?site=${s.id}`} className="block rounded-xl border border-line bg-white p-3">
-            <div className="text-[13px] font-semibold">{s.location}</div>
-            <div className="text-[11px] text-muted">
+            <div className="text-body font-semibold">{s.location}</div>
+            <div className="text-caption text-muted">
               {s.id} · ATM {s.atmId || 'not mapped'}
             </div>
           </Link>
         ))}
       </div>
-      <Link to="/legal" className="mt-4 block text-center text-[12px] font-semibold text-primary">
+      <Link to="/legal" className="mt-4 block text-center text-label font-semibold text-primary">
         Exit app preview
       </Link>
     </div>

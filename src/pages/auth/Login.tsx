@@ -238,15 +238,15 @@ function MockLogin() {
   }
 
   const inputBox =
-    'rounded-2xl border border-slate-200/90 bg-white p-2.5 flex items-center gap-3 shadow-2xs hover:border-blue-400 focus-within:border-[#0066FF] focus-within:ring-4 focus-within:ring-blue-500/10 transition-all'
+    'rounded-2xl border border-slate-200/90 bg-white p-2.5 flex items-center gap-3 shadow-2xs hover:border-brand-400 focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-500/10 transition-all'
   const segBtn = (active: boolean) =>
-    `flex items-center justify-center gap-1.5 py-2 rounded-xl transition-all cursor-pointer ${active ? 'bg-white text-[#0066FF] shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'}`
+    `flex items-center justify-center gap-1.5 py-2 rounded-xl transition-all cursor-pointer ${active ? 'bg-white text-brand-600 shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'}`
 
   return (
     <AuthLayout panel="showcase">
       <div>
         <div className="mb-4">
-          <h1 className="text-[25px] sm:text-[27px] font-black text-[#0B2A6B] tracking-tight">Welcome back</h1>
+          <h1 className="text-[25px] sm:text-[27px] font-black text-brand-800 tracking-tight">Welcome back</h1>
           <p className="text-[13px] text-slate-500 font-medium mt-1 leading-relaxed">
             One secure sign-in for every Dexter India role: registered mobile number or email, password, then a second factor.
           </p>
@@ -262,7 +262,7 @@ function MockLogin() {
 
         {/* Demo persona picker (UAT) */}
         <div className="mb-5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-2.5">
-          <div className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <Users size={12} /> Demo accounts
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -278,7 +278,7 @@ function MockLogin() {
                   className={cn(
                     'rounded-lg border px-2 py-1 text-[11px] font-bold transition-all cursor-pointer',
                     active
-                      ? 'border-blue-200 bg-white text-[#0066FF] shadow-xs'
+                      ? 'border-brand-200 bg-white text-brand-600 shadow-xs'
                       : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-slate-900',
                     acc.status !== 'Active' && 'text-rose-600',
                   )}
@@ -291,12 +291,12 @@ function MockLogin() {
           {persona && (
             <div className="mt-2 px-1 text-[11px] leading-snug text-slate-500">
               <span className="font-bold text-slate-700">{persona.name}</span> · +91 {persona.mobile} · {persona.email}
-              <div className="mt-0.5 text-slate-400">{personaNotes(persona)}</div>
+              <div className="mt-0.5 text-slate-500">{personaNotes(persona)}</div>
             </div>
           )}
           <div className="mt-2 rounded-lg bg-white px-2 py-1.5 text-[11px] text-slate-600 border border-slate-200/80">
             Demo password for every account: <strong className="font-mono text-slate-900">{DEMO_PASSWORD}</strong>
-            <span className="text-slate-400"> (until changed in this browser)</span>
+            <span className="text-slate-500"> (until changed in this browser)</span>
           </div>
         </div>
       </div>
@@ -330,7 +330,7 @@ function MockLogin() {
 
         {/* Authentication method (Sumit's label). v2 always asks for the password first, then the OTP as the second factor. */}
         <div>
-          <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">AUTHENTICATION METHOD</span>
+          <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">AUTHENTICATION METHOD</span>
           <div
             className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold"
             aria-label="Authentication method: password, then OTP verification"
@@ -349,11 +349,11 @@ function MockLogin() {
         {channel === 'phone' ? (
           <div>
             <div className={inputBox}>
-              <div className="h-10 px-2.5 rounded-xl bg-blue-50/80 text-[#0066FF] font-black text-xs flex items-center justify-center shrink-0 border border-blue-100">
+              <div className="h-10 px-2.5 rounded-xl bg-brand-50/80 text-brand-600 font-black text-xs flex items-center justify-center shrink-0 border border-brand-100">
                 +91
               </div>
               <div className="flex-1 min-w-0">
-                <label htmlFor="login-phone" className="block text-[10px] font-bold text-slate-400 tracking-tight leading-none mb-1">
+                <label htmlFor="login-phone" className="block text-[10px] font-bold text-slate-500 tracking-tight leading-none mb-1">
                   Registered mobile number
                 </label>
                 <input
@@ -383,11 +383,11 @@ function MockLogin() {
         ) : (
           <div>
             <div className={inputBox}>
-              <div className="w-10 h-10 rounded-xl bg-blue-50/80 text-[#0066FF] flex items-center justify-center shrink-0 border border-blue-100">
+              <div className="w-10 h-10 rounded-xl bg-brand-50/80 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
                 <Mail size={18} className="stroke-[2.2]" />
               </div>
               <div className="flex-1 min-w-0">
-                <label htmlFor="login-email" className="block text-[10px] font-bold text-slate-400 tracking-tight leading-none mb-1">
+                <label htmlFor="login-email" className="block text-[10px] font-bold text-slate-500 tracking-tight leading-none mb-1">
                   Work Email Address
                 </label>
                 <input
@@ -419,11 +419,11 @@ function MockLogin() {
         {/* Password (mandatory) */}
         <div className="space-y-2">
           <div className={inputBox}>
-            <div className="w-10 h-10 rounded-xl bg-blue-50/80 text-[#0066FF] flex items-center justify-center shrink-0 border border-blue-100">
+            <div className="w-10 h-10 rounded-xl bg-brand-50/80 text-brand-600 flex items-center justify-center shrink-0 border border-brand-100">
               <Lock size={18} className="stroke-[2.2]" />
             </div>
             <div className="flex-1 min-w-0">
-              <label htmlFor="login-password" className="block text-[10px] font-bold text-slate-400 tracking-tight leading-none mb-1">
+              <label htmlFor="login-password" className="block text-[10px] font-bold text-slate-500 tracking-tight leading-none mb-1">
                 Password
               </label>
               <input
@@ -440,7 +440,7 @@ function MockLogin() {
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
-              className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="p-1 text-slate-500 hover:text-slate-600 cursor-pointer"
               aria-label="Toggle password visibility"
             >
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -493,11 +493,11 @@ function MockLogin() {
               type="checkbox"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-[#0066FF] focus:ring-[#0066FF] accent-[#0066FF]"
+              className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600 accent-brand-600"
             />
             <span className="text-slate-700 font-semibold text-[12px]">Remember me</span>
           </label>
-          <Link to="/forgot-password" className="font-bold text-[12px] text-[#0066FF] hover:text-[#0052CC] hover:underline">
+          <Link to="/forgot-password" className="font-bold text-[12px] text-brand-600 hover:text-brand-700 hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -505,7 +505,7 @@ function MockLogin() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0066FF] to-[#0052CC] hover:from-[#0055EE] hover:to-[#0047B8] text-white font-bold text-[14px] shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-80"
+          className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-700 hover:to-brand-800 text-white font-bold text-[14px] shadow-lg shadow-brand-500/25 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-80"
         >
           {busy ? (
             <>
@@ -528,15 +528,15 @@ function MockLogin() {
           <div>
             <a
               href="tel:18002084444"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#0066FF] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-brand-600 cursor-pointer"
             >
-              <Headphones size={14} className="text-[#0066FF]" />
+              <Headphones size={14} className="text-brand-600" />
               <span>
-                Need Help? Contact <strong className="text-[#0066FF] font-bold underline">Operations Desk (1800-208-4444)</strong>
+                Need Help? Contact <strong className="text-brand-600 font-bold underline">Operations Desk (1800-208-4444)</strong>
               </span>
             </a>
           </div>
-          <p className="text-[10px] text-slate-400">
+          <p className="text-[10px] text-slate-500">
             Every sign-in attempt is recorded with IP, location and device. Access is audited under Dexter India compliance policies.
           </p>
         </div>

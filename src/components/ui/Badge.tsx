@@ -5,17 +5,17 @@ export type Tone = 'green' | 'blue' | 'amber' | 'red' | 'purple' | 'gray' | 'nav
 
 const tones: Record<Tone, string> = {
   green: 'bg-emerald-50 text-emerald-700',
-  blue: 'bg-blue-50 text-blue-700',
+  blue: 'bg-brand-50 text-brand-700',
   amber: 'bg-amber-50 text-amber-700',
   red: 'bg-red-50 text-red-700',
   purple: 'bg-violet-50 text-violet-700',
-  gray: 'bg-slate-100 text-slate-600',
+  gray: 'bg-slate-100 text-ink-soft',
   navy: 'bg-primary-soft text-primary',
 }
 
 const dots: Record<Tone, string> = {
   green: 'bg-emerald-600',
-  blue: 'bg-blue-600',
+  blue: 'bg-brand-600',
   amber: 'bg-amber-500',
   red: 'bg-red-600',
   purple: 'bg-violet-600',
@@ -37,7 +37,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] leading-[15px] font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-caption leading-[15px] font-medium whitespace-nowrap',
         tones[tone],
         className,
       )}

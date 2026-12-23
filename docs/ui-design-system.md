@@ -1,6 +1,6 @@
 # Dexter v2 — UI / UX design system rules
 
-Version 1 · 19.12.2026 · branch `ui-cleanup`
+Version 2 · 22.12.2026 · logo colours and IBM Plex Sans
 The reference pages are the **Identity & Access** and **System Configuration** sections, which follow every rule below. When a rule and a page disagree, the rule wins. Fix the page, or bring the case here first.
 
 ---
@@ -26,36 +26,36 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 |---|---|---|
 | Main text | `ink` | `#101828` |
 | Secondary text, labels | `ink-soft` | `#344054` |
-| Hints, meta, counts | `muted` | `#667085` |
+| Hints, meta, counts | `muted` | `#475467` |
 | Card / input background | `paper` | `#ffffff` |
 | Hover / quiet fill | `sunken` | `#f1f5f9` |
 | Borders | `line` / `line-soft` / `line-strong` | `#d9e0ec` / `#e8edf5` / `#c3cbd9` |
-| Brand (main actions, selection) | `brand-600` / `-700` / `-800` | `#1e3f95` / `#19347c` / `#142b6f` |
-| Brand tint (selected rows/items) | `brand-50` | `#eaf0fb` |
-| Risky actions | `danger-700` | `#b91c1c` |
+| Brand (main actions, selection) | `brand-600` / `-700` / `-800` | `#243d8f` / `#1d3276` / `#16275d` |
+| Brand tint (selected rows/items) | `brand-50` | `#eef1fa` |
+| Risky actions | `danger-700` | `#b3161a` |
 | Success / warning | `success-700` / `warning-700` | `#047857` / `#b45309` |
-| Page behind crisp cards | — | `#eef2f8` |
+| Page behind crisp cards | — | `#eef1f8` |
 | Card border (crisp) | — | `#cdd5e1` |
 | Table header / grey bars | — | `#f4f6fa`, border `#dfe5ee` |
 | Inner dividers | — | `#e5e9f0` |
 
-- **Section colours** (the `tile` in `shell/nav.ts`, e.g. Identity & Access red, System Configuration grey) appear **only** in the breadcrumb chip, the sidebar icon, section boxes and the coloured top strip of settings cards. Never use them on buttons, tabs, table headers or selected rows.
+- **Logo colours:** the blue `#243d8f` and red `#ee2022` come from the Dexter India logo. Every section uses the logo blue for its icon, boxes and breadcrumb chip; sections no longer have their own colours. The logo red (`logo-red`) is only for the mark on the open menu item and the menu count badges, never for buttons or text.
 - **Blue means main, open or selected; amber means edit; green means approve; red means cancel or risky; white / grey means neutral tools.** Do not invent other meanings.
 
 ### Type
-- **Font:** Inter (`font-sans`). Monospace (`font-mono`) only for IDs, keys and codes.
+- **Font:** IBM Plex Sans (`font-sans`). Monospace (`font-mono`) only for IDs, keys and codes.
 - **Text scale:**
 
   | Use | Size / weight |
   |---|---|
-  | KPI numbers (`text-stat`) | 22px / 700 |
-  | Record and page headings (`text-page`) | 18px / 700 |
-  | Card and popup titles (`text-title`) | **15px / 700** |
-  | Body, table cells, inputs, page name in the breadcrumb (`text-body`) | **13px / 400**, breadcrumb 600 |
-  | Field labels, meta lines, small buttons (`text-label`, same size as `text-xs`) | 12px / 500 |
-  | Table headers (UPPERCASE, 700, `ink-soft`), badges, hints (`text-caption`) | 11px |
+  | KPI numbers (`text-stat`) | 24px / 700 |
+  | Record and page headings (`text-page`) | 20px / 700 |
+  | Card and popup titles (`text-title`) | **16px / 700** |
+  | Body, table cells, inputs, page name in the breadcrumb (`text-body`) | **14px / 400**, breadcrumb 600 |
+  | Field labels, meta lines, small buttons (`text-label`, same size as `text-xs`) | 13px / 500 |
+  | Table headers (normal case, 600, `ink-soft`), badges, hints (`text-caption`) | 12px |
 
-- **These six are the only sizes.** Nothing under 11px, no half sizes, and never `text-[Npx]` in a screen. The values live in one place: `src/index.css`.
+- **These six are the only sizes.** Nothing under 12px, no half sizes, and never `text-[Npx]` in a screen. The values live in one place: `src/index.css`.
 - To change the font for the whole app, change `--font-sans` in `src/index.css` and the font link in `index.html`.
 - The franchisee phone app (`modules/franchiseApp`, `mobile/`) and the sign-in pages keep their own sizes.
 
@@ -95,9 +95,9 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 
 ### Crisp pages
 - Every cleaned-up page root carries **`data-crisp-page`**. That attribute alone gives:
-  - the `#eef2f8` page background;
+  - the `#eef1f8` page background;
   - the standard table header;
-  - the 15px card titles.
+  - the 16px card titles.
 - **Crisp card classes:**
   - `CRISP_CARD` for one card;
   - `CRISP_SCOPE` for a wrapper whose cards and tables should all be crisp;
@@ -109,10 +109,10 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 ## 3. Cards
 
 - 14px radius, `#cdd5e1` border and the crisp shadow, on a white background.
-- **Card header** (`CardHeader`): title 15px/700, optional one-line description in `muted`, actions on the right. Inside a `CrispSection` it also shows a 36px coloured icon tile.
+- **Card header** (`CardHeader`): title 16px/700, optional one-line description in `muted`, actions on the right. Inside a `CrispSection` it also shows a 36px logo-blue icon tile.
 - **Coloured top strip:** only on **settings-form cards** (Security policy, Company settings), using `CrispSection`. Never on lists or record pages.
 - **Grey footer bar** (`bg-[#f6f8fb]`, top border `#e5e9f0`) for card-level actions such as "Save roles", or for summary lines such as "Who acts".
-- **Section boxes** (`HubTiles`): the popup format in the section's colour. 36px icon tile, title 15px/700, two-line description 13px `muted`, every box the same height.
+- **Section boxes** (`HubTiles`): the popup format in the logo blue. 36px icon tile, title 16px/700, two-line description 14px `muted`, every box the same height.
 - **Notes inside a card** (e.g. "You cannot change your own access") go in a grey box (`rounded-lg border #e5e9f0 bg #f6f8fb`), not as loose grey text.
 
 ---
@@ -121,11 +121,12 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 
 | Rule | Detail |
 |---|---|
-| Header | Grey `#f4f6fa`, 11px, **700, UPPERCASE**, `ink-soft`, border `#dfe5ee`. Automatic: lists use `DataTable`, every other table uses `Table` from `@/ds/Table` (`dense` in popups and typing grids). Never style a raw `<table>`. |
+| Header | Grey `#f4f6fa`, 12px, **600, normal case**, `ink-soft`, border `#dfe5ee`. Automatic: lists use `DataTable`, every other table uses `Table` from `@/ds/Table` (`dense` in popups and typing grids). Never style a raw `<table>`. |
 | **S.N. first** | Every list starts with "S.N.". Give `DataTable` the rows before this page: `numberFrom={(page - 1) * limit}`. It is on screen only, not in the CSV. |
 | Sorting | `SortHeader` from `@/ds/SortHeader` |
-| Cells | 13px, `ink`; secondary line 11px `muted` |
+| Cells | 14px, `ink`; secondary line 12px `muted` |
 | Row hover | `brand-50` tint |
+| **Identifier stays in view** | The column that says whose row it is (ATM ID, Site ID, record no.) is frozen on the left with S.N. `DataTable` picks it by itself; `id: true` on a column names another one. A hand-built table uses `pin-sn-id`, `pin-id` or `pin-cell`. |
 | **Actions column** | Always the **last** column and **pinned right**. Use `PIN_ACTIONS` (or `pinAct()` in admin lists). Header "Actions". Only a history list keeps "Action" for the column that says what was done. |
 | No empty Actions column | Add the column only when the viewer can act: `...(canEdit ? [col] : [])` |
 | Horizontal scrollbar | Hidden (`no-hscrollbar`); sideways scrolling still works |
@@ -161,7 +162,7 @@ Wording that is not a field or column name (placeholders, counts, help text, but
 [N items]  ·····spacer·····  [main dropdown or view chips] [Search 240px] [Filters] [Columns] [Export CSV] [+ main action]
 ```
 
-- **Count:** "**N** nouns", or "**N** of **M** nouns" when filtered. The number is `font-semibold ink`, the noun `muted`, at 13px. Use the real noun ("addresses", "versions", "values"), never "total".
+- **Count:** "**N** nouns", or "**N** of **M** nouns" when filtered. The number is `font-semibold ink`, the noun `muted`, at 14px. Use the real noun ("addresses", "versions", "values"), never "total".
 - **Search:** **240px** (`w-60`); placeholder "Search …" with no trailing "…" ("Search name, organisation, city, PIN"). Side-list searches (split views) fill their column.
 - **Filters:** a `FiltersButton` popover holding the selects (`FilterField`). Don't put loose selects in the bar; one main dropdown (status, month, view) may stay before the search.
   - Use `cols={2}` for 5 to 7 filters and `cols={3}` for more. Text and number filters use `FilterText`.
@@ -220,8 +221,8 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 ### Sizes
 | Where | Size | Height | Radius | Text |
 |---|---|---|---|---|
-| Every action button (header, toolbar, row, card) | **`sm`** | **28px** | 6px | 12px |
-| Save bars and dialogs only | `md` | 32px | 8px | 13px |
+| Every action button (header, toolbar, row, card) | **`sm`** | **28px** | 6px | 13px |
+| Save bars and dialogs only | `md` | 32px | 8px | 14px |
 | Icon-only (move up/down, pager) | `icon-sm` | 28×28 | 6px | — |
 
 ### Colour = meaning
@@ -250,7 +251,7 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 
 - **Form pages** end with the pinned bottom bar (`FORM_BAR`): Cancel on the left, then Reset, Save draft and Submit on the right. All are `md` (32px).
 - **Popups** all use the shared `Modal`, which sets one format:
-  - 4px top edge, soft grey header, 36px icon tile, title 15px/700, description 13px `muted`, grey footer;
+  - 4px top edge, soft grey header, 36px icon tile, title 16px/700, description 14px `muted`, grey footer;
   - slate edge and tile normally; red (`tone="danger"`) when the popup deletes, blocks or rejects;
   - the icon comes from the title ("Add …" is a plus, "Edit …" a pencil); pass `icon` to choose another;
   - Cancel (red outline, ×) and then the main button, bottom right. Footer buttons are always 32px with an icon.
@@ -259,9 +260,9 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 - **Full-page forms** fill the page width. Fields go in `<FormGrid page>`: one column on phones, two on tablets, three on desktop, 12px gap.
 - **Form sections are numbered** "1. Site", "2. Document" in the card title; numbered cards always get the blue icon. Side panels (history, templates, totals) are not numbered.
 - Every input has a **label** (`Field`) above it; placeholders are examples, not labels.
-- Inputs and selects are 32px tall with 8px radius at 13px. Checkboxes use `accent-brand-600`.
+- Inputs and selects are 32px tall with 8px radius at 14px. Checkboxes use `accent-brand-600`.
 - **Choice lists** (roles, levels, panels, actions) use `Choice`: bordered chips with the checkbox inside. A ticked chip turns `brand-50` with brand text.
-- **Inline "add" forms** sit in a grey area under the list, titled "ADD A …" (11px uppercase), with the button on the same row on wide screens.
+- **Inline "add" forms** sit in a grey area under the list, titled "ADD A …" (12px uppercase), with the button on the same row on wide screens.
 - **Settings pages** end with a **sticky save bar** at the bottom:
   ```
   You have unapplied changes.        [× Discard changes] [Save draft] [✓ Apply changes]
@@ -277,7 +278,7 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 - **Left list:**
   - width 18rem (`lg:grid-cols-[18rem_1fr]`);
   - a search at the top, then rows with a divider between each;
-  - group labels 11px bold uppercase.
+  - group labels 12px bold uppercase.
 - **Selected item:** `bg-brand-50`, `text-brand-800`, and a 3px brand bar on the left (`shadow-[inset_3px_0_0_var(--color-brand-600)]`). This is the same in every split view.
 - **Right side:** the record heading (18px bold) with ID and role tags, then one card per part.
 - Each column scrolls on its own; nothing scrolls inside a card unless that card is a long table.
@@ -298,7 +299,7 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 
   Pass `map` only where the word means something else (Operations: "Verified" is blue, because "Approved" still follows).
 
-- **Facts** (key / module / amount): small grey tags `rounded-md border #e5e9f0 bg #f6f8fb px-1.5 py-0.5 11px`.
+- **Facts** (key / module / amount): small grey tags `rounded-md border #e5e9f0 bg #f6f8fb px-1.5 py-0.5 12px`.
 - **Page messages:** an `Alert` under the header.
 
   | Tone | Use |
@@ -327,8 +328,8 @@ If a page needs one of these, import it. Do not draw it again in the module. If 
 
 - [ ] Root has `data-fill data-crisp-page`; only rows or columns scroll, never the page.
 - [ ] Header is `Section › Page (i)`; no duplicate back buttons; actions are `sm` with icons.
-- [ ] Cards: 14px corners, crisp border and shadow; 15px bold titles; top strip only on settings forms.
-- [ ] Table headers are grey, 11px, bold, uppercase; Actions is last, pinned, and hidden when the viewer can't act.
+- [ ] Cards: 14px corners, crisp border and shadow; 16px bold titles; top strip only on settings forms.
+- [ ] Table headers are grey, 12px, semi-bold, normal case; Actions is last, pinned, and hidden when the viewer can't act.
 - [ ] Lists start with S.N.
 - [ ] Toolbar: count, then search (240px), Filters, view chips, Columns, Export CSV, on one line.
 - [ ] Buttons: 28px (32px in save bars), icons on all; solid blue = main, blue outline = open, amber = edit, green = approve, red = cancel / risky, white = tools.

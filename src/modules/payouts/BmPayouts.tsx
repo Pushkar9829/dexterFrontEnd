@@ -203,7 +203,9 @@ export default function BmPayouts() {
               <thead className="sticky top-0 z-10">
                 <tr>
                   {['FY', 'Month', 'Super MF', 'Master franchise', 'ATM / site', 'Category'].map((h) => (
-                    <th key={h}>{h}</th>
+                    <th key={h} className={h === 'ATM / site' ? 'pin-cell' : undefined}>
+                      {h}
+                    </th>
                   ))}
                   {['Gross payout', 'Rent at source', 'Other deductions', 'Actual received'].map((h) => (
                     <th key={h} className="text-right">
@@ -228,7 +230,7 @@ export default function BmPayouts() {
                       <td className="whitespace-nowrap">{monthLabel(r.month)}</td>
                       <td className="whitespace-nowrap">{s?.superMf ?? '—'}</td>
                       <td className="whitespace-nowrap">{s?.mf ?? '—'}</td>
-                      <td className="whitespace-nowrap">
+                      <td className="pin-cell whitespace-nowrap">
                         <span className="block font-medium text-ink">{r.atmId}</span>
                         <span className="block text-caption text-muted">{s?.siteId ?? '—'}</span>
                       </td>

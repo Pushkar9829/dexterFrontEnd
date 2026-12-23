@@ -92,11 +92,11 @@ export function AiProjectOverview({
             <Sparkles size={16} />
           </span>
           <div>
-            <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
+            <h2 className="flex flex-wrap items-center gap-2 text-title font-semibold text-ink">
               Dexter AI – Overview{' '}
-              <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700">AI-generated</span>
+              <span className="rounded bg-violet-100 px-1.5 py-0.5 text-caption font-semibold text-violet-700">AI-generated</span>
             </h2>
-            <p className="mt-0.5 text-[11px] text-muted">
+            <p className="mt-0.5 text-caption text-muted">
               Reporting period {period} · Last refresh {fmtDayTime(refreshedAt)} · {AI_MODEL} · Sources: Site Master, Site Installation,
               Task Management
             </p>
@@ -119,7 +119,7 @@ export function AiProjectOverview({
 
       <div className="space-y-4 p-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-          <AiCard label="Total Sites" value={rows.length} color="#1e3f95" onClick={() => onDrill({})} />
+          <AiCard label="Total Sites" value={rows.length} color="#243d8f" onClick={() => onDrill({})} />
           {(['Active', 'Incomplete', 'Pipeline', 'Completed', 'Closed', 'Archived'] as Lifecycle[]).map((l) => (
             <AiCard
               key={l}
@@ -132,10 +132,10 @@ export function AiProjectOverview({
         </div>
 
         <div className="rounded-lg border border-violet-100 bg-white p-3">
-          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-violet-700">
+          <div className="mb-1 flex items-center gap-1.5 text-caption font-semibold text-violet-700">
             <Sparkles size={12} /> AI management summary
           </div>
-          <p className="text-[13px] leading-relaxed text-ink-2">{a.summary}</p>
+          <p className="text-body leading-relaxed text-ink-2">{a.summary}</p>
         </div>
 
         {open && (
@@ -163,13 +163,13 @@ export function AiProjectOverview({
                   tone="bg-red-500"
                 />
               ))}
-              <p className="mt-2 text-[11px] text-muted">
+              <p className="mt-2 text-caption text-muted">
                 Average {a.avgOverdue} day(s) past target date across {a.overdueCount} overdue project(s).
               </p>
             </Panel>
 
             <Panel title="Employee performance" sub="Assigned vs completed sites, average days to complete" icon={<Users size={13} />}>
-              <table className="w-full text-[12px]">
+              <table className="w-full text-label">
                 <thead className="text-left text-muted">
                   <tr>
                     <th className="py-1 font-medium">Executive</th>
@@ -203,7 +203,7 @@ export function AiProjectOverview({
                   key={f.frId}
                   type="button"
                   onClick={() => onDrill({ fr: f.name })}
-                  className="flex w-full items-center justify-between gap-2 border-t border-line-soft py-1.5 text-left text-[12px] first:border-0 hover:text-primary"
+                  className="flex w-full items-center justify-between gap-2 border-t border-line-soft py-1.5 text-left text-label first:border-0 hover:text-primary"
                 >
                   <span className="min-w-0 truncate font-medium">{f.name}</span>
                   <span className="shrink-0 text-muted">
@@ -222,20 +222,20 @@ export function AiProjectOverview({
                   ['L3+', a.esc.l3],
                 ].map(([k, v]) => (
                   <div key={k} className="rounded-md bg-surface py-1.5">
-                    <div className="text-[15px] font-semibold text-ink">{v}</div>
-                    <div className="text-[11px] text-muted">{k}</div>
+                    <div className="text-title font-semibold text-ink">{v}</div>
+                    <div className="text-caption text-muted">{k}</div>
                   </div>
                 ))}
               </div>
               {a.esc.top.map((t) => (
-                <div key={t.id} className="border-t border-line-soft py-1.5 text-[12px]">
+                <div key={t.id} className="border-t border-line-soft py-1.5 text-label">
                   <div className="truncate font-medium text-ink">{t.title}</div>
                   <div className="text-muted">
                     {employeeById(t.assignedTo)?.name ?? t.assignedTo} · L{t.escalationLevel} · {daysAgo(t.dueAt)} day(s) overdue
                   </div>
                 </div>
               ))}
-              {!a.esc.top.length && <p className="text-[12px] text-muted">No overdue tasks.</p>}
+              {!a.esc.top.length && <p className="text-label text-muted">No overdue tasks.</p>}
             </Panel>
 
             <Panel
@@ -246,7 +246,7 @@ export function AiProjectOverview({
               {a.risks.map((r) => (
                 <div
                   key={r.label}
-                  className="flex items-start justify-between gap-2 border-t border-line-soft py-1.5 text-[12px] first:border-0"
+                  className="flex items-start justify-between gap-2 border-t border-line-soft py-1.5 text-label first:border-0"
                 >
                   <span>
                     <span className="font-medium text-ink">{r.label}</span>
@@ -279,14 +279,14 @@ export function AiProjectOverview({
                 {a.recs.map((r, i) => (
                   <li
                     key={r.siteId}
-                    className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-2.5 py-2 text-[12px]"
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-violet-100 bg-violet-50/40 px-2.5 py-2 text-label"
                   >
-                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-bold text-white">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-violet-600 text-caption font-bold text-white">
                       {i + 1}
                     </span>
                     <span
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[11px] font-semibold',
+                        'rounded px-1.5 py-0.5 text-caption font-semibold',
                         r.priority === 'High' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700',
                       )}
                     >
@@ -308,7 +308,7 @@ export function AiProjectOverview({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-caption text-muted">
           <span className="flex items-center gap-1.5">
             <ShieldCheck size={13} className="text-emerald-600" />
             AI reads only records permitted for your role ({role}). AI cannot approve a site, delete records, alter financial/legal data or
@@ -346,11 +346,11 @@ function AiCard({ label, value, color, onClick }: { label: string; value: number
       onClick={onClick}
       className="rounded-lg border border-line bg-white px-3 py-2.5 text-left transition-colors hover:border-violet-300"
     >
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+      <div className="flex items-center gap-1.5 text-caption font-semibold text-muted">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
         {label}
       </div>
-      <div className="mt-1 text-[22px] leading-none font-semibold text-ink">{value.toLocaleString('en-IN')}</div>
+      <div className="mt-1 text-stat leading-none font-semibold text-ink">{value.toLocaleString('en-IN')}</div>
     </button>
   )
 }
@@ -370,11 +370,11 @@ function Panel({
 }) {
   return (
     <div className={cn('rounded-lg border border-line bg-white p-3', className)}>
-      <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+      <h4 className="flex items-center gap-1.5 text-body font-semibold text-ink">
         {icon && <span className="text-violet-600">{icon}</span>}
         {title}
       </h4>
-      {sub && <p className="mb-2 text-[11px] text-muted">{sub}</p>}
+      {sub && <p className="mb-2 text-caption text-muted">{sub}</p>}
       {children}
     </div>
   )
@@ -404,7 +404,7 @@ function BarRow({
       <span className="w-8 text-right font-semibold text-ink">{n}</span>
     </>
   )
-  const cls = 'flex w-full items-center gap-2 py-1 text-[12px] hover:text-primary'
+  const cls = 'flex w-full items-center gap-2 py-1 text-label hover:text-primary'
   return to ? (
     <Link to={to} className={cls}>
       {inner}

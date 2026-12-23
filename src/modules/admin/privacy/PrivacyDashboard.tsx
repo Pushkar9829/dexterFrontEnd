@@ -398,7 +398,7 @@ export default function PrivacyDashboard() {
       }
       actions={
         <>
-          <Link to="/governance/privacy/my" className="text-[12.5px] font-medium whitespace-nowrap text-primary hover:underline">
+          <Link to="/governance/privacy/my" className="text-label font-medium whitespace-nowrap text-primary hover:underline">
             My privacy →
           </Link>
         </>
@@ -429,13 +429,13 @@ export default function PrivacyDashboard() {
               className: 'whitespace-nowrap',
               render: (m) =>
                 m.to ? (
-                  <Link to={m.to} className="font-semibold text-[#0066FF] hover:underline">
+                  <Link to={m.to} className="font-semibold text-brand-600 hover:underline">
                     {m.module}
                   </Link>
                 ) : (
                   <>
                     <span className="font-semibold text-ink">{m.module}</span>
-                    <span className="block text-[10.5px] text-muted">Managed in {m.elsewhere}</span>
+                    <span className="block text-caption text-muted">Managed in {m.elsewhere}</span>
                   </>
                 ),
             },
@@ -477,7 +477,7 @@ export default function PrivacyDashboard() {
                   </Button>
                 }
               >
-                <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-[12.5px]">
+                <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-label">
                   <dt className="text-muted">Name</dt>
                   <dd className="font-medium text-ink">{p.settings.dpo.name}</dd>
                   <dt className="text-muted">Designation</dt>
@@ -499,7 +499,7 @@ export default function PrivacyDashboard() {
                   </Button>
                 }
               >
-                <dl className="grid grid-cols-[180px_1fr] gap-y-1.5 text-[12.5px]">
+                <dl className="grid grid-cols-[180px_1fr] gap-y-1.5 text-label">
                   <dt className="text-muted">Grievance resolution</dt>
                   <dd>
                     High {p.settings.grievanceSlaDays.High}d · Medium {p.settings.grievanceSlaDays.Medium}d · Low{' '}

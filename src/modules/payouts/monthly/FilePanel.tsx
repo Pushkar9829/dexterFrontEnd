@@ -353,7 +353,7 @@ export function FilePanel({
                   if (up && !ACCEPT[k].split(',').some((x) => up.file.name.toLowerCase().endsWith(x))) reset()
                 }}
                 className={cn(
-                  'flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium',
+                  'flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-label font-medium',
                   kind === k ? 'bg-primary text-white' : 'text-ink-2 hover:text-primary',
                 )}
               >
@@ -370,13 +370,13 @@ export function FilePanel({
             ))}
           </div>
           <DropZone file={up?.file ?? null} accept={ACCEPT[kind]} onFile={onFile} onClear={reset} maxMb={MAX_MB} hint={HINT[kind]} />
-          {errors.file && <p className="text-[11px] text-brand-red">{errors.file}</p>}
-          <div className="flex items-center justify-between text-[11px] text-muted">
+          {errors.file && <p className="text-caption text-brand-red">{errors.file}</p>}
+          <div className="flex items-center justify-between text-caption text-muted">
             <span>Headers follow the Dexter payout workbook (case / space-insensitive).</span>
             <button
               type="button"
               onClick={downloadTemplate}
-              className="inline-flex items-center gap-1 font-semibold text-[#0066FF] hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline"
             >
               <Download size={12} /> Download template
             </button>
@@ -394,17 +394,17 @@ export function FilePanel({
             <KV k="Processing Status" v={up ? <Badge tone={PROC_TONE[up.status]}>{up.status}</Badge> : '—'} />
           </div>
           {isPdf && (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800">
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">
               PDF extraction (OCR) runs on the server — simulated. Processing the payout creates a pending batch; lines appear once the
               server extracts them.
             </p>
           )}
-          {up?.error && <p className="rounded-md bg-red-50 px-3 py-2 text-[11.5px] text-red-700">{up.error}</p>}
-          {up?.status === 'Extracted' && <p className="text-[11px] text-muted">{up.mapped} column(s) recognised.</p>}
+          {up?.error && <p className="rounded-md bg-red-50 px-3 py-2 text-label text-red-700">{up.error}</p>}
+          {up?.status === 'Extracted' && <p className="text-caption text-muted">{up.mapped} column(s) recognised.</p>}
         </Panel>
         <Panel>
           <SectionBar icon={<IndianRupee size={15} />} title="Payout Summary (From File)" />
-          <div className="divide-y divide-line-soft px-1 text-[12.5px]">
+          <div className="divide-y divide-line-soft px-1 text-label">
             {[
               ['Total Records', summary.records.toLocaleString('en-IN')],
               ['Total Payout Amount (₹)', amt(summary.gross)],
@@ -417,12 +417,12 @@ export function FilePanel({
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-between rounded-lg bg-[#EEF4FC] px-3 py-2.5">
-            <span className="text-[13px] font-semibold text-primary">Net Payout Amount (₹)</span>
-            <span className="text-[16px] font-bold text-primary tabular-nums">{amt(summary.net)}</span>
+          <div className="flex items-center justify-between rounded-lg bg-brand-50 px-3 py-2.5">
+            <span className="text-body font-semibold text-primary">Net Payout Amount (₹)</span>
+            <span className="text-title font-bold text-primary tabular-nums">{amt(summary.net)}</span>
           </div>
           {up?.status === 'Extracted' && summary.gst === 0 && (
-            <p className="text-[11px] text-muted">No separate GST column in the file — the TDS / GST amount column is shown under TDS.</p>
+            <p className="text-caption text-muted">No separate GST column in the file — the TDS / GST amount column is shown under TDS.</p>
           )}
         </Panel>
       </div>
@@ -475,7 +475,7 @@ export function FilePanel({
                 <button
                   type="button"
                   onClick={() => setShowAll((s) => !s)}
-                  className="w-full py-2 text-[11.5px] font-semibold text-[#0066FF] hover:bg-blue-50/40"
+                  className="w-full py-2 text-label font-semibold text-brand-600 hover:bg-brand-50/40"
                 >
                   {showAll ? 'Show fewer' : `Show all ${issues.length} issues`}
                 </button>
@@ -483,7 +483,7 @@ export function FilePanel({
             </div>
           )}
           {issues.length > 0 && (
-            <p className="px-1 text-[11px] text-muted">
+            <p className="px-1 text-caption text-muted">
               Rows with issues are still imported and flagged; Auto Reconciliation blocks approval until they are resolved.
             </p>
           )}
@@ -522,7 +522,7 @@ export function FilePanel({
             hint="Approved company debit accounts"
           />
           <div>
-            <label htmlFor="mp-remark" className="mb-1.5 flex justify-between text-[11px] font-semibold text-ink">
+            <label htmlFor="mp-remark" className="mb-1.5 flex justify-between text-caption font-semibold text-ink">
               Remark{' '}
               <span className="font-normal text-muted">
                 {pay.remark.length}/{REMARK_MAX}
@@ -534,7 +534,7 @@ export function FilePanel({
               maxLength={REMARK_MAX}
               placeholder="Enter Remark (Optional)"
               onChange={(e) => setPay((p) => ({ ...p, remark: e.target.value }))}
-              className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-[12.5px] outline-none focus:border-primary"
+              className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-label outline-none focus:border-primary"
             />
           </div>
         </div>

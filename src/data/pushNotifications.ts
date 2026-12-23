@@ -91,7 +91,7 @@ const SEED_NOTIFICATIONS: PushNotification[] = [
     toDate: '2026-11-15',
     status: 'Active',
     priority: 'High',
-    color: 'bg-blue-500',
+    color: 'bg-brand-500',
     createdAt: '2026-10-28T14:15:00Z',
   },
   {
@@ -156,7 +156,7 @@ const fromApi = (c: ApiCampaign): PushNotification => ({
   toDate: c.toDate,
   status: c.status,
   priority: c.priority,
-  color: c.priority === 'Critical' ? 'bg-rose-500' : c.priority === 'Normal' ? 'bg-blue-500' : 'bg-purple-500',
+  color: c.priority === 'Critical' ? 'bg-rose-500' : c.priority === 'Normal' ? 'bg-brand-500' : 'bg-purple-500',
   read: !!c.sentAt,
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
@@ -208,7 +208,7 @@ export function createPushNotification(data: {
     toDate: data.toDate,
     status,
     priority: data.priority || 'High',
-    color: data.color || (data.priority === 'Critical' ? 'bg-rose-500' : 'bg-blue-500'),
+    color: data.color || (data.priority === 'Critical' ? 'bg-rose-500' : 'bg-brand-500'),
     read: false,
     createdAt: now.toISOString(),
   }

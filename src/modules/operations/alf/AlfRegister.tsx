@@ -1,6 +1,7 @@
 // ALF register (`/operations/alf`): Additional Loading Fund requests and the outstanding report, linked to the
 // Cash Loading Master. Same data (`alfData`), filters, KPIs, exports and record actions as the current page;
 // the record opens at the same link (`?record=ID`), the outstanding report at `?view=outstanding`.
+import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { downloadCsv } from '@/lib/export'
@@ -27,6 +28,7 @@ import {
   type AlfRecord,
   type AlfResult,
 } from './alfData'
+import AlfMis from './AlfMis'
 import { Timeline } from '@/ds/Timeline'
 import { StatusBadge } from '@/ds/StatusBadge'
 import {
@@ -71,7 +73,7 @@ export default function AlfRegister() {
   const [params] = useSearchParams()
   const recordId = params.get('record')
   if (recordId) return <AlfRecordPage key={recordId} id={recordId} />
-  return <RegisterList />
+  return isReportView() ? <AlfMis /> : <RegisterList />
 }
 
 /** Runs a server action; toasts success only when it succeeded. */
@@ -241,25 +243,33 @@ function RegisterList() {
         }
         actions={
           <>
-            <LinkButton to="/operations/alf-forecast" variant="secondary" size="sm" icon="trendingUp">
-              ALF forecast
-            </LinkButton>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="info"
-              title="About this register"
-              aria-label="About this register"
-              onClick={() => setAbout(true)}
-            />
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void alfLoader.reload()}>
-              Refresh
-            </Button>
-            {canCreateRole(role) ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf-forecast/new')}>
-                New ALF request
-              </Button>
-            ) : null}
+            {
+              <>
+                {isReportView() ? null : (
+                  <>
+                    <LinkButton to="/operations/alf-forecast" variant="secondary" size="sm" icon="trendingUp">
+                      ALF forecast
+                    </LinkButton>
+                  </>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon="info"
+                  title="About this register"
+                  aria-label="About this register"
+                  onClick={() => setAbout(true)}
+                />
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => void alfLoader.reload()}>
+                  Refresh
+                </Button>
+                {canCreateRole(role) ? (
+                  <Button size="sm" icon="plus" onClick={() => navigate('/operations/alf-forecast/new')}>
+                    New ALF request
+                  </Button>
+                ) : null}
+              </>
+            }
           </>
         }
       />

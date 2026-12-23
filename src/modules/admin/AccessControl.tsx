@@ -663,7 +663,7 @@ function PermissionsTab({ data, canEdit, isSA, onChanged }: { data: Data; canEdi
                   <button
                     type="button"
                     disabled={locked}
-                    className="rounded px-1 tracking-wider uppercase hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent"
+                    className="rounded px-1 capitalize hover:bg-sunken disabled:cursor-default disabled:hover:bg-transparent"
                     title={locked ? a : `Select / clear ${a} for every module shown`}
                     onClick={() => {
                       const on = !colAll(a)

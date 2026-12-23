@@ -5,6 +5,7 @@
 // Workflow: franchise updates checklist + photos → CRM verifies / requests correction → CRM submits the
 // verified record → Admin approves / rejects → approved data is locked, versioned and synced to the
 // Site Master (siteStore) → task / email / notification via the central workflow engine.
+import { isReportView } from '@/lib/reportView'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createStore } from '@/lib/store'
 import { downloadCsv } from '@/lib/export'
@@ -344,7 +345,7 @@ export const isEditable = (r: InstallRecord) => !r.locked && r.status !== 'Pendi
 export const isRunning = (r: InstallRecord) => r.status !== 'Approved'
 
 // ── Mock photo (GPS camera stamp) ────────────────────────────────────────
-export function mockPhoto(label: string, gps: string, tone = '#1e3f95') {
+export function mockPhoto(label: string, gps: string, tone = '#243d8f') {
   const safe = label.replace(/[<&>"]/g, '')
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"><rect width="240" height="180" fill="${tone}"/><rect y="132" width="240" height="48" fill="rgba(0,0,0,.45)"/><text x="12" y="60" fill="#fff" font-family="Arial" font-size="15" font-weight="700">${safe}</text><text x="12" y="152" fill="#fff" font-family="Arial" font-size="10">GPS ${gps}</text><text x="12" y="168" fill="#fff" font-family="Arial" font-size="10">${new Date().toLocaleString('en-IN')}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
@@ -399,7 +400,7 @@ const ymd = (daysFromNow: number) => new Date(Date.now() + daysFromNow * DAY).to
  */
 export const PROJECT_EXECUTIVES = ['Arjun Sethi', 'Rohit Verma']
 export const CRM_EXECUTIVES = ['Kiran Rao', 'Sunil Yadav']
-const TONES = ['#1e3f95', '#0f766e', '#7c3aed', '#b45309']
+const TONES = ['#243d8f', '#0f766e', '#7c3aed', '#b45309']
 
 type Plan = { status: InstallStatus; level: number; pendingReview?: boolean; rejectPhoto?: boolean; approved?: boolean; reopened?: boolean }
 const PLANS: Plan[] = [
@@ -1677,6 +1678,7 @@ export function loadInstallAccess(force = false): Promise<void> {
 }
 /** Can the signed-in user do this installation step? (API: server answer; offline: by login role) */
 export function canInstall(action: InstallAction, r: Role = currentRole()): boolean {
+  if (action !== 'View' && isReportView()) return false
   const a = accessFor(r)
   if (a) return a.actions[action]
   if (action === 'Approve') return isAdminRole(r)

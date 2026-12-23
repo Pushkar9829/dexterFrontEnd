@@ -6,9 +6,9 @@ import { cn } from '@/lib/cn'
 import { useRole } from '@/lib/rbac'
 import { personaOf, ROLE_TABLE, type OpsModule } from './access'
 
-export const TH = 'px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap'
-export const TD = 'px-3 py-2.5 text-[12px] text-slate-700 whitespace-nowrap align-top'
-export const TR = 'border-t border-slate-100 hover:bg-blue-50/30'
+export const TH = 'px-3 py-2.5 text-left text-caption font-semibold text-ink-soft whitespace-nowrap'
+export const TD = 'px-3 py-2.5 text-label text-ink-soft whitespace-nowrap align-top'
+export const TR = 'border-t border-slate-100 hover:bg-brand-50/30'
 
 export function OpsPage({
   title,
@@ -26,14 +26,14 @@ export function OpsPage({
   return (
     <div className="max-w-[1280px] space-y-4">
       {back && (
-        <Link to={back.to} className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-500 hover:text-primary">
+        <Link to={back.to} className="inline-flex items-center gap-1.5 text-label font-medium text-muted hover:text-primary">
           <ArrowLeft size={14} /> {back.label}
         </Link>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">{title}</h1>
-          {sub && <p className="mt-1 text-[13px] text-muted">{sub}</p>}
+          <h1 className="text-stat font-bold tracking-tight text-ink sm:text-stat">{title}</h1>
+          {sub && <p className="mt-1 text-body text-muted">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -62,8 +62,8 @@ export function Panel({
       {(title || action) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            {title && <h3 className="text-[14px] font-semibold text-ink">{title}</h3>}
-            {sub && <p className="text-[11.5px] text-muted">{sub}</p>}
+            {title && <h3 className="text-body font-semibold text-ink">{title}</h3>}
+            {sub && <p className="text-label text-muted">{sub}</p>}
           </div>
           {action && <div className="ml-auto flex flex-wrap items-center gap-2">{action}</div>}
         </div>
@@ -77,7 +77,7 @@ export function TableWrap({ children, empty }: { children: ReactNode; empty?: bo
   return (
     <div className="scroll-thin overflow-x-auto">
       <table className="w-full border-collapse">{children}</table>
-      {empty && <div className="px-4 py-10 text-center text-[12px] text-muted">No records match the filters.</div>}
+      {empty && <div className="px-4 py-10 text-center text-label text-muted">No records match the filters.</div>}
     </div>
   )
 }
@@ -87,8 +87,8 @@ export function KV({ items, cols = 3 }: { items: [string, ReactNode][]; cols?: 2
     <dl className={cn('grid gap-x-5 gap-y-3 sm:grid-cols-2', cols === 3 && 'lg:grid-cols-3', cols === 4 && 'lg:grid-cols-4')}>
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-[10.5px] font-semibold tracking-wide text-slate-500 uppercase">{k}</dt>
-          <dd className="mt-0.5 text-[12.5px] break-words text-ink">{v ?? '—'}</dd>
+          <dt className="text-caption font-semibold tracking-wide text-muted uppercase">{k}</dt>
+          <dd className="mt-0.5 text-label break-words text-ink">{v ?? '—'}</dd>
         </div>
       ))}
     </dl>
@@ -102,7 +102,7 @@ export function RoleTableCard({ modules }: { modules: OpsModule[] }) {
   const cols = ['Franchise', 'CRM', 'Finance', 'Operations', 'Admin'] as const
   return (
     <details className="rounded-xl border border-line bg-white shadow-xs">
-      <summary className="flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[12px] font-semibold text-ink">
+      <summary className="flex cursor-pointer items-center gap-2 px-4 py-2.5 text-label font-semibold text-ink">
         <Lock size={13} className="text-primary" /> Role permissions (spec §17) · you are <span className="text-primary">{role}</span> →{' '}
         {me === 'None' ? 'no access' : me}
       </summary>
@@ -131,7 +131,7 @@ export function RoleTableCard({ modules }: { modules: OpsModule[] }) {
             ))}
           </tbody>
         </table>
-        <p className="px-4 py-2 text-[11px] text-muted">
+        <p className="px-4 py-2 text-caption text-muted">
           CRM and Operations executives share the "Operations Team" role in this build; action rights also follow Governance › Roles &
           Permissions.
         </p>
@@ -143,9 +143,9 @@ export function RoleTableCard({ modules }: { modules: OpsModule[] }) {
 export function NoAccess({ module }: { module: OpsModule }) {
   return (
     <div className="rounded-xl border border-line bg-white p-10 text-center">
-      <Lock className="mx-auto text-slate-400" size={28} />
-      <h2 className="mt-3 text-[16px] font-semibold text-ink">No access to {module}</h2>
-      <p className="mx-auto mt-1 max-w-md text-[12.5px] text-muted">
+      <Lock className="mx-auto text-subtle" size={28} />
+      <h2 className="mt-3 text-title font-semibold text-ink">No access to {module}</h2>
+      <p className="mx-auto mt-1 max-w-md text-label text-muted">
         Your role has no default access to this module (spec §17). Ask an Admin to grant explicit permission.
       </p>
       <div className="mx-auto mt-5 max-w-3xl text-left">
@@ -157,12 +157,12 @@ export function NoAccess({ module }: { module: OpsModule }) {
 
 export function Note({ tone = 'blue', children }: { tone?: 'blue' | 'amber' | 'red' | 'green'; children: ReactNode }) {
   const c = {
-    blue: 'border-blue-200 bg-blue-50/60 text-blue-900',
+    blue: 'border-brand-200 bg-brand-50/60 text-brand-800',
     amber: 'border-amber-200 bg-amber-50/70 text-amber-900',
     red: 'border-red-200 bg-red-50/70 text-red-900',
     green: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
   }[tone]
-  return <div className={cn('rounded-lg border px-3 py-2 text-[12px] leading-relaxed', c)}>{children}</div>
+  return <div className={cn('rounded-lg border px-3 py-2 text-label leading-relaxed', c)}>{children}</div>
 }
 
 export function Tabs<T extends string>({
@@ -182,7 +182,7 @@ export function Tabs<T extends string>({
           type="button"
           onClick={() => onChange(t.id)}
           className={cn(
-            '-mb-px border-b-2 px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap',
+            '-mb-px border-b-2 px-3.5 py-2 text-label font-semibold whitespace-nowrap',
             value === t.id ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink',
           )}
         >

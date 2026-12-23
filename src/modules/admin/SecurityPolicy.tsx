@@ -137,7 +137,7 @@ const SECTIONS: { key: string; label: string; icon: string; tone: string; fields
     key: 'password',
     label: 'Password',
     icon: 'key',
-    tone: '#2563eb',
+    tone: '#243d8f',
     fields: [
       'minPasswordLength',
       'passwordExpiryDays',
@@ -152,14 +152,14 @@ const SECTIONS: { key: string; label: string; icon: string; tone: string; fields
     key: 'lockout',
     label: 'Sign-in attempts and lockout',
     icon: 'lock',
-    tone: '#7c3aed',
+    tone: '#243d8f',
     fields: ['maxFailedAttempts', 'lockoutMinutes', 'captchaAfterAttempts'],
   },
   {
     key: 'mfa',
     label: 'Codes and MFA',
     icon: 'shield',
-    tone: '#059669',
+    tone: '#243d8f',
     fields: [
       'otpValidityMinutes',
       'otpResendLimit',
@@ -174,19 +174,19 @@ const SECTIONS: { key: string; label: string; icon: string; tone: string; fields
     key: 'sessions',
     label: 'Sessions and tokens',
     icon: 'clock',
-    tone: '#0891b2',
+    tone: '#243d8f',
     fields: ['sessionIdleMinutes', 'accessTokenMinutes', 'refreshTokenDays', 'secondSystem'],
   },
   {
     key: 'devices',
     label: 'Devices',
     icon: 'smartphone',
-    tone: '#ea580c',
+    tone: '#243d8f',
     fields: ['deviceBinding', 'deviceChangeNeedsApproval', 'blockRootedDevices', 'newDeviceVerification'],
   },
-  { key: 'monitoring', label: 'Monitoring and watermark', icon: 'eye', tone: '#db2777', fields: ['ipRiskMonitoring', 'watermarkEnabled'] },
-  { key: 'retention', label: 'Audit retention', icon: 'database', tone: '#4f46e5', fields: ['auditRetentionDays'] },
-  { key: 'alerts', label: 'Alert recipients', icon: 'bell', tone: '#dc2626', fields: ['alertRecipients'] },
+  { key: 'monitoring', label: 'Monitoring and watermark', icon: 'eye', tone: '#243d8f', fields: ['ipRiskMonitoring', 'watermarkEnabled'] },
+  { key: 'retention', label: 'Audit retention', icon: 'database', tone: '#243d8f', fields: ['auditRetentionDays'] },
+  { key: 'alerts', label: 'Alert recipients', icon: 'bell', tone: '#243d8f', fields: ['alertRecipients'] },
 ]
 const decisionsIn = (key: string) => (SECTIONS.find((x) => x.key === key)?.fields ?? []).filter((f) => PENDING_DECISIONS.includes(f)).length
 

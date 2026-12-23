@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
+import { useReportMode } from '@/lib/useReportMode'
 import { actorName, isOwnRecord, useWorkflow } from '@/data/workflow'
 import {
   CORRECTABLE,
@@ -55,6 +56,7 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
   const load = master.loader.use()
   const wf = useWorkflow()
   const role = useRole()
+  const { isReport } = useReportMode() // opened from MIS & Reports: view only
   const navigate = useNavigate()
   const toast = useToast()
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -139,64 +141,66 @@ export default function CashRecordPage({ reg, id }: { reg: Register; id: string 
           </>
         }
         actions={
-          <>
-            {(rec.status === 'Draft' || rec.status === 'Returned for Correction') && canCreateRole(role) ? (
-              <Button size="sm" icon="edit" onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}>
-                {rec.status === 'Draft' ? 'Edit and submit' : 'Correct and resubmit'}
-              </Button>
-            ) : null}
-            {rec.status === 'Pending Verification' && checker && !own && !rec.locked && canCreateRole(role) ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon="edit"
-                onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}
-              >
-                Check and edit
-              </Button>
-            ) : null}
-            {rec.status === 'Pending Verification' && canVerify ? (
-              <Button
-                variant="success-outline"
-                size="sm"
-                icon="check"
-                loading={busy}
-                onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}
-              >
-                Verify
-              </Button>
-            ) : null}
-            {rec.status === 'Pending Approval' && canApprove ? (
-              <Button
-                variant="success-outline"
-                size="sm"
-                icon="lock"
-                loading={busy}
-                onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}
-              >
-                Approve and lock
-              </Button>
-            ) : null}
-            {pending && canReturn ? (
-              <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('return')}>
-                Return for correction
-              </Button>
-            ) : null}
-            {pending && canReject ? (
-              <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDialog('reject')}>
-                Reject
-              </Button>
-            ) : null}
-            {rec.locked && approver ? (
-              <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>
-                Controlled correction
-              </Button>
-            ) : null}
-          </>
+          isReport ? undefined : (
+            <>
+              {(rec.status === 'Draft' || rec.status === 'Returned for Correction') && canCreateRole(role) ? (
+                <Button size="sm" icon="edit" onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}>
+                  {rec.status === 'Draft' ? 'Edit and submit' : 'Correct and resubmit'}
+                </Button>
+              ) : null}
+              {rec.status === 'Pending Verification' && checker && !own && !rec.locked && canCreateRole(role) ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon="edit"
+                  onClick={() => navigate(`${reg.formPath}?edit=${encodeURIComponent(rec.id)}`)}
+                >
+                  Check and edit
+                </Button>
+              ) : null}
+              {rec.status === 'Pending Verification' && canVerify ? (
+                <Button
+                  variant="success-outline"
+                  size="sm"
+                  icon="check"
+                  loading={busy}
+                  onClick={() => void run(master.verifyAsync(rec.id), `${rec.id} verified. Admin approval task created.`)}
+                >
+                  Verify
+                </Button>
+              ) : null}
+              {rec.status === 'Pending Approval' && canApprove ? (
+                <Button
+                  variant="success-outline"
+                  size="sm"
+                  icon="lock"
+                  loading={busy}
+                  onClick={() => void run(master.approveAsync(rec.id), `${rec.id} approved and locked in the ${m.master}`)}
+                >
+                  Approve and lock
+                </Button>
+              ) : null}
+              {pending && canReturn ? (
+                <Button size="sm" variant="edit-outline" icon="arrowLeft" onClick={() => setDialog('return')}>
+                  Return for correction
+                </Button>
+              ) : null}
+              {pending && canReject ? (
+                <Button size="sm" variant="danger-outline" icon="x" onClick={() => setDialog('reject')}>
+                  Reject
+                </Button>
+              ) : null}
+              {rec.locked && approver ? (
+                <Button size="sm" variant="secondary" icon="edit" onClick={() => setDialog('correct')}>
+                  Controlled correction
+                </Button>
+              ) : null}
+            </>
+          )
         }
       />
 
-      {own && pending ? (
+      {own && pending && !isReport ? (
         <Alert tone="warning" title="Maker-checker">
           You ({actorName()}) created or submitted this record, so you cannot verify, approve, return or reject it.
         </Alert>
@@ -396,6 +400,7 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
   const { master } = reg
   const role = useRole()
   const toast = useToast()
+  const { isReport } = useReportMode()
   const approver = canApproveRole(role)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -404,6 +409,7 @@ function Documents({ reg, rec }: { reg: Register; rec: CashRecord }) {
   const [replacing, setReplacing] = useState<string | null>(null)
   const docLocked = rec.locked && !approver
   const editable =
+    !isReport &&
     rec.status !== 'Rejected' &&
     !docLocked &&
     (rec.locked || ['Draft', 'Returned for Correction', 'Pending Verification'].includes(rec.status))

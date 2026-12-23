@@ -36,8 +36,8 @@ export function Modal({
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
-            <h2 className="text-[17px] font-semibold">{title}</h2>
-            {sub && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
+            <h2 className="text-page font-semibold">{title}</h2>
+            {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
           </div>
           <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-md bg-surface text-ink-2" aria-label="Close">
             <X size={16} />

@@ -13,7 +13,6 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { downloadCsv } from '@/lib/export'
 import { useRole } from '@/lib/rbac'
 import { accessCanAny } from '@/lib/access'
-import { useReportMode } from '@/lib/useReportMode'
 import { KIND_META, canCreateRole, canVerifyRole, cbrMaster, type CashKind, type CashRecord } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
 import { isOwnRecord, type OpsStatus } from '@/data/workflow'
@@ -43,6 +42,8 @@ import { useDebouncedSearch, usePageSize, useUrlFilters } from '@/lib/listState'
 import { FilterField, FiltersButton } from '@/modules/setup/workflow/shared'
 import { MiniTable, StatusPill, contains, inr, onSelect, statusLabel, todayIso } from '../shared'
 import { DownloadMenu } from '@/modules/reports/shared'
+import { isReportView } from '@/lib/reportView'
+import CashMis from './CashMis'
 import { cbrBaseOf, registerOf, type RegisterKey } from './kinds'
 import CashRecordPage from './CashRecord'
 import { deleteCashRecord, rowTotalOrNull, useCashExtras, type CashExtras } from './extras'
@@ -60,7 +61,26 @@ export default function CashRegister({ register: key }: { register: RegisterKey 
   const { pathname } = useLocation()
   const reg = registerOf(key, cbrBaseOf(pathname))
   if (recordId) return <CashRecordPage key={recordId} reg={reg} id={recordId} />
-  return <RegisterList key={key} reg={reg} />
+  return isReportView() ? <RegisterMis key={key} kind={reg.kind} /> : <RegisterList key={key} reg={reg} />
+}
+
+/** MIS & Reports › Cash replenishment (CBR) and Cash loading register: every entry with all its fields. */
+function RegisterMis({ kind }: { kind: CashKind }) {
+  const [params, setParams] = useSearchParams()
+  const cl = kind === 'Cash Loading'
+  return (
+    <CashMis
+      kind={kind}
+      title={cl ? 'Cash loading register' : 'Cash replenishment (CBR)'}
+      info={`Every ${cl ? 'cash loading' : 'cash replenishment'} entry with its cash details, upper box, documents, checks and approval. View only.`}
+      file={cl ? 'cash-loading-register' : 'cash-replenishment-cbr'}
+      onOpen={(id) => {
+        const q = new URLSearchParams(params)
+        q.set('record', id)
+        setParams(q)
+      }}
+    />
+  )
 }
 
 type Col = {
@@ -85,14 +105,15 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
   const [limit, setLimit] = usePageSize(25)
   const [summary, setSummary] = useState(false)
   const [about, setAbout] = useState(false)
-  const { isReport } = useReportMode()
-  const rl = (to: string) => (isReport ? `${to}${to.includes('?') ? '&' : '?'}source=report` : to)
-  const canEdit = !isReport && canCreateRole(role)
+  const canEdit = canCreateRole(role)
   // client 15.12.2026: Delete (Draft / Returned / Rejected only — the server enforces it too)
   // server: DELETE /records/:id needs the module's ops key · Control (or Approve)
-  const canDelete =
-    !isReport &&
-    accessCanAny(isCl ? 'ops.cash-loading' : 'ops.cbr', ['Control', 'Approve'], role === 'Super Admin' || role === 'Admin', role)
+  const canDelete = accessCanAny(
+    isCl ? 'ops.cash-loading' : 'ops.cbr',
+    ['Control', 'Approve'],
+    role === 'Super Admin' || role === 'Admin',
+    role,
+  )
   const deletable = (r: CashRecord) => ['Draft', 'Returned for Correction', 'Rejected'].includes(String(r.status)) && !r.locked
   const [delRec, setDelRec] = useState<CashRecord | null>(null)
   const [delReason, setDelReason] = useState('')
@@ -324,7 +345,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
       `${isCl ? 'Cash loading register' : 'Consolidated CBR report'} exported (${format === 'xlsx' ? 'Excel-compatible CSV' : 'CSV'}, ${rows.length} records)`,
     )
   }
-  const title = isCl ? 'Cash Loading Register' : isReport ? 'Cash Replenishment (CBR) Report' : 'Consolidated CBR Report'
+  const title = isCl ? 'Cash Loading Register' : 'Consolidated CBR Report'
 
   const tableCols = [
     ...columns.map((c) => ({ key: c.key, header: c.header, align: c.align, cell: (r: CashRecord) => c.cell(r, rows.indexOf(r)) })),
@@ -363,10 +384,10 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
             </Button>
             {isCl ? (
               <>
-                <LinkButton to={rl('/operations/cash-loading-overview')} variant="secondary" size="sm" icon="chart">
+                <LinkButton to={'/operations/cash-loading-overview'} variant="secondary" size="sm" icon="chart">
                   Overview
                 </LinkButton>
-                <LinkButton to={rl('/operations/alf')} variant="secondary" size="sm" icon="wallet">
+                <LinkButton to={'/operations/alf'} variant="secondary" size="sm" icon="wallet">
                   ALF register
                 </LinkButton>
                 <Button
@@ -385,7 +406,7 @@ function RegisterList({ reg }: { reg: ReturnType<typeof registerOf> }) {
               </>
             ) : null}
             {canEdit ? (
-              <Button size="sm" icon="plus" onClick={() => navigate(rl(reg.formPath))}>
+              <Button size="sm" icon="plus" onClick={() => navigate(reg.formPath)}>
                 {isCl ? 'New Cash Loading' : 'New CBR'}
               </Button>
             ) : null}

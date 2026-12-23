@@ -2,6 +2,7 @@
 // Mock mode: frontend gating from the workflow hierarchy (designation), with demo personas.
 // API mode: gating follows the signed-in user's effective Operations rights (GET /ops-permissions/me);
 // the backend enforces the same rules (and maker-checker) and its errors are shown as toasts.
+import { isReportView } from '@/lib/reportView'
 import { useSyncExternalStore } from 'react'
 import { getSession, signInAs } from '@/lib/auth'
 import { get as httpGet } from '@/lib/api'
@@ -115,5 +116,5 @@ export function actAs(p: Persona) {
 /** §9 / §17: only an authorised Postal / Courier Executive (or Admin as control) creates / updates dak records. */
 export const canManageDak = (u: OpsUser) => u.isPostal || u.isAdmin
 /** §17: Failed txn dispute — CRM raises / verifies; Admin approves. */
-export const canCrmAct = (u: OpsUser) => u.isCrm || u.isAdmin
-export const canApprove = (u: OpsUser) => u.isAdmin
+export const canCrmAct = (u: OpsUser) => !isReportView() && (u.isCrm || u.isAdmin)
+export const canApprove = (u: OpsUser) => !isReportView() && u.isAdmin

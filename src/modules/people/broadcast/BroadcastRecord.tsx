@@ -1,3 +1,4 @@
+import { isReportView } from '@/lib/reportView'
 import { accessCanChain } from '@/lib/access'
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -133,7 +134,7 @@ function BroadcastRecordView({ id }: { id: string }) {
                 </Button>
               </>
             ) : null}
-            {canChangeSchedule(b) ? (
+            {!isReportView() && canChangeSchedule(b) ? (
               // content is locked once approved (PATCH → 409 LOCKED); the time can still move, or it can be cancelled
               <>
                 <Button size="sm" variant="edit-outline" icon="calendar" onClick={() => setSched('reschedule')}>
@@ -160,7 +161,9 @@ function BroadcastRecordView({ id }: { id: string }) {
           </>
         }
       />
-      {b.status === 'Pending Approval' && own ? <Alert tone="info">You wrote this announcement: another approver decides it.</Alert> : null}
+      {b.status === 'Pending Approval' && own && !isReportView() ? (
+        <Alert tone="info">You wrote this announcement: another approver decides it.</Alert>
+      ) : null}
       {b.status === 'Cancelled' ? (
         <Alert
           tone="info"
@@ -247,6 +250,7 @@ function BroadcastRecordView({ id }: { id: string }) {
                   ? { label: 'Approved', value: `${b.approvedBy}${b.approvedAt ? ` · ${fmtDateTime(b.approvedAt)}` : ''}` }
                   : null,
                 b.publishedAt ? { label: 'Published', value: fmtDateTime(b.publishedAt) } : null,
+                ...(isReportView() ? reportFacts(b, s) : []),
               ]}
             />
           </Card>
@@ -287,6 +291,25 @@ function BroadcastRecordView({ id }: { id: string }) {
     </div>
   )
 }
+
+/** MIS & Reports shows every step of the flow, also the ones this announcement has not reached. */
+const reportFacts = (b: Broadcast, s: BStats) => [
+  { label: 'Subject', value: b.subject },
+  { label: 'Roles', value: b.audience.roles.join(', ') },
+  { label: 'Departments', value: b.audience.departments.join(', ') },
+  { label: 'States', value: b.audience.states.join(', ') },
+  { label: 'Franchises', value: b.audience.franchiseIds.join(', ') },
+  { label: 'Submitted', value: b.submittedAt ? fmtDateTime(b.submittedAt) : null },
+  { label: 'Reviewed', value: b.reviewedBy ? `${b.reviewedBy}${b.reviewedAt ? ` · ${fmtDateTime(b.reviewedAt)}` : ''}` : null },
+  { label: 'Reviewer remarks', value: b.reviewerRemarks },
+  { label: 'Read', value: b.status === 'Published' ? `${s.read.toLocaleString('en-IN')} (${s.readPercentage}%)` : null },
+  {
+    label: 'Acknowledged',
+    value: b.status === 'Published' && b.ackRequired ? `${s.acknowledged.toLocaleString('en-IN')} (${s.ackPercentage}%)` : null,
+  },
+  { label: 'Cancelled', value: b.cancelledBy ? `${b.cancelledBy}${b.cancelledAt ? ` · ${fmtDateTime(b.cancelledAt)}` : ''}` : null },
+  { label: 'Cancel reason', value: b.cancelReason },
+]
 
 function Recipients({ id, ackRequired }: { id: string; ackRequired: boolean }) {
   const { values, page, update } = useUrlFilters(['rq', 'ack'] as const)

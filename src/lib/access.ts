@@ -13,6 +13,7 @@
 // This file lives in the shared lib (no imports from rbac.ts / guard.tsx, which import it) so the legacy helpers
 // (can, canIn, opsCan, rightsFor) can route through it too. See rbac-fe/docs/access-ui-inventory.md.
 import { toAccessPath } from './pathAlias'
+import { isReportView, reportActions, reportAllows } from './reportView'
 import { useSyncExternalStore } from 'react'
 import { apiEnabled, get } from './api'
 import { getSession } from './auth'
@@ -175,12 +176,15 @@ const legacyOf = (l: Legacy) => (typeof l === 'function' ? l() : l)
  * legacy answer is used (e.g. the demo role switcher).
  */
 export function accessCan(key: string, action: string, legacy: Legacy, role?: string): boolean {
+  if (!reportAllows(action)) return false // MIS & Reports is view-only
   const m = engineActive(role)
   if (m) return allows(m, key, action)
   return legacyOf(legacy)
 }
 /** Any of the actions (e.g. View or View Own). */
 export function accessCanAny(key: string, actions: string[], legacy: Legacy, role?: string): boolean {
+  actions = reportActions(actions)
+  if (!actions.length) return false
   const m = engineActive(role)
   if (m) return actions.some((a) => allows(m, key, a))
   return legacyOf(legacy)
@@ -193,6 +197,7 @@ export function accessCanAny(key: string, actions: string[], legacy: Legacy, rol
  * Record-level rules (maker-checker, thresholds, sign-offs already given) stay on the server.
  */
 export function accessCanChain(chainKey: string, transition: string | string[], legacy: Legacy, role?: string): boolean {
+  if (isReportView()) return false // approval steps are never taken from MIS & Reports
   const m = engineActive(role)
   if (!m || !m.chains) return legacyOf(legacy)
   const row = m.chains[chainKey]
@@ -205,7 +210,7 @@ export function accessCanChain(chainKey: string, transition: string | string[], 
 export function engineActions(key: string, role?: string): string[] | null {
   const m = engineActive(role)
   if (!m) return null
-  return m.superAdmin ? ['*'] : (m.keys[key] ?? [])
+  return reportActions(m.superAdmin ? ['*'] : (m.keys[key] ?? []))
 }
 
 // ── path → catalogue module (menu, hub tiles, page guard) ──

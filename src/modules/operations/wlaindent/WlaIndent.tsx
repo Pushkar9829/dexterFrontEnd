@@ -351,7 +351,7 @@ export default function WlaIndentPage() {
                       {cols.map((c) => (
                         <th
                           key={c.key}
-                          className={TH}
+                          className={c.key === 'atm' ? `${TH} pin-cell` : TH}
                           aria-sort={c.sort && sortKey === c.sort ? (values.sort.startsWith('-') ? 'descending' : 'ascending') : undefined}
                         >
                           {c.sort ? (
@@ -391,7 +391,10 @@ export default function WlaIndentPage() {
                             {r.sn}
                           </td>
                           <td className={`${TD} whitespace-nowrap tabular-nums`}>{ddmmyyyy(r.indentDate)}</td>
-                          <td className={`${TD} font-mono font-semibold text-brand-700`} title={`${r.indentId} · Site ${r.siteId}`}>
+                          <td
+                            className={`${TD} pin-cell font-mono font-semibold text-brand-700`}
+                            title={`${r.indentId} · Site ${r.siteId}`}
+                          >
                             {r.atmId}
                           </td>
                           <td className={`${TD} text-left font-medium text-ink`}>{r.franchiseeName}</td>

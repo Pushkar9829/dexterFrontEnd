@@ -4,11 +4,11 @@ import type { ReactNode } from 'react'
 
 export const C = {
   green: '#009b73',
-  red: '#e52429',
+  red: '#d71a1d',
   amber: '#f5a524',
   gray: '#94a3b8',
   blue: '#1675f8',
-  navy: '#1e3f95',
+  navy: '#243d8f',
   purple: '#7439ed',
   teal: '#0ea5a4',
   light: '#7fb2ff',

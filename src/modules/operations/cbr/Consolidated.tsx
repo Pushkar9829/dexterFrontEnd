@@ -3,13 +3,15 @@
 // Same masters and rows as the current page (`@/pages/cbr/cashRows`): search, date range with presets, per-column
 // filters, column chooser, sort, CSV export, row click → daily record. Report mode (`?source=report`) is kept on links.
 import { useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SiteRef } from '@/lib/siteRef'
 import { useReportMode } from '@/lib/useReportMode'
+import { isReportView } from '@/lib/reportView'
+import CashMis from '../cash/CashMis'
 import { dmy } from '@/data/cbrSites'
 import { KIND_META, type CashKind } from '@/data/cbr'
 import { apiEnabled } from '@/data/opsApi'
-import { isoAddDays, masterOf, parseKind, toRow, type CashRow } from './cashRows'
+import { isoAddDays, kindParam, masterOf, parseKind, toRow, type CashRow } from './cashRows'
 import {
   CRISP_CARD,
   CRISP_SCOPE,
@@ -43,6 +45,30 @@ const PRESETS: [string, number][] = [
 export const dailyPath = (id: string, isReport: boolean) => reportLink(`/operations/cbr-overview/daily/${id}`, isReport)
 
 export default function Consolidated() {
+  return isReportView() ? <HampMis /> : <ConsolidatedRegister />
+}
+
+/** MIS & Reports › CBR HAMP: every entry of the chosen master with all its fields. */
+function HampMis() {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const kind = parseKind(params.get('kind'))
+  return (
+    <CashMis
+      key={kind}
+      kind={kind}
+      title="CBR HAMP"
+      info="Every datewise cash entry with its cash details, upper box, documents, checks and approval. View only."
+      file={kind === 'CBR' ? 'cbr-hamp' : 'cbr-hamp-cash-loading'}
+      onOpen={(id) => navigate(dailyPath(id, true))}
+      onKind={(k) =>
+        setParams({ ...(k === 'CBR' ? {} : { kind: kindParam(k) }), ...(params.get('show') ? { show: params.get('show')! } : {}) })
+      }
+    />
+  )
+}
+
+function ConsolidatedRegister() {
   const { isReport } = useReportMode()
   const navigate = useNavigate()
   const { values, page, update } = useUrlFilters(['kind', 'site', 'q', 'from', 'to'] as const)
@@ -175,9 +201,13 @@ export default function Consolidated() {
           </>
         }
         actions={
-          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void master.loader.reload()}>
-            Refresh
-          </Button>
+          <>
+            {
+              <Button variant="secondary" size="sm" icon="refresh" onClick={() => void master.loader.reload()}>
+                Refresh
+              </Button>
+            }
+          </>
         }
       />
       <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
@@ -311,7 +341,11 @@ export default function Consolidated() {
               />
             }
             columns={[
-              { key: 'no', header: 'S.N.', cell: (r: CashRow) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
+              {
+                key: 'no',
+                header: 'S.N.',
+                cell: (r: CashRow) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span>,
+              },
               ...g.visible.map((c) => ({
                 key: c.key,
                 align: c.align,

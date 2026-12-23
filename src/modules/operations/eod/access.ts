@@ -2,6 +2,7 @@
 // The ERP role list (src/lib/rbac.ts) has no separate "CRM Executive" role — CRM and Operations executives both sit
 // in the Operations department, so 'Operations Team' gets the CRM column here. Every right is ALSO gated by the
 // editable action rights (`can`) so Governance › Roles & Permissions keeps the final say. Backend must enforce the same.
+import { isReportView, reportActions } from '@/lib/reportView'
 import { can, type Role } from '@/lib/rbac'
 import { LEGACY_OPS_KEY, engineActions } from '@/lib/access'
 import { get } from '@/lib/api'
@@ -154,7 +155,8 @@ export function rightsFor(module: OpsModule, role: Role): OpsRights {
   if (granted) return fromBackend(module, role, granted.includes('*') ? ['Control'] : granted)
   if (apiEnabled) {
     void opsMeLoader.load()
-    if (opsMe && opsMe.role === role) return fromBackend(module, role, opsMe.modules[module] ?? [])
+    if (opsMe && opsMe.role === role) return fromBackend(module, role, reportActions(opsMe.modules[module] ?? []))
   }
-  return localRightsFor(module, role)
+  const r = localRightsFor(module, role)
+  return isReportView() ? { ...NONE, view: r.view, export: r.export } : r
 }

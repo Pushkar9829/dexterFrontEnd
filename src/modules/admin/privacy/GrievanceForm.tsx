@@ -200,7 +200,7 @@ export function GrievanceForm({
   return (
     <div className="space-y-5 rounded-xl border border-line bg-white p-5">
       <div>
-        <h3 className="mb-3 text-[14px] font-semibold text-ink">1 · Complainant & identity verification</h3>
+        <h3 className="mb-3 text-body font-semibold text-ink">1 · Complainant & identity verification</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <TextField
             label="Full name"
@@ -245,7 +245,7 @@ export function GrievanceForm({
             />
             <div className="sm:col-span-2">
               {verified ? (
-                <div className="mt-6 inline-flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-2 text-[12px] font-medium text-emerald-700">
+                <div className="mt-6 inline-flex items-center gap-2 rounded-md bg-emerald-50 px-3 py-2 text-label font-medium text-emerald-700">
                   <ShieldCheck size={14} /> Identity verified ({method})
                 </div>
               ) : method === 'Email OTP' || method === 'Mobile OTP' ? (
@@ -262,17 +262,17 @@ export function GrievanceForm({
                         value={otp}
                         onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                         placeholder="6-digit OTP"
-                        className={`h-9 w-32 rounded-md border px-3 font-mono text-[13px] outline-none ${errors.otp ? 'border-brand-red' : 'border-line'}`}
+                        className={`h-9 w-32 rounded-md border px-3 font-mono text-body outline-none ${errors.otp ? 'border-brand-red' : 'border-line'}`}
                       />
                       <Button size="sm" className="h-9" onClick={checkOtp}>
                         Verify
                       </Button>
-                      <span className="w-full text-[11px] text-muted">
+                      <span className="w-full text-caption text-muted">
                         Demo mode — OTP: <span className="font-mono font-semibold">{otpSent}</span>
                       </span>
                     </>
                   )}
-                  {errors.otp && <span className="w-full text-[11px] text-brand-red">{errors.otp}</span>}
+                  {errors.otp && <span className="w-full text-caption text-brand-red">{errors.otp}</span>}
                 </div>
               ) : method === 'ID document' ? (
                 <div className="mt-6 space-y-2">
@@ -300,14 +300,14 @@ export function GrievanceForm({
                   </Button>
                 </div>
               ) : null}
-              {errors.verify && <p className="mt-1 text-[11px] text-brand-red">{errors.verify}</p>}
+              {errors.verify && <p className="mt-1 text-caption text-brand-red">{errors.verify}</p>}
             </div>
           </div>
         )}
       </div>
 
       <div>
-        <h3 className="mb-3 text-[14px] font-semibold text-ink">2 · Complaint</h3>
+        <h3 className="mb-3 text-body font-semibold text-ink">2 · Complaint</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField
             label="Category"
@@ -338,10 +338,10 @@ export function GrievanceForm({
           />
         </div>
         <div className="mt-4">
-          <div className="mb-1.5 text-[11px] font-semibold text-ink">Evidence (PDF / image, up to 5)</div>
+          <div className="mb-1.5 text-caption font-semibold text-ink">Evidence (PDF / image, up to 5)</div>
           <div className="space-y-2">
             {evidence.map((f, i) => (
-              <div key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-[12px]">
+              <div key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-label">
                 <FileText size={14} className="text-primary" />
                 <span className="flex-1 truncate">{f.name}</span>
                 <span className="text-muted">{fmtSize(f.size)}</span>
@@ -374,7 +374,7 @@ export function GrievanceForm({
 
       {!self && (
         <div>
-          <h3 className="mb-3 text-[14px] font-semibold text-ink">3 · Priority & assignment</h3>
+          <h3 className="mb-3 text-body font-semibold text-ink">3 · Priority & assignment</h3>
           <div className="grid gap-4 sm:grid-cols-3">
             <SelectField
               label="Priority"

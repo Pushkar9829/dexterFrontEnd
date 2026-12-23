@@ -4,6 +4,8 @@
 // the yellow-header balance table and "Add Monthly EOD Record". A record is the month's balance positions of one
 // site (backend `eod/monthly/:site/:month/balances`); each FFM / SF site's month is still matched against its own
 // funding model's consolidated cash (CBR / cash loading master) in the row detail (review / correct / verify / approve).
+import { MonthlyEodMis } from './MonthlyEodMis'
+import { isReportView } from '@/lib/reportView'
 import { useEffect, useMemo, useState } from 'react'
 import { apiEnabled } from '@/data/opsApi'
 import { useSites, type Site } from '@/data/network'
@@ -75,7 +77,7 @@ import { ListBar } from '@/ds/ListBar'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '@/lib/listState'
 import { FilterField, FiltersButton, FilterText } from '@/modules/setup/workflow/shared'
 import { resolveSite } from '@/lib/siteRef'
-import { NoAccess, contains, day, fmtSize, inr, onSelect, signedInr } from '../shared'
+import { NoAccess, contains, day, fmtSize, inr, onSelect, signedInr, todayIso } from '../shared'
 import { AtmSearch, viewPickedFile } from '../sumitForm'
 import { useViewFile } from '../viewFile'
 import { RolesModal, useEodRights } from './common'
@@ -108,7 +110,32 @@ const monthlySites = (sites: Site[]) => sites.filter((s) => !!s.atmId && !!eodFu
 const YELLOW =
   '!border-yellow-400 !bg-yellow-300 !text-center !text-ink !font-bold !whitespace-normal uppercase leading-snug min-w-[8.5rem]'
 
+/** In MIS & Reports the page opens as a view-only report of every month and both funding models (MonthlyEodMis). */
 export default function MonthlyEod() {
+  return isReportView() ? <MonthlyEodReport /> : <MonthlyEodDesk />
+}
+
+/** Every month from the first one kept up to the current month, newest first. */
+const REPORT_MONTHS = (() => {
+  const out: string[] = []
+  for (let m = MONTH_OPTIONS[MONTH_OPTIONS.length - 1] as string; m <= todayIso().slice(0, 7);) {
+    out.unshift(m)
+    const [y, n] = m.split('-').map(Number)
+    m = n === 12 ? `${y + 1}-01` : `${y}-${String(n + 1).padStart(2, '0')}`
+  }
+  return out
+})()
+function MonthlyEodReport() {
+  const rights = useEodRights('Monthly EOD')
+  return (
+    <MonthlyEodMis
+      months={REPORT_MONTHS}
+      detail={(row, close) => <MonthlyDetail key={row.id} row={row} rights={rights} onClose={close} />}
+    />
+  )
+}
+
+function MonthlyEodDesk() {
   const rights = useEodRights('Monthly EOD')
   const { sites } = useSites()
   const meta = useMonthlyMeta()
@@ -190,32 +217,40 @@ export default function MonthlyEod() {
         }
         actions={
           <>
-            {apiEnabled ? (
-              <Button variant="secondary" size="sm" icon="refresh" onClick={() => void loadMonthlyApi(month, true)}>
-                Refresh
-              </Button>
-            ) : null}
-            <Button variant="secondary" size="sm" icon="key" onClick={() => setRoles(true)}>
-              Who can do what
-            </Button>
-            <div role="tablist" aria-label="Funding model" className="flex items-center gap-0.5 rounded-[10px] bg-[#e6ebf2] p-0.5">
-              {FUNDS.map((x) => {
-                const on = x.funding === funding
-                return (
-                  <button
-                    key={x.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    onClick={() => switchTab(x.key)}
-                    className={`h-7 rounded-md px-3 text-body font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
-                  >
-                    {x.label}
-                  </button>
-                )
-              })}
-            </div>
-            {addButton()}
+            {
+              <>
+                {apiEnabled ? (
+                  <Button variant="secondary" size="sm" icon="refresh" onClick={() => void loadMonthlyApi(month, true)}>
+                    Refresh
+                  </Button>
+                ) : null}
+                {isReportView() ? null : (
+                  <>
+                    <Button variant="secondary" size="sm" icon="key" onClick={() => setRoles(true)}>
+                      Who can do what
+                    </Button>
+                  </>
+                )}
+                <div role="tablist" aria-label="Funding model" className="flex items-center gap-0.5 rounded-[10px] bg-[#e6ebf2] p-0.5">
+                  {FUNDS.map((x) => {
+                    const on = x.funding === funding
+                    return (
+                      <button
+                        key={x.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => switchTab(x.key)}
+                        className={`h-7 rounded-md px-3 text-body font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-brand-500 ${on ? 'bg-paper text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+                      >
+                        {x.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                {addButton()}
+              </>
+            }
           </>
         }
       />
@@ -352,104 +387,106 @@ export default function MonthlyEod() {
             </Button>
           ) : null}
         </ListBar>
-        <DataTable
-          numberFrom={(cur - 1) * limit}
-          rows={rows.slice((cur - 1) * limit, cur * limit)}
-          rowKey={(r: MonthlyRow) => r.id}
-          onRowClick={(r: MonthlyRow) => update({ open: r.id, page: cur })}
-          minWidth={2200}
-          empty={
-            <EmptyState
-              icon={Boolean(values.q || boxCount) ? 'search' : 'calendar'}
-              title={`No ${funding === 'Full Funding' ? 'FFM' : 'SF'} monthly EOD records for ${monthLabel(month)}`}
-              description={
-                inModel.length
-                  ? 'Add the month’s balance positions with “Add Record”, or change the filters.'
-                  : 'No sites on this funding model.'
-              }
-              action={addButton()}
-            />
-          }
-          columns={[
-            {
-              key: 'sn',
-              header: 'S.N.',
-              align: 'center',
-              headerClassName: `${YELLOW} !min-w-0`,
-              cell: (r: MonthlyRow) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span>,
-            },
-            {
-              key: 'atm',
-              header: 'ATM ID',
-              headerClassName: YELLOW,
-              cell: (r: MonthlyRow) => (
-                // client UAT 16.12.2026: "click on ATM ID then data history will open"
-                <button
-                  type="button"
-                  className="font-semibold whitespace-nowrap text-brand-600 underline decoration-dotted underline-offset-2 hover:text-brand-700"
-                  title={`${r.atmId} · ${fundTypeLabel(r.funding, r.machineType)} — open the monthly EOD history`}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setHist(r)
-                  }}
-                >
-                  {r.atmId}
-                </button>
-              ),
-            },
-            {
-              key: 'fr',
-              header: 'FR Name',
-              headerClassName: YELLOW,
-              cell: (r: MonthlyRow) => (
-                <span className="block max-w-[12rem] truncate font-medium" title={`${r.franchiseName} · ${r.siteId}`}>
-                  {r.franchiseName}
-                </span>
-              ),
-            },
-            ...cols.map((c) => ({
-              key: c.key,
-              group: c.group,
-              header: c.header,
-              align: 'right',
-              headerClassName: YELLOW,
-              cell: (r: MonthlyRow) => <ReportCell c={c} b={r.meta.balances} />,
-            })),
-            { key: 'st', header: 'Status', headerClassName: YELLOW, cell: (r: MonthlyRow) => <StatusBadge value={r.status} /> },
-            {
-              key: 'act',
-              header: 'Actions',
-              className: PIN_ACTIONS.className,
-              headerClassName: `${YELLOW} ${PIN_ACTIONS.headerClassName}`,
-              cell: (r: MonthlyRow) => (
-                <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <Button size="sm" icon="eye" title="View" onClick={() => update({ open: r.id, page: cur })} variant="brand-outline">
-                    View
-                  </Button>
-                  {canEdit && !r.meta.verifiedBy ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon={hasBalances(r) ? 'edit' : 'plus'}
-                      title={hasBalances(r) ? 'Edit Record' : 'Add Record'}
-                      onClick={() => setForm({ row: r })}
-                    >
-                      {hasBalances(r) ? 'Edit' : 'Add'}
+        <>
+          <DataTable
+            numberFrom={(cur - 1) * limit}
+            rows={rows.slice((cur - 1) * limit, cur * limit)}
+            rowKey={(r: MonthlyRow) => r.id}
+            onRowClick={(r: MonthlyRow) => update({ open: r.id, page: cur })}
+            minWidth={2200}
+            empty={
+              <EmptyState
+                icon={Boolean(values.q || boxCount) ? 'search' : 'calendar'}
+                title={`No ${funding === 'Full Funding' ? 'FFM' : 'SF'} monthly EOD records for ${monthLabel(month)}`}
+                description={
+                  inModel.length
+                    ? 'Add the month’s balance positions with “Add Record”, or change the filters.'
+                    : 'No sites on this funding model.'
+                }
+                action={addButton()}
+              />
+            }
+            columns={[
+              {
+                key: 'sn',
+                header: 'S.N.',
+                align: 'center',
+                headerClassName: `${YELLOW} !min-w-0`,
+                cell: (r: MonthlyRow) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span>,
+              },
+              {
+                key: 'atm',
+                header: 'ATM ID',
+                headerClassName: YELLOW,
+                cell: (r: MonthlyRow) => (
+                  // client UAT 16.12.2026: "click on ATM ID then data history will open"
+                  <button
+                    type="button"
+                    className="font-semibold whitespace-nowrap text-brand-600 underline decoration-dotted underline-offset-2 hover:text-brand-700"
+                    title={`${r.atmId} · ${fundTypeLabel(r.funding, r.machineType)} — open the monthly EOD history`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setHist(r)
+                    }}
+                  >
+                    {r.atmId}
+                  </button>
+                ),
+              },
+              {
+                key: 'fr',
+                header: 'FR Name',
+                headerClassName: YELLOW,
+                cell: (r: MonthlyRow) => (
+                  <span className="block max-w-[12rem] truncate font-medium" title={`${r.franchiseName} · ${r.siteId}`}>
+                    {r.franchiseName}
+                  </span>
+                ),
+              },
+              ...cols.map((c) => ({
+                key: c.key,
+                group: c.group,
+                header: c.header,
+                align: 'right',
+                headerClassName: YELLOW,
+                cell: (r: MonthlyRow) => <ReportCell c={c} b={r.meta.balances} />,
+              })),
+              { key: 'st', header: 'Status', headerClassName: YELLOW, cell: (r: MonthlyRow) => <StatusBadge value={r.status} /> },
+              {
+                key: 'act',
+                header: 'Actions',
+                className: PIN_ACTIONS.className,
+                headerClassName: `${YELLOW} ${PIN_ACTIONS.headerClassName}`,
+                cell: (r: MonthlyRow) => (
+                  <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <Button size="sm" icon="eye" title="View" onClick={() => update({ open: r.id, page: cur })} variant="brand-outline">
+                      View
                     </Button>
-                  ) : null}
-                  {canEdit && !r.meta.verifiedBy && hasBalances(r) ? (
-                    <Button size="sm" icon="trash" title="Delete Record" onClick={() => setDelRow(r)} variant="danger-outline">
-                      Delete
-                    </Button>
-                  ) : null}
-                </span>
-              ),
-            },
-          ]}
-        />
-        {rows.length ? (
-          <Pagination page={cur} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
+                    {canEdit && !r.meta.verifiedBy ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={hasBalances(r) ? 'edit' : 'plus'}
+                        title={hasBalances(r) ? 'Edit Record' : 'Add Record'}
+                        onClick={() => setForm({ row: r })}
+                      >
+                        {hasBalances(r) ? 'Edit' : 'Add'}
+                      </Button>
+                    ) : null}
+                    {canEdit && !r.meta.verifiedBy && hasBalances(r) ? (
+                      <Button size="sm" icon="trash" title="Delete Record" onClick={() => setDelRow(r)} variant="danger-outline">
+                        Delete
+                      </Button>
+                    ) : null}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          {rows.length ? (
+            <Pagination page={cur} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          ) : null}
+        </>
       </Card>
       <RolesModal open={roles} modules={['Monthly EOD']} onClose={() => setRoles(false)} />
       {form ? <RecordModal row={form.row} funding={funding} month={month} onClose={() => setForm(null)} /> : null}
@@ -639,24 +676,33 @@ function MonthlyDetail({ row, rights, onClose }: { row: MonthlyRow; rights: OpsR
                   </span>
                 ),
               },
-              {
-                key: 'act',
-                header: 'Actions',
-                ...PIN_ACTIONS,
-                cell: (d: MonthlyRow['days'][number]) =>
-                  canFix && !row.meta.verifiedBy && (d.mismatch || d.corrected) ? (
-                    <span className="flex gap-1">
-                      <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
-                        Correct
-                      </Button>
-                      {d.mismatch ? (
-                        <Button variant="success-outline" size="sm" icon="check" onClick={() => setEdit({ date: d.date, mode: 'accept' })}>
-                          Accept Δ
-                        </Button>
-                      ) : null}
-                    </span>
-                  ) : null,
-              },
+              ...(isReportView()
+                ? []
+                : [
+                    {
+                      key: 'act',
+                      header: 'Actions',
+                      ...PIN_ACTIONS,
+                      cell: (d: MonthlyRow['days'][number]) =>
+                        canFix && !row.meta.verifiedBy && (d.mismatch || d.corrected) ? (
+                          <span className="flex gap-1">
+                            <Button size="sm" variant="edit-outline" icon="edit" onClick={() => setEdit({ date: d.date, mode: 'correct' })}>
+                              Correct
+                            </Button>
+                            {d.mismatch ? (
+                              <Button
+                                variant="success-outline"
+                                size="sm"
+                                icon="check"
+                                onClick={() => setEdit({ date: d.date, mode: 'accept' })}
+                              >
+                                Accept Δ
+                              </Button>
+                            ) : null}
+                          </span>
+                        ) : null,
+                    },
+                  ]),
             ]}
           />
         </div>

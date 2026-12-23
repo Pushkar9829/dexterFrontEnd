@@ -1,6 +1,7 @@
 // CBR (cash balance report) — Consolidated Datewise CBR (75:5628), Daily CBR (75:5629 / 208:11219),
 // CBR EOD Summary (209:12015) and Daily CBR mobile (75:5631).
 // The daily denomination-wise record is the single source of truth; consolidated rows are derived from it.
+import { isReportView } from '@/lib/reportView'
 import { createStore } from '@/lib/store'
 import { SITES, getSite, rng, dmy, type CbrSite } from './cbrSites'
 import { siteStore, siteByAtm, categoryStore, type Site } from './network'
@@ -1159,7 +1160,7 @@ export const cbrMaster = makeCashMaster('CBR', 'dexter.cbr.master.v1')
 /** Role gates (Operations §17). Frontend only; the backend must enforce the same. */
 export const CHECKER_ROLES: Role[] = ['Super Admin', 'Admin', 'Sub-Admin', 'Operations Team']
 export const APPROVER_ROLES: Role[] = ['Super Admin', 'Admin']
-export const canVerifyRole = (r: Role) => CHECKER_ROLES.includes(r)
-export const canApproveRole = (r: Role) => APPROVER_ROLES.includes(r)
+export const canVerifyRole = (r: Role) => !isReportView() && CHECKER_ROLES.includes(r)
+export const canApproveRole = (r: Role) => !isReportView() && APPROVER_ROLES.includes(r)
 export const canCreateRole = (r: Role) =>
-  !['MIS Team', 'Finance Team', 'Legal Team', 'Engineer', 'Project Team', 'Project Head'].includes(r)
+  !isReportView() && !['MIS Team', 'Finance Team', 'Legal Team', 'Engineer', 'Project Team', 'Project Head'].includes(r)

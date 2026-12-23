@@ -1,5 +1,7 @@
 // EOD (Routine and Cash Audit, CRM machines): one list with the daily queues as tabs. Replaces the EOD hub,
 // the EOD master (/operations/eod/crm) and the exception review queue (/operations/eod/exceptions).
+import { isReportView } from '@/lib/reportView'
+import { EodDocketMis } from './EodDocketMis'
 import { useMemo, useState } from 'react'
 import { EOD_PAGES, PageSwitch } from '@/shell/PageSwitch'
 import { useNavigate } from 'react-router-dom'
@@ -87,7 +89,12 @@ const BOX = ['atm', 'docket', 'franchise', 'mobile', 'funding', 'purpose', 'slip
 type BoxKey = (typeof BOX)[number]
 const NO_BOX = Object.fromEntries(BOX.map((k) => [k, ''])) as Record<BoxKey, string>
 
+/** In MIS & Reports the list opens as a view-only report of every request (EodDocketMis). */
 export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string }) {
+  return isReportView() ? <EodDocketMis /> : <EodDesk defaultTab={defaultTab} />
+}
+
+function EodDesk({ defaultTab }: { defaultTab: string }) {
   const { records } = useEod()
   const load = eodLoader.use()
   const rights = useEodRights()
@@ -207,19 +214,23 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
         ]}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
-              Refresh
-            </Button>
-            {rights.create ? (
+            {
               <>
-                <Button variant="secondary" size="sm" icon="check" onClick={() => setNcr(true)}>
-                  Mark EOD done (NCR / Perto)
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
+                  Refresh
                 </Button>
-                <Button size="sm" icon="plus" onClick={() => navigate('/operations/crm-eod-request/new')}>
-                  New Docket
-                </Button>
+                {rights.create ? (
+                  <>
+                    <Button variant="secondary" size="sm" icon="check" onClick={() => setNcr(true)}>
+                      Mark EOD done (NCR / Perto)
+                    </Button>
+                    <Button size="sm" icon="plus" onClick={() => navigate('/operations/crm-eod-request/new')}>
+                      New Docket
+                    </Button>
+                  </>
+                ) : null}
               </>
-            ) : null}
+            }
           </>
         }
       />
@@ -338,192 +349,194 @@ export default function EodList({ defaultTab = 'verify' }: { defaultTab?: string
             </span>
           ) : null}
         </ListBar>
-        {load.error && records.length ? (
-          <Alert
-            tone="error"
-            className="m-3 mb-0 shrink-0"
-            action={
-              <Button size="sm" variant="secondary" icon="refresh" onClick={() => void eodLoader.reload()}>
-                Retry
-              </Button>
-            }
-          >
-            Could not refresh the EOD requests: {load.error}. Showing the last loaded data.
-          </Alert>
-        ) : null}
-        {load.error && !records.length ? (
-          <ErrorState message={load.error} onRetry={() => void eodLoader.reload()} />
-        ) : (
-          <DataTable
-            numberFrom={(page - 1) * limit}
-            loading={load.loading && !records.length}
-            rows={pageRows}
-            rowKey={(r: EodRecord) => r.id}
-            onRowClick={(r: EodRecord) => navigate(`/operations/crm-eod-request/record/${r.id}`)}
-            minWidth={1460}
-            empty={
-              <EmptyState
-                icon={filtered ? 'search' : 'listChecks'}
-                title={filtered ? 'No matching EOD requests' : `Nothing in “${tab.label.toLowerCase()}”`}
-                description={
-                  filtered
-                    ? 'Try another search or filter.'
-                    : 'Requests raised by franchises from the mobile app, or by CRM in exceptional cases, show up here.'
-                }
-                action={
-                  filtered ? (
-                    <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
-                      Clear filters
-                    </Button>
-                  ) : tab.value !== 'all' ? (
-                    <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
-                      Show all requests
-                    </Button>
-                  ) : null
-                }
-              />
-            }
-            // client UAT 16.12.2026 (Table 05) columns; the exception decision (exception tabs) and actions follow.
-            columns={[
-              {
-                key: 'sn',
-                header: 'S.N.',
-                align: 'center',
-                cell: (r: EodRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span>,
-              },
-              {
-                key: 'date',
-                header: sortHead('Date', 'date'),
-                cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span>,
-              },
-              {
-                key: 'atm',
-                header: sortHead('ATM ID', 'atm'),
-                cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span>,
-              },
-              {
-                key: 'fr',
-                header: sortHead('FR Name', 'franchise'),
-                cell: (r: EodRecord) => (
-                  <span className="block max-w-[12rem] truncate" title={r.franchiseName}>
-                    {r.franchiseName}
-                  </span>
-                ),
-              },
-              {
-                key: 'mob',
-                header: sortHead('Mobile', 'mobile'),
-                cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span>,
-              },
-              {
-                key: 'dk',
-                header: sortHead('Docket No.', 'docket'),
-                cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span>,
-              },
-              {
-                key: 'pur',
-                header: sortHead('EOD Type', 'purpose'),
-                cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge>,
-              },
-              {
-                key: 'amt',
-                header: sortHead('EOD Amount', 'amount'),
-                align: 'right',
-                cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{inr(eodAmountOf(r))}</span>,
-              },
-              {
-                key: 'rmk',
-                header: sortHead('Remark', 'remark'),
-                cell: (r: EodRecord) => (
-                  <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>
-                    {r.remark || '—'}
-                  </span>
-                ),
-              },
-              ...(exceptionTab
-                ? [
-                    {
-                      key: 'dec',
-                      header: tab.value === 'returned' ? 'Return reason' : 'Decision',
-                      cell: (r: EodRecord) =>
-                        (() => {
-                          const t =
-                            tab.value === 'returned'
-                              ? (r.trail.returnReason ?? '—')
-                              : r.rule.decision
-                                ? `${r.rule.decision} by ${r.rule.reviewedBy}: ${r.rule.remark}`
-                                : `Pending · submitted ${when(r.trail.submittedAt)}`
-                          return (
-                            <span className="block max-w-[16rem] truncate text-xs text-ink-soft" title={t}>
-                              {t}
-                            </span>
-                          )
-                        })(),
-                    },
-                  ]
-                : []),
-              {
-                key: 'act',
-                header: 'Actions',
-                ...PIN_ACTIONS,
-                cell: (r: EodRecord) => {
-                  const view = (
-                    <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        size="sm"
-                        icon="eye"
-                        title="View / Edit Docket"
-                        onClick={() => navigate(`/operations/crm-eod-request/record/${r.id}`)}
-                        variant="brand-outline"
-                      >
-                        View
+        <>
+          {load.error && records.length ? (
+            <Alert
+              tone="error"
+              className="m-3 mb-0 shrink-0"
+              action={
+                <Button size="sm" variant="secondary" icon="refresh" onClick={() => void eodLoader.reload()}>
+                  Retry
+                </Button>
+              }
+            >
+              Could not refresh the EOD requests: {load.error}. Showing the last loaded data.
+            </Alert>
+          ) : null}
+          {load.error && !records.length ? (
+            <ErrorState message={load.error} onRetry={() => void eodLoader.reload()} />
+          ) : (
+            <DataTable
+              numberFrom={(page - 1) * limit}
+              loading={load.loading && !records.length}
+              rows={pageRows}
+              rowKey={(r: EodRecord) => r.id}
+              onRowClick={(r: EodRecord) => navigate(`/operations/crm-eod-request/record/${r.id}`)}
+              minWidth={1460}
+              empty={
+                <EmptyState
+                  icon={filtered ? 'search' : 'listChecks'}
+                  title={filtered ? 'No matching EOD requests' : `Nothing in “${tab.label.toLowerCase()}”`}
+                  description={
+                    filtered
+                      ? 'Try another search or filter.'
+                      : 'Requests raised by franchises from the mobile app, or by CRM in exceptional cases, show up here.'
+                  }
+                  action={
+                    filtered ? (
+                      <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
+                        Clear filters
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="download"
-                        title="Download Docket Data"
-                        onClick={() => exportCrmEodCsv([r], `crm-eod-${r.id}`)}
-                      >
-                        Download
+                    ) : tab.value !== 'all' ? (
+                      <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
+                        Show all requests
                       </Button>
-                    </span>
-                  )
-                  if (r.stage !== 'Exception Review' || !rights.verify) return view
-                  const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
-                  return (
-                    <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                      {view}
-                      <Button
-                        variant="success-outline"
-                        size="sm"
-                        icon="check"
-                        disabled={own}
-                        title={own ? 'You submitted this request (maker-checker)' : undefined}
-                        onClick={() => setAct({ r, d: 'Cleared' })}
-                      >
-                        Clear
-                      </Button>
-                      <Button
-                        size="sm"
-                        icon="arrowLeft"
-                        disabled={own}
-                        title={own ? 'You submitted this request (maker-checker)' : undefined}
-                        onClick={() => setAct({ r, d: 'Returned' })}
-                        variant="edit-outline"
-                      >
-                        Return
-                      </Button>
-                    </span>
-                  )
+                    ) : null
+                  }
+                />
+              }
+              // client UAT 16.12.2026 (Table 05) columns; the exception decision (exception tabs) and actions follow.
+              columns={[
+                {
+                  key: 'sn',
+                  header: 'S.N.',
+                  align: 'center',
+                  cell: (r: EodRecord) => <span className="tabular-nums text-muted">{rows.indexOf(r) + 1}</span>,
                 },
-              },
-            ]}
-          />
-        )}
-        {rows.length > 0 ? (
-          <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
+                {
+                  key: 'date',
+                  header: sortHead('Date', 'date'),
+                  cell: (r: EodRecord) => <span className="whitespace-nowrap">{day(r.eodDate)}</span>,
+                },
+                {
+                  key: 'atm',
+                  header: sortHead('ATM ID', 'atm'),
+                  cell: (r: EodRecord) => <span className="font-medium whitespace-nowrap text-brand-700">{r.atmId}</span>,
+                },
+                {
+                  key: 'fr',
+                  header: sortHead('FR Name', 'franchise'),
+                  cell: (r: EodRecord) => (
+                    <span className="block max-w-[12rem] truncate" title={r.franchiseName}>
+                      {r.franchiseName}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'mob',
+                  header: sortHead('Mobile', 'mobile'),
+                  cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.mobileNo || '—'}</span>,
+                },
+                {
+                  key: 'dk',
+                  header: sortHead('Docket No.', 'docket'),
+                  cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{r.docket?.no ?? '—'}</span>,
+                },
+                {
+                  key: 'pur',
+                  header: sortHead('EOD Type', 'purpose'),
+                  cell: (r: EodRecord) => <Badge tone={r.type === 'Routine' ? 'sky' : 'warning'}>{purposeOf(r)}</Badge>,
+                },
+                {
+                  key: 'amt',
+                  header: sortHead('EOD Amount', 'amount'),
+                  align: 'right',
+                  cell: (r: EodRecord) => <span className="whitespace-nowrap tabular-nums">{inr(eodAmountOf(r))}</span>,
+                },
+                {
+                  key: 'rmk',
+                  header: sortHead('Remark', 'remark'),
+                  cell: (r: EodRecord) => (
+                    <span className="block max-w-[12rem] truncate text-xs" title={r.remark}>
+                      {r.remark || '—'}
+                    </span>
+                  ),
+                },
+                ...(exceptionTab
+                  ? [
+                      {
+                        key: 'dec',
+                        header: tab.value === 'returned' ? 'Return reason' : 'Decision',
+                        cell: (r: EodRecord) =>
+                          (() => {
+                            const t =
+                              tab.value === 'returned'
+                                ? (r.trail.returnReason ?? '—')
+                                : r.rule.decision
+                                  ? `${r.rule.decision} by ${r.rule.reviewedBy}: ${r.rule.remark}`
+                                  : `Pending · submitted ${when(r.trail.submittedAt)}`
+                            return (
+                              <span className="block max-w-[16rem] truncate text-xs text-ink-soft" title={t}>
+                                {t}
+                              </span>
+                            )
+                          })(),
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'act',
+                  header: 'Actions',
+                  ...PIN_ACTIONS,
+                  cell: (r: EodRecord) => {
+                    const view = (
+                      <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          size="sm"
+                          icon="eye"
+                          title="View / Edit Docket"
+                          onClick={() => navigate(`/operations/crm-eod-request/record/${r.id}`)}
+                          variant="brand-outline"
+                        >
+                          View
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon="download"
+                          title="Download Docket Data"
+                          onClick={() => exportCrmEodCsv([r], `crm-eod-${r.id}`)}
+                        >
+                          Download
+                        </Button>
+                      </span>
+                    )
+                    if (r.stage !== 'Exception Review' || !rights.verify) return view
+                    const own = [r.trail.createdBy, r.trail.submittedBy].includes(actorName())
+                    return (
+                      <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        {view}
+                        <Button
+                          variant="success-outline"
+                          size="sm"
+                          icon="check"
+                          disabled={own}
+                          title={own ? 'You submitted this request (maker-checker)' : undefined}
+                          onClick={() => setAct({ r, d: 'Cleared' })}
+                        >
+                          Clear
+                        </Button>
+                        <Button
+                          size="sm"
+                          icon="arrowLeft"
+                          disabled={own}
+                          title={own ? 'You submitted this request (maker-checker)' : undefined}
+                          onClick={() => setAct({ r, d: 'Returned' })}
+                          variant="edit-outline"
+                        >
+                          Return
+                        </Button>
+                      </span>
+                    )
+                  },
+                },
+              ]}
+            />
+          )}
+          {rows.length > 0 ? (
+            <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          ) : null}
+        </>
       </Card>
 
       <ReasonDialog

@@ -5,23 +5,24 @@ import { Tabs } from '@/ds/kit'
 import { Table } from '@/ds/Table'
 
 const TYPE = [
-  ['text-stat', 'KPI numbers', '22px · 700', 'text-stat font-bold'],
-  ['text-page', 'Record and page headings', '18px · 700', 'text-page font-bold'],
-  ['text-title', 'Card and popup titles', '15px · 700', 'text-title font-bold'],
-  ['text-body', 'Table cells, values, inputs, buttons', '13px · 400', 'text-body'],
-  ['text-label', 'Field labels, meta lines, small buttons', '12px · 500', 'text-label font-medium'],
-  ['text-caption', 'Table headers, badges, hints', '11px · 400 to 700', 'text-caption'],
+  ['text-stat', 'KPI numbers', '24px · 700', 'text-stat font-bold'],
+  ['text-page', 'Record and page headings', '20px · 700', 'text-page font-bold'],
+  ['text-title', 'Card and popup titles', '16px · 700', 'text-title font-bold'],
+  ['text-body', 'Table cells, values, inputs, buttons', '14px · 400', 'text-body'],
+  ['text-label', 'Field labels, meta lines, small buttons', '13px · 500', 'text-label font-medium'],
+  ['text-caption', 'Table headers, badges, hints', '12px · 400 to 700', 'text-caption'],
 ] as const
 
 const COLOURS = [
-  ['Brand', 'main button', 'bg-brand-600', '#1e3f95'],
-  ['Brand tint', 'selected row', 'bg-brand-50', '#eaf0fb'],
+  ['Brand', 'main button', 'bg-brand-600', '#243d8f'],
+  ['Brand tint', 'selected row', 'bg-brand-50', '#eef1fa'],
+  ['Logo red', 'open menu mark', 'bg-logo-red', '#ee2022'],
   ['Text', 'main text', 'bg-ink', '#101828'],
-  ['Muted', 'hints, meta', 'bg-muted', '#667085'],
+  ['Muted', 'hints, meta', 'bg-muted', '#475467'],
   ['Line', 'borders', 'bg-line', '#d9e0ec'],
   ['Success', 'approve', 'bg-success-700', '#047857'],
   ['Warning', 'edit', 'bg-warning-700', '#b45309'],
-  ['Danger', 'cancel, risky', 'bg-danger-700', '#b91c1c'],
+  ['Danger', 'cancel, risky', 'bg-danger-700', '#b3161a'],
 ] as const
 
 const BUTTONS = [
@@ -88,7 +89,7 @@ export default function DesignSystem() {
         breadcrumbs={[{ label: 'System Configuration', to: '/section/system-configuration' }, { label: 'Design system' }]}
       />
       <Card>
-        <CardHeader title="Text sizes · Inter" />
+        <CardHeader title="Text sizes · IBM Plex Sans" />
         <div className="divide-y divide-line">
           {TYPE.map(([token, use, spec, cls]) => (
             <div key={token} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
@@ -102,7 +103,7 @@ export default function DesignSystem() {
       </Card>
       <Card>
         <CardHeader title="Colours" />
-        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 xl:grid-cols-8">
+        <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 xl:grid-cols-9">
           {COLOURS.map(([name, use, cls, hex]) => (
             <div key={name}>
               <div className={`h-10 rounded-lg border border-line ${cls}`} />

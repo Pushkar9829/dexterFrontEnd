@@ -218,12 +218,12 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
         icon={<Banknote size={15} />}
         title="Release & UTR"
         right={
-          <span className="text-[11px] text-muted">
+          <span className="text-caption text-muted">
             {selected.length ? `${selected.length} selected` : 'Actions apply to all lines when none selected'}
           </span>
         }
       />
-      <div className="flex flex-wrap gap-2 px-1 text-[11px]">
+      <div className="flex flex-wrap gap-2 px-1 text-caption">
         {(['Ready', 'Released', 'Failed', 'On Hold'] as PayState[]).map((p) => (
           <Badge key={p} tone={PAY_TONE[p]}>
             {p}: {pays[p] ?? 0}
@@ -237,19 +237,19 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
         ))}
       </div>
       {batch.status === 'On Hold' && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">
           Batch is on hold — release the hold to continue payment.
         </p>
       )}
       {(isMaker || isAdjuster) && (
-        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-800">
+        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-label text-red-800">
           <b>You cannot release this batch</b> (segregation of duties):{' '}
           {isMaker ? 'you created or submitted it' : 'you requested an adjustment on one of its lines'} — another checker must release it.
           The server refuses the release with “Maker-checker”.
         </p>
       )}
       {pendingAdjLines > 0 && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-label text-amber-800">
           {pendingAdjLines} line(s) have an adjustment awaiting approval — they are held (not released) until the adjustment is approved or
           rejected.
         </p>
@@ -320,7 +320,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
       </div>
       <div className="overflow-hidden rounded-lg border border-line">
         <div className="scroll-thin overflow-x-auto">
-          <table className="w-full min-w-[900px] border-collapse">
+          <table className="pin-sn-id w-full min-w-[900px] border-collapse">
             <thead>
               <tr className={theadRow}>
                 <th className={thCls}>
@@ -359,7 +359,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                     <td className={tdCls}>
                       <Badge tone={PAY_TONE[r.pay]}>{r.pay}</Badge>
                       {r.pay === 'Failed' && (
-                        <div className="mt-1 max-w-[260px] text-[10.5px] leading-snug text-ink-2">
+                        <div className="mt-1 max-w-[260px] text-caption leading-snug text-ink-2">
                           {r.failReason && (
                             <div title={r.failReason} className="truncate">
                               Reason: {r.failReason}
@@ -374,7 +374,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                                 can('Approve') && (
                                   <button
                                     type="button"
-                                    className="font-semibold text-[#0066FF]"
+                                    className="font-semibold text-brand-600"
                                     onClick={() => setConfirmFor({ line: l, reason: '', error: '' })}
                                   >
                                     Confirm failure
@@ -391,12 +391,12 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                         </div>
                       )}
                       {r.pay === 'On Hold' && r.holdReason && (
-                        <div className="mt-1 max-w-[260px] truncate text-[10.5px] text-amber-800" title={r.holdReason}>
+                        <div className="mt-1 max-w-[260px] truncate text-caption text-amber-800" title={r.holdReason}>
                           {r.holdReason}
                         </div>
                       )}
                       {r.pay === 'On Hold' && r.manualHold && r.holdBy === me && (
-                        <div className="mt-0.5 text-[10.5px] text-muted">you held it — another user must release</div>
+                        <div className="mt-0.5 text-caption text-muted">you held it — another user must release</div>
                       )}
                     </td>
                     <td className={tdCls}>
@@ -411,14 +411,14 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
                               const v = e.target.value.toUpperCase()
                               setUtrDraft((d) => ({ ...d, [l.id]: v }))
                             }}
-                            className="h-7 w-36 rounded border border-line px-2 text-[11.5px] outline-none focus:border-primary"
+                            className="h-7 w-36 rounded border border-line px-2 text-label outline-none focus:border-primary"
                           />
-                          <button type="button" onClick={() => saveUtr(l)} className="text-[11px] font-semibold text-[#0066FF]">
+                          <button type="button" onClick={() => saveUtr(l)} className="text-caption font-semibold text-brand-600">
                             Save
                           </button>
                         </span>
                       ) : (
-                        <span className="font-mono text-[11px]">{r.utr ?? '—'}</span>
+                        <span className="font-mono text-caption">{r.utr ?? '—'}</span>
                       )}
                     </td>
                     <td className={tdCls}>
@@ -459,7 +459,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             </>
           }
         >
-          <label htmlFor="fail-reason" className="mb-1.5 block text-[11px] font-semibold">
+          <label htmlFor="fail-reason" className="mb-1.5 block text-caption font-semibold">
             Reason (required — e.g. bank return reason) *
           </label>
           <textarea
@@ -468,9 +468,9 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             maxLength={300}
             rows={3}
             onChange={(e) => setFailOpen({ reason: e.target.value, error: '' })}
-            className="w-full rounded-md border border-line p-2 text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line p-2 text-label outline-none focus:border-primary"
           />
-          {failOpen.error && <p className="mt-1 text-[11.5px] text-red-600">{failOpen.error}</p>}
+          {failOpen.error && <p className="mt-1 text-label text-red-600">{failOpen.error}</p>}
         </Modal>
       )}
       {holdOpen && (
@@ -489,7 +489,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             </>
           }
         >
-          <label htmlFor="hold-reason" className="mb-1.5 block text-[11px] font-semibold">
+          <label htmlFor="hold-reason" className="mb-1.5 block text-caption font-semibold">
             Reason (required) *
           </label>
           <textarea
@@ -498,9 +498,9 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             maxLength={500}
             rows={3}
             onChange={(e) => setHoldOpen({ reason: e.target.value, error: '' })}
-            className="w-full rounded-md border border-line p-2 text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line p-2 text-label outline-none focus:border-primary"
           />
-          {holdOpen.error && <p className="mt-1 text-[11.5px] text-red-600">{holdOpen.error}</p>}
+          {holdOpen.error && <p className="mt-1 text-label text-red-600">{holdOpen.error}</p>}
         </Modal>
       )}
       {confirmFor && (
@@ -519,7 +519,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             </>
           }
         >
-          <label htmlFor="confirm-reason" className="mb-1.5 block text-[11px] font-semibold">
+          <label htmlFor="confirm-reason" className="mb-1.5 block text-caption font-semibold">
             Confirmation note (required) *
           </label>
           <textarea
@@ -528,9 +528,9 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             maxLength={500}
             rows={3}
             onChange={(e) => setConfirmFor({ ...confirmFor, reason: e.target.value, error: '' })}
-            className="w-full rounded-md border border-line p-2 text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line p-2 text-label outline-none focus:border-primary"
           />
-          {confirmFor.error && <p className="mt-1 text-[11.5px] text-red-600">{confirmFor.error}</p>}
+          {confirmFor.error && <p className="mt-1 text-label text-red-600">{confirmFor.error}</p>}
         </Modal>
       )}
       {bulkOpen && (
@@ -552,7 +552,7 @@ export function ReleasePanel({ batch }: { batch: PayoutBatch }) {
             onChange={(e) => setBulk(e.target.value)}
             rows={8}
             placeholder={'MPZA1234, HDFCN26100512345\nMPZA1235, HDFCN26100512346'}
-            className="w-full rounded-md border border-line p-2 font-mono text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line p-2 font-mono text-label outline-none focus:border-primary"
           />
         </Modal>
       )}

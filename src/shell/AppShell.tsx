@@ -10,6 +10,8 @@ import { toast } from '@/lib/toast'
 import { DeskFrame } from './DeskFrame'
 import { PageBoundary } from './PageBoundary'
 import { filterNav, pageGate } from './access'
+import { ReportLinks } from '@/lib/reportAddress'
+import { isFormPath, isReportView } from '@/lib/reportView'
 import { engineActive } from '@/lib/access'
 import { opsMeLoader } from '@/modules/operations/eod/access'
 import { opsMeStore, usePermState } from '@/modules/operations/intel/opsPerms'
@@ -154,7 +156,15 @@ export function AppShell() {
         <DeskFrame label={label} groups={groups}>
           {/* Same access rules and copy protection as the current app. */}
           <div className={can('Copy', role) ? 'contents' : 'contents select-none'}>
-            {blocked ? (
+            {isReportView() && isFormPath(pathname) ? (
+              <Card>
+                <EmptyState
+                  icon="eye"
+                  title="Reports are view-only"
+                  description="Open this register from its own section to add or edit a record."
+                />
+              </Card>
+            ) : blocked ? (
               <Card>
                 <EmptyState icon="lock" title="Not available for your role" description={blocked} />
               </Card>
@@ -163,8 +173,10 @@ export function AppShell() {
               // the page re-reads the rules; in legacy mode (default) the key never changes.
               // Suspense sits outside the key: the menu shows at once, and the old page stays until the next one is ready.
               <Suspense fallback={<Loading />}>
-                <PageBoundary key={`${pathname}|${enforced ? 'new' : 'legacy'}`}>
-                  <Outlet />
+                <PageBoundary key={`${pathname}|${enforced ? 'new' : 'legacy'}|${isReportView() ? 'report' : ''}`}>
+                  <ReportLinks>
+                    <Outlet />
+                  </ReportLinks>
                 </PageBoundary>
               </Suspense>
             )}

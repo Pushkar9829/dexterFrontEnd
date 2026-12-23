@@ -1,3 +1,4 @@
+import { isReportView } from '@/lib/reportView'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { get, patch } from '@/lib/api'
@@ -183,12 +184,14 @@ export function RelatedPanel({ m, thread, canLink, onChange }: { m: Mail; thread
               <p className="mt-2 text-label text-muted">No complaint or task with this id that your role can open.</p>
             )}
             <div className="mt-2 flex flex-wrap gap-2">
-              <Link
-                to={composeHref(undefined, undefined, { tracker: link.refId, module: link.module })}
-                className="text-label text-brand-700 hover:underline"
-              >
-                New mail on this record
-              </Link>
+              {isReportView() ? null : (
+                <Link
+                  to={composeHref(undefined, undefined, { tracker: link.refId, module: link.module })}
+                  className="text-label text-brand-700 hover:underline"
+                >
+                  New mail on this record
+                </Link>
+              )}
               {canLink && m.folder !== 'drafts' ? (
                 <button
                   type="button"
@@ -303,7 +306,7 @@ export function AssistantPanel({ m, thread, canReply }: { m: Mail; thread: Mail[
           >
             Summarise thread
           </Button>
-          {m.folder !== 'drafts' ? (
+          {m.folder !== 'drafts' && !isReportView() ? (
             <Button
               size="sm"
               variant="secondary"

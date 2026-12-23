@@ -61,8 +61,8 @@ import { currentUserName } from '@/lib/auth'
 
 type Filters = { atm: string; site: string; fr: string; status: '' | ReconStatus }
 const NO_F: Filters = { atm: '', site: '', fr: '', status: '' }
-const sel = 'h-9 w-full rounded-md border border-line bg-white px-[11px] text-[12.5px] text-ink outline-none focus:border-primary'
-const lbl = 'mb-1.5 block text-[11px] font-semibold text-ink'
+const sel = 'h-9 w-full rounded-md border border-line bg-white px-[11px] text-label text-ink outline-none focus:border-primary'
+const lbl = 'mb-1.5 block text-caption font-semibold text-ink'
 
 export function AutoPanel({ details, setDetails }: { details: Details; setDetails: (p: Partial<Details>) => void }) {
   useRole()
@@ -304,7 +304,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                 value={draft.fr}
                 placeholder="Search Franchisee..."
                 onChange={(e) => setDraft((d) => ({ ...d, fr: e.target.value }))}
-                className="w-full bg-transparent text-[12.5px] outline-none"
+                className="w-full bg-transparent text-label outline-none"
               />
             </div>
           </div>
@@ -355,7 +355,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
       {!batch && (
         <Panel>
           <SectionBar icon={<Plus size={15} />} title="Create Auto Reconciliation batch" />
-          <p className="px-1 text-[12px] text-muted">
+          <p className="px-1 text-label text-muted">
             {details.month ? `No Auto Reconciliation batch for ${monthLabel(details.month)} yet.` : 'Select a payout month.'} The engine
             calculates every ATM found in that month's Manual and File-Based batches (file transaction data first, else manual).
           </p>
@@ -370,7 +370,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                 value={createName}
                 onChange={(e) => setNewName(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
               />
-              {batchNameTaken(createName) && <p className="mt-1 text-[11px] text-brand-red">Batch name already exists</p>}
+              {batchNameTaken(createName) && <p className="mt-1 text-caption text-brand-red">Batch name already exists</p>}
             </div>
             <div>
               <label htmlFor="ar-vert" className={lbl}>
@@ -408,18 +408,18 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
               ['Auto net (₹)', amt(rows.reduce((s, r) => s + (r.auto ?? 0), 0)), 'text-primary'],
             ].map(([k, v, c]) => (
               <div key={k as string} className="rounded-xl border border-line bg-white px-3 py-2.5">
-                <div className="text-[11px] text-muted">{k}</div>
-                <div className={cn('text-[18px] font-bold tabular-nums', c as string)}>{v}</div>
+                <div className="text-caption text-muted">{k}</div>
+                <div className={cn('text-page font-bold tabular-nums', c as string)}>{v}</div>
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2 text-label">
             <Badge tone={toneFor(batch.status)}>{batch.status}</Badge>
             <span className="text-muted">
               {VERTICAL_LABEL[batch.vertical]} · maker {batch.maker}
               {batch.checker ? ` · checker ${batch.checker}` : ''}
             </span>
-            <Link to={`/finance/payouts/monthly/${batch.id}`} className="font-semibold text-[#0066FF] hover:underline">
+            <Link to={`/finance/payouts/monthly/${batch.id}`} className="font-semibold text-brand-600 hover:underline">
               Open batch detail
             </Link>
             <span className="ml-auto flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-amber-800">
@@ -430,7 +430,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                 : `₹${amt(rules.varianceTolerance)}`}
             </span>
             {stale > 0 && !locked && (
-              <span className="rounded-md bg-blue-50 px-2 py-1 text-blue-800">
+              <span className="rounded-md bg-brand-50 px-2 py-1 text-brand-800">
                 {stale} line(s) differ from the current plan — Recalculate
               </span>
             )}
@@ -440,7 +440,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
             <SectionBar icon={<Table2 size={15} />} title="ATM-wise Payout Reconciliation" />
             <div className="overflow-hidden rounded-lg border border-line">
               <div className="scroll-thin overflow-x-auto">
-                <table className="w-full min-w-[1250px] border-collapse">
+                <table className="pin-sn-id w-full min-w-[1250px] border-collapse">
                   <thead>
                     <tr className={theadRow}>
                       {[
@@ -476,7 +476,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                         <td className={`${tdCls} text-right tabular-nums`}>
                           {r.auto === undefined ? '—' : amt(r.auto)}
                           {r.stale && !locked && (
-                            <span className="ml-1 text-[10px] text-blue-700" title={`Current plan gives ${amt(r.live ?? 0)}`}>
+                            <span className="ml-1 text-caption text-brand-700" title={`Current plan gives ${amt(r.live ?? 0)}`}>
                               ●
                             </span>
                           )}
@@ -494,7 +494,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                           <ReconBadge status={r.status} resolved={!!r.resolution} />
                         </td>
                         <td
-                          className={`${tdCls} max-w-[200px] text-left text-[11px]`}
+                          className={`${tdCls} max-w-[200px] text-left text-caption`}
                           title={r.issues.length > 1 ? `All issues: ${r.issues.join(', ')}` : undefined}
                         >
                           {r.remarks}
@@ -505,7 +505,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                             <button
                               type="button"
                               onClick={() => setView(r)}
-                              className="text-[#0066FF]"
+                              className="text-brand-600"
                               aria-label={`View ${r.atmId}`}
                               title="View calculation & compare data"
                             >
@@ -520,7 +520,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                                     ? toast('Resolving needs the Edit right.', 'error')
                                     : setEdit(r)
                               }
-                              className={cn(locked || !can('Edit') ? 'text-slate-300' : 'text-[#0066FF]')}
+                              className={cn(locked || !can('Edit') ? 'text-slate-300' : 'text-brand-600')}
                               aria-label={`Resolve ${r.atmId}`}
                               title="Correct / resolve mismatch"
                             >
@@ -532,7 +532,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                     ))}
                     {pageRows.length === 0 && (
                       <tr>
-                        <td colSpan={13} className="py-6 text-center text-[12px] text-muted">
+                        <td colSpan={13} className="py-6 text-center text-label text-muted">
                           No ATMs match the filters.
                         </td>
                       </tr>
@@ -551,14 +551,14 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
                 }}
               />
             </div>
-            <p className="px-1 text-[11px] text-muted">
+            <p className="px-1 text-caption text-muted">
               Manual vs Auto = Manual − Auto · File vs Auto = File − Auto · Manual vs File = Manual − File (§9.5). Amounts are net payout
               after adjustment entries.
             </p>
           </Panel>
 
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {block && !approvedLike(batch.status) && <span className="mr-auto text-[11.5px] text-red-600">Approval blocked: {block}</span>}
+            {block && !approvedLike(batch.status) && <span className="mr-auto text-label text-red-600">Approval blocked: {block}</span>}
             <Button variant="secondary" icon={<Download size={14} />} onClick={exportRecon}>
               Export (Excel)
             </Button>
@@ -638,7 +638,7 @@ export function AutoPanel({ details, setDetails }: { details: Details; setDetail
             rows={3}
             onChange={(e) => setHoldReason(e.target.value)}
             placeholder="Reason"
-            className="w-full rounded-md border border-line p-2 text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line p-2 text-label outline-none focus:border-primary"
           />
         </Modal>
       )}
@@ -680,7 +680,7 @@ function ViewModal({ row, batch, onClose }: { row: ReconRow; batch: PayoutBatch;
       onClose={onClose}
       width={860}
     >
-      <div className="space-y-4 text-[12px]">
+      <div className="space-y-4 text-label">
         <div className="flex flex-wrap gap-1.5">
           {row.issues.length ? row.issues.map((s) => <ReconBadge key={s} status={s} />) : <ReconBadge status="Matched" />}
           {row.resolution && (
@@ -698,7 +698,7 @@ function ViewModal({ row, batch, onClose }: { row: ReconRow; batch: PayoutBatch;
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-slate-50 p-3">
-                <div className="mb-1 text-[11px] text-muted">{p?.source}</div>
+                <div className="mb-1 text-caption text-muted">{p?.source}</div>
                 {c?.lines.map((l) => (
                   <div key={l.label} className="flex justify-between py-0.5">
                     <span>{l.label}</span>
@@ -739,7 +739,7 @@ function ViewModal({ row, batch, onClose }: { row: ReconRow; batch: PayoutBatch;
                   <span>MF revenue</span>
                   <span className="tabular-nums">{amt(a.mfRevenue)}</span>
                 </div>
-                <p className="mt-2 text-[11px] text-amber-800">Formula provisional — Finance sign-off pending.</p>
+                <p className="mt-2 text-caption text-amber-800">Formula provisional — Finance sign-off pending.</p>
               </div>
             </div>
           )}
@@ -780,7 +780,7 @@ function ViewModal({ row, batch, onClose }: { row: ReconRow; batch: PayoutBatch;
           <section>
             <h4 className="mb-1.5 font-semibold text-primary">Adjustment entries</h4>
             {adjs.map((x) => (
-              <p key={x.id} className="text-[11.5px]">
+              <p key={x.id} className="text-label">
                 {new Date(x.at).toLocaleString('en-GB')} · {x.by} · {x.kind}: {amt(x.before)} → {amt(x.after)} — {x.reason}
               </p>
             ))}
@@ -879,7 +879,7 @@ function ResolveModal({ row, batch, onClose }: { row: ReconRow; batch: PayoutBat
         </>
       }
     >
-      <div className="space-y-3 text-[12px]">
+      <div className="space-y-3 text-label">
         <p className="text-muted">
           Choose the amount to pay. A different amount from Auto is recorded as an adjustment entry — the calculated line itself is never
           overwritten.

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { authRoutes } from '@/pages/auth/routes'
 import { useToast } from '@/ds/useToast'
 import { bindToast } from '@/lib/toast'
+import { ReportAddress } from '@/lib/reportAddress'
 import { MovedRedirect } from '@/lib/MovedRedirect'
 import { AppShell } from '@/shell/AppShell'
 import { Loading } from '@/ds/ui'
@@ -41,35 +42,37 @@ export default function App() {
     <>
       <ToastBridge />
       <Suspense fallback={<Loading />}>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/verify-otp" element={<VerifyOtp />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/forgot-password/reset" element={<CreatePassword />} />
-          <Route path="/forgot-password/done" element={<ResetSuccess />} />
-          <Route path="/auth-success" element={<AuthSuccess />} />
-          {/* public: franchise network-registration activation link (PORTAL_URL/activate/<token>), no session */}
-          <Route path="/activate/:token" element={<Activate />} />
-          {authRoutes}
-          {mobileRoutes}
-          <Route element={<AppShell />}>
-            <Route index element={<Dashboard />} />
-            <Route path="dashboard" element={<Navigate to="/" replace />} />
-            <Route path="/communication-hub/my-work" element={<MyWork />} />
-            <Route path="my-work" element={<MovedRedirect />} />
-            <Route path="/communication-hub/notifications" element={<Notifications />} />
-            <Route path="notifications" element={<MovedRedirect />} />
-            <Route path="account" element={<Account />} />
-            <Route path="section/:slug" element={<GroupHub />} />
-            <Route path="section/:slug/overview" element={<GroupOverview />} />
-            <Route path="classic/*" element={<Classic />} />
-            {moduleRoutes.map((r, i) => (
-              <Fragment key={i}>{r}</Fragment>
-            ))}
-            {classicRoutes}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <ReportAddress>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/verify-otp" element={<VerifyOtp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/forgot-password/reset" element={<CreatePassword />} />
+            <Route path="/forgot-password/done" element={<ResetSuccess />} />
+            <Route path="/auth-success" element={<AuthSuccess />} />
+            {/* public: franchise network-registration activation link (PORTAL_URL/activate/<token>), no session */}
+            <Route path="/activate/:token" element={<Activate />} />
+            {authRoutes}
+            {mobileRoutes}
+            <Route element={<AppShell />}>
+              <Route index element={<Dashboard />} />
+              <Route path="dashboard" element={<Navigate to="/" replace />} />
+              <Route path="/communication-hub/my-work" element={<MyWork />} />
+              <Route path="my-work" element={<MovedRedirect />} />
+              <Route path="/communication-hub/notifications" element={<Notifications />} />
+              <Route path="notifications" element={<MovedRedirect />} />
+              <Route path="account" element={<Account />} />
+              <Route path="section/:slug" element={<GroupHub />} />
+              <Route path="section/:slug/overview" element={<GroupOverview />} />
+              <Route path="classic/*" element={<Classic />} />
+              {moduleRoutes.map((r, i) => (
+                <Fragment key={i}>{r}</Fragment>
+              ))}
+              {classicRoutes}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </ReportAddress>
       </Suspense>
     </>
   )

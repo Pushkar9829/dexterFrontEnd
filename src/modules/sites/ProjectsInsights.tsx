@@ -266,7 +266,7 @@ export default function ProjectsInsights() {
           <Bars
             data={charts.emp}
             series={[
-              { key: 'Assigned', label: 'Assigned', color: '#1e3f95' },
+              { key: 'Assigned', label: 'Assigned', color: '#243d8f' },
               { key: 'Completed', label: 'Completed', color: '#10b981' },
             ]}
             onPick={(n) => drill({ exec: n })}

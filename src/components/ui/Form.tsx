@@ -6,11 +6,11 @@ import { apiEnabled, uploadFile } from '@/lib/api'
 // Compact (36px) form controls used by data-entry screens. Auth screens use the larger Field.tsx.
 
 const box =
-  'h-9 w-full rounded-md border bg-white px-[11px] text-[12.5px] text-ink outline-none transition-shadow placeholder:text-muted/70 focus:border-primary focus:ring-3 focus:ring-primary/10 disabled:bg-surface disabled:text-muted'
+  'h-9 w-full rounded-md border bg-white px-[11px] text-label text-ink outline-none transition-shadow placeholder:text-muted/70 focus:border-primary focus:ring-3 focus:ring-primary/10 disabled:bg-surface disabled:text-muted'
 
 function FieldLabel({ label, required, num, htmlFor }: { label: string; required?: boolean; num?: number | string; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-[11px] font-semibold text-ink">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-caption font-semibold text-ink">
       {num != null && <span className="text-ink">{num} · </span>}
       {label}
       {required && <span className="text-ink"> *</span>}
@@ -19,8 +19,8 @@ function FieldLabel({ label, required, num, htmlFor }: { label: string; required
 }
 
 function Message({ error, hint }: { error?: string; hint?: string }) {
-  if (error) return <p className="mt-1 text-[11px] text-brand-red">{error}</p>
-  if (hint) return <p className="mt-1 text-[11px] text-muted">{hint}</p>
+  if (error) return <p className="mt-1 text-caption text-brand-red">{error}</p>
+  if (hint) return <p className="mt-1 text-caption text-muted">{hint}</p>
   return null
 }
 
@@ -152,8 +152,8 @@ export function FileDrop({
       <div className={cn('flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3', compact ? 'py-2' : 'py-3')}>
         <FileCheck2 size={18} className="shrink-0 text-emerald-600" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-medium text-ink">{value.name}</div>
-          <div className={cn('text-[11px]', value.error ? 'text-brand-red' : 'text-muted')}>
+          <div className="truncate text-label font-medium text-ink">{value.name}</div>
+          <div className={cn('text-caption', value.error ? 'text-brand-red' : 'text-muted')}>
             {fmtSize(value.size)} · {value.uploading ? 'Uploading…' : value.error ? `Upload failed: ${value.error}` : 'Uploaded'}
           </div>
         </div>
@@ -183,8 +183,8 @@ export function FileDrop({
         <UploadCloud size={16} />
       </span>
       <div className="min-w-0">
-        <div className="text-[12px] font-medium text-primary">{label}</div>
-        <div className="text-[11px] text-muted">{hint ?? 'No file uploaded'}</div>
+        <div className="text-label font-medium text-primary">{label}</div>
+        <div className="text-caption text-muted">{hint ?? 'No file uploaded'}</div>
       </div>
       <input ref={ref} type="file" accept={accept} className="hidden" onChange={(e) => take(e.target.files?.[0])} />
     </div>

@@ -1,3 +1,5 @@
+import TaskMis from './TaskMis'
+import { isReportView } from '@/lib/reportView'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
@@ -111,7 +113,12 @@ function queryFor(tab: Preset) {
   }
 }
 
-export default function TaskList({ preset = 'open', kind: presetKind = '' }: { preset?: Preset; kind?: string }) {
+/** MIS & Reports has its own view-only page (TaskMis). */
+export default function TaskList(props: { preset?: Preset; kind?: string }) {
+  return isReportView() ? <TaskMis /> : <TaskRegister {...props} />
+}
+
+function TaskRegister({ preset = 'open', kind: presetKind = '' }: { preset?: Preset; kind?: string }) {
   // Masters: departments are the admin-editable 'departments' list (DEPTS = fallback)
   const deptOpts = useMasterOptions('departments', { fallback: DEPTS }).options
   const nav = useNavigate()
@@ -214,17 +221,21 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
         singleLine
         actions={
           <>
-            <TasksViewSwitch />
-            {allow('Create') ? (
+            {
               <>
-                <Button variant="secondary" size="sm" icon="zap" onClick={() => setCreate(true)}>
-                  Quick add
-                </Button>
-                <LinkButton to="/communication-hub/team-tasks/create" size="sm" icon="plus">
-                  Add task
-                </LinkButton>
+                <TasksViewSwitch />
+                {allow('Create') ? (
+                  <>
+                    <Button variant="secondary" size="sm" icon="zap" onClick={() => setCreate(true)}>
+                      Quick add
+                    </Button>
+                    <LinkButton to="/communication-hub/team-tasks/create" size="sm" icon="plus">
+                      Add task
+                    </LinkButton>
+                  </>
+                ) : null}
               </>
-            ) : null}
+            }
           </>
         }
       />
@@ -373,7 +384,6 @@ export default function TaskList({ preset = 'open', kind: presetKind = '' }: { p
             </Button>
           ) : null}
         </ListBar>
-
         <SelectionBar count={selected.length} onClear={() => setSelected([])}>
           {canAssign ? (
             <Button size="sm" variant="edit-outline" icon="users" onClick={() => setReassigning(selected)}>

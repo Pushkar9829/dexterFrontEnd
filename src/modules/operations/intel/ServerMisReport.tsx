@@ -164,7 +164,7 @@ export function ServerMisReport({ def }: { def: ReportDef }) {
       ) : d ? (
         <>
           <div className="scrollbar-thin max-h-[60vh] overflow-auto">
-            <Table minWidth={Math.max(760, d.cols.length * 120)}>
+            <Table minWidth={Math.max(760, d.cols.length * 120)} className="pin-id">
               <thead>
                 <tr>
                   {d.cols.map((c) => (

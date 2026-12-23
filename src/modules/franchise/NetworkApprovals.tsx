@@ -255,15 +255,12 @@ function NetworkApprovals() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Admin approvals"
+        info="No SMF / MF / FR becomes active without Admin approval. Rejected or returned applications go back with a reason; every decision is audit-logged."
         breadcrumbs={[
           { label: 'Franchise registrations', to: '/franchise/registrations' },
           { label: 'Network registrations', to: '/franchise/network-registrations' },
         ]}
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        No SMF / MF / FR becomes active without Admin approval. Rejected or returned applications go back with a reason; every decision is
-        audit-logged.
-      </p>
       {!isReq && regList.error ? (
         <Alert tone="danger" className="mb-3" title="Registrations not loaded">
           {regList.error}{' '}

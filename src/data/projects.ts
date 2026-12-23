@@ -26,7 +26,7 @@ export const LIFECYCLE_MEANING: Record<Lifecycle, string> = {
 }
 export const LIFECYCLE_COLOR: Record<Lifecycle, string> = {
   Pipeline: '#64748b',
-  Active: '#2563eb',
+  Active: '#3b5fc0',
   Incomplete: '#f59e0b',
   Completed: '#10b981',
   Closed: '#7c3aed',

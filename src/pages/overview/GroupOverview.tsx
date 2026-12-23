@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { CRISP_SCOPE, Button, Card, EmptyState, PageHeader, Skeleton } from '@/ds/ui'
 import { fmtTime } from '@/lib/format'
@@ -6,37 +6,32 @@ import { Icon } from '@/ds/icons'
 import { cx } from '@/ds/cx'
 import { NAV, hubPath, slugOf } from '@/shell/nav'
 import { useNavGroups } from '@/shell/navContext'
-import { useRole } from '@/lib/rbac'
-import { routeGate } from '@/shell/access'
 import { nf, OVERVIEWS, inr, type Bar, type BarDef, type Row, type StatDef } from './config'
-
-// Sites & Projects: the Site setup tracker (department / AI pending tasks / insights) is part of this Overview.
-const SetupTrackerPanel = lazy(() => import('@/modules/sites/hub/MasterOverview').then((m) => ({ default: m.SetupTrackerPanel })))
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Loaded = Record<string, any> // source key -> data, or null when the role may not read it
 
 // Categorical slots in fixed order (validated palette: blue, orange, aqua, yellow, magenta, green). Never cycled past six.
-const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']
-const METER = '#257de0'
+const SERIES = ['#243d8f', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']
+const METER = '#243d8f'
 
 const TONE: Record<string, { chip: string; rail: string }> = {
   neutral: { chip: 'bg-sunken text-ink-soft', rail: 'bg-slate-300' },
-  violet: { chip: 'bg-violet-50 text-violet-700', rail: 'bg-violet-500' },
-  sky: { chip: 'bg-sky-50 text-sky-700', rail: 'bg-sky-500' },
-  teal: { chip: 'bg-teal-50 text-teal-700', rail: 'bg-teal-500' },
-  indigo: { chip: 'bg-indigo-50 text-indigo-700', rail: 'bg-indigo-500' },
+  violet: { chip: 'bg-brand-50 text-brand-700', rail: 'bg-brand-600' },
+  sky: { chip: 'bg-brand-50 text-brand-700', rail: 'bg-brand-600' },
+  teal: { chip: 'bg-brand-50 text-brand-700', rail: 'bg-brand-600' },
+  indigo: { chip: 'bg-brand-50 text-brand-700', rail: 'bg-brand-600' },
   brand: { chip: 'bg-brand-50 text-brand-700', rail: 'bg-brand-500' },
   success: { chip: 'bg-success-50 text-success-700', rail: 'bg-emerald-500' },
-  info: { chip: 'bg-info-50 text-info-700', rail: 'bg-sky-500' },
+  info: { chip: 'bg-info-50 text-info-700', rail: 'bg-info-600' },
   warning: { chip: 'bg-warning-50 text-warning-700', rail: 'bg-amber-500' },
 }
 
 const SEVERITY: Record<NonNullable<Row['tone']>, { label: string; icon: string; cls: string }> = {
   danger: { label: 'High', icon: 'alertTriangle', cls: 'bg-rose-50 text-rose-700 ring-rose-200' },
   warning: { label: 'Medium', icon: 'alertCircle', cls: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  info: { label: 'Low', icon: 'bell', cls: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  neutral: { label: 'Note', icon: 'fileText', cls: 'bg-slate-50 text-slate-600 ring-slate-200' },
+  info: { label: 'Low', icon: 'bell', cls: 'bg-info-50 text-info-700 ring-info-600/20' },
+  neutral: { label: 'Note', icon: 'fileText', cls: 'bg-slate-50 text-ink-soft ring-slate-200' },
 }
 
 /** Breakdowns of one whole into a few parts (statuses, stages, tiers) draw as one segmented bar; the rest as a ranked meter list. */
@@ -55,7 +50,6 @@ export default function GroupOverview() {
   const { slug = '' } = useParams()
   const group = useNavGroups().find((g) => slugOf(g.title) === slug)
   const def = group?.key ? OVERVIEWS[group.key] : undefined
-  const role = useRole()
   const [data, setData] = useState<Loaded | null>(null)
   const [stamp, setStamp] = useState(0)
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
@@ -95,8 +89,6 @@ export default function GroupOverview() {
     return path && group.links.some((l) => [l.to, ...(l.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`))) ? to : undefined
   }
   const loading = data === null
-  // Same access rule the tracker page had (Master Data overview: Admin / Project Head).
-  const tracker = group.key === 'Sites & franchises' && !routeGate('/master-data/setup-tracker', role)
   const has = (from: string) => loading || data?.[from] != null
   const stats = def.stats.filter((s) => has(s.from)).map((s) => ({ ...s, to: own(s.to) }))
   const barCards = def.bars
@@ -187,16 +179,6 @@ export default function GroupOverview() {
                 })}
               </div>
             </Section>
-          )}
-
-          {tracker && (
-            <div id="setup-tracker" className="scroll-mt-4">
-              <Section title="Site setup tracker">
-                <Suspense fallback={<Lines />}>
-                  <SetupTrackerPanel />
-                </Suspense>
-              </Section>
-            </div>
           )}
 
           {barCards.length > 0 && (

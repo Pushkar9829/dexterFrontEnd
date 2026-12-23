@@ -33,12 +33,12 @@ import { useScrollSpy } from './useScrollSpy'
 
 const SECTIONS = [
   // 19.12.2026 (design system): same section menu as Security policy / Company settings (icon = the card's icon)
-  { key: 'basic', label: 'Basic and personal', icon: 'user', tone: '#2563eb' },
-  { key: 'address', label: 'Address and contact', icon: 'mapPin', tone: '#0d9488' },
-  { key: 'employment', label: 'Employment', icon: 'briefcase', tone: '#7c3aed' },
-  { key: 'education', label: 'Education and experience', icon: 'fileText', tone: '#ea580c' },
-  { key: 'bank', label: 'Bank and salary', icon: 'landmark', tone: '#4f46e5' },
-  { key: 'history', label: 'History', icon: 'history', tone: '#64748b' },
+  { key: 'basic', label: 'Basic and personal', icon: 'user', tone: '#243d8f' },
+  { key: 'address', label: 'Address and contact', icon: 'mapPin', tone: '#243d8f' },
+  { key: 'employment', label: 'Employment', icon: 'briefcase', tone: '#243d8f' },
+  { key: 'education', label: 'Education and experience', icon: 'fileText', tone: '#243d8f' },
+  { key: 'bank', label: 'Bank and salary', icon: 'landmark', tone: '#243d8f' },
+  { key: 'history', label: 'History', icon: 'history', tone: '#243d8f' },
 ]
 const yes = (v?: boolean) => (v ? 'Yes' : 'No')
 

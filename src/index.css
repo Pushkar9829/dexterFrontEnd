@@ -1,52 +1,57 @@
 @import 'tailwindcss' source('./');
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'IBM Plex Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Type scale (docs/ui-design-system.md): six sizes, one job each. Never write text-[Npx] in a screen. */
-  --text-caption: 11px; /* table headers, badges, hints */
-  --text-label: 12px; /* field labels, meta lines, small buttons (text-xs is the same size) */
-  --text-body: 13px; /* table cells, values, inputs, buttons */
-  --text-title: 15px; /* card and popup titles */
-  --text-page: 18px; /* record and page headings */
-  --text-stat: 22px; /* KPI numbers */
+  --text-caption: 12px; /* table headers, badges, hints */
+  --text-label: 13px; /* field labels, meta lines, small buttons (text-xs is the same size) */
+  --text-xs: 13px;
+  --text-body: 14px; /* table cells, values, inputs, buttons */
+  --text-title: 16px; /* card and popup titles */
+  --text-page: 20px; /* record and page headings */
+  --text-stat: 24px; /* KPI numbers */
 
   --color-ink: #101828;
   --color-ink-soft: #344054;
-  --color-muted: #667085;
-  --color-subtle: #94a3b8;
-  --color-canvas: #f6f8fc;
+  --color-muted: #475467;
+  --color-subtle: #667085;
+  --color-canvas: #f5f6fb;
   --color-paper: #ffffff;
   --color-sunken: #f1f5f9;
   --color-line: #d9e0ec;
   --color-line-strong: #c3cbd9;
 
-  --color-brand-50: #eaf0fb;
-  --color-brand-100: #d6e2f7;
-  --color-brand-200: #b3c6ee;
-  --color-brand-500: #0066ff;
-  --color-brand-600: #1e3f95;
-  --color-brand-700: #19347c;
-  --color-brand-800: #142b6f;
+  /* Taken from the Dexter India logo (22.12.2026): blue #243d8f, red #ee2022. Logo red is an accent only, never text. */
+  --color-logo-red: #ee2022;
+  --color-brand-50: #eef1fa;
+  --color-brand-100: #dbe2f4;
+  --color-brand-200: #bac6e8;
+  --color-brand-300: #90a2d8;
+  --color-brand-400: #6279c4;
+  --color-brand-500: #3b55ad;
+  --color-brand-600: #243d8f;
+  --color-brand-700: #1d3276;
+  --color-brand-800: #16275d;
 
   /* Dexter India original palette (current app), used by the original sign-in screens */
-  --color-navy-950: #101a33;
-  --color-navy-900: #14213e;
-  --color-navy-800: #1e2b46;
-  --color-navy-700: #263f74;
-  --color-banner: #152e74;
-  --color-auth: #142b6f;
-  --color-primary: #1e3f95;
-  --color-primary-hover: #19347c;
-  --color-primary-soft: #eaf0fb;
-  --color-bright: #0066ff;
-  --color-brand-red: #e52429;
-  --color-accent-blue: #1675f8;
+  --color-navy-950: #101c45;
+  --color-navy-900: #16275d;
+  --color-navy-800: #1d3276;
+  --color-navy-700: #243d8f;
+  --color-banner: #1d3276;
+  --color-auth: #182a66;
+  --color-primary: #243d8f;
+  --color-primary-hover: #1d3276;
+  --color-primary-soft: #eef1fa;
+  --color-bright: #243d8f;
+  --color-brand-red: #d71a1d;
+  --color-accent-blue: #3b55ad;
   --color-accent-green: #009b73;
   --color-accent-purple: #7439ed;
   --color-accent-amber: #f5a524;
-  --color-surface: #f6f8fc;
+  --color-surface: #f5f6fb;
   --color-line-soft: #e8edf5;
   --color-ink-2: #344054;
 
@@ -54,14 +59,14 @@
   --color-success-600: #059669;
   --color-success-700: #047857;
   --color-danger-50: #fef2f2;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+  --color-danger-600: #d71a1d;
+  --color-danger-700: #b3161a;
   --color-warning-50: #fffbeb;
   --color-warning-600: #d97706;
   --color-warning-700: #b45309;
-  --color-info-50: #eff6ff;
-  --color-info-600: #2563eb;
-  --color-info-700: #1d4ed8;
+  --color-info-50: #eef1fa;
+  --color-info-600: #3b5fc0;
+  --color-info-700: #2b4596;
 
   --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.04);
   --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.25), 0 4px 10px -4px rgb(15 23 42 / 0.1);
@@ -122,9 +127,8 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
-    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* Long unbroken text (ids, file names, emails, URLs) breaks instead of pushing a card wider on phones.
@@ -206,12 +210,51 @@ input.no-spin {
   color-scheme: light only;
 }
 
+/* The two phone apps keep the sizes and colours from before 22.12.2026 until their own redesign. */
+:root:has([data-phone-app]) {
+  --text-caption: 11px;
+  --text-label: 12px;
+  --text-body: 13px;
+  --text-title: 15px;
+  --text-page: 18px;
+  --text-stat: 22px;
+  --text-xs: 12px;
+  --color-muted: #667085;
+  --color-subtle: #94a3b8;
+  --color-canvas: #f6f8fc;
+  --color-brand-50: #eaf0fb;
+  --color-brand-100: #d6e2f7;
+  --color-brand-200: #b3c6ee;
+  --color-brand-500: #0066ff;
+  --color-brand-600: #1e3f95;
+  --color-brand-700: #19347c;
+  --color-brand-800: #142b6f;
+  --color-navy-950: #101a33;
+  --color-navy-900: #14213e;
+  --color-navy-800: #1e2b46;
+  --color-navy-700: #263f74;
+  --color-banner: #152e74;
+  --color-auth: #142b6f;
+  --color-primary: #1e3f95;
+  --color-primary-hover: #19347c;
+  --color-primary-soft: #eaf0fb;
+  --color-bright: #0066ff;
+  --color-brand-red: #e52429;
+  --color-accent-blue: #1675f8;
+  --color-surface: #f6f8fc;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+  --color-info-50: #eff6ff;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+}
+
 /*
- * 18.12.2026 (UI cleanup) · "Navy Pro": navy sidebar + one colour per section (--c, from shell/sectionTone).
- * The sidebar tile, the open-section bar and that section's boxes all use the same colour.
+ * 18.12.2026 (UI cleanup) · "Navy Pro", 22.12.2026 logo colours: every section uses the logo blue (--c, from shell/sectionTone).
+ * The open section is marked with the logo red.
  */
 .nv-side {
-  background: linear-gradient(180deg, #0b1f4d 0%, #0a1a3f 100%);
+  background: #182a66;
   color: #cbd5e1;
   border-right: 1px solid rgb(255 255 255 / 0.06);
 }
@@ -223,8 +266,8 @@ input.no-spin {
   color: #fff;
 }
 .nv-item .nv-ic {
-  background: color-mix(in srgb, var(--c) 22%, transparent);
-  color: color-mix(in srgb, var(--c) 55%, white);
+  background: rgb(255 255 255 / 0.1);
+  color: var(--color-brand-200);
 }
 .nv-item.nv-on {
   background: rgb(255 255 255 / 0.1);
@@ -239,12 +282,11 @@ input.no-spin {
   bottom: 6px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--c);
+  background: var(--color-logo-red);
 }
 .nv-item.nv-on .nv-ic {
-  background: var(--c);
-  color: #fff;
-  box-shadow: 0 4px 14px -3px var(--c);
+  background: #fff;
+  color: var(--c);
 }
 
 .nv-box {
@@ -294,7 +336,7 @@ input.no-spin {
 
 /* 18.12.2026 (crisp cards, Masters only for now): a shade deeper page behind the cards so they stand apart. */
 .bg-canvas:has([data-crisp-page]) {
-  background-color: #eef2f8;
+  background-color: #eef1f8;
 }
 
 /* 19.12.2026 (client): pinned breadcrumb header — same colour as the page behind it so rows scroll under it unseen */
@@ -302,7 +344,7 @@ header[data-page-header] {
   background-color: var(--color-canvas);
 }
 [data-crisp-page] header[data-page-header] {
-  background-color: #eef2f8;
+  background-color: #eef1f8;
 }
 
 /* 19.12.2026 (format scan): one table header and one card-title size on every cleaned-up page */
@@ -311,13 +353,11 @@ header[data-page-header] {
     border-color: #dfe5ee;
     background-color: #f4f6fa;
     color: var(--color-ink-soft);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: var(--text-caption);
+    font-weight: 600;
   }
   [data-crisp-page] [data-card-title] {
-    font-size: 15px;
+    font-size: var(--text-title);
     font-weight: 700;
   }
 }
@@ -331,7 +371,65 @@ header[data-page-header] {
   }
 }
 
-/* The phone apps use IBM Plex Sans, bundled in fonts.css (no download before the first screen). */
-:root:has([data-phone-app]) {
-  --font-sans: 'IBM Plex Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+/* MIS & Reports (client 23.12.2026): a link to another module reads as plain text there. */
+a[href='#view-only'] {
+  color: inherit;
+  cursor: inherit;
+  pointer-events: none;
+  text-decoration: none;
+}
+
+/* 23.12.2026 (client): the identifier stays in view while a wide table scrolls sideways. DataTable does this by itself;
+   these are for the tables built by hand. pin-cell = one cell · pin-id = first column · pin-sn-id = S.N. and the next one
+   (on a phone only the identifier stays). */
+.pin-cell,
+.pin-id > * > tr > :first-child:not([colspan]),
+.pin-sn-id > * > tr > :first-child:not([colspan]),
+.pin-sn-id > * > tr > :nth-child(2):not([colspan]) {
+  position: sticky !important;
+  left: -1px; /* 1px past the edge, so scrolled text never shows through a hairline */
+  z-index: 5;
+}
+td.pin-cell,
+.pin-id > tbody > tr > td:first-child:not([colspan]),
+.pin-sn-id > tbody > tr > td:first-child:not([colspan]),
+.pin-sn-id > tbody > tr > td:nth-child(2):not([colspan]) {
+  background: var(--color-paper);
+}
+.pin-id > tbody > tr.bg-warning-50 > td:first-child,
+.pin-sn-id > tbody > tr.bg-warning-50 > td:first-child,
+.pin-sn-id > tbody > tr.bg-warning-50 > td:nth-child(2) {
+  background: var(--color-warning-50);
+}
+th.pin-cell,
+.pin-id > thead > tr > th:first-child,
+.pin-sn-id > thead > tr > th:first-child,
+.pin-sn-id > thead > tr > th:nth-child(2) {
+  z-index: 20 !important;
+}
+.pin-cell,
+.pin-id > * > tr > :first-child:not([colspan]),
+.pin-sn-id > * > tr > :nth-child(2):not([colspan]) {
+  box-shadow: inset -1px 0 0 #dfe5ee;
+}
+.pin-sn-id > * > tr > :first-child:not([colspan]) {
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+}
+/* the payout tables colour the whole header row, so a frozen heading takes that colour */
+.pin-id.border-collapse > thead > tr > th:first-child,
+.pin-sn-id.border-collapse > thead > tr > th:first-child,
+.pin-sn-id.border-collapse > thead > tr > th:nth-child(2) {
+  background: inherit;
+}
+@media (width >= 40rem) {
+  .pin-sn-id > * > tr > :nth-child(2):not([colspan]) {
+    left: 55px;
+  }
+}
+@media (width < 40rem) {
+  .pin-sn-id > tbody > tr > td:first-child {
+    position: static !important;
+  }
 }

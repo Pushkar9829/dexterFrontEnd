@@ -118,6 +118,7 @@ function NetworkOnboarding() {
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
         title="Network registrations"
+        info="Manual registration form → CRM verification → Method A (mobile app link + self KYC) or Method B (CRM completes the form) → mandatory Admin approval. PAN, bank account and Aadhaar are masked in this list."
         breadcrumbs={[{ label: 'Franchise registrations', to: '/franchise/registrations' }]}
         actions={
           <>
@@ -137,10 +138,6 @@ function NetworkOnboarding() {
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-xs text-muted">
-        Manual registration form → CRM verification → Method A (mobile app link + self KYC) or Method B (CRM completes the form) → mandatory
-        Admin approval. PAN, bank account and Aadhaar are masked in this list.
-      </p>
       {net.error ? (
         <Alert tone="warning" className="mb-3" title="Network not loaded">
           {net.error} Parent choices may be incomplete.

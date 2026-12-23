@@ -26,7 +26,9 @@ import { ListBar } from '@/ds/ListBar'
 import { ColumnsPick, pickColumns, useColumnPick, FilterField, FiltersButton } from '@/modules/setup/workflow/shared'
 import { useApi } from '@/lib/useApi'
 import { useDebouncedSearch, usePageSize, useUrlFilters } from '@/lib/listState'
+import { isReportView } from '@/lib/reportView'
 import { registerPath } from './data'
+import PvcMis from './PvcMis'
 import { PERSON_TYPE_LABEL } from './pvc'
 import { DeleteDialog, FileButton, StatusPill, ViewOnlyNote, day, enc, istDay, sentence, useLegalAccess, type PvcRec } from './shared'
 
@@ -40,7 +42,11 @@ type DirSite = { siteId: string; location?: string; district?: string; state?: s
 
 /** Police verification certificates register (GET /legal/pvc). `embedded`: shown as the PVC tab of Legal documents
  * (client 13.12.2026), without its own page header. */
-export default function PvcList({ embedded = false }: { embedded?: boolean }) {
+export default function PvcList(props: { embedded?: boolean }) {
+  return isReportView() ? <PvcMis /> : <PvcRegister {...props} />
+}
+
+function PvcRegister({ embedded = false }: { embedded?: boolean }) {
   const pick = useColumnPick('legal-pvc')
   const navigate = useNavigate()
   const toast = useToast()
@@ -148,20 +154,24 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
           singleLine
           actions={
             <>
-              <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
-                Refresh
-              </Button>
-              {/* 21.12.2026: no tabs here (client 14.12.2026); this opens Compliance, Persons, Reminders, Overrides and Policy */}
-              {a.franchisee ? null : (
-                <LinkButton to="/legal/pvc/persons" variant="brand-outline" size="sm" icon="shield">
-                  Persons & compliance
-                </LinkButton>
-              )}
-              {a.create ? (
-                <LinkButton to="/legal/pvc/new" size="sm" icon="plus">
-                  New PVC
-                </LinkButton>
-              ) : null}
+              {
+                <>
+                  <Button variant="secondary" size="sm" icon="refresh" onClick={list.reload}>
+                    Refresh
+                  </Button>
+                  {/* 21.12.2026: no tabs here (client 14.12.2026); this opens Compliance, Persons, Reminders, Overrides and Policy */}
+                  {a.franchisee || a.report ? null : (
+                    <LinkButton to="/legal/pvc/persons" variant="brand-outline" size="sm" icon="shield">
+                      Persons & compliance
+                    </LinkButton>
+                  )}
+                  {a.create ? (
+                    <LinkButton to="/legal/pvc/new" size="sm" icon="plus">
+                      New PVC
+                    </LinkButton>
+                  ) : null}
+                </>
+              }
             </>
           }
         />
@@ -309,7 +319,11 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
             columns={pickColumns(pick, [
               // client 13.12.2026 (PVC data table): S.N. | ATM ID & Site ID | FR Name & Location | Type & Model | PVC Issuance date |
               // Expiry Date | Status | PVC (View) | Remark (View) | Action
-              { key: 'sn', header: 'S.N.', cell: (r: PvcRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span> },
+              {
+                key: 'sn',
+                header: 'S.N.',
+                cell: (r: PvcRec) => <span className="text-muted tabular-nums">{rows.indexOf(r) + 1}</span>,
+              },
               {
                 key: 'site',
                 header: 'ATM ID & Site ID',
@@ -346,7 +360,11 @@ export default function PvcList({ embedded = false }: { embedded?: boolean }) {
                   </span>
                 ),
               },
-              { key: 'iss', header: 'PVC Issuance Date', cell: (r: PvcRec) => <span className="whitespace-nowrap">{day(r.pvcDate)}</span> },
+              {
+                key: 'iss',
+                header: 'PVC Issuance Date',
+                cell: (r: PvcRec) => <span className="whitespace-nowrap">{day(r.pvcDate)}</span>,
+              },
               {
                 key: 'exp',
                 header: 'Expiry Date',

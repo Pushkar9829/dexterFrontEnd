@@ -57,7 +57,7 @@ function MockSessionConflict() {
                 key={s.id}
                 className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-[12px] text-slate-600"
               >
-                <Monitor size={18} className="mt-0.5 shrink-0 text-[#0066FF]" />
+                <Monitor size={18} className="mt-0.5 shrink-0 text-brand-600" />
                 <div className="min-w-0">
                   <div className="font-bold text-slate-800">
                     {s.device} · {s.browser}

@@ -527,7 +527,7 @@ function ListView({
           <ErrorState message={error} onRetry={reload} />
         ) : (
           <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto">
-            <Table minWidth={1250}>
+            <Table minWidth={1250} className="pin-sn-id">
               <thead className="sticky top-0 z-10">
                 <tr>
                   <th className={TH}>S.N.</th>
@@ -761,7 +761,7 @@ function SummaryView({
             <span className="ml-2 text-label text-muted">E-mail subject: {data.subject}</span>
           </p>
           <div className="scrollbar-thin no-hscrollbar min-h-0 flex-1 overflow-auto rounded-[10px] border border-[#dfe5ee]">
-            <Table minWidth={1150}>
+            <Table minWidth={1150} className="pin-id">
               <thead className="sticky top-0 z-10">
                 <tr>
                   {colsOf(data.machine).map((c) => (

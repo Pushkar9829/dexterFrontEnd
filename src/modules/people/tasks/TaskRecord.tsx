@@ -1,3 +1,4 @@
+import { isReportView } from '@/lib/reportView'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { get, post, uploadFile } from '@/lib/api'
@@ -254,7 +255,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
                 Reassign
               </Button>
             ) : null}
-            {t.status !== 'Closed' ? (
+            {t.status !== 'Closed' && !isReportView() ? (
               <Button variant="secondary" size="sm" icon="bell" onClick={() => setRemind(true)}>
                 Send reminder
               </Button>
@@ -290,7 +291,7 @@ function TaskRecord({ taskId }: { taskId: string }) {
           </span>
         </div>
         <SlaBar t={t} />
-        {actions ? (
+        {actions && !isReportView() ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5">
             <span className="text-label font-medium text-muted">Next step</span>
             {actions}
@@ -298,11 +299,11 @@ function TaskRecord({ taskId }: { taskId: string }) {
               <span className="text-label text-muted">{closeBlock}</span>
             ) : null}
           </div>
-        ) : (
+        ) : t.status === 'Closed' ? (
           <div className="border-t border-line px-4 py-2.5 text-label text-success-700">
             Closed {t.closedAt ? fmtDateTime(t.closedAt) : ''} · {slaLine(t.sla)}
           </div>
-        )}
+        ) : null}
       </Card>
 
       <Tabs
@@ -345,6 +346,15 @@ function TaskRecord({ taskId }: { taskId: string }) {
                       { label: 'Kind', value: t.kind },
                       { label: 'Department', value: `${t.department} · ${t.region}` },
                       { label: 'Created', value: fmtDateTime(t.createdAt) },
+                      ...(isReportView()
+                        ? [
+                            { label: 'Target', value: `${t.tatHours} hours` },
+                            { label: 'Due', value: fmtDateTime(t.dueAt) },
+                            { label: 'Closed', value: t.closedAt ? fmtDateTime(t.closedAt) : null },
+                            { label: 'Parent task', value: t.parentId },
+                            { label: 'Dependency', value: t.depLabel },
+                          ]
+                        : []),
                     ]}
                   />
                 </Card>
@@ -575,7 +585,11 @@ function CommentsPanel({ t, onChange }: { t: TaskDetail; onChange: () => void })
   }
   return (
     <Card>
-      <CardHeader title="Comments" description="Type @ and a name, or pick a person to mention; they are notified." icon="message" />
+      <CardHeader
+        title="Comments"
+        description={isReportView() ? undefined : 'Type @ and a name, or pick a person to mention; they are notified.'}
+        icon="message"
+      />
       <ol className="divide-y divide-line">
         {(t.comments ?? []).map((c) => (
           <li key={c.commentId} className="px-4 py-2.5">
@@ -597,69 +611,71 @@ function CommentsPanel({ t, onChange }: { t: TaskDetail; onChange: () => void })
         ))}
         {!t.comments?.length ? <li className="px-4 py-6 text-center text-body text-muted">No comments yet.</li> : null}
       </ol>
-      <div className="grid gap-2 border-t border-line px-4 py-3">
-        <div className="relative">
-          <Textarea
-            ref={box}
-            rows={3}
-            value={text}
-            placeholder="Write an update… type @ to mention someone"
-            onChange={(e: TextEv) => onType(e.target.value, e.target.selectionStart ?? e.target.value.length)}
-            onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-              if (sugg.length) {
-                if (e.key === 'ArrowDown') return (e.preventDefault(), setHi((h) => (h + 1) % sugg.length))
-                if (e.key === 'ArrowUp') return (e.preventDefault(), setHi((h) => (h - 1 + sugg.length) % sugg.length))
-                if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), pick(sugg[hi]!.name))
-                if (e.key === 'Escape') return setMq(null)
-              }
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send()
-            }}
-            aria-label="Comment"
-            aria-autocomplete="list"
-          />
-          {sugg.length ? (
-            <ul
-              role="listbox"
-              aria-label="People to mention"
-              className="absolute bottom-full left-0 z-20 mb-1 w-72 rounded-lg border border-line bg-paper p-1 shadow-md"
+      {isReportView() ? null : (
+        <div className="grid gap-2 border-t border-line px-4 py-3">
+          <div className="relative">
+            <Textarea
+              ref={box}
+              rows={3}
+              value={text}
+              placeholder="Write an update… type @ to mention someone"
+              onChange={(e: TextEv) => onType(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+              onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+                if (sugg.length) {
+                  if (e.key === 'ArrowDown') return (e.preventDefault(), setHi((h) => (h + 1) % sugg.length))
+                  if (e.key === 'ArrowUp') return (e.preventDefault(), setHi((h) => (h - 1 + sugg.length) % sugg.length))
+                  if (e.key === 'Enter' || e.key === 'Tab') return (e.preventDefault(), pick(sugg[hi]!.name))
+                  if (e.key === 'Escape') return setMq(null)
+                }
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send()
+              }}
+              aria-label="Comment"
+              aria-autocomplete="list"
+            />
+            {sugg.length ? (
+              <ul
+                role="listbox"
+                aria-label="People to mention"
+                className="absolute bottom-full left-0 z-20 mb-1 w-72 rounded-lg border border-line bg-paper p-1 shadow-md"
+              >
+                {sugg.map((p, i) => (
+                  <li key={p.employeeId}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={i === hi}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(p.name)}
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-body ${i === hi ? 'bg-brand-50 text-brand-800' : 'hover:bg-sunken'}`}
+                    >
+                      <span className="font-medium">{p.name}</span>
+                      <span className="ml-auto truncate text-caption text-muted">{p.designation ?? p.department ?? ''}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              className="w-56"
+              value=""
+              onChange={(e: SelectEv) => e.target.value && setText((x) => `${x}${x && !x.endsWith(' ') ? ' ' : ''}@${e.target.value} `)}
+              aria-label="Mention a person"
             >
-              {sugg.map((p, i) => (
-                <li key={p.employeeId}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={i === hi}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => pick(p.name)}
-                    className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-body ${i === hi ? 'bg-brand-50 text-brand-800' : 'hover:bg-sunken'}`}
-                  >
-                    <span className="font-medium">{p.name}</span>
-                    <span className="ml-auto truncate text-caption text-muted">{p.designation ?? p.department ?? ''}</span>
-                  </button>
-                </li>
+              <option value="">Mention someone…</option>
+              {people.map((p) => (
+                <option key={p.employeeId} value={p.name}>
+                  {p.name}
+                </option>
               ))}
-            </ul>
-          ) : null}
+            </Select>
+            <Button className="ml-auto" size="sm" icon="send" loading={busy} disabled={!text.trim()} onClick={send}>
+              Post comment
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            className="w-56"
-            value=""
-            onChange={(e: SelectEv) => e.target.value && setText((x) => `${x}${x && !x.endsWith(' ') ? ' ' : ''}@${e.target.value} `)}
-            aria-label="Mention a person"
-          >
-            <option value="">Mention someone…</option>
-            {people.map((p) => (
-              <option key={p.employeeId} value={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-          <Button className="ml-auto" size="sm" icon="send" loading={busy} disabled={!text.trim()} onClick={send}>
-            Post comment
-          </Button>
-        </div>
-      </div>
+      )}
     </Card>
   )
 }

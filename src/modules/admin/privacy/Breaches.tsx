@@ -174,7 +174,7 @@ function BreachForm({ initial, onDone, onBack }: { initial?: Breach; onDone: (b:
         />
       </div>
       <div>
-        <div className="mb-1.5 text-[11px] font-semibold text-ink">Affected data types *</div>
+        <div className="mb-1.5 text-caption font-semibold text-ink">Affected data types *</div>
         <div className="grid gap-2 sm:grid-cols-4">
           {DATA_TYPES.map((t) => (
             <Checkbox
@@ -185,7 +185,7 @@ function BreachForm({ initial, onDone, onBack }: { initial?: Breach; onDone: (b:
             />
           ))}
         </div>
-        {err.dataTypes && <p className="mt-1 text-[11px] text-brand-red">{err.dataTypes}</p>}
+        {err.dataTypes && <p className="mt-1 text-caption text-brand-red">{err.dataTypes}</p>}
       </div>
       <TextAreaField
         label="What happened"
@@ -243,11 +243,11 @@ export function BreachDetail() {
       <div className="flex flex-wrap items-center gap-3">
         <Badge tone={stTone(b.status)}>{b.status}</Badge>
         <Badge tone={sevTone(b.severity)}>{b.severity}</Badge>
-        <span className="text-[12px] text-muted">
+        <span className="text-label text-muted">
           Detected {fmtDT(b.detectedAt)} · {b.source}
         </span>
         <div
-          className={`ml-auto flex items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px] font-semibold ${b.boardDetailed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : left < 0 ? 'border-red-200 bg-red-50 text-red-700' : left < 24 * 3_600_000 ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-blue-200 bg-blue-50 text-blue-800'}`}
+          className={`ml-auto flex items-center gap-2 rounded-lg border px-3 py-2 text-label font-semibold ${b.boardDetailed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : left < 0 ? 'border-red-200 bg-red-50 text-red-700' : left < 24 * 3_600_000 ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-brand-200 bg-brand-50 text-brand-800'}`}
           role="timer"
           aria-live="off"
         >
@@ -307,7 +307,7 @@ function makeWriter(b: Breach) {
 
 function Row({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="flex gap-3 border-b border-line/60 py-2 text-[12.5px] last:border-0">
+    <div className="flex gap-3 border-b border-line/60 py-2 text-label last:border-0">
       <span className="w-44 shrink-0 text-muted">{k}</span>
       <span className="min-w-0 flex-1 text-ink">{v || '—'}</span>
     </div>
@@ -371,7 +371,7 @@ function Overview({ b }: { b: Breach }) {
             />
           ))}
         </div>
-        {err && <p className="mt-1 text-[11px] text-brand-red">{err}</p>}
+        {err && <p className="mt-1 text-caption text-brand-red">{err}</p>}
         {!closed && (
           <div className="mt-3 flex justify-end">
             <Button size="sm" onClick={reclassify}>
@@ -811,7 +811,7 @@ function Notifications({ b }: { b: Breach }) {
             <Row k="Message" v={b.userNotification.message} />
           </>
         ) : closed ? (
-          <p className="text-[12px] text-muted">Not notified.</p>
+          <p className="text-label text-muted">Not notified.</p>
         ) : (
           <div className="space-y-3">
             {err.users && <Note tone="red">{err.users}</Note>}
@@ -843,7 +843,7 @@ function Notifications({ b }: { b: Breach }) {
         {b.boardInitial ? (
           <Row k="Sent" v={`${fmtDT(b.boardInitial.at)} · ref ${b.boardInitial.ref} · by ${b.boardInitial.by}`} />
         ) : closed ? (
-          <p className="text-[12px] text-muted">Not sent.</p>
+          <p className="text-label text-muted">Not sent.</p>
         ) : (
           <div className="flex flex-wrap items-start gap-2">
             <TextField
@@ -867,7 +867,7 @@ function Notifications({ b }: { b: Breach }) {
         {b.boardDetailed ? (
           <Row k="Sent" v={`${fmtDT(b.boardDetailed.at)} · ref ${b.boardDetailed.ref} · by ${b.boardDetailed.by}`} />
         ) : closed ? (
-          <p className="text-[12px] text-muted">Not sent.</p>
+          <p className="text-label text-muted">Not sent.</p>
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-start gap-2">
@@ -884,7 +884,7 @@ function Notifications({ b }: { b: Breach }) {
               </Button>
             </div>
             <div className="border-t border-line pt-3">
-              <div className="mb-2 text-[11px] font-semibold text-ink">Board allowed more time in writing?</div>
+              <div className="mb-2 text-caption font-semibold text-ink">Board allowed more time in writing?</div>
               {b.boardExtension && (
                 <Note>
                   Extension until {fmtDT(b.boardExtension.until)} (ref {b.boardExtension.letterRef}).
@@ -936,7 +936,7 @@ function Closure({ b }: { b: Breach }) {
   if (b.closure)
     return (
       <Section title="Incident closed" sub={`${fmtDT(b.closure.at)} by ${b.closure.by}`}>
-        <p className="text-[12.5px] text-ink">{b.closure.summary}</p>
+        <p className="text-label text-ink">{b.closure.summary}</p>
       </Section>
     )
   const close = () => {
@@ -955,7 +955,7 @@ function Closure({ b }: { b: Breach }) {
   }
   return (
     <Section title="Close incident" sub="Parameter 13 — investigation, notifications and remedial actions must be on record.">
-      <ul className="mb-4 space-y-1.5 text-[12.5px]">
+      <ul className="mb-4 space-y-1.5 text-label">
         {checks.map((c) => (
           <li key={c.label} className={c.ok ? 'text-emerald-700' : 'text-muted'}>
             {c.ok ? '✓' : '○'} {c.label}
@@ -963,7 +963,7 @@ function Closure({ b }: { b: Breach }) {
         ))}
       </ul>
       <TextAreaField label="Closure summary" required rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} />
-      {err && <p className="mt-2 text-[11.5px] text-brand-red">{err}</p>}
+      {err && <p className="mt-2 text-label text-brand-red">{err}</p>}
       <div className="mt-3 flex justify-end">
         <Button onClick={close}>Close incident</Button>
       </div>

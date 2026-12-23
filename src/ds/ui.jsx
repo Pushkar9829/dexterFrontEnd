@@ -1,10 +1,11 @@
 import { cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useHref, useLocation } from 'react-router-dom'
 import { cx } from './cx'
 import { COUNTRY_CODE } from './format'
 import { Icon } from './icons'
 import { PageTrailContext, trailFor } from '@/lib/pageTrail'
+import { NO_LINK } from '@/lib/reportView'
 import { toneOf } from '@/shell/sectionTone'
 
 /* ---------- Form controls ---------- */
@@ -201,6 +202,8 @@ export function Button({
 }
 
 export function LinkButton({ to, variant = 'primary', size = 'md', icon, iconRight, className = '', children, ...props }) {
+  // a report has no way into other modules (lib/reportAddress)
+  if (useHref(to) === NO_LINK) return null
   return (
     <Link to={to} data-variant={variant} className={buttonClass({ variant, size, className })} {...props}>
       {icon ? <Icon name={icon} size={size === 'sm' ? 13 : 15} /> : null}
@@ -323,7 +326,7 @@ export function Avatar({ name = '', size = 32, className = '' }) {
         avatarTones[hash % avatarTones.length],
         className,
       )}
-      style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.38)) }}
+      style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.38)) }}
       aria-hidden="true"
     >
       {initials}
@@ -342,26 +345,18 @@ export function Card({ className = '', children, ...props }) {
 }
 
 /*
- * Card header accents. They only tell cards apart and carry no meaning, so they avoid the
- * green, red and amber used for status. A header without a `tone` gets one from its title, so a
- * card keeps the same colour everywhere it appears. `tone="neutral"` turns the accent off.
+ * Card header accents. A header without a `tone` gets the logo blue. `tone="neutral"` turns the accent off.
  */
 const headerTones = {
   brand: { bar: 'border-brand-100 bg-brand-50/70', tile: 'bg-brand-500 text-white' },
-  sky: { bar: 'border-sky-100 bg-sky-50/70', tile: 'bg-sky-500 text-white' },
-  violet: { bar: 'border-violet-100 bg-violet-50/70', tile: 'bg-violet-500 text-white' },
-  teal: { bar: 'border-teal-100 bg-teal-50/70', tile: 'bg-teal-500 text-white' },
-  indigo: { bar: 'border-indigo-100 bg-indigo-50/70', tile: 'bg-indigo-500 text-white' },
+  sky: { bar: 'border-brand-100 bg-brand-50/70', tile: 'bg-brand-500 text-white' },
+  violet: { bar: 'border-brand-100 bg-brand-50/70', tile: 'bg-brand-500 text-white' },
+  teal: { bar: 'border-brand-100 bg-brand-50/70', tile: 'bg-brand-500 text-white' },
+  indigo: { bar: 'border-brand-100 bg-brand-50/70', tile: 'bg-brand-500 text-white' },
   neutral: { bar: 'border-line', tile: 'bg-sunken text-ink-soft' },
 }
-const autoTones = ['brand', 'sky', 'violet', 'teal', 'indigo']
-
-function toneFor(title) {
-  if (typeof title !== 'string' || !title) return 'neutral'
-  let hash = 0
-  for (const char of title) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return autoTones[hash % autoTones.length]
-}
+// 22.12.2026 (client, logo colours): every titled card gets the logo blue.
+const toneFor = (title) => (typeof title === 'string' && title ? 'brand' : 'neutral')
 
 /* 18.12.2026 "crisp cards" (settings pages): wrap a section's Card in <CrispSection tone icon> to get the crisp card
    (coloured 3px top edge, soft shadow) and a large icon header. Nothing else about the card or its header changes. */
@@ -372,7 +367,7 @@ export const PIN_ACTIONS = {
 }
 /** 18.12.2026: crisp look for everything inside a page area — cards, white card headers, grey table headers, no horizontal scrollbar. */
 export const CRISP_SCOPE =
-  '[&_section]:!rounded-[14px] [&_section]:!border-[#cdd5e1] [&_section]:!shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] [&_section>div:first-child]:!bg-white [&_section>div:first-child]:!border-[#e5e9f0] [&_section>div:first-child]:rounded-t-[14px] [&_thead_th]:!border-[#dfe5ee] [&_thead_th]:!bg-[#f4f6fa] [&_thead_th]:!text-caption [&_thead_th]:!font-bold [&_thead_th]:!tracking-wider [&_thead_th]:!text-ink-soft [&_thead_th]:!uppercase [&_.scrollbar-thin]:no-hscrollbar'
+  '[&_section]:!rounded-[14px] [&_section]:!border-[#cdd5e1] [&_section]:!shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)] [&_section>div:first-child]:!bg-white [&_section>div:first-child]:!border-[#e5e9f0] [&_section>div:first-child]:rounded-t-[14px] [&_thead_th]:!border-[#dfe5ee] [&_thead_th]:!bg-[#f4f6fa] [&_thead_th]:!text-caption [&_thead_th]:!font-semibold [&_thead_th]:!text-ink-soft [&_.scrollbar-thin]:no-hscrollbar'
 // 19.12.2026 (client): one form format — Back / Cancel on the left, save actions on the right, pinned to the bottom
 // while the form scrolls. Put it on the row that holds the form's buttons.
 export const FORM_BAR =
@@ -640,23 +635,19 @@ export function PageInfo({ title, children, heading = 'About this page', align =
   )
 }
 
-const statAutoTones = ['violet', 'sky', 'teal', 'indigo']
-
 /** `tone` colours the icon; `valueTone` ("danger", "warning", "success") colours the number; `extra` sits under the hint. */
 export function StatCard({ label, value, hint, icon, to, onClick, tone, valueTone, extra, loading = false }) {
-  let hash = 0
-  for (const char of String(label || '')) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
   const toneClass = {
     neutral: 'bg-sunken text-ink-soft',
-    violet: 'bg-violet-50 text-violet-700',
-    sky: 'bg-sky-50 text-sky-700',
-    teal: 'bg-teal-50 text-teal-700',
-    indigo: 'bg-indigo-50 text-indigo-700',
+    violet: 'bg-brand-50 text-brand-700',
+    sky: 'bg-brand-50 text-brand-700',
+    teal: 'bg-brand-50 text-brand-700',
+    indigo: 'bg-brand-50 text-brand-700',
     brand: 'bg-brand-50 text-brand-700',
     success: 'bg-success-50 text-success-700',
     info: 'bg-info-50 text-info-700',
     warning: 'bg-warning-50 text-warning-700',
-  }[tone || statAutoTones[hash % statAutoTones.length]]
+  }[tone || 'brand']
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -1014,6 +1005,28 @@ function withNumbers(columns, rows, from) {
   return [...columns.slice(0, at), number, ...columns.slice(at)]
 }
 
+/* 23.12.2026 (client): the column that says whose row it is stays in view while the rest scrolls sideways, after the S.N.
+   `id: true` names it. Without that it is the first of the leading columns headed as an ID or number, else the first
+   column that is not a date. A table with its own `sticky` columns keeps those; `id: false` on a column rules it out. */
+const ID_HEAD = /\b(id|ids|no|number|code|ref|reference|utr)\b/i
+const NOT_ID_HEAD = /mobile|phone|contact|account|acc\b|ifsc|pan\b|gst|cheque|no\. of|status|payments/i
+const DATE_HEAD = /\b(date|month|day|time|period|created|on)\b/i
+const headText = (column) => (typeof column.header === 'string' ? column.header : (column.header?.props?.label ?? '')).trim()
+const isNumber = (column) => column.key === 'sn' || column.key === 'sr' || NUMBERED.test(headText(column))
+function idColumn(columns) {
+  if (columns.some((column) => column.sticky)) return -1
+  const named = columns.findIndex((column) => column.id === true)
+  if (named >= 0) return named
+  const lead = columns
+    .map((column, index) => ({ column, index, text: headText(column) }))
+    .filter(({ column, text }) => text && !isNumber(column) && column.id !== false && !/sticky/.test(column.className || ''))
+    .slice(0, 4)
+  return (
+    lead.find(({ text }) => ID_HEAD.test(text) && !NOT_ID_HEAD.test(text)) ??
+    lead.find(({ text }) => !DATE_HEAD.test(text)) ?? { index: -1 }
+  ).index
+}
+
 export function DataTable({ columns: given, rows, rowKey, loading = false, empty, onRowClick, skeletonRows = 6, minWidth, numberFrom }) {
   const columns = withNumbers(given, rows ?? [], numberFrom)
   const tableMin = minWidth ?? Math.min(720, Math.max(320, columns.length * 110))
@@ -1039,7 +1052,17 @@ export function DataTable({ columns: given, rows, rowKey, loading = false, empty
           maxWidth: columns[index].width,
         }
       : undefined
-  const edge = (index) => index === lastSticky && 'shadow-[inset_-1px_0_0_var(--color-line,#e5e7eb)]'
+  // 1px past the edge: with fractional screen scaling the scrolled text would show through a hairline otherwise.
+  // The frozen S.N. and identifier (idColumn). On a phone only the identifier stays, so the data keeps its room.
+  const idAt = idColumn(columns)
+  const snAt = idAt < 0 ? -1 : columns.findIndex((column, index) => index < idAt && isNumber(column))
+  const frozen = (index) =>
+    index === idAt
+      ? cx('-left-px', snAt >= 0 && 'sm:left-[55px]')
+      : index === snAt
+        ? 'w-14 min-w-14 max-w-14 sm:-left-px max-sm:static'
+        : false
+  const edge = (index) => (index === lastSticky || index === idAt) && 'shadow-[inset_-1px_0_0_var(--color-line,#e5e7eb)]'
   const hasGroups = columns.some((column) => column.group)
   const bands = []
   if (hasGroups) {
@@ -1051,9 +1074,10 @@ export function DataTable({ columns: given, rows, rowKey, loading = false, empty
   }
   const headClass = (column, index, top) =>
     cx(
-      'sticky z-10 border-b border-[#dfe5ee] bg-[#f4f6fa] px-4 py-2 text-caption font-bold tracking-wider whitespace-nowrap text-ink-soft uppercase',
+      'sticky z-10 border-b border-[#dfe5ee] bg-[#f4f6fa] px-3 py-2 text-caption font-semibold whitespace-nowrap text-ink-soft',
       top,
-      column.sticky && 'z-30',
+      (column.sticky || frozen(index)) && 'z-30',
+      index === snAt ? 'w-14 min-w-14 max-w-14 sm:-left-px' : frozen(index),
       edge(index),
       column.align === 'right' && 'text-right',
       column.headerClassName,
@@ -1072,7 +1096,7 @@ export function DataTable({ columns: given, rows, rowKey, loading = false, empty
                       key={`g-${band.index}`}
                       scope="colgroup"
                       colSpan={band.span}
-                      className="sticky top-0 z-10 h-7 border-b border-l border-brand-100 bg-brand-100/80 px-4 py-1 text-center text-caption font-semibold tracking-wide whitespace-nowrap text-brand-800 uppercase backdrop-blur"
+                      className="sticky top-0 z-10 h-7 border-b border-l border-brand-100 bg-brand-100/80 px-3 py-1 text-center text-caption font-semibold whitespace-nowrap text-brand-800 backdrop-blur"
                     >
                       {band.group}
                     </th>
@@ -1117,7 +1141,12 @@ export function DataTable({ columns: given, rows, rowKey, loading = false, empty
                     <td
                       key={column.key}
                       style={stickyStyle(columnIndex)}
-                      className={cx('px-4 py-2.5', column.sticky && 'z-[5] bg-white', edge(columnIndex))}
+                      className={cx(
+                        'px-3 py-2.5',
+                        column.sticky && 'z-[5] bg-white',
+                        frozen(columnIndex) && cx('sticky z-[5] bg-white', frozen(columnIndex)),
+                        edge(columnIndex),
+                      )}
                     >
                       <Skeleton className={cx('h-4', columnIndex === 0 ? 'w-40' : 'w-20', column.align === 'right' && 'ml-auto')} />
                     </td>
@@ -1142,8 +1171,9 @@ export function DataTable({ columns: given, rows, rowKey, loading = false, empty
                       key={column.key}
                       style={stickyStyle(index)}
                       className={cx(
-                        'px-4 py-2 align-middle',
+                        'px-3 py-2 align-middle',
                         column.sticky && 'z-[5] overflow-hidden text-ellipsis bg-white group-hover/row:bg-brand-50',
+                        frozen(index) && cx('sticky z-[5] bg-white group-hover/row:bg-brand-50', frozen(index)),
                         edge(index),
                         column.align === 'right' && 'text-right',
                         column.className,

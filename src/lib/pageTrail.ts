@@ -10,7 +10,10 @@ export type PageTrail = {
   label: string
   to: string
   links?: { to: string; label: string; also?: string[] }[]
-  parent?: { label: string; to: string }
+  /** a page of MIS & Reports, wherever its register lives */
+  inReports?: boolean
+  /** the report a record was opened from (MIS & Reports) */
+  report?: { label: string; to: string }
   box?: { label: string; desc?: string } | null
 }
 export const PageTrailContext = createContext<PageTrail | null>(null)
@@ -33,8 +36,11 @@ export function trailFor(section: PageTrail, own: { label: string; to?: string }
       return parents.some((l) => [l.to, ...(l.also ?? [])].some((to) => c.to!.startsWith(`${to}/`))) ? { label: c.label, to: c.to! } : null
     })
     .filter((c): c is { label: string; to: string } => !!c && c.label !== title)
-  // A page opened from another page of the group (a register opened from Reports) shows that page as its parent.
-  if (section.parent && section.parent.label !== title) return [{ label: section.label, to: section.to }, section.parent]
+  // 23.12.2026 (client): a report reads  MIS & Reports › Report  and its record  MIS & Reports › Report › Record.
+  if (section.inReports) {
+    const report = section.report && section.report.label !== title ? [section.report] : []
+    return [{ label: section.label, to: section.to }, ...report]
+  }
   // 18.12.2026: a deeper page in a flow (create / record / detail) that names no parent shows the group page it sits under.
   if (!keep.length && here) {
     let best: { label: string; to: string; len: number } | null = null

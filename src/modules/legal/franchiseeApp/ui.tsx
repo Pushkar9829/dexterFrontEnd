@@ -42,7 +42,7 @@ export function LoadNote({
   if (load.loaded && !load.error) return null
   if (load.error)
     return (
-      <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] text-red-700">
+      <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-label text-red-700">
         Could not load {what} from the server: {load.error}
         {onRetry && (
           <button className="ml-2 font-semibold underline" onClick={onRetry}>
@@ -52,7 +52,7 @@ export function LoadNote({
       </div>
     )
   return (
-    <div className="mb-3 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[12.5px] text-blue-700">
+    <div className="mb-3 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-label text-brand-700">
       Loading {what} from the server…
     </div>
   )

@@ -1,3 +1,5 @@
+import { isReportView } from '@/lib/reportView'
+import { ComplaintsMis } from './ComplaintsMis'
 import { withReport } from '@/lib/helpers'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -121,7 +123,12 @@ function lastOpened() {
   }
 }
 
+/** In MIS & Reports the queue opens as a view-only report of every complaint (ComplaintsMis). */
 export default function ComplaintsPage() {
+  return isReportView() ? <ComplaintsMis /> : <ComplaintsDesk />
+}
+
+function ComplaintsDesk() {
   const navigate = useNavigate()
   const { values, update } = useUrlFilters(FILTERS)
   const { isReport } = useReportMode()
@@ -141,27 +148,31 @@ export default function ComplaintsPage() {
         singleLine
         actions={
           <>
-            {view !== 'overview' ? (
-              <Button variant="secondary" size="sm" icon="refresh" onClick={() => setRefreshN((n) => n + 1)}>
-                Refresh
-              </Button>
-            ) : null}
-            {last ? (
-              <LinkButton
-                to={withReport(`${BASE}/${encodeURIComponent(last)}`, isReport)}
-                variant="secondary"
-                size="sm"
-                icon="history"
-                title={`Reopen ${last}`}
-              >
-                Last opened · {last}
-              </LinkButton>
-            ) : null}
-            {rights.create && !isReport ? (
-              <LinkButton to={`${BASE}/new`} size="sm" icon="plus">
-                Log complaint
-              </LinkButton>
-            ) : null}
+            {
+              <>
+                {view !== 'overview' ? (
+                  <Button variant="secondary" size="sm" icon="refresh" onClick={() => setRefreshN((n) => n + 1)}>
+                    Refresh
+                  </Button>
+                ) : null}
+                {last ? (
+                  <LinkButton
+                    to={withReport(`${BASE}/${encodeURIComponent(last)}`, isReport)}
+                    variant="secondary"
+                    size="sm"
+                    icon="history"
+                    title={`Reopen ${last}`}
+                  >
+                    Last opened · {last}
+                  </LinkButton>
+                ) : null}
+                {rights.create && !isReport ? (
+                  <LinkButton to={`${BASE}/new`} size="sm" icon="plus">
+                    Log complaint
+                  </LinkButton>
+                ) : null}
+              </>
+            }
           </>
         }
       />
@@ -716,99 +727,100 @@ function ComplaintList({ isReport, refreshN = 0 }: { isReport: boolean; refreshN
             </Button>
           ) : null}
         </ListBar>
+        <>
+          {clientMode && client.data?.truncated ? (
+            <p
+              className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1 text-label text-brand-800"
+              title="Narrow the dates or other filters for a complete list."
+            >
+              These filters are applied in the browser on the first {CLIENT_CAP.toLocaleString('en-IN')} of{' '}
+              {client.data.total.toLocaleString('en-IN')} matching complaints. Narrow the dates or other filters for a complete list.
+            </p>
+          ) : null}
 
-        {clientMode && client.data?.truncated ? (
-          <p
-            className="shrink-0 truncate border-b border-line bg-brand-50 px-3 py-1 text-label text-brand-800"
-            title="Narrow the dates or other filters for a complete list."
-          >
-            These filters are applied in the browser on the first {CLIENT_CAP.toLocaleString('en-IN')} of{' '}
-            {client.data.total.toLocaleString('en-IN')} matching complaints. Narrow the dates or other filters for a complete list.
-          </p>
-        ) : null}
+          {selected.length && canSelect ? (
+            <SelectionBar count={selected.length} onClear={() => setSelected([])}>
+              <Button size="sm" variant="secondary" icon="userPlus" onClick={() => setBulk(true)}>
+                Assign owner
+              </Button>
+            </SelectionBar>
+          ) : null}
 
-        {selected.length && canSelect ? (
-          <SelectionBar count={selected.length} onClear={() => setSelected([])}>
-            <Button size="sm" variant="secondary" icon="userPlus" onClick={() => setBulk(true)}>
-              Assign owner
-            </Button>
-          </SelectionBar>
-        ) : null}
-
-        {src.error && !src.data ? (
-          <ErrorState message={src.error} onRetry={reload} />
-        ) : (
-          <DataTable
-            numberFrom={(page - 1) * (clientMode ? limit : list.data?.limit || limit)}
-            loading={src.loading && !src.data}
-            rows={rows}
-            rowKey={(c: ApiComplaint) => c.complaintId}
-            onRowClick={(c: ApiComplaint) => navigate(withReport(`${BASE}/${encodeURIComponent(c.complaintId)}`, isReport))}
-            minWidth={1320}
-            empty={
-              <EmptyState
-                icon={filtered ? 'search' : 'message'}
-                title={filtered ? 'No matching complaints' : tab.value === 'open' ? 'No open complaints' : 'No complaints here'}
-                description={
-                  filtered ? 'Try another search or filter.' : 'Complaints logged by staff or raised from the franchise app show up here.'
-                }
-                action={
-                  filtered ? (
-                    <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
-                      Clear filters
-                    </Button>
-                  ) : tab.value !== 'all' ? (
-                    <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
-                      Show all complaints
-                    </Button>
-                  ) : null
-                }
-              />
-            }
-            columns={[
-              ...(canSelect
-                ? [
-                    {
-                      key: 'sel',
-                      className: 'w-8',
-                      header: (
-                        <input
-                          type="checkbox"
-                          aria-label="Select all on this page"
-                          checked={allOnPage}
-                          onChange={() =>
-                            setSelected((s) =>
-                              allOnPage
-                                ? s.filter((id) => !rows.some((r) => r.complaintId === id))
-                                : [...new Set([...s, ...rows.map((r) => r.complaintId)])],
-                            )
-                          }
-                        />
-                      ),
-                      cell: (c: ApiComplaint) => (
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${c.complaintId}`}
-                          checked={selected.includes(c.complaintId)}
-                          onChange={() => toggle(c.complaintId)}
-                        />
-                      ),
-                    },
-                  ]
-                : []),
-              ...allColumns.filter((col) => !hidden.includes(col.key) || COLUMNS.find((x) => x.key === col.key)?.locked),
-            ]}
-          />
-        )}
-        {total ? (
-          <Pagination
-            page={page}
-            limit={clientMode ? limit : list.data?.limit || limit}
-            total={total}
-            onPage={(p: number) => update({ page: p })}
-            onLimit={setLimit}
-          />
-        ) : null}
+          {src.error && !src.data ? (
+            <ErrorState message={src.error} onRetry={reload} />
+          ) : (
+            <DataTable
+              numberFrom={(page - 1) * (clientMode ? limit : list.data?.limit || limit)}
+              loading={src.loading && !src.data}
+              rows={rows}
+              rowKey={(c: ApiComplaint) => c.complaintId}
+              onRowClick={(c: ApiComplaint) => navigate(withReport(`${BASE}/${encodeURIComponent(c.complaintId)}`, isReport))}
+              minWidth={1320}
+              empty={
+                <EmptyState
+                  icon={filtered ? 'search' : 'message'}
+                  title={filtered ? 'No matching complaints' : tab.value === 'open' ? 'No open complaints' : 'No complaints here'}
+                  description={
+                    filtered ? 'Try another search or filter.' : 'Complaints logged by staff or raised from the franchise app show up here.'
+                  }
+                  action={
+                    filtered ? (
+                      <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
+                        Clear filters
+                      </Button>
+                    ) : tab.value !== 'all' ? (
+                      <Button icon="eye" variant="secondary" size="sm" onClick={() => update({ tab: 'all' })}>
+                        Show all complaints
+                      </Button>
+                    ) : null
+                  }
+                />
+              }
+              columns={[
+                ...(canSelect
+                  ? [
+                      {
+                        key: 'sel',
+                        className: 'w-8',
+                        header: (
+                          <input
+                            type="checkbox"
+                            aria-label="Select all on this page"
+                            checked={allOnPage}
+                            onChange={() =>
+                              setSelected((s) =>
+                                allOnPage
+                                  ? s.filter((id) => !rows.some((r) => r.complaintId === id))
+                                  : [...new Set([...s, ...rows.map((r) => r.complaintId)])],
+                              )
+                            }
+                          />
+                        ),
+                        cell: (c: ApiComplaint) => (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${c.complaintId}`}
+                            checked={selected.includes(c.complaintId)}
+                            onChange={() => toggle(c.complaintId)}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+                ...allColumns.filter((col) => !hidden.includes(col.key) || COLUMNS.find((x) => x.key === col.key)?.locked),
+              ]}
+            />
+          )}
+          {total ? (
+            <Pagination
+              page={page}
+              limit={clientMode ? limit : list.data?.limit || limit}
+              total={total}
+              onPage={(p: number) => update({ page: p })}
+              onLimit={setLimit}
+            />
+          ) : null}
+        </>
       </Card>
 
       {reopenOf ? (

@@ -41,25 +41,25 @@ export function PageShell({
         <header className="mb-3 flex flex-wrap items-center gap-2">
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
             {crumbs.map((c) => (
-              <span key={c.to} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
+              <span key={c.to} className="flex shrink-0 items-center gap-1.5 text-body text-muted">
                 <Link to={c.to} className="hover:text-brand-700">
                   {c.label}
                 </Link>
                 <ChevronRight size={12} className="text-subtle" />
               </span>
             ))}
-            <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
+            <h1 className="max-w-full min-w-0 truncate text-page font-semibold tracking-tight text-ink">{title}</h1>
           </div>
           {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">{actions}</div>}
         </header>
-        {sub && <p className="-mt-1 mb-4 text-[13px] text-muted">{sub}</p>}
+        {sub && <p className="-mt-1 mb-4 text-body text-muted">{sub}</p>}
         <div className="space-y-4">{children}</div>
       </div>
     )
   }
   return (
     <div className="max-w-[1120px] pb-12">
-      <Link to={back} className="mb-3.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0066FF] hover:underline">
+      <Link to={back} className="mb-3.5 inline-flex items-center gap-1.5 text-body font-medium text-brand-600 hover:underline">
         <ArrowLeft size={15} /> {backLabel}
       </Link>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
@@ -68,9 +68,9 @@ export function PageShell({
             <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg border', color)}>
               <Icon size={19} />
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E293B] sm:text-[28px]">{title}</h1>
+            <h1 className="text-stat font-bold tracking-tight text-[#1E293B] sm:text-stat">{title}</h1>
           </div>
-          {sub && <p className="mt-1 text-[13px] text-[#64748B]">{sub}</p>}
+          {sub && <p className="mt-1 text-body text-[#64748B]">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -103,14 +103,14 @@ export function Tabs<T extends string>({
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            'h-9 truncate rounded-md px-2 text-[12.5px] transition-colors',
+            'h-9 truncate rounded-md px-2 text-label transition-colors',
             value === t.value
               ? 'bg-white font-semibold text-primary shadow-[0_2px_8px_-2px_rgba(16,24,40,0.18)]'
               : 'text-muted hover:text-ink',
           )}
         >
           {t.label}
-          {t.count != null && <span className="ml-1.5 text-[11px] font-normal text-muted">({t.count})</span>}
+          {t.count != null && <span className="ml-1.5 text-caption font-normal text-muted">({t.count})</span>}
         </button>
       ))}
     </div>
@@ -134,8 +134,8 @@ export function Section({
     <section className={cn('rounded-xl border border-line bg-white', className)}>
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3">
         <div>
-          <h3 className="text-[14px] font-semibold text-ink">{title}</h3>
-          {sub && <p className="mt-0.5 text-[12px] text-muted">{sub}</p>}
+          <h3 className="text-body font-semibold text-ink">{title}</h3>
+          {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
         </div>
         {aside}
       </header>
@@ -150,8 +150,8 @@ export function Note({ children, tone = 'blue' }: { children: ReactNode; tone?: 
       ? 'border-amber-200 bg-amber-50 text-amber-800'
       : tone === 'red'
         ? 'border-red-200 bg-red-50 text-red-800'
-        : 'border-blue-200 bg-blue-50 text-blue-800'
-  return <div className={cn('rounded-lg border px-3.5 py-2.5 text-[12px]', c)}>{children}</div>
+        : 'border-brand-200 bg-brand-50 text-brand-800'
+  return <div className={cn('rounded-lg border px-3.5 py-2.5 text-label', c)}>{children}</div>
 }
 
 /** Save Draft / Submit / Back row used by every form. */
@@ -235,11 +235,11 @@ export function ConfirmModal({
         </>
       }
     >
-      <div className="space-y-3 text-[13px] text-ink">
+      <div className="space-y-3 text-body text-ink">
         {children}
         {reasonLabel && (
           <div>
-            <label className="mb-1.5 block text-[11px] font-semibold text-ink">
+            <label className="mb-1.5 block text-caption font-semibold text-ink">
               {reasonLabel} <span>*</span>
             </label>
             <textarea
@@ -247,27 +247,27 @@ export function ConfirmModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               className={cn(
-                'w-full rounded-md border px-[11px] py-2 text-[12.5px] outline-none focus:border-primary',
+                'w-full rounded-md border px-[11px] py-2 text-label outline-none focus:border-primary',
                 err.reason ? 'border-brand-red' : 'border-line',
               )}
             />
-            {err.reason && <p className="mt-1 text-[11px] text-brand-red">{err.reason}</p>}
+            {err.reason && <p className="mt-1 text-caption text-brand-red">{err.reason}</p>}
           </div>
         )}
         {requireText && (
           <div>
-            <label className="mb-1.5 block text-[11px] font-semibold text-ink">
+            <label className="mb-1.5 block text-caption font-semibold text-ink">
               Type <span className="font-mono">{requireText}</span> to confirm <span>*</span>
             </label>
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               className={cn(
-                'h-9 w-full rounded-md border px-[11px] font-mono text-[12.5px] outline-none focus:border-primary',
+                'h-9 w-full rounded-md border px-[11px] font-mono text-label outline-none focus:border-primary',
                 err.typed ? 'border-brand-red' : 'border-line',
               )}
             />
-            {err.typed && <p className="mt-1 text-[11px] text-brand-red">{err.typed}</p>}
+            {err.typed && <p className="mt-1 text-caption text-brand-red">{err.typed}</p>}
           </div>
         )}
       </div>
@@ -279,7 +279,7 @@ export function ConfirmModal({
 export type Col<T> = { key: string; label: string; value: (r: T) => string; render?: (r: T) => ReactNode; className?: string }
 export type FilterDef<T> = { key: string; label: string; get: (r: T) => string; options?: string[] }
 
-const ctl = 'h-9 rounded-lg border border-line bg-white px-3 text-[12.5px] font-medium text-ink outline-none focus:border-[#0066FF]'
+const ctl = 'h-9 rounded-lg border border-line bg-white px-3 text-label font-medium text-ink outline-none focus:border-brand-600'
 
 export function DataGrid<T>({
   rows,
@@ -357,7 +357,7 @@ export function DataGrid<T>({
               setQ(e.target.value)
               setPage(1)
             }}
-            className="h-9 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-[13px] outline-none transition-colors focus:border-[#0066FF] focus:bg-white"
+            className="h-9 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-body outline-none transition-colors focus:border-brand-600 focus:bg-white"
           />
         </div>
         {(filters.length > 0 || date) && <Filter size={15} className="text-muted" aria-hidden />}
@@ -414,7 +414,7 @@ export function DataGrid<T>({
               setTo('')
               setPage(1)
             }}
-            className="text-[12px] font-medium text-primary hover:underline"
+            className="text-label font-medium text-primary hover:underline"
           >
             Clear
           </button>
@@ -425,8 +425,8 @@ export function DataGrid<T>({
         </Button>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[12.5px]">
-          <thead className="border-b border-line bg-surface text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <table className="w-full text-left text-label">
+          <thead className="border-b border-line bg-surface text-caption font-semibold text-ink-soft">
             <tr>
               {cols.map((c) => (
                 <th key={c.key} className="px-4 py-3 whitespace-nowrap">

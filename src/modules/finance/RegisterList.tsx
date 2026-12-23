@@ -1,3 +1,5 @@
+import { FinanceMis } from './FinanceMis'
+import { isReportView } from '@/lib/reportView'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
@@ -112,6 +114,7 @@ export function GroupTabs({ cfg, report = false }: { cfg: Register; report?: boo
 export function ViewOnlyBanner() {
   const allow = useCanIn('Finance')
   const role = useRole()
+  if (isReportView()) return null
   if (allow('Create') || allow('Edit') || allow('Approve')) return null
   return (
     <Alert tone="warning" className="mb-2 shrink-0 !py-1.5 text-label">
@@ -156,7 +159,12 @@ function KpiBadge({ kpi, count, active, onClick }: { kpi: Kpi; count?: number; a
   )
 }
 
-export default function RegisterList({ cfg, report: reportProp = false }: { cfg: Register; report?: boolean }) {
+/** In MIS & Reports the register opens as a view-only report of all its data (FinanceMis). */
+export default function RegisterList(props: { cfg: Register; report?: boolean }) {
+  return isReportView() ? <FinanceMis key={props.cfg.key} cfg={props.cfg} /> : <RegisterDesk {...props} />
+}
+
+function RegisterDesk({ cfg, report: reportProp = false }: { cfg: Register; report?: boolean }) {
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Finance')
@@ -586,24 +594,28 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
         singleLine
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
-              Refresh
-            </Button>
-            {!report && RELATED[cfg.key] ? (
-              <LinkButton variant="brand-outline" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
-                {RELATED[cfg.key]!.label}
-              </LinkButton>
-            ) : null}
-            {!report && cfg.bulkImport && allow('Import') ? (
-              <Button variant="secondary" size="sm" icon="file" onClick={() => setImporting(true)}>
-                Bulk upload
-              </Button>
-            ) : null}
-            {!report && allow('Create') ? (
-              <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
-              </LinkButton>
-            ) : null}
+            {
+              <>
+                <Button variant="secondary" size="sm" icon="refresh" onClick={reload}>
+                  Refresh
+                </Button>
+                {!report && RELATED[cfg.key] ? (
+                  <LinkButton variant="brand-outline" size="sm" icon={RELATED[cfg.key]!.icon} to={RELATED[cfg.key]!.to}>
+                    {RELATED[cfg.key]!.label}
+                  </LinkButton>
+                ) : null}
+                {!report && cfg.bulkImport && allow('Import') ? (
+                  <Button variant="secondary" size="sm" icon="file" onClick={() => setImporting(true)}>
+                    Bulk upload
+                  </Button>
+                ) : null}
+                {!report && allow('Create') ? (
+                  <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                    {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
+                  </LinkButton>
+                ) : null}
+              </>
+            }
           </>
         }
       />
@@ -683,51 +695,52 @@ export default function RegisterList({ cfg, report: reportProp = false }: { cfg:
             </Button>
           ) : null}
         </ListBar>
-
-        {list.error ? (
-          <ErrorState message={list.error} onRetry={reload} />
-        ) : (
-          <DataTable
-            numberFrom={(page - 1) * limit}
-            loading={list.loading && !list.data}
-            rows={list.data?.items ?? []}
-            rowKey={(r: FinRec) => r.recordId}
-            onRowClick={open}
-            minWidth={1100}
-            empty={
-              <EmptyState
-                icon={filtered || values.status ? 'search' : cfg.icon}
-                title={filtered || values.status ? 'No matching records' : `No ${cfg.title.toLowerCase()} yet`}
-                description={
-                  filtered || values.status
-                    ? 'Try another search, filter or tab.'
-                    : report
-                      ? 'Nothing has been recorded yet.'
-                      : `Add the first ${sentence(cfg.singular)}; it goes for approval when you submit it.`
-                }
-                action={
-                  filtered ? (
-                    <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
-                      Reset filters
-                    </Button>
-                  ) : values.status ? (
-                    <Button icon="list" variant="secondary" size="sm" onClick={() => update({ status: '' })}>
-                      Show all
-                    </Button>
-                  ) : !report && allow('Create') ? (
-                    <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
-                      {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
-                    </LinkButton>
-                  ) : null
-                }
-              />
-            }
-            columns={columns}
-          />
-        )}
-        {list.data?.total ? (
-          <Pagination page={page} limit={limit} total={list.data.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
+        <>
+          {list.error ? (
+            <ErrorState message={list.error} onRetry={reload} />
+          ) : (
+            <DataTable
+              numberFrom={(page - 1) * limit}
+              loading={list.loading && !list.data}
+              rows={list.data?.items ?? []}
+              rowKey={(r: FinRec) => r.recordId}
+              onRowClick={open}
+              minWidth={1100}
+              empty={
+                <EmptyState
+                  icon={filtered || values.status ? 'search' : cfg.icon}
+                  title={filtered || values.status ? 'No matching records' : `No ${cfg.title.toLowerCase()} yet`}
+                  description={
+                    filtered || values.status
+                      ? 'Try another search, filter or tab.'
+                      : report
+                        ? 'Nothing has been recorded yet.'
+                        : `Add the first ${sentence(cfg.singular)}; it goes for approval when you submit it.`
+                  }
+                  action={
+                    filtered ? (
+                      <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                        Reset filters
+                      </Button>
+                    ) : values.status ? (
+                      <Button icon="list" variant="secondary" size="sm" onClick={() => update({ status: '' })}>
+                        Show all
+                      </Button>
+                    ) : !report && allow('Create') ? (
+                      <LinkButton size="sm" icon="plus" to={`${cfg.recordBase}/new`}>
+                        {cfg.newLabel ?? `New ${sentence(cfg.singular)}`}
+                      </LinkButton>
+                    ) : null
+                  }
+                />
+              }
+              columns={columns}
+            />
+          )}
+          {list.data?.total ? (
+            <Pagination page={page} limit={limit} total={list.data.total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          ) : null}
+        </>
       </Card>
 
       <ReasonDialog

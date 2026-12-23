@@ -1,5 +1,6 @@
 // Copied from MealJi Admin src/components/Shell.jsx (DeskFrame + UserMenu). Only the brand, account source and an
 // extra "My account" and "Import browser-only data" menu items differ.
+import { reportLink, toReport } from '@/lib/reportView'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Icon } from '@/ds/icons'
@@ -182,6 +183,19 @@ function sidebarBlocks(sections) {
   return blocks.filter((b) => b.sections.length)
 }
 
+/** The report whose record or sub-page is on screen (the report address starts with that report's own). */
+function reportOver(boxes) {
+  const here = (toReport(window.location) ?? window.location).pathname
+  let best = null
+  for (const box of boxes) {
+    const to = reportLink(box.to)
+    const path = to.split('?')[0]
+    if (path === '/mis-and-reports' || !(here === path || here.startsWith(`${path}/`))) continue
+    if (!best || path.length > best.len) best = { label: box.label, to, len: path.length }
+  }
+  return best ?? undefined
+}
+
 /** Same report-view markers as useReportMode (the Reports list opens registers with ?source=report). */
 function isReportView(search) {
   const q = new URLSearchParams(search)
@@ -335,14 +349,17 @@ export function DeskFrame({ label, groups: sections, children }) {
           : []),
       ]
     : []
+  const hereBox = boxAt(hubBoxes, location.pathname, location.search)
   const trail =
     activeGroup && location.pathname !== hubPath(activeGroup)
       ? {
           label: activeGroup.title,
           to: hubPath(activeGroup),
           links: trailLinks,
-          parent: reportsGroup && location.pathname !== '/reports' ? { label: 'Reports', to: '/reports' } : undefined,
-          box: boxAt(hubBoxes, location.pathname, location.search),
+          inReports: (!!reportsGroup || activeGroup.key === 'Reports') && location.pathname !== '/reports',
+          // a record opened from a report names that report:  MIS & Reports › Complaints queue › CMP-1
+          report: (reportsGroup || activeGroup.key === 'Reports') && !hereBox ? reportOver(hubBoxes) : undefined,
+          box: hereBox,
         }
       : null
 
@@ -496,7 +513,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                     compact ? (
                       <div className="mx-2 mb-2 border-t border-white/10" aria-hidden="true" />
                     ) : (
-                      <p className="mb-1 px-2 text-caption leading-4 font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase">
+                      <p className="mb-1 px-2 text-caption leading-4 font-semibold tracking-wider whitespace-nowrap text-slate-400 uppercase">
                         {block.heading}
                       </p>
                     )
@@ -532,7 +549,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                             {badge ? (
                               <span
                                 className={cx(
-                                  'ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
+                                  'ml-auto min-w-4 rounded-full bg-logo-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
                                   compact && 'absolute left-6 -mt-4 ml-0',
                                 )}
                               >
@@ -591,7 +608,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                                 <Icon
                                   name={link.icon}
                                   size={15}
-                                  className={cx('mt-px shrink-0', isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-300')}
+                                  className={cx('mt-px shrink-0', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-300')}
                                 />
                                 <span
                                   className={cx(
@@ -604,7 +621,7 @@ export function DeskFrame({ label, groups: sections, children }) {
                                 {link.badge ? (
                                   <span
                                     className={cx(
-                                      'ml-auto min-w-4 rounded-full bg-brand-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
+                                      'ml-auto min-w-4 rounded-full bg-logo-red px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
                                       compact && 'absolute left-7 -mt-4 ml-0',
                                     )}
                                   >

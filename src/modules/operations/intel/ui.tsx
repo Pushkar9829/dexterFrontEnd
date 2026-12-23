@@ -26,7 +26,7 @@ export function IntelShell({
 }) {
   return (
     <div className="max-w-[1500px] space-y-4 pb-12">
-      <div className="flex items-center gap-1.5 text-[12px] text-muted">
+      <div className="flex items-center gap-1.5 text-label text-muted">
         <Home size={14} className="shrink-0" />
         <Link to="/dashboard" className="hover:text-primary">
           Workspace
@@ -40,8 +40,8 @@ export function IntelShell({
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-ink">{title}</h1>
-          {sub && <p className="mt-1 text-[13px] text-muted">{sub}</p>}
+          <h1 className="text-stat leading-tight font-semibold tracking-tight text-ink">{title}</h1>
+          {sub && <p className="mt-1 text-body text-muted">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -55,7 +55,7 @@ export function IntelShell({
               key={t.to}
               to={t.to}
               className={cn(
-                'border-b-2 py-3 text-[13px] font-medium',
+                'border-b-2 py-3 text-body font-medium',
                 active === t.to ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink',
               )}
             >
@@ -88,11 +88,11 @@ export function Panel({
     <section className={cn('rounded-xl border bg-white', kind === 'ai' ? 'border-violet-200 bg-violet-50/30' : 'border-line', className)}>
       <div className="flex flex-wrap items-start gap-2 px-4 pt-4 pb-3">
         <div className="min-w-0 flex-1">
-          <h3 className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
+          <h3 className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
             {title}
             {kind && <SourceTag kind={kind} />}
           </h3>
-          {sub && <p className="mt-0.5 text-[11.5px] text-muted">{sub}</p>}
+          {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
         </div>
         {action}
       </div>
@@ -104,11 +104,11 @@ export function Panel({
 /** Visual separation of AI observations from actual ERP figures (§15.2). */
 export function SourceTag({ kind }: { kind: 'ai' | 'live' }) {
   return kind === 'ai' ? (
-    <span className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-violet-800 uppercase">
+    <span className="inline-flex items-center gap-1 rounded border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-caption font-semibold tracking-wide text-violet-800 uppercase">
       <Sparkles size={11} /> AI observation
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-800 uppercase">
+    <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-caption font-semibold tracking-wide text-emerald-800 uppercase">
       <Database size={11} /> Live data
     </span>
   )
@@ -119,8 +119,8 @@ export function AccessDenied({ what, reason }: { what: string; reason?: string }
     <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50/60 p-5">
       <Lock size={18} className="mt-0.5 shrink-0 text-red-700" />
       <div>
-        <div className="text-[14px] font-semibold text-red-800">Access denied · {what}</div>
-        <p className="mt-1 text-[12.5px] text-red-700">
+        <div className="text-body font-semibold text-red-800">Access denied · {what}</div>
+        <p className="mt-1 text-label text-red-700">
           {reason ?? 'Your role / user permissions do not include this action. Ask an Admin to grant it in Operations › Permissions.'}
         </p>
       </div>
@@ -130,7 +130,7 @@ export function AccessDenied({ what, reason }: { what: string; reason?: string }
 
 export function BackendNote({ children }: { children?: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-800">
+    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-label text-amber-800">
       <ShieldAlert size={15} className="mt-0.5 shrink-0" />
       <span>
         {children ??
@@ -140,15 +140,15 @@ export function BackendNote({ children }: { children?: ReactNode }) {
   )
 }
 
-export const selectCls = 'h-9 rounded-md border border-line bg-white px-2.5 text-[12.5px] text-ink outline-none focus:border-primary'
+export const selectCls = 'h-9 rounded-md border border-line bg-white px-2.5 text-label text-ink outline-none focus:border-primary'
 export const inputCls =
-  'h-9 rounded-md border border-line bg-white px-2.5 text-[12.5px] text-ink outline-none placeholder:text-muted/70 focus:border-primary'
+  'h-9 rounded-md border border-line bg-white px-2.5 text-label text-ink outline-none placeholder:text-muted/70 focus:border-primary'
 
 export function Table({ head, children, minWidth = 720 }: { head: ReactNode[]; children: ReactNode; minWidth?: number }) {
   return (
     <div className="scroll-thin overflow-x-auto rounded-lg border border-line">
-      <table className="w-full text-left text-[12px]" style={{ minWidth }}>
-        <thead className="bg-surface text-[11px] font-semibold text-ink-2">
+      <table className="w-full text-left text-label" style={{ minWidth }}>
+        <thead className="bg-surface text-caption font-semibold text-ink-2">
           <tr>
             {head.map((h, i) => (
               <th key={i} className="px-3 py-2 whitespace-nowrap">

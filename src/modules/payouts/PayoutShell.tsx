@@ -11,10 +11,10 @@ function PayoutDataGate({ children }: { children: ReactNode }) {
   return (
     <>
       {apiEnabled && st.loading && (
-        <div className="mb-2 rounded-md bg-blue-50 px-3 py-1.5 text-[12px] text-blue-700">Loading payout data from the server…</div>
+        <div className="mb-2 rounded-md bg-brand-50 px-3 py-1.5 text-label text-brand-700">Loading payout data from the server…</div>
       )}
       {apiEnabled && st.error && (
-        <div className="mb-2 rounded-md bg-red-50 px-3 py-1.5 text-[12px] text-red-700">
+        <div className="mb-2 rounded-md bg-red-50 px-3 py-1.5 text-label text-red-700">
           Some payout data could not be loaded: {st.error}
         </div>
       )}
@@ -52,7 +52,7 @@ export function PayoutTabs() {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              'flex h-8 shrink-0 items-center justify-center rounded-md border px-3 text-center text-[12px] font-semibold whitespace-nowrap transition-colors',
+              'flex h-8 shrink-0 items-center justify-center rounded-md border px-3 text-center text-label font-semibold whitespace-nowrap transition-colors',
               isActive
                 ? 'border-primary bg-primary text-white'
                 : 'border-line bg-white text-ink-2 hover:border-primary/40 hover:text-primary',
@@ -93,47 +93,47 @@ export function PayoutPage({
   return (
     <div className="max-w-[1500px] space-y-4 pb-12">
       {section ? (
-        <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
-          <Link to={section.to} className="hover:text-[#0066FF]">
+        <div className="flex flex-wrap items-center gap-1.5 text-body text-muted">
+          <Link to={section.to} className="hover:text-brand-600">
             {section.label}
           </Link>
-          <ChevronRight size={12} className="text-slate-400" />
-          <Link to="/finance/payouts" className="hover:text-[#0066FF]">
+          <ChevronRight size={12} className="text-subtle" />
+          <Link to="/finance/payouts" className="hover:text-brand-600">
             Payouts
           </Link>
           {crumbs.map((c, i) => (
             <span key={c + i} className="flex items-center gap-1.5">
-              <ChevronRight size={12} className="text-slate-400" />
-              <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-800' : ''}>{c}</span>
+              <ChevronRight size={12} className="text-subtle" />
+              <span className={i === crumbs.length - 1 ? 'font-semibold text-ink' : ''}>{c}</span>
             </span>
           ))}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500">
-          <Home size={14} className="shrink-0 text-slate-400" />
-          <Link to="/dashboard" className="hover:text-[#0066FF]">
+        <div className="flex flex-wrap items-center gap-1.5 text-label text-muted">
+          <Home size={14} className="shrink-0 text-subtle" />
+          <Link to="/dashboard" className="hover:text-brand-600">
             Workspace
           </Link>
-          <ChevronRight size={12} className="text-slate-400" />
-          <Link to="/finance" className="hover:text-[#0066FF]">
+          <ChevronRight size={12} className="text-subtle" />
+          <Link to="/finance" className="hover:text-brand-600">
             Finance
           </Link>
-          <ChevronRight size={12} className="text-slate-400" />
-          <Link to="/finance/payouts" className="hover:text-[#0066FF]">
+          <ChevronRight size={12} className="text-subtle" />
+          <Link to="/finance/payouts" className="hover:text-brand-600">
             Payouts
           </Link>
           {crumbs.map((c, i) => (
             <span key={c + i} className="flex items-center gap-1.5">
-              <ChevronRight size={12} className="text-slate-400" />
-              <span className={i === crumbs.length - 1 ? 'font-semibold text-slate-800' : ''}>{c}</span>
+              <ChevronRight size={12} className="text-subtle" />
+              <span className={i === crumbs.length - 1 ? 'font-semibold text-ink' : ''}>{c}</span>
             </span>
           ))}
         </div>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[20px] font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>
-          {sub && <p className="mt-0.5 text-[12px] text-slate-500">{sub}</p>}
+          <h1 className="text-page font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+          {sub && <p className="mt-0.5 text-label text-muted">{sub}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

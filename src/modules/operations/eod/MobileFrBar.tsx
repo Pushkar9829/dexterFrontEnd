@@ -11,13 +11,13 @@ export function MobileFrBar() {
   const ids = useMemo(() => franchiseIdsWithSites(sites).slice(0, 40), [sites])
   return (
     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-xs">
-      <Building2 size={15} className="shrink-0 text-[#1453CA]" />
+      <Building2 size={15} className="shrink-0 text-brand-600" />
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-bold tracking-wide text-slate-400 uppercase">Signed-in franchise (demo)</div>
+        <div className="text-caption font-bold tracking-wide text-subtle uppercase">Signed-in franchise (demo)</div>
         <select
           value={frId}
           onChange={(e) => mobileFrStore.set(e.target.value)}
-          className="w-full truncate bg-transparent text-xs font-bold text-slate-800 outline-none"
+          className="w-full truncate bg-transparent text-xs font-bold text-ink outline-none"
         >
           {!ids.includes(frId) && frId && (
             <option value={frId}>

@@ -41,7 +41,7 @@ export function Donut({ data, onPick }: { data: { name: string; value: number; c
           ))}
         </Pie>
         <Tooltip formatter={(v) => [`${v} (${total ? Math.round((Number(v) / total) * 100) : 0}%)`, '']} />
-        <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} layout="vertical" align="right" verticalAlign="middle" />
+        <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} layout="vertical" align="right" verticalAlign="middle" />
       </PieChart>
     </ResponsiveContainer>
   )
@@ -71,24 +71,24 @@ export function Bars({
         <CartesianGrid strokeDasharray="3 3" stroke="#e8edf5" />
         {horizontal ? (
           <>
-            <XAxis type="number" tick={{ fontSize: 10 }} allowDecimals={false} />
-            <YAxis type="category" dataKey={xKey} tick={{ fontSize: 10 }} width={110} />
+            <XAxis type="number" tick={{ fontSize: 12 }} allowDecimals={false} />
+            <YAxis type="category" dataKey={xKey} tick={{ fontSize: 12 }} width={110} />
           </>
         ) : (
           <>
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 10 }}
+              tick={{ fontSize: 12 }}
               interval={0}
               angle={data.length > 6 ? -25 : 0}
               textAnchor={data.length > 6 ? 'end' : 'middle'}
               height={data.length > 6 ? 50 : 24}
             />
-            <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+            <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
           </>
         )}
         <Tooltip />
-        {series.length > 1 && <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />}
+        {series.length > 1 && <Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} />}
         {series.map((s) => (
           <Bar
             key={s.key}
@@ -119,8 +119,8 @@ export function Trend({ data, onPick }: { data: { name: string; value: number; k
         }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="#e8edf5" />
-        <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-        <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+        <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+        <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
         <Tooltip />
         <Line
           type="monotone"

@@ -1,5 +1,6 @@
 // Failed-transaction dispute record (/operations/reconciliation/failed-txns/:id).
 // Current app: pages/operations/recon2/FtdDetail.tsx. Same store, API helpers, maker-checker rules and stages.
+import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
@@ -695,11 +696,17 @@ function Record({ r }: { r: FailedTxnDisputeRecord }) {
                 <p className="text-muted">
                   {apiEnabled ? (
                     <>
-                      No emails sent for this dispute yet. Workflow tasks are in{' '}
-                      <Link className="text-brand-700 hover:underline" to={rep('/communication-hub/team-tasks')}>
-                        Team tasks
-                      </Link>
-                      .
+                      No emails sent for this dispute yet.
+                      {isReportView() ? null : (
+                        <>
+                          {' '}
+                          Workflow tasks are in{' '}
+                          <Link className="text-brand-700 hover:underline" to={rep('/communication-hub/team-tasks')}>
+                            Team tasks
+                          </Link>
+                          .
+                        </>
+                      )}
                     </>
                   ) : (
                     'No workflow emails / tasks logged in this browser yet.'

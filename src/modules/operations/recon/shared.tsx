@@ -7,8 +7,8 @@ export function LoadBanner({ state, onRetry }: { state: LoadState; onRetry?: () 
   return (
     <div
       className={cn(
-        'mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-[12px]',
-        state.error ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700',
+        'mb-3 flex items-center gap-2 rounded-md px-3 py-2 text-label',
+        state.error ? 'bg-red-50 text-red-700' : 'bg-brand-50 text-brand-700',
       )}
     >
       {state.error ? (

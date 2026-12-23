@@ -73,7 +73,7 @@ function trailHtml(t: Trail) {
 @page{size:A4;margin:16mm 14mm}
 body{font:11.5px/1.45 "Times New Roman",Georgia,serif;color:black;margin:0}
 h1{text-align:center;font-size:20px;letter-spacing:.04em;margin:6px 0 22px}
-.brand{font:600 13px system-ui,sans-serif;color:#1e3a8a}
+.brand{font:600 13px system-ui,sans-serif;color:#1d3276}
 table{width:100%;border-collapse:collapse}
 .doc td{padding:7px 4px;border-bottom:1px solid #c8c8c8}.doc td:first-child{width:28%;font-weight:bold}
 .note{margin:16px 0 22px}

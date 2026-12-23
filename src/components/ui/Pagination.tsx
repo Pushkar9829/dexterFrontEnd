@@ -20,7 +20,7 @@ export function Pagination({
   const to = Math.min(total, page * pageSize)
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-[11px] text-muted">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-caption text-muted">
       <span>
         Showing {from}–{to} of {total.toLocaleString('en-IN')} {noun}
       </span>
@@ -30,7 +30,7 @@ export function Pagination({
           <select
             value={pageSize}
             onChange={(e) => onPageSize?.(Number(e.target.value))}
-            className="h-[30px] appearance-none rounded-md border border-line bg-white pr-3 pl-7 text-[11px] font-semibold text-ink outline-none"
+            className="h-[30px] appearance-none rounded-md border border-line bg-white pr-3 pl-7 text-caption font-semibold text-ink outline-none"
           >
             {[...new Set([pageSize, 10, 25, 50])]
               .sort((x, y) => x - y)

@@ -181,7 +181,7 @@ export default function Retention() {
   const policyCols: GCol<RetentionPolicy>[] = [
     { key: 'cat', label: 'Data category', value: (r) => r.category, truncate: 220, className: 'font-medium text-ink' },
     { key: 'purpose', label: 'Purpose', value: (r) => r.purpose, truncate: 240, className: 'text-muted' },
-    { key: 'basis', label: 'Legal retention basis', value: (r) => r.legalBasis, truncate: 280, className: 'text-[11.5px] text-muted' },
+    { key: 'basis', label: 'Legal retention basis', value: (r) => r.legalBasis, truncate: 280, className: 'text-label text-muted' },
     {
       key: 'period',
       label: 'Period',
@@ -197,7 +197,7 @@ export default function Retention() {
         <Badge tone={r.afterExpiry === 'Secure delete' ? 'red' : r.afterExpiry === 'Review' ? 'amber' : 'blue'}>{r.afterExpiry}</Badge>
       ),
     },
-    { key: 'owner', label: 'Owner', value: (r) => r.owner, className: 'whitespace-nowrap text-[11.5px]' },
+    { key: 'owner', label: 'Owner', value: (r) => r.owner, className: 'whitespace-nowrap text-label' },
   ]
   const queueCols: GCol<DeletionItem>[] = [
     {
@@ -207,8 +207,8 @@ export default function Retention() {
       className: 'whitespace-nowrap',
       render: (d) => (
         <>
-          <span className="font-mono text-[11.5px] font-semibold">{d.recordRef}</span>
-          <span className="block text-[10.5px] text-muted">{d.id}</span>
+          <span className="font-mono text-label font-semibold">{d.recordRef}</span>
+          <span className="block text-caption text-muted">{d.id}</span>
         </>
       ),
     },
@@ -244,7 +244,7 @@ export default function Retention() {
           >
             {d.status}
           </Badge>
-          {d.hold && <Trunc text={d.hold.reason} w={150} className="mt-0.5 text-[10.5px] text-muted" />}
+          {d.hold && <Trunc text={d.hold.reason} w={150} className="mt-0.5 text-caption text-muted" />}
         </>
       ),
     },
@@ -254,7 +254,7 @@ export default function Retention() {
       value: (d) =>
         [d.approvedBy && `approved ${d.approvedBy}`, d.deletedBy && `deleted ${d.deletedBy}`, d.certificate].filter(Boolean).join(' · '),
       truncate: 170,
-      className: 'text-[11px] text-muted',
+      className: 'text-caption text-muted',
     },
   ]
   const due = p.deletion.filter((d) => d.status === 'Due' || d.status === 'Approved')
@@ -321,7 +321,7 @@ export default function Retention() {
           head={
             <>
               {tabs}
-              <p className="shrink-0 truncate border-b border-line bg-blue-50 px-4 py-1.5 text-[12px] text-blue-800" title={queueNote}>
+              <p className="shrink-0 truncate border-b border-line bg-brand-50 px-4 py-1.5 text-label text-brand-800" title={queueNote}>
                 {queueNote}
               </p>
             </>
@@ -361,7 +361,7 @@ export default function Retention() {
                 Release hold
               </Button>
             ) : (
-              <span className="text-[11px] whitespace-nowrap text-muted">{fmtDay(d.deletedAt)}</span>
+              <span className="text-caption whitespace-nowrap text-muted">{fmtDay(d.deletedAt)}</span>
             )
           }
         />

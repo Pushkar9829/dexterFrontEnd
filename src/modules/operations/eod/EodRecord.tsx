@@ -1,5 +1,6 @@
 // One EOD request: progress, request and counter slip, docket and OTC, vault openings, cash acknowledgement,
 // corrections and timeline, with the same actions and rights as the current EOD record page.
+import { isReportView } from '@/lib/reportView'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { actorName, useWorkflow } from '@/data/workflow'
@@ -170,7 +171,7 @@ export default function EodRecordPage() {
                 Controlled correction
               </Button>
             ) : null}
-            <EmailButton r={r} />
+            {isReportView() ? null : <EmailButton r={r} />}
           </>
         }
       />

@@ -21,7 +21,7 @@ const RECONCILIATION_TILES: ReconciliationTileConfig[] = [
     sub: 'Track and resolve customer disputes for failed ATM cash withdrawals, reversal requests, and debited accounts.',
     to: '/operations/failed-txns-dispute',
     Icon: AlertTriangle,
-    theme: 'rose',
+    theme: 'blue',
     tag: 'ATM Reversals',
     reportsCount: 'Disputes',
     badge: 'Active Queue',
@@ -32,7 +32,7 @@ const RECONCILIATION_TILES: ReconciliationTileConfig[] = [
     sub: 'Manage chargeback notifications raised by issuing banks, representment filings, and dispute documentation.',
     to: '/operations/charge-back-dispute',
     Icon: RotateCcw,
-    theme: 'indigo',
+    theme: 'blue',
     tag: 'Chargebacks',
     reportsCount: 'Claims',
     badge: 'SLA Tracking',
@@ -50,7 +50,7 @@ export default function ReconciliationHub() {
       {/* Page Header */}
       <div className="mb-5 sm:mb-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-[#0066FF] shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-100 bg-brand-50 text-brand-600 shadow-xs">
             <Scale size={20} />
           </div>
           <div>

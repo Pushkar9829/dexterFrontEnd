@@ -169,7 +169,7 @@ export default function AddressMaster() {
       <ListCard
         total={rows.length}
         pg={pg}
-        className="rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]! [&_thead_th]:border-[#dfe5ee] [&_thead_th]:bg-[#f4f6fa] [&_thead_th]:text-caption [&_thead_th]:font-bold [&_thead_th]:tracking-wider [&_thead_th]:text-ink-soft [&_thead_th]:uppercase [&_.scrollbar-thin]:no-hscrollbar"
+        className="rounded-[14px]! border-[#cdd5e1]! shadow-[0_1px_2px_rgb(15_23_42/0.06),0_8px_22px_-14px_rgb(15_23_42/0.35)]! [&_thead_th]:border-[#dfe5ee] [&_thead_th]:bg-[#f4f6fa] [&_thead_th]:text-caption [&_thead_th]:font-semibold [&_thead_th]:text-ink-soft [&_.scrollbar-thin]:no-hscrollbar"
         bar={
           <ListBar
             count={rows.length}

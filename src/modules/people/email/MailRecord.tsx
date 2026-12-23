@@ -1,5 +1,6 @@
+import { isReportView } from '@/lib/reportView'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { del, get, patch, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { StatusBadge } from '@/ds/StatusBadge'
@@ -50,6 +51,8 @@ const folderOf = (m: Mail) => FOLDERS.find((f) => f.value === (m.archived ? 'arc
 export default function MailRecord({ mailId: propId }: { mailId?: string }) {
   const params = useParams()
   const mailId = propId ?? params.mailId ?? ''
+  // MIS & Reports opens it in its own page, which does not mark it as read
+  if (isReportView()) return <Navigate to={`/communication-hub/email/inbox?m=${encodeURIComponent(mailId)}`} replace />
   // keyed on the id: following a thread / timeline link never shows the previous message (or its menus) meanwhile
   return <MailRecordView key={mailId} mailId={mailId} />
 }
@@ -226,61 +229,74 @@ function Reader({ m, thread, setMail }: { m: Mail; thread: Mail[]; setMail: (m: 
                 ) : null}
               </>
             ) : null}
-            <Popover label="More" align="right" width={224}>
-              {(close) => (
-                <div role="menu" className="-m-2 text-body">
-                  {m.folder !== 'drafts' ? (
+            {isReportView() ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="printer"
+                onClick={() => {
+                  if (!printMail(m)) toast.error('Allow pop-ups to print this mail')
+                }}
+              >
+                Print
+              </Button>
+            ) : (
+              <Popover label="More" align="right" width={224}>
+                {(close) => (
+                  <div role="menu" className="-m-2 text-body">
+                    {m.folder !== 'drafts' ? (
+                      <MenuItem
+                        icon="clock"
+                        disabled={!mailLocalMode && (!edit || busy)}
+                        title={!mailLocalMode && !edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                        onClick={() => {
+                          close()
+                          if (!mailLocalMode)
+                            return void flag({ followUp: !followUp }, followUp ? 'Removed from follow-ups' : 'Added to follow-ups')
+                          const on = mailLocal.toggleFollowUp(m.mailId)
+                          toast.success(on ? 'Added to follow-ups' : 'Removed from follow-ups', 'Follow-up flags are kept in this browser.')
+                        }}
+                      >
+                        {followUp ? 'Clear follow-up' : 'Mark for follow-up'}
+                      </MenuItem>
+                    ) : null}
+                    {m.folder !== 'drafts' && !mailLocalMode ? (
+                      <MenuItem
+                        icon="calendar"
+                        disabled={!edit || busy}
+                        title={!edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                        onClick={() => {
+                          close()
+                          setFollowDlg(true)
+                        }}
+                      >
+                        {m.followUpAt ? 'Change follow-up date' : 'Set follow-up date'}
+                      </MenuItem>
+                    ) : null}
                     <MenuItem
-                      icon="clock"
-                      disabled={!mailLocalMode && (!edit || busy)}
-                      title={!mailLocalMode && !edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                      icon="listChecks"
+                      disabled={!allowTasks('Create') || busy}
+                      title={allowTasks('Create') ? undefined : 'Your role cannot create tasks'}
                       onClick={() => {
                         close()
-                        if (!mailLocalMode)
-                          return void flag({ followUp: !followUp }, followUp ? 'Removed from follow-ups' : 'Added to follow-ups')
-                        const on = mailLocal.toggleFollowUp(m.mailId)
-                        toast.success(on ? 'Added to follow-ups' : 'Removed from follow-ups', 'Follow-up flags are kept in this browser.')
+                        void createTask()
                       }}
                     >
-                      {followUp ? 'Clear follow-up' : 'Mark for follow-up'}
+                      Add task
                     </MenuItem>
-                  ) : null}
-                  {m.folder !== 'drafts' && !mailLocalMode ? (
                     <MenuItem
-                      icon="calendar"
-                      disabled={!edit || busy}
-                      title={!edit ? 'Your role cannot change follow-ups (needs Email edit)' : undefined}
+                      icon="printer"
                       onClick={() => {
                         close()
-                        setFollowDlg(true)
+                        if (!printMail(m)) toast.error('Allow pop-ups to print this mail')
                       }}
                     >
-                      {m.followUpAt ? 'Change follow-up date' : 'Set follow-up date'}
+                      Print
                     </MenuItem>
-                  ) : null}
-                  <MenuItem
-                    icon="listChecks"
-                    disabled={!allowTasks('Create') || busy}
-                    title={allowTasks('Create') ? undefined : 'Your role cannot create tasks'}
-                    onClick={() => {
-                      close()
-                      void createTask()
-                    }}
-                  >
-                    Add task
-                  </MenuItem>
-                  <MenuItem
-                    icon="printer"
-                    onClick={() => {
-                      close()
-                      if (!printMail(m)) toast.error('Allow pop-ups to print this mail')
-                    }}
-                  >
-                    Print
-                  </MenuItem>
-                </div>
-              )}
-            </Popover>
+                  </div>
+                )}
+              </Popover>
+            )}
             {allow('Delete') ? (
               <Button variant="danger-outline" size="sm" icon="trash" disabled={busy} onClick={() => setConfirmDelete(true)}>
                 Delete

@@ -103,7 +103,7 @@ export function GrievanceDetail() {
   const overdue = isOverdue(g, now)
   return (
     <PageShell {...shell} back={BASE} backLabel="Back to Grievances" title={g.id} sub={`${g.category} · ${g.subject}`}>
-      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+      <div className="flex flex-wrap items-center gap-2 text-label">
         <Badge tone={statusTone(g.status)}>{g.status}</Badge>
         <Badge tone={prioTone(g.priority)}>{g.priority} priority</Badge>
         {g.escalated && <Badge tone="red">Escalated to {g.escalatedTo}</Badge>}
@@ -147,8 +147,8 @@ export function GrievanceDetail() {
 function KV({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] text-muted">{k}</div>
-      <div className="text-[12.5px] font-medium text-ink">{v || '—'}</div>
+      <div className="text-caption text-muted">{k}</div>
+      <div className="text-label font-medium text-ink">{v || '—'}</div>
     </div>
   )
 }
@@ -169,22 +169,22 @@ function Details({ g }: { g: Grievance }) {
         </div>
       </Section>
       <Section title="Complaint">
-        <p className="text-[12.5px] whitespace-pre-wrap text-ink">{g.description}</p>
+        <p className="text-label whitespace-pre-wrap text-ink">{g.description}</p>
         <div className="mt-3 space-y-1.5">
-          {g.evidence.length === 0 && <p className="text-[12px] text-muted">No evidence attached.</p>}
+          {g.evidence.length === 0 && <p className="text-label text-muted">No evidence attached.</p>}
           {g.evidence.map((f, i) => (
-            <div key={`${f.name}-${i}`} className="flex items-center gap-2 text-[12px]">
+            <div key={`${f.name}-${i}`} className="flex items-center gap-2 text-label">
               <FileText size={14} className="text-primary" /> {f.name} <span className="text-muted">({fmtSize(f.size)})</span>
             </div>
           ))}
         </div>
         {g.resolutionRemarks && (
-          <div className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
+          <div className="mt-4 rounded-md bg-emerald-50 px-3 py-2 text-label text-emerald-800">
             <strong>Resolution:</strong> {g.resolutionRemarks}
           </div>
         )}
         {g.closure && (
-          <div className="mt-2 rounded-md bg-slate-100 px-3 py-2 text-[12px] text-slate-700">
+          <div className="mt-2 rounded-md bg-slate-100 px-3 py-2 text-label text-ink-soft">
             <strong>Closed</strong> {fmtDT(g.closure.at)} by {g.closure.by}: {g.closure.details}{' '}
             {g.closure.userInformed && '(user informed)'}
           </div>
@@ -392,7 +392,7 @@ function Workflow({ g }: { g: Grievance }) {
               onChange={setInformed}
               label={<span className="text-ink">The complainant has been informed of the final decision</span>}
             />
-            {err.informed && <p className="mt-1 text-[11px] text-brand-red">{err.informed}</p>}
+            {err.informed && <p className="mt-1 text-caption text-brand-red">{err.informed}</p>}
           </div>
           <div className="mt-3 flex justify-end">
             <Button size="sm" onClick={close}>
@@ -402,7 +402,7 @@ function Workflow({ g }: { g: Grievance }) {
         </Section>
       ) : (
         <Section title="Closed" sub={g.closure ? `${fmtDT(g.closure.at)} by ${g.closure.by}` : undefined}>
-          <p className="text-[12.5px] text-ink">{g.closure?.details}</p>
+          <p className="text-label text-ink">{g.closure?.details}</p>
         </Section>
       )}
 

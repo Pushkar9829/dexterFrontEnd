@@ -1,6 +1,6 @@
 import { accessCanChain } from '@/lib/access'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { get, post } from '@/lib/api'
 import { useCanIn } from '@/lib/guard'
 import { useRole } from '@/lib/rbac'
@@ -40,20 +40,6 @@ import { Strip, StripItem } from '@/ds/Strip'
 // One page, tabs in the URL (?tab=…): reached from the Finance & Accounts overview and the register pages.
 type Summary = { modules: Record<string, Record<FinStatus, number>>; pendingApprovals: number }
 type Dashboard = { kpis: Record<string, number>; overLimitFranchises: number }
-type Approval = {
-  register: string
-  label: string
-  recordId: string
-  stage: 'verify' | 'approve'
-  siteId?: string
-  atmId?: string
-  frId?: string
-  amount?: number
-  createdByName?: string
-  verifiedByName?: string
-  waitingSince: string
-  canAct: boolean
-}
 type Group = {
   groupId: string
   pan: string
@@ -109,6 +95,8 @@ export default function FinanceOverview() {
   const [params] = useSearchParams()
   const tab = params.get('tab') || 'dashboard'
   const sum = useApi(() => get<Summary>('/finance/summary'))
+  // 23.12.2026 (client): the Approvals tab is removed; each record is verified and approved on its own page
+  if (tab === 'approvals') return <Navigate to="/finance" replace />
   return (
     <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
@@ -139,24 +127,13 @@ export default function FinanceOverview() {
         param="tab"
         tabs={[
           { value: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
-          { value: 'approvals', label: 'Approvals', icon: 'checkCircle' },
           { value: 'groups', label: 'PAN groups', icon: 'users' },
           { value: 'limits', label: 'CLF limits', icon: 'banknote' },
           { value: 'ledger', label: 'SD ledger', icon: 'shield' },
         ]}
       />
       <div className="mt-3 flex min-h-0 flex-1 flex-col">
-        {tab === 'approvals' ? (
-          <Approvals />
-        ) : tab === 'groups' ? (
-          <Groups />
-        ) : tab === 'limits' ? (
-          <Limits />
-        ) : tab === 'ledger' ? (
-          <Ledger />
-        ) : (
-          <DashboardTab sum={sum} />
-        )}
+        {tab === 'groups' ? <Groups /> : tab === 'limits' ? <Limits /> : tab === 'ledger' ? <Ledger /> : <DashboardTab sum={sum} />}
       </div>
     </div>
   )
@@ -250,116 +227,6 @@ function DashboardTab({ sum }: { sum: ReturnType<typeof useApi<Summary>> }) {
         )}
       </Card>
     </div>
-  )
-}
-
-const LIST_PATH: Record<string, string> = {
-  'security-deposits': '/finance/sd',
-  clf: '/finance/clf',
-  'gst-invoices': '/finance/gst-invoices',
-}
-
-function Approvals() {
-  const navigate = useNavigate()
-  const [stage, setStage] = useState<'' | 'verify' | 'approve'>('')
-  const q = useApi(() => get<{ items: Approval[]; atFinance: number; atAdmin: number }>('/finance/approvals'))
-  const rows = (q.data?.items ?? []).filter((i) => !stage || i.stage === stage)
-  return (
-    <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-      <ListBar
-        count={q.data ? rows.length : null}
-        noun={['record', 'records']}
-        note="Finance verifies, then an Admin gives the final approval"
-        hint="Security deposits, CLF and GST invoices: Finance verifies, then an Admin gives the final approval. Maker, verifier and approver are different people."
-        view={
-          <Select
-            className="w-56! shrink-0"
-            value={stage}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStage(e.target.value as '' | 'verify' | 'approve')}
-            aria-label="Waiting for"
-          >
-            <option value="">All{q.data ? ` (${q.data.items.length})` : ''}</option>
-            <option value="verify">Pending at Finance{q.data ? ` (${q.data.atFinance})` : ''}</option>
-            <option value="approve">Pending at Admin{q.data ? ` (${q.data.atAdmin})` : ''}</option>
-          </Select>
-        }
-      />
-      {q.error ? (
-        <ErrorState message={q.error} onRetry={q.reload} />
-      ) : (
-        <PagedTable
-          loading={q.loading && !q.data}
-          rows={rows}
-          rowKey={(r: Approval) => `${r.register}:${r.recordId}`}
-          onRowClick={(r: Approval) => navigate(`${LIST_PATH[r.register] ?? '/finance'}/${encodeURIComponent(r.recordId)}`)}
-          minWidth={900}
-          empty={
-            <EmptyState
-              icon="checkCircle"
-              title="Nothing waiting"
-              description="No security deposit, CLF or GST invoice is waiting for a decision."
-            />
-          }
-          columns={[
-            {
-              key: 'rec',
-              header: 'Record',
-              cell: (r: Approval) => <span className="font-medium whitespace-nowrap text-ink">{r.recordId}</span>,
-            },
-            { key: 'reg', header: 'Register', cell: (r: Approval) => <span className="whitespace-nowrap">{r.label}</span> },
-            {
-              key: 'stage',
-              header: 'Waiting for',
-              cell: (r: Approval) => (
-                <Badge tone={r.stage === 'verify' ? 'warning' : 'info'}>
-                  {r.stage === 'verify' ? 'Finance verification' : 'Admin approval'}
-                </Badge>
-              ),
-            },
-            {
-              key: 'site',
-              header: 'ATM / site',
-              cell: (r: Approval) => <span className="whitespace-nowrap">{r.atmId ?? r.siteId ?? '—'}</span>,
-            },
-            { key: 'fr', header: 'Franchise', cell: (r: Approval) => <span className="whitespace-nowrap">{r.frId ?? '—'}</span> },
-            {
-              key: 'amt',
-              header: 'Amount',
-              align: 'right' as const,
-              cell: (r: Approval) => <span className="whitespace-nowrap tabular-nums">{inr(r.amount)}</span>,
-            },
-            {
-              key: 'by',
-              header: 'Made / verified by',
-              cell: (r: Approval) => {
-                const t = [r.createdByName, r.verifiedByName].filter(Boolean).join(' → ')
-                return (
-                  <span className="block max-w-56 truncate" title={t}>
-                    {t}
-                  </span>
-                )
-              },
-            },
-            {
-              key: 'since',
-              header: 'Waiting since',
-              cell: (r: Approval) => <span className="whitespace-nowrap">{fmtDateTime(r.waitingSince)}</span>,
-            },
-            {
-              key: 'me',
-              header: '',
-              align: 'right' as const,
-              cell: (r: Approval) =>
-                r.canAct ? (
-                  <Badge tone="success">You can act</Badge>
-                ) : (
-                  <span className="text-caption whitespace-nowrap text-muted">Someone else</span>
-                ),
-            },
-          ]}
-        />
-      )}
-    </Card>
   )
 }
 

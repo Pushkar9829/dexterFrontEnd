@@ -1,5 +1,6 @@
 // Charge-back dispute record (/operations/reconciliation/charge-back/:id).
 // Current app: pages/operations/recon2/CbDetail.tsx. Same store, API helpers, maker-checker rules and stages.
+import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiEnabled } from '@/lib/api'
@@ -1079,9 +1080,11 @@ function Communication({ r, canEdit }: { r: ChargeBackDisputeRecord; canEdit: bo
         title="Communication & Remarks"
         icon="mail"
         action={
-          <Button size="sm" variant="secondary" icon="mail" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
-            {showEmail ? 'Hide email' : 'Apply / Send Email'}
-          </Button>
+          isReportView() ? null : (
+            <Button size="sm" variant="secondary" icon="mail" onClick={() => setShowEmail((v) => !v)} aria-expanded={showEmail}>
+              {showEmail ? 'Hide email' : 'Apply / Send Email'}
+            </Button>
+          )
         }
       />
       <div className="space-y-3 p-4">

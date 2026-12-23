@@ -74,14 +74,14 @@ import { useScrollSpy } from './useScrollSpy'
 
 const SECTIONS = [
   // 19.12.2026 (design system): same section menu as Security policy / Company settings (icon = the card's icon)
-  { key: 'basic', label: '1. Basic info', icon: 'user', tone: '#2563eb' },
-  { key: 'personal', label: '2. Personal and IDs', icon: 'fileText', tone: '#0d9488' },
-  { key: 'address', label: '3. Address and contact', icon: 'mapPin', tone: '#0891b2' },
-  { key: 'employment', label: '4. Employment and org', icon: 'briefcase', tone: '#7c3aed' },
-  { key: 'education', label: '5. Education', icon: 'fileText', tone: '#ea580c' },
-  { key: 'experience', label: '6. Work experience', icon: 'briefcase', tone: '#db2777' },
-  { key: 'training', label: '7. Training', icon: 'star', tone: '#d97706' },
-  { key: 'bank', label: '8. Bank and salary', icon: 'landmark', tone: '#4f46e5' },
+  { key: 'basic', label: '1. Basic info', icon: 'user', tone: '#243d8f' },
+  { key: 'personal', label: '2. Personal and IDs', icon: 'fileText', tone: '#243d8f' },
+  { key: 'address', label: '3. Address and contact', icon: 'mapPin', tone: '#243d8f' },
+  { key: 'employment', label: '4. Employment and org', icon: 'briefcase', tone: '#243d8f' },
+  { key: 'education', label: '5. Education', icon: 'fileText', tone: '#243d8f' },
+  { key: 'experience', label: '6. Work experience', icon: 'briefcase', tone: '#243d8f' },
+  { key: 'training', label: '7. Training', icon: 'star', tone: '#243d8f' },
+  { key: 'bank', label: '8. Bank and salary', icon: 'landmark', tone: '#243d8f' },
 ]
 type SectionKey = (typeof SECTIONS)[number]['key']
 type Errors = Partial<Record<keyof Employee, string>>

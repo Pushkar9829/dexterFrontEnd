@@ -1,162 +1,136 @@
-// MIS & Reports › WLA statement (`/operations/wla-statements/report`), client 14.12.2026: the WLA statement table as a
-// report — view only. No upload, review, process, withdraw or replace here; the statement opens read-only and the
-// table downloads as CSV (opens in Excel) for follow-up.
-import { useMemo } from 'react'
-import { periodLabel, useWlaStatements, wlaLoader, WLA_STATUSES, type WlaStatement } from '@/data/wlaStatements'
-import { opsCan } from '../intel/opsData'
-import {
-  CRISP_CARD,
-  CRISP_SCOPE,
-  Alert,
-  Badge,
-  Button,
-  Card,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  Pagination,
-  Select,
-} from '@/ds/ui'
-import { ListBar } from '@/ds/ListBar'
-import { useDebouncedSearch, usePageSize, useUrlFilters } from '@/lib/listState'
-import { REPORTS_CRUMB } from '@/modules/reports/shared'
-import { NoAccess, contains, onSelect, siteInfo, useFranchiseContacts } from '../shared'
+// MIS & Reports › WLA statement (`/operations/wla-statements/report`), client 14.12.2026 and 23.12.2026: every WLA
+// statement, all months and versions, with its checks, verification, processing and history. View only: no upload,
+// review, process, withdraw or replace here; the statement opens read-only.
+import { actorName } from '@/data/workflow'
+import { logWlaAccessAsync, periodLabel, useWlaStatements, wlaLoader, type WlaStatement } from '@/data/wlaStatements'
+import { Button } from '@/ds/ui'
+import { fmtSize } from '@/lib/format'
+import { countOf, distinct } from '@/modules/reports/ReportAnalytics'
+import { MisReport, at, count, onDay, percent, type MisColumn } from '@/modules/reports/MisReport'
 import { useEodRights } from '../eod/common'
-import { exportWlaTable, useWlaColumns } from './wlaTable'
-import { FilterField, FiltersButton } from '@/modules/setup/workflow/shared'
+import { opsCan } from '../intel/opsData'
+import { NoAccess, siteInfo, useFranchiseContacts } from '../shared'
+import { newestFirst, useViewFile } from '../viewFile'
+import { WlaStatus } from './wlaTable'
 
-const FILTERS = ['q', 'period', 'status', 'state'] as const
+const place = (x: WlaStatement) => siteInfo(x.atmId || x.siteId)
+const action = (x: WlaStatement) => x.actionTaken || x.status
+const version = (x: WlaStatement) => (x.replacedBy ? 'Older version' : 'Current version')
 
 export default function WlaReport() {
   const list = useWlaStatements()
   const load = wlaLoader.use()
   const rights = useEodRights('WLA Statement')
   const contacts = useFranchiseContacts()
-  const { values, page, update } = useUrlFilters(FILTERS)
-  const [limit, setLimit] = usePageSize(20)
-  const search = useDebouncedSearch(values.q, (q) => update({ q }, { replace: true }))
-  const periods = useMemo(() => [...new Set(list.map((x) => x.period))].sort().reverse(), [list])
-  const states = useMemo(() => [...new Set(list.map((x) => siteInfo(x.atmId || x.siteId).state).filter(Boolean))].sort(), [list])
-  const rows = useMemo(
-    () =>
-      list.filter(
-        (x) =>
-          (!values.period || x.period === values.period) &&
-          (!values.status || x.status === values.status) &&
-          (!values.state || siteInfo(x.atmId || x.siteId).state === values.state) &&
-          contains(values.q, x.id, x.franchiseName, x.atmId, x.siteId, x.file.name, siteInfo(x.atmId || x.siteId).location),
-      ),
-    [list, values.period, values.status, values.state, values.q],
-  )
-  const columns = useWlaColumns({ rows, contacts })
-
+  const viewFile = useViewFile()
   if (!rights.view) return <NoAccess what="the WLA statement report" />
-  const canDownload = rights.export || opsCan('MIS & Reports', 'Export')
-  const filtered = Boolean(values.q || values.period || values.status || values.state)
 
-  return (
-    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
-      <PageHeader
-        info="View only. Statements open read-only; download the MIS to follow up in Operations."
-        title="WLA statement report"
-        singleLine
-        breadcrumbs={[REPORTS_CRUMB, { label: 'WLA statement' }]}
-        meta={<Badge>{rows.length} statements</Badge>}
-        actions={
-          <Button variant="secondary" size="sm" icon="refresh" onClick={() => void wlaLoader.reload()}>
-            Refresh
-          </Button>
-        }
-      />
-
-      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
-        <ListBar
-          count={rows.length}
-          noun={['statement', 'statements']}
-          view={
-            <Select
-              className="w-48! shrink-0"
-              value={values.status}
-              onChange={onSelect((status) => update({ status }))}
-              aria-label="Status"
-            >
-              <option value="">All statuses</option>
-              {WLA_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          }
-          search={{
-            value: search.draft,
-            onChange: search.onChange,
-            placeholder: 'Search franchise, ATM, location, file',
-            label: 'Search statements',
-          }}
+  /** The report's own columns first, under their own names, then the rest of the statement. */
+  const columns: MisColumn<WlaStatement>[] = [
+    { header: 'Month', text: (x) => periodLabel(x.period) },
+    { header: 'ATM ID', text: (x) => x.atmId },
+    { header: 'Franchise Name & Location', text: (x) => [x.franchiseName, place(x).location].filter(Boolean).join(' · '), wide: true },
+    { header: 'Mobile Number', text: (x) => siteInfo(x.atmId || x.siteId, contacts).contact },
+    { header: 'State', text: (x) => place(x).state },
+    {
+      header: 'Statement',
+      text: (x) => x.file.name,
+      cell: (x) => (
+        <Button
+          size="sm"
+          variant="brand-outline"
+          icon="eye"
+          title={`${x.file.name} (view only)`}
+          onClick={() => viewFile({ fileId: x.fileId, name: x.file.name }, () => logWlaAccessAsync(x.id, actorName(), 'View'))}
         >
-          <FiltersButton count={[values.period, values.state].filter(Boolean).length} onReset={() => update({ period: '', state: '' })}>
-            <FilterField label="Month">
-              <Select value={values.period} onChange={onSelect((period) => update({ period }))} aria-label="Month">
-                <option value="">All months</option>
-                {periods.map((p) => (
-                  <option key={p} value={p}>
-                    {periodLabel(p)}
-                  </option>
-                ))}
-              </Select>
-            </FilterField>
-            <FilterField label="State">
-              <Select value={values.state} onChange={onSelect((state) => update({ state }))} aria-label="State">
-                <option value="">All states</option>
-                {states.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </Select>
-            </FilterField>
-          </FiltersButton>
-          {canDownload ? (
-            <Button
-              className="shrink-0"
-              variant="secondary"
-              size="sm"
-              icon="download"
-              disabled={!rows.length}
-              onClick={() => exportWlaTable(rows, contacts, `wla-statement-report${values.period ? `-${values.period}` : ''}`)}
-            >
-              Export CSV
-            </Button>
-          ) : null}
-        </ListBar>
-        {load.error && list.length ? (
-          <Alert tone="error" className="m-3 mb-0 shrink-0">
-            Could not refresh WLA statements: {load.error}
-          </Alert>
-        ) : null}
-        {load.error && !list.length ? (
-          <ErrorState message={`Could not load WLA statements: ${load.error}`} onRetry={() => void wlaLoader.reload()} />
-        ) : (
-          <DataTable
-            numberFrom={(page - 1) * limit}
-            loading={load.loading && !list.length}
-            rows={rows.slice((page - 1) * limit, page * limit)}
-            rowKey={(x: WlaStatement) => x.id}
-            minWidth={1200}
-            empty={
-              <EmptyState
-                icon={filtered ? 'search' : 'fileText'}
-                title={filtered ? 'No matching statements' : 'No statements'}
-                description={filtered ? 'Try another search or month.' : 'Uploaded WLA statements show up here.'}
-              />
-            }
-            columns={columns}
-          />
-        )}
-        {rows.length ? (
-          <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
-      </Card>
-    </div>
+          View
+        </Button>
+      ),
+    },
+    { header: 'Action Taken', text: action },
+    { header: 'Remark', text: (x) => x.remarks ?? '', wide: true },
+    { header: 'Status', text: (x) => x.status, cell: (x) => <WlaStatus status={x.status} /> },
+    { header: 'Statement ID', text: (x) => x.id },
+    { header: 'Site ID', text: (x) => x.siteId },
+    { header: 'Franchise ID', text: (x) => x.frId },
+    { header: 'WLA account', text: (x) => x.wlaAccount },
+    { header: 'Bank', text: (x) => x.bank, wide: true },
+    { header: 'Period from', text: (x) => onDay(x.periodFrom) },
+    { header: 'Period to', text: (x) => onDay(x.periodTo) },
+    { header: 'Hitachi code', text: (x) => x.hitachiCode ?? '' },
+    { header: 'CL Date', text: (x) => onDay(x.clDate) },
+    { header: 'File name', text: (x) => x.file.name, wide: true },
+    { header: 'File size', align: 'right', text: (x) => (x.file.size ? fmtSize(x.file.size) : '') },
+    { header: 'Password protected', text: (x) => (x.passwordProtected ? 'Yes' : 'No') },
+    { header: 'Readable', text: (x) => (x.readableFlag ? 'Yes' : 'No') },
+    { header: 'Version', align: 'right', text: (x) => String(x.version) },
+    { header: 'Replaces', text: (x) => x.replaces ?? '' },
+    { header: 'Replaced by', text: (x) => x.replacedBy ?? '' },
+    { header: 'Channel', text: (x) => x.channel },
+    { header: 'Uploaded by', text: (x) => x.uploadedBy },
+    { header: 'Uploaded on', text: (x) => at(x.uploadedAt) },
+    { header: 'Verified by', text: (x) => x.verifiedBy ?? '' },
+    { header: 'Verified on', text: (x) => at(x.verifiedAt) },
+    { header: 'Processed by', text: (x) => x.processedBy ?? '' },
+    { header: 'Processed on', text: (x) => at(x.processedAt) },
+    { header: 'Return reason', text: (x) => x.reason ?? '', wide: true },
+    { header: 'Withdrawn by', text: (x) => x.withdrawnBy ?? '' },
+    { header: 'Withdrawn on', text: (x) => at(x.withdrawnAt) },
+    { header: 'Withdraw reason', text: (x) => x.withdrawReason ?? '', wide: true },
+    { header: 'Opened', align: 'right', text: (x) => count(x.access.length) },
+  ]
+  return (
+    <MisReport<WlaStatement>
+      title="WLA statement"
+      info="Every WLA statement of every month, older versions included, with its account, file, verification, processing and withdrawal details. View only: statements open read-only."
+      file="wla-statement-report"
+      noun={['statement', 'statements']}
+      load={{
+        data: load.loading && !list.length ? null : [...list].sort(newestFirst),
+        error: list.length ? null : load.error,
+        loading: load.loading,
+        reload: () => void wlaLoader.reload(),
+      }}
+      columns={columns}
+      canExport={rights.export || opsCan('MIS & Reports', 'Export')}
+      rowKey={(x) => x.id}
+      date={(x) => x.uploadedAt}
+      dateLabel="Uploaded"
+      search={(x) => [x.id, x.franchiseName, x.atmId, x.siteId, x.file.name, x.hitachiCode, place(x).location]}
+      searchHint="Search franchise, ATM, location, file"
+      filters={[
+        { key: 'status', label: 'Status', any: 'All statuses', of: (x) => x.status, bar: true },
+        { key: 'period', label: 'Month', any: 'All months', of: (x) => periodLabel(x.period) },
+        { key: 'state', label: 'State', any: 'All states', of: (x) => place(x).state },
+        { key: 'bank', label: 'Bank', any: 'All banks', of: (x) => x.bank },
+        { key: 'fr', label: 'Franchise', any: 'Any franchise', of: (x) => x.franchiseName },
+        { key: 'atm', label: 'ATM ID', any: 'All ATMs', of: (x) => x.atmId },
+        { key: 'channel', label: 'Channel', any: 'Any channel', of: (x) => x.channel },
+        { key: 'version', label: 'Version', any: 'All versions', of: version },
+      ]}
+      facts={(rows) => {
+        const done = rows.filter((x) => x.processedAt || x.status === 'Processed').length
+        return [
+          { label: 'Statements', value: count(rows.length), icon: 'fileText' },
+          { label: 'Processed', value: `${percent(done, rows.length)}%`, icon: 'checkCircle', hint: `${count(done)} statements` },
+          { label: 'Not verified yet', value: countOf(rows, (x) => !x.verifiedAt && !x.withdrawnAt), icon: 'clock', tone: 'warning' },
+          { label: 'Returned', value: countOf(rows, (x) => x.status === 'Returned'), icon: 'alertTriangle', tone: 'warning' },
+          { label: 'Password protected', value: countOf(rows, (x) => x.passwordProtected), icon: 'lock' },
+          { label: 'Older versions', value: countOf(rows, (x) => x.replacedBy), icon: 'layers' },
+          { label: 'ATMs covered', value: distinct(rows, (x) => x.atmId), icon: 'atm' },
+          { label: 'Franchisees', value: distinct(rows, (x) => x.frId), icon: 'users' },
+        ]
+      }}
+      groups={[
+        { title: 'By status', icon: 'listChecks', by: (x) => x.status, pick: 'status' },
+        { title: 'By statement month', icon: 'calendar', by: (x) => periodLabel(x.period), pick: 'period' },
+        { title: 'By state', icon: 'mapPin', by: (x) => place(x).state, pick: 'state' },
+        { title: 'By bank', icon: 'building', by: (x) => x.bank, pick: 'bank' },
+        { title: 'By franchisee', icon: 'users', by: (x) => x.franchiseName, pick: 'fr' },
+        { title: 'By channel', icon: 'smartphone', by: (x) => x.channel, pick: 'channel' },
+        { title: 'By action taken', icon: 'edit', by: action },
+        { title: 'By uploader', icon: 'user', by: (x) => x.uploadedBy },
+      ]}
+    />
   )
 }

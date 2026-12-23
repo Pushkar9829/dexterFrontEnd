@@ -440,7 +440,7 @@ export function ManualPanel({
           aria-label={CALC_LABEL[k]}
           className={cn(
             numBox,
-            strong && 'border-0 bg-transparent text-[14px] font-bold disabled:bg-transparent',
+            strong && 'border-0 bg-transparent text-body font-bold disabled:bg-transparent',
             isOv && 'border-amber-400 bg-amber-50',
           )}
           disabled={!isOv}
@@ -460,7 +460,7 @@ export function ManualPanel({
                 : 'Override calculated value (audited)'
               : 'Override needs the Edit right'
           }
-          className={cn('grid h-7 w-7 shrink-0 place-items-center', canEdit ? 'text-[#0066FF]' : 'cursor-not-allowed text-slate-300')}
+          className={cn('grid h-7 w-7 shrink-0 place-items-center', canEdit ? 'text-brand-600' : 'cursor-not-allowed text-slate-300')}
           aria-label={`Override ${CALC_LABEL[k]}`}
         >
           {isOv ? <Undo2 size={13} /> : <Pencil size={12} />}
@@ -504,7 +504,7 @@ export function ManualPanel({
           right={plan && <Badge tone={plan.plan ? 'blue' : 'red'}>{plan.source}</Badge>}
         />
         <div className="grid gap-x-8 gap-y-2 px-2 lg:grid-cols-2">
-          <div className="grid grid-cols-[110px_1fr] items-center gap-2 text-[12px]">
+          <div className="grid grid-cols-[110px_1fr] items-center gap-2 text-label">
             <label htmlFor="mm-month" className="font-semibold">
               Month <span className="text-brand-red">*</span>
             </label>
@@ -512,7 +512,7 @@ export function ManualPanel({
               id="mm-month"
               value={e.month}
               onChange={(ev) => setE((x) => ({ ...x, month: ev.target.value }))}
-              className={cn('h-8 rounded-md border bg-white px-2 text-[12px]', errors.entryMonth ? 'border-brand-red' : 'border-line')}
+              className={cn('h-8 rounded-md border bg-white px-2 text-label', errors.entryMonth ? 'border-brand-red' : 'border-line')}
             >
               <option value="">Select</option>
               {fyMonths(details.fy).map((m) => (
@@ -528,7 +528,7 @@ export function ManualPanel({
               id="mm-model"
               value={e.model}
               onChange={(ev) => setE((x) => ({ ...x, model: ev.target.value }))}
-              className={cn('h-8 rounded-md border bg-white px-2 text-[12px]', errors.model ? 'border-brand-red' : 'border-line')}
+              className={cn('h-8 rounded-md border bg-white px-2 text-label', errors.model ? 'border-brand-red' : 'border-line')}
             >
               <option value="">Select</option>
               {MODEL_OPTIONS.map((m) => (
@@ -538,7 +538,7 @@ export function ManualPanel({
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-[110px_1fr] items-start gap-2 text-[12px]">
+          <div className="grid grid-cols-[110px_1fr] items-start gap-2 text-label">
             <label htmlFor="mm-atm" className="pt-1.5 font-semibold">
               ATM ID <span className="text-brand-red">*</span>
             </label>
@@ -562,14 +562,14 @@ export function ManualPanel({
                   onKeyDown={(ev) => {
                     if (ev.key === 'Enter' && matches[0]) pickAtm(matches[0].atmId)
                   }}
-                  className="h-full w-full bg-transparent text-[12px] outline-none"
+                  className="h-full w-full bg-transparent text-label outline-none"
                 />
                 {e.atmQuery && (
                   <button
                     type="button"
                     onClick={() => setE((x) => ({ ...x, atmQuery: '', atmId: '' }))}
                     aria-label="Clear ATM"
-                    className="text-[#0066FF]"
+                    className="text-brand-600"
                   >
                     <XCircle size={15} />
                   </button>
@@ -585,7 +585,7 @@ export function ManualPanel({
                       <button
                         type="button"
                         onClick={() => pickAtm(s.atmId)}
-                        className="flex w-full justify-between px-3 py-1.5 text-left text-[12px] hover:bg-blue-50"
+                        className="flex w-full justify-between px-3 py-1.5 text-left text-label hover:bg-brand-50"
                       >
                         <span className="font-semibold">{s.atmId}</span>
                         <span className="text-muted">
@@ -597,16 +597,16 @@ export function ManualPanel({
                 </ul>
               )}
               {q && !e.atmId && matches.length === 0 && (
-                <p className="mt-1 text-[11px] text-brand-red">No ATM found in the site master (Unmapped Site).</p>
+                <p className="mt-1 text-caption text-brand-red">No ATM found in the site master (Unmapped Site).</p>
               )}
-              {errors.atm && <p className="mt-1 text-[11px] text-brand-red">{errors.atm}</p>}
+              {errors.atm && <p className="mt-1 text-caption text-brand-red">{errors.atm}</p>}
             </div>
             <span className="font-semibold">Franchisee Name</span>
             <div className="h-8 truncate rounded-md bg-slate-100 px-2 leading-8">{info?.frName ?? '—'}</div>
           </div>
         </div>
         {info && (
-          <div className="mx-2 grid gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] sm:grid-cols-3 lg:grid-cols-6">
+          <div className="mx-2 grid gap-2 rounded-lg bg-slate-50 px-3 py-2 text-label sm:grid-cols-3 lg:grid-cols-6">
             <span>
               <b>Site ID:</b> {info.site.siteId}
             </span>
@@ -662,7 +662,7 @@ export function ManualPanel({
             ))}
           </div>
         </div>
-        <p className="px-2 text-[11px] text-muted">
+        <p className="px-2 text-caption text-muted">
           Counts of successful transactions. Post Cash / Post Non Cash are paid at the same slab rate.
         </p>
       </Panel>
@@ -674,7 +674,7 @@ export function ManualPanel({
           title="Franchisee Payout Calculation"
           right={overridden.length > 0 && <Badge tone="amber">{overridden.length} override(s) — audited</Badge>}
         />
-        <p className="mx-2 flex items-center gap-1.5 rounded-md bg-amber-50 px-3 py-1.5 text-[11.5px] text-amber-800">
+        <p className="mx-2 flex items-center gap-1.5 rounded-md bg-amber-50 px-3 py-1.5 text-label text-amber-800">
           <Info size={13} /> Formula provisional — Finance sign-off pending (spec §5.2 / §21).{' '}
           {bm ? 'BM vertical: gross = received payout from the BM P&L.' : ''} Pencil = override a calculated value (Edit right, audited old
           → new).
@@ -694,7 +694,7 @@ export function ManualPanel({
                 aria-label="TDS / GST %"
                 value={e.taxPct}
                 onChange={(ev) => setE((x) => ({ ...x, taxPct: ev.target.value }))}
-                className="h-7 w-full border border-slate-200 bg-white px-2 text-[12px]"
+                className="h-7 w-full border border-slate-200 bg-white px-2 text-label"
               >
                 <option value="">Select</option>
                 {rules.tdsRates.map((r) => (
@@ -710,7 +710,7 @@ export function ManualPanel({
           </div>
         </div>
         {overridden.length > 0 && (
-          <ul className="mx-2 space-y-0.5 text-[11px] text-amber-800">
+          <ul className="mx-2 space-y-0.5 text-caption text-amber-800">
             {overridden.map((k) => (
               <li key={k}>
                 {CALC_LABEL[k]}: calculated {amt(auto[k])} → override {amt(val[k])}
@@ -718,7 +718,7 @@ export function ManualPanel({
             ))}
           </ul>
         )}
-        {errors.ov && <p className="px-2 text-[11px] text-brand-red">{errors.ov}</p>}
+        {errors.ov && <p className="px-2 text-caption text-brand-red">{errors.ov}</p>}
       </Panel>
 
       {/* E – Payment Details */}
@@ -736,7 +736,7 @@ export function ManualPanel({
                   type="date"
                   value={e.releaseDate}
                   onChange={(ev) => setE((x) => ({ ...x, releaseDate: ev.target.value }))}
-                  className={cn('h-8 w-full rounded-md border px-2 text-[12px]', errors.releaseDate ? 'border-brand-red' : 'border-line')}
+                  className={cn('h-8 w-full rounded-md border px-2 text-label', errors.releaseDate ? 'border-brand-red' : 'border-line')}
                 />
               ),
             },
@@ -750,7 +750,7 @@ export function ManualPanel({
                   type="date"
                   value={e.paidDate}
                   onChange={(ev) => setE((x) => ({ ...x, paidDate: ev.target.value }))}
-                  className={cn('h-8 w-full rounded-md border px-2 text-[12px]', errors.paidDate ? 'border-brand-red' : 'border-line')}
+                  className={cn('h-8 w-full rounded-md border px-2 text-label', errors.paidDate ? 'border-brand-red' : 'border-line')}
                 />
               ),
             },
@@ -764,7 +764,7 @@ export function ManualPanel({
                   value={e.creditStatus}
                   onChange={(ev) => setE((x) => ({ ...x, creditStatus: ev.target.value }))}
                   className={cn(
-                    'h-8 w-full rounded-md border bg-white px-2 text-[12px]',
+                    'h-8 w-full rounded-md border bg-white px-2 text-label',
                     errors.creditStatus ? 'border-brand-red' : 'border-line',
                   )}
                 >
@@ -788,19 +788,19 @@ export function ManualPanel({
                   maxLength={22}
                   placeholder="Enter UTR Number"
                   onChange={(ev) => setE((x) => ({ ...x, utr: ev.target.value.toUpperCase().replace(/\s/g, '') }))}
-                  className={cn('h-8 w-full rounded-md border px-2 text-[12px]', errors.utr ? 'border-brand-red' : 'border-line')}
+                  className={cn('h-8 w-full rounded-md border px-2 text-label', errors.utr ? 'border-brand-red' : 'border-line')}
                 />
               ),
             },
           ].map((f) => (
-            <div key={f.id} className="grid grid-cols-[150px_1fr] items-center text-[12px]">
+            <div key={f.id} className="grid grid-cols-[150px_1fr] items-center text-label">
               <span className="flex h-8 items-center bg-[#fdf0cf] px-3 font-semibold">
                 {f.label}
                 {f.req && <span className="text-brand-red">*</span>}
               </span>
               <div>
                 {f.el}
-                {errors[f.id] && <p className="text-[11px] text-brand-red">{errors[f.id]}</p>}
+                {errors[f.id] && <p className="text-caption text-brand-red">{errors[f.id]}</p>}
               </div>
             </div>
           ))}
@@ -817,17 +817,17 @@ export function ManualPanel({
             rows={2}
             placeholder="Enter Remarks (Optional)"
             onChange={(ev) => setE((x) => ({ ...x, remarks: ev.target.value }))}
-            className="w-full rounded-md border border-line px-3 py-2 text-[12px] outline-none focus:border-primary"
+            className="w-full rounded-md border border-line px-3 py-2 text-label outline-none focus:border-primary"
             aria-label="Remarks"
           />
-          <span className="absolute right-4 bottom-2 text-[11px] text-muted">
+          <span className="absolute right-4 bottom-2 text-caption text-muted">
             {e.remarks.length}/{REMARK_MAX}
           </span>
         </div>
       </Panel>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {target && (
-          <span className="mr-auto text-[11.5px] text-muted">
+          <span className="mr-auto text-label text-muted">
             Submit sends the whole draft ({draftLines.length + (e.atmId && !draftLines.some((l) => l.atmId === e.atmId) ? 1 : 0)} line(s))
             for approval.
           </span>
@@ -848,10 +848,10 @@ export function ManualPanel({
           <SectionBar
             icon={<PencilLine size={15} />}
             title={`Lines in draft ${target.name}`}
-            right={<span className="text-[12px] font-semibold text-primary">Net {amt(target.net)}</span>}
+            right={<span className="text-label font-semibold text-primary">Net {amt(target.net)}</span>}
           />
           <div className="scroll-thin overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[800px] border-collapse">
+            <table className="pin-id w-full min-w-[800px] border-collapse">
               <thead>
                 <tr className={theadRow}>
                   {[
@@ -874,7 +874,7 @@ export function ManualPanel({
               </thead>
               <tbody>
                 {draftLines.map((l) => (
-                  <tr key={l.id} className={cn(tbodyRow, e.lineId === l.id && 'bg-blue-50/60')}>
+                  <tr key={l.id} className={cn(tbodyRow, e.lineId === l.id && 'bg-brand-50/60')}>
                     <td className={`${tdCls} font-semibold`}>{l.atmId}</td>
                     <td className={tdCls}>{l.siteId}</td>
                     <td className={`${tdCls} text-left`}>{l.frName}</td>
@@ -886,7 +886,7 @@ export function ManualPanel({
                     <td className={tdCls}>{l.overriddenBy ? <Badge tone="amber">By {l.overriddenBy}</Badge> : '—'}</td>
                     <td className="px-3 py-2">
                       <div className="flex justify-center gap-3">
-                        <button type="button" onClick={() => editLine(l)} className="text-[#0066FF]" aria-label={`Edit ${l.atmId}`}>
+                        <button type="button" onClick={() => editLine(l)} className="text-brand-600" aria-label={`Edit ${l.atmId}`}>
                           <Pencil size={14} />
                         </button>
                         <button type="button" onClick={() => removeLine(l)} className="text-brand-red" aria-label={`Remove ${l.atmId}`}>

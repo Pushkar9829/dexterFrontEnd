@@ -168,14 +168,14 @@ export function ApiLogin() {
             }
           : null
   const inputBox =
-    'rounded-2xl border border-slate-200/90 bg-white p-2.5 flex items-center gap-3 shadow-2xs focus-within:border-[#0066FF] focus-within:ring-4 focus-within:ring-blue-500/10 transition-all'
+    'rounded-2xl border border-slate-200/90 bg-white p-2.5 flex items-center gap-3 shadow-2xs focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-500/10 transition-all'
   const seg = (a: boolean) =>
-    `flex items-center justify-center gap-1.5 py-2 rounded-xl transition-all cursor-pointer ${a ? 'bg-white text-[#0066FF] shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'}`
+    `flex items-center justify-center gap-1.5 py-2 rounded-xl transition-all cursor-pointer ${a ? 'bg-white text-brand-600 shadow-xs font-black' : 'text-slate-600 hover:text-slate-900'}`
 
   return (
     <AuthLayout panel="showcase">
       <div className="mb-4">
-        <h1 className="text-[25px] sm:text-[27px] font-black text-[#0B2A6B] tracking-tight">Welcome back</h1>
+        <h1 className="text-[25px] sm:text-[27px] font-black text-brand-800 tracking-tight">Welcome back</h1>
         <p className="text-[13px] text-slate-500 font-medium mt-1 leading-relaxed">
           Registered mobile number or email, password, then a second factor.
         </p>
@@ -188,7 +188,7 @@ export function ApiLogin() {
         </div>
       )}
       <div className="mb-5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-2.5">
-        <div className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <div className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
           <Users size={12} /> Demo accounts (live backend)
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -205,7 +205,7 @@ export function ApiLogin() {
               className={cn(
                 'rounded-lg border px-2 py-1 text-[11px] font-bold transition-all cursor-pointer',
                 email === p.email && channel === 'email'
-                  ? 'border-blue-200 bg-white text-[#0066FF] shadow-xs'
+                  ? 'border-brand-200 bg-white text-brand-600 shadow-xs'
                   : 'border-transparent text-slate-600 hover:bg-white/70',
               )}
             >
@@ -214,7 +214,7 @@ export function ApiLogin() {
           ))}
         </div>
         <label className="mt-2 flex items-center gap-2 px-1 text-[11px] text-slate-600">
-          <input type="checkbox" checked={demoDevice} onChange={(e) => setDemoDeviceOn(e.target.checked)} className="accent-[#0066FF]" />
+          <input type="checkbox" checked={demoDevice} onChange={(e) => setDemoDeviceOn(e.target.checked)} className="accent-brand-600" />
           Use the pre-registered demo device (<span className="font-mono">{DEMO_DEVICE_ID}</span>) — otherwise this browser counts as a new
           device
         </label>
@@ -234,7 +234,7 @@ export function ApiLogin() {
         </div>
         {/* Authentication method (Sumit's switch). Password → password + second factor; OTP Verification → OTP-only sign-in (if the role's policy allows it). */}
         <div>
-          <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-400">AUTHENTICATION METHOD</span>
+          <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500">AUTHENTICATION METHOD</span>
           <div
             className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 text-xs font-bold"
             role="group"
@@ -266,7 +266,7 @@ export function ApiLogin() {
         </div>
         {channel === 'phone' ? (
           <div className={inputBox}>
-            <div className="h-10 px-2.5 rounded-xl bg-blue-50/80 text-[#0066FF] font-black text-xs flex items-center border border-blue-100">
+            <div className="h-10 px-2.5 rounded-xl bg-brand-50/80 text-brand-600 font-black text-xs flex items-center border border-brand-100">
               +91
             </div>
             <input
@@ -281,9 +281,9 @@ export function ApiLogin() {
           </div>
         ) : (
           <div className={inputBox}>
-            <Mail size={18} className="ml-2 text-[#0066FF]" />
+            <Mail size={18} className="ml-2 text-brand-600" />
             <div className="flex-1 min-w-0">
-              <label htmlFor="api-login-email" className="mb-1 block text-[10px] font-bold leading-none tracking-tight text-slate-400">
+              <label htmlFor="api-login-email" className="mb-1 block text-[10px] font-bold leading-none tracking-tight text-slate-500">
                 Work Email Address
               </label>
               <input
@@ -300,7 +300,7 @@ export function ApiLogin() {
         )}
         {method === 'password' && (
           <div className={inputBox}>
-            <Lock size={18} className="ml-2 text-[#0066FF]" />
+            <Lock size={18} className="ml-2 text-brand-600" />
             <input
               aria-label="Password"
               type={show ? 'text' : 'password'}
@@ -310,14 +310,14 @@ export function ApiLogin() {
               autoComplete="current-password"
               className="flex-1 bg-transparent text-[13.5px] font-bold focus:outline-none"
             />
-            <button type="button" onClick={() => setShow((s) => !s)} className="p-1 text-slate-400" aria-label="Toggle password visibility">
+            <button type="button" onClick={() => setShow((s) => !s)} className="p-1 text-slate-500" aria-label="Toggle password visibility">
               {show ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
         )}
         {method === 'otp' && (
-          <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
-            <ShieldCheck size={18} className="text-[#0066FF] shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-2xl bg-brand-50/70 border border-brand-100 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+            <ShieldCheck size={18} className="text-brand-600 shrink-0 mt-0.5" />
             <span>
               A 6-digit secure authentication code will be dispatched to your registered{' '}
               <strong className="text-slate-800 font-bold">
@@ -356,7 +356,7 @@ export function ApiLogin() {
         )}
         {method === 'password' && (
           <div className="flex justify-end text-xs">
-            <Link to="/forgot-password" className="font-bold text-[12px] text-[#0066FF] hover:underline">
+            <Link to="/forgot-password" className="font-bold text-[12px] text-brand-600 hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -364,7 +364,7 @@ export function ApiLogin() {
         <button
           type="submit"
           disabled={busy || !(method === 'otp' ? identityValid : valid)}
-          className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0066FF] to-[#0052CC] text-white font-bold text-[14px] shadow-lg shadow-blue-500/25 disabled:opacity-70 cursor-pointer"
+          className="w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 text-white font-bold text-[14px] shadow-lg shadow-brand-500/25 disabled:opacity-70 cursor-pointer"
         >
           {busy ? (
             <>
@@ -382,23 +382,23 @@ export function ApiLogin() {
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-slate-200" />
               </div>
-              <span className="relative bg-white px-3 text-[10.5px] font-bold uppercase text-slate-400">OR</span>
+              <span className="relative bg-white px-3 text-[10.5px] font-bold uppercase text-slate-500">OR</span>
             </div>
             <button
               type="button"
               onClick={sendOtp}
               disabled={busy || !identityValid}
-              className="w-full h-11.5 flex items-center justify-center gap-2 rounded-2xl border border-blue-200 bg-blue-50/40 hover:bg-blue-100/60 active:bg-blue-100 text-[#0066FF] font-bold text-xs transition-all cursor-pointer shadow-2xs disabled:opacity-60"
+              className="w-full h-11.5 flex items-center justify-center gap-2 rounded-2xl border border-brand-200 bg-brand-50/40 hover:bg-brand-100/60 active:bg-brand-100 text-brand-600 font-bold text-xs transition-all cursor-pointer shadow-2xs disabled:opacity-60"
             >
-              <div className="w-5 h-5 rounded-md border-1.5 border-[#0066FF] flex items-center justify-center text-[8.5px] font-black text-[#0066FF]">
+              <div className="w-5 h-5 rounded-md border-1.5 border-brand-600 flex items-center justify-center text-[8.5px] font-black text-brand-600">
                 OTP
               </div>
               <span>Sign in with {channel === 'phone' ? 'Phone' : 'Email'} OTP</span>
-              <ArrowRight size={14} className="text-blue-500" />
+              <ArrowRight size={14} className="text-brand-500" />
             </button>
           </>
         )}
-        <p className="text-center text-[10px] text-slate-400">Every sign-in attempt is recorded with IP, location and device.</p>
+        <p className="text-center text-[10px] text-slate-500">Every sign-in attempt is recorded with IP, location and device.</p>
       </form>
       <AppDownloadLink />
     </AuthLayout>
@@ -538,7 +538,7 @@ export function ApiDevice() {
 
   const card = pending && (
     <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-[12px] text-slate-600">
-      <MonitorSmartphone size={18} className="mt-0.5 shrink-0 text-[#0066FF]" />
+      <MonitorSmartphone size={18} className="mt-0.5 shrink-0 text-brand-600" />
       <div className="min-w-0">
         <div className="font-bold text-slate-800">{pending.device}</div>
         <div>{pending.location || 'Location not shared'}</div>
@@ -614,7 +614,7 @@ export function ApiSession() {
       <div className="space-y-4">
         {res.activeOn.map((s, i) => (
           <div key={i} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-[12px] text-slate-600">
-            <Monitor size={18} className="mt-0.5 shrink-0 text-[#0066FF]" />
+            <Monitor size={18} className="mt-0.5 shrink-0 text-brand-600" />
             <div>
               <div className="font-bold text-slate-800">{s.device}</div>
               <div>

@@ -54,7 +54,7 @@ const STATUS_CLASS: Record<string, string> = {
   'HAMP Not Open': 'border-rose-200 bg-rose-50/70 text-rose-800',
   'FR Wrong Feeding': 'border-orange-200 bg-orange-50/70 text-orange-800',
   'Counter Not Received': 'border-amber-200 bg-amber-50/70 text-amber-800',
-  'Discussion Pending at FR End': 'border-blue-200 bg-blue-50/70 text-blue-800',
+  'Discussion Pending at FR End': 'border-brand-200 bg-brand-50/70 text-brand-800',
   'Manually can add by setup': 'border-purple-200 bg-purple-50/70 text-purple-800',
 }
 /** Statuses: admin-editable master 'opsChecklistStatuses' ('Hamp Updated' locked: the KPI counts it); HAMP_STATUS_OPTIONS = offline fallback. */

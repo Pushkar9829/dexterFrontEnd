@@ -604,7 +604,7 @@ function ValuesEditor({
               '[&_tr>*:last-child]:sticky [&_tr>*:last-child]:right-0 [&_tr>*:last-child]:z-[5] [&_tr>*:last-child]:shadow-[inset_1px_0_0_#dfe5ee] [&_tbody_td:last-child]:bg-white [&_tbody_tr:hover>td:last-child]:bg-[#f8fafd] [&_thead_th:last-child]:bg-[#f4f6fa]',
           )}
         >
-          <thead className="border-b border-[#dfe5ee] bg-[#f4f6fa] text-left text-caption font-bold tracking-wider text-ink-soft uppercase">
+          <thead className="border-b border-[#dfe5ee] bg-[#f4f6fa] text-left text-caption font-semibold text-ink-soft">
             <tr>
               {canEdit ? <th className="w-24 px-3 py-2.5">Order</th> : null}
               <th className="px-3 py-2.5">Label (shown)</th>

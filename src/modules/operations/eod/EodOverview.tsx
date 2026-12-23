@@ -2,6 +2,8 @@
 // Daily CBR EOD Upload Tracker (site × day) and CBR Last Counter Cleared Status.
 // Sumit's page reads a browser demo store; here a day counts as uploaded when the EOD is in the history ledger
 // (CRM EOD after cash acknowledgement, or an NCR / Perto mark) or a CRM EOD request exists for that day.
+import { EodConsolidatedMis } from './EodConsolidatedMis'
+import { isReportView } from '@/lib/reportView'
 import { useMemo, useState } from 'react'
 import { useSites } from '@/data/network'
 import { crmEodSites, dispenserEodSites, eodLoader, useEod } from '@/data/eodStore'
@@ -48,7 +50,12 @@ const lastDays = (n: number) => {
   return Array.from({ length: n }, (_, i) => new Date(t - i * 86400_000).toISOString().slice(0, 10))
 }
 
+/** In MIS & Reports the page opens as a view-only report of every EOD on record (EodConsolidatedMis). */
 export default function EodOverview() {
+  return isReportView() ? <EodConsolidatedMis /> : <EodOverviewDesk />
+}
+
+function EodOverviewDesk() {
   const { records, history } = useEod()
   const { sites } = useSites()
   const rights = useEodRights()
@@ -140,12 +147,20 @@ export default function EodOverview() {
         ]}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
-              Refresh
-            </Button>
-            <LinkButton to="/operations/cbr-overview" variant="brand-outline" size="sm" iconRight="arrowRight">
-              Open CBR Register
-            </LinkButton>
+            {
+              <>
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => void eodLoader.reload()}>
+                  Refresh
+                </Button>
+                {isReportView() ? null : (
+                  <>
+                    <LinkButton to="/operations/cbr-overview" variant="brand-outline" size="sm" iconRight="arrowRight">
+                      Open CBR Register
+                    </LinkButton>
+                  </>
+                )}
+              </>
+            }
           </>
         }
       />
@@ -228,62 +243,68 @@ export default function EodOverview() {
             </span>
           ) : null}
         </ListBar>
-        <DataTable
-          numberFrom={(page - 1) * limit}
-          rows={rows.slice((page - 1) * limit, page * limit)}
-          rowKey={(r: Row) => r.id}
-          minWidth={1200}
-          empty={<EmptyState icon="search" title="No matching CBR upload records found." />}
-          columns={[
-            { key: 'sn', header: 'S.N.', cell: (r: Row) => <span className="text-muted">{rows.indexOf(r) + 1}</span> },
-            { key: 'd', header: 'Date', cell: (r: Row) => <span className="whitespace-nowrap">{day(r.date)}</span> },
-            { key: 'atm', header: 'ATM ID', cell: (r: Row) => <span className="font-semibold text-ink">{r.atmId}</span> },
-            { key: 'site', header: 'Site ID', cell: (r: Row) => r.siteId },
-            { key: 'loc', header: 'Location', cell: (r: Row) => r.location || '—' },
-            {
-              key: 'st',
-              header: 'Status',
-              cell: (r: Row) => (r.uploaded ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>),
-            },
-            {
-              key: 'f',
-              header: 'Attached File',
-              cell: (r: Row) => (
-                <span className="block max-w-[14rem] truncate" title={r.file}>
-                  {r.file}
-                </span>
-              ),
-            },
-            { key: 'on', header: 'Uploaded On', cell: (r: Row) => <span className="whitespace-nowrap">{r.on ? when(r.on) : '—'}</span> },
-            { key: 'by', header: 'Uploaded By', cell: (r: Row) => r.by },
-            {
-              key: 'a',
-              header: 'Actions',
-              ...PIN_ACTIONS,
-              cell: (r: Row) =>
-                r.uploaded ? (
-                  r.ref ? (
-                    <LinkButton size="sm" variant="secondary" icon="eye" to={`/operations/crm-eod-request/record/${r.ref}`}>
-                      ✓ Verified
+        <>
+          <DataTable
+            numberFrom={(page - 1) * limit}
+            rows={rows.slice((page - 1) * limit, page * limit)}
+            rowKey={(r: Row) => r.id}
+            minWidth={1200}
+            empty={<EmptyState icon="search" title="No matching CBR upload records found." />}
+            columns={[
+              { key: 'sn', header: 'S.N.', cell: (r: Row) => <span className="text-muted">{rows.indexOf(r) + 1}</span> },
+              { key: 'd', header: 'Date', cell: (r: Row) => <span className="whitespace-nowrap">{day(r.date)}</span> },
+              { key: 'atm', header: 'ATM ID', cell: (r: Row) => <span className="font-semibold text-ink">{r.atmId}</span> },
+              { key: 'site', header: 'Site ID', cell: (r: Row) => r.siteId },
+              { key: 'loc', header: 'Location', cell: (r: Row) => r.location || '—' },
+              {
+                key: 'st',
+                header: 'Status',
+                cell: (r: Row) => (r.uploaded ? <Badge tone="success">Uploaded</Badge> : <Badge tone="danger">Pending</Badge>),
+              },
+              {
+                key: 'f',
+                header: 'Attached File',
+                cell: (r: Row) => (
+                  <span className="block max-w-[14rem] truncate" title={r.file}>
+                    {r.file}
+                  </span>
+                ),
+              },
+              {
+                key: 'on',
+                header: 'Uploaded On',
+                cell: (r: Row) => <span className="whitespace-nowrap">{r.on ? when(r.on) : '—'}</span>,
+              },
+              { key: 'by', header: 'Uploaded By', cell: (r: Row) => r.by },
+              {
+                key: 'a',
+                header: 'Actions',
+                ...PIN_ACTIONS,
+                cell: (r: Row) =>
+                  r.uploaded ? (
+                    r.ref ? (
+                      <LinkButton size="sm" variant="secondary" icon="eye" to={`/operations/crm-eod-request/record/${r.ref}`}>
+                        ✓ Verified
+                      </LinkButton>
+                    ) : (
+                      <span className="text-label font-semibold text-success-700">✓ Verified</span>
+                    )
+                  ) : !rights.create ? (
+                    '—'
+                  ) : r.crm ? (
+                    <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/crm-eod-request/new">
+                      Raise EOD
                     </LinkButton>
                   ) : (
-                    <span className="text-label font-semibold text-success-700">✓ Verified</span>
-                  )
-                ) : !rights.create ? (
-                  '—'
-                ) : r.crm ? (
-                  <LinkButton size="sm" variant="secondary" icon="plus" to="/operations/crm-eod-request/new">
-                    Raise EOD
-                  </LinkButton>
-                ) : (
-                  <Button icon="check" size="sm" onClick={() => setMark(r)}>
-                    Mark Uploaded
-                  </Button>
-                ),
-            },
-          ]}
-        />
-        {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={setLimit} /> : null}
+                    <Button icon="check" size="sm" onClick={() => setMark(r)}>
+                      Mark Uploaded
+                    </Button>
+                  ),
+              },
+            ]}
+          />
+          {rows.length > 0 ? <Pagination page={page} limit={limit} total={rows.length} onPage={setPage} onLimit={setLimit} /> : null}
+        </>
       </Card>
 
       <Card className={`overflow-hidden ${CRISP_CARD}`}>

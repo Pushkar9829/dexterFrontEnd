@@ -15,7 +15,7 @@ export type TdsRow = { key: string; d: TdsDoc; month: string; status: 'Uploaded'
 export const TDS_ROW_STATUSES = ['Uploaded', 'Rectification'] as const
 
 /** Letters of `month` (older quarterly letters without a month: that month's FY + quarter). */
-const inMonth = (d: TdsDoc, month: string) => (d.month ? d.month === month : d.fy === fyOf(month) && d.period === quarterOf(month))
+export const inMonth = (d: TdsDoc, month: string) => (d.month ? d.month === month : d.fy === fyOf(month) && d.period === quarterOf(month))
 
 /** The current letter per ATM (franchise when no ATM) for the month: the newest version; shown when Active or Withdrawn. */
 export function useTdsRows(docs: TdsDoc[], month: string): TdsRow[] {

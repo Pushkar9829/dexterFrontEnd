@@ -27,7 +27,7 @@ const SERVER_CSV = new Set(['txn', 'field-dispute', 'chargeback', 'complaint', '
 /** Reports built on the generated cash loading daily sheet (cashLoadingRegisterStore), which has no server source. */
 const SAMPLE_REPORTS = new Set(['cl-register'])
 
-const COLORS = { navy: '#1e3f95', amber: '#d97706', teal: '#0f766e', violet: '#7c3aed' }
+const COLORS = { navy: '#243d8f', amber: '#d97706', teal: '#0f766e', violet: '#7c3aed' }
 const fmtCell = (v: RCell, money?: boolean) =>
   typeof v === 'number'
     ? money
@@ -490,7 +490,7 @@ function ReportView({
       ) : (
         <>
           <div className="scrollbar-thin max-h-[60vh] overflow-auto">
-            <Table minWidth={Math.max(760, def.cols.length * 120)}>
+            <Table minWidth={Math.max(760, def.cols.length * 120)} className="pin-id">
               <thead>
                 <tr>
                   {def.cols.map((c) => (

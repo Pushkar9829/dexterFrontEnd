@@ -11,6 +11,8 @@ import { canInstall, useAiSummary, useInstallAccess } from '@/data/siteInstallat
 import { apiEnabled } from '@/lib/api'
 import { Link } from 'react-router-dom'
 import { useReportMode } from '@/lib/useReportMode'
+import { isReportView } from '@/lib/reportView'
+import SiteMis from './SiteMis'
 import { siteIdsWithAging, useSiteMasterData } from './projects/metrics'
 import { AGING, type AgingBucket } from './projects/format'
 import {
@@ -101,6 +103,10 @@ function stageOk(r: SiteMasterRow, stage: string) {
 const chipValue = (k: string, v: string) => (k === 'stage' ? (STAGES.find(([x]) => x === v)?.[1] ?? v) : v)
 
 export default function ProjectsList() {
+  return isReportView() ? <SiteMis /> : <ProjectsRegister />
+}
+
+function ProjectsRegister() {
   const location = useLocation()
   const navigate = useNavigate()
   const toast = useToast()
@@ -191,48 +197,52 @@ export default function ProjectsList() {
         singleLine
         actions={
           <>
-            {!isOther ? (
-              <LinkButton to={withReport('/projects/ai-overview', isReport)} variant="brand-outline" size="sm" icon="sparkles">
-                Insights
-              </LinkButton>
-            ) : (
-              <LinkButton to={withReport('/projects/active', isReport)} variant="brand-outline" size="sm" icon="folder">
-                All projects
-              </LinkButton>
-            )}
-            {!isOther ? (
-              <LinkButton to={withReport('/projects/other', isReport)} variant="brand-outline" size="sm" icon="inbox">
-                Closed and archived
-              </LinkButton>
-            ) : null}
-            {!isOther && !installBlocked && awaiting ? (
-              <LinkButton
-                to={withReport('/projects/installation?status=Pending%20Admin%20Approval', isReport)}
-                variant="brand-outline"
-                size="sm"
-                icon="clock"
-              >
-                Awaiting approval ({awaiting})
-              </LinkButton>
-            ) : null}
-            {!isReport && !masterBlocked ? (
-              <LinkButton to="/projects/site-master" variant="brand-outline" size="sm" icon="building">
-                Site master
-              </LinkButton>
-            ) : null}
-            {can('Export') ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="download"
-                onClick={() => {
-                  exportSiteMaster(filtered, `site-master-${todayIso()}`)
-                  toast.success(`${filtered.length} site record(s) exported`)
-                }}
-              >
-                Export CSV
-              </Button>
-            ) : null}
+            {
+              <>
+                {!isOther ? (
+                  <LinkButton to={withReport('/projects/ai-overview', isReport)} variant="brand-outline" size="sm" icon="sparkles">
+                    Insights
+                  </LinkButton>
+                ) : (
+                  <LinkButton to={withReport('/projects/active', isReport)} variant="brand-outline" size="sm" icon="folder">
+                    All projects
+                  </LinkButton>
+                )}
+                {!isOther ? (
+                  <LinkButton to={withReport('/projects/other', isReport)} variant="brand-outline" size="sm" icon="inbox">
+                    Closed and archived
+                  </LinkButton>
+                ) : null}
+                {!isReport && !isOther && !installBlocked && awaiting ? (
+                  <LinkButton
+                    to={withReport('/projects/installation?status=Pending%20Admin%20Approval', isReport)}
+                    variant="brand-outline"
+                    size="sm"
+                    icon="clock"
+                  >
+                    Awaiting approval ({awaiting})
+                  </LinkButton>
+                ) : null}
+                {!isReport && !masterBlocked ? (
+                  <LinkButton to="/projects/site-master" variant="brand-outline" size="sm" icon="building">
+                    Site master
+                  </LinkButton>
+                ) : null}
+                {can('Export') ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="download"
+                    onClick={() => {
+                      exportSiteMaster(filtered, `site-master-${todayIso()}`)
+                      toast.success(`${filtered.length} site record(s) exported`)
+                    }}
+                  >
+                    Export CSV
+                  </Button>
+                ) : null}
+              </>
+            }
           </>
         }
       />
@@ -289,7 +299,6 @@ export default function ProjectsList() {
             </Button>
           ) : null}
         </ListBar>
-
         <DataTable
           numberFrom={(page - 1) * limit}
           loading={sitesLoading && !rows.length}
@@ -343,7 +352,11 @@ export default function ProjectsList() {
             },
             { key: 'loc', header: 'Location', cell: (r: SiteMasterRow) => <span className="whitespace-nowrap">{r.location}</span> },
             { key: 'model', header: 'Model', cell: (r: SiteMasterRow) => <span className="whitespace-nowrap">{r.model}</span> },
-            { key: 'exec', header: 'Executive', cell: (r: SiteMasterRow) => <span className="whitespace-nowrap">{r.p.executive}</span> },
+            {
+              key: 'exec',
+              header: 'Executive',
+              cell: (r: SiteMasterRow) => <span className="whitespace-nowrap">{r.p.executive}</span>,
+            },
             {
               key: 'status',
               header: 'Status',
@@ -405,7 +418,7 @@ export default function ProjectsList() {
                     aria-label="Activity history"
                     title="Activity history"
                   />
-                  {!installBlocked && (r.install || mayStartInstall) ? (
+                  {!isReport && !installBlocked && (r.install || mayStartInstall) ? (
                     <LinkButton
                       to={
                         r.install
@@ -419,17 +432,19 @@ export default function ProjectsList() {
                       title={r.install ? `Site installation · ${r.install.status}` : 'Start site installation'}
                     />
                   ) : null}
-                  <Menu
-                    label="Related modules"
-                    items={[
-                      { label: 'Site profile (Master Data)', to: `/projects/site-master/${enc(r.site.siteId)}` },
-                      { label: 'Legal', to: `/legal/sites/${enc(r.site.siteId)}` },
-                      { label: 'Finance · account mapping', to: '/finance/settlement-bank/account-mapping' },
-                      { label: 'Franchise network', to: `/franchise/network/${enc(r.site.frId)}` },
-                    ]
-                      .filter((m) => !routeGate(m.to, role))
-                      .map((m) => ({ ...m, to: withReport(m.to, isReport) }))}
-                  />
+                  {isReport ? null : (
+                    <Menu
+                      label="Related modules"
+                      items={[
+                        { label: 'Site profile (Master Data)', to: `/projects/site-master/${enc(r.site.siteId)}` },
+                        { label: 'Legal', to: `/legal/sites/${enc(r.site.siteId)}` },
+                        { label: 'Finance · account mapping', to: '/finance/settlement-bank/account-mapping' },
+                        { label: 'Franchise network', to: `/franchise/network/${enc(r.site.frId)}` },
+                      ]
+                        .filter((m) => !routeGate(m.to, role))
+                        .map((m) => ({ ...m, to: withReport(m.to, isReport) }))}
+                    />
+                  )}
                 </span>
               ),
             },

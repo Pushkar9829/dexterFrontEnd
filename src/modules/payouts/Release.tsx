@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { can } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
+import { isReportView } from '@/lib/reportView'
 import { apiEnabled } from '@/lib/api'
 import { getSession, currentUserName } from '@/lib/auth'
 import { usePayout, type PayoutBatch, type PayoutLine } from '@/data/payout'
@@ -49,6 +50,8 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
   const { canChain } = useAccess()
   const canRelease = canChain('finance.payouts.batch', 'Release', () => can('Edit')) && batch.status !== 'On Hold'
 
+  // MIS & Reports shows the payments only: no release, UTR or hold step (client 23.12.2026)
+  const report = isReportView()
   const editable = can('Edit') && batch.status !== 'On Hold'
   const rel = (l: PayoutLine) => releaseOf(l, batch, ext)
   const rows = lines.slice((page - 1) * limit, page * limit)
@@ -339,7 +342,9 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
         <CardHeader
           title="Release & UTR"
           icon="banknote"
-          description={selected.length ? `${selected.length} selected` : 'Actions apply to every line when none is selected'}
+          description={
+            report ? undefined : selected.length ? `${selected.length} selected` : 'Actions apply to every line when none is selected'
+          }
         />
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-4 py-2">
           {PAY.map((p) => (
@@ -354,73 +359,85 @@ export function ReleaseCard({ batch }: { batch: PayoutBatch }) {
             </Badge>
           ))}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-          <Button size="sm" icon="send" disabled={!canRelease} loading={busy === 'release'} onClick={openRelease}>
-            Release to bank
-          </Button>
-          <Button size="sm" variant="secondary" icon="listChecks" disabled={!editable} onClick={() => setBulk({ text: '', error: '' })}>
-            Bulk UTR
-          </Button>
-          <Button
-            size="sm"
-            variant="success-outline"
-            icon="checkCircle"
-            disabled={!editable}
-            loading={busy === 'reconcile'}
-            onClick={() => void reconcile()}
-          >
-            Mark reconciled
-          </Button>
-          <Button size="sm" variant="secondary" icon="pause" disabled={!editable} onClick={() => setHoldOpen({ reason: '', error: '' })}>
-            Hold
-          </Button>
-          <Button size="sm" variant="danger-outline" icon="ban" disabled={!editable} onClick={() => setFailOpen({ reason: '', error: '' })}>
-            Mark failed
-          </Button>
-          <Button
-            size="sm"
-            variant="edit-outline"
-            icon="refresh"
-            disabled={batch.status === 'On Hold' || !(can('Edit') || can('Approve'))}
-            title="Lifting a manual line hold needs the Approve right and a different user than the one who held it"
-            loading={busy === 'unhold'}
-            onClick={() => void backToReady()}
-          >
-            Back to ready
-          </Button>
-          {selected.length ? (
-            <Button size="sm" variant="secondary" icon="x" onClick={() => setSel(new Set())}>
-              Clear selection
+        {report ? null : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-2">
+            <Button size="sm" icon="send" disabled={!canRelease} loading={busy === 'release'} onClick={openRelease}>
+              Release to bank
             </Button>
-          ) : null}
-        </div>
+            <Button size="sm" variant="secondary" icon="listChecks" disabled={!editable} onClick={() => setBulk({ text: '', error: '' })}>
+              Bulk UTR
+            </Button>
+            <Button
+              size="sm"
+              variant="success-outline"
+              icon="checkCircle"
+              disabled={!editable}
+              loading={busy === 'reconcile'}
+              onClick={() => void reconcile()}
+            >
+              Mark reconciled
+            </Button>
+            <Button size="sm" variant="secondary" icon="pause" disabled={!editable} onClick={() => setHoldOpen({ reason: '', error: '' })}>
+              Hold
+            </Button>
+            <Button
+              size="sm"
+              variant="danger-outline"
+              icon="ban"
+              disabled={!editable}
+              onClick={() => setFailOpen({ reason: '', error: '' })}
+            >
+              Mark failed
+            </Button>
+            <Button
+              size="sm"
+              variant="edit-outline"
+              icon="refresh"
+              disabled={batch.status === 'On Hold' || !(can('Edit') || can('Approve'))}
+              title="Lifting a manual line hold needs the Approve right and a different user than the one who held it"
+              loading={busy === 'unhold'}
+              onClick={() => void backToReady()}
+            >
+              Back to ready
+            </Button>
+            {selected.length ? (
+              <Button size="sm" variant="secondary" icon="x" onClick={() => setSel(new Set())}>
+                Clear selection
+              </Button>
+            ) : null}
+          </div>
+        )}
         <DataTable
           numberFrom={(page - 1) * limit}
           rows={rows}
           rowKey={(l: PayoutLine) => l.id}
           minWidth={980}
           columns={[
-            {
-              key: 'sel',
-              header: (
-                <input
-                  type="checkbox"
-                  aria-label="Select all on this page"
-                  checked={allOnPage}
-                  onChange={() =>
-                    setSel((s) => {
-                      const n = new Set(s)
-                      rows.forEach((l) => (allOnPage ? n.delete(l.id) : n.add(l.id)))
-                      return n
-                    })
-                  }
-                />
-              ),
-              className: 'w-8',
-              cell: (l: PayoutLine) => (
-                <input type="checkbox" aria-label={`Select ${l.atmId}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} />
-              ),
-            },
+            ...(report
+              ? []
+              : [
+                  {
+                    key: 'sel',
+                    header: (
+                      <input
+                        type="checkbox"
+                        aria-label="Select all on this page"
+                        checked={allOnPage}
+                        onChange={() =>
+                          setSel((s) => {
+                            const n = new Set(s)
+                            rows.forEach((l) => (allOnPage ? n.delete(l.id) : n.add(l.id)))
+                            return n
+                          })
+                        }
+                      />
+                    ),
+                    className: 'w-8',
+                    cell: (l: PayoutLine) => (
+                      <input type="checkbox" aria-label={`Select ${l.atmId}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} />
+                    ),
+                  },
+                ]),
             { key: 'atm', header: 'ATM ID', cell: (l: PayoutLine) => <span className="font-medium">{l.atmId}</span> },
             { key: 'fr', header: 'Franchisee', cell: (l: PayoutLine) => <span className="whitespace-nowrap">{l.frName}</span> },
             {

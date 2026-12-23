@@ -1,5 +1,5 @@
 // Finance & Accounts landing (client mockup 12.12.2026): one page with every finance box, grouped under
-// Account Management, Payout, GST, Plan Mapping & Site Expenses and HR Payment, with Overview / SD / CLF on top.
+// Account Management, Payout, GST, Plan Mapping & Site Expenses and HR Payment, with SD / CLF on top (no Overview box since 23.12.2026).
 // Boxes the role cannot open are left out (same rules as the sidebar); a section with no box left is hidden.
 import type { Role } from '@/lib/rbac'
 import { routeGate } from '@/shell/access'
@@ -10,7 +10,6 @@ type Section = { title: string; sub: string; boxes: Box[]; cols: string } // sub
 
 const MAP = '/finance/account-mapping'
 const TOP: Box[] = [
-  { to: '/finance', label: 'Overview', desc: 'Finance & account summary at a glance', icon: 'chart', tone: 'blue' },
   { to: '/finance/sd', label: 'Security Deposit (SD)', desc: 'Manage security deposit records', icon: 'layers', tone: 'purple' },
   {
     to: '/finance/clf',

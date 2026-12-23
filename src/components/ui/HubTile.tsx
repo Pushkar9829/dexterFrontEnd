@@ -22,19 +22,19 @@ interface ThemeConfig {
 
 const THEMES: Record<HubTileTheme, ThemeConfig> = {
   blue: {
-    topBar: 'from-blue-600 via-indigo-600 to-blue-500',
-    iconBg: 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white',
-    iconShadow: 'shadow-md shadow-blue-500/25',
-    tagBadge: 'bg-blue-50/90 text-blue-700 border-blue-200/70',
-    titleHover: 'group-hover:text-blue-700',
-    cardBorderHover: 'hover:border-blue-300',
-    cardShadowHover: 'hover:shadow-xl hover:shadow-blue-500/10',
+    topBar: 'from-brand-600 via-indigo-600 to-brand-500',
+    iconBg: 'bg-gradient-to-br from-brand-600 to-indigo-600 text-white',
+    iconShadow: 'shadow-md shadow-brand-500/25',
+    tagBadge: 'bg-brand-50/90 text-brand-700 border-brand-200/70',
+    titleHover: 'group-hover:text-brand-700',
+    cardBorderHover: 'hover:border-brand-300',
+    cardShadowHover: 'hover:shadow-xl hover:shadow-brand-500/10',
     arrowHover:
-      'group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-blue-500/30',
-    ambientGradient: 'from-blue-500/15 via-indigo-400/10 to-transparent',
+      'group-hover:bg-brand-600 group-hover:border-brand-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-brand-500/30',
+    ambientGradient: 'from-brand-500/15 via-indigo-400/10 to-transparent',
     watermarkColor: 'text-slate-100/80',
-    watermarkHover: 'group-hover:text-blue-500/15',
-    footerText: 'text-blue-600 group-hover:text-blue-700',
+    watermarkHover: 'group-hover:text-brand-500/15',
+    footerText: 'text-brand-600 group-hover:text-brand-700',
   },
   purple: {
     topBar: 'from-violet-600 via-purple-600 to-fuchsia-600',
@@ -97,8 +97,8 @@ const THEMES: Record<HubTileTheme, ThemeConfig> = {
     footerText: 'text-rose-600 group-hover:text-rose-700',
   },
   cyan: {
-    topBar: 'from-cyan-500 via-sky-500 to-blue-600',
-    iconBg: 'bg-gradient-to-br from-cyan-500 to-blue-600 text-white',
+    topBar: 'from-cyan-500 via-sky-500 to-brand-600',
+    iconBg: 'bg-gradient-to-br from-cyan-500 to-brand-600 text-white',
     iconShadow: 'shadow-md shadow-cyan-500/25',
     tagBadge: 'bg-cyan-50/90 text-cyan-800 border-cyan-200/70',
     titleHover: 'group-hover:text-cyan-700',
@@ -112,8 +112,8 @@ const THEMES: Record<HubTileTheme, ThemeConfig> = {
     footerText: 'text-cyan-600 group-hover:text-cyan-700',
   },
   indigo: {
-    topBar: 'from-indigo-600 via-blue-600 to-indigo-700',
-    iconBg: 'bg-gradient-to-br from-indigo-600 to-blue-700 text-white',
+    topBar: 'from-indigo-600 via-brand-600 to-indigo-700',
+    iconBg: 'bg-gradient-to-br from-indigo-600 to-brand-700 text-white',
     iconShadow: 'shadow-md shadow-indigo-500/25',
     tagBadge: 'bg-indigo-50/90 text-indigo-700 border-indigo-200/70',
     titleHover: 'group-hover:text-indigo-700',
@@ -121,7 +121,7 @@ const THEMES: Record<HubTileTheme, ThemeConfig> = {
     cardShadowHover: 'hover:shadow-xl hover:shadow-indigo-500/10',
     arrowHover:
       'group-hover:bg-indigo-600 group-hover:border-indigo-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-indigo-500/30',
-    ambientGradient: 'from-indigo-500/15 via-blue-400/10 to-transparent',
+    ambientGradient: 'from-indigo-500/15 via-brand-400/10 to-transparent',
     watermarkColor: 'text-slate-100/80',
     watermarkHover: 'group-hover:text-indigo-500/15',
     footerText: 'text-indigo-600 group-hover:text-indigo-700',
@@ -178,7 +178,7 @@ export function HubTile({ title, sub, to, Icon, theme = 'blue', tag, badge, repo
       {/* Decorative Bottom-Right Soft Arc */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-5 -right-5 h-24 w-24 rounded-tl-full bg-blue-100/35 transition-all duration-500 group-hover:scale-115 group-hover:bg-blue-100/60"
+        className="pointer-events-none absolute -bottom-5 -right-5 h-24 w-24 rounded-tl-full bg-brand-100/35 transition-all duration-500 group-hover:scale-115 group-hover:bg-brand-100/60"
       />
 
       {/* Ambient Radial Glow on Hover */}
@@ -223,7 +223,7 @@ export function HubTile({ title, sub, to, Icon, theme = 'blue', tag, badge, repo
             {tag && (
               <span
                 className={cn(
-                  'inline-flex items-center text-[10.5px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border',
+                  'inline-flex items-center text-caption font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border',
                   t.tagBadge,
                 )}
               >
@@ -243,27 +243,24 @@ export function HubTile({ title, sub, to, Icon, theme = 'blue', tag, badge, repo
 
         {/* Title */}
         <div
-          className={cn(
-            'mt-3.5 text-[15.5px] sm:text-[16.5px] font-bold tracking-tight text-ink transition-colors duration-200',
-            t.titleHover,
-          )}
+          className={cn('mt-3.5 text-title sm:text-title font-bold tracking-tight text-ink transition-colors duration-200', t.titleHover)}
         >
           {title}
         </div>
 
         {/* Subtitle / Description */}
-        <p className="mt-1.5 text-[12px] sm:text-[12.5px] leading-relaxed text-muted line-clamp-2 max-w-[250px]">{sub}</p>
+        <p className="mt-1.5 text-label sm:text-label leading-relaxed text-muted line-clamp-2 max-w-[250px]">{sub}</p>
       </div>
 
       {/* Card Footer */}
-      <div className="relative z-10 mt-4 pt-3 border-t border-line-soft/80 flex items-center justify-between text-[11.5px]">
+      <div className="relative z-10 mt-4 pt-3 border-t border-line-soft/80 flex items-center justify-between text-label">
         {reportsCount ? (
           <>
             <div className="flex items-center gap-1.5 text-muted">
-              <FileText size={14} className="text-[#0066FF]" />
-              <span className="font-medium text-[11.5px] text-[#475569]">{reportsCount}</span>
+              <FileText size={14} className="text-brand-600" />
+              <span className="font-medium text-label text-[#475569]">{reportsCount}</span>
             </div>
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#F0F6FF] text-[#0066FF] transition-all duration-200 group-hover:bg-[#0066FF] group-hover:text-white">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#F0F6FF] text-brand-600 transition-all duration-200 group-hover:bg-brand-600 group-hover:text-white">
               <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </span>
           </>
@@ -279,7 +276,7 @@ export function HubTile({ title, sub, to, Icon, theme = 'blue', tag, badge, repo
               <ArrowRight size={12} />
             </span>
             {badge && (
-              <span className="text-[11px] text-muted font-medium bg-surface px-2 py-0.5 rounded border border-line-soft">{badge}</span>
+              <span className="text-caption text-muted font-medium bg-surface px-2 py-0.5 rounded border border-line-soft">{badge}</span>
             )}
           </>
         )}

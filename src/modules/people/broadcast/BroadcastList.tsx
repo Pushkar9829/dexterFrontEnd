@@ -1,3 +1,5 @@
+import BroadcastMis from './BroadcastMis'
+import { isReportView } from '@/lib/reportView'
 import { accessCanChain } from '@/lib/access'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -69,7 +71,12 @@ const TABS: { value: string; label: string; status?: BStatus }[] = [
 ]
 export { isOwnBroadcast }
 
-export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
+/** MIS & Reports has its own view-only page (BroadcastMis); the register is for the Communication Hub. */
+export default function BroadcastList(props: { preset?: string }) {
+  return isReportView() ? <BroadcastMis /> : <BroadcastRegister {...props} />
+}
+
+function BroadcastRegister({ preset = 'all' }: { preset?: string }) {
   const navigate = useNavigate()
   const toast = useToast()
   const allow = useCanIn('Broadcast')
@@ -290,14 +297,18 @@ export default function BroadcastList({ preset = 'all' }: { preset?: string }) {
         singleLine
         actions={
           <>
-            <LinkButton to="/communication-hub/announcements/reports" variant="secondary" size="sm" icon="chart">
-              Reports
-            </LinkButton>
-            {allow('Create') ? (
-              <LinkButton to="/communication-hub/announcements/create" size="sm" icon="plus">
-                New announcement
-              </LinkButton>
-            ) : null}
+            {
+              <>
+                <LinkButton to="/communication-hub/announcements/reports" variant="secondary" size="sm" icon="chart">
+                  Reports
+                </LinkButton>
+                {allow('Create') ? (
+                  <LinkButton to="/communication-hub/announcements/create" size="sm" icon="plus">
+                    New announcement
+                  </LinkButton>
+                ) : null}
+              </>
+            }
           </>
         }
       />

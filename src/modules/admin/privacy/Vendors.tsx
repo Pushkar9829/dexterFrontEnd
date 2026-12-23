@@ -148,13 +148,13 @@ export default function Vendors() {
       render: (v) => (
         <>
           <Trunc text={v.name} w={190} className="font-medium text-ink" />
-          {v.notes && <Trunc text={v.notes} w={190} className="text-[10.5px] text-muted" />}
+          {v.notes && <Trunc text={v.notes} w={190} className="text-caption text-muted" />}
         </>
       ),
     },
     { key: 'svc', label: 'Service', value: (v) => v.service, className: 'whitespace-nowrap' },
     { key: 'data', label: 'Personal data shared', value: (v) => v.dataShared, truncate: 180, className: 'text-muted' },
-    { key: 'loc', label: 'Location', value: (v) => v.location, truncate: 130, className: 'text-[11.5px]' },
+    { key: 'loc', label: 'Location', value: (v) => v.location, truncate: 130, className: 'text-label' },
     {
       key: 'dpa',
       label: 'DPA status',
@@ -170,14 +170,14 @@ export default function Vendors() {
     },
     { key: 'exp', label: 'DPA expiry', value: (v) => fmtDay(v.dpaExpiry), className: 'whitespace-nowrap text-muted' },
     { key: 'rev', label: 'Last review', value: (v) => fmtDay(v.lastReview), className: 'whitespace-nowrap text-muted' },
-    { key: 'contact', label: 'Contact', value: (v) => v.contact, truncate: 150, className: 'text-[11px] text-muted' },
+    { key: 'contact', label: 'Contact', value: (v) => v.contact, truncate: 150, className: 'text-caption text-muted' },
   ]
   return (
     <PrivacyPage
       back="/governance/privacy"
       backLabel="Back to DPDP compliance"
       Icon={Building}
-      color="text-slate-600 bg-slate-50 border-slate-200"
+      color="text-ink-soft bg-slate-50 border-slate-200"
       title="Vendors & processors"
       sub="Cloud, hosting, SMS, email and other processors that handle personal data, with their data-protection agreement status."
       meta={

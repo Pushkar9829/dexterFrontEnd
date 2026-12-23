@@ -10,9 +10,9 @@ export function AppDownloadLink() {
     <a
       href={APP_DOWNLOAD_URL}
       download
-      className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-[#0066FF] hover:text-[#0066FF]"
+      className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-brand-600 hover:text-brand-600"
     >
-      <Smartphone size={15} className="text-[#0066FF]" />
+      <Smartphone size={15} className="text-brand-600" />
       <span>Franchisee? Download the Dexter Franchise Android app</span>
     </a>
   )

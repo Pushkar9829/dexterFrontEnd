@@ -1,3 +1,5 @@
+import { isReportView } from '@/lib/reportView'
+import MailMis from './MailMis'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { del, get, patch } from '@/lib/api'
@@ -77,6 +79,8 @@ const istDaysAgo = (n: number) => isoDay(Date.now() - n * 86_400_000)
 export default function Mailbox({ folder, compose = false }: { folder: Folder; compose?: boolean }) {
   const [params] = useSearchParams()
   const open = params.get('m')
+  // MIS & Reports has its own view-only page
+  if (isReportView()) return <MailMis />
   // older links named the folder in the query (?folder=starred): open that folder's own address
   const asked = FOLDERS.find((f) => f.value === params.get('folder'))
   if (asked) {
@@ -302,14 +306,18 @@ function MailList({ folder }: { folder: Folder }) {
         meta={list.data && list.data.unread > 0 ? <Badge tone="brand">{list.data.unread} unread</Badge> : null}
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => list.reload()}>
-              Refresh
-            </Button>
-            {allow('Create') ? (
-              <LinkButton to={composeHref()} size="sm" icon="edit">
-                Compose
-              </LinkButton>
-            ) : null}
+            {
+              <>
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => list.reload()}>
+                  Refresh
+                </Button>
+                {allow('Create') ? (
+                  <LinkButton to={composeHref()} size="sm" icon="edit">
+                    Compose
+                  </LinkButton>
+                ) : null}
+              </>
+            }
           </>
         }
       />

@@ -1,3 +1,4 @@
+import { isReportView } from '@/lib/reportView'
 // Extra sections of the complaint record: not-found finder, complainant, Operations workflow, field visits,
 // follow-up tasks and logged emails (shared store), and the AI review / accept controls.
 import { useEffect, useState } from 'react'
@@ -158,7 +159,7 @@ export function ComplainantCard({ c }: { c: ApiComplaint }) {
         title="Customer and complainant"
         icon="user"
         action={
-          frId ? (
+          frId && !isReportView() ? (
             <Link className="text-xs font-medium text-brand-700 hover:underline" to={`/franchise/master-data/${enc(frId)}`}>
               Open franchise dossier
             </Link>

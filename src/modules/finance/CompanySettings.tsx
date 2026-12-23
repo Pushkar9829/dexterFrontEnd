@@ -56,14 +56,14 @@ type Errors = Record<string, string>
 /** Side-menu sections (same pattern as Security policy: a click opens that section, the menu follows the scroll). */
 // 18.12.2026 crisp cards: each section's colour and icon (menu + card header).
 const SECTIONS = [
-  { key: 'company', label: 'Company (invoice bill-to)', icon: 'building', tone: '#2563eb' },
-  { key: 'sac', label: 'Invoice service code', icon: 'receipt', tone: '#0891b2' },
-  { key: 'accounts', label: 'Company bank accounts', icon: 'landmark', tone: '#059669' },
-  { key: 'banks', label: 'Bank names', icon: 'list', tone: '#7c3aed' },
-  { key: 'fy', label: 'Financial years', icon: 'calendar', tone: '#ea580c' },
-  { key: 'chain', label: 'Finance approval chain', icon: 'listChecks', tone: '#4f46e5' },
-  { key: 'periods', label: 'Closed periods', icon: 'lock', tone: '#db2777' },
-  { key: 'scopes', label: 'Finance data scope', icon: 'eye', tone: '#dc2626', admin: true },
+  { key: 'company', label: 'Company (invoice bill-to)', icon: 'building', tone: '#243d8f' },
+  { key: 'sac', label: 'Invoice service code', icon: 'receipt', tone: '#243d8f' },
+  { key: 'accounts', label: 'Company bank accounts', icon: 'landmark', tone: '#243d8f' },
+  { key: 'banks', label: 'Bank names', icon: 'list', tone: '#243d8f' },
+  { key: 'fy', label: 'Financial years', icon: 'calendar', tone: '#243d8f' },
+  { key: 'chain', label: 'Finance approval chain', icon: 'listChecks', tone: '#243d8f' },
+  { key: 'periods', label: 'Closed periods', icon: 'lock', tone: '#243d8f' },
+  { key: 'scopes', label: 'Finance data scope', icon: 'eye', tone: '#243d8f', admin: true },
 ]
 const TONE = Object.fromEntries(SECTIONS.map((x) => [x.key, x])) as Record<string, (typeof SECTIONS)[number]>
 type Ev = React.ChangeEvent<HTMLInputElement>

@@ -104,14 +104,14 @@ function MockMfa() {
                   'flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all',
                   o.disabled ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-70' : 'cursor-pointer',
                   active
-                    ? 'border-[#0066FF] bg-blue-50/50 ring-4 ring-blue-500/10'
-                    : !o.disabled && 'border-slate-200 hover:border-blue-300',
+                    ? 'border-brand-600 bg-brand-50/50 ring-4 ring-brand-500/10'
+                    : !o.disabled && 'border-slate-200 hover:border-brand-300',
                 )}
               >
                 <span
                   className={cn(
                     'grid h-9 w-9 shrink-0 place-items-center rounded-xl border',
-                    active ? 'border-blue-200 bg-white text-[#0066FF]' : 'border-slate-200 bg-white text-slate-500',
+                    active ? 'border-brand-200 bg-white text-brand-600' : 'border-slate-200 bg-white text-slate-500',
                   )}
                 >
                   <o.Icon size={17} />
@@ -288,7 +288,7 @@ function MockQr({ seed }: { seed: string }) {
       aria-label="Authenticator QR code (demo)"
     >
       {cells.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#0B2A6B" />
+        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#16275d" />
       ))}
     </svg>
   )
@@ -331,7 +331,7 @@ function TotpEnrol({
         <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
           <MockQr seed={secret} />
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Setup key</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Setup key</div>
             <div className="mt-1 break-all font-mono text-[14px] font-bold tracking-wider text-slate-800">{grouped}</div>
             <div className="mt-2 text-[11px] text-slate-500">
               Account: Dexter India CRM · {acc.email}

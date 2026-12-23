@@ -68,20 +68,20 @@ export function PrivacyPage({
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           {crumbs.map((c) => (
-            <span key={c.to} className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
+            <span key={c.to} className="flex shrink-0 items-center gap-1.5 text-body text-muted">
               <Link to={c.to} className="hover:text-brand-700">
                 {c.label}
               </Link>
               <ChevronRight size={12} className="text-subtle" />
             </span>
           ))}
-          <h1 className="max-w-full min-w-0 truncate text-lg font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="max-w-full min-w-0 truncate text-page font-semibold tracking-tight text-ink">{title}</h1>
         </div>
         {meta && <div className="flex flex-wrap items-center gap-1.5">{meta}</div>}
         {actions && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </header>
       {sub && (
-        <p className="-mt-1.5 shrink-0 truncate text-[12.5px] text-muted" title={sub}>
+        <p className="-mt-1.5 shrink-0 truncate text-label text-muted" title={sub}>
           {sub}
         </p>
       )}
@@ -97,9 +97,9 @@ export function SlimNote({ text, tone = 'blue' }: { text: string; tone?: 'blue' 
       ? 'border-amber-200 bg-amber-50 text-amber-800'
       : tone === 'red'
         ? 'border-red-200 bg-red-50 text-red-800'
-        : 'border-blue-200 bg-blue-50 text-blue-800'
+        : 'border-brand-200 bg-brand-50 text-brand-800'
   return (
-    <div className={cn('shrink-0 truncate rounded-lg border px-3 py-1.5 text-[12px]', c)} title={text}>
+    <div className={cn('shrink-0 truncate rounded-lg border px-3 py-1.5 text-label', c)} title={text}>
       {text}
     </div>
   )
@@ -130,13 +130,13 @@ export function CardTabs<T extends string>({
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            'h-10 shrink-0 border-b-2 px-3 text-[13px] whitespace-nowrap transition-colors',
+            'h-10 shrink-0 border-b-2 px-3 text-body whitespace-nowrap transition-colors',
             value === t.value ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-ink',
           )}
         >
           {t.label}
           {t.count != null && (
-            <span className="ml-1.5 rounded-full bg-surface px-1.5 py-px text-[11px] font-medium text-muted">{t.count}</span>
+            <span className="ml-1.5 rounded-full bg-surface px-1.5 py-px text-caption font-medium text-muted">{t.count}</span>
           )}
         </button>
       ))}
@@ -166,7 +166,7 @@ function usePageSizeParam(fallback: number): [number, (n: number) => void] {
   return [limit, set]
 }
 
-const ctl = 'h-9 rounded-lg border border-line bg-white px-2.5 text-[12.5px] font-medium text-ink outline-none focus:border-[#0066FF]'
+const ctl = 'h-9 rounded-lg border border-line bg-white px-2.5 text-label font-medium text-ink outline-none focus:border-brand-600'
 
 /** Search + filters + dates + Download on one line, sticky-header table (only rows scroll), pagination. */
 export function PrivacyGrid<T>({
@@ -251,7 +251,7 @@ export function PrivacyGrid<T>({
               setQ(e.target.value)
               setPage(1)
             }}
-            className="h-9 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-[13px] outline-none transition-colors focus:border-[#0066FF] focus:bg-white"
+            className="h-9 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-body outline-none transition-colors focus:border-brand-600 focus:bg-white"
           />
         </div>
         {filters.map((f) => (
@@ -298,7 +298,7 @@ export function PrivacyGrid<T>({
           <button
             type="button"
             onClick={reset}
-            className="shrink-0 px-1 text-[12px] font-medium whitespace-nowrap text-primary hover:underline"
+            className="shrink-0 px-1 text-label font-medium whitespace-nowrap text-primary hover:underline"
           >
             Reset
           </button>
@@ -308,19 +308,19 @@ export function PrivacyGrid<T>({
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full border-separate border-spacing-0 text-left text-[12.5px]" style={{ minWidth }}>
+        <table className="w-full border-separate border-spacing-0 text-left text-label" style={{ minWidth }}>
           <thead>
             <tr>
               {cols.map((c) => (
                 <th
                   key={c.key}
-                  className="sticky top-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted uppercase"
+                  className="sticky top-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-caption font-semibold whitespace-nowrap text-ink-soft"
                 >
                   {c.label}
                 </th>
               ))}
               {actions && (
-                <th className="sticky top-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-right text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted uppercase">
+                <th className="sticky top-0 z-10 border-b border-line bg-surface px-3 py-2.5 text-right text-caption font-semibold whitespace-nowrap text-ink-soft">
                   {actionsLabel}
                 </th>
               )}
@@ -604,7 +604,7 @@ export default function Consent() {
   const [publishId, setPublishId] = useState<PrivacyNotice | null>(null)
 
   const cols: GCol<ConsentRecord>[] = [
-    { key: 'id', label: 'Consent ID', value: (c) => c.id, className: 'font-mono text-[11px] whitespace-nowrap text-muted' },
+    { key: 'id', label: 'Consent ID', value: (c) => c.id, className: 'font-mono text-caption whitespace-nowrap text-muted' },
     {
       key: 'who',
       label: 'Data principal',
@@ -612,12 +612,12 @@ export default function Consent() {
       render: (c) => (
         <>
           <Trunc text={c.principal} w={150} className="font-medium text-ink" />
-          <Trunc text={`${c.principalRef} · ${c.principalType} · ${maskContact(c.contact)}`} w={150} className="text-[10.5px] text-muted" />
+          <Trunc text={`${c.principalRef} · ${c.principalType} · ${maskContact(c.contact)}`} w={150} className="text-caption text-muted" />
         </>
       ),
     },
     { key: 'purpose', label: 'Purpose', value: (c) => c.purpose, truncate: 160 },
-    { key: 'basis', label: 'Legal basis', value: (c) => c.legalBasis, truncate: 130, className: 'text-[11.5px] text-muted' },
+    { key: 'basis', label: 'Legal basis', value: (c) => c.legalBasis, truncate: 130, className: 'text-label text-muted' },
     { key: 'given', label: 'Given on', value: (c) => fmtDT(c.givenOn), className: 'whitespace-nowrap text-muted' },
     {
       key: 'ch',
@@ -627,7 +627,7 @@ export default function Consent() {
       render: (c) => (
         <>
           {c.channel}
-          <span className="block text-[10.5px] text-muted">Notice {c.noticeVersion}</span>
+          <span className="block text-caption text-muted">Notice {c.noticeVersion}</span>
         </>
       ),
     },
@@ -639,7 +639,7 @@ export default function Consent() {
       render: (c) => (
         <>
           <Badge tone={c.status === 'Active' ? 'green' : c.status === 'Withdrawn' ? 'red' : 'gray'}>{c.status}</Badge>
-          {c.withdrawnOn && <span className="mt-0.5 block text-[10.5px] text-muted">{fmtDT(c.withdrawnOn)}</span>}
+          {c.withdrawnOn && <span className="mt-0.5 block text-caption text-muted">{fmtDT(c.withdrawnOn)}</span>}
         </>
       ),
     },
@@ -790,7 +790,7 @@ export default function Consent() {
                 Publish
               </Button>
             ) : (
-              <span className="text-[11px] text-muted">—</span>
+              <span className="text-caption text-muted">—</span>
             )
           }
         />

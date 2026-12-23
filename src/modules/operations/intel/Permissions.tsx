@@ -176,13 +176,13 @@ export default function Permissions() {
           Your effective rights come from the server. The matrix shown is the §17 default — only Admin can read the live matrix.
         </BackendNote>
       )}
-      {busy && <div className="rounded-md bg-blue-50 px-3 py-2 text-[12px] text-blue-700">Saving to the server…</div>}
+      {busy && <div className="rounded-md bg-brand-50 px-3 py-2 text-label text-brand-700">Saving to the server…</div>}
       <BackendNote>
         Read-only notice: this screen configures the proposed matrix for the frontend demo. Final permissions are set in Setup / Role
         Management and <b>must be enforced by the backend API</b> on every request; hiding a button is not security.
       </BackendNote>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-label">
         <span className="text-muted">Signed in as</span> <b>{actorName()}</b>
         <span className="text-muted">· ERP role</span>{' '}
         <Badge tone="navy" dot={false}>
@@ -217,7 +217,7 @@ export default function Permissions() {
                 type="button"
                 onClick={() => setMod(m)}
                 className={cn(
-                  'h-8 shrink-0 rounded-md px-3 text-left text-[12px] font-medium',
+                  'h-8 shrink-0 rounded-md px-3 text-left text-label font-medium',
                   mod === m ? 'bg-primary-soft text-primary' : 'text-ink-2 hover:bg-surface',
                 )}
               >
@@ -226,8 +226,8 @@ export default function Permissions() {
             ))}
           </div>
           <div className="scroll-thin overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[720px] text-[12px]">
-              <thead className="bg-surface text-[11px] font-semibold text-ink-2">
+            <table className="w-full min-w-[720px] text-label">
+              <thead className="bg-surface text-caption font-semibold text-ink-2">
                 <tr>
                   <th className="px-3 py-2 text-left">Action</th>
                   {OPS_ROLES.map((r) => (
@@ -267,7 +267,7 @@ export default function Permissions() {
             <tr key={m}>
               <td className="px-3 py-1.5 font-medium">{m}</td>
               {OPS_ROLES.map((r) => (
-                <td key={r} className="px-3 py-1.5 text-[11.5px] text-ink-2">
+                <td key={r} className="px-3 py-1.5 text-label text-ink-2">
                   {s.matrix[m][r].length ? s.matrix[m][r].join(' / ') : <span className="text-muted">No default access</span>}
                 </td>
               ))}
@@ -335,7 +335,7 @@ export default function Permissions() {
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 sm:col-span-2">
                 {OPS_ACTIONS.map((a) => (
-                  <label key={a} className="flex items-center gap-1 text-[11.5px]">
+                  <label key={a} className="flex items-center gap-1 text-label">
                     <input
                       type="checkbox"
                       checked={ov.actions.includes(a)}
@@ -442,14 +442,14 @@ export default function Permissions() {
         </div>
         <div
           className={cn(
-            'mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[12.5px]',
+            'mt-3 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-label',
             allowed ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800',
           )}
         >
           {allowed ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <XCircle size={16} className="mt-0.5 shrink-0" />}
           <div>
             <b>{allowed ? 'Allowed' : 'Access denied'}</b> — {empName(chk.emp)} · {chk.module} › {chk.action}
-            <div className="mt-0.5 text-[11.5px]">
+            <div className="mt-0.5 text-label">
               Roles: {chkRoles.length ? chkRoles.join(', ') : 'none mapped'} · Effective actions:{' '}
               {effectiveActions(s, chkRoles, chk.module, chk.emp).join(', ') || 'none'}
               {chkOverrides.length > 0 && ` · Override: ${chkOverrides.map((o) => o.effect).join(', ')}`}
@@ -460,11 +460,11 @@ export default function Permissions() {
 
       <Panel title="Permission change history" sub="Every matrix, role-mapping and override change is logged">
         {s.history.length === 0 ? (
-          <p className="text-[12px] text-muted">No changes yet.</p>
+          <p className="text-label text-muted">No changes yet.</p>
         ) : (
           <ul className="max-h-64 space-y-1 overflow-y-auto">
             {s.history.map((x, i) => (
-              <li key={`${x.at}-${i}`} className="text-[12px] text-ink-2">
+              <li key={`${x.at}-${i}`} className="text-label text-ink-2">
                 {fmtDayTime(x.at)} · {x.by} · {x.text}
               </li>
             ))}

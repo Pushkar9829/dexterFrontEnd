@@ -26,13 +26,13 @@ export const NAV: NavGroup[] = [
     // Its own sidebar item: opens the Dashboard directly (no page of boxes).
     title: 'Dashboard',
     icon: 'dashboard',
-    tile: 'bg-sky-500',
+    tile: 'bg-brand-600',
     links: [{ to: '/', label: 'Dashboard', icon: 'dashboard', end: true, classic: '/dashboard' }],
   },
   {
     title: 'Overview',
     icon: 'layers',
-    tile: 'bg-blue-600',
+    tile: 'bg-brand-600',
     links: [
       {
         to: '/communication-hub/my-work',
@@ -63,7 +63,7 @@ export const NAV: NavGroup[] = [
     // Reports and analysis across modules (MIS and the AI overview are two tabs of one page).
     title: 'Reports',
     icon: 'chart',
-    tile: 'bg-fuchsia-500',
+    tile: 'bg-brand-600',
     links: [
       c('/reports', 'Reports', 'chart', 'mis export'),
       {
@@ -75,7 +75,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Sites & franchises',
     icon: 'atm',
-    tile: 'bg-brand-500',
+    tile: 'bg-brand-600',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
     homes: ['/projects', '/master-data'],
     links: [
@@ -92,7 +92,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Franchise',
     icon: 'building',
-    tile: 'bg-orange-500',
+    tile: 'bg-brand-600',
     links: [
       { ...c('/franchise/master-data', 'Master data', 'building', 'network tiers hierarchy transfers exits'), also: ['/franchise'] },
       {
@@ -112,7 +112,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Cash & ATM operations',
     icon: 'banknote',
-    tile: 'bg-emerald-500',
+    tile: 'bg-brand-600',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
     homes: ['/operations'],
     links: [
@@ -195,7 +195,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Money',
     icon: 'wallet',
-    tile: 'bg-amber-500',
+    tile: 'bg-brand-600',
     homes: ['/finance'], // Overview has a box on the section page but no menu link
     // Finance flow boxes as in the current app (frontend-main FinanceHub): five boxes, each opening its own sub-boxes.
     // Settlement account and payout account (client 07.12.2026) sit under Account Management › Settlement Bank / Payout Account.
@@ -232,7 +232,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Legal',
     icon: 'scale',
-    tile: 'bg-indigo-500',
+    tile: 'bg-brand-600',
     links: [
       { ...c('/legal/documents', 'Legal documents', 'scale', 'loi affidavit agreement pvc cheques'), also: ['/legal'] },
       c('/legal/cheques', 'FM checks', 'checkCircle', 'fm cheques'),
@@ -241,7 +241,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'People',
     icon: 'users',
-    tile: 'bg-teal-500',
+    tile: 'bg-brand-600',
     links: [
       c('/hrms/employees', 'Employees', 'users', 'staff users onboarding'),
       c('/hrms/attendance', 'Attendance', 'clock', 'punch shift'),
@@ -252,7 +252,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Access control',
     icon: 'shield',
-    tile: 'bg-violet-500',
+    tile: 'bg-brand-600',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
     homes: ['/governance', '/identity-and-access'],
     links: [
@@ -275,7 +275,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Privacy',
     icon: 'lock',
-    tile: 'bg-pink-500',
+    tile: 'bg-brand-600',
     links: [
       {
         to: '/governance/privacy',
@@ -293,7 +293,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Settings',
     icon: 'settings',
-    tile: 'bg-slate-500',
+    tile: 'bg-brand-600',
     // 18.12.2026: pages with no box of their own still show this section in the breadcrumb
     homes: ['/setup', '/system-configuration'],
     links: [

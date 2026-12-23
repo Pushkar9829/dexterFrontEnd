@@ -1,3 +1,5 @@
+import { isReportView } from '@/lib/reportView'
+import { ChargebackMis, FailedTxnMis } from './DisputesMis'
 import { inr } from '@/modules/sites/lib'
 import { useMemo, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -71,7 +73,13 @@ function useMockReminderProcessor(ms = 30_000) {
   }, [ms])
 }
 
+/** In MIS & Reports each dispute kind opens as a view-only report of all its data (DisputesMis). */
 export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' }) {
+  if (kind && isReportView()) return kind === 'failed' ? <FailedTxnMis /> : <ChargebackMis />
+  return <DisputesDesk kind={kind} />
+}
+
+function DisputesDesk({ kind }: { kind?: 'failed' | 'chargeback' }) {
   const navigate = useNavigate()
   const rep = useRep()
   const tab = kind ?? 'overview'
@@ -102,28 +110,32 @@ export default function DisputesPage({ kind }: { kind?: 'failed' | 'chargeback' 
         meta={<Badge>{ftdLoad.loaded && cbLoad.loaded ? `${ftdOpen.length + cbOpen.length} open` : '…'}</Badge>}
         singleLine
         actions={
-          <span className="flex gap-2">
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => loads.forEach((l) => l.reload())}>
-              Refresh
-            </Button>
-            {canCrm && tab !== 'overview' ? (
-              tab === 'failed' ? (
-                <Button size="sm" icon="plus" onClick={() => navigate(rep(`${FTD_BASE}/new`))}>
-                  Add
+          <>
+            {
+              <span className="flex gap-2">
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => loads.forEach((l) => l.reload())}>
+                  Refresh
                 </Button>
-              ) : (
-                // client 14.12.2026: Add on both dispute pages; the NPCI / bank notice import stays next to it
-                <span className="flex gap-2">
-                  <Button size="sm" variant="secondary" icon="download" onClick={() => navigate(rep(`${CB_BASE}/import`))}>
-                    Import NPCI / bank notice
-                  </Button>
-                  <Button size="sm" icon="plus" onClick={() => navigate(rep(`${CB_BASE}/new`))}>
-                    Add
-                  </Button>
-                </span>
-              )
-            ) : null}
-          </span>
+                {canCrm && tab !== 'overview' ? (
+                  tab === 'failed' ? (
+                    <Button size="sm" icon="plus" onClick={() => navigate(rep(`${FTD_BASE}/new`))}>
+                      Add
+                    </Button>
+                  ) : (
+                    // client 14.12.2026: Add on both dispute pages; the NPCI / bank notice import stays next to it
+                    <span className="flex gap-2">
+                      <Button size="sm" variant="secondary" icon="download" onClick={() => navigate(rep(`${CB_BASE}/import`))}>
+                        Import NPCI / bank notice
+                      </Button>
+                      <Button size="sm" icon="plus" onClick={() => navigate(rep(`${CB_BASE}/new`))}>
+                        Add
+                      </Button>
+                    </span>
+                  )
+                ) : null}
+              </span>
+            }
+          </>
         }
       />
       <SignedInAs />
@@ -381,144 +393,150 @@ function FailedList() {
           </Button>
         </span>
       </ListBar>
-      {ready ? (
-        <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
-          <span>
-            <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.amount, 0))} under dispute
-          </span>
-          <button type="button" className="hover:text-ink hover:underline" onClick={() => update({ status: 'Pending Verification' })}>
-            <b className="text-ink tabular-nums">{counts['Pending Verification'] ?? 0}</b> awaiting CRM verification (not by the raiser)
-          </button>
-          <span>
-            <b className="text-ink tabular-nums">
-              {(counts['Verified'] ?? 0) + (counts['Processed'] ?? 0) + (counts['Pending Approval'] ?? 0)}
-            </b>{' '}
-            awaiting processing / Admin approval
-          </span>
-          <span>
-            Self funding <b className="text-ink tabular-nums">{selfShare}%</b>
-          </span>
-        </div>
-      ) : null}
+      <>
+        {ready ? (
+          <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
+            <span>
+              <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.amount, 0))} under dispute
+            </span>
+            <button type="button" className="hover:text-ink hover:underline" onClick={() => update({ status: 'Pending Verification' })}>
+              <b className="text-ink tabular-nums">{counts['Pending Verification'] ?? 0}</b> awaiting CRM verification (not by the raiser)
+            </button>
+            <span>
+              <b className="text-ink tabular-nums">
+                {(counts['Verified'] ?? 0) + (counts['Processed'] ?? 0) + (counts['Pending Approval'] ?? 0)}
+              </b>{' '}
+              awaiting processing / Admin approval
+            </span>
+            <span>
+              Self funding <b className="text-ink tabular-nums">{selfShare}%</b>
+            </span>
+          </div>
+        ) : null}
 
-      {load.error && !ready ? (
-        <ErrorState message={load.error} onRetry={() => ftdLoader.reload()} />
-      ) : (
-        <DataTable
-          numberFrom={(page - 1) * limit}
-          loading={!ready}
-          rows={pageRows}
-          rowKey={(r: FailedTxnDisputeRecord) => r.id}
-          onRowClick={(r: FailedTxnDisputeRecord) => navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))}
-          minWidth={1200}
-          empty={
-            <EmptyState
-              icon={filtered ? 'search' : 'alertTriangle'}
-              title={filtered ? 'No matching disputes' : 'No failed transaction disputes'}
-              description={
-                filtered ? 'Try another search or filter.' : 'Disputes raised by CRM on the web or by franchises in the app show up here.'
-              }
-              action={
-                filtered ? (
-                  <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
-                  </Button>
-                ) : null
-              }
-            />
-          }
-          // client 13.12.2026: Sumit's Failed TXNs Dispute columns, same order (frontend-main FailedTxnsDisputeList.tsx)
-          columns={[
-            {
-              key: 'sn',
-              header: 'S.N.',
-              align: 'center',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span>
-              ),
-            },
-            { key: 'atm', header: 'ATM ID', cell: (r: FailedTxnDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
-            {
-              key: 'id',
-              header: 'Ticket Number',
-              cell: (r: FailedTxnDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span>,
-            },
-            { key: 'type', header: 'TXN Type', cell: (r: FailedTxnDisputeRecord) => r.txnType || '—' },
-            { key: 'txnId', header: 'TXN ID', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span> },
-            { key: 'utr', header: 'UTR', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
-            {
-              key: 'date',
-              header: 'TXN Date',
-              cell: (r: FailedTxnDisputeRecord) => <span className="whitespace-nowrap tabular-nums">{fmtDay(r.txnDate)}</span>,
-            },
-            {
-              key: 'time',
-              header: 'TXN Time',
-              cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span>,
-            },
-            { key: 'rrn', header: 'RRN', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
-            {
-              key: 'amt',
-              header: 'Amount (₹)',
-              align: 'right',
-              cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span>,
-            },
-            { key: 'st', header: 'Status', cell: (r: FailedTxnDisputeRecord) => <StatusBadge value={r.status} map={FTD_TONE} /> },
-            // client UAT 16.12.2026: Email Status (the bank email is triggered after Admin approval)
-            {
-              key: 'email',
-              header: 'Email Status',
-              cell: (r: FailedTxnDisputeRecord) => {
-                const e = ftdEmailStatus(r)
-                return <Badge tone={e.tone}>{e.label}</Badge>
-              },
-            },
-            {
-              key: 'slip',
-              header: 'TXN Slip',
-              cell: (r: FailedTxnDisputeRecord) =>
-                r.txnSlipName ? (
-                  <span className="block max-w-[10rem] truncate" title={r.txnSlipName}>
-                    {r.txnSlipName}
-                  </span>
-                ) : (
-                  <span className="text-muted">—</span>
+        {load.error && !ready ? (
+          <ErrorState message={load.error} onRetry={() => ftdLoader.reload()} />
+        ) : (
+          <DataTable
+            numberFrom={(page - 1) * limit}
+            loading={!ready}
+            rows={pageRows}
+            rowKey={(r: FailedTxnDisputeRecord) => r.id}
+            onRowClick={(r: FailedTxnDisputeRecord) => navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))}
+            minWidth={1200}
+            empty={
+              <EmptyState
+                icon={filtered ? 'search' : 'alertTriangle'}
+                title={filtered ? 'No matching disputes' : 'No failed transaction disputes'}
+                description={
+                  filtered ? 'Try another search or filter.' : 'Disputes raised by CRM on the web or by franchises in the app show up here.'
+                }
+                action={
+                  filtered ? (
+                    <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
+                      Clear filters
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            // client 13.12.2026: Sumit's Failed TXNs Dispute columns, same order (frontend-main FailedTxnsDisputeList.tsx)
+            columns={[
+              {
+                key: 'sn',
+                header: 'S.N.',
+                align: 'center',
+                cell: (r: FailedTxnDisputeRecord) => (
+                  <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span>
                 ),
-            },
-            {
-              key: 'rem',
-              header: 'Remarks',
-              cell: (r: FailedTxnDisputeRecord) => (
-                <span className="block max-w-[14rem] truncate" title={r.remarks}>
-                  {r.remarks || '—'}
-                </span>
-              ),
-            },
-            {
-              key: 'act',
-              header: 'Actions',
-              ...PIN_ACTIONS,
-              cell: (r: FailedTxnDisputeRecord) => (
-                <Button
-                  size="sm"
-                  variant="brand-outline"
-                  icon="eye"
-                  aria-label={`View ${r.id}`}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))
-                  }}
-                >
-                  View
-                </Button>
-              ),
-            },
-          ]}
-        />
-      )}
-      {ready && rows.length > 0 ? (
-        <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-      ) : null}
+              },
+              { key: 'atm', header: 'ATM ID', cell: (r: FailedTxnDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
+              {
+                key: 'id',
+                header: 'Ticket Number',
+                cell: (r: FailedTxnDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span>,
+              },
+              { key: 'type', header: 'TXN Type', cell: (r: FailedTxnDisputeRecord) => r.txnType || '—' },
+              {
+                key: 'txnId',
+                header: 'TXN ID',
+                cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span>,
+              },
+              { key: 'utr', header: 'UTR', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
+              {
+                key: 'date',
+                header: 'TXN Date',
+                cell: (r: FailedTxnDisputeRecord) => <span className="whitespace-nowrap tabular-nums">{fmtDay(r.txnDate)}</span>,
+              },
+              {
+                key: 'time',
+                header: 'TXN Time',
+                cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span>,
+              },
+              { key: 'rrn', header: 'RRN', cell: (r: FailedTxnDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
+              {
+                key: 'amt',
+                header: 'Amount (₹)',
+                align: 'right',
+                cell: (r: FailedTxnDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.amount)}</span>,
+              },
+              { key: 'st', header: 'Status', cell: (r: FailedTxnDisputeRecord) => <StatusBadge value={r.status} map={FTD_TONE} /> },
+              // client UAT 16.12.2026: Email Status (the bank email is triggered after Admin approval)
+              {
+                key: 'email',
+                header: 'Email Status',
+                cell: (r: FailedTxnDisputeRecord) => {
+                  const e = ftdEmailStatus(r)
+                  return <Badge tone={e.tone}>{e.label}</Badge>
+                },
+              },
+              {
+                key: 'slip',
+                header: 'TXN Slip',
+                cell: (r: FailedTxnDisputeRecord) =>
+                  r.txnSlipName ? (
+                    <span className="block max-w-[10rem] truncate" title={r.txnSlipName}>
+                      {r.txnSlipName}
+                    </span>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  ),
+              },
+              {
+                key: 'rem',
+                header: 'Remarks',
+                cell: (r: FailedTxnDisputeRecord) => (
+                  <span className="block max-w-[14rem] truncate" title={r.remarks}>
+                    {r.remarks || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'act',
+                header: 'Actions',
+                ...PIN_ACTIONS,
+                cell: (r: FailedTxnDisputeRecord) => (
+                  <Button
+                    size="sm"
+                    variant="brand-outline"
+                    icon="eye"
+                    aria-label={`View ${r.id}`}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation()
+                      navigate(rep(`${FTD_BASE}/${encodeURIComponent(r.id)}`))
+                    }}
+                  >
+                    View
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        )}
+        {ready && rows.length > 0 ? (
+          <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+        ) : null}
+      </>
     </Card>
   )
 }
@@ -634,175 +652,177 @@ function ChargebackList() {
           </Button>
         </span>
       </ListBar>
-      {ready ? (
-        <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
-          <span>
-            <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.disputeAmount, 0))} disputed
-          </span>
-          <button
-            type="button"
-            className={overdue.length ? 'text-danger-700 hover:underline' : 'hover:text-brand-700'}
-            onClick={() => update({ overdue: '1' })}
-          >
-            <b className="tabular-nums">{overdue.length}</b> past the 24 h response
-          </button>
-          <span>
-            <b className="text-ink tabular-nums">{dueSoon.length}</b> due in under 4 h
-          </span>
-          <span>
-            <b className="text-ink tabular-nums">{sentToday}</b> reminders sent today
-          </span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 hover:text-ink hover:underline"
-            onClick={() => setShowReminders((v) => !v)}
-            aria-expanded={showReminders}
-          >
-            {next ? (
-              <>
-                Next reminder: {next.audience === 'Franchise' ? 'franchise' : 'CRM'} · {next.ref} · {fmtDateTime(next.slot)}
-              </>
+      <>
+        {ready ? (
+          <div className="flex shrink-0 gap-x-5 overflow-x-auto border-b border-line bg-sunken/50 px-4 py-1.5 text-xs whitespace-nowrap text-muted">
+            <span>
+              <b className="text-ink tabular-nums">{open.length}</b> open · {inr(open.reduce((s, r) => s + r.disputeAmount, 0))} disputed
+            </span>
+            <button
+              type="button"
+              className={overdue.length ? 'text-danger-700 hover:underline' : 'hover:text-brand-700'}
+              onClick={() => update({ overdue: '1' })}
+            >
+              <b className="tabular-nums">{overdue.length}</b> past the 24 h response
+            </button>
+            <span>
+              <b className="text-ink tabular-nums">{dueSoon.length}</b> due in under 4 h
+            </span>
+            <span>
+              <b className="text-ink tabular-nums">{sentToday}</b> reminders sent today
+            </span>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 hover:text-ink hover:underline"
+              onClick={() => setShowReminders((v) => !v)}
+              aria-expanded={showReminders}
+            >
+              {next ? (
+                <>
+                  Next reminder: {next.audience === 'Franchise' ? 'franchise' : 'CRM'} · {next.ref} · {fmtDateTime(next.slot)}
+                </>
+              ) : (
+                'No upcoming reminders'
+              )}
+              <span className="font-medium text-ink underline">{showReminders ? 'Hide' : `See next ${upcoming.length || ''}`.trim()}</span>
+            </button>
+          </div>
+        ) : null}
+        {ready && showReminders ? (
+          <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
+            {upcoming.length ? (
+              <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+                {upcoming.map((p) => (
+                  <li key={`${p.ref}-${p.key}`} className="flex items-center gap-2">
+                    <Badge tone={p.audience === 'Franchise' ? 'violet' : 'info'}>{p.audience === 'Franchise' ? 'Franchise' : 'CRM'}</Badge>
+                    <button
+                      type="button"
+                      className="font-medium text-ink tabular-nums hover:text-brand-700"
+                      onClick={() => navigate(rep(`${CB_BASE}/${encodeURIComponent(p.ref)}`))}
+                    >
+                      {p.ref}
+                    </button>
+                    <span className="ml-auto text-muted tabular-nums">{fmtDateTime(p.slot)}</span>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              'No upcoming reminders'
+              <p className="text-muted">No upcoming reminders.</p>
             )}
-            <span className="font-medium text-ink underline">{showReminders ? 'Hide' : `See next ${upcoming.length || ''}`.trim()}</span>
-          </button>
-        </div>
-      ) : null}
-      {ready && showReminders ? (
-        <div className="shrink-0 border-b border-line px-4 py-2 text-xs">
-          {upcoming.length ? (
-            <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
-              {upcoming.map((p) => (
-                <li key={`${p.ref}-${p.key}`} className="flex items-center gap-2">
-                  <Badge tone={p.audience === 'Franchise' ? 'violet' : 'info'}>{p.audience === 'Franchise' ? 'Franchise' : 'CRM'}</Badge>
-                  <button
-                    type="button"
-                    className="font-medium text-ink tabular-nums hover:text-brand-700"
-                    onClick={() => navigate(rep(`${CB_BASE}/${encodeURIComponent(p.ref)}`))}
-                  >
-                    {p.ref}
-                  </button>
-                  <span className="ml-auto text-muted tabular-nums">{fmtDateTime(p.slot)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted">No upcoming reminders.</p>
-          )}
-          <p className="mt-1.5 text-caption text-subtle">
-            Times come from Setup › notification schedule; reminders are logged automatically when due.
-          </p>
-        </div>
-      ) : null}
+            <p className="mt-1.5 text-caption text-subtle">
+              Times come from Setup › notification schedule; reminders are logged automatically when due.
+            </p>
+          </div>
+        ) : null}
 
-      {load.error && !ready ? (
-        <ErrorState message={load.error} onRetry={() => cbLoader.reload()} />
-      ) : (
-        <DataTable
-          numberFrom={(page - 1) * limit}
-          loading={!ready}
-          rows={pageRows}
-          rowKey={(r: ChargeBackDisputeRecord) => r.id}
-          onRowClick={(r: ChargeBackDisputeRecord) => navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))}
-          minWidth={1120}
-          empty={
-            <EmptyState
-              icon={filtered ? 'search' : 'arrowLeftRight'}
-              title={filtered ? 'No matching charge-backs' : 'No charge-backs'}
-              description={filtered ? 'Try another search or filter.' : 'Import an NPCI or bank notice to start one.'}
-              action={
-                filtered ? (
-                  <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
-                    Clear filters
+        {load.error && !ready ? (
+          <ErrorState message={load.error} onRetry={() => cbLoader.reload()} />
+        ) : (
+          <DataTable
+            numberFrom={(page - 1) * limit}
+            loading={!ready}
+            rows={pageRows}
+            rowKey={(r: ChargeBackDisputeRecord) => r.id}
+            onRowClick={(r: ChargeBackDisputeRecord) => navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))}
+            minWidth={1120}
+            empty={
+              <EmptyState
+                icon={filtered ? 'search' : 'arrowLeftRight'}
+                title={filtered ? 'No matching charge-backs' : 'No charge-backs'}
+                description={filtered ? 'Try another search or filter.' : 'Import an NPCI or bank notice to start one.'}
+                action={
+                  filtered ? (
+                    <Button icon="x" variant="secondary" size="sm" onClick={clearAll}>
+                      Clear filters
+                    </Button>
+                  ) : null
+                }
+              />
+            }
+            // client 13.12.2026: Sumit's Charge Back Dispute columns, same order (frontend-main ChargeBackDisputeList.tsx)
+            columns={[
+              {
+                key: 'sn',
+                header: 'S.N.',
+                align: 'center',
+                cell: (r: ChargeBackDisputeRecord) => (
+                  <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span>
+                ),
+              },
+              {
+                key: 'fund',
+                header: 'Funding Type',
+                cell: (r: ChargeBackDisputeRecord) => (
+                  <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge>
+                ),
+              },
+              { key: 'atm', header: 'ATM ID', cell: (r: ChargeBackDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
+              {
+                key: 'id',
+                header: 'Ticket Number',
+                cell: (r: ChargeBackDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span>,
+              },
+              { key: 'type', header: 'TXN Type', cell: (r: ChargeBackDisputeRecord) => r.txnType || '—' },
+              {
+                key: 'txnId',
+                header: 'TXN ID',
+                cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span>,
+              },
+              { key: 'utr', header: 'UTR', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
+              {
+                key: 'date',
+                header: 'TXN Date',
+                cell: (r: ChargeBackDisputeRecord) => <span className="whitespace-nowrap tabular-nums">{fmtDay(r.txnDate)}</span>,
+              },
+              {
+                key: 'time',
+                header: 'TXN Time',
+                cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span>,
+              },
+              { key: 'rrn', header: 'RRN', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
+              {
+                key: 'amt',
+                header: 'Amount (₹)',
+                align: 'right',
+                cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{inr(r.txnAmount)}</span>,
+              },
+              {
+                key: 'damt',
+                header: 'Dispute Amt (₹)',
+                align: 'right',
+                cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span>,
+              },
+              {
+                key: 'st',
+                header: 'Status',
+                cell: (r: ChargeBackDisputeRecord) => <StatusBadge value={cbStatus(r, now)} map={{ Verified: 'info' }} />,
+              },
+              {
+                key: 'act',
+                header: 'Actions',
+                ...PIN_ACTIONS,
+                cell: (r: ChargeBackDisputeRecord) => (
+                  <Button
+                    size="sm"
+                    variant="brand-outline"
+                    icon="eye"
+                    aria-label={`View ${r.id}`}
+                    onClick={(e: React.MouseEvent) => {
+                      e.stopPropagation()
+                      navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))
+                    }}
+                  >
+                    View
                   </Button>
-                ) : null
-              }
-            />
-          }
-          // client 13.12.2026: Sumit's Charge Back Dispute columns, same order (frontend-main ChargeBackDisputeList.tsx)
-          columns={[
-            {
-              key: 'sn',
-              header: 'S.N.',
-              align: 'center',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <span className="tabular-nums text-muted">{(page - 1) * limit + pageRows.indexOf(r) + 1}</span>
-              ),
-            },
-            {
-              key: 'fund',
-              header: 'Funding Type',
-              cell: (r: ChargeBackDisputeRecord) => (
-                <Badge tone={r.fundingModel === 'Self Funding' ? 'violet' : 'brand'}>{r.fundingModel}</Badge>
-              ),
-            },
-            { key: 'atm', header: 'ATM ID', cell: (r: ChargeBackDisputeRecord) => <SiteLink atmId={r.atmId} siteId={r.siteId} /> },
-            {
-              key: 'id',
-              header: 'Ticket Number',
-              cell: (r: ChargeBackDisputeRecord) => <span className="font-medium text-ink tabular-nums">{r.id}</span>,
-            },
-            { key: 'type', header: 'TXN Type', cell: (r: ChargeBackDisputeRecord) => r.txnType || '—' },
-            {
-              key: 'txnId',
-              header: 'TXN ID',
-              cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnId || '—'}</span>,
-            },
-            { key: 'utr', header: 'UTR', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.utr || '—'}</span> },
-            {
-              key: 'date',
-              header: 'TXN Date',
-              cell: (r: ChargeBackDisputeRecord) => <span className="whitespace-nowrap tabular-nums">{fmtDay(r.txnDate)}</span>,
-            },
-            {
-              key: 'time',
-              header: 'TXN Time',
-              cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.txnTime || '—'}</span>,
-            },
-            { key: 'rrn', header: 'RRN', cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{r.rrn || '—'}</span> },
-            {
-              key: 'amt',
-              header: 'Amount (₹)',
-              align: 'right',
-              cell: (r: ChargeBackDisputeRecord) => <span className="tabular-nums">{inr(r.txnAmount)}</span>,
-            },
-            {
-              key: 'damt',
-              header: 'Dispute Amt (₹)',
-              align: 'right',
-              cell: (r: ChargeBackDisputeRecord) => <span className="font-medium tabular-nums">{inr(r.disputeAmount)}</span>,
-            },
-            {
-              key: 'st',
-              header: 'Status',
-              cell: (r: ChargeBackDisputeRecord) => <StatusBadge value={cbStatus(r, now)} map={{ Verified: 'info' }} />,
-            },
-            {
-              key: 'act',
-              header: 'Actions',
-              ...PIN_ACTIONS,
-              cell: (r: ChargeBackDisputeRecord) => (
-                <Button
-                  size="sm"
-                  variant="brand-outline"
-                  icon="eye"
-                  aria-label={`View ${r.id}`}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    navigate(rep(`${CB_BASE}/${encodeURIComponent(r.id)}`))
-                  }}
-                >
-                  View
-                </Button>
-              ),
-            },
-          ]}
-        />
-      )}
-      {ready && rows.length > 0 ? (
-        <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-      ) : null}
+                ),
+              },
+            ]}
+          />
+        )}
+        {ready && rows.length > 0 ? (
+          <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+        ) : null}
+      </>
     </Card>
   )
 }

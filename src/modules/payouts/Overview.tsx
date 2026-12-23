@@ -3,6 +3,8 @@
 // BM sites), each row opening the record where the decision is made, plus the main figures.
 // The full analytics page (filters, 12 KPIs, reconciliation, P&L, rule-based insights, MIS) is at
 // /finance/payouts/analytics (Analytics.tsx).
+import { PayoutMis } from './PayoutMis'
+import { isReportView } from '@/lib/reportView'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getSession } from '@/lib/auth'
@@ -34,7 +36,12 @@ const KIND: Record<Kind, { label: string; tone: string }> = {
 type Item = { key: string; kind: Kind; title: string; sub: string; by: string; at?: string; amount?: number; to: string; own: boolean }
 const FILTERS = ['q', 'kind'] as const
 
+/** In MIS & Reports the page opens as a view-only report of every payout run and payment (PayoutMis). */
 export default function Overview() {
+  return isReportView() ? <PayoutMis /> : <PayoutsDesk />
+}
+
+function PayoutsDesk() {
   useRole()
   const navigate = useNavigate()
   // Run headers and the few line facts this page needs, not every run's lines (see ./data).
@@ -242,21 +249,27 @@ export default function Overview() {
             ) : null}
             <MetaBadge
               tone="brand"
-              to={figures.latest ? `/finance/payouts/monthly?month=${figures.latest}` : '/finance/payouts/monthly'}
+              to={
+                isReportView()
+                  ? undefined
+                  : figures.latest
+                    ? `/finance/payouts/monthly?month=${figures.latest}`
+                    : '/finance/payouts/monthly'
+              }
               title={`Approved net payout${figures.latest ? ` · ${monthName(figures.latest)}` : ''}: ${figures.runs} approved or released run(s), after approved adjustments. Drafts, pending and on-hold runs not counted.`}
             >
               {inr(figures.net)} approved{figures.latest ? ` · ${monthName(figures.latest)}` : ''}
             </MetaBadge>
             <MetaBadge
               tone={figures.toRelease ? 'warning' : 'neutral'}
-              to="/finance/payouts/monthly?status=approved"
+              to={isReportView() ? undefined : '/finance/payouts/monthly?status=approved'}
               title="Runs ready to release to the bank"
             >
               {figures.toRelease} to release
             </MetaBadge>
             <MetaBadge
               tone={figures.utrPending ? 'warning' : 'neutral'}
-              to="/finance/payouts/monthly?status=released"
+              to={isReportView() ? undefined : '/finance/payouts/monthly?status=released'}
               title="Released lines waiting for a bank UTR"
             >
               {figures.utrPending} UTR pending
@@ -266,23 +279,41 @@ export default function Overview() {
         singleLine
         actions={
           <>
-            <LinkButton to="/finance/payouts/audit" variant="brand-outline" size="sm" icon="history">
-              Audit log
-            </LinkButton>
-            <LinkButton to="/finance/payouts/rules" variant="brand-outline" size="sm" icon="settings">
-              Finance rules
-            </LinkButton>
-            <LinkButton to="/finance/payouts/analytics" variant="brand-outline" size="sm" icon="chart">
-              Analytics & reconciliation
-            </LinkButton>
-            <LinkButton to="/finance/payouts/monthly/new?mode=file" size="sm" icon="plus">
-              New payout run
-            </LinkButton>
+            {
+              <>
+                {isReportView() ? null : (
+                  <>
+                    <LinkButton to="/finance/payouts/audit" variant="brand-outline" size="sm" icon="history">
+                      Audit log
+                    </LinkButton>
+                  </>
+                )}
+                {isReportView() ? null : (
+                  <>
+                    <LinkButton to="/finance/payouts/rules" variant="brand-outline" size="sm" icon="settings">
+                      Finance rules
+                    </LinkButton>
+                  </>
+                )}
+                {isReportView() ? null : (
+                  <LinkButton to="/finance/payouts/analytics" variant="brand-outline" size="sm" icon="chart">
+                    Analytics & reconciliation
+                  </LinkButton>
+                )}
+                {isReportView() ? null : (
+                  <>
+                    <LinkButton to="/finance/payouts/monthly/new?mode=file" size="sm" icon="plus">
+                      New payout run
+                    </LinkButton>
+                  </>
+                )}
+              </>
+            }
           </>
         }
       />
 
-      {pendingRules > 0 ? (
+      {pendingRules > 0 && !isReportView() ? (
         <NoteLine
           tone="warning"
           text={`${pendingRules} business rules are waiting for Finance sign-off. Figures that depend on them are provisional.`}
@@ -295,112 +326,118 @@ export default function Overview() {
       ) : null}
 
       <Card className="flex min-h-72 flex-1 flex-col overflow-hidden">
-        <ListBar
-          count={rows.length}
-          noun={['item', 'items']}
-          view={
-            <Select
-              className="w-56! shrink-0"
-              value={values.kind}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })}
-              aria-label="Type"
-            >
-              <option value="">All waiting ({base.length})</option>
-              {kinds.map((k) => (
-                <option key={k} value={k}>
-                  {KIND[k].label} ({base.filter((i) => i.kind === k).length})
-                </option>
-              ))}
-            </Select>
-          }
-          search={{
-            value: search.draft,
-            onChange: search.onChange,
-            placeholder: 'Search reference, name or maker',
-            label: 'Search approvals',
-          }}
-        />
-        <DataTable
-          numberFrom={(page - 1) * limit}
-          loading={loading && !items.length}
-          rows={pageRows}
-          rowKey={(i: Item) => i.key}
-          onRowClick={(i: Item) => navigate(i.to)}
-          minWidth={960}
-          empty={
-            <EmptyState
-              icon={narrowed ? 'search' : 'checkCircle'}
-              title={narrowed ? 'Nothing matches' : 'Nothing is waiting for approval'}
-              description={
-                narrowed
-                  ? 'Try another search or type.'
-                  : 'Payout runs, adjustments, plans, mappings, bank accounts and team leader shares that need a checker appear here.'
-              }
-              action={
-                filtered ? (
-                  <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
-                    Reset filters
-                  </Button>
-                ) : (
-                  <LinkButton icon="eye" to="/finance/payouts/monthly" variant="brand-outline" size="sm">
-                    Open payout runs
-                  </LinkButton>
-                )
-              }
-            />
-          }
-          columns={[
-            { key: 'kind', header: 'Type', cell: (i: Item) => <Badge tone={KIND[i.kind].tone}>{KIND[i.kind].label}</Badge> },
-            {
-              key: 'what',
-              header: 'Waiting for approval',
-              cell: (i: Item) => (
-                <span className="block min-w-0">
-                  <span className="block max-w-[30rem] truncate font-medium text-ink" title={i.title}>
-                    {i.title}
+        <>
+          <ListBar
+            count={rows.length}
+            noun={['item', 'items']}
+            view={
+              <Select
+                className="w-56! shrink-0"
+                value={values.kind}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => update({ kind: e.target.value })}
+                aria-label="Type"
+              >
+                <option value="">All waiting ({base.length})</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>
+                    {KIND[k].label} ({base.filter((i) => i.kind === k).length})
+                  </option>
+                ))}
+              </Select>
+            }
+            search={{
+              value: search.draft,
+              onChange: search.onChange,
+              placeholder: 'Search reference, name or maker',
+              label: 'Search approvals',
+            }}
+          />
+          <DataTable
+            numberFrom={(page - 1) * limit}
+            loading={loading && !items.length}
+            rows={pageRows}
+            rowKey={(i: Item) => i.key}
+            onRowClick={isReportView() ? undefined : (i: Item) => navigate(i.to)}
+            minWidth={960}
+            empty={
+              <EmptyState
+                icon={narrowed ? 'search' : 'checkCircle'}
+                title={narrowed ? 'Nothing matches' : 'Nothing is waiting for approval'}
+                description={
+                  narrowed
+                    ? 'Try another search or type.'
+                    : 'Payout runs, adjustments, plans, mappings, bank accounts and team leader shares that need a checker appear here.'
+                }
+                action={
+                  filtered ? (
+                    <Button icon="refresh" variant="edit-outline" size="sm" onClick={clearAll}>
+                      Reset filters
+                    </Button>
+                  ) : isReportView() ? undefined : (
+                    <LinkButton icon="eye" to="/finance/payouts/monthly" variant="brand-outline" size="sm">
+                      Open payout runs
+                    </LinkButton>
+                  )
+                }
+              />
+            }
+            columns={[
+              { key: 'kind', header: 'Type', cell: (i: Item) => <Badge tone={KIND[i.kind].tone}>{KIND[i.kind].label}</Badge> },
+              {
+                key: 'what',
+                header: 'Waiting for approval',
+                cell: (i: Item) => (
+                  <span className="block min-w-0">
+                    <span className="block max-w-[30rem] truncate font-medium text-ink" title={i.title}>
+                      {i.title}
+                    </span>
+                    <span className="block max-w-[30rem] truncate text-caption text-muted" title={i.sub}>
+                      {i.sub}
+                    </span>
                   </span>
-                  <span className="block max-w-[30rem] truncate text-caption text-muted" title={i.sub}>
-                    {i.sub}
+                ),
+              },
+              {
+                key: 'by',
+                header: 'Raised by',
+                cell: (i: Item) => (
+                  <span className="whitespace-nowrap">
+                    {i.by}
+                    {i.own ? <span className="ml-1 text-caption text-warning-700">(you, another checker decides)</span> : null}
                   </span>
-                </span>
-              ),
-            },
-            {
-              key: 'by',
-              header: 'Raised by',
-              cell: (i: Item) => (
-                <span className="whitespace-nowrap">
-                  {i.by}
-                  {i.own ? <span className="ml-1 text-caption text-warning-700">(you, another checker decides)</span> : null}
-                </span>
-              ),
-            },
-            {
-              key: 'at',
-              header: 'When',
-              cell: (i: Item) => <span className="whitespace-nowrap text-muted">{i.at ? dateTime(i.at) : '—'}</span>,
-            },
-            {
-              key: 'amt',
-              header: 'Amount',
-              align: 'right',
-              cell: (i: Item) => <span className="whitespace-nowrap tabular-nums">{i.amount == null ? '—' : inr(i.amount)}</span>,
-            },
-            {
-              key: 'open',
-              header: '',
-              align: 'right',
-              cell: (i: Item) => (
-                <LinkButton icon="eye" to={i.to} size="sm" variant="brand-outline" iconRight="arrowRight">
-                  Open
-                </LinkButton>
-              ),
-            },
-          ]}
-        />
-        {rows.length > 0 ? (
-          <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
+                ),
+              },
+              {
+                key: 'at',
+                header: 'When',
+                cell: (i: Item) => <span className="whitespace-nowrap text-muted">{i.at ? dateTime(i.at) : '—'}</span>,
+              },
+              {
+                key: 'amt',
+                header: 'Amount',
+                align: 'right',
+                cell: (i: Item) => <span className="whitespace-nowrap tabular-nums">{i.amount == null ? '—' : inr(i.amount)}</span>,
+              },
+              ...(isReportView()
+                ? []
+                : [
+                    {
+                      key: 'open',
+                      header: '',
+                      align: 'right',
+                      cell: (i: Item) => (
+                        <LinkButton icon="eye" to={i.to} size="sm" variant="brand-outline" iconRight="arrowRight">
+                          Open
+                        </LinkButton>
+                      ),
+                    },
+                  ]),
+            ]}
+          />
+          {rows.length > 0 ? (
+            <Pagination page={page} limit={limit} total={rows.length} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          ) : null}
+        </>
       </Card>
     </div>
   )

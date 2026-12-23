@@ -6,6 +6,7 @@
 //   sf        — SF daily forecast (the former SF cash forecast page: franchise-app entries, approve / reject)
 //   register  — ALF register: disbursal, cash loading mapping, recovery and outstanding (record at `&record=ID`)
 // Old links redirect here: /operations/sf-cash-forecast → section sf, /operations/alf → section register.
+import { isReportView } from '@/lib/reportView'
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useRole } from '@/lib/rbac'
@@ -36,7 +37,8 @@ export default function AlfForecastHub() {
   // switching section starts that section clean (each one keeps its own filters in the URL)
   const open = (s: Section, extra: Record<string, string> = {}) =>
     setParams(new URLSearchParams({ ...(s === 'form' ? {} : { section: s }), ...extra }))
-  const nav = (
+  // MIS & Reports shows the register only
+  const nav = isReportView() ? null : (
     <Tabs inline chips className="mb-3 self-start" value={section} onChange={(v: Section) => v !== section && open(v)} tabs={sections} />
   )
   // an older SF forecast row opens the SF daily forecast on its date / ATM

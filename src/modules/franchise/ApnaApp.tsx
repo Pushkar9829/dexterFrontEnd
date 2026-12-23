@@ -1,3 +1,5 @@
+import { isReportView } from '@/lib/reportView'
+import { ApnaMis } from './ApnaMis'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useReportMode } from '@/lib/useReportMode'
@@ -129,7 +131,12 @@ async function downloadServerCsv(query: Record<string, string | undefined>) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
+/** In MIS & Reports the list opens as a view-only report of every registration (ApnaMis). */
 export function ApnaAppList() {
+  return isReportView() ? <ApnaMis /> : <ApnaAppDesk />
+}
+
+function ApnaAppDesk() {
   const navigate = useNavigate()
   const toast = useToast()
   const { isReport } = useReportMode()
@@ -340,14 +347,18 @@ export function ApnaAppList() {
         }
         actions={
           <>
-            <Button variant="secondary" size="sm" icon="refresh" onClick={() => (apiEnabled ? server.reload() : undefined)}>
-              Refresh
-            </Button>
-            {!isReport && can('Create') ? (
-              <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
-                New registration
-              </Button>
-            ) : null}
+            {
+              <>
+                <Button variant="secondary" size="sm" icon="refresh" onClick={() => (apiEnabled ? server.reload() : undefined)}>
+                  Refresh
+                </Button>
+                {!isReport && can('Create') ? (
+                  <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
+                    New registration
+                  </Button>
+                ) : null}
+              </>
+            }
           </>
         }
       />
@@ -387,118 +398,124 @@ export function ApnaAppList() {
             Export CSV
           </Button>
         </ListBar>
-        {apiEnabled && server.error && !server.data ? (
-          <ErrorState message={server.error} onRetry={server.reload} />
-        ) : (
-          <DataTable
-            numberFrom={(page - 1) * limit}
-            loading={apiEnabled && server.loading && !server.data}
-            rows={rows}
-            rowKey={(r: Rec) => r.id}
-            onRowClick={(r: Rec) => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}${suffix}`)}
-            minWidth={960}
-            empty={
-              <EmptyState
-                icon={filteredOn ? 'search' : 'smartphone'}
-                title="No records found"
-                description={
-                  isReport
-                    ? 'No Apna app registration records found for the selected filters.'
-                    : 'Try adjusting your filters or add a new registration.'
-                }
-                action={
-                  filteredOn ? (
-                    <Button variant="secondary" size="sm" onClick={clear}>
-                      Clear filters
-                    </Button>
-                  ) : !isReport && can('Create') ? (
-                    <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
-                      New registration
-                    </Button>
-                  ) : null
-                }
-              />
-            }
-            columns={[
-              { key: 'sn', header: 'S.N.', cell: (r: Rec) => <span className="tabular-nums text-muted">{r.sn}</span> },
-              ...(isReport ? reportColumns : []),
-              {
-                key: 'site',
-                header: 'Site ID',
-                cell: (r: Rec) => (
-                  <span className="block">
-                    <span className="block font-medium whitespace-nowrap">{r.siteLoiNumber || '—'}</span>
-                    <span className="block text-caption text-muted tabular-nums">{r.atmId}</span>
-                  </span>
-                ),
-              },
-              {
-                key: 'loc',
-                header: 'Location',
-                cell: (r: Rec) => (
-                  <span className="block max-w-[14rem] truncate text-ink-soft" title={r.location}>
-                    {r.location || '—'}
-                  </span>
-                ),
-              },
-              { key: 'fr', header: 'Name of Franchise', cell: (r: Rec) => <span className="font-medium">{r.franchiseName || '—'}</span> },
-              {
-                key: 'ph',
-                header: 'Contact Number',
-                cell: (r: Rec) => <span className="whitespace-nowrap">{r.franchiseContact || '—'}</span>,
-              },
-              {
-                key: 'em',
-                header: 'Email Id',
-                cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.franchiseEmail || '—'}</span>,
-              },
-              {
-                key: 'at',
-                header: 'Created',
-                cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.createdAt ? fmtDate(r.createdAt) : '—'}</span>,
-              },
-              {
-                key: 'act',
-                header: 'Actions',
-                ...PIN_ACTIONS,
-                cell: (r: Rec) => (
-                  <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    {isReport ? (
-                      <Button
-                        size="sm"
-                        icon="eye"
-                        onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}?source=report`)}
-                        variant="brand-outline"
-                      >
-                        View
+        <>
+          {apiEnabled && server.error && !server.data ? (
+            <ErrorState message={server.error} onRetry={server.reload} />
+          ) : (
+            <DataTable
+              numberFrom={(page - 1) * limit}
+              loading={apiEnabled && server.loading && !server.data}
+              rows={rows}
+              rowKey={(r: Rec) => r.id}
+              onRowClick={(r: Rec) => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}${suffix}`)}
+              minWidth={960}
+              empty={
+                <EmptyState
+                  icon={filteredOn ? 'search' : 'smartphone'}
+                  title="No records found"
+                  description={
+                    isReport
+                      ? 'No Apna app registration records found for the selected filters.'
+                      : 'Try adjusting your filters or add a new registration.'
+                  }
+                  action={
+                    filteredOn ? (
+                      <Button variant="secondary" size="sm" onClick={clear}>
+                        Clear filters
                       </Button>
-                    ) : (
-                      <>
+                    ) : !isReport && can('Create') ? (
+                      <Button size="sm" icon="plus" onClick={() => navigate('/projects/apna-app/new')}>
+                        New registration
+                      </Button>
+                    ) : null
+                  }
+                />
+              }
+              columns={[
+                { key: 'sn', header: 'S.N.', cell: (r: Rec) => <span className="tabular-nums text-muted">{r.sn}</span> },
+                ...(isReport ? reportColumns : []),
+                {
+                  key: 'site',
+                  header: 'Site ID',
+                  cell: (r: Rec) => (
+                    <span className="block">
+                      <span className="block font-medium whitespace-nowrap">{r.siteLoiNumber || '—'}</span>
+                      <span className="block text-caption text-muted tabular-nums">{r.atmId}</span>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'loc',
+                  header: 'Location',
+                  cell: (r: Rec) => (
+                    <span className="block max-w-[14rem] truncate text-ink-soft" title={r.location}>
+                      {r.location || '—'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'fr',
+                  header: 'Name of Franchise',
+                  cell: (r: Rec) => <span className="font-medium">{r.franchiseName || '—'}</span>,
+                },
+                {
+                  key: 'ph',
+                  header: 'Contact Number',
+                  cell: (r: Rec) => <span className="whitespace-nowrap">{r.franchiseContact || '—'}</span>,
+                },
+                {
+                  key: 'em',
+                  header: 'Email Id',
+                  cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.franchiseEmail || '—'}</span>,
+                },
+                {
+                  key: 'at',
+                  header: 'Created',
+                  cell: (r: Rec) => <span className="whitespace-nowrap text-muted">{r.createdAt ? fmtDate(r.createdAt) : '—'}</span>,
+                },
+                {
+                  key: 'act',
+                  header: 'Actions',
+                  ...PIN_ACTIONS,
+                  cell: (r: Rec) => (
+                    <span className="flex gap-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {isReport ? (
                         <Button
                           size="sm"
-                          variant={can('Edit') ? 'edit-outline' : 'brand-outline'}
-                          icon={can('Edit') ? 'edit' : 'eye'}
-                          title={can('Edit') ? 'Edit registration' : 'View registration'}
-                          onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}`)}
+                          icon="eye"
+                          onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}?source=report`)}
+                          variant="brand-outline"
                         >
-                          {can('Edit') ? 'Edit' : 'View'}
+                          View
                         </Button>
-                        {can('Delete') ? (
-                          <Button size="sm" icon="trash" title="Delete registration" onClick={() => setDel(r)} variant="danger-outline">
-                            Delete
+                      ) : (
+                        <>
+                          <Button
+                            size="sm"
+                            variant={can('Edit') ? 'edit-outline' : 'brand-outline'}
+                            icon={can('Edit') ? 'edit' : 'eye'}
+                            title={can('Edit') ? 'Edit registration' : 'View registration'}
+                            onClick={() => navigate(`/projects/apna-app/${encodeURIComponent(r.id)}`)}
+                          >
+                            {can('Edit') ? 'Edit' : 'View'}
                           </Button>
-                        ) : null}
-                      </>
-                    )}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        )}
-        {total ? (
-          <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
-        ) : null}
+                          {can('Delete') ? (
+                            <Button size="sm" icon="trash" title="Delete registration" onClick={() => setDel(r)} variant="danger-outline">
+                              Delete
+                            </Button>
+                          ) : null}
+                        </>
+                      )}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          )}
+          {total ? (
+            <Pagination page={page} limit={limit} total={total} onPage={(p: number) => update({ page: p })} onLimit={setLimit} />
+          ) : null}
+        </>
       </Card>
 
       <ConfirmDialog

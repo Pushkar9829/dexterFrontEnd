@@ -119,7 +119,7 @@ export default function TxnWeekly({ records, view, exportButton }: { records: Tx
             <thead className="sticky top-0 z-10">
               <tr>
                 <th className="w-12 text-center">S.N.</th>
-                <th>ATM ID</th>
+                <th className="pin-cell">ATM ID</th>
                 <th className="text-left">FR Name</th>
                 <th className="text-left">Particulars</th>
                 {days.map((d) => (
@@ -140,7 +140,7 @@ export default function TxnWeekly({ records, view, exportButton }: { records: Tx
                         <td rowSpan={PARTICULARS.length} className={`${td} text-center align-top text-muted tabular-nums`}>
                           {(page - 1) * limit + ai + 1}
                         </td>
-                        <td rowSpan={PARTICULARS.length} className={`${td} align-top`}>
+                        <td rowSpan={PARTICULARS.length} className={`${td} pin-cell align-top`}>
                           <button
                             type="button"
                             className="font-semibold text-brand-700 hover:underline"

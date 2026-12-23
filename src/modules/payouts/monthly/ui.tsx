@@ -10,15 +10,15 @@ import { BENEFICIARIES, MODE_TYPE, RECON_TONE, VERTICAL_LABEL, amt, fyMonths, mo
 
 export const thCls = 'border-r border-white/15 px-3 py-2.5 whitespace-nowrap font-semibold'
 export const tdCls = 'border-r border-slate-100 px-3 py-2'
-export const theadRow = 'bg-[#14213e] text-center text-[11px] text-white'
-export const tbodyRow = 'border-b border-slate-100 text-center text-[11.5px] text-slate-700 transition-colors hover:bg-blue-50/30'
+export const theadRow = 'bg-[#16275d] text-center text-caption text-white'
+export const tbodyRow = 'border-b border-slate-100 text-center text-label text-ink-soft transition-colors hover:bg-brand-50/30'
 
 /** Light-blue section header bar with a square icon, as in the payout designs. */
 export function SectionBar({ icon, title, right, className }: { icon: ReactNode; title: string; right?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-center gap-2.5 rounded-lg bg-[#EEF4FC] px-3 py-2', className)}>
+    <div className={cn('flex items-center gap-2.5 rounded-lg bg-brand-50 px-3 py-2', className)}>
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary text-white">{icon}</span>
-      <h3 className="text-[14px] font-semibold text-primary">{title}</h3>
+      <h3 className="text-body font-semibold text-primary">{title}</h3>
       {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
     </div>
   )
@@ -44,10 +44,10 @@ export function ModeButtons({ mode }: { mode: Mode }) {
           role="tab"
           aria-selected={mode === m.mode}
           className={cn(
-            'flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-semibold whitespace-nowrap transition-colors',
+            'flex h-8 items-center gap-1.5 rounded-md border px-3 text-label font-semibold whitespace-nowrap transition-colors',
             mode === m.mode
-              ? 'border-[#0066FF] bg-[#0066FF] text-white'
-              : 'border-[#1e3f95]/40 bg-white text-primary hover:border-[#0066FF]',
+              ? 'border-brand-600 bg-brand-600 text-white'
+              : 'border-[#243d8f]/40 bg-white text-primary hover:border-brand-600',
           )}
         >
           {m.icon}
@@ -106,14 +106,14 @@ export function DetailsCard({
           onChange={(e) => onChange({ fy: e.target.value, month: '' })}
         />
         <div>
-          <label htmlFor="mp-month" className="mb-1.5 block text-[11px] font-semibold text-ink">
+          <label htmlFor="mp-month" className="mb-1.5 block text-caption font-semibold text-ink">
             Payout Month <span>*</span>
           </label>
           <select
             id="mp-month"
             value={details.month}
             onChange={(e) => onChange({ month: e.target.value })}
-            className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-[12.5px] text-ink outline-none focus:border-primary"
+            className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-label text-ink outline-none focus:border-primary"
           >
             <option value="">Select</option>
             {months.map((m) => (
@@ -143,14 +143,14 @@ export function DetailsCard({
           onChange={(e) => onChange({ batchName: e.target.value.toUpperCase().replace(/\s+/g, '_'), nameTouched: true })}
         />
         <div>
-          <label htmlFor="mp-vertical" className="mb-1.5 block text-[11px] font-semibold text-ink">
+          <label htmlFor="mp-vertical" className="mb-1.5 block text-caption font-semibold text-ink">
             Business Vertical <span>*</span>
           </label>
           <select
             id="mp-vertical"
             value={details.vertical}
             onChange={(e) => onChange({ vertical: e.target.value as Vertical, siteCategory: '' })}
-            className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-[12.5px] text-ink outline-none focus:border-primary"
+            className="h-9 w-full rounded-md border border-line bg-white px-[11px] text-label text-ink outline-none focus:border-primary"
           >
             {VERTICALS.map((v) => (
               <option key={v} value={v}>
@@ -158,7 +158,7 @@ export function DetailsCard({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-[11px] text-muted">
+          <p className="mt-1 text-caption text-muted">
             {details.vertical === 'Business Model'
               ? 'Engine: BM P&L (received payout − expenses)'
               : 'Engine: Franchise plan (calcFranchise)'}
@@ -219,19 +219,19 @@ export function DropZone({
       }}
       className={cn(
         'rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
-        over ? 'border-[#0066FF] bg-blue-50/60' : 'border-[#93b4e8] bg-[#f8fbff]',
+        over ? 'border-brand-600 bg-brand-50/60' : 'border-[#90a2d8] bg-[#f7f9fd]',
       )}
     >
-      <UploadCloud size={34} className="mx-auto text-[#0066FF]" />
-      <p className="mt-1 text-[13px] font-semibold text-ink">Drag &amp; Drop or Click to Upload Payout File</p>
-      <p className="text-[11px] text-muted">
+      <UploadCloud size={34} className="mx-auto text-brand-600" />
+      <p className="mt-1 text-body font-semibold text-ink">Drag &amp; Drop or Click to Upload Payout File</p>
+      <p className="text-caption text-muted">
         {hint} (Max {maxMb} MB)
       </p>
       <button
         type="button"
         disabled={disabled}
         onClick={() => ref.current?.click()}
-        className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-md border border-[#0066FF] bg-white px-4 text-[12px] font-semibold text-[#0066FF] hover:bg-blue-50 disabled:opacity-50"
+        className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-md border border-brand-600 bg-white px-4 text-label font-semibold text-brand-600 hover:bg-brand-50 disabled:opacity-50"
       >
         Choose File
       </button>
@@ -247,9 +247,9 @@ export function DropZone({
         }}
       />
       {file && (
-        <div className="mx-auto mt-3 flex max-w-md items-center gap-2 rounded-md bg-[#EEF4FC] px-3 py-1.5 text-left">
+        <div className="mx-auto mt-3 flex max-w-md items-center gap-2 rounded-md bg-brand-50 px-3 py-1.5 text-left">
           <FileCheck2 size={16} className="shrink-0 text-emerald-600" />
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-primary">
+          <span className="min-w-0 flex-1 truncate text-label font-medium text-primary">
             {file.name} (
             {file.size > 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`})
           </span>
@@ -264,7 +264,7 @@ export function DropZone({
 
 export function KV({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="grid grid-cols-[130px_10px_1fr] items-center py-1.5 text-[12px]">
+    <div className="grid grid-cols-[130px_10px_1fr] items-center py-1.5 text-label">
       <span className="font-semibold text-ink">{k}</span>
       <span className="text-muted">:</span>
       <span className="min-w-0 truncate text-ink-2">{v}</span>
@@ -278,7 +278,7 @@ export function ReconBadge({ status, resolved }: { status: ReconStatus; resolved
       <Badge tone={RECON_TONE[status]} dot={false}>
         {status}
       </Badge>
-      {resolved && <span className="text-[10px] font-semibold text-emerald-700">Resolved</span>}
+      {resolved && <span className="text-caption font-semibold text-emerald-700">Resolved</span>}
     </span>
   )
 }
@@ -304,9 +304,7 @@ export function GridRow({
   strong?: boolean
 }) {
   return (
-    <div
-      className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] border-b border-white text-[12px]', strong && 'text-[13px] font-bold')}
-    >
+    <div className={cn('grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] border-b border-white text-label', strong && 'text-body font-bold')}>
       <div className={cn('flex items-center px-3 py-1', strong ? 'bg-[#fcd96b]' : 'bg-[#fdf0cf]')}>
         {label}
         {required && <span className="ml-0.5 text-brand-red">*</span>}
@@ -317,4 +315,4 @@ export function GridRow({
 }
 
 export const numBox =
-  'h-7 w-full border border-slate-200 bg-white px-2 text-right text-[12px] tabular-nums outline-none focus:border-primary disabled:bg-slate-50 disabled:text-ink'
+  'h-7 w-full border border-slate-200 bg-white px-2 text-right text-label tabular-nums outline-none focus:border-primary disabled:bg-slate-50 disabled:text-ink'

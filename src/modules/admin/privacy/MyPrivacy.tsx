@@ -104,7 +104,7 @@ export default function MyPrivacy() {
         {maskMobile(p.settings.dpo.phone)}. If you are not satisfied with our response you may approach the Data Protection Board of India.
       </Note>
       {ack && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12.5px] text-emerald-800">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-label text-emerald-800">
           <CheckCircle2 size={16} /> Received. Your reference number is <strong className="font-mono">{ack}</strong> — a confirmation has
           been sent to your registered email.
         </div>
@@ -148,11 +148,11 @@ export default function MyPrivacy() {
                 Withdraw
               </Button>
             ) : c.status === 'Active' ? (
-              <span className="text-[11px] text-muted" title="Processed under a legitimate use, not consent">
+              <span className="text-caption text-muted" title="Processed under a legitimate use, not consent">
                 Not consent-based
               </span>
             ) : (
-              <span className="text-[11px] text-muted">—</span>
+              <span className="text-caption text-muted">—</span>
             )
           }
           empty="No consent records linked to your account."
@@ -190,7 +190,7 @@ export default function MyPrivacy() {
           filters={[{ key: 'st', label: 'Statuses', get: (r) => r.status }]}
           date={(r) => r.at}
           cols={[
-            { key: 'id', label: 'Reference', value: (r) => r.id, className: 'font-mono text-[11.5px] font-semibold' },
+            { key: 'id', label: 'Reference', value: (r) => r.id, className: 'font-mono text-label font-semibold' },
             { key: 'k', label: 'Type', value: (r) => r.kind },
             { key: 'at', label: 'Submitted', value: (r) => fmtDT(r.at), className: 'whitespace-nowrap text-muted' },
             { key: 'st', label: 'Status', value: (r) => r.status, render: (r) => <Badge tone={toneFor(r.status)}>{r.status}</Badge> },

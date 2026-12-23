@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom'
 import { SiteRef, resolveSite } from '@/lib/siteRef'
 import { downloadCsv } from '@/lib/export'
 import { useReportMode } from '@/lib/useReportMode'
+import { isReportView } from '@/lib/reportView'
+import EodSummaryMis from './EodSummaryMis'
 import { dmy } from '@/data/cbrSites'
 import { cbrMaster, counterLoader, counterStore, recordCounterClear, type CashKind, type CashRecord, type CounterClear } from '@/data/cbr'
 import { clMaster } from '@/data/cashLoadingRegisterStore'
@@ -49,6 +51,10 @@ const fmtDT = (iso?: string) => (iso ? `${day(iso.slice(0, 10))} ${iso.slice(11,
 const recPath = (id: string, isReport?: boolean) => reportLink(`/operations/cbr-overview/daily/${id}`, !!isReport)
 
 export default function EodSummary() {
+  return isReportView() ? <EodSummaryMis /> : <EodSummaryPage />
+}
+
+function EodSummaryPage() {
   const { isReport } = useReportMode()
   const navigate = useNavigate()
   const toast = useToast()
@@ -180,27 +186,29 @@ export default function EodSummary() {
             </>
           }
           actions={
-            editing ? (
-              <>
-                <Button variant="secondary" size="sm" icon="refresh" onClick={() => setClearing({ atmId: '', at: nowLocal() })}>
-                  Record counter clear
-                </Button>
-                <Button size="sm" icon="check" onClick={() => setEditing(false)}>
-                  Done
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="secondary" size="sm" icon="printer" onClick={() => window.print()}>
-                  Print report
-                </Button>
-                {!isReport ? (
-                  <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
-                    Edit
+            <>
+              {editing ? (
+                <>
+                  <Button variant="secondary" size="sm" icon="refresh" onClick={() => setClearing({ atmId: '', at: nowLocal() })}>
+                    Record counter clear
                   </Button>
-                ) : null}
-              </>
-            )
+                  <Button size="sm" icon="check" onClick={() => setEditing(false)}>
+                    Done
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" size="sm" icon="printer" onClick={() => window.print()}>
+                    Print report
+                  </Button>
+                  {!isReport ? (
+                    <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
+                      Edit
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </>
           }
         />
       </div>
@@ -307,7 +315,6 @@ export default function EodSummary() {
           />
         ) : null}
       </Card>
-
       <Card className="overflow-hidden">
         <CardHeader
           title="CBR LAST COUNTER CLEARED"

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { Badge, Card, EmptyState, PageHeader, SearchInput } from '@/ds/ui'
-import { NAV, hubPath, matchLink, slugOf, type NavLink } from '@/shell/nav'
-import { OVERVIEWS } from './overview/config'
+import { NAV, matchLink, slugOf, type NavLink } from '@/shell/nav'
 import { useNavGroups } from '@/shell/navContext'
 import { HubTiles } from '@/shell/HubTiles'
 import { useRole } from '@/lib/rbac'
@@ -48,13 +47,7 @@ export default function GroupHub() {
       </Card>
     )
   }
-  // First box: the group's own overview (key numbers across all its pages).
-  const overview: NavLink = { to: `${hubPath(group)}/overview`, label: 'Overview', icon: 'chart', keywords: 'analytics key numbers' }
-  // Shown only when some of its figures belong to a page this role can open (else the role cannot read them either).
-  const def = group.key ? OVERVIEWS[group.key] : undefined
-  const targets = def ? [...def.stats, ...def.bars, ...(def.lists ?? [])].map((x) => x.to).filter((t): t is string => !!t) : []
-  const useful = targets.some((t) => matchLink([group], t.split('?')[0]))
-  const links = def && useful ? [overview, ...group.links] : group.links
+  // 23.12.2026 (client): no Overview box. The page itself still opens at /section/<name>/overview.
   // 18.12.2026 (UI cleanup): every section page has the same layout — title, box count, one search box, then the boxes
   // (under headings where the section has them). Boxes, names, order and role rules are unchanged.
   const parts: Part[] =
@@ -69,7 +62,7 @@ export default function GroupHub() {
           },
         ]
       : [
-          { links },
+          { links: group.links },
           // MIS & Reports: after its own boxes, one box per report of the Reports hub, under its five headings.
           // A report shows only when this role may open its page (route gate, and its sidebar page when it has one).
           ...(group.key === 'Reports'

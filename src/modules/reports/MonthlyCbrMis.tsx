@@ -8,12 +8,17 @@
 // Search and Reset, "Add filter option" dialog (denomination, minimum dispense amount, Reset / Apply), all 31 columns
 // with highlighted TOTAL rows, rows per page (15 / 20 / 50), CSV / "Excel" download (Reports › Export right, guarded).
 // As in the current screen only ATM ID, denomination and minimum dispense narrow the sample rows.
+import { Panel } from '@/ds/Panel'
+import { FilterField, FiltersButton, ListBar } from '@/ds/ListBar'
+import { RankBars } from './charts'
+import { ReportAnalytics, rupees, totalOf, useReportViews } from './ReportAnalytics'
+import { CRISP_CARD, CRISP_SCOPE } from '@/ds/ui'
 import { useMemo, useState } from 'react'
 import { apiEnabled, get } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { downloadCsv } from '@/lib/export'
 import { guardAct, useCanIn } from '@/lib/guard'
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, Select } from '@/ds/ui'
+import { Button, Card, EmptyState, ErrorState, Field, Input, Loading, Modal, PageHeader, Pagination, Select } from '@/ds/ui'
 import { useToast } from '@/ds/useToast'
 import { DownloadMenu, REPORTS_CRUMB, SampleBanner, monthLabel, onSelect, pickLimit, thisMonth, useAppliedFilters } from './shared'
 
@@ -432,8 +437,8 @@ function SampleCbrMis() {
   return (
     <div className="pb-6">
       <PageHeader
-        title="Monthly CBR MIS"
-        breadcrumbs={[REPORTS_CRUMB, { label: 'Monthly CBR MIS' }]}
+        title="Monthly CBR report"
+        breadcrumbs={[REPORTS_CRUMB, { label: 'Monthly CBR report' }]}
         actions={
           <>
             <Button
@@ -511,7 +516,7 @@ function SampleCbrMis() {
           <EmptyState icon="search" title="No CBR records match your filters." />
         ) : (
           <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3400 }}>
+            <table className="pin-sn-id w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3400 }}>
               <thead>
                 <tr>
                   {COLS.map((c) => (
@@ -692,6 +697,9 @@ const SCOLS: { label: string; get: (r: MisRow) => string; left?: boolean }[] = [
   { label: 'Withdrawal Indent (₹)', get: (r) => txt(r.withdrawalIndent === '' ? '' : Number(r.withdrawalIndent)) },
   { label: 'Loaded Amount (₹)', get: (r) => txt(r.loadedAmount) },
   { label: 'Cash in Hand (₹)', get: (r) => txt(r.cashInHand) },
+  { label: 'Site ID', get: (r) => txt(r.siteId) },
+  { label: 'Franchise', get: (r) => txt(r.franchiseName), left: true },
+  { label: 'Franchise ID', get: (r) => txt(r.frId) },
 ]
 /** DD/MM/YYYY → YYYY-MM-DD ('' when not a full date). */
 const dmyToIso = (s: string) => {
@@ -701,15 +709,15 @@ const dmyToIso = (s: string) => {
 const SDEFAULTS = { month: '', from: '', to: '', site: '', atm: '', fr: '', eod: '', status: '', deno: '', minDisp: '' }
 type SFilters = typeof SDEFAULTS
 
+const amt = (v: unknown) => Number(v) || 0
+
 function ServerCbrMis() {
   const toast = useToast()
   const allowRep = useCanIn('Reports')
   const { values, page, limitRaw, write } = useAppliedFilters(SDEFAULTS)
   const limit = pickLimit(limitRaw, LIMITS, 20)
   const month = values.month || thisMonth()
-  const [extraOpen, setExtraOpen] = useState(false)
-  const [extra, setExtra] = useState({ deno: values.deno, minDisp: values.minDisp })
-  const [dates, setDates] = useState({ from: values.from, to: values.to })
+  const views = useReportViews()
   const setNow = (k: keyof SFilters) => onSelect((v) => write({ [k]: v } as Partial<SFilters>, true))
   const q = useApi(
     () =>
@@ -730,22 +738,14 @@ function ServerCbrMis() {
   const out = q.data
   const rows = out?.rows ?? []
   const months = useMemo(() => [...new Set([thisMonth(), month, ...(out?.months ?? [])])].sort().reverse(), [out?.months, month])
+  const lastMonth = [...(out?.months ?? [])].sort().at(-1)
   const pages = Math.max(1, Math.ceil(rows.length / limit))
   const current = Math.min(page, pages)
   const visible = rows.slice((current - 1) * limit, current * limit)
   const label = monthLabel(month)
 
-  const search = () => {
-    for (const [k, v] of Object.entries(dates))
-      if (v && !dmyToIso(v)) return toast.error('Check the dates', `${k === 'from' ? 'From' : 'To'} date must be DD/MM/YYYY`)
-    write({ ...dates, page: 1 } as Partial<SFilters>)
-  }
-  const reset = () => {
-    setDates({ from: '', to: '' })
-    setExtra({ deno: '', minDisp: '' })
-    write({ ...SDEFAULTS })
-  }
-  const exportFile = (format: 'csv' | 'xlsx') => {
+  const setDay = (k: 'from' | 'to') => onSelect((v) => write({ [k]: v.split('-').reverse().join('/') } as Partial<SFilters>, true))
+  const exportFile = () => {
     if (!guardAct('Reports', 'Export', 'export reports')) return
     if (!rows.length) return toast.info('No records to export')
     downloadCsv(
@@ -753,12 +753,12 @@ function ServerCbrMis() {
       ['S.N.', ...SCOLS.map((c) => c.label)],
       rows.map((r, i) => [String(i + 1), ...SCOLS.map((c) => c.get(r))]),
     )
-    toast.success(`Monthly CBR MIS report exported (${format.toUpperCase()})`)
+    toast.success(`Monthly CBR MIS report exported (${rows.length} rows)`)
   }
   const th =
-    'border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-caption font-semibold whitespace-nowrap text-warning-700'
+    'sticky top-0 z-10 border-r border-b border-warning-600/25 bg-warning-50 px-3 py-2 text-center text-caption font-semibold whitespace-nowrap text-warning-700'
   const sel = (k: keyof SFilters, lbl: string, all: string, opts: (string | [string, string])[]) => (
-    <Field label={lbl}>
+    <FilterField label={lbl}>
       <Select value={values[k]} onChange={setNow(k)} aria-label={lbl}>
         <option value="">{all}</option>
         {opts.map((o) =>
@@ -771,117 +771,156 @@ function ServerCbrMis() {
           ),
         )}
       </Select>
-    </Field>
+    </FilterField>
   )
+  const totals = rows.filter((r) => r.isTotal)
+  const notes = rows.filter((r) => !r.isTotal)
 
   return (
-    <div className="pb-6">
+    <div data-fill data-crisp-page className={`flex min-h-0 flex-1 flex-col ${CRISP_SCOPE}`}>
       <PageHeader
-        title="Monthly CBR MIS"
-        breadcrumbs={[REPORTS_CRUMB, { label: 'Monthly CBR MIS' }]}
+        title="Monthly CBR report"
+        singleLine
+        info="From the daily denomination-wise CBR uploads; status from the CBR master record or the CRM EOD of the same date. Cash in cassettes, deposit and cash in hand are not captured in the daily CBR and show “-”."
+        breadcrumbs={[REPORTS_CRUMB, { label: 'Monthly CBR report' }]}
         actions={
           <>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="filter"
-              onClick={() => {
-                setExtra({ deno: values.deno, minDisp: values.minDisp })
-                setExtraOpen(true)
-              }}
-            >
-              Add filter option
+            {views.tabs}
+            <Button variant="secondary" size="sm" icon="refresh" onClick={q.reload}>
+              Refresh
             </Button>
-            {allowRep('Export') ? (
-              <DownloadMenu
-                items={[
-                  { label: 'Download CSV', icon: 'fileText', onClick: () => exportFile('csv') },
-                  { label: 'Download Excel', icon: 'file', onClick: () => exportFile('xlsx') },
-                ]}
-              />
-            ) : null}
           </>
         }
       />
-      <p className="-mt-2 mb-3 text-body text-muted">
-        From the daily denomination-wise CBR uploads; status from the CBR master record or the CRM EOD of the same date. Cash in cassettes,
-        deposit and cash in hand are not captured in the daily CBR and show “-”.
-      </p>
-
-      <Card className="mb-3 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
-          <Field label="Month & Year" required>
-            <Select value={month} onChange={onSelect((m) => write({ month: m, from: '', to: '' }, true))} aria-label="Month & Year">
+      <Card className={`flex min-h-72 flex-1 flex-col overflow-hidden ${CRISP_CARD}`}>
+        <ListBar
+          count={out ? out.entries : null}
+          noun={['CBR entry', 'CBR entries']}
+          note={out ? `${out.atms} ATM${out.atms === 1 ? '' : 's'} · ${rows.length} rows` : undefined}
+          view={
+            <Select
+              className="w-44! shrink-0"
+              value={month}
+              onChange={onSelect((m) => write({ month: m, from: '', to: '' }, true))}
+              aria-label="Month & Year"
+            >
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthLabel(m)}
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label="From Date">
-            <Input
-              value={dates.from}
-              placeholder="DD/MM/YYYY"
-              onChange={onSelect((from) => setDates((d) => ({ ...d, from })))}
-              aria-label="From Date"
-            />
-          </Field>
-          <Field label="To Date">
-            <Input
-              value={dates.to}
-              placeholder="DD/MM/YYYY"
-              onChange={onSelect((to) => setDates((d) => ({ ...d, to })))}
-              aria-label="To Date"
-            />
-          </Field>
-          {sel('site', 'Site ID', 'All Sites', out?.options.sites ?? [])}
-          {sel('atm', 'ATM ID', 'All ATM', out?.options.atms ?? [])}
-          {sel(
-            'fr',
-            'FR Name',
-            'All Franchisee',
-            (out?.options.franchises ?? []).map((f) => [f.frId, f.name] as [string, string]),
-          )}
-          {sel('eod', 'CBR / EOD Date Time', 'All', out?.options.eodTimes ?? [])}
-          {sel('status', 'Status', 'All Status', out?.options.statuses ?? [])}
-        </div>
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="edit-outline" size="sm" icon="refresh" onClick={reset}>
-            Reset
-          </Button>
-          <Button size="sm" icon="search" onClick={search}>
-            Search
-          </Button>
-        </div>
-      </Card>
-
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-          <h2 className="text-body font-semibold text-ink">Monthly CBR MIS Report – {label}</h2>
-          {out ? (
-            <span className="flex flex-wrap items-center gap-3 text-label text-muted">
-              <span>
-                Total Records: <b className="text-ink tabular-nums">{rows.length}</b>
-              </span>
-              <span>
-                {out.entries} CBR entr{out.entries === 1 ? 'y' : 'ies'} · {out.atms} ATM{out.atms === 1 ? '' : 's'}
-              </span>
-              {values.deno || values.minDisp ? <Badge tone="info">Extra filters on</Badge> : null}
-            </span>
+          }
+        >
+          <FiltersButton
+            cols={2}
+            count={(Object.keys(SDEFAULTS) as (keyof SFilters)[]).filter((k) => k !== 'month' && values[k]).length}
+            onReset={() => write({ ...SDEFAULTS, month: values.month })}
+          >
+            <FilterField label="From Date">
+              <Input type="date" value={dmyToIso(values.from)} onChange={setDay('from')} aria-label="From Date" />
+            </FilterField>
+            <FilterField label="To Date">
+              <Input type="date" value={dmyToIso(values.to)} onChange={setDay('to')} aria-label="To Date" />
+            </FilterField>
+            {sel('site', 'Site ID', 'All Sites', out?.options.sites ?? [])}
+            {sel('atm', 'ATM ID', 'All ATM', out?.options.atms ?? [])}
+            {sel(
+              'fr',
+              'FR Name',
+              'All Franchisee',
+              (out?.options.franchises ?? []).map((f) => [f.frId, f.name] as [string, string]),
+            )}
+            {sel('eod', 'CBR / EOD Date Time', 'All', out?.options.eodTimes ?? [])}
+            {sel('status', 'Status', 'All Status', out?.options.statuses ?? [])}
+            {sel(
+              'deno',
+              'Denomination',
+              'All Denominations',
+              (out?.options.denominations ?? [100, 200, 500]).map((d) => [String(d), `₹${d} Notes Only`] as [string, string]),
+            )}
+            <FilterField label="Minimum dispense amount (₹)">
+              <Input
+                type="number"
+                min={0}
+                placeholder="e.g. 20000"
+                value={values.minDisp}
+                onChange={setNow('minDisp')}
+                aria-label="Minimum dispense amount"
+              />
+            </FilterField>
+          </FiltersButton>
+          {allowRep('Export') ? (
+            <Button className="shrink-0" variant="secondary" size="sm" icon="download" disabled={!rows.length} onClick={exportFile}>
+              Export CSV
+            </Button>
           ) : null}
-        </div>
+        </ListBar>
         {q.error ? (
           <ErrorState title="Could not load the CBR MIS" message={q.error} onRetry={q.reload} />
         ) : !out ? (
           <Loading />
         ) : !out.available ? (
-          <EmptyState icon="inbox" title={`No CBR data for ${label}`} description="No daily CBR has been uploaded for this month yet." />
+          <EmptyState
+            icon="inbox"
+            title={`No CBR data for ${label}`}
+            description="No daily CBR has been uploaded for this month yet."
+            action={
+              lastMonth && lastMonth !== month ? (
+                <Button size="sm" variant="brand-outline" onClick={() => write({ month: lastMonth, from: '', to: '' }, true)}>
+                  Open {monthLabel(lastMonth)}
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : views.analytics && rows.length ? (
+          <ReportAnalytics
+            rows={totals}
+            noun={['CBR entry', 'CBR entries']}
+            date={(r) => r.date}
+            sum={(r) => amt(r.loadingAmount)}
+            trend="Cash loaded"
+            facts={[
+              { label: 'CBR entries', value: out.entries.toLocaleString('en-IN'), icon: 'database', hint: label },
+              { label: 'Cash loaded', value: totalOf(totals, (r) => amt(r.loadingAmount)), icon: 'banknote' },
+              { label: 'Dispensed', value: totalOf(totals, (r) => amt(r.dispenseAmount)), icon: 'wallet' },
+              { label: 'Shortage', value: totalOf(totals, (r) => amt(r.shortageAmount)), icon: 'alertTriangle', tone: 'warning' },
+              { label: 'Overage', value: totalOf(totals, (r) => amt(r.overageAmount)), icon: 'trendingUp' },
+              { label: 'ATMs', value: out.atms.toLocaleString('en-IN'), icon: 'atm' },
+            ]}
+            groups={[
+              {
+                title: 'Cash loaded by ATM',
+                icon: 'atm',
+                by: (r) => r.atmId,
+                sum: (r) => amt(r.loadingAmount),
+                pick: (atm) => views.records({ atm }),
+              },
+              {
+                title: 'Dispensed by ATM',
+                icon: 'wallet',
+                by: (r) => r.atmId,
+                sum: (r) => amt(r.dispenseAmount),
+                pick: (atm) => views.records({ atm }),
+              },
+            ]}
+          >
+            <Panel title="Dispensed by note" icon="banknote">
+              <RankBars
+                rows={[...new Set(notes.map((r) => String(r.denomination)))].map((d) => ({
+                  key: d,
+                  label: `₹${d}`,
+                  value: notes.filter((r) => String(r.denomination) === d).reduce((s, r) => s + amt(r.dispenseAmount), 0),
+                }))}
+                format={rupees}
+              />
+            </Panel>
+          </ReportAnalytics>
         ) : visible.length === 0 ? (
           <EmptyState icon="search" title="No CBR records match your filters." />
         ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3600 }}>
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
+            <table className="pin-sn-id w-full border-separate border-spacing-0 text-label" style={{ minWidth: 3600 }}>
               <thead>
                 <tr>
                   <th className={th}>S.N.</th>
@@ -915,7 +954,7 @@ function ServerCbrMis() {
             </table>
           </div>
         )}
-        {out && out.available ? (
+        {out && out.available && !(views.analytics && rows.length) ? (
           <Pagination
             page={current}
             limit={limit}
@@ -926,57 +965,6 @@ function ServerCbrMis() {
           />
         ) : null}
       </Card>
-
-      <Modal
-        open={extraOpen}
-        title="Additional filter options"
-        onClose={() => setExtraOpen(false)}
-        footer={
-          <>
-            <Button
-              variant="edit-outline"
-              onClick={() => {
-                setExtra({ deno: '', minDisp: '' })
-                write({ deno: '', minDisp: '' })
-                setExtraOpen(false)
-              }}
-            >
-              Reset
-            </Button>
-            <Button
-              onClick={() => {
-                write({ deno: extra.deno, minDisp: extra.minDisp })
-                setExtraOpen(false)
-              }}
-            >
-              Apply filters
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Field label="Filter by specific denomination">
-            <Select value={extra.deno} onChange={onSelect((deno) => setExtra((x) => ({ ...x, deno })))} aria-label="Denomination">
-              <option value="">All Denominations</option>
-              {(out?.options.denominations ?? [100, 200, 500]).map((d) => (
-                <option key={d} value={String(d)}>
-                  ₹{d} Notes Only
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Minimum dispense amount (₹)">
-            <Input
-              type="number"
-              min={0}
-              placeholder="e.g. 20000"
-              value={extra.minDisp}
-              onChange={onSelect((minDisp) => setExtra((x) => ({ ...x, minDisp })))}
-              aria-label="Minimum dispense amount"
-            />
-          </Field>
-        </div>
-      </Modal>
     </div>
   )
 }

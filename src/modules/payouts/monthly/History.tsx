@@ -46,7 +46,7 @@ export function PayoutHistory() {
                 setType(e.target.value as (typeof TYPES)[number])
                 setPage(1)
               }}
-              className="h-7 rounded-md border border-line bg-white px-2 text-[11.5px]"
+              className="h-7 rounded-md border border-line bg-white px-2 text-label"
             >
               {TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -68,7 +68,7 @@ export function PayoutHistory() {
       {open && (
         <div className="overflow-hidden rounded-lg border border-line">
           <div className="scroll-thin overflow-x-auto">
-            <table className="w-full min-w-[1050px] border-collapse">
+            <table className="pin-sn-id w-full min-w-[1050px] border-collapse">
               <thead>
                 <tr className={theadRow}>
                   {[
@@ -112,7 +112,7 @@ export function PayoutHistory() {
                         <button
                           type="button"
                           onClick={() => navigate(`/finance/payouts/monthly/${b.id}`)}
-                          className="text-[#0066FF]"
+                          className="text-brand-600"
                           aria-label={`View ${b.name}`}
                           title="View"
                         >
@@ -125,7 +125,7 @@ export function PayoutHistory() {
                             exportBatch(b, extStore.get())
                             toast(`${b.name} downloaded`)
                           }}
-                          className="text-[#0066FF] disabled:text-muted"
+                          className="text-brand-600 disabled:text-muted"
                           aria-label={`Download ${b.name}`}
                           title={canDl ? 'Download lines (CSV)' : 'Your role cannot download'}
                         >
@@ -137,7 +137,7 @@ export function PayoutHistory() {
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="py-6 text-center text-[12px] text-muted">
+                    <td colSpan={10} className="py-6 text-center text-label text-muted">
                       No payout batches yet.
                     </td>
                   </tr>

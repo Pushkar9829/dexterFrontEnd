@@ -1,11 +1,8 @@
 // DLR2 / DLR3 daily liquidity reports: per-ATM summary (/reports/financial/dlr2, /dlr3) and the ATM sheet
 // (/reports/financial/dlr2/:atmId, /dlr3/:atmId). Current app: pages/reports/financial/Dlr.tsx.
 // API mode: the summary comes from GET /reports/dlr/:kind (every Site Master ATM with its latest sheet date) and the
-// ATM sheet from GET /reports/dlr/:kind/:atmId (rows kept in report_sheet_rows; saved with PUT /reports/dlr/:kind/:atmId
-// or the sheet import). Without a backend the current app's browser store (seeded sample rows) stays, behind the
-// "Sample data — not saved to the server" banner. Users with Reports Create or Finance Edit get "Edit sheet"
-// (DlrEditor: add / edit / remove rows, Save → PUT, or the browser store without a backend); everyone else sees
-// "View-only report mode".
+// ATM sheet from GET /reports/dlr/:kind/:atmId (rows kept in report_sheet_rows). Without a backend the current app's browser store (seeded sample rows) stays, behind the
+// "Sample data — not saved to the server" banner. View only: "Edit sheet" is removed (client 23.12.2026).
 // Kept: summary columns (ATM ID link, Franchise, CBR date, CBR uploaded), search, franchise / upload filters, sort,
 // export (Reports › Export right), pending rows tinted, 50 per page; ATM sheet bands with Hindi labels, deno totals,
 // computed Total= rows (DLR3), meta lines, banners, footers, per-band toolbars (DLR3).
@@ -24,7 +21,6 @@ import { FilterField, FiltersButton, ListBar } from '@/ds/ListBar'
 import { onSelect } from '../shared'
 import { FinancialFrame, InfoNote, ViewOnly } from './Frame'
 import { Sheet, type SheetBand, type SheetCol } from './Sheet'
-import { DlrEditor, type EditCol } from './DlrEditor'
 
 const SUB: Record<DlrKind, string> = {
   dlr2: 'View funds received, ATM cash balances, dispensing and loading details across source dates.',
@@ -404,11 +400,6 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
   const sheetQ = useDlrSheetRows(kind, atmId)
   const [params] = useSearchParams()
   const rows = sheetQ.data.rows
-  // Editing: Reports Create or Finance Edit (the same rights the server's PUT checks).
-  const canRep = useCanIn('Reports')
-  const canFin = useCanIn('Finance')
-  const canEdit = canRep('Create') || canFin('Edit')
-  const [editing, setEditing] = useState(false)
   const back = `/reports/financial/${kind}${params.get('source') ? `?source=${enc(params.get('source')!)}` : ''}`
   if (sheetQ.loading) return <Loading />
   if (sheetQ.error)
@@ -425,7 +416,7 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
   const noRows =
     apiEnabled && rows.length === 0 ? (
       <Alert tone="info" title={`No ${NAME[kind]} rows saved for this ATM yet`}>
-        Rows appear here once the {NAME[kind]} sheet for {atmId} is saved{canEdit ? ' (Edit sheet)' : ''} or imported on the server.
+        This ATM has no {NAME[kind]} sheet on the server, so the table below is empty.
       </Alert>
     ) : null
   const name = (
@@ -438,45 +429,8 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
       <LinkButton to={back} variant="ghost" size="sm" icon="arrowLeft">
         {NAME[kind]} summary
       </LinkButton>
-      {canEdit ? (
-        editing ? null : (
-          <Button variant="edit-outline" size="sm" icon="edit" onClick={() => setEditing(true)}>
-            Edit sheet
-          </Button>
-        )
-      ) : (
-        <ViewOnly />
-      )}
     </>
   )
-  const editCols: EditCol[] = (
-    kind === 'dlr2'
-      ? DLR2_BANDS
-      : [
-          {
-            title: '',
-            cols: [
-              { key: 'date', label: 'Date', kind: 'date' },
-              { key: 'deno', label: 'Deno' },
-            ] as SheetCol[],
-          },
-          ...DLR3_BANDS,
-        ]
-  ).flatMap((b) => b.cols.map((c) => ({ key: c.key, label: c.label, kind: c.kind })))
-  const editor = editing ? (
-    <DlrEditor
-      kind={kind}
-      atmId={atmId}
-      rows={rows}
-      cols={editCols}
-      onCancel={() => setEditing(false)}
-      onSaved={() => {
-        setEditing(false)
-        sheetQ.reload()
-      }}
-    />
-  ) : null
-
   if (kind === 'dlr2') {
     const funds = rows
       .map((r) => r.fundsDate)
@@ -517,19 +471,17 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
           left="Wide source table shown in two consecutive column bands; S.N. repeats for row alignment."
           right={`All 14 fields · All ${n} rows`}
         />
-        {editor ?? (
-          <Sheet
-            title="DLR2"
-            rows={rows}
-            lead={[sn]}
-            bands={bands}
-            exportName={`dlr2-${atmId}`}
-            searchPlaceholder="Search source rows"
-            layout="cards"
-            toolbar="none"
-            noun="source rows"
-          />
-        )}
+        <Sheet
+          title="DLR2"
+          rows={rows}
+          lead={[sn]}
+          bands={bands}
+          exportName={`dlr2-${atmId}`}
+          searchPlaceholder="Search source rows"
+          layout="cards"
+          toolbar="none"
+          noun="source rows"
+        />
       </FinancialFrame>
     )
   }
@@ -583,20 +535,18 @@ function DlrSheet({ kind, atmId }: { kind: DlrKind; atmId: string }) {
         left="Wide source table shown in two column bands; S.N., Date and Deno repeat for alignment."
         right={`All 17 fields · ${display.length} rows`}
       />
-      {editor ?? (
-        <Sheet
-          title="DLR3"
-          rows={display}
-          lead={lead}
-          bands={bands}
-          rowClassName={(r: Row) => (r.isTotal ? 'bg-sunken font-semibold' : undefined)}
-          exportName={`dlr3-${atmId}`}
-          searchPlaceholder="Search source rows"
-          layout="cards"
-          toolbar="each"
-          noun="source rows"
-        />
-      )}
+      <Sheet
+        title="DLR3"
+        rows={display}
+        lead={lead}
+        bands={bands}
+        rowClassName={(r: Row) => (r.isTotal ? 'bg-sunken font-semibold' : undefined)}
+        exportName={`dlr3-${atmId}`}
+        searchPlaceholder="Search source rows"
+        layout="cards"
+        toolbar="each"
+        noun="source rows"
+      />
     </FinancialFrame>
   )
 }

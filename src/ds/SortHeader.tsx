@@ -21,7 +21,7 @@ export function SortHeader({
       onClick={onSort}
       aria-label={dir ? `${name}, now ${dir === 'asc' ? 'ascending' : 'descending'}` : name}
       className={cx(
-        'inline-flex items-center gap-1 tracking-[inherit] whitespace-nowrap uppercase hover:text-brand-700',
+        'inline-flex items-center gap-1 tracking-[inherit] whitespace-nowrap hover:text-brand-700',
         align === 'right' && 'flex-row-reverse',
       )}
     >
